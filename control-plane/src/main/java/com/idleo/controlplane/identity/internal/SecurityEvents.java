@@ -2,6 +2,8 @@ package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.identity.SecurityLog;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -16,18 +18,24 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-/** The only writer of {@code identity.security_events} (ADR 0037). */
+/**
+ * The only writer of {@code identity.security_events} (ADR 0037), and the count of each kind ({@code security.events},
+ * carrying no one's id or address) that the security alerts read (ops/alerts/security.yaml): failed admin codes, a burst
+ * of tokens that don't verify.
+ */
 @Component
 class SecurityEvents implements SecurityLog {
 
     private final JdbcClient jdbc;
     private final IdGenerator ids;
     private final Clock clock;
+    private final MeterRegistry registry;
 
-    SecurityEvents(JdbcClient jdbc, IdGenerator ids, Clock clock) {
+    SecurityEvents(JdbcClient jdbc, IdGenerator ids, Clock clock, MeterRegistry registry) {
         this.jdbc = jdbc;
         this.ids = ids;
         this.clock = clock;
+        this.registry = registry;
     }
 
     @Override
@@ -44,6 +52,11 @@ class SecurityEvents implements SecurityLog {
                 .param("device", device())
                 .param("at", Timestamp.from(Instant.now(clock)))
                 .update();
+        Counter.builder("security.events")
+                .tag("kind", kind.code())
+                .description("Security events by kind, for the security alerts")
+                .register(registry)
+                .increment();
     }
 
     /** The browser it came from, as a hash: what finds a same device (ADR 0052), and says nothing else about it. */
