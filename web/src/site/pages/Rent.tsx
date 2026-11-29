@@ -1,86 +1,65 @@
 import { brand } from "@/brand/brand";
 import type { SiteContext } from "../context";
-import { band, column, exampleTag, frame, heading, largeButton, muted, primaryButton } from "../ui";
-import { HowItWorks, Questions, Sealed } from "./Landing";
-import { LivePrices } from "./LivePrices";
+import { RENTER_QUESTIONS, renterPath } from "../marketing/content";
+import { SessionPanel } from "../marketing/panels";
+import { Actions, Faq, FinalCall, Hero, PriceCards, Sandbox, Story } from "../marketing/sections";
+import { DOCS, GPUS } from "../paths";
+import { largeButton, secondaryButton } from "../ui";
 
 /**
- * The renter's page (ADR 0058): how it works, the GPUs and their prices right now (live, after the page has painted, and
- * "typical" until then: src/site/islands/pricing.ts), the sandbox and what it keeps apart, the questions, and one button
- * into the renter app. No figure here is invented: a live one is the API's, the rest say "typical".
+ * The renter's page (ADR 0058, web/DESIGN.md "Marketing expression"): what renting is, beside a session running; how it
+ * works, told by scrolling; the GPUs and their prices right now (live after the page has painted, "typical" until then:
+ * src/site/islands/pricing.ts); the sandbox as an exploded view; the questions; and where to read more. One button goes
+ * into the renter app. No figure here is invented.
  */
 export function Rent({ context }: { context: SiteContext }) {
   return (
-    <>
-      <section
-        className={`${column} ${band} grid grid-cols-1 items-center gap-12 xl:grid-cols-2`}
-        aria-labelledby="rent-title"
-      >
-        <div className="flex flex-col gap-4">
-          <h1 id="rent-title" className={`${heading} max-w-prose`}>
-            Rent a GPU
-          </h1>
-          <p className={`${muted} max-w-prose md:text-card`}>
-            Fine-tune a model, run your code or your own image on an RTX GPU someone nearby isn&apos;t using.
-            You pay in rupees for the minutes it ran, never more than the cap you set.
-          </p>
-          <a href={context.links.getStarted} className={`${primaryButton} ${largeButton} self-start`}>
-            Rent a GPU
-          </a>
-          <p className="text-small text-ink-subtle">
-            {brand.name} is invite-only while it&apos;s in its pilot.
-          </p>
-        </div>
-        <div
-          role="img"
-          aria-label="An example of the booking form: what to run, how much GPU memory, and the request"
-          className={`${frame} flex flex-col gap-4`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-card">What do you want to run?</span>
-            <span className={exampleTag}>Example</span>
+    <div className="mk">
+      <Hero
+        id="rent-title"
+        short
+        kicker="For renters"
+        lines={["Rent a GPU,", "by the minute."]}
+        lede="Fine-tune a model, run your code or your own image on an RTX GPU someone nearby isn't using. You pay in rupees for the minutes it ran, never more than the cap you set."
+        actions={
+          <Actions
+            primary={{ href: context.links.getStarted, label: "Rent a GPU" }}
+            secondary={{ href: "#prices", label: "See the prices" }}
+          />
+        }
+        note={`${brand.name} is invite-only while it's in its pilot.`}
+        aside={<SessionPanel />}
+      />
+      <Story
+        id="steps"
+        eyebrow="Renting"
+        title="How it works"
+        lede="Four steps from your laptop to someone's idle RTX and back."
+        paths={[renterPath(context.services)]}
+      />
+      <PriceCards id="prices" apiUrl={context.apiUrl} title="The GPUs, and what they cost right now" />
+      <Sandbox
+        id="sandbox"
+        eyebrow="The sandbox"
+        title="Sealed, layer by layer."
+        lede="Your job runs inside five layers, kept apart from the host's own files and home network."
+        note="A host owns the laptop. Don't send truly secret data to community hosts."
+      />
+      <Faq id="questions" questions={RENTER_QUESTIONS} />
+      <FinalCall
+        id="final"
+        title="Bring your model. We'll find the GPU."
+        actions={
+          <div className="flex flex-wrap justify-center gap-2">
+            <a href={DOCS} className={`${secondaryButton} ${largeButton}`}>
+              Read the docs
+            </a>
+            <a href={GPUS} className={`${secondaryButton} ${largeButton}`}>
+              What each GPU can run
+            </a>
           </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-4 rounded-card border border-hairline-tertiary bg-surface-3 px-4 py-4">
-              <span className="flex size-9 items-center justify-center rounded-control border border-hairline bg-surface-4 text-ink-muted">
-                1
-              </span>
-              <span className="flex flex-1 flex-col">
-                <span className="text-card">Fine-tune a model</span>
-                <span className="text-small text-ink-subtle">Your model and examples</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-4">
-              <span className="flex size-9 items-center justify-center rounded-control border border-hairline bg-surface-2 text-ink-muted">
-                2
-              </span>
-              <span className="flex flex-1 flex-col">
-                <span className="text-card">Run your code</span>
-                <span className="text-small text-ink-subtle">Your folder, our GPU</span>
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 rounded-card border border-hairline bg-surface-2 px-4 py-2 text-small">
-            <span className="text-ink-subtle">GPU memory</span>
-            <span className="tabular">12 GB</span>
-          </div>
-          <span className={`${primaryButton} ${largeButton} w-full`}>Request a GPU</span>
-          <p className="text-caption text-ink-tertiary">
-            An example, not the real form. Prices are shown live below.
-          </p>
-        </div>
-      </section>
-      <HowItWorks />
-      <section
-        className={`${column} ${band}`}
-        aria-labelledby="prices"
-        data-live-prices=""
-        data-api={context.apiUrl ?? ""}
-      >
-        <LivePrices title="The GPUs, and what they cost right now" />
-      </section>
-      <Sealed />
-      <Questions />
-    </>
+        }
+      />
+    </div>
   );
 }

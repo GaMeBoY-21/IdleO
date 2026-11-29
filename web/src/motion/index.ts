@@ -1,0 +1,113 @@
+import styles from "./motion.css?url";
+import type { FieldMode } from "./india";
+
+/**
+ * The marketing pages' motion (web/DESIGN.md "Marketing expression"), its own build (vite.motion.config.ts), loaded by
+ * src/site/islands/motion.ts once the page has painted. It draws each night band's light field (three.js, its own chunk)
+ * or, for reduced motion and weak GPUs, its still frame, and, unless motion is reduced, the smooth scroll, the reveals,
+ * the pinned story and sandbox, the typing and the cursor (GSAP and Lenis, another chunk). It only adds to a page that is
+ * whole without it.
+ */
+export interface MotionOptions {
+  reduced: boolean;
+  /** A fine pointer, and motion not reduced: the custom cursor. */
+  cursor: boolean;
+  /** What the GPU is worth: the live field with the pointer (`full`), without it and lighter (`lite`), or the still frame. */
+  tier: "full" | "lite" | "still";
+}
+
+/**
+ * The quick check of what the device can do: no WebGL 2, a software renderer, Save-Data, two cores or two gigabytes get
+ * the still frame; so does reduced motion. (A phone in low-power mode that can't hold 30 frames a second is caught by the
+ * field itself, which then hands over to the still frame.)
+ */
+function capability(): MotionOptions {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const options: MotionOptions = { reduced, cursor: fine && !reduced, tier: "still" };
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if (
+    reduced ||
+    nav.connection?.saveData ||
+    (nav.hardwareConcurrency || 4) <= 2 ||
+    (nav.deviceMemory ?? 8) <= 2
+  ) {
+    return options;
+  }
+  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  if (!gl) {
+    return options;
+  }
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  if (!/swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer)) {
+    options.tier = fine ? "full" : "lite";
+  }
+  return options;
+}
+
+function stylesheet(): Promise<void> {
+  return new Promise((resolve) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = styles;
+    link.onload = () => resolve();
+    link.onerror = () => resolve();
+    document.head.appendChild(link);
+  });
+}
+
+async function still(host: HTMLElement, mode: FieldMode): Promise<void> {
+  const { drawStill } = await import("./still");
+  drawStill(host, mode);
+}
+
+/** One night band's art: drawn when it comes near the screen, so a band far down the page costs nothing until then. */
+function art(host: HTMLElement, options: MotionOptions): void {
+  const mode: FieldMode = host.dataset.field === "calm" ? "calm" : "hero";
+  const draw = async () => {
+    if (options.tier === "still") {
+      await still(host, mode);
+      return;
+    }
+    try {
+      const { startField } = await import("./field");
+      const field = startField(host, {
+        mode,
+        interactive: options.tier === "full",
+        lite: options.tier === "lite",
+        onSlow: () => {
+          field.stop();
+          void still(host, mode);
+        },
+      });
+    } catch {
+      await still(host, mode);
+    }
+  };
+  const near = new IntersectionObserver(
+    ([entry]) => {
+      if (entry?.isIntersecting) {
+        near.disconnect();
+        void draw();
+      }
+    },
+    { rootMargin: "50% 0px" },
+  );
+  near.observe(host);
+}
+
+export function start(): void {
+  const options = capability();
+  const root = document.documentElement;
+  void stylesheet().then(() => {
+    root.dataset.motion = "on";
+    for (const host of document.querySelectorAll<HTMLElement>("[data-field]")) {
+      art(host, options);
+    }
+    if (!options.reduced) {
+      void import("./feel").then(({ startFeel }) => startFeel(options));
+    }
+  });
+}

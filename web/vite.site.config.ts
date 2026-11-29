@@ -28,6 +28,8 @@ export default defineConfig({
       input: {
         site: "src/site/site.css",
         pricing: "src/site/islands/pricing.ts",
+        landing: "src/site/islands/landing.ts",
+        motion: "src/site/islands/motion.ts",
         earn: "src/site/islands/earn.ts",
         contact: "src/site/islands/contact.ts",
         grievance: "src/site/islands/grievance.ts",

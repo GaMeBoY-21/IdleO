@@ -15,6 +15,9 @@ import {
 } from "./paths";
 import { column, secondaryButton, primaryButton } from "./ui";
 
+/** The machine-readable security contact (RFC 9116), which scripts/build-site.ts writes. */
+const SECURITY_TXT = "/.well-known/security.txt";
+
 const NAV = [
   { href: PRICING, label: "Pricing" },
   { href: GPUS, label: "GPUs" },
@@ -39,6 +42,7 @@ const FOOTER = [
       { href: TERMS, label: "Terms" },
       { href: PRIVACY, label: "Privacy" },
       { href: SECURITY, label: "Security" },
+      { href: SECURITY_TXT, label: "security.txt" },
     ],
   },
 ] as const;
@@ -55,18 +59,22 @@ const APPEARANCE = [
  * started" button, both into the app at its own address, and the footer with its Appearance switch. Plain markup; the
  * switch is made to work by the one small script every page loads (src/site/islands/theme.ts), and holds its place until
  * then. On a phone the pages sit on a row of their own under the wordmark and the two buttons, so nothing is hidden
- * behind a menu that would need script.
+ * behind a menu that would need script. On the marketing pages (`marketing`: home, Rent and Earn, web/DESIGN.md "Marketing
+ * expression") the header lies over the night hero, its links draw their underline in, and the footer ends on the large
+ * wordmark.
  */
 export function Shell({
   path,
   links,
   apiUrl = null,
+  marketing = false,
   children,
 }: {
   path: string;
   links: EntryLinks;
   /** The control plane's address, for the footer's status line (ADR 0056); none, and the line stays empty. */
   apiUrl?: string | null;
+  marketing?: boolean;
   children: ReactNode;
 }) {
   const current = (href: string) =>
@@ -79,7 +87,10 @@ export function Shell({
       >
         Skip to the content
       </a>
-      <header className="border-b border-hairline">
+      <header
+        className={marketing ? "mk-header" : "border-b border-hairline"}
+        data-scheme={marketing ? "night" : undefined}
+      >
         <div className={`${column} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4`}>
           <a
             href={LANDING}
@@ -94,7 +105,7 @@ export function Shell({
                 key={item.href}
                 href={item.href}
                 aria-current={current(item.href)}
-                className="flex min-h-control items-center rounded-control px-2 text-button text-ink-subtle hover:bg-surface-2 hover:text-ink aria-[current=page]:text-ink pointer-coarse:min-h-touch"
+                className={`flex min-h-control items-center rounded-control px-2 text-button text-ink-subtle hover:text-ink aria-[current=page]:text-ink pointer-coarse:min-h-touch ${marketing ? "mk-u" : "hover:bg-surface-2"}`}
               >
                 {item.label}
               </a>
@@ -122,7 +133,7 @@ export function Shell({
                 <a
                   key={item.href}
                   href={item.href}
-                  className="flex min-h-control items-center text-ink-subtle hover:text-ink pointer-coarse:min-h-touch"
+                  className="mk-u flex min-h-control items-center self-start text-ink-subtle hover:text-ink pointer-coarse:min-h-touch"
                 >
                   {item.label}
                 </a>
@@ -162,6 +173,11 @@ export function Shell({
         <p className="text-small text-ink-tertiary">
           © {brand.name}. We provide the GPU; you bring your own model, data and code.
         </p>
+        {marketing && (
+          <div className="mk-wordmark -mb-10 overflow-hidden" aria-hidden="true">
+            <Wordmark />
+          </div>
+        )}
       </footer>
     </>
   );

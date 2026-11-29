@@ -18,9 +18,8 @@ export const secondaryButton = cn(
 export const largeButton = "min-h-10 rounded-control px-4";
 export const link = "text-ink underline underline-offset-4 hover:text-ink-muted";
 
-/** The cards (web/DESIGN.md "Shapes and space"): a card on the canvas, and a big panel one step up. */
+/** The card (web/DESIGN.md "Shapes and space"): a card on the canvas. */
 export const tile = "rounded-card border border-hairline bg-surface-1 p-6 text-ink";
-export const tileRaised = "rounded-panel border border-hairline bg-surface-2 p-6 text-ink shadow-lift md:p-8";
 /** A framed picture of the product (web/DESIGN.md "The public pages"): a 16 px panel, its figures labelled as examples. */
 export const frame = "rounded-panel border border-hairline bg-surface-1 p-4 shadow-lift md:p-6";
 /** The "Example" label on a picture's figures: the rule against invented numbers still holds. */
@@ -37,9 +36,6 @@ export const readable = "mx-auto max-w-content";
 export const band = "py-10 md:py-16";
 /** A page's headline: 28 px at 600, tight. */
 export const heading = "text-title text-ink";
-/** A section's headline on the landing page, and its smaller sibling. */
-export const bandTitle = "text-hero text-ink";
-export const sectionHeading = "text-hero text-ink";
 /** A sub-section's title on an inner page. */
 export const sectionTitle = "text-section text-ink";
 export const muted = "text-body text-ink-subtle";

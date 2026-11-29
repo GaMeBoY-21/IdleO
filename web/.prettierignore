@@ -13,6 +13,8 @@ dist-firebase-admin
 dist-firebase-admin-ssr
 dist-site
 dist-site-ssr
+dist-site-motion
+dist-site-local-motion
 dist-website
 dist-local
 dist-site-local

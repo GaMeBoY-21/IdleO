@@ -17,6 +17,8 @@ export default defineConfig(
       "dist-ssr",
       "dist-site",
       "dist-site-ssr",
+      "dist-site-motion",
+      "dist-site-local-motion",
       "dist-firebase",
       "dist-host",
       "dist-host-ssr",

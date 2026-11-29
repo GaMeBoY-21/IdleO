@@ -318,6 +318,11 @@ export const spacing = {
   "hero-chart": 168,
   /** A step card on the website, at its least. */
   step: 256,
+  /** The marketing pages (web/DESIGN.md "Marketing expression"): the story's stage of product panels, the sandbox's
+   * exploded view, and the developers' code panel, the same height before it types and after. */
+  stage: 520,
+  sandbox: 480,
+  code: 304,
 } as const;
 
 /**
@@ -373,6 +378,32 @@ export const motion = {
   /** The running pulse: the only continuous motion beside the shimmer. */
   pulse: 2_000,
   easing: { enter: "cubic-bezier(0, 0, 0.2, 1)", leave: "cubic-bezier(0, 0, 0.2, 1)" },
+} as const;
+
+/**
+ * The marketing expression (web/DESIGN.md "Marketing expression"): the website's home, Rent and Earn pages go further
+ * than the app, with the same colours and fonts. Headlines larger than `display`, one long-settling curve for every reveal
+ * and hand-over, a load sequence that never holds back the text, the cursor's follow, and how strongly volt glows and the
+ * film grain shows. The app never uses these.
+ */
+export const marketing = {
+  /** Headline sizes past `display`: px, set at 600 with tight tracking (px). */
+  type: {
+    statement: { size: 72, lineHeight: 72, tracking: -2.9 },
+    poster: { size: 120, lineHeight: 108, tracking: -5.4 },
+  },
+  /** Fast out, long settle (an exponential ease-out): reveals, panels, the cursor's growth. */
+  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
+  /** A reveal on scroll, ms. */
+  reveal: 900,
+  /** The whole page-load sequence, ms: under 1.2 s, and the headline is painted from its first frame. */
+  load: 1_100,
+  /** How much of the gap to the pointer the custom cursor closes each frame (at 60 fps). */
+  cursorFollow: 0.2,
+  /** Volt's glow behind a night band: its opacity. */
+  glow: 0.18,
+  /** The film grain's opacity. */
+  grain: 0.05,
 } as const;
 
 /**

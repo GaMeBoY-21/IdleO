@@ -42,7 +42,8 @@ export function pages(context: SiteContext): PageDef[] {
       description:
         "Fine-tune a model or run your code on a gaming GPU in India, by the minute, in rupees. You bring your model, data and code; we provide the GPU.",
       body: <Landing context={context} />,
-      islands: ["pricing"],
+      islands: ["landing", "motion"],
+      marketing: true,
     },
     {
       path: PRICING,
@@ -58,7 +59,8 @@ export function pages(context: SiteContext): PageDef[] {
       description:
         "How renting a GPU works, the GPUs online and what they cost right now, how the sandbox keeps your job apart, and the questions people ask first.",
       body: <Rent context={context} />,
-      islands: ["pricing"],
+      islands: ["pricing", "motion"],
+      marketing: true,
     },
     {
       path: GPUS,
@@ -74,7 +76,8 @@ export function pages(context: SiteContext): PageDef[] {
       description:
         "Rent out your RTX laptop or desktop while you aren't using it. How it stays safe, what you need, and an honest earnings estimate.",
       body: <Earn apiUrl={context.apiUrl} links={context.links} />,
-      islands: ["earn"],
+      islands: ["earn", "motion"],
+      marketing: true,
     },
     {
       path: TERMS,
@@ -138,7 +141,7 @@ export function pages(context: SiteContext): PageDef[] {
 /** One page's body as HTML inside the shared frame. */
 export function renderPage(page: PageDef, links: EntryLinks, apiUrl: string | null = null): string {
   return renderToStaticMarkup(
-    <Shell path={page.path} links={links} apiUrl={apiUrl}>
+    <Shell path={page.path} links={links} apiUrl={apiUrl} marketing={page.marketing ?? false}>
       {page.body}
     </Shell>,
   );

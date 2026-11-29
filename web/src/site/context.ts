@@ -58,6 +58,8 @@ export interface PageDef {
   title: string;
   description: string;
   body: React.ReactNode;
-  /** The scripts the page loads: none, unless it has something live. */
-  islands: ("pricing" | "earn" | "contact" | "grievance" | "schemaLinks")[];
+  /** The scripts the page loads: none, unless it has something live. `motion` loads the marketing pages' motion build. */
+  islands: ("pricing" | "landing" | "earn" | "contact" | "grievance" | "schemaLinks" | "motion")[];
+  /** A marketing page (web/DESIGN.md "Marketing expression"): the header over its night hero, and the large wordmark. */
+  marketing?: boolean;
 }

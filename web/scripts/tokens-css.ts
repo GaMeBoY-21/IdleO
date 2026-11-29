@@ -8,6 +8,7 @@ import {
   eyebrow,
   fonts,
   layout,
+  marketing,
   motion,
   radii,
   shadows,
@@ -75,6 +76,18 @@ ${vars(themes.light, "    ")}
 :root[data-theme="light"] {
 ${vars(themes.light)}
   color-scheme: light;
+}
+/* A night band of the marketing pages (web/DESIGN.md "Marketing expression"): the dark theme whatever the page's, for the
+   light field and the closing band, and the header over them. */
+[data-scheme="night"] {
+${vars(Object.fromEntries(Object.entries(themes.dark).filter(([name, value]) => value !== themes.light[name as keyof typeof themes.light] && !["success", "warning", "danger", "info", "danger-fg"].includes(name))))}
+  color-scheme: dark;
+}
+:root {
+  --marketing-glow: ${marketing.glow};
+  --marketing-grain: ${marketing.grain};
+  --duration-reveal: ${marketing.reveal}ms;
+  --duration-load: ${marketing.load}ms;
 }
 
 ${Object.entries(layers)
@@ -144,6 +157,13 @@ ${Object.entries(radii)
   --container-price: ${px(layout.price)};
   --container-amount: ${layout.amount};
   --ease-enter: ${motion.easing.enter};
+  --ease-marketing: ${marketing.ease};
+${Object.entries(marketing.type)
+  .map(
+    ([name, { size, lineHeight, tracking }]) =>
+      `  --text-${name}: ${px(size)};\n  --text-${name}--line-height: ${px(lineHeight)};\n  --text-${name}--letter-spacing: ${tracking}px;\n  --text-${name}--font-weight: 600;`,
+  )
+  .join("\n")}
   --ease-leave: ${motion.easing.leave};
   --default-transition-duration: ${motion.durations.press}ms;
   --duration-appear: ${motion.durations.appear}ms;

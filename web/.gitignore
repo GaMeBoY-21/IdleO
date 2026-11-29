@@ -4,6 +4,8 @@ dist-ssr/
 dist-sourcemaps/
 dist-*-sourcemaps/
 dist-site/
+dist-site-motion/
+dist-site-local-motion/
 dist-site-ssr/
 dist-firebase/
 # The host site's build and pre-render, and a second build's (ADR 0058).

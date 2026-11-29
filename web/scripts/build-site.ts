@@ -1,7 +1,9 @@
 // The website's own output (ADR 0029): writes the public pages into dist-website/, apart from the app's dist/. They are
 // plain HTML drawn at build time by src/site/render.tsx (built apart from the app, vite.site.config.ts), linking the
 // style sheet and, on the two pages with something live, one small script. Nothing of the app is on them. Also writes
-// the 404 page, sitemap.xml, robots.txt, the headers a host should send, and the redirect from the old landing page.
+// the 404 page, sitemap.xml, robots.txt, the headers a host should send, and the redirect from the old landing page. The
+// marketing pages' motion is a build of its own (vite.motion.config.ts): its files are copied under /site-assets/motion/
+// and its entry is named on the pages that load it, for src/site/islands/motion.ts to fetch after the page has painted.
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -18,6 +20,7 @@ import { siteContext } from "./site/context.ts";
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const dist = here(`${process.env.IDLEO_WEBSITE_DIST ?? "dist-website"}/`);
 const siteDist = here(`${process.env.IDLEO_SITE_DIST ?? "dist-site"}/`);
+const motionDist = here(`${process.env.IDLEO_SITE_DIST ?? "dist-site"}-motion/`);
 
 type Chunk = { file: string; css?: string[]; imports?: string[]; isEntry?: boolean };
 const manifest = JSON.parse(readFileSync(`${siteDist}.vite/manifest.json`, "utf8")) as Record<string, Chunk>;
@@ -26,6 +29,14 @@ const env = process.env;
 // A deployed build needs every site's address; a local one has the local stack's (start.sh): the website at :3002, the
 // renter app at :3000, the host site at :3003.
 const { site: siteUrl, app: appUrl, host: hostUrl } = assertSiteAddresses(env);
+const motionManifest = JSON.parse(readFileSync(`${motionDist}.vite/manifest.json`, "utf8")) as Record<
+  string,
+  Chunk
+>;
+const motionEntry = motionManifest["src/motion/index.ts"]?.file;
+if (!motionEntry) {
+  throw new Error("no src/motion/index.ts in the motion build's manifest (vite.motion.config.ts)");
+}
 const stylesheet = manifest["src/site/site.css"]?.file;
 if (!stylesheet) {
   throw new Error("no style sheet for the public pages in the site build's manifest");
@@ -52,6 +63,8 @@ function script(source: string): { entry: string; preload: string[] } {
 
 const ISLANDS = {
   pricing: "src/site/islands/pricing.ts",
+  landing: "src/site/islands/landing.ts",
+  motion: "src/site/islands/motion.ts",
   earn: "src/site/islands/earn.ts",
   contact: "src/site/islands/contact.ts",
   grievance: "src/site/islands/grievance.ts",
@@ -115,7 +128,7 @@ function document(page: PageDef, body: string): string {
     <link rel="stylesheet" href="/${stylesheet}" />
 ${preloads.map((file) => `    <link rel="modulepreload" href="/${file}" />`).join("\n")}
   </head>
-  <body data-api="${escape(env.VITE_API_URL ?? "")}" data-app="${escape(appUrl)}">
+  <body data-api="${escape(env.VITE_API_URL ?? "")}" data-app="${escape(appUrl)}"${page.islands.includes("motion") ? ` data-motion="/${motionEntry}"` : ""}>
 ${tighten(body)}
 ${loaded.map((one) => `    <script type="module" src="/${one.entry}"></script>`).join("\n")}
   </body>
@@ -144,6 +157,14 @@ mkdirSync(maps, { recursive: true });
 for (const file of readdirSync(`${dist}site-assets`)) {
   if (file.endsWith(".map")) {
     renameSync(`${dist}site-assets/${file}`, `${maps}${file}`);
+  }
+}
+// The motion build's files, beside the pages' own, and its source maps beside theirs.
+cpSync(`${motionDist}site-assets/motion`, `${dist}site-assets/motion`, { recursive: true });
+mkdirSync(`${maps}motion`, { recursive: true });
+for (const file of readdirSync(`${dist}site-assets/motion`)) {
+  if (file.endsWith(".map")) {
+    renameSync(`${dist}site-assets/motion/${file}`, `${maps}motion/${file}`);
   }
 }
 // The font and the icon are the app's own files, shared by both builds.

@@ -125,3 +125,314 @@
     @apply mr-2 inline-block rounded-tag bg-surface-3 px-2 font-mono text-caption font-medium;
   }
 }
+
+/* The marketing expression (web/DESIGN.md "Marketing expression"): the home, Rent and Earn pages go further than the app
+   with light, glow, grain and depth around volt, from the same tokens. This is the page as it stands with no script at
+   all, complete and readable; the motion build (src/motion/) only adds to it. Glows are a token colour under opacity
+   (color-mix would be written twice for old browsers). Effect parameters that are not sizes of the interface (a glow's
+   reach, the 3D view's perspective, the grain's tile) are written beside their effect. */
+:root {
+  /* The page's own canvas, for a night band to hand over to: resolved here, so it stays the page's inside the band. */
+  --page-canvas: var(--canvas);
+}
+
+@layer components {
+  /* The film grain: one small tile of noise over everything, faint, never in the way of a click. */
+  .mk::after {
+    @apply z-raised;
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--marketing-grain);
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .mk-header {
+    @apply z-sticky;
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  /* Links whose underline draws in from the left. */
+  .mk-u {
+    position: relative;
+  }
+  .mk-u::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 var(--spacing-1);
+    border-top: 1px solid;
+    transform: scaleX(0);
+    transform-origin: right;
+  }
+  .mk-u:hover::after,
+  .mk-u[aria-current="page"]::after {
+    transform: none;
+    transform-origin: left;
+  }
+  /* A night band: the hero and the closing call, dark whatever the page's theme, handing over to the page. */
+  .mk-night {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  .mk-hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 100svh;
+    padding-block: var(--spacing-40) var(--spacing-10);
+    @variant md {
+      padding-block: var(--spacing-32) var(--spacing-12);
+    }
+  }
+  .mk-hero-short {
+    min-height: 88svh;
+    --field: 0.45;
+  }
+  /* The art behind a night band: a glow of volt until the light field, or its still frame, fades in over it. */
+  .mk-art,
+  .mk-art::before,
+  .mk-art::after,
+  .mk-art > canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mk-art {
+    z-index: -1;
+    --at: 70% 44%;
+  }
+  .mk-art[data-field="calm"] {
+    --at: 50% 60%;
+  }
+  .mk-art::before {
+    content: "";
+    background: radial-gradient(50% 56% at var(--at), var(--volt), transparent 72%);
+    opacity: var(--marketing-glow);
+  }
+  .mk-art::after {
+    content: "";
+    background: linear-gradient(var(--page-canvas), transparent 26%, transparent 66%, var(--page-canvas));
+  }
+  .mk-hero .mk-art::after {
+    background: linear-gradient(transparent calc(100% - var(--spacing-16)), var(--page-canvas));
+  }
+  .mk-art > canvas {
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .mk-art[data-ready] > canvas {
+    opacity: var(--field, 1);
+    /* Behind the headline on a phone, the field steps back so the words stay first. */
+    @variant max-md {
+      opacity: 0.55;
+    }
+  }
+  /* The load sequence: the headline is painted from its first frame and rises into place; the rest follows. */
+  .mk-rise {
+    display: block;
+    overflow: clip;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+  }
+  .mk-rise > span {
+    display: block;
+    animation: mk-rise var(--duration-load) var(--ease-marketing) both calc(var(--i, 0) * 70ms);
+  }
+  .mk-enter {
+    animation: mk-enter var(--duration-load) var(--ease-marketing) both calc(240ms + var(--i, 0) * 80ms);
+  }
+  .mk-dot {
+    width: var(--spacing-1\.5);
+    height: var(--spacing-1\.5);
+    border-radius: 50%;
+    background: var(--live);
+    box-shadow: 0 0 10px var(--live);
+  }
+  .mk-dot-off {
+    background: var(--hairline-tertiary);
+    box-shadow: none;
+  }
+  .mk-mono,
+  .mk-step-n,
+  .mk-layer,
+  .mk-code {
+    font-family: var(--font-mono);
+  }
+  /* A panel: a surface whose 1 px hairline catches the light, from the top edge at rest and from the pointer when the
+     cursor is over it (--mx and --my, set by the motion build). */
+  .mk-panel {
+    position: relative;
+    border: 1px solid transparent;
+    border-radius: var(--radius-panel);
+    background:
+      linear-gradient(var(--surface-2), var(--surface-1)) padding-box,
+      radial-gradient(
+          320px circle at var(--mx, 50%) var(--my, 0%),
+          var(--glint, var(--hairline-tertiary)),
+          var(--hairline) 70%
+        )
+        border-box;
+  }
+  .mk-panel[data-lit] {
+    --glint: var(--volt);
+  }
+  /* The live strip under the hero: its place held, and nothing in it shown, until there is something real to say. */
+  .mk-strip-content {
+    visibility: hidden;
+    opacity: 0;
+  }
+  [data-state="loaded"] .mk-strip-content {
+    visibility: visible;
+    opacity: 1;
+  }
+  /* Everything that moves here moves on the one long-settling curve. */
+  .mk-u::after,
+  .mk-strip-content,
+  .mk-step,
+  .mk-plus,
+  .mk-art > canvas {
+    transition: var(--duration-reveal) var(--ease-marketing);
+    transition-property: opacity, transform;
+  }
+  .mk-step {
+    border-top: 1px solid var(--hairline);
+  }
+  .mk-step-n {
+    font-size: var(--text-caption);
+    color: var(--live);
+  }
+  /* The sandbox, as an exploded view: the layers apart, each named. */
+  .mk-stack-view {
+    display: grid;
+    place-items: center;
+    height: var(--spacing-sandbox);
+    perspective: 1800px;
+    /* On a phone the turned plates would reach past the page's edge. */
+    @variant max-md {
+      overflow: clip;
+    }
+  }
+  .mk-stack {
+    --layer-gap: 52px;
+    position: relative;
+    width: min(76%, var(--spacing-80));
+    aspect-ratio: 1.2;
+    transform-style: preserve-3d;
+    transform: translateY(80px) rotateX(58deg) rotateZ(-38deg);
+  }
+  .mk-layer {
+    opacity: 0.94;
+    transform: translateZ(calc(var(--i) * var(--layer-gap)));
+  }
+  .mk-layer[data-kind="laptop"] {
+    background: repeating-linear-gradient(90deg, var(--hairline) 0 1px, transparent 0 22px) var(--surface-1);
+  }
+  .mk-layer[data-kind="space"] {
+    border-style: dashed;
+  }
+  .mk-layer[data-kind="firewall"] {
+    background: repeating-linear-gradient(135deg, var(--hairline-tertiary) 0 1px, transparent 0 12px)
+      var(--surface-2);
+  }
+  .mk-layer:is([data-kind="container"], [data-kind="firewall"]) {
+    border-color: var(--volt);
+  }
+  .mk-layer[data-kind="disk"] {
+    border-color: var(--volt);
+    background: radial-gradient(var(--volt), var(--surface-3) 75%);
+    color: var(--on-volt);
+    box-shadow: 0 0 56px -8px var(--volt);
+  }
+  /* Developers: the code panel, the same height before it types itself in and after. */
+  .mk-code {
+    font-size: var(--text-small);
+    line-height: var(--text-body--line-height);
+    color: var(--ink-muted);
+  }
+  .mk-code-line {
+    display: block;
+    width: max-content;
+    min-height: 1lh;
+    white-space: pre;
+  }
+  /* The questions: open and close smoothly where the browser can size to content. */
+  .mk-faq details {
+    border-bottom: 1px solid var(--hairline);
+    interpolate-size: allow-keywords;
+  }
+  .mk-faq details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--duration-reveal) var(--ease-marketing),
+      content-visibility var(--duration-reveal) allow-discrete;
+  }
+  .mk-faq details[open]::details-content {
+    block-size: auto;
+  }
+  .mk-faq summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .mk-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .mk-plus {
+    flex: none;
+    font-size: var(--text-section);
+  }
+  [open] .mk-plus {
+    transform: rotate(45deg);
+  }
+  .mk-range {
+    width: 100%;
+    accent-color: var(--volt);
+  }
+  /* The GPU sizes as one segmented control of radio buttons. */
+  .mk-segment :checked + span {
+    border-color: var(--hairline-tertiary);
+    background: var(--surface-4);
+    color: var(--ink);
+  }
+  .mk-segment :focus-visible + span {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  /* The footer's large wordmark, as wide as the frame (it is 3 em across), cut by the page's edge. */
+  .mk-wordmark {
+    color: var(--hairline-strong);
+    line-height: 0.8;
+    font-size: min(30vw, var(--spacing-96));
+  }
+}
+
+/* Outside the layers, so they outrank the text-size utilities they extend. */
+/* The headlines past the app's sizes, on a wide screen: a section's, and the page's own. */
+.mk-h2 {
+  @variant xl {
+    font-size: var(--text-statement);
+    line-height: var(--text-statement--line-height);
+    letter-spacing: var(--text-statement--letter-spacing);
+  }
+}
+.mk-h1 {
+  @variant xl {
+    font-size: var(--text-poster);
+    line-height: var(--text-poster--line-height);
+    letter-spacing: var(--text-poster--letter-spacing);
+  }
+}
+@keyframes mk-rise {
+  from {
+    transform: translate3d(0, 40%, 0);
+  }
+}
+@keyframes mk-enter {
+  from {
+    transform: translate3d(0, var(--spacing-4), 0);
+  }
+}
