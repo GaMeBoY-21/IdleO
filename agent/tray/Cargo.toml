@@ -30,7 +30,7 @@ agent-windows = { path = "../agent-windows" }
 # The menu is muda's, re-exported by tray-icon as tray_icon::menu, so the two always agree.
 tao = { version = "0.37.1", default-features = false, features = ["rwh_06"] }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
-tray-icon = { version = "0.26.1", default-features = false }
+tray-icon = { version = "0.27.0", default-features = false }
 # The IdleO window: the same WebView2 as the setup window (ADR 0061).
 wry = { version = "0.57.0", default-features = false, features = ["os-webview"] }
 
