@@ -62,6 +62,9 @@ jobs:
         run: scripts/k8s/up.sh
       - name: Smoke
         run: scripts/k8s/smoke.sh
+      # Rotating the database's application password, as docs/runbooks/secrets.md says.
+      - name: Rotation
+        run: scripts/k8s/rotation-test.sh
       - name: Memory
         if: always()
         run: scripts/k8s/status.sh || true
