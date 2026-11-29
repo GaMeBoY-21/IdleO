@@ -132,7 +132,7 @@ const redirects: Record<string, string> =
       : {};
 writeFileSync(`${dist}rewrites.json`, `${JSON.stringify(rewrites, null, 2)}\n`);
 writeFileSync(`${dist}redirects.json`, `${JSON.stringify(redirects, null, 2)}\n`);
-writeFileSync(`${dist}headers.json`, `${JSON.stringify(securityHeaders(csp), null, 2)}\n`);
+writeFileSync(`${dist}headers.json`, `${JSON.stringify(securityHeaders(csp, process.env), null, 2)}\n`);
 // Where to report a security problem (RFC 9116), on this site as on the website, pointing at the website's policy.
 mkdirSync(`${dist}.well-known`, { recursive: true });
 writeFileSync(
