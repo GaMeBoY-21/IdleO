@@ -9,8 +9,9 @@ import { assertSiteAddresses } from "../src/build-settings.ts";
 import { brand } from "../src/brand/brand.ts";
 import { themeBootScript } from "../src/design/theme.ts";
 import { contentSecurityPolicy, securityHeaders } from "../src/security/headers.ts";
+import { securityTxt } from "../src/security/security-txt.ts";
 import type { PageDef, SiteContext } from "../src/site/context.ts";
-import { OLD_LANDING, LANDING, type EntryLinks } from "../src/site/paths.ts";
+import { OLD_LANDING, LANDING, SECURITY, type EntryLinks } from "../src/site/paths.ts";
 import { writePagesConfig } from "./pages-config.ts";
 import { siteContext } from "./site/context.ts";
 
@@ -186,4 +187,13 @@ writeFileSync(
     .join("\n")}\n</urlset>\n`,
 );
 writeFileSync(`${dist}robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
+mkdirSync(`${dist}.well-known`, { recursive: true });
+writeFileSync(
+  `${dist}.well-known/security.txt`,
+  securityTxt({
+    policy: `${siteUrl}${SECURITY}`,
+    canonical: `${siteUrl}/.well-known/security.txt`,
+    now: new Date(),
+  }),
+);
 console.log(`build-site: ${all.length} public pages, ${context.docs.length} of them docs`);

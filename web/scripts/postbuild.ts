@@ -17,6 +17,7 @@ import {
   creditHeaders,
   securityHeaders,
 } from "../src/security/headers.ts";
+import { SECURITY_POLICY_PATH, securityTxt } from "../src/security/security-txt.ts";
 
 const site = siteOf(process.env);
 const distName = distOf(site, process.env.IDLEO_DIST);
@@ -132,6 +133,16 @@ const redirects: Record<string, string> =
 writeFileSync(`${dist}rewrites.json`, `${JSON.stringify(rewrites, null, 2)}\n`);
 writeFileSync(`${dist}redirects.json`, `${JSON.stringify(redirects, null, 2)}\n`);
 writeFileSync(`${dist}headers.json`, `${JSON.stringify(securityHeaders(csp), null, 2)}\n`);
+// Where to report a security problem (RFC 9116), on this site as on the website, pointing at the website's policy.
+mkdirSync(`${dist}.well-known`, { recursive: true });
+writeFileSync(
+  `${dist}.well-known/security.txt`,
+  securityTxt({
+    policy: `${addresses.site}${SECURITY_POLICY_PATH}`,
+    canonical: `${addresses[site]}/.well-known/security.txt`,
+    now: new Date(),
+  }),
+);
 // The headers of a page that has its own, instead of headers.json's: the Credit page (docs/runbooks/deployment.md).
 writeFileSync(
   `${dist}path-headers.json`,
