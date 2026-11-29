@@ -71,3 +71,22 @@ tests:
           path: "spec.ingress[0].from[0].podSelector.matchLabels"
           value: { app.kubernetes.io/name: traefik }
       - equal: { path: "spec.ingress[0].ports[0].port", value: http }
+  - it: reaches the database and Valkey over TLS, trusting only each one's CA, and holds no CA's key
+    template: templates/control-plane.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: database-ca, secret: { secretName: idleo-database-ca, items: [{ key: ca.crt, path: ca.crt }] } }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: valkey-ca, secret: { secretName: idleo-valkey-tls, items: [{ key: ca.crt, path: ca.crt }] } }
+      - contains:
+          path: "spec.template.spec.containers[0].volumeMounts"
+          content: { name: valkey-ca, mountPath: /etc/idleo/valkey-ca, readOnly: true }
+  - it: speaks to Valkey only over TLS, checked against the internal CA
+    template: templates/configmap.yaml
+    asserts:
+      - equal: { path: data.SPRING_DATA_REDIS_URL, value: "rediss://idleo:${VALKEY_PASSWORD}@idleo-valkey:6379" }
+      - equal: { path: data.SPRING_DATA_REDIS_SSL_BUNDLE, value: valkey }
+      - equal: { path: data.SPRING_SSL_BUNDLE_PEM_VALKEY_TRUSTSTORE_CERTIFICATE, value: file:/etc/idleo/valkey-ca/ca.crt }

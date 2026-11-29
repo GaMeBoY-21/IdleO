@@ -1,5 +1,6 @@
 package com.idleo.controlplane.agentgateway.internal;
 
+import com.idleo.controlplane.ValkeyHints;
 import com.idleo.controlplane.agentgateway.SessionCredentials;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +14,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.data.redis.connection.Message;
-import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -32,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 @ConditionalOnBooleanProperty(name = "spring.grpc.server.enabled", matchIfMissing = true)
-class CommandDelivery implements MessageListener {
+class CommandDelivery implements ValkeyHints.Listener {
 
     static final String CHANNEL_PREFIX = "agentgateway:commands:";
 
@@ -189,6 +189,12 @@ class CommandDelivery implements MessageListener {
                         .setRefreshCredentials(
                                 message.getRefreshCredentials().toBuilder().setCredentials(minted.get()))
                         .build();
+    }
+
+    /** Subscribed to this instance's hints again: delivers what was hinted while no one here could hear it. */
+    @Override
+    public void catchUp() {
+        sweep();
     }
 
     /** Catches anything a hint missed, and marks commands that expired undelivered. */

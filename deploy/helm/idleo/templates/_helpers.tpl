@@ -170,3 +170,32 @@ idleo.in/internet-client: "true"
 idleo.in/mail-client: "true"
 idleo.in/development-client: "true"
 {{- end }}
+
+{{/*
+The database's address (ADR 0062): the Cluster's -rw Service over TLS, its certificate checked against the Cluster's own
+CA and its name (verify-full), so nothing in between can read or answer for it. Called with (list $ cluster).
+*/}}
+{{- define "idleo.databaseUrl" -}}
+{{- $root := index . 0 -}}
+jdbc:postgresql://{{ index . 1 }}-rw:5432/{{ $root.Values.database.name }}?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt
+{{- end }}
+
+{{/* The Cluster's CA certificate alone, never its key, for idleo.databaseUrl. Called with the Cluster's name. */}}
+{{- define "idleo.databaseCaVolume" -}}
+- name: database-ca
+  secret: { secretName: {{ . }}-ca, items: [{ key: ca.crt, path: ca.crt }] }
+{{- end }}
+
+{{- define "idleo.databaseCaMount" -}}
+- { name: database-ca, mountPath: /etc/idleo/database-ca, readOnly: true }
+{{- end }}
+
+{{/* The internal CA's certificate alone, from Valkey's certificate Secret, to check Valkey by (internal-tls.yaml). */}}
+{{- define "idleo.valkeyCaVolume" -}}
+- name: valkey-ca
+  secret: { secretName: idleo-valkey-tls, items: [{ key: ca.crt, path: ca.crt }] }
+{{- end }}
+
+{{- define "idleo.valkeyCaMount" -}}
+- { name: valkey-ca, mountPath: /etc/idleo/valkey-ca, readOnly: true }
+{{- end }}

@@ -23,6 +23,13 @@ spec:
   postgresql:
     parameters:
       {{- toYaml $db.parameters | nindent 6 }}
+    # TLS or nothing over the network (ADR 0062): every connection from another pod is refused unless it's encrypted.
+    # CloudNativePG's own (replication, the instance manager) already are, or come through the local socket. The pod's
+    # own loopback, which only kubectl exec or port-forward reach (a cluster administrator's rights), still needs the
+    # password: port-forward drops encrypted connections (scripts/k8s/smoke.sh).
+    pg_hba:
+      - host all all 127.0.0.1/32 scram-sha-256
+      - hostnossl all all all reject
     synchronous:
       method: any
       number: 1
@@ -42,6 +49,7 @@ spec:
       - name: idleo_migration
         ensure: present
         login: true
+        connectionLimit: {{ $db.connectionLimits.migration }}
         passwordSecret:
           name: {{ $db.migrationSecret }}
       - name: idleo_application
@@ -50,6 +58,7 @@ spec:
       - name: idleo_app
         ensure: present
         login: true
+        connectionLimit: {{ $db.connectionLimits.app }}
         inRoles: [idleo_application, pg_monitor]
         passwordSecret:
           name: {{ $db.applicationSecret }}

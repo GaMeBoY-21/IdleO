@@ -117,12 +117,16 @@ spec:
           {{- include "idleo.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+            {{- include "idleo.databaseCaMount" . | nindent 12 }}
+            {{- include "idleo.valkeyCaMount" . | nindent 12 }}
             {{- if .Values.development.catalog }}
             - { name: catalog, mountPath: /etc/idleo/catalog, readOnly: true }
             {{- end }}
       volumes:
         - name: tmp
           emptyDir: { medium: Memory, sizeLimit: 64Mi }
+        {{- include "idleo.databaseCaVolume" "idleo-database" | nindent 8 }}
+        {{- include "idleo.valkeyCaVolume" . | nindent 8 }}
         {{- with .Values.development.catalog }}
         - name: catalog
           configMap: { name: {{ . }} }

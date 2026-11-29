@@ -6,7 +6,7 @@ The control plane and operator commands read the password from the same Secret (
 
 ```sh
 export KUBECONFIG=<the cluster's>     # the Mac's: private/k8s/kubeconfig
-kubectl -n idleo exec idleo-valkey-0 -- valkey-cli --user idleo ping      # PONG (the pod has its own password)
+kubectl -n idleo exec idleo-valkey-0 -- valkey-cli --tls --cacert /run/valkey-tls/ca.crt --user idleo ping      # PONG (the pod has its own password)
 ```
 
 ## Rotating it
@@ -18,7 +18,7 @@ Valkey accepts the previous password too while the Secret has a `previous-passwo
 3. Restart Valkey, so it accepts both: `kubectl -n idleo rollout restart statefulset/idleo-valkey`, then `kubectl -n idleo rollout status statefulset/idleo-valkey`.
 4. Restart the control planes, so they use the new one: `kubectl -n idleo rollout restart deployment/idleo-control-plane-primary` (under Flagger; `deployment/idleo-control-plane` on plain Helm). One at a time, each ready before the next goes, as every rollout is.
 5. Remove `previous-password` from the Secret in a second pull request, and restart Valkey once more (step 3): the old password stops working.
-6. Check: `kubectl -n idleo exec idleo-valkey-0 -- valkey-cli --user idleo ping` answers PONG, and the control planes' readiness is UP.
+6. Check: `kubectl -n idleo exec idleo-valkey-0 -- valkey-cli --tls --cacert /run/valkey-tls/ca.crt --user idleo ping` answers PONG, and the control planes' readiness is UP.
 
 On the Mac, delete the `VALKEY_PASSWORD` line from `private/k8s/database.env` and run `scripts/k8s/secrets.sh --make`, which makes a fresh one and encrypts every local Secret again (commit the result).
 

@@ -31,19 +31,23 @@ spec:
         {{- with .Values.operator.database }}
         # Another Cluster's primary, not the live database's: a restored one (ops/backup/restore.sh).
         - name: SPRING_DATASOURCE_URL
-          value: "jdbc:postgresql://{{ . }}-rw:5432/{{ $.Values.database.name }}"
+          value: {{ include "idleo.databaseUrl" (list $ .) | quote }}
         {{- end }}
       resources:
         {{- toYaml .Values.migration.resources | nindent 8 }}
       {{- include "idleo.containerSecurity" . | nindent 6 }}
       volumeMounts:
         - { name: tmp, mountPath: /tmp }
+        {{- include "idleo.databaseCaMount" . | nindent 8 }}
+        {{- include "idleo.valkeyCaMount" . | nindent 8 }}
         {{- if .Values.development.catalog }}
         - { name: catalog, mountPath: /etc/idleo/catalog, readOnly: true }
         {{- end }}
   volumes:
     - name: tmp
       emptyDir: { medium: Memory, sizeLimit: 16Mi }
+    {{- include "idleo.databaseCaVolume" (.Values.operator.database | default "idleo-database") | nindent 4 }}
+    {{- include "idleo.valkeyCaVolume" . | nindent 4 }}
     {{- with .Values.development.catalog }}
     - name: catalog
       configMap: { name: {{ . }} }

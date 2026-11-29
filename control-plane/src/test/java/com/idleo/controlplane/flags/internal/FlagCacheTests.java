@@ -109,4 +109,39 @@ class FlagCacheTests {
         cache.reload();
         assertThat(cache.pause(Flag.PAYOUTS_SEND)).isPresent();
     }
+
+    @Test
+    void aReadThatStartedEarlierNeverReplacesOneThatStartedLater() throws Exception {
+        var paused = allRunning();
+        paused.put(Flag.MAINTENANCE, new FlagCache.Row(Flag.MAINTENANCE, true, null, false));
+        var slowReadStarted = new java.util.concurrent.CountDownLatch(1);
+        var slowReadMayFinish = new java.util.concurrent.CountDownLatch(1);
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        database.set(() -> {
+            if (calls.incrementAndGet() == 1) {
+                // The timer's read: it saw the flags before the pause, and is slow to come back.
+                var before = allRunning();
+                slowReadStarted.countDown();
+                try {
+                    slowReadMayFinish.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return before;
+            }
+            return paused;
+        });
+
+        var timer = Thread.ofVirtual().start(cache::reload);
+        slowReadStarted.await();
+        assertThat(cache.reload())
+                .as("the hint's read, after the pause committed")
+                .isTrue();
+        slowReadMayFinish.countDown();
+        timer.join();
+
+        assertThat(cache.pause(Flag.MAINTENANCE))
+                .as("the older read came back last")
+                .isPresent();
+    }
 }

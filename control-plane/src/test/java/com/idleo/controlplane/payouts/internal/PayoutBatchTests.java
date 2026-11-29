@@ -8,12 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -214,5 +216,33 @@ class PayoutBatchTests {
             }
         });
         assertThat(words).containsExactly("their UPI ID changed too recently");
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyReleasesOfOneBatchAtOncePayEachHostOnce() throws Exception {
+        var owner = payees.earningAndVerified(30_000);
+        clock.advance(PayoutsTests.PAST_WINDOW);
+        var batch = batch();
+
+        var released = Races.atOnce(() -> {
+            runs.release(batch.id(), UUID.randomUUID(), OPERATOR);
+            return true;
+        });
+
+        assertThat(released).filteredOn(outcome -> outcome.thrown() == null).hasSize(1);
+        assertThat(released)
+                .filteredOn(outcome -> outcome.thrown() != null)
+                .allSatisfy(outcome -> assertThat(outcome.thrown()).isInstanceOf(PayoutRuns.Refused.class));
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from payouts.payouts where run_id = ? and user_id = ?",
+                        Long.class,
+                        batch.id(),
+                        owner.id()))
+                .isOne();
+        assertThat(Payees.balance(jdbc, "payouts_in_flight", owner.id())
+                        + Payees.balance(jdbc, "payouts_paid", owner.id()))
+                .isEqualTo(item(batch, owner.id()).quote().grossPaise());
+        Races.ledgerHolds(jdbc);
     }
 }

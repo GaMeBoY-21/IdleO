@@ -31,6 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       the security log (ADR 0037), once.
  *   <li>The provider's verified email is the account's: when a token brings a different one, the account takes it
  *       and the change goes in the security log.
+ *   <li>Once the account signed out everywhere, a token from a sign-in before then ({@code auth_time}, which a
+ *       refreshed token keeps) is refused, however fresh the token itself: only signing in again comes back in.
  * </ul>
  */
 @Service
@@ -70,6 +72,9 @@ class SignInService {
     SignInOutcome signIn(SignInClaims claims) {
         var existing = find(claims);
         if (existing.isPresent()) {
+            if (signedOut(existing.get(), claims)) {
+                return new SignInOutcome.SignedOut(existing.get().userId());
+            }
             touch(existing.get());
             signedIn(existing.get(), claims);
             followEmail(existing.get(), claims);
@@ -127,7 +132,8 @@ class SignInService {
 
     private Optional<KnownIdentity> find(SignInClaims claims) {
         return jdbc.sql("""
-                        select e.id, e.user_id, e.last_sign_in_at, e.signed_in_at, u.status, u.email
+                        select e.id, e.user_id, e.last_sign_in_at, e.signed_in_at, u.status, u.email,
+                            u.tokens_valid_after
                         from identity.external_identities e
                         join identity.users u on u.id = e.user_id
                         where e.issuer = :issuer and e.subject = :subject
@@ -140,8 +146,15 @@ class SignInService {
                         rs.getTimestamp("last_sign_in_at").toInstant(),
                         instant(rs.getTimestamp("signed_in_at")),
                         UserStatus.fromDb(rs.getString("status")),
-                        rs.getString("email")))
+                        rs.getString("email"),
+                        instant(rs.getTimestamp("tokens_valid_after"))))
                 .optional();
+    }
+
+    /** A sign-in from before the account signed out everywhere, or one that doesn't say when it was. */
+    private static boolean signedOut(KnownIdentity identity, SignInClaims claims) {
+        var after = identity.tokensValidAfter();
+        return after != null && (claims.authTime() == null || claims.authTime().isBefore(after));
     }
 
     private static @Nullable Instant instant(java.sql.@Nullable Timestamp timestamp) {
@@ -225,5 +238,6 @@ class SignInService {
             Instant lastSignInAt,
             @Nullable Instant signedInAt,
             UserStatus status,
-            @Nullable String email) {}
+            @Nullable String email,
+            @Nullable Instant tokensValidAfter) {}
 }
