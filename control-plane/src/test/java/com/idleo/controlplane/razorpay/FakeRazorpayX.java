@@ -76,6 +76,8 @@ public final class FakeRazorpayX implements AutoCloseable {
     private final Map<String, ObjectNode> payouts = new ConcurrentHashMap<>();
     /** X-Payout-Idempotency to the payout it made and the body it was made with. */
     private final Map<String, String[]> idempotency = new ConcurrentHashMap<>();
+    /** Every payout request by its X-Payout-Idempotency, repeats too: how often we asked. */
+    private final Map<String, java.util.concurrent.atomic.AtomicInteger> asked = new ConcurrentHashMap<>();
 
     private final AtomicLong sequence = new AtomicLong();
     private final HttpClient http = HttpClient.newHttpClient();
@@ -118,6 +120,12 @@ public final class FakeRazorpayX implements AutoCloseable {
         var all = new ArrayList<>(payouts.values());
         all.sort((a, b) -> text(a, "id").compareTo(text(b, "id")));
         return all;
+    }
+
+    /** How many times a payout was asked for with this idempotency key, repeats included. */
+    public int asked(String idempotencyKey) {
+        var count = asked.get(idempotencyKey);
+        return count == null ? 0 : count.get();
     }
 
     public ObjectNode validation(String validationId) {
@@ -232,6 +240,7 @@ public final class FakeRazorpayX implements AutoCloseable {
         validations.clear();
         payouts.clear();
         idempotency.clear();
+        asked.clear();
         balance = 100_000_000L;
         autoSettle = false;
         clock = java.time.Clock.systemUTC();
@@ -450,10 +459,13 @@ public final class FakeRazorpayX implements AutoCloseable {
             return root;
         }
 
-        private ResponseDefinition createPayout(@Nullable String key, String rawBody) {
+        /** One key at a time, as RazorpayX takes them: a repeat sees the payout the first one made. */
+        private synchronized ResponseDefinition createPayout(@Nullable String key, String rawBody) {
             if (key == null || !key.matches("[A-Za-z0-9 _-]{4,36}")) {
                 return error(400, "The X-Payout-Idempotency header is required.");
             }
+            asked.computeIfAbsent(key, k -> new java.util.concurrent.atomic.AtomicInteger())
+                    .incrementAndGet();
             var earlier = idempotency.get(key);
             if (earlier != null) {
                 return earlier[1].equals(rawBody)

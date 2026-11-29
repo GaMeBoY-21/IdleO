@@ -147,8 +147,16 @@ class CreditRefunds {
                         """).param("userId", userId).query(Long.class).single());
     }
 
-    /** The renter asks for {@code amount} (null: all they can) of their bought credit back: a money ticket opens. */
+    /**
+     * The renter asks for {@code amount} (null: all they can) of their bought credit back: a money ticket opens. One
+     * request at a time: under the wallet's lock, so two at once can't both find none open.
+     */
     Refund request(UUID userId, @Nullable Paise amount, @Nullable String note) {
+        return Objects.requireNonNull(transactions.execute(status -> requestLocked(userId, amount, note)));
+    }
+
+    private Refund requestLocked(UUID userId, @Nullable Paise amount, @Nullable String note) {
+        ledger.lockWallet(userId);
         if (open(userId).isPresent()) {
             throw ApiProblem.of(Problem.REFUND_ALREADY_REQUESTED, "Your last refund request is still on its way.");
         }

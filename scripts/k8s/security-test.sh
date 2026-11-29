@@ -238,17 +238,23 @@ done
 
 # --- Valkey (8) ----------------------------------------------------------------------------------------------------
 
-log "8. Valkey's password and its refused commands"
+log "8. Valkey's TLS, its password and its refused commands"
+# From a broken-into pod that has no copy of the internal CA: plain text gets nothing, and TLS without checking the
+# certificate (--insecure) still needs the password.
 answers="$(debug_run "$namespace" "${control_planes[0]}" '
-  echo "none $(valkey-cli -h "$1" -p "$2" ping 2>&1 | head -1)"
-  echo "wrong $(valkey-cli -h "$1" -p "$2" --user idleo --pass not-the-password --no-auth-warning ping 2>&1 | head -1)"' \
+  echo "plain $(valkey-cli -h "$1" -p "$2" ping 2>&1 | head -1)"
+  echo "none $(valkey-cli -h "$1" -p "$2" --tls --insecure ping 2>&1 | head -1)"
+  echo "wrong $(valkey-cli -h "$1" -p "$2" --tls --insecure --user idleo --pass not-the-password --no-auth-warning ping 2>&1 | head -1)"' \
   "${valkey%:*}" "${valkey#*:}")"
+plain="$(awk '$1 == "plain"' <<<"$answers")"
+[[ "$plain" == *PONG* || "$plain" == *NOAUTH* ]] || plain=refused
+expect 8 "Valkey in plain text" "$plain" refused
 expect 8 "Valkey without a password" "$(awk '$1 == "none" {print $2}' <<<"$answers")" NOAUTH
 expect 8 "Valkey with a wrong password" "$(grep -q "^wrong.*WRONGPASS" <<<"$answers" && echo WRONGPASS || awk '$1 == "wrong"' <<<"$answers")" WRONGPASS
-expect 8 "control: its own user's PING" "$(in_namespace exec idleo-valkey-0 -c valkey -- valkey-cli --user idleo ping)" PONG
+expect 8 "control: its own user's PING" "$(in_namespace exec idleo-valkey-0 -c valkey -- valkey-cli --tls --cacert /run/valkey-tls/ca.crt --user idleo ping)" PONG
 for command in "keys *" flushall "config get maxmemory" "debug sleep 0"; do
   read -r -a words <<<"$command"
-  answer="$(in_namespace exec idleo-valkey-0 -c valkey -- valkey-cli --user idleo "${words[@]}" 2>&1 | head -1 || true)"
+  answer="$(in_namespace exec idleo-valkey-0 -c valkey -- valkey-cli --tls --cacert /run/valkey-tls/ca.crt --user idleo "${words[@]}" 2>&1 | head -1 || true)"
   # DEBUG is refused before the user's rights are looked at (enable-debug-command is off): refused all the same.
   [[ "$answer" == NOPERM* || "$answer" == *"command not allowed"* ]] && answer=refused
   expect 8 "its user's ${words[0]}" "$answer" refused

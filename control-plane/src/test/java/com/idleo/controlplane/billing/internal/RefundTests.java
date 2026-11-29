@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers.TestUser;
@@ -15,6 +16,7 @@ import com.idleo.controlplane.razorpay.FakeRazorpay;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -280,5 +282,45 @@ class RefundTests {
 
         assertThat(refunds.blockers(user.id())).isEmpty();
         assertThat(bought(user.id())).isZero();
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyRequestsOpenOneAndFiftyApprovalsRefundItOnce() throws Exception {
+        var user = renter();
+        var paymentId = buy(user, 30_000);
+
+        var asked = Races.atOnce(() -> mvc.perform(post("/v1/wallet/refund-requests")
+                        .header("Authorization", user.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andReturn()
+                .getResponse());
+        assertThat(asked)
+                .filteredOn(answer -> answer.value().getStatus() == 201)
+                .hasSize(1);
+        assertThat(asked)
+                .filteredOn(answer -> answer.value().getStatus() != 201)
+                .allSatisfy(answer ->
+                        assertThat(answer.value().getContentAsString()).contains("/problems/refund-already-requested"));
+        var id = jdbc.queryForObject("select id from billing.credit_refunds where user_id = ?", UUID.class, user.id());
+
+        // Every approval its own Idempotency-Key, so only the request's state can stop the second refund.
+        var admin = TestAdmins.signIn(mvc, jdbc, clock);
+        var approved = Races.atOnce(() -> mvc.perform(admin.as(post("/admin/v1/refunds/" + id + "/approve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountPaise\":30000,\"reason\":\"renter asked, credit unused\"}")))
+                .andReturn()
+                .getResponse()
+                .getStatus());
+        assertThat(approved).filteredOn(answer -> answer.value() == 200).hasSize(1);
+        assertThat(approved).allSatisfy(answer -> assertThat(answer.value()).isLessThan(500));
+
+        assertThat(RAZORPAY.refundsOf(paymentId))
+                .singleElement()
+                .satisfies(refund -> assertThat(refund.path("amount").asLong()).isEqualTo(30_000));
+        assertThat(bought(user.id())).isZero();
+        assertThat(account("refunds_pending", user.id())).isZero();
+        Races.ledgerHolds(jdbc);
     }
 }

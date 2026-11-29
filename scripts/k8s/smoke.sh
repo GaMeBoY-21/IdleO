@@ -118,6 +118,7 @@ pass "the migration Job brought the database to V$version as idleo_migration, wh
 # primary's Service.
 migration_password="$(sed -n 's/^IDLEO_MIGRATION_PASSWORD=//p' "$k8s_state/database.env")"
 # kubectl's port-forward ends when a connection through it is reset (a pool closing), so it's started again each time.
+# Plain text: it reaches the database on the pod's loopback, the one address pg_hba lets in without TLS (database.yaml).
 (while true; do in_namespace port-forward service/idleo-database-rw 15432:5432 >>"$out/smoke.log" 2>&1; sleep 0.2; done) &
 forward_pid=$!
 deadline=$((SECONDS + 30))
@@ -139,7 +140,7 @@ pass "the database is $primary and a standby, streaming; ApplicationRoleTests pa
 forged=203.0.113.77
 curl -sf -o /dev/null -H "X-Forwarded-For: $forged" "$api/v1/public/availability" ||
   fail "GET /v1/public/availability failed"
-counters="$(in_namespace exec idleo-valkey-0 -c valkey -- valkey-cli --user idleo --scan --pattern 'limits:requests:ip:*')"
+counters="$(in_namespace exec idleo-valkey-0 -c valkey -- valkey-cli --tls --cacert /run/valkey-tls/ca.crt --user idleo --scan --pattern 'limits:requests:ip:*')"
 ! grep -q "$forged" <<<"$counters" || fail "the made-up address $forged was counted: $counters"
 counted="$(sed -n 's/^limits:requests:ip:\(.*\):[0-9]*$/\1/p' <<<"$counters" | grep -v '^10\.42\.' | head -1)"
 [[ -n "$counted" ]] || fail "no request was counted under the client's own address (only the ingress's?): $counters"

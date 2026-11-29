@@ -12,6 +12,7 @@ import { Placeholder } from "./pages/Placeholder";
 import { Pricing } from "./pages/Pricing";
 import { Rent } from "./pages/Rent";
 import { Contact, Grievance } from "./pages/Contact";
+import { Security } from "./pages/Security";
 import {
   API_OPERATIONS,
   CONTACT,
@@ -22,6 +23,7 @@ import {
   PRICING,
   RENT,
   PRIVACY,
+  SECURITY,
   TERMS,
 } from "./paths";
 import { Shell } from "./Shell";
@@ -106,6 +108,13 @@ export function pages(context: SiteContext): PageDef[] {
       description: `Write to ${brand.name} about a session, money, hosting, your account or your data; and the grievance officer.`,
       body: <Contact apiUrl={context.apiUrl} />,
       islands: ["contact", "grievance"],
+    },
+    {
+      path: SECURITY,
+      title: `Security · ${brand.name}`,
+      description: `How to report a security problem in ${brand.name}, and what we do with a report.`,
+      body: <Security />,
+      islands: [],
     },
   ] satisfies PageDef[];
   const docs = context.docs.map((page) => ({

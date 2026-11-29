@@ -101,6 +101,19 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         return detail(Problem.MALFORMED_REQUEST, Problem.MALFORMED_REQUEST.status(), "The query string can't be read.");
     }
 
+    /**
+     * A header whose value has characters HTTP doesn't allow (control characters, or bytes past ASCII): Spring
+     * Security's firewall refuses it when the header is first read, which may be inside a handler. The client's mistake,
+     * so a 400, never a 500.
+     */
+    @ExceptionHandler(org.springframework.security.web.firewall.RequestRejectedException.class)
+    ProblemDetail rejected(org.springframework.security.web.firewall.RequestRejectedException exception) {
+        return detail(
+                Problem.MALFORMED_REQUEST,
+                Problem.MALFORMED_REQUEST.status(),
+                "A header has characters that HTTP doesn't allow.");
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception exception) {
         log.error("Unhandled exception", exception);

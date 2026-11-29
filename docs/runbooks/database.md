@@ -43,9 +43,9 @@ Never promote by running `pg_ctl promote` inside a pod: the operator doesn't kno
 
 ## Adding a database user
 
-Users are the Cluster's managed roles (`spec.managed.roles` in `templates/database.yaml`), not made by hand: what's written there is kept, and a role removed from the list is left alone (mark it `ensure: absent` to drop it). Each login's password is a `kubernetes.io/basic-auth` Secret (`username`, `password`), a SOPS file like every Secret (ADR 0046).
+Users are the Cluster's managed roles (`spec.managed.roles` in `templates/database.yaml`), not made by hand: what's written there is kept, and a role removed from the list is left alone (mark it `ensure: absent` to drop it). Each login's password is a `kubernetes.io/basic-auth` Secret (`username`, `password`), labelled `cnpg.io/reload: "true"` so CloudNativePG sees it change, a SOPS file like every Secret (ADR 0046).
 
-1. Make the Secret, encrypted for the environment's key: `kubectl create secret generic idleo-database-<who> --type=kubernetes.io/basic-auth --from-literal=username=<role> --from-literal=password="$(openssl rand -hex 24)" --dry-run=client -o yaml`, then `sops encrypt` it into `deploy/clusters/<env>/secrets/idleo/` and list it in that folder's kustomization (locally, `scripts/k8s/secrets.sh` makes the local ones).
+1. Make the Secret, encrypted for the environment's key: `kubectl create secret generic idleo-database-<who> --type=kubernetes.io/basic-auth --from-literal=username=<role> --from-literal=password="$(openssl rand -hex 24)" --dry-run=client -o yaml | kubectl label --local -f - cnpg.io/reload=true -o yaml`, then `sops encrypt` it into `deploy/clusters/<env>/secrets/idleo/` and list it in that folder's kustomization (locally, `scripts/k8s/secrets.sh` makes the local ones).
 2. Add the role under `managed.roles`, with the least it needs: `login: true`, the roles it's in (`inRoles`, for example `pg_read_all_data` for a read-only reporting login), and `passwordSecret: {name: idleo-database-<who>}`. Never `superuser`, `createrole` or `createdb`.
 3. Its table privileges, if it needs more than a predefined role gives, come from a Flyway migration (granted by the migration user, as V61 grants `idleo_application`), never by hand.
 4. If it connects from a new pod, that pod needs the label `idleo.in/database-client: "true"`, or the network policy keeps it out.

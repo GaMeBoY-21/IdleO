@@ -19,6 +19,8 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
     /** What a held account (suspended or banned alike) is told. */
     static final String SUSPENDED = "This account is suspended.";
 
+    static final String SIGNED_OUT = "This sign-in was ended everywhere. Sign in again.";
+
     static final String EMAIL_NOT_VERIFIED =
             "Your email address must be verified with the sign-in provider before you can use this account.";
 
@@ -50,6 +52,11 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
             case SignInOutcome.Held held ->
                 IdentityAuthenticationToken.held(
                         new CurrentUser(held.userId()), methods, held.identityId(), claims.authTime());
+            case SignInOutcome.SignedOut signedOut -> {
+                // Not a refusal of a signed-in person but no sign-in at all: 401, as for an expired token.
+                security.record(SecurityLog.Kind.SIGN_IN_REFUSED, signedOut.userId(), "signed_out");
+                throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException(SIGNED_OUT);
+            }
             case SignInOutcome.Suspended suspended -> {
                 security.record(SecurityLog.Kind.SIGN_IN_REFUSED, suspended.userId(), "suspended");
                 yield IdentityAuthenticationToken.denied(Problem.ACCOUNT_SUSPENDED, SUSPENDED);

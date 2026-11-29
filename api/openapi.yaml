@@ -6958,6 +6958,40 @@ paths:
         idToken: []
       tags:
       - adminUsers
+  /admin/v1/users/{id}/sign-out-everywhere:
+    post:
+      operationId: adminUsersSignOutEverywhere
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminUsers
   /admin/v1/users/{id}/suspend:
     post:
       operationId: adminUsersSuspend
@@ -8599,6 +8633,20 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - notifications
+  /v1/me/sign-out-everywhere:
+    post:
+      operationId: meSignOutEverywhere
+      responses:
+        "204":
+          description: Every sign-in before now is ended
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - me
   /v1/notifications:
     get:
       operationId: inboxList

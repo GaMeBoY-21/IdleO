@@ -144,6 +144,7 @@ function UserRecord({ id }: { id: string }) {
   );
   const [action, setAction] = useState<Action | null>(null);
   const [erasing, setErasing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   // Why an account is suspended decides whether its payouts are held (ADR 0041).
   const [cause, setCause] = useState("other");
   const [rupees, setRupees] = useState("");
@@ -239,6 +240,14 @@ function UserRecord({ id }: { id: string }) {
                   Suspend
                 </ActionButton>
               )}
+              <ActionButton
+                permission="users.suspend"
+                variant="ghost"
+                onClick={() => setSigningOut(true)}
+                disabled={found.status === "erased"}
+              >
+                Sign out everywhere
+              </ActionButton>
               <ActionButton permission="money.adjust" variant="ghost" onClick={() => open("grant")}>
                 Grant credit
               </ActionButton>
@@ -271,6 +280,23 @@ function UserRecord({ id }: { id: string }) {
                     body: { reason },
                   }),
                 );
+              }}
+            />
+            <ActionSheet
+              open={signingOut}
+              onOpenChange={setSigningOut}
+              record={found}
+              title={`Sign ${found.email ?? "this person"} out everywhere?`}
+              change="Every sign-in of theirs ends from their next request, on every device; they sign in again to come back. Their API keys keep working: suspend the account to stop those too."
+              confirm="Sign out everywhere"
+              onConfirm={async (reason) => {
+                await adminData(
+                  adminApi.POST("/admin/v1/users/{id}/sign-out-everywhere", {
+                    params: { path: { id } },
+                    body: { reason },
+                  }),
+                );
+                await refresh();
               }}
             />
             <ActionSheet

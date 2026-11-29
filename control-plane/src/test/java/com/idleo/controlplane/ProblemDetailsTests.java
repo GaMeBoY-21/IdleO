@@ -57,6 +57,19 @@ class ProblemDetailsTests {
     }
 
     @Test
+    void aHeaderWithCharactersHttpDoesntAllowGets400MalformedRequest() throws Exception {
+        var user = TestUsers.signUp(mvc);
+        mvc.perform(post("/v1/sessions")
+                        .header("Authorization", user.bearer())
+                        .header(IdempotentRequests.HEADER, "caf\u00e9-\u0001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("/problems/malformed-request"))
+                .andExpect(jsonPath("$.detail").value("A header has characters that HTTP doesn't allow."));
+    }
+
+    @Test
     void malformedJsonGets400MalformedRequest() throws Exception {
         var user = TestUsers.signUp(mvc);
         mvc.perform(post("/v1/sessions")
