@@ -72,6 +72,7 @@ class MaintenanceModeTests {
                         "POST /v1/cli-logins/{id}/token",
                         "POST /v1/deletion-requests/{id}/cancel",
                         "POST /v1/email-events/resend",
+                        "POST /v1/me/sign-out-everywhere",
                         "POST /v1/payments/razorpay/webhook",
                         "POST /v1/payouts/razorpayx/webhook",
                         "POST /v1/sessions/{id}/cancel",

@@ -25,6 +25,10 @@ spring:
     hikari:
       # Milliseconds. Fail fast, so readiness reports DOWN within seconds.
       connection-timeout: 5000
+      # The server's own limits on every connection (ADR 0062): no statement past a minute, and no transaction left
+      # idle, holding its locks, past a minute. The migration Job lifts the first: a migration may take longer.
+      data-source-properties:
+        options: "-c statement_timeout=60s -c idle_in_transaction_session_timeout=60s"
   flyway:
     # Flyway owns every table. Its history table lives in its own schema;
     # V1 creates one schema per module.

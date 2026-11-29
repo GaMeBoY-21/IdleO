@@ -114,7 +114,7 @@ web:
 valkey:
   # The official image, pinned (the same as compose.yaml and the tests'), its registry named as the image policy
   # wants (ADR 0048). It holds only what may expire (ADR 0011): nothing is saved to disk.
-  image: docker.io/valkey/valkey:9.1.3@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+  image: docker.io/valkey/valkey:9.1.4@sha256:3ab0eca823ebbf0fe352476ebac330ac9e5f14b592b9a954eab296d341e81b0e
   # Its one user (ADR 0048), whose password is the Secret's "password" (and, during a rotation, "previous-password"):
   # a SOPS file, made outside the chart.
   user: idleo
@@ -143,6 +143,11 @@ database:
     limits: { memory: 1024Mi }
   # Sized for that limit: shared buffers a quarter of it, and the connections ADR 0047 counts (2 control planes and a
   # canary at Hikari's 10 each, the migration Job, operator commands and CloudNativePG's own: about 45 of these).
+  # Each user's most connections at once (ADR 0062), inside max_connections: the control plane's pods at Hikari's 10 each
+  # (two, a canary and a rolling update's third) with operator commands beside them; the migration Job uses one.
+  connectionLimits:
+    app: 40
+    migration: 5
   parameters:
     max_connections: "100"
     shared_buffers: 256MB

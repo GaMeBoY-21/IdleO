@@ -121,11 +121,12 @@ class CreditGrants {
             var txnId = derivedId(GRANT_REF, idempotencyKey);
             var grant =
                     new Grant(ids.newId(), userId, amount, reason.strip(), actor.label(), idempotencyKey, txnId, now());
+            // Any conflict: the transaction's id comes from the key too, and two at once can meet on either first.
             int inserted = jdbc.sql("""
                             insert into billing.credit_grants
                                 (id, user_id, amount_paise, reason, granted_by, idempotency_key, txn_id, created_at)
                             values (:id, :userId, :amount, :reason, :grantedBy, :key, :txnId, :createdAt)
-                            on conflict (idempotency_key) do nothing
+                            on conflict do nothing
                             """)
                     .param("id", grant.id())
                     .param("userId", userId)
@@ -193,11 +194,12 @@ class CreditGrants {
                     actor.label(),
                     derivedId(REVERSAL_REF, grantId.toString()),
                     now());
+            // Any conflict: the transaction's id comes from the grant too, and two at once can meet on either first.
             int inserted = jdbc.sql("""
                             insert into billing.credit_grant_reversals
                                 (id, grant_id, reason, reversed_by, txn_id, created_at)
                             values (:id, :grantId, :reason, :reversedBy, :txnId, :createdAt)
-                            on conflict (grant_id) do nothing
+                            on conflict do nothing
                             """)
                     .param("id", reversal.id())
                     .param("grantId", grantId)

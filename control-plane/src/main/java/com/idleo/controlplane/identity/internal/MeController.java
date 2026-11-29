@@ -51,6 +51,7 @@ class MeController {
     private final EmailDeliverability deliverability;
     private final NoticeAcceptances notices;
     private final UserSides sides;
+    private final SignOuts signOuts;
 
     MeController(
             UserRepository users,
@@ -59,7 +60,9 @@ class MeController {
             UnreadNotifications unread,
             EmailDeliverability deliverability,
             NoticeAcceptances notices,
-            UserSides sides) {
+            UserSides sides,
+            SignOuts signOuts) {
+        this.signOuts = signOuts;
         this.notices = notices;
         this.sides = sides;
         this.users = users;
@@ -236,6 +239,21 @@ class MeController {
         }
         var user = load(currentUser);
         return ResponseEntity.ok().eTag(etag(user)).body(response(user, authentication));
+    }
+
+    /**
+     * Ends every sign-in of the person's, this one too (ADR 0062): a token from a sign-in before now is refused from the
+     * next request, on every device. Only in a browser, so a key can't sign its owner out; and open during maintenance,
+     * since it only stops something.
+     */
+    @OpenToWaitingUsers
+    @BrowserSignInOnly
+    @com.idleo.controlplane.OpenDuringMaintenance
+    @PostMapping("/sign-out-everywhere")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "204", description = "Every sign-in before now is ended")
+    void signOutEverywhere(@AuthenticationPrincipal CurrentUser currentUser) {
+        signOuts.everywhere(currentUser.id());
     }
 
     /**

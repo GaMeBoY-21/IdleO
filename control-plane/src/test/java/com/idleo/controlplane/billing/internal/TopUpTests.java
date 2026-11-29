@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
@@ -20,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -430,5 +432,45 @@ class TopUpTests {
 
         mvc.perform(get("/v1/wallet/topups/" + topUp.get("id").asString()).header("Authorization", other.bearer()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyConfirmationsOfOnePaymentCreditItOnce() throws Exception {
+        var user = renter();
+        var topUp = ordered(user, 45_000);
+        var paid = RAZORPAY.pay(topUp.get("orderId").asString(), "upi");
+
+        var answers = Races.atOnce(
+                () -> confirm(user, topUp, paid).andReturn().getResponse().getStatus());
+
+        assertThat(answers).allSatisfy(answer -> assertThat(answer.value()).isEqualTo(200));
+        assertThat(bought(user)).isEqualTo(45_000);
+        assertThat(credits(paid.paymentId())).isEqualTo(1);
+        assertThat(statusOf(topUp)).isEqualTo("paid");
+        Races.ledgerHolds(jdbc);
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyReplaysOfTheWebhooksCreditThePaymentOnce() throws Exception {
+        var user = renter();
+        var topUp = ordered(user, 35_000);
+        var paid = RAZORPAY.pay(topUp.get("orderId").asString(), "card");
+        var captured = RAZORPAY.event("payment.captured", paid.paymentId());
+        var orderPaid = RAZORPAY.event("order.paid", paid.paymentId());
+
+        // The same event redelivered, and the other event for the same payment, all at once.
+        var answers = Races.atOnce(
+                Races.AT_ONCE,
+                n -> webhook(n % 2 == 0 ? captured : orderPaid)
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+
+        assertThat(answers).allSatisfy(answer -> assertThat(answer.value()).isEqualTo(200));
+        assertThat(bought(user)).isEqualTo(35_000);
+        assertThat(credits(paid.paymentId())).isEqualTo(1);
+        Races.ledgerHolds(jdbc);
     }
 }

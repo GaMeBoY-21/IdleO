@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -209,5 +211,61 @@ class CreditGrantsTests {
                         Integer.class,
                         grant.id()))
                 .isZero();
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyGrantsWithOneKeyGrantOnce() throws Exception {
+        var user = user();
+        var key = key();
+
+        var outcomes = Races.atOnce(() -> grants.grant(user, Paise.of(10_000), "Welcome credit", key, OPERATOR));
+
+        assertThat(outcomes).allSatisfy(outcome -> assertThat(outcome.thrown()).isNull());
+        assertThat(outcomes).filteredOn(outcome -> outcome.value().created()).hasSize(1);
+        assertThat(outcomes)
+                .extracting(outcome -> outcome.value().grant().id())
+                .containsOnly(outcomes.getFirst().value().grant().id());
+        assertThat(balance(user)).isEqualTo(10_000);
+        assertThat(grantRows(user)).isOne();
+        Races.ledgerHolds(jdbc);
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyGrantsAtTheWalletCapStopAtTheCap() throws Exception {
+        var user = user();
+
+        var outcomes = Races.atOnce(() -> grants.grant(user, Paise.of(500_000), "Up to the cap", key(), OPERATOR));
+
+        assertThat(outcomes).filteredOn(outcome -> outcome.thrown() == null).hasSize(4);
+        assertThat(outcomes)
+                .filteredOn(outcome -> outcome.thrown() != null)
+                .allSatisfy(outcome -> assertThat(outcome.thrown())
+                        .isInstanceOf(CreditGrants.Refused.class)
+                        .hasMessageContaining("above the cap"));
+        assertThat(balance(user)).isEqualTo(2_000_000);
+        assertThat(grantRows(user)).isEqualTo(4);
+        Races.ledgerHolds(jdbc);
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyReversalsOfOneGrantReverseItOnce() throws Exception {
+        var user = user();
+        var grant = grants.grant(user, Paise.of(20_000), "Welcome credit", key(), OPERATOR)
+                .grant();
+
+        var outcomes = Races.atOnce(() -> grants.reverse(grant.id(), "Granted to the wrong account", OPERATOR));
+
+        assertThat(outcomes).allSatisfy(outcome -> assertThat(outcome.thrown()).isNull());
+        assertThat(outcomes).filteredOn(outcome -> outcome.value().created()).hasSize(1);
+        assertThat(balance(user)).isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from billing.credit_grant_reversals where grant_id = ?",
+                        Integer.class,
+                        grant.id()))
+                .isOne();
+        Races.ledgerHolds(jdbc);
     }
 }

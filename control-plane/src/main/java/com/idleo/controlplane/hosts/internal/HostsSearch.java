@@ -38,7 +38,7 @@ class HostsSearch {
                     : jdbc.sql("""
                                     select id, name, status from hosts.hosts
                                     where name operator(public.%) :name
-                                    order by public.similarity(name, :name) desc, id desc
+                                    order by name operator(public.<->) :name, id desc
                                     limit :limit
                                     """).param("name", query.text()).param("limit", limit);
             return statement

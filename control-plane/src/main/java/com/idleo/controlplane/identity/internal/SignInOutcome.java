@@ -12,6 +12,9 @@ sealed interface SignInOutcome {
     /** Suspended or banned: signed in, but limited to a few of its own calls (ADR 0038). */
     record Held(UUID userId, UUID identityId) implements SignInOutcome {}
 
+    /** A token from a sign-in before the account signed out everywhere: refused, to sign in again. */
+    record SignedOut(UUID userId) implements SignInOutcome {}
+
     /** Erased: nothing can sign in as it. */
     record Suspended(UUID userId) implements SignInOutcome {}
 
