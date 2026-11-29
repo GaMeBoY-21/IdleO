@@ -72,3 +72,18 @@ export function useActivate() {
     onSuccess: (me) => client.setQueryData(keys.me, me),
   });
 }
+
+/**
+ * Ends every sign-in of the person's, on every device, this one too (ADR 0062). The screen signs this browser out once
+ * it's done: its own token is one of those ended.
+ */
+export function useSignOutEverywhere() {
+  return useMutation({
+    mutationFn: async () => {
+      const { response, error } = await api.POST("/v1/me/sign-out-everywhere");
+      if (!response.ok) {
+        throw ApiError.of(response.status, error);
+      }
+    },
+  });
+}

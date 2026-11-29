@@ -26,6 +26,8 @@ public interface SecurityLog {
         ADMIN_CODE_FAILED,
         /** The sign-in provider gave the account a new verified email. */
         EMAIL_CHANGED,
+        /** Every sign-in before now ended: by the person ({@code self}) or an admin ({@code admin}). */
+        SIGNED_OUT_EVERYWHERE,
         EXPORT_REQUESTED,
         DELETION_REQUESTED,
         DELETION_CONFIRMED,
