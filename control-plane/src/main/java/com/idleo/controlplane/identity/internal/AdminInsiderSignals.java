@@ -27,6 +27,9 @@ class AdminInsiderSignals {
     private static final Set<String> EXPORTS =
             Set.of("tds.export", "tax.export", "tax.ca_pack", "list.export", "export.start");
 
+    /** What gives a person admin access, or more of it: each one pages, whoever did it. */
+    private static final Set<String> GRANTS = Set.of("admin.grant", "admin.role_grant");
+
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final int NIGHT_ENDS_AT_HOUR = 6;
 
@@ -57,8 +60,12 @@ class AdminInsiderSignals {
         signal("solo_approval").increment();
     }
 
-    /** One audited act: an admin's at night, or an export of people's data. */
+    /** One audited act: admin access granted, an admin's act at night, or an export of people's data. */
     void observed(AuditTrail.Entry entry) {
+        // Before the admin-only checks: the first admin is granted by an operator command.
+        if (GRANTS.contains(entry.action())) {
+            signal("access_granted").increment();
+        }
         if (entry.actor().kind() != AuditTrail.Actor.Kind.ADMIN) {
             return;
         }

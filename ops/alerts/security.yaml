@@ -129,3 +129,48 @@ groups:
         annotations:
           summary: A gated action has no second admin to approve it.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#approval-in-solo-mode
+      - alert: AdminAccessGranted
+        # Someone was made an admin, or given another role: whoever did it, it should never surprise anyone.
+        expr: sum(increase(admin_insider_signal_total{job="control-plane",kind="access_granted"}[1h])) > 0
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: Someone was given admin access or a new admin role.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#admin-access-granted
+      - alert: AdminCodeFailures
+        # More than five wrong admin codes or passkeys in 15 minutes, across all admins: someone is guessing.
+        expr: sum(increase(security_events_total{job="control-plane",kind="admin_code_failed"}[15m])) > 5
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: More than five wrong admin codes in 15 minutes.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#admin-code-failures
+      - alert: SignInFailuresBurst
+        # More than 200 tokens or keys that don't verify in 10 minutes: stolen or forged credentials being tried.
+        expr: sum(increase(security_events_total{job="control-plane",kind="sign_in_failed"}[10m])) > 200
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: More than 200 sign-ins failed in 10 minutes.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sign-in-failures-burst
+      - alert: ApiProbing
+        # More than 1,000 answers of 401, 403 or 404 in 10 minutes: someone is walking the API. Health probes don't count.
+        expr: sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*", status=~"401|403|404"}[10m])) > 1000
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: More than 1,000 refused or not-found answers in 10 minutes.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#api-probing
+      - alert: HostCertificateFlapping
+        # More than 20 agent streams replaced by a newer one in 15 minutes: a host's certificate may be in use on two machines.
+        expr: sum(increase(agents_streams_closed_total{job="control-plane",reason="replaced"}[15m])) > 20
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: Agent connections keep replacing each other.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#host-certificate-flapping

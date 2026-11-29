@@ -1,0 +1,96 @@
+# promtool test rules: the security signals' alerts (scripts/checks/ops.sh): each fires when its count jumps past its
+# limit, and stops once the window has passed.
+rule_files:
+  - ../security.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'admin_insider_signal_total{job="control-plane",kind="access_granted",instance="a"}'
+        values: '0x10 1x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AdminAccessGranted
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: AdminAccessGranted
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: "Someone was given admin access or a new admin role."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#admin-access-granted
+      - eval_time: 100m
+        alertname: AdminAccessGranted
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'security_events_total{job="control-plane",kind="admin_code_failed",instance="a"}'
+        values: '0x10 10x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AdminCodeFailures
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: AdminCodeFailures
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: "More than five wrong admin codes in 15 minutes."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#admin-code-failures
+      - eval_time: 100m
+        alertname: AdminCodeFailures
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'security_events_total{job="control-plane",kind="sign_in_failed",instance="a"}'
+        values: '0x10 500x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SignInFailuresBurst
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: SignInFailuresBurst
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: "More than 200 sign-ins failed in 10 minutes."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sign-in-failures-burst
+      - eval_time: 100m
+        alertname: SignInFailuresBurst
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="control-plane",uri="/v1/sessions/{id}",status="404",instance="a"}'
+        values: '0x10 5000x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ApiProbing
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ApiProbing
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: "More than 1,000 refused or not-found answers in 10 minutes."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#api-probing
+      - eval_time: 100m
+        alertname: ApiProbing
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'agents_streams_closed_total{job="control-plane",reason="replaced",instance="a"}'
+        values: '0x10 50x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HostCertificateFlapping
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: HostCertificateFlapping
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: "Agent connections keep replacing each other."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#host-certificate-flapping
+      - eval_time: 100m
+        alertname: HostCertificateFlapping
+        exp_alerts: []

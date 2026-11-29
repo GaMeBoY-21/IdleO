@@ -470,3 +470,40 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 **Do:** fix what the log names. Once a pass finishes, every timer is right again: they're worked out from what each module holds, so nothing is lost.
 
+## Admin access granted
+
+**Means:** someone was made an admin (`grant-admin`) or given another admin role. Pages, because it should never be a
+surprise.
+
+**Do:** find the `admin.grant` or `admin.role_grant` row in the audit log and confirm it with the person who did it. If
+nobody can, revoke it (`revoke-admin`), end every admin session, and follow docs/runbooks/breach.md, "The first hour".
+
+## Admin code failures
+
+**Means:** more than five wrong admin codes or passkeys in 15 minutes across all admins. Five in a row locks that admin
+already; this is someone guessing, or one admin with a broken authenticator.
+
+**Do:** read the security log's `admin_code_failed` rows (who and from which address). If it isn't an admin you can
+reach and confirm, end that admin's sessions and lock their access until they're granted again.
+
+## Sign in failures burst
+
+**Means:** more than 200 tokens or API keys that don't verify in 10 minutes. Digest level.
+
+**Do:** read the security log's `sign_in_failed` rows by address. One address: block it at Cloudflare. Many: look for a
+leaked key list and revoke the keys named in it.
+
+## API probing
+
+**Means:** more than 1,000 answers of 401, 403 or 404 in 10 minutes. Someone is walking the API's paths or ids. Digest
+level; the access rules hold (AccessMatrixTests), this is to know.
+
+**Do:** find the address in the ingress's access log; block it at Cloudflare if it keeps on.
+
+## Host certificate flapping
+
+**Means:** more than 20 agent streams replaced by a newer one in 15 minutes. A laptop reconnecting after a network blip
+replaces its own stream once; many in a row is one host's certificate used on two machines, or a crashing agent.
+
+**Do:** find the host in the control plane's log ("Replaced by a newer connection"). If it isn't one crashing agent, revoke
+the host's certificates from the console's Hosts screen (docs/runbooks/hosts.md) and ask its owner to link it again.
