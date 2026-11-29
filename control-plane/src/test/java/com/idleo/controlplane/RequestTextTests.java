@@ -12,8 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Text the API never takes (RequestText): a NUL, which PostgreSQL can't store, and half of a UTF-16 pair, which can't
- * be written as UTF-8 at all. Either in a JSON body is a 400 that says the request can't be read, never a 500 or a
- * value quietly changed. A query Tomcat can't parse: MalformedQueryTests.
+ * be written as UTF-8 at all. Either in a JSON body is a 400 that names the field, never a 500 or a value quietly
+ * changed. A query Tomcat can't parse: MalformedQueryTests.
  */
 @ControlPlaneTest
 class RequestTextTests {
@@ -29,7 +29,8 @@ class RequestTextTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.type").value("/problems/malformed-request"));
+                .andExpect(jsonPath("$.type").value("/problems/validation-failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("name"));
     }
 
     @Test

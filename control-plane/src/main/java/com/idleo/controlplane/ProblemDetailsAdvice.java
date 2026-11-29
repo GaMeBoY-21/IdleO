@@ -120,6 +120,33 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         return internalError();
     }
 
+    /**
+     * A body that can't be read is a 400 {@code malformed-request}; but one refused only for text the API can't take
+     * (RequestText) names its field, such as {@code files[0].path}, as any other invalid field does.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (exception.getCause() instanceof tools.jackson.databind.exc.InvalidFormatException refused
+                && refused.getOriginalMessage() != null
+                && refused.getOriginalMessage().contains(RequestText.UNREADABLE)) {
+            var field = new StringBuilder();
+            for (var step : refused.getPath()) {
+                if (step.getPropertyName() != null) {
+                    field.append(field.isEmpty() ? "" : ".").append(step.getPropertyName());
+                } else if (step.getIndex() >= 0) {
+                    field.append('[').append(step.getIndex()).append(']');
+                }
+            }
+            return ResponseEntity.badRequest()
+                    .body(problem(ApiProblem.invalid(
+                                    field.isEmpty() ? "body" : field.toString(),
+                                    "can't hold a NUL character or half of a surrogate pair."))
+                            .getBody());
+        }
+        return super.handleHttpMessageNotReadable(exception, headers, status, request);
+    }
+
     /** A 400 for invalid fields names each field and what's wrong with it. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(

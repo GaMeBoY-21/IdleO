@@ -13,8 +13,8 @@ import tools.jackson.databind.module.SimpleModule;
 /**
  * The text a JSON body may hold, decided once for every request: no NUL, which PostgreSQL can't store and would answer
  * with a 500, and no half of a UTF-16 surrogate pair, which can't be written as UTF-8 at all and would be stored as
- * {@code ?}. Every string and every map key goes through it, so a body holding either can't be read: the 400 {@code
- * malformed-request} of any unreadable body (ProblemDetailsAdvice), before a handler sees it.
+ * {@code ?}. Every string and every map key goes through it, so a body holding either is refused before a handler sees
+ * it, as a 400 {@code validation-failed} naming the field, as any other invalid field is (ProblemDetailsAdvice).
  */
 @Configuration(proxyBeanMethods = false)
 class RequestText {
@@ -40,7 +40,8 @@ class RequestText {
         return true;
     }
 
-    private static final String UNREADABLE = "holds a NUL or half of a surrogate pair";
+    /** What the refusal says, by which ProblemDetailsAdvice knows it for this one. */
+    static final String UNREADABLE = "holds a NUL or half of a surrogate pair";
 
     @Bean
     JacksonModule readableText() {
