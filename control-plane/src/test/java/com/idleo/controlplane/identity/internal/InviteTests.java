@@ -151,6 +151,8 @@ class InviteTests {
                         "POST /v1/me/deletion",
                         "POST /v1/me/deletion/confirm",
                         "DELETE /v1/me/deletion",
+                        // Ending every sign-in of their own (ADR 0062), as they may end the account.
+                        "POST /v1/me/sign-out-everywhere",
                         // Asking for help, and reading the answers (ADR 0037).
                         "POST /v1/support/tickets",
                         "GET /v1/support/tickets",

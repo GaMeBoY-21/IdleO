@@ -26,7 +26,7 @@ below is enforced on the server in one place, and each has a test that fails if 
 | V1 Architecture, threat model | L2 | Modular monolith with one schema per module (0001); private threat model kept beside the findings; this ADR | ModularityTests, IdentityBoundaryTests |
 | V2 Authentication | L2 | No passwords: the provider's sign-in (0009); ID tokens verified per issuer for signature, issuer, audience, expiry, issued-at, auth_time; API keys 256-bit random, stored as SHA-256, shown once, prefixed `idleo_` for secret scanning (0025) | IdTokenVerificationTests, KeyRouteTests |
 | V2 Authentication (admin) | L3 | A second factor (TOTP or passkey) for every admin session, a fresh factor for risky actions, five wrong codes lock access (0051) | AdminAccessTests, AdminPermissionMatrixTests |
-| V3 Session management | L2 | Stateless bearer tokens; the account's state checked on every request, so suspension cuts access at once | SuspensionTests |
+| V3 Session management | L2 | Stateless bearer tokens; the account's state checked on every request, so suspension cuts access at once; "sign out everywhere" (`POST /v1/me/sign-out-everywhere`, and the admin's `POST /admin/v1/users/{id}/sign-out-everywhere` under `users.suspend`) refuses every token from a sign-in before it, refreshed ones too, since they keep their `auth_time`. The person's call is browser-only, so a key can't sign its owner out, and open to an account still waiting for its invite code, as ending the account is | SuspensionTests, SignOutEverywhereTests, KeyRouteTests, InviteTests |
 | V3 Session management (admin) | L3 | The admin session header, held in memory only, bound to the sign-in identity, 30 minutes idle, 8 hours absolute, ended from the console | AdminAccessTests |
 | V4 Access control | L2/L3 | Deny by default; owner taken from the token, never the body; another person's thing is the same 404 as one that doesn't exist; rules decided on the route Spring reached, never the path's spelling; 57 permissions in 6 roles; approvals not self-approvable | **AccessMatrixTests** (every operation in the contract), AdminPermissionMatrixTests, AdminPathSpellingTests, ImageCheckTests (internal paths) |
 | V5 Validation, sanitisation, encoding | L2 | Bean Validation on every request record; one problem catalog; JSON text refuses NUL and half surrogate pairs (`RequestText`); parameterised SQL only; React's escaping, one `dangerouslySetInnerHTML` on build-time Markdown | RequestTextTests, MalformedQueryTests, ProblemCatalogTests, Semgrep |
@@ -46,8 +46,7 @@ cookie carries a session: the API takes only bearer tokens, the admin session a 
 fetching (the control plane fetches no URL a person names: renters' images are pulled by the scanner in its own pod,
 and input links by the job inside its sandbox).
 
-**Open, and tracked in the findings:** per-token revocation of a stolen ID token ("sign out everywhere") before its hour is
-up (V3.3); refusing unknown JSON fields (V5.1.4) is left off on purpose so an older CLI or SDK keeps working, since every
+**Open, and tracked in the findings:** refusing unknown JSON fields (V5.1.4) is left off on purpose so an older CLI or SDK keeps working, since every
 body binds to a record and can't set a field it doesn't declare; a CSP report endpoint and Trusted Types on the admin site
 (V14.4).
 

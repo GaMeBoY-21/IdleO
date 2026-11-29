@@ -145,6 +145,8 @@ class KeyRouteTests {
                         "POST /v1/me/deletion",
                         "POST /v1/me/deletion/confirm",
                         "DELETE /v1/me/deletion",
+                        // Ending every sign-in (ADR 0062): a key can't sign its owner out.
+                        "POST /v1/me/sign-out-everywhere",
                         // Where a host's payouts go, and giving earnings up (ADR 0040).
                         "PUT /v1/payout-details/pan",
                         "POST /v1/payout-details/upi-checks",
