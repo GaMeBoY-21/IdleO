@@ -1,14 +1,17 @@
-import { useNotifications } from "@/api/account";
+import { lazy, Suspense, useState } from "react";
+import { useNotifications, useSignOutEverywhere } from "@/api/account";
 import { useCachedMe, useMeAfterPaint } from "@/api/queries";
 import { SectionHeader } from "@/components/ui/Headers";
 import { signOut } from "@/auth";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { AppearanceChoice } from "@/components/shell/AppearanceChoice";
+import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
 import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
+import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
@@ -17,6 +20,12 @@ import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
 
 const METHODS: Record<string, string> = { google: "Google", "email-link": "An email link" };
+
+// The sheet (Radix) isn't needed until Sign out everywhere is pressed: loaded with the screen, it would count against
+// its speed budget (ADR 0018).
+const SignOutEverywhereDialog = lazy(() =>
+  import("./SignOutEverywhereDialog").then((module) => ({ default: module.SignOutEverywhereDialog })),
+);
 
 /**
  * The account: who you are, how you sign in, and what you're told about (ADR 0024). The notification choices come
@@ -33,6 +42,8 @@ export function Account() {
   const notifications = useNotifications(painted);
   const since = staleSince(me, notifications);
   const methods = me.data?.signInMethods.map((method) => METHODS[method] ?? method).join(", ") ?? "";
+  const [ending, setEnding] = useState(false);
+  const everywhere = useSignOutEverywhere();
 
   return (
     <AccountFrame title="Account" className="xl:grid xl:grid-cols-5 xl:items-start">
@@ -107,6 +118,17 @@ export function Account() {
               ))}
             </div>
           )}
+          <div className={ROW}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-card font-semibold">Signed in somewhere you&rsquo;re not?</p>
+              <p className="text-small text-ink-subtle">
+                Sign out every browser and phone at once, this one too.
+              </p>
+            </div>
+            <Button variant="ghost" className="shrink-0" onClick={() => setEnding(true)}>
+              Sign out everywhere
+            </Button>
+          </div>
           <div className="pt-4 md:hidden">
             <Button variant="ghost" onClick={() => void signOut()}>
               Sign out
@@ -157,6 +179,24 @@ export function Account() {
           </div>
         )}
       </Tile>
+      {ending && (
+        <Suspense fallback={null}>
+          <SignOutEverywhereDialog
+            open
+            busy={everywhere.isPending}
+            error={
+              everywhere.isError ? <Banner tone="danger">{problemMessage(everywhere.error)}</Banner> : null
+            }
+            onOpenChange={(open) => {
+              if (!open) {
+                setEnding(false);
+                everywhere.reset();
+              }
+            }}
+            onConfirm={() => everywhere.mutate(undefined, { onSuccess: () => void signOut() })}
+          />
+        </Suspense>
+      )}
     </AccountFrame>
   );
 }

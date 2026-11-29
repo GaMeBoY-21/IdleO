@@ -53,13 +53,23 @@ class SessionLimits {
         this.clock = clock;
     }
 
-    /** Refuses the booking when it would pass a limit; holds the renter's lock until the booking commits. */
+    /**
+     * Refuses the booking when it would pass a limit; holds the renter's lock until the booking commits. A booking
+     * while another of theirs holds it is told to try again in a second, rather than wait for it with a database
+     * connection: fifty at once from one account would hold every connection there is.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     void checkNewSession(UUID renterId) {
-        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:renter, 0))")
+        boolean locked = Boolean.TRUE.equals(jdbc.sql("select pg_try_advisory_xact_lock(hashtextextended(:renter, 0))")
                 .param("renter", "sessions.limits:" + renterId)
-                .query(Object.class)
-                .single();
+                .query(Boolean.class)
+                .single());
+        if (!locked) {
+            throw ApiProblem.of(
+                            Problem.RATE_LIMITED,
+                            "Another of your bookings is being made just now. Try again in a second.")
+                    .retryAfter(Duration.ofSeconds(1));
+        }
         var now = Instant.now(clock);
         var unfinished = jdbc.sql("""
                         select count(*) from sessions.sessions

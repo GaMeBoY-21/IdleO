@@ -99,6 +99,10 @@ class HostInstallController {
         } catch (JacksonException e) {
             throw ApiProblem.of(Problem.MALFORMED_REQUEST, "The body isn't the events JSON this call takes.");
         }
+        // The JSON value null reads as nothing at all: no events object, so the same refusal.
+        if (parsed == null) {
+            throw ApiProblem.of(Problem.MALFORMED_REQUEST, "The body isn't the events JSON this call takes.");
+        }
         var errors = new java.util.ArrayList<ApiProblem.FieldError>();
         validator
                 .validate(parsed)

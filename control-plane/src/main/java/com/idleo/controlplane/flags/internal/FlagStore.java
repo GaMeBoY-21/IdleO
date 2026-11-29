@@ -24,7 +24,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.connection.Message;
-import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -34,12 +33,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The flags (ADR 0056): the one reader every module asks through {@link Flags}, and the one writer of {@code
  * flags.flags}. A change commits with its audit row and the Owners' notice, then a hint on {@link #CHANNEL} tells every
- * instance to read the flags again, at once; each also reads them every {@code flags.refresh-every}, so a lost hint, or
- * Valkey being down, costs at most that.
+ * instance to read the flags again, at once. Each reads them again whenever its subscription to the hints starts, so a
+ * change made while it couldn't hear them reaches it as soon as it can; and every {@code flags.refresh-every}, so a lost
+ * hint, or Valkey being down, costs at most that.
  */
 @Service
 @EnableConfigurationProperties(FlagsProperties.class)
-class FlagStore implements Flags, MessageListener {
+class FlagStore implements Flags, ValkeyHints.Listener {
 
     static final String CHANNEL = "flags:changed";
 
@@ -109,6 +109,12 @@ class FlagStore implements Flags, MessageListener {
     /** Another instance (or this one) changed a flag. */
     @Override
     public void onMessage(Message message, byte @Nullable [] pattern) {
+        cache.reload();
+    }
+
+    /** Subscribed to the hints again: a change made meanwhile was hinted to no one here. */
+    @Override
+    public void catchUp() {
         cache.reload();
     }
 

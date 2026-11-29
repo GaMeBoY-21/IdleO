@@ -19,7 +19,7 @@ A pod in the chart reaches something outside itself only through a label:
 | --- | --- |
 | `idleo.in/dns-client` | CoreDNS, port 53 |
 | `idleo.in/database-client` | Any CloudNativePG instance, 5432 |
-| `idleo.in/valkey-client` | Valkey, 6379 |
+| `idleo.in/valkey-client` | Valkey, 6379 (TLS only) |
 | `idleo.in/internet-client` | The internet on 443, never `networkPolicy.internetExcept` (the private ranges, the cluster's, link-local with the metadata address, CGNAT, loopback) |
 | `idleo.in/mail-client` | The internet on the mail port (587) |
 | `idleo.in/development-client` | The Mac's development stand-ins (`development.enabled` only) |

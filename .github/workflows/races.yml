@@ -1,0 +1,43 @@
+name: races
+
+# The money races (Races.java): fifty of the same request let go at once on every path that moves money (a top-up's
+# confirmation and its webhooks, a session's hold on exact credit, bookings, refunds, payouts and their release, invite
+# codes and free credit). The ledger never goes below zero and never pays or credits twice. Tagged "race", so the run on
+# every push leaves them out; every night here, and by hand.
+on:
+  schedule:
+    - cron: "41 23 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  races:
+    name: money races
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: control-plane/pom.xml
+      - name: The races
+        working-directory: control-plane
+        run: ./mvnw -B -ntp test -Dgroups=race -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false
+      - if: always()
+        uses: ./.github/actions/report-suite
+        with:
+          suite: races
+          status: ${{ job.status }}
+          endpoint: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
+          authorization: ${{ secrets.GRAFANA_CLOUD_OTLP_AUTHORIZATION }}

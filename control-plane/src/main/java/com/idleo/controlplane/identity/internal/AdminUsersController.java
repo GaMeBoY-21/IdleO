@@ -77,6 +77,7 @@ class AdminUsersController {
     private final AccessLog accessLog;
     private final AdminTagged tagged;
     private final Approvals approvals;
+    private final SignOuts signOuts;
 
     AdminUsersController(
             JdbcClient jdbc,
@@ -84,7 +85,9 @@ class AdminUsersController {
             AuditTrail audit,
             AccessLog accessLog,
             Approvals approvals,
-            AdminTagged tagged) {
+            AdminTagged tagged,
+            SignOuts signOuts) {
+        this.signOuts = signOuts;
         this.tagged = tagged;
         this.approvals = approvals;
         this.accessLog = accessLog;
@@ -207,6 +210,21 @@ class AdminUsersController {
             default -> throw ApiProblem.invalid("cause", "must be host_misconduct or other.");
         };
         refusing(() -> suspensions.suspend(id, request.reason(), audit.admin(admin), cause));
+        return find(id);
+    }
+
+    /**
+     * Ends every sign-in of the account (ADR 0062), for one that was taken over: its tokens are refused from the next
+     * request. Its API keys stay; suspending the account stops those too. It only stops something, so it isn't gated.
+     */
+    @RequiresPermission(value = AdminPermission.USERS_SUSPEND, record = "user")
+    @PostMapping("/{id}/sign-out-everywhere")
+    AdminUser signOutEverywhere(
+            @AuthenticationPrincipal CurrentUser admin,
+            @PathVariable UUID id,
+            @Valid @RequestBody AdminReason request) {
+        find(id);
+        signOuts.everywhere(id, request.reason(), audit.admin(admin));
         return find(id);
     }
 

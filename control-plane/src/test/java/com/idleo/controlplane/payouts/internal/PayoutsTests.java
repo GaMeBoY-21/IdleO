@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.billing.HostPayouts;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -570,5 +572,53 @@ class PayoutsTests {
                         .content(forged.body()))
                 .andExpect(status().isUnauthorized());
         assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("processing");
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyPayoutsSendsAndProcessedEventsPayTheHostOnce() throws Exception {
+        var owner = payees.earningAndVerified(1_000);
+        clock.advance(PAST_WINDOW);
+
+        var created = Races.atOnce(() -> payouts.create(owner.id(), "weekly", null, Paise.of(100)));
+        assertThat(created).allSatisfy(outcome -> assertThat(outcome.thrown()).isNull());
+        var made = created.stream()
+                .filter(outcome -> outcome.value().notPaid() == null)
+                .map(outcome -> outcome.value().payout())
+                .toList();
+        assertThat(made).as("one payout").hasSize(1);
+        var payout = made.getFirst();
+        assertThat(balance("payouts_in_flight", owner.id())).isEqualTo(800);
+        assertThat(balance("host_payable", owner.hostId())).isZero();
+
+        var sent = Races.atOnce(() -> {
+            payouts.send(payout.id());
+            return true;
+        });
+        assertThat(sent).allSatisfy(outcome -> assertThat(outcome.thrown()).isNull());
+        assertThat(RAZORPAYX.asked(payout.id().toString()))
+                .as("RazorpayX asked once")
+                .isOne();
+        assertThat(RAZORPAYX.payouts().stream()
+                        .filter(their -> payout.id()
+                                .toString()
+                                .equals(their.path("reference_id").asString())))
+                .hasSize(1);
+
+        var processed = RAZORPAYX.settle(payouts.find(payout.id()).orElseThrow().razorpayxId(), "processed");
+        var told = Races.atOnce(() -> {
+            payees.webhook(processed);
+            return true;
+        });
+        assertThat(told).allSatisfy(outcome -> assertThat(outcome.thrown()).isNull());
+        assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("processed");
+        assertThat(balance("payouts_in_flight", owner.id())).isZero();
+        assertThat(balance("payouts_paid", owner.id())).isEqualTo(800);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from billing.ledger_entries where ref_type = 'payout_paid' and ref_id = ?",
+                        Integer.class,
+                        payout.id()))
+                .isEqualTo(2);
+        Races.ledgerHolds(jdbc);
     }
 }

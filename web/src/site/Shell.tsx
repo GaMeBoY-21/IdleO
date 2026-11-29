@@ -1,7 +1,18 @@
 import type { ReactNode } from "react";
 import { brand } from "@/brand/brand";
 import { Wordmark } from "@/brand/Wordmark";
-import { CONTACT, DOCS, EARN, GPUS, LANDING, PRICING, PRIVACY, TERMS, type EntryLinks } from "./paths";
+import {
+  CONTACT,
+  DOCS,
+  EARN,
+  GPUS,
+  LANDING,
+  PRICING,
+  PRIVACY,
+  SECURITY,
+  TERMS,
+  type EntryLinks,
+} from "./paths";
 import { column, secondaryButton, primaryButton } from "./ui";
 
 const NAV = [
@@ -27,6 +38,7 @@ const FOOTER = [
       { href: CONTACT, label: "Contact" },
       { href: TERMS, label: "Terms" },
       { href: PRIVACY, label: "Privacy" },
+      { href: SECURITY, label: "Security" },
     ],
   },
 ] as const;

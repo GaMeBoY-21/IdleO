@@ -108,27 +108,33 @@ fn public_v4(ip: Ipv4Addr) -> bool {
         || (a == 198 && (b == 18 || b == 19)))
 }
 
+/// Public only in global unicast (`2000::/3`), never a range that's documentation or carries another address, and never
+/// an IPv4 address carried inside one (mapped, NAT64, 6to4) that isn't public itself: what to allow, not what to refuse,
+/// so a range nobody thought of is refused.
 fn public_v6(ip: Ipv6Addr) -> bool {
     if let Some(v4) = ip.to_ipv4_mapped() {
         return public_v4(v4);
     }
     let segments = ip.segments();
-    // NAT64's well-known prefix carries an IPv4 address in its last 32 bits.
+    let carried = |high: u16, low: u16| {
+        Ipv4Addr::new((high >> 8) as u8, (high & 0xff) as u8, (low >> 8) as u8, (low & 0xff) as u8)
+    };
     if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
-        return public_v4(Ipv4Addr::new(
-            (segments[6] >> 8) as u8,
-            (segments[6] & 0xff) as u8,
-            (segments[7] >> 8) as u8,
-            (segments[7] & 0xff) as u8,
-        ));
+        return public_v4(carried(segments[6], segments[7]));
     }
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        || (segments[0] & 0xfe00) == 0xfc00
-        || (segments[0] & 0xffc0) == 0xfe80
-        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
-        || segments[..6] == [0, 0, 0, 0, 0, 0])
+    if segments[0] == 0x2002 {
+        return public_v4(carried(segments[1], segments[2]));
+    }
+    let global_unicast = (segments[0] & 0xe000) == 0x2000;
+    // Teredo (`2001::/32`), the benchmarking and ORCHID ranges (`2001:2::/48`, `2001:10::/28`, `2001:20::/28`), and
+    // documentation (`2001:db8::/32`).
+    let special = segments[0] == 0x2001
+        && (segments[1] == 0
+            || segments[1] == 0x0db8
+            || (segments[1] == 2 && segments[2] == 0)
+            || (segments[1] & 0xfff0) == 0x0010
+            || (segments[1] & 0xfff0) == 0x0020);
+    global_unicast && !special
 }
 
 #[cfg(test)]
@@ -163,6 +169,26 @@ mod tests {
         for public in ["104.16.1.1", "8.8.8.8", "2606:4700::1111", "::ffff:8.8.8.8"] {
             assert!(is_public(public.parse().unwrap()), "{public}");
         }
+    }
+
+    #[test]
+    fn an_ipv6_address_is_public_only_in_global_unicast_and_never_wrapping_a_private_ipv4_one() {
+        for private in [
+            // Site-local, deprecated but still routed by some networks.
+            "fec0::1",
+            // 6to4 and Teredo, carrying the metadata address and a private one.
+            "2002:a9fe:a9fe::1",
+            "2001:0:4136:e378:8000:63bf:f5ff:fffe",
+            // SIIT's IPv4-translated form of 10.0.0.1.
+            "::ffff:0:a00:1",
+            // Discard-only, and outside global unicast altogether.
+            "100::1",
+            "4000::1",
+        ] {
+            assert!(!is_public(private.parse().unwrap()), "{private}");
+        }
+        assert!(is_public("2002:808:808::1".parse().unwrap()), "6to4 carrying 8.8.8.8");
+        assert!(is_public("2a00:1450:4001:80b::200e".parse().unwrap()));
     }
 
     #[test]

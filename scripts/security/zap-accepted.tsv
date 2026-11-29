@@ -1,0 +1,3 @@
+# ZAP alerts of Medium risk or above that are accepted, each with its finding (private/security/findings.md) and why.
+# plugin id<TAB>alert name<TAB>reason. Reviewed with every change; a new alert fails the nightly scan.
+10055	CSP: style-src unsafe-inline	F-17: Radix sets inline styles; styles cannot run code, and scripts are by hash only

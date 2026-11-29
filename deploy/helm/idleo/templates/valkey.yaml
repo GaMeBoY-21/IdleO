@@ -28,7 +28,9 @@ spec:
           # the commands that could wipe, reconfigure or sweep it are gone for everyone (the control plane uses none of
           # them). During a rotation the previous password is accepted too (docs/runbooks/valkey-password.md). The
           # list is written to memory at each start and never to disk. Reachable from other pods (protected mode
-          # would refuse them); the network policy says which.
+          # would refuse them); the network policy says which. TLS only, with the internal CA's certificate (ADR 0062,
+          # internal-tls.yaml), read again when cert-manager renews it; clients prove themselves by password, not by
+          # certificate.
           command: [sh, -c]
           args:
             - |
@@ -39,7 +41,7 @@ spec:
                 if [ -n "$VALKEY_PREVIOUS_PASSWORD" ]; then printf ' >%s' "$VALKEY_PREVIOUS_PASSWORD"; fi
                 echo ' ~* &* +@all {{ range .Values.valkey.refusedCommands }}-{{ . }} {{ end }}'
               } >/run/valkey/users.acl
-              exec valkey-server --save "" --appendonly no --protected-mode no --aclfile /run/valkey/users.acl
+              exec valkey-server --save "" --appendonly no --protected-mode no --aclfile /run/valkey/users.acl --port 0 --tls-port 6379 --tls-cert-file /run/valkey-tls/tls.crt --tls-key-file /run/valkey-tls/tls.key --tls-ca-cert-file /run/valkey-tls/ca.crt --tls-auth-clients no --tls-auto-reload-interval 300
           env:
             - { name: VALKEY_USER, value: {{ .Values.valkey.user }} }
             - name: VALKEY_PASSWORD
@@ -52,10 +54,10 @@ spec:
           ports:
             - { name: valkey, containerPort: 6379 }
           readinessProbe:
-            exec: { command: [valkey-cli, --user, {{ .Values.valkey.user }}, ping] }
+            exec: { command: [valkey-cli, --tls, --cacert, /run/valkey-tls/ca.crt, --user, {{ .Values.valkey.user }}, ping] }
             periodSeconds: 5
           livenessProbe:
-            exec: { command: [valkey-cli, --user, {{ .Values.valkey.user }}, ping] }
+            exec: { command: [valkey-cli, --tls, --cacert, /run/valkey-tls/ca.crt, --user, {{ .Values.valkey.user }}, ping] }
             periodSeconds: 10
           resources:
             {{- toYaml .Values.valkey.resources | nindent 12 }}
@@ -63,7 +65,10 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /data }
             - { name: acl, mountPath: /run/valkey }
+            - { name: tls, mountPath: /run/valkey-tls, readOnly: true }
       volumes:
+        - name: tls
+          secret: { secretName: idleo-valkey-tls }
         - name: data
           emptyDir: { sizeLimit: 64Mi }
         - name: acl

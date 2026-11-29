@@ -1,0 +1,31 @@
+/**
+ * `/.well-known/security.txt` (RFC 9116), written into every site at build time: where to report a security problem
+ * (security@idleo.in) and the website's page that says how we handle it (/security/). It runs out 300 days after the
+ * build, inside the RFC's year, so a site left unbuilt that long says plainly that it may be stale.
+ */
+export const SECURITY_CONTACT = "security@idleo.in";
+/** The website's page that says how a report is handled; every site's security.txt points there. */
+export const SECURITY_POLICY_PATH = "/security/";
+export const SECURITY_TXT_LIFE_DAYS = 300;
+
+export function securityTxt({
+  policy,
+  canonical,
+  now,
+}: {
+  /** The website's /security/ page, the same for every site. */
+  policy: string;
+  /** This file's own address on this site, when the build knows it. */
+  canonical?: string;
+  now: Date;
+}): string {
+  const expires = new Date(now.getTime() + SECURITY_TXT_LIFE_DAYS * 24 * 60 * 60 * 1000);
+  return [
+    `Contact: mailto:${SECURITY_CONTACT}`,
+    `Expires: ${expires.toISOString().replace(/\.\d{3}Z$/, "Z")}`,
+    `Policy: ${policy}`,
+    "Preferred-Languages: en",
+    ...(canonical ? [`Canonical: ${canonical}`] : []),
+    "",
+  ].join("\n");
+}

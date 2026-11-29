@@ -58,6 +58,13 @@ class HostInstallTests {
     }
 
     @Test
+    void aBodyThatIsJsonNullIsAMalformedRequest() throws Exception {
+        send(UUID.randomUUID(), "null")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("/problems/malformed-request"));
+    }
+
+    @Test
     void eventsAreKeptWithoutASignInWithinTheirLimits() throws Exception {
         var install = UUID.randomUUID();
         var now = Instant.now(clock);

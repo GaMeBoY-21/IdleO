@@ -10,6 +10,7 @@ templates:
   - templates/scanner.yaml
   - templates/migration-job.yaml
   - templates/configmap.yaml
+  - templates/internal-tls.yaml
 values:
   - ../values-local.yaml
 set:
@@ -64,6 +65,22 @@ tests:
       - matchRegex: { path: "spec.template.spec.containers[0].args[0]", pattern: "user default off" }
       - matchRegex: { path: "spec.template.spec.containers[0].args[0]", pattern: "-flushall .*-config .*-debug .*-keys " }
       - equal: { path: "spec.template.spec.containers[0].env[1].valueFrom.secretKeyRef", value: { name: idleo-valkey, key: password } }
+  - it: listens for TLS alone, with a certificate from the internal CA that it reloads when it's renewed
+    asserts:
+      - matchRegex:
+          path: "spec.template.spec.containers[0].args[0]"
+          pattern: "--port 0 --tls-port 6379 --tls-cert-file /run/valkey-tls/tls.crt --tls-key-file /run/valkey-tls/tls.key --tls-ca-cert-file /run/valkey-tls/ca.crt --tls-auth-clients no --tls-auto-reload-interval 300"
+        template: templates/valkey.yaml
+        documentSelector: { path: kind, value: StatefulSet }
+      - equal: { path: spec.secretName, value: idleo-valkey-tls }
+        template: templates/internal-tls.yaml
+        documentSelector: { path: metadata.name, value: idleo-valkey-tls }
+      - contains: { path: spec.dnsNames, content: idleo-valkey }
+        template: templates/internal-tls.yaml
+        documentSelector: { path: metadata.name, value: idleo-valkey-tls }
+      - equal: { path: spec.issuerRef, value: { name: idleo-internal, kind: Issuer } }
+        template: templates/internal-tls.yaml
+        documentSelector: { path: metadata.name, value: idleo-valkey-tls }
   - it: gives the scanner DNS and the internet, and the control plane's internal API alone inside the cluster
     template: templates/scanner.yaml
     asserts:

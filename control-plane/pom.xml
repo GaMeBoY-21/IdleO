@@ -17,7 +17,8 @@
     <description>The GPU rental platform's control plane</description>
 
     <properties>
-        <surefire.excludedGroups>budget</surefire.excludedGroups>
+        <!-- The weekly budgets and the nightly money races run on their own (budgets.yml, races.yml). -->
+        <surefire.excludedGroups>budget,race</surefire.excludedGroups>
         <java.version>25</java.version>
         <!-- Must match .mvn/wrapper/maven-wrapper.properties; the enforcer checks it. -->
         <maven.version>3.10.0</maven.version>

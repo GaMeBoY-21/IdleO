@@ -9,8 +9,9 @@ import { assertSiteAddresses } from "../src/build-settings.ts";
 import { brand } from "../src/brand/brand.ts";
 import { themeBootScript } from "../src/design/theme.ts";
 import { contentSecurityPolicy, securityHeaders } from "../src/security/headers.ts";
+import { securityTxt } from "../src/security/security-txt.ts";
 import type { PageDef, SiteContext } from "../src/site/context.ts";
-import { OLD_LANDING, LANDING, type EntryLinks } from "../src/site/paths.ts";
+import { OLD_LANDING, LANDING, SECURITY, type EntryLinks } from "../src/site/paths.ts";
 import { writePagesConfig } from "./pages-config.ts";
 import { siteContext } from "./site/context.ts";
 
@@ -171,7 +172,7 @@ writeFileSync(
   `<!doctype html>\n<html lang="en-IN">\n  <head>\n    <meta charset="utf-8" />\n    <meta http-equiv="refresh" content="0; url=${LANDING}" />\n    <meta name="robots" content="noindex" />\n    <title>Moved</title>\n    <link rel="canonical" href="${siteUrl}${LANDING}" />\n  </head>\n  <body>\n    <p><a href="${LANDING}">This page has moved.</a></p>\n  </body>\n</html>\n`,
 );
 writeFileSync(`${dist}redirects.json`, `${JSON.stringify({ [OLD_LANDING]: LANDING }, null, 2)}\n`);
-writeFileSync(`${dist}headers.json`, `${JSON.stringify(securityHeaders(csp), null, 2)}\n`);
+writeFileSync(`${dist}headers.json`, `${JSON.stringify(securityHeaders(csp, process.env), null, 2)}\n`);
 // Cloudflare Pages' own rule files, from the same rules (ADR 0058).
 writePagesConfig(dist);
 const leftMaps = readdirSync(dist, { recursive: true }).filter((file) => String(file).endsWith(".map"));
@@ -186,4 +187,13 @@ writeFileSync(
     .join("\n")}\n</urlset>\n`,
 );
 writeFileSync(`${dist}robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
+mkdirSync(`${dist}.well-known`, { recursive: true });
+writeFileSync(
+  `${dist}.well-known/security.txt`,
+  securityTxt({
+    policy: `${siteUrl}${SECURITY}`,
+    canonical: `${siteUrl}/.well-known/security.txt`,
+    now: new Date(),
+  }),
+);
 console.log(`build-site: ${all.length} public pages, ${context.docs.length} of them docs`);

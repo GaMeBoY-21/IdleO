@@ -71,12 +71,15 @@ make_secrets() {
 
   manifest() { kubectl create --namespace "$namespace" "$@" --dry-run=client -o yaml; }
   password() { sed -n "s/^$1=//p" "$database_env"; }
+  # Labelled for CloudNativePG to watch: a changed password reaches the role at once, not at its next resync
+  # (docs/runbooks/secrets.md).
+  watched() { kubectl label --local -f - cnpg.io/reload=true -o yaml; }
   manifest secret generic idleo-database-migration --type=kubernetes.io/basic-auth \
-    --from-literal=username=idleo_migration --from-literal=password="$(password IDLEO_MIGRATION_PASSWORD)" \
-    >"$work/database-migration.yaml"
+    --from-literal=username=idleo_migration --from-literal=password="$(password IDLEO_MIGRATION_PASSWORD)" |
+    watched >"$work/database-migration.yaml"
   manifest secret generic idleo-database-application --type=kubernetes.io/basic-auth \
-    --from-literal=username=idleo_app --from-literal=password="$(password IDLEO_APPLICATION_PASSWORD)" \
-    >"$work/database-application.yaml"
+    --from-literal=username=idleo_app --from-literal=password="$(password IDLEO_APPLICATION_PASSWORD)" |
+    watched >"$work/database-application.yaml"
   # Valkey's one user's password (deploy/helm/idleo/templates/valkey.yaml).
   manifest secret generic idleo-valkey --from-literal=password="$(password VALKEY_PASSWORD)" >"$work/valkey.yaml"
   # The development MinIO's own keys (templates/development.yaml), not a secret, but a Secret as staging's R2 keys are.

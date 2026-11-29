@@ -15,6 +15,13 @@ vi.mock("@/api/account", () => ({
   useSaveNotifications: () => ({ ...save, isPending: false, isSuccess: false, isError: false, error: null }),
   useRenameMe: () => ({ ...rename, isPending: false, isError: false, error: null }),
   useNotifications: () => ({ data: undefined, isPending: true, isError: false }),
+  useSignOutEverywhere: () => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
 }));
 
 vi.mock("@/api/queries", () => ({

@@ -302,6 +302,14 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         if (binder.bind("backups.create-bucket", Boolean.class).orElse(false)) {
             problems.add("backups.create-bucket is true");
         }
+        // TLS to the database and Valkey, each checked against its CA (ADR 0062): the compose stack's plain connections
+        // are development's.
+        if (!binder.bind("spring.datasource.url", String.class).orElse("").contains("sslmode=verify-full")) {
+            problems.add("spring.datasource.url doesn't check the database's certificate (sslmode=verify-full)");
+        }
+        if (!binder.bind("spring.data.redis.url", String.class).orElse("").startsWith("rediss://")) {
+            problems.add("spring.data.redis.url isn't TLS (rediss://)");
+        }
         var rpId = binder.bind("identity.admin.passkeys.rp-id", String.class).orElse("localhost");
         if (rpId.isBlank() || "localhost".equals(rpId.strip())) {
             problems.add("identity.admin.passkeys.rp-id is " + rpId + ", the development value");

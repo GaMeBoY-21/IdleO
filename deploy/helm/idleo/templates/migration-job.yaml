@@ -35,9 +35,12 @@ spec:
           args: ["-cp", "/app/control-plane.jar", "com.idleo.migration.DatabaseMigration"]
           env:
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://idleo-database-rw:5432/{{ .Values.database.name }}"
+              value: {{ include "idleo.databaseUrl" (list . "idleo-database") | quote }}
             - name: SPRING_DATASOURCE_USERNAME
               value: idleo_migration
+            # A migration may run past the control plane's minute (application.yaml); never idle in a transaction.
+            - name: SPRING_DATASOURCE_HIKARI_DATASOURCEPROPERTIES_OPTIONS
+              value: "-c statement_timeout=0 -c idle_in_transaction_session_timeout=60s"
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -48,6 +51,8 @@ spec:
           {{- include "idleo.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+            {{- include "idleo.databaseCaMount" . | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        {{- include "idleo.databaseCaVolume" "idleo-database" | nindent 8 }}

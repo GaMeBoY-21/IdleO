@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.BookingWaits;
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
 import com.idleo.controlplane.TestUsers;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
@@ -244,5 +246,51 @@ class BookingTests {
         var ended = waits().state(renter, id, "NO_HOST_FREE");
         assertThat(ended.get("events").findValuesAsString("reason")).last().isEqualTo("no_candidate");
         assertThat(wallet(renter).get("reservedPaise").asLong()).isZero();
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyBookingsOnCreditForOneNeverHoldMoreThanTheWalletHas() throws Exception {
+        // 30 minutes at 5 paise a minute: credit for exactly one booking's hold.
+        var renter = renter(150);
+
+        var answers = Races.atOnce(() -> mvc.perform(
+                        post("/v1/sessions")
+                                .header("Authorization", renter.bearer())
+                                .header("Idempotency-Key", "\"" + UUID.randomUUID() + "\"")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"templateId\": \"cuda-smoke-test\", \"maxPricePaisePerMin\": 5, \"maxSpendPaise\": 150}"))
+                .andReturn()
+                .getResponse());
+
+        var taken = answers.stream()
+                .filter(answer -> answer.value().getStatus() == 201)
+                .map(answer -> {
+                    try {
+                        return UUID.fromString(JSON.readTree(answer.value().getContentAsString())
+                                .get("id")
+                                .asString());
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                })
+                .toList();
+        // The limits on sessions at once are off in tests; a booking holds nothing until it is matched.
+        assertThat(taken).isNotEmpty();
+        assertThat(answers)
+                .filteredOn(answer -> answer.value().getStatus() != 201)
+                .allSatisfy(answer -> assertThat(answer.value().getContentAsString())
+                        .containsAnyOf(
+                                "/problems/too-many-sessions",
+                                "/problems/too-many-new-sessions",
+                                "/problems/rate-limited"));
+        var wallet = wallet(renter);
+        assertThat(wallet.get("reservedPaise").asLong()).isLessThanOrEqualTo(150);
+        assertThat(wallet.get("availablePaise").asLong()).isNotNegative();
+        for (var id : taken) {
+            mvc.perform(post("/v1/sessions/" + id + "/cancel").header("Authorization", renter.bearer()));
+        }
+        Races.ledgerHolds(jdbc);
     }
 }

@@ -1,0 +1,128 @@
+name: api-scans
+
+# The running stack, scanned every night (ADR 0062; scripts/security/scans.sh): Schemathesis over every operation in the
+# API contract, where no request may make the API answer 5xx, and ZAP's baseline scan of the four sites, where no alert
+# of Medium risk or above passes but the reviewed ones in scripts/security/zap-accepted.tsv. The local stack only, each
+# job its own; the reports are uploaded. Every night, and by hand.
+on:
+  schedule:
+    - cron: "53 20 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: api fuzz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: control-plane/pom.xml
+      - name: Install the pinned Rust toolchain
+        working-directory: agent
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: agent
+      - name: Install the CLI's pinned Rust toolchain
+        working-directory: cli
+        run: rustup toolchain install
+      - name: Install uv
+        run: python3 -m pip install --require-hashes -r .github/requirements/uv.txt
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: ./.github/actions/wal-g
+      - name: The scan
+        run: scripts/security/scans.sh fuzz
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-fuzz-reports
+          path: |
+            private/security/scans/fuzz/*.html
+            private/security/scans/fuzz/*.json
+            private/security/scans/fuzz/*.txt
+            private/security/scans/fuzz/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
+      - if: always()
+        uses: ./.github/actions/report-suite
+        with:
+          suite: api-fuzz
+          status: ${{ job.status }}
+          endpoint: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
+          authorization: ${{ secrets.GRAFANA_CLOUD_OTLP_AUTHORIZATION }}
+
+  zap:
+    name: zap baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: control-plane/pom.xml
+      - name: Install the pinned Rust toolchain
+        working-directory: agent
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: agent
+      - name: Install the CLI's pinned Rust toolchain
+        working-directory: cli
+        run: rustup toolchain install
+      - name: Install uv
+        run: python3 -m pip install --require-hashes -r .github/requirements/uv.txt
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: ./.github/actions/wal-g
+      - name: The scan
+        run: scripts/security/scans.sh zap
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-baseline-reports
+          path: |
+            private/security/scans/zap/*.html
+            private/security/scans/zap/*.json
+            private/security/scans/zap/*.txt
+            private/security/scans/zap/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
+      - if: always()
+        uses: ./.github/actions/report-suite
+        with:
+          suite: zap-baseline
+          status: ${{ job.status }}
+          endpoint: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
+          authorization: ${{ secrets.GRAFANA_CLOUD_OTLP_AUTHORIZATION }}
