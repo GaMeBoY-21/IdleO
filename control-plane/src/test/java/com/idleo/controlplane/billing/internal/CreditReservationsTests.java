@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -144,5 +146,26 @@ class CreditReservationsTests {
         } finally {
             jdbc.update("update billing.wallets set reserved_paise = reserved_paise - 1 where user_id = ?", user);
         }
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftySessionsStartingOnCreditForOneHoldOnlyOne() throws Exception {
+        var user = userWith(1_800);
+
+        // Each a different session matched at the same moment, each wanting all the credit there is.
+        var outcomes =
+                Races.atOnce(() -> inTransaction(() -> reservations.reserve(user, UUID.randomUUID(), Paise.of(1_800))));
+
+        assertThat(outcomes).allSatisfy(outcome -> assertThat(outcome.thrown()).isNull());
+        assertThat(outcomes).filteredOn(outcome -> outcome.value()).hasSize(1);
+        assertThat(reserved(user)).isEqualTo(1_800);
+        assertThat(reservations.available(user)).isEqualTo(Paise.ZERO);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from billing.reservations where user_id = ? and status = 'active'",
+                        Integer.class,
+                        user))
+                .isOne();
+        Races.ledgerHolds(jdbc);
     }
 }

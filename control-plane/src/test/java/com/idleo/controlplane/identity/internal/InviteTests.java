@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.OpenToWaitingUsers;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -310,5 +312,32 @@ class InviteTests {
         mvc.perform(activate(bearer, "  "))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("/problems/validation-failed"));
+    }
+
+    @Test
+    @Tag(Races.TAG)
+    void fiftyPeopleRedeemingOneCodeAtOnceLetInOne() throws Exception {
+        var code = code();
+        var people = new java.util.ArrayList<String>();
+        for (int i = 0; i < Races.AT_ONCE; i++) {
+            people.add(TestUsers.signUpLasting(mvc, Duration.ofHours(1)).bearer());
+        }
+
+        var answers = Races.atOnce(
+                Races.AT_ONCE,
+                n -> mvc.perform(activate(people.get(n), code))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+
+        assertThat(answers).filteredOn(answer -> answer.value() == 200).hasSize(1);
+        assertThat(answers).allSatisfy(answer -> assertThat(answer.value()).isLessThan(500));
+        int active = 0;
+        for (var person : people) {
+            if (body(get("/v1/me").header("Authorization", person), 200).contains("\"status\":\"active\"")) {
+                active++;
+            }
+        }
+        assertThat(active).isOne();
     }
 }
