@@ -8,4 +8,6 @@ export const brand = {
   description: "Rent a GPU by the minute, in rupees.",
   /** The line on the website's share picture (public/og-image.png, made by scripts/brand-assets.ts). */
   share: "Rent a gaming GPU. Pay by the minute.",
+  /** Where a security problem is reported: the website's /security/ page and every site's security.txt (ADR 0062). */
+  securityContact: "security@idleo.in",
 } as const;

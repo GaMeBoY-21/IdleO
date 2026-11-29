@@ -1,11 +1,14 @@
+import { brand } from "../brand/brand.ts";
+import { SECURITY } from "../site/paths.ts";
+
 /**
  * `/.well-known/security.txt` (RFC 9116), written into every site at build time: where to report a security problem
- * (security@idleo.in) and the website's page that says how we handle it (/security/). It runs out 300 days after the
+ * (`brand.securityContact`) and the website's page that says how we handle it (/security/). It runs out 300 days after the
  * build, inside the RFC's year, so a site left unbuilt that long says plainly that it may be stale.
  */
-export const SECURITY_CONTACT = "security@idleo.in";
-/** The website's page that says how a report is handled; every site's security.txt points there. */
-export const SECURITY_POLICY_PATH = "/security/";
+
+/** The website's page that says how a report is handled (src/site/paths.ts); every site's security.txt points there. */
+export const SECURITY_POLICY_PATH = SECURITY;
 export const SECURITY_TXT_LIFE_DAYS = 300;
 
 export function securityTxt({
@@ -21,7 +24,7 @@ export function securityTxt({
 }): string {
   const expires = new Date(now.getTime() + SECURITY_TXT_LIFE_DAYS * 24 * 60 * 60 * 1000);
   return [
-    `Contact: mailto:${SECURITY_CONTACT}`,
+    `Contact: mailto:${brand.securityContact}`,
     `Expires: ${expires.toISOString().replace(/\.\d{3}Z$/, "Z")}`,
     `Policy: ${policy}`,
     "Preferred-Languages: en",

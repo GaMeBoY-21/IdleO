@@ -1,5 +1,3 @@
-import { SECURITY_POLICY_PATH } from "../security/security-txt.ts";
-
 /**
  * The public pages' addresses (ADR 0029), in one place. The website has its own address, and the landing page is its
  * `/`; the app has another (`IDLEO_APP_URL`). A page of the website is a path on the website; everything that goes into
@@ -19,7 +17,7 @@ export const TERMS = "/terms/";
 export const PRIVACY = "/privacy/";
 export const CONTACT = "/contact/";
 /** How to report a security problem, and what we do with a report (security.txt's Policy). */
-export const SECURITY = SECURITY_POLICY_PATH;
+export const SECURITY = "/security/";
 /** The setup app's "Show me how" pages, one per laptop maker: `/help/virtualization/<maker>/`. */
 export const HELP_VIRTUALIZATION = "/help/virtualization/";
 /** Where the landing page used to be, before the website had its own address: it answers with a redirect to `/`. */

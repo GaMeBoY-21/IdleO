@@ -1,5 +1,4 @@
 import { brand } from "@/brand/brand";
-import { SECURITY_CONTACT } from "@/security/security-txt";
 import { band, column, heading, link, muted, sectionTitle } from "../ui";
 
 const list = `${muted} flex max-w-prose list-disc flex-col gap-2 pl-6`;
@@ -10,8 +9,8 @@ const list = `${muted} flex max-w-prose list-disc flex-col gap-2 pl-6`;
  */
 export function Security() {
   const mail = (
-    <a className={link} href={`mailto:${SECURITY_CONTACT}`}>
-      {SECURITY_CONTACT}
+    <a className={link} href={`mailto:${brand.securityContact}`}>
+      {brand.securityContact}
     </a>
   );
   return (
