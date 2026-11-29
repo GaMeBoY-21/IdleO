@@ -35,6 +35,7 @@ tests:
             name: idleo_app
             ensure: present
             login: true
+            connectionLimit: 40
             inRoles: [idleo_application, pg_monitor]
             passwordSecret: { name: idleo-database-application }
   - it: archives every WAL segment and backs up daily, 30 days kept, through the Barman Cloud plugin
@@ -59,11 +60,45 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: database.backups.destination
-  - it: serves and migrates through the primary's Service
+  - it: serves and migrates through the primary's Service, over TLS checked against the cluster's own CA and name
     asserts:
-      - equal: { path: data.SPRING_DATASOURCE_URL, value: "jdbc:postgresql://idleo-database-rw:5432/controlplane" }
+      - equal:
+          path: data.SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://idleo-database-rw:5432/controlplane?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt"
         template: templates/configmap.yaml
       - contains:
           path: "spec.template.spec.containers[0].env"
-          content: { name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://idleo-database-rw:5432/controlplane" }
+          content:
+            name: SPRING_DATASOURCE_URL
+            value: "jdbc:postgresql://idleo-database-rw:5432/controlplane?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt"
         template: templates/migration-job.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: database-ca, secret: { secretName: idleo-database-ca, items: [{ key: ca.crt, path: ca.crt }] } }
+        template: templates/migration-job.yaml
+      - contains:
+          path: "spec.template.spec.containers[0].volumeMounts"
+          content: { name: database-ca, mountPath: /etc/idleo/database-ca, readOnly: true }
+        template: templates/migration-job.yaml
+  - it: refuses every connection from the network that isn't TLS, and caps each user's connections
+    template: templates/database.yaml
+    documentSelector: { path: kind, value: Cluster }
+    asserts:
+      - equal: { path: spec.postgresql.pg_hba, value: ["host all all 127.0.0.1/32 scram-sha-256", "hostnossl all all all reject"] }
+      - contains:
+          path: spec.managed.roles
+          content:
+            name: idleo_app
+            ensure: present
+            login: true
+            connectionLimit: 40
+            inRoles: [idleo_application, pg_monitor]
+            passwordSecret: { name: idleo-database-application }
+      - contains:
+          path: spec.managed.roles
+          content:
+            name: idleo_migration
+            ensure: present
+            login: true
+            connectionLimit: 5
+            passwordSecret: { name: idleo-database-migration }

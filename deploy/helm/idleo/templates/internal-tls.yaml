@@ -1,0 +1,55 @@
+# TLS inside the cluster (ADR 0062): a CA of the release's own, made and kept by cert-manager, and Valkey's certificate
+# from it. Nobody outside the cluster ever trusts this CA; it exists so the control plane can tell Valkey from anything
+# else on the network. The CA's key stays in its Secret, read by cert-manager alone; pods get only its certificate.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: idleo-internal-root
+  labels:
+    {{- include "idleo.labels" (list . "valkey") | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: idleo-internal-ca
+  labels:
+    {{- include "idleo.labels" (list . "valkey") | nindent 4 }}
+spec:
+  isCA: true
+  commonName: idleo internal CA
+  secretName: idleo-internal-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: idleo-internal-root, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: idleo-internal
+  labels:
+    {{- include "idleo.labels" (list . "valkey") | nindent 4 }}
+spec:
+  ca: { secretName: idleo-internal-ca }
+---
+# Valkey's certificate, renewed a month before it runs out; Valkey reads the new one by itself (tls-auto-reload-interval).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: idleo-valkey-tls
+  labels:
+    {{- include "idleo.labels" (list . "valkey") | nindent 4 }}
+spec:
+  secretName: idleo-valkey-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  usages: [server auth]
+  dnsNames:
+    - idleo-valkey
+    - idleo-valkey.{{ .Release.Namespace }}
+    - idleo-valkey.{{ .Release.Namespace }}.svc
+    - idleo-valkey.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef: { name: idleo-internal, kind: Issuer }

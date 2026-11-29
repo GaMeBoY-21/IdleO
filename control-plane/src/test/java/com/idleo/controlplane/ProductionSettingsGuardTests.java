@@ -55,8 +55,24 @@ class ProductionSettingsGuardTests {
                         "identity.audit.offsite.endpoint=https://account.r2.example.invalid",
                         "identity.audit.offsite.bucket=idleo-audit",
                         "identity.audit.offsite.access-key-id=writer",
-                        "identity.audit.offsite.secret-access-key=" + PRODUCTION_KEY)
+                        "identity.audit.offsite.secret-access-key=" + PRODUCTION_KEY,
+                        "spring.datasource.url=jdbc:postgresql://db.example.invalid:5432/controlplane"
+                                + "?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt",
+                        "spring.data.redis.url=rediss://idleo:" + PRODUCTION_KEY + "@valkey.example.invalid:6379")
                 .withPropertyValues(properties);
+    }
+
+    @Test
+    void prodRefusesToStartWithoutTlsToTheDatabaseOrValkey() {
+        prod(
+                        "identity.issuers[0].issuer-uri=" + GOOGLE,
+                        "spring.datasource.url=jdbc:postgresql://db.example.invalid:5432/controlplane",
+                        "spring.data.redis.url=redis://idleo:secret@valkey.example.invalid:6379")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("spring.datasource.url doesn't check the database's certificate")
+                        .hasMessageContaining("spring.data.redis.url isn't TLS"));
     }
 
     @Test

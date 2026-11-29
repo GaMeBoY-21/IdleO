@@ -143,6 +143,11 @@ database:
     limits: { memory: 1024Mi }
   # Sized for that limit: shared buffers a quarter of it, and the connections ADR 0047 counts (2 control planes and a
   # canary at Hikari's 10 each, the migration Job, operator commands and CloudNativePG's own: about 45 of these).
+  # Each user's most connections at once (ADR 0062), inside max_connections: the control plane's pods at Hikari's 10 each
+  # (two, a canary and a rolling update's third) with operator commands beside them; the migration Job uses one.
+  connectionLimits:
+    app: 40
+    migration: 5
   parameters:
     max_connections: "100"
     shared_buffers: 256MB

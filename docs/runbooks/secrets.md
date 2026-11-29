@@ -58,8 +58,9 @@ Images are signed keylessly (cosign with GitHub's OIDC, ADR 0048): there is no s
 
 What `scripts/k8s/rotation-test.sh` does every night on the k8s job's cluster, as the steps above:
 
-1. A new password into `idleo-database-application`. CloudNativePG changes `idleo_app`'s password to match within
-   seconds (`kubectl -n idleo get cluster idleo-database -o jsonpath='{.status.managedRolesStatus}'`).
+1. A new password into `idleo-database-application`. The Secret carries the label `cnpg.io/reload: "true"` (without it
+   CloudNativePG doesn't watch it, and the role keeps its old password until its next resync, hours later: the drill
+   found that), so CloudNativePG changes `idleo_app`'s password to match within seconds (`kubectl -n idleo get cluster idleo-database -o jsonpath='{.status.managedRolesStatus}'`).
 2. The new password signs in over TLS; the old one is refused.
 3. The control plane restarts, its readiness is UP, and it answers.
 
