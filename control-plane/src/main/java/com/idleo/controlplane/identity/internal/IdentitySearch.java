@@ -33,7 +33,7 @@ class IdentitySearch {
             }
             return found(jdbc.sql(SELECT + """
                                     where display_name operator(public.%) :name
-                                    order by public.similarity(display_name, :name) desc, id desc
+                                    order by display_name operator(public.<->) :name, id desc
                                     limit :limit
                                     """).param("name", query.text()).param("limit", limit), limit);
         });
