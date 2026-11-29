@@ -58,6 +58,12 @@ class PayoutService {
     static final List<String> OPEN = List.of("created", "queued", "pending", "processing");
     static final List<String> CAME_BACK = List.of("failed", "rejected", "cancelled");
 
+    /**
+     * How long a send holds its payout: far beyond the client's timeout ({@code razorpayx.timeout}), so a claim only runs
+     * out when its instance died mid-send, and the next resend asks again with the same idempotency key.
+     */
+    static final Duration SENDING_CLAIM = Duration.ofMinutes(2);
+
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final HostPayouts ledger;
@@ -323,6 +329,10 @@ class PayoutService {
             log.info("Payout {} waits: payouts.send is paused", payoutId);
             return;
         }
+        if (!claim(payoutId)) {
+            log.debug("Payout {} is being sent already", payoutId);
+            return;
+        }
         RazorpayXClient.Payout answer;
         try {
             answer = razorpayx.createPayout(payoutId.toString(), payout.fundAccountId(), payout.netPaise());
@@ -345,7 +355,7 @@ class PayoutService {
         transactions.executeWithoutResult(status -> {
             jdbc.sql("""
                             update payouts.payouts set razorpayx_id = :rx, sent_at = coalesce(sent_at, :now),
-                                attempts = attempts + 1, updated_at = :now
+                                attempts = attempts + 1, sending_until = null, updated_at = :now
                             where id = :id
                             """)
                     .param("rx", answer.id())
@@ -356,9 +366,27 @@ class PayoutService {
         });
     }
 
+    /**
+     * Takes the payout for this send: only while it's created and no other send holds it. Whether this one may ask
+     * RazorpayX.
+     */
+    private boolean claim(UUID payoutId) {
+        var now = now();
+        return jdbc.sql("""
+                                update payouts.payouts set sending_until = :until
+                                where id = :id and status = 'created' and (sending_until is null or sending_until <= :now)
+                                """)
+                        .param("until", Timestamp.from(now.plus(SENDING_CLAIM)))
+                        .param("now", Timestamp.from(now))
+                        .param("id", payoutId)
+                        .update()
+                == 1;
+    }
+
     private void attempted(UUID payoutId, @Nullable String error) {
         jdbc.sql("""
-                        update payouts.payouts set attempts = attempts + 1, last_error = :error, updated_at = :now
+                        update payouts.payouts set attempts = attempts + 1, last_error = :error, sending_until = null,
+                            updated_at = :now
                         where id = :id
                         """)
                 .param("error", error == null ? null : error.substring(0, Math.min(500, error.length())))
