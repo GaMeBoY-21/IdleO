@@ -87,6 +87,38 @@ groups:
         annotations:
           summary: The money races haven't reported for 30 hours.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
+      - alert: ApiFuzzSuiteFailing
+        expr: last_over_time(idleo_suite_passed{suite="api-fuzz"}[30h]) == 0
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The API fuzzing failed on main or on its schedule.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-failing
+      - alert: ApiFuzzSuiteMissing
+        expr: absent_over_time(idleo_suite_passed{suite="api-fuzz"}[30h])
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The API fuzzing hasn't reported for 30 hours.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
+      - alert: ZapBaselineSuiteFailing
+        expr: last_over_time(idleo_suite_passed{suite="zap-baseline"}[30h]) == 0
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The sites' ZAP scan failed on main or on its schedule.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-failing
+      - alert: ZapBaselineSuiteMissing
+        expr: absent_over_time(idleo_suite_passed{suite="zap-baseline"}[30h])
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The sites' ZAP scan hasn't reported for 30 hours.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
       - alert: K8sSuiteFailing
         expr: last_over_time(idleo_suite_passed{suite="k8s"}[30h]) == 0
         labels:
