@@ -91,7 +91,7 @@ export function Shell({
         <div className={`${column} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4`}>
           <a
             href={LANDING}
-            className="flex min-h-touch items-center text-live"
+            className="flex min-h-touch items-center text-ink"
             aria-label={`${brand.name} home`}
           >
             <Wordmark className="text-section" />

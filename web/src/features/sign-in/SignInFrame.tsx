@@ -44,7 +44,7 @@ export function SignInFrame({
             <Wordmark className="text-section" />
           </a>
         ) : (
-          <Wordmark className="self-start px-2 text-section text-live xl:px-0" />
+          <Wordmark className="self-start px-2 text-section text-ink xl:px-0" />
         )}
         <div
           className={cn(

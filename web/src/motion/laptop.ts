@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   BoxGeometry,
+  CircleGeometry,
   CanvasTexture,
   Color,
   EdgesGeometry,
@@ -17,14 +18,13 @@ import {
   PointLight,
   SpotLight,
   SRGBColorSpace,
-  TorusGeometry,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { themes } from "@/design/tokens";
 
 /**
  * A host's gaming laptop, built in code (web/DESIGN.md "Marketing expression"; no model file): its shell, keys, touchpad
- * and vents, a lid hinged at the back with the ring on it, a screen streaming an example job's log, and inside it the
+ * and vents, a lid hinged at the back with the lit i on it, a screen streaming an example job's log, and inside it the
  * five sealed layers a job runs in, which separate when asked. Its own lights: a volt rim from behind and the GPU's glow
  * from inside. Lying on the map's plane: x east, y north, z up; the lid hinges toward the north.
  */
@@ -142,13 +142,24 @@ export function buildLaptop(): { group: Group; update: (state: LaptopState, cloc
   const lidShell = new Mesh(new RoundedBoxGeometry(W, LID, D - 0.04, 4, 0.04), shell);
   lidShell.position.set(0, LID / 2, (D - 0.04) / 2);
   lid.add(lidShell);
-  const ring = new Mesh(
-    new TorusGeometry(0.22, 0.014, 12, 64, Math.PI * 1.8),
-    new MeshBasicMaterial({ color: volt, transparent: true, opacity: 0.35 }),
+  // The mark on the lid's back: the lit i, its stem in ink and its dot in volt, upright when the lid is open.
+  const mark = new Group();
+  const stem = new Mesh(
+    new PlaneGeometry(0.07, 0.24),
+    new MeshBasicMaterial({ color: night.ink, transparent: true, opacity: 0.8 }),
   );
-  ring.rotation.set(Math.PI / 2, 0, Math.PI * 0.6);
-  ring.position.set(0, LID + 0.001, (D - 0.04) / 2);
-  lid.add(ring);
+  stem.position.z = -0.03;
+  const dot = new Mesh(
+    new CircleGeometry(0.05, 32),
+    new MeshBasicMaterial({ color: volt, transparent: true, opacity: 0.4 }),
+  );
+  dot.position.z = 0.16;
+  mark.add(stem, dot);
+  for (const part of [stem, dot]) {
+    part.rotation.x = -Math.PI / 2;
+  }
+  mark.position.set(0, LID + 0.001, (D - 0.04) / 2);
+  lid.add(mark);
 
   // The screen: the example job's log on a canvas, a line arriving every half second once awake.
   const paint = document.createElement("canvas");
@@ -251,7 +262,7 @@ export function buildLaptop(): { group: Group; update: (state: LaptopState, cloc
     vents.opacity = 0.25 + wake * 0.75;
     rim.intensity = 1.2 * (0.35 + wake * 0.65);
     gpu.intensity = wake * (0.35 + Math.sin(clock * 3) * 0.05);
-    ring.material.opacity = 0.35 + wake * 0.5;
+    dot.material.opacity = 0.4 + wake * 0.6;
     if (wake > 0.5 && clock - lineAt > 0.5) {
       shownLines++;
       lineAt = clock;

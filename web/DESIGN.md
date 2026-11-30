@@ -449,7 +449,7 @@ The parts of credit have fixed labels too: **Available** (what you can spend now
 The product name isn't decided. **IdleO** is the working name.
 
 - The name, the wordmark and the favicon live in one place, `web/src/brand/`, so the final brand is one small change.
-- **The wordmark is the name in lowercase** ("idleo"), drawn as outlines: one `Wordmark` component, in the app's sidebar, sign-in, the admin console and the public pages; it comes from `brand.name` and has no image to load. **The ring** (a ring with a small gap at the top, like a power button at rest) is the favicon and the large, breathing ring of "Finding your GPU".
+- **The wordmark is the name in lowercase** ("idleo") in Inter Display at 600, its i's dot lit: the brand's one mark, with nothing beside it (the product owner, 2026-11-30). Drawn as outlines by `scripts/wordmark-path.py`: one `Wordmark` component, in the app's sidebar, sign-in, the admin console and the public pages, with no image or font to load. Its letters take the text colour around them; the dot is `live`: volt on night, the light theme's darker volt (`#4A7300`) on white. **The lit i alone** is the icon: the favicon, the app icons and the share picture (`public/icon.svg`, drawn by the same script; `scripts/brand-assets.ts` makes the rest), and `BrandMark` where the wordmark is too wide. Emails draw it in text (a dotless i under a volt dot, no images; ADR 0026) and PDFs in their own Inter (the dot in the darker volt). The Windows app and its tray take it with the laptop work. The large, breathing ring of "Finding your GPU" is an animation, not the mark.
 - No stock logos or icons stand in for the brand.
 
 ## Icons

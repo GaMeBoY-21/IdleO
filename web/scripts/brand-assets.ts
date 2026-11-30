@@ -8,6 +8,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { brand } from "../src/brand/brand.ts";
+import {
+  I_BOX,
+  I_STEM,
+  WORDMARK_DOT,
+  WORDMARK_LETTERS,
+  WORDMARK_VIEWBOX,
+} from "../src/brand/wordmark.gen.ts";
 
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const font = (file: string) => readFileSync(here(`public/fonts/${file}`)).toString("base64");
@@ -16,19 +23,20 @@ const icon = readFileSync(here("public/icon.svg"), "utf8");
 const faces = `
 @font-face { font-family: "Inter"; font-weight: 400 700; src: url(data:font/woff2;base64,${font("inter-400-700.woff2")}) format("woff2"); unicode-range: U+0020-007E, U+00A0, U+00A7, U+00A9, U+00B0, U+00B7, U+00D7, U+2013-2014, U+2018-201D, U+2022, U+2026, U+20B9, U+2190-2193, U+2212, U+2248; }`;
 
-/** The share picture: the wordmark, the line in Inter with its second sentence in volt, and the ring. No glow. */
+/** The share picture: the wordmark with its lit i, the line in Inter with its second sentence in volt, and the lit i large. */
 const [first = "", second = ""] = brand.share
   .split(". ")
   .map((part, index, all) => (index < all.length - 1 ? `${part}.` : part));
+const wordmark = `<svg viewBox="${WORDMARK_VIEWBOX}" height="58"><path fill="#F7F8F8" d="${WORDMARK_LETTERS}"/><path fill="#C8FF3D" d="${WORDMARK_DOT}"/></svg>`;
+const litI = `<svg viewBox="${I_BOX}" height="340"><path fill="#F7F8F8" d="${I_STEM}"/><path fill="#C8FF3D" d="${WORDMARK_DOT}"/></svg>`;
 const card = `<!doctype html><meta charset="utf-8"><style>${faces}
 * { box-sizing: border-box; }
 body { margin: 0; width: 1200px; height: 630px; background: #08090A; color: #F7F8F8; font-family: "Inter", Arial, sans-serif; font-weight: 600; position: relative; overflow: hidden; border-top: 1px solid #23252A; }
-.ring { position: absolute; right: 72px; bottom: 64px; width: 280px; height: 280px; }
-.mark { position: absolute; left: 72px; top: 64px; font-size: 44px; letter-spacing: -1.8px; line-height: 1; color: #C8FF3D; }
+.mark { position: absolute; left: 72px; top: 56px; }
+.i { position: absolute; right: 110px; bottom: 72px; }
 h1 { position: absolute; left: 72px; bottom: 72px; margin: 0; width: 760px; font-size: 68px; line-height: 1.06; letter-spacing: -1.8px; font-weight: 600; }
 h1 span { color: #C8FF3D; display: block; }
-</style><div class="ring">${icon.replace("<svg ", '<svg width="280" height="280" ')}</div>
-<div class="mark">${brand.name.toLowerCase()}</div>
+</style><div class="mark">${wordmark}</div><div class="i">${litI}</div>
 <h1>${first}<span>${second}</span></h1>`;
 
 const png = async (

@@ -9,7 +9,8 @@ import org.springframework.web.util.HtmlUtils;
 
 /**
  * An email's two forms, plain text and an HTML twin in the app's system (ADR 0060): a header band in the canvas colour
- * with the wordmark in volt (the brand mark), a hairline panel with the message and a volt button, and the footer on the
+ * with the wordmark, its i's dot lit in volt (a dotless i under a small volt block, in text and table cells, since an
+ * email has no images and no web fonts), a hairline panel with the message and a volt button, and the footer on the
  * page. Email apps can't load web fonts reliably, so it is Inter where the reader has it and the system's face where not,
  * in inline styles and tables, with no images, no tracking pixels, no remote styles, and the link written out so it can be
  * read and copied (ADR 0026). Light is the fallback (a pale page, a white panel) and, for an app that asks for the dark
@@ -61,7 +62,7 @@ class EmailContent {
             <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F7F8F8;">{{preheader}}</div>
             <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F8F8;" bgcolor="#F7F8F8"><tr><td align="center" style="padding:24px 12px;">
             <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
-            <tr><td bgcolor="#08090A" style="background-color:#08090A;border-radius:12px 12px 0 0;padding:16px 32px;"><span style="font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1;font-weight:600;letter-spacing:-0.6px;color:#C8FF3D;">idleo</span></td></tr>
+            <tr><td bgcolor="#08090A" style="background-color:#08090A;border-radius:12px 12px 0 0;padding:16px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" aria-label="idleo"><tr><td valign="bottom" aria-hidden="true" style="padding:0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1;font-weight:600;color:#F7F8F8;text-align:center;"><div style="width:5px;height:5px;margin:0 auto -3px;background-color:#C8FF3D;border-radius:3px;font-size:0;line-height:0;">&nbsp;</div>&#305;</td><td valign="bottom" aria-hidden="true" style="padding:0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1;font-weight:600;letter-spacing:-0.6px;color:#F7F8F8;">dleo</td></tr></table></td></tr>
             <tr><td class="panel pad" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #E4E5E7;border-top:0;border-radius:0 0 12px 12px;padding:32px;">
             <h1 class="ink" style="margin:0 0 12px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-0.4px;color:#0B0C0E;">{{title}}</h1>
             <p class="ink-2" style="margin:0 0 24px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#3C4149;">{{body}}</p>
