@@ -176,11 +176,32 @@ export function project(lon: number, lat: number): [number, number] {
 
 const POLYGON = OUTLINE.map(([lon, lat]) => project(lon, lat));
 
+/**
+ * The outline's edges sorted into horizontal bands, so a point is tested only against the few edges that cross its
+ * height rather than all of them: the same test, with the same answer, several times faster (it ran long enough on a
+ * slow phone to hold up the page).
+ */
+const BANDS = 64;
+const LOW = Math.min(...POLYGON.map(([, y]) => y));
+const HIGH = Math.max(...POLYGON.map(([, y]) => y));
+const band = (y: number) => Math.min(BANDS - 1, Math.floor(((y - LOW) / (HIGH - LOW)) * BANDS));
+const EDGES: number[][] = Array.from({ length: BANDS }, () => []);
+POLYGON.forEach(([, yi], i) => {
+  const yj = POLYGON[(i + POLYGON.length - 1) % POLYGON.length]![1];
+  for (let k = band(Math.min(yi, yj)); k <= band(Math.max(yi, yj)); k++) {
+    EDGES[k]!.push(i);
+  }
+});
+
+/** Whether a point is inside the outline (even-odd, by a ray to the east). */
 function inside(x: number, y: number): boolean {
+  if (y < LOW || y >= HIGH) {
+    return false;
+  }
   let hit = false;
-  for (let i = 0, j = POLYGON.length - 1; i < POLYGON.length; j = i++) {
+  for (const i of EDGES[band(y)]!) {
     const [xi, yi] = POLYGON[i]!;
-    const [xj, yj] = POLYGON[j]!;
+    const [xj, yj] = POLYGON[(i + POLYGON.length - 1) % POLYGON.length]!;
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
       hit = !hit;
     }

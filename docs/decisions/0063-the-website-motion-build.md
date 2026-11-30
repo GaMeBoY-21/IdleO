@@ -7,7 +7,7 @@
 
 The website's home page, Rent and Earn (web/DESIGN.md "Marketing expression") carry a live WebGL map of India made of
 points of light, pinned scroll storytelling, an exploded view of the sandbox, a custom cursor and magnetic buttons. That
-takes three.js, GSAP with ScrollTrigger and SplitText, and Lenis: about 690 KB of script, 195 KB gzipped.
+takes three.js, GSAP with ScrollTrigger and SplitText, and Lenis: about 700 KB of script, 193 KB gzipped.
 
 The public site is its own build (ADR 0029), with two limits that hold it to a fast first paint:
 `web/scripts/site/bundle.test.ts` keeps every script and style sheet the site build writes under 60 KB, and
@@ -25,8 +25,11 @@ own origin, so every site's CSP stays as it is.
 
 - **It loads after first paint.** `build-site.ts` names the motion entry in the body's `data-motion`, on the pages that
   use it. The site's small loader, `src/site/islands/motion.ts`, adds it as a module script once the page has loaded and
-  the browser is idle. The entry decides what the device can do, loads its style sheet, and only then fetches the field
-  (three.js) for each night band as it nears the screen, and the feel (GSAP and Lenis) unless motion is reduced.
+  the browser is idle (within two seconds on a browser that is never idle). The entry decides what the device can do,
+  loads its style sheet, and only then fetches the field (three.js), or its still frame, for each night band as it nears
+  the screen. The feel (GSAP and Lenis) loads on the visitor's first scroll, wheel or pointer movement, unless motion is
+  reduced, and sets itself up in short tasks: a visit that only reads never pays for it, and none of those events is an
+  interaction that waits on the page.
 - **The page works without it.** The text, the actions, the prices, the estimate and the questions are all in the page
   and its small scripts. If the motion files fail to load, nothing changes; there is no error state to show.
 - **It degrades to a still.** Reduced motion, no WebGL 2, a software renderer, Save-Data, two cores or two gigabytes get a
@@ -34,8 +37,8 @@ own origin, so every site's CSP stays as it is.
   hands over to the same still.
 - **It uses the shared design tokens.** It imports `src/design/tokens.ts` and reads the page's CSS variables; it copies
   no colour or size.
-- **Its size is reported, not tested.** At this decision it is 699.5 KB raw, 195 KB gzipped: the field 134 KB, the feel
-  54 KB, the rest under 7 KB. The 60 KB limit covers the site's own build only, and says so.
+- **Its size is reported, not tested.** At this decision it is 700.5 KB raw, 192.7 KB gzipped: the field 132 KB, the
+  feel 54 KB, the rest under 7 KB. The 60 KB limit covers the site's own build only, and says so.
 
 ## Alternatives considered
 
@@ -48,7 +51,8 @@ own origin, so every site's CSP stays as it is.
 
 ## Consequences
 
-- The site's first load and LCP are unchanged by the motion; the 60 KB limit still guards the site's own build.
+- The site's first load and LCP are unchanged by the motion; the 60 KB limit still guards the site's own build. The
+  blocking time Lighthouse measures is too: with the CPU slowed 12 times, the home page, Rent and Earn measure 0 ms.
 - Nothing tests the motion build's size, so a growth in it is seen only when someone reports it. Open question: whether it
   should get a budget of its own.
 - Two builds to keep in step: `build-site.ts` fails the build if the motion manifest has no entry.

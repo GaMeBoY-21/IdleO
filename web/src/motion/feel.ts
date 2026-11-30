@@ -301,7 +301,10 @@ function magnetic(): void {
   }
 }
 
-export function startFeel(options: MotionOptions): void {
+/** A moment for the browser between setting up one part and the next, so none is a long task on a slow phone. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+export async function startFeel(options: MotionOptions): Promise<void> {
   smoothScroll();
   for (const section of document.querySelectorAll<HTMLElement>("[data-story]")) {
     story(section);
@@ -309,12 +312,15 @@ export function startFeel(options: MotionOptions): void {
   for (const section of document.querySelectorAll<HTMLElement>("[data-sandbox]")) {
     sandbox(section);
   }
+  await breathe();
   reveals();
+  await breathe();
   depth();
   typing();
   if (options.cursor) {
     cursor();
     magnetic();
   }
+  await breathe();
   ScrollTrigger.refresh();
 }

@@ -81,8 +81,15 @@ export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => voi
   }
 
   draw();
+  // Drawn again only when the box's size changes: an observer's first call, as it starts, is the size just drawn.
+  let size = `${host.clientWidth}x${host.clientHeight}`;
   let pending = 0;
   const resize = new ResizeObserver(() => {
+    const now = `${host.clientWidth}x${host.clientHeight}`;
+    if (now === size) {
+      return;
+    }
+    size = now;
     cancelAnimationFrame(pending);
     pending = requestAnimationFrame(draw);
   });

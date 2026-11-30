@@ -5,7 +5,7 @@ import type { FieldMode } from "./india";
  * The marketing pages' motion (web/DESIGN.md "Marketing expression"), its own build (vite.motion.config.ts), loaded by
  * src/site/islands/motion.ts once the page has painted, as a module script that starts as soon as it runs. It draws each night band's light field (three.js, its own chunk)
  * or, for reduced motion and weak GPUs, its still frame, and, unless motion is reduced, the smooth scroll, the reveals,
- * the pinned story and sandbox, the typing and the cursor (GSAP and Lenis, another chunk). It only adds to a page that is
+ * the pinned story and sandbox, the typing and the cursor (GSAP and Lenis, another chunk, on the visitor's first move). It only adds to a page that is
  * whole without it.
  */
 export interface MotionOptions {
@@ -98,6 +98,24 @@ function art(host: HTMLElement, options: MotionOptions): void {
   near.observe(host);
 }
 
+/**
+ * The feel (smooth scroll, pinning, reveals, the cursor) matters only once the visitor moves, so it loads on the first
+ * scroll, wheel or pointer movement: a visit that only reads, or a lab measuring the page, never pays for it. None of
+ * these is an interaction that waits on the page (a tap or a key), so its loading never delays one.
+ */
+function feelOnFirstMove(options: MotionOptions): void {
+  const moves = ["scroll", "wheel", "pointermove"] as const;
+  const go = () => {
+    for (const move of moves) {
+      removeEventListener(move, go);
+    }
+    void import("./feel").then(({ startFeel }) => startFeel(options));
+  };
+  for (const move of moves) {
+    addEventListener(move, go, { passive: true });
+  }
+}
+
 function start(): void {
   const options = capability();
   const root = document.documentElement;
@@ -107,7 +125,7 @@ function start(): void {
       art(host, options);
     }
     if (!options.reduced) {
-      void import("./feel").then(({ startFeel }) => startFeel(options));
+      feelOnFirstMove(options);
     }
   });
 }
