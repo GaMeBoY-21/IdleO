@@ -15,7 +15,10 @@ const begin = () => {
 if (url) {
   addEventListener(
     "load",
-    () => ("requestIdleCallback" in window ? requestIdleCallback(begin) : setTimeout(begin, 99)),
+    // A browser that is never idle (a slow device) still gets it within two seconds, so the light field can find it
+    // can't keep up and hand over to its still frame.
+    () =>
+      "requestIdleCallback" in window ? requestIdleCallback(begin, { timeout: 2000 }) : setTimeout(begin, 99),
     {
       once: true,
     },
