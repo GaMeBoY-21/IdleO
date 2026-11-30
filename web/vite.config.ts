@@ -44,8 +44,8 @@ function galleryPage(): Plugin {
 }
 
 /**
- * The website's design lab at /lab/a/, /lab/b/ and /lab/c/ (web/README.md "The website's lab"): prototypes of the home
- * page's hero, a development server's alone like the gallery (`apply: "serve"`), so no build has them; scripts/site-modules.ts
+ * The website's design lab at /lab/a/, /lab/b/, /lab/c/ and /lab/brand/ (web/README.md "The website's lab"): prototypes
+ * of the home page's hero and the brand mark's options, a development server's alone like the gallery (`apply: "serve"`), so no build has them; scripts/site-modules.ts
  * fails a build that holds any of src/lab/.
  */
 function labPages(): Plugin {
@@ -54,7 +54,7 @@ function labPages(): Plugin {
     apply: "serve",
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        const lab = /^\/lab\/([abc])\/?(\?.*)?$/.exec(request.url ?? "")?.[1];
+        const lab = /^\/lab\/(a|b|c|brand)\/?(\?.*)?$/.exec(request.url ?? "")?.[1];
         if (!lab) {
           next();
           return;

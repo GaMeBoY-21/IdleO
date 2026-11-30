@@ -204,7 +204,7 @@ Each development server (`pnpm dev`, `pnpm dev:host`, `pnpm dev:admin`) serves `
 
 ## The website's lab
 
-`pnpm dev` also serves `/lab/a/`, `/lab/b/` and `/lab/c/`: three prototypes of the website's home-page hero and its first scroll, each a different direction (A, India from orbit diving to one laptop; B, a laptop built in code that opens and separates into its sealed layers; C, type as the art), for the product owner to choose from. Their pages are `lab/*.html` and their code `src/lab/`; the outline of India is Natural Earth's (public domain), India's point of view. Like the gallery, they're a development server's alone (vite.config.ts, `labPages`, `apply: "serve"`): no build has them, and `scripts/site-modules.ts` fails a build that holds any of `src/lab/`.
+`pnpm dev` also serves `/lab/a/`, `/lab/b/` and `/lab/c/`: three prototypes of the website's home-page hero and its first scroll, each a different direction (A, India from orbit diving to one laptop; B, a laptop built in code that opens and separates into its sealed layers; C, type as the art); the home page now carries A, with B's laptop (ADR 0063). `/lab/brand/` shows the brand mark's options, for the product owner to choose from before a mark is used anywhere. Their pages are `lab/*.html` and their code `src/lab/`; the outline of India is Natural Earth's (public domain), India's point of view. Like the gallery, they're a development server's alone (vite.config.ts, `labPages`, `apply: "serve"`): no build has them, and `scripts/site-modules.ts` fails a build that holds any of `src/lab/`.
 ## Layout
 
 | Path | What's there |
