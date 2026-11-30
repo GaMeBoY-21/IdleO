@@ -5,7 +5,7 @@
 #
 #   scripts/nightly-status.sh
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 now=$(date -u +%s)
 bad=0
 # workflow, how it runs (schedule or push), the longest quiet it may have, in hours
@@ -19,7 +19,7 @@ rows=(
 for row in "${rows[@]}"; do
   read -r workflow event hours <<<"$row"
   line="$(gh run list --workflow "$workflow" --branch main --event "$event" --status completed --limit 1 \
-    --json conclusion,createdAt,url -q '.[0] | "\(.conclusion) \(.createdAt) \(.url)"' 2>/dev/null)"
+    --json conclusion,createdAt,url -q '.[] | "\(.conclusion) \(.createdAt) \(.url)"' 2>/dev/null)"
   if [[ -z "$line" ]]; then
     printf '%-18s no completed %s run on main\n' "$workflow" "$event"
     [[ "$event" == schedule ]] && bad=1
