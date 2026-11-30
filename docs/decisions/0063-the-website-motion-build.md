@@ -1,0 +1,56 @@
+# 0063. The website's motion build
+
+- **Status:** Accepted
+- **Date:** 2026-11-30
+
+## Context
+
+The website's home page, Rent and Earn (web/DESIGN.md "Marketing expression") carry a live WebGL map of India made of
+points of light, pinned scroll storytelling, an exploded view of the sandbox, a custom cursor and magnetic buttons. That
+takes three.js, GSAP with ScrollTrigger and SplitText, and Lenis: about 690 KB of script, 195 KB gzipped.
+
+The public site is its own build (ADR 0029), with two limits that hold it to a fast first paint:
+`web/scripts/site/bundle.test.ts` keeps every script and style sheet the site build writes under 60 KB, and
+`web/scripts/site-size.ts` keeps each page's first load under 80 KB. Its pages are static HTML that must be whole with no
+script at all, served under a Content Security Policy that allows scripts from the site's own origin only. Putting the
+libraries in that build would break the 60 KB limit tenfold, and loading them from a CDN would add a script origin.
+
+## Decision
+
+The motion is a **build of its own**: `web/vite.motion.config.ts` builds `web/src/motion/` (the light field, its still
+frame, the scroll and cursor feel, and their style sheet) into `dist-site-motion/`, which `pnpm build:site` runs and
+`web/scripts/build-site.ts` copies to `/site-assets/motion/` beside the site's own files. It is part of the web image (the
+image's build runs `pnpm build:site`), served by the same nginx with the same hashed, year-long caching, from the site's
+own origin, so every site's CSP stays as it is.
+
+- **It loads after first paint.** `build-site.ts` names the motion entry in the body's `data-motion`, on the pages that
+  use it. The site's small loader, `src/site/islands/motion.ts`, adds it as a module script once the page has loaded and
+  the browser is idle. The entry decides what the device can do, loads its style sheet, and only then fetches the field
+  (three.js) for each night band as it nears the screen, and the feel (GSAP and Lenis) unless motion is reduced.
+- **The page works without it.** The text, the actions, the prices, the estimate and the questions are all in the page
+  and its small scripts. If the motion files fail to load, nothing changes; there is no error state to show.
+- **It degrades to a still.** Reduced motion, no WebGL 2, a software renderer, Save-Data, two cores or two gigabytes get a
+  still 2D drawing of the map and no smooth scroll, pinning or cursor; a field that can't hold about 30 frames a second
+  hands over to the same still.
+- **It uses the shared design tokens.** It imports `src/design/tokens.ts` and reads the page's CSS variables; it copies
+  no colour or size.
+- **Its size is reported, not tested.** At this decision it is 699.5 KB raw, 195 KB gzipped: the field 134 KB, the feel
+  54 KB, the rest under 7 KB. The 60 KB limit covers the site's own build only, and says so.
+
+## Alternatives considered
+
+- **The libraries in the site build, loaded lazily.** Simplest to wire, but the 60 KB limit counts every file the build
+  writes, lazy or not; raising it would let the site's own scripts grow unnoticed.
+- **A CDN for three.js, GSAP and Lenis.** No build to keep, but a new script origin in every site's CSP, a third party able
+  to change what runs on the page, and no version pinned by our own hashes.
+- **CSS and 2D canvas only.** Smallest, but the brief's live, pointer-reactive light field and pinned storytelling at
+  60 fps aren't reachable without WebGL and a scroll timeline.
+
+## Consequences
+
+- The site's first load and LCP are unchanged by the motion; the 60 KB limit still guards the site's own build.
+- Nothing tests the motion build's size, so a growth in it is seen only when someone reports it. Open question: whether it
+  should get a budget of its own.
+- Two builds to keep in step: `build-site.ts` fails the build if the motion manifest has no entry.
+- The live field's smoothness depends on the visitor's GPU; it is measured by hand (Chrome on the Mac, and DevTools with 4×
+  CPU throttling), not in CI, where headless Chrome has no GPU and gets the still frame.
