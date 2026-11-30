@@ -1,0 +1,177 @@
+/* Direction C, "Idle → alive" (the website's lab): type as the art, on a Swiss grid. */
+.c-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, var(--hairline) 0 1px, transparent 1px calc((100vw - 64px) / 12)) 32px
+      0 / 100% 100%,
+    linear-gradient(var(--hairline), var(--hairline)) 0 96px / 100% 1px no-repeat;
+  opacity: 0.55;
+}
+.c-energy {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.c-pin {
+  position: relative;
+  height: 360vh;
+}
+.c-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  padding: 112px 32px 48px;
+}
+.c-index {
+  position: relative;
+  z-index: 4;
+}
+.c-word {
+  position: absolute;
+  left: 24px;
+  top: 12vh;
+  font-size: min(37vw, 52vh);
+  line-height: 0.78;
+  letter-spacing: -0.075em;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+.c-word span {
+  display: inline-block;
+  /* The tight tracking pulls each glyph past its box, and the lit fill paints only inside the box. */
+  padding: 0 0.12em;
+  margin: 0 -0.12em;
+  color: transparent;
+  background: radial-gradient(
+    var(--reach, 26vw) circle at var(--lx, -100vw) var(--ly, -100vh),
+    var(--volt),
+    var(--ink-muted) 28%,
+    var(--hairline-tertiary) 62%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  font-variation-settings: "wght" var(--w, 520);
+  will-change: transform;
+}
+.c-alive span {
+  background: none;
+  color: var(--volt);
+}
+.c-alive {
+  pointer-events: none;
+}
+.c-passage {
+  position: absolute;
+  left: 0;
+  top: 22vh;
+  display: flex;
+  align-items: center;
+  gap: 4vw;
+  white-space: nowrap;
+  font-size: 16vw;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0;
+}
+.c-passage i {
+  font-style: normal;
+  color: var(--volt);
+}
+.c-foot {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 48px;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  align-items: end;
+}
+.c-copy {
+  grid-column: 1 / span 6;
+}
+.c-h1 {
+  font-size: clamp(2.5rem, 4.6vw, 4.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.c-facts {
+  grid-column: 9 / span 4;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--hairline-strong);
+}
+.c-facts div {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.c-facts dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-subtle);
+}
+.c-facts dd {
+  font-size: var(--text-card);
+  font-weight: 500;
+}
+.c-after {
+  position: relative;
+  z-index: 4;
+  min-height: 70vh;
+  padding: 120px 32px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.c-after > * {
+  grid-column: 5 / span 7;
+}
+.c-after h2 {
+  margin-top: 16px;
+  font-size: clamp(2.5rem, 6vw, 6rem);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+@media (max-width: 47.99rem) {
+  .c-sticky {
+    padding: 96px 16px 32px;
+  }
+  .c-word {
+    left: 8px;
+    top: 18vh;
+  }
+  .c-foot {
+    left: 16px;
+    right: 16px;
+    bottom: 32px;
+  }
+  .c-copy,
+  .c-facts {
+    grid-column: 1 / -1;
+  }
+  .c-facts {
+    display: none;
+  }
+  .c-after > * {
+    grid-column: 1 / -1;
+  }
+}

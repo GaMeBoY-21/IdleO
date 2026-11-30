@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Lab A · From orbit to your job</title>
+    <!-- The website's lab (web/README.md "The website's lab"): served at /lab/a/ by vite.config.ts's labPages(), which
+         only a development server has. No build ever holds it. -->
+    <link rel="stylesheet" href="/src/lab/lab.css" />
+    <style>
+      .lab-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        pointer-events: none;
+        background: linear-gradient(90deg, var(--canvas) 0%, rgb(8 9 10 / 0.75) 30%, transparent 55%);
+      }
+      @media (max-width: 47.99rem) {
+        .lab-scrim {
+          background: linear-gradient(0deg, var(--canvas) 0%, rgb(8 9 10 / 0.8) 42%, transparent 70%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lab-stage" aria-hidden="true"></div>
+    <div class="lab-scrim"></div>
+    <header class="lab-header">
+      <span class="lab-mark"><i></i>idleo</span>
+      <nav class="lab-nav"><a>Rent</a><a>Earn</a><a>Pricing</a><a>Docs</a></nav>
+    </header>
+    <main>
+      <section class="lab-hero">
+        <p class="lab-kicker"><b>●</b> India's peer-to-peer GPU cloud</p>
+        <h1 class="lab-h1">Wake India's idle GPUs.</h1>
+        <p class="lab-lede">
+          Rent an RTX GPU by the minute from a gaming laptop nobody's using. Hosts keep 80%, and every job
+          runs sealed.
+        </p>
+        <div class="lab-actions">
+          <a class="lab-button is-primary" href="#">Rent a GPU →</a>
+          <a class="lab-button" href="#">Earn with your laptop</a>
+        </div>
+      </section>
+      <section id="dive" style="height: 320vh"></section>
+    </main>
+    <div class="lab-caption" id="stop-1">
+      <p class="lab-kicker">01 · Across India</p>
+      <h2>India's gaming GPUs sleep most of the night.</h2>
+      <p>
+        Each light is a laptop. The bright ones are running someone's job right now.<span class="lab-example"
+          >Illustration</span
+        >
+      </p>
+    </div>
+    <div class="lab-caption" id="stop-2">
+      <p class="lab-kicker">02 · One laptop, Bengaluru</p>
+      <h2>A job arrives. This one wakes.</h2>
+      <p>
+        An RTX 4060, idle since 11 pm, takes a fine-tune for the next 40 minutes.<span class="lab-example"
+          >Example</span
+        >
+      </p>
+    </div>
+    <script type="module" src="/src/lab/a.ts"></script>
+  </body>
+</html>
