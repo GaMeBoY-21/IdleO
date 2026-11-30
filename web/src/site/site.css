@@ -545,6 +545,10 @@ nav[aria-label="Docs"] [aria-current="page"] {
     pointer-events: none;
     background: var(--canvas);
   }
+  /* A night section's words in the night's own ink: the scheme changes the colours, and this the inherited text colour. */
+  .mk-home [data-scheme="night"] {
+    color: var(--ink);
+  }
   /* The sections after the journey follow the theme, on their own canvas over the stage. */
   .jr-rest {
     background: var(--canvas);
@@ -557,7 +561,8 @@ nav[aria-label="Docs"] [aria-current="page"] {
     background: radial-gradient(40% 50% at 72% 48%, var(--volt), transparent 70%);
     opacity: 0.07;
   }
-  html[data-journey="on"] :is(.jr-stage::before, .jr-figure, .jr-still) {
+  html[data-journey="on"] :is(.jr-figure, .jr-still),
+  html[data-journey="on"] .jr-stage::before {
     visibility: hidden;
   }
   .jr-stage > canvas {
@@ -706,10 +711,22 @@ nav[aria-label="Docs"] [aria-current="page"] {
     gap: var(--spacing-4);
     padding-block: var(--spacing-4);
     border-top: 1px solid var(--hairline);
-    transition: opacity var(--duration-reveal) var(--ease-marketing);
   }
-  html[data-journey="on"] .jr-layer-list li:not([data-active]) {
-    opacity: 0.4;
+  /* The layers on a solid panel, readable over the field; the one in view in full ink, the rest quieter but still AA. */
+  .jr-layer-list {
+    padding-inline: var(--spacing-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-panel);
+    background: var(--surface-1);
+  }
+  .jr-layer-list li:first-child {
+    border-top: 0;
+  }
+  html[data-journey="on"] .jr-layer-list li:not([data-active]) .text-card {
+    color: var(--ink-muted);
+  }
+  html[data-journey="on"] .jr-layer-list li[data-active] .mk-step-n {
+    color: var(--volt);
   }
   /* The host's laptop, drawn in the page for when the scene isn't running. */
   .jr-laptop {
@@ -836,7 +853,9 @@ nav[aria-label="Docs"] [aria-current="page"] {
     gap: var(--spacing-10);
     padding-block: var(--spacing-32);
   }
+  /* On its own night canvas, the stage's colour, so its background is what is measured, not the page's below the stage. */
   .fin-h2 {
+    background: var(--canvas);
     max-width: 44vw;
     font-size: clamp(3rem, 6.4vw, 7rem);
     line-height: 0.92;
@@ -849,7 +868,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
       padding: 54svh var(--spacing-4) var(--spacing-6);
     }
     .jr-hero-art {
-      inset: 0 0 46% 0;
+      inset: 9svh 0 46% 0;
     }
     .jr-hero-copy {
       grid-column: 1;
@@ -869,6 +888,15 @@ nav[aria-label="Docs"] [aria-current="page"] {
     [data-side="right"] .jr-copy {
       grid-column: 1;
     }
+    /* Below its window, a stop's words sit on the canvas itself: nothing of the field behind them. */
+    .jr-copy {
+      margin-inline: calc(var(--spacing-4) * -1);
+      padding: var(--spacing-6) var(--spacing-4) 0;
+      background: var(--canvas);
+    }
+    .jr-copy::before {
+      display: none;
+    }
     .fin-h2 {
       max-width: none;
     }
@@ -877,10 +905,12 @@ nav[aria-label="Docs"] [aria-current="page"] {
       min-height: 100svh;
       padding-block: 50svh var(--spacing-16);
     }
+    /* The window at the top of its stop: out of the grid, so it is placed in the frame and not in the words' row. */
     .jr-art,
     [data-side="right"] .jr-art {
       position: absolute;
       inset: 0 0 auto;
+      grid-area: auto;
       height: 50svh;
     }
     .jr-panel > *,

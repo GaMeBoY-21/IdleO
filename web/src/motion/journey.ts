@@ -305,7 +305,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     const byWidth = 28 / ((wide() ? 0.5 : 0.94) * 2 * tan * aspect);
     return Math.max(byHeight, byWidth);
   };
-  function shot(name: string, step: number, steps: number): Shot {
+  function framed(name: string, step: number, steps: number): Shot {
     const w = wide();
     const aspect = innerWidth / innerHeight;
     const base: Shot = {
@@ -425,17 +425,48 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
         return base;
     }
   }
-  let anchors: { at: number; name: string; step: number; steps: number }[] = [];
+  /**
+   * On a phone each stop has its own window at its top (`.jr-art`), clear of its words and panel: the subject is framed in
+   * the window wherever the scroll has it, so it moves with its section and nothing is ever drawn behind the cards.
+   */
+  const windows = new Map<string, HTMLElement>();
+  function shot(name: string, step: number, steps: number): Shot {
+    const chosen = framed(name, step, steps);
+    const art = wide() ? undefined : windows.get(name);
+    if (art) {
+      const box = art.getBoundingClientRect();
+      chosen.frame = [0, 1 - (2 * (box.top + box.height / 2)) / innerHeight];
+    }
+    return chosen;
+  }
+  /** Where on the page each shot is reached; on a phone, `enter` marks where a stop's window rises into view. */
+  let anchors: { at: number; name: string; step: number; steps: number; enter?: boolean }[] = [];
   function measure(): void {
     anchors = [];
+    windows.clear();
+    const phone = !wide();
     for (const section of document.querySelectorAll<HTMLElement>("[data-stop]")) {
       const top = section.getBoundingClientRect().top + scrollY;
       const steps = Number(section.dataset.steps ?? 1);
-      const span = Math.max(1, section.offsetHeight - innerHeight);
+      const name = section.dataset.stop!;
+      const art = section.querySelector<HTMLElement>(".jr-art, .jr-hero-art");
+      if (art) {
+        windows.set(name, art);
+      }
+      if (phone && anchors.length > 0) {
+        anchors.push({ at: Math.max(0, top - innerHeight), name, step: 0, steps, enter: true });
+      }
+      // On a phone a stop's steps play while its window is on the screen, and end before the next stop's window rises.
+      const span = Math.max(
+        1,
+        phone
+          ? Math.min(innerHeight * 0.6, section.offsetHeight - innerHeight - 20)
+          : section.offsetHeight - innerHeight,
+      );
       for (let step = 0; step < steps; step++) {
         anchors.push({
-          at: top + (steps > 1 ? (span * step) / (steps - 1) : 0) - innerHeight * 0.15,
-          name: section.dataset.stop!,
+          at: top + (steps > 1 ? (span * step) / (steps - 1) : 0) - (phone ? 0 : innerHeight * 0.15),
+          name,
           step,
           steps,
         });
@@ -477,11 +508,23 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     }
     const a = anchors[i]!;
     const b = anchors[Math.min(anchors.length - 1, i + 1)]!;
+    const t = Math.min(1, Math.max(0, (y - a.at) / Math.max(1, b.at - a.at)));
+    // A phone holds a stop's shot, in its window, until the next stop's window rises into view; then the camera moves to
+    // the next subject, from the one window to the other. A stop's words sit on the canvas itself, so the subject only
+    // ever passes behind them.
+    if (b.enter) {
+      return shot(a.name, a.step, a.steps);
+    }
+    if (a.enter) {
+      const held = anchors[i - 1] ?? a;
+      const to = shot(b.name, b.step, b.steps);
+      return aim(shot(held.name, held.step, held.steps), to, t);
+    }
     const from = shot(a.name, a.step, a.steps);
     if (b === a || y <= a.at) {
       return from;
     }
-    return aim(from, shot(b.name, b.step, b.steps), Math.min(1, (y - a.at) / Math.max(1, b.at - a.at)));
+    return aim(from, shot(b.name, b.step, b.steps), t);
   }
 
   // The camera follows the wanted shot on a spring, so a jump in the scroll is still one smooth move.
@@ -496,7 +539,10 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       distance: Math.exp(follow(Math.log(now.distance), Math.log(goal.distance), k)),
       tilt: follow(now.tilt, goal.tilt, k),
       turn: follow(now.turn, goal.turn, k),
-      frame: [follow(now.frame[0], goal.frame[0], k), follow(now.frame[1], goal.frame[1], k)],
+      // On a phone the subject is held in its window exactly, never trailing it under the words as the page scrolls.
+      frame: wide()
+        ? [follow(now.frame[0], goal.frame[0], k), follow(now.frame[1], goal.frame[1], k)]
+        : goal.frame,
       open: follow(now.open, goal.open, k),
       wake: follow(now.wake, goal.wake, k),
       apart: follow(now.apart, goal.apart, k),
