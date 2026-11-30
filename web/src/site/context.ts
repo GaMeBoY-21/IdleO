@@ -1,5 +1,5 @@
 import type { EntryLinks } from "./paths";
-import type { WorkedExample } from "./pricing";
+import type { HourlyRange, WorkedExample } from "./pricing";
 
 /** What an input a service takes looks like to a reader (from templates/catalog.yaml). */
 export interface ServiceInput {
@@ -49,6 +49,9 @@ export interface SiteContext {
   links: EntryLinks;
   services: ServiceInfo[];
   examples: WorkedExample[];
+  /** Each GPU memory class's typical price, paise an hour, from the price table at build time: what the pages show until
+   * live prices arrive (scripts/site/prices.ts). */
+  typical: Record<number, HourlyRange>;
   docs: DocPage[];
 }
 

@@ -3,6 +3,7 @@
 *
 !api
 !templates
+!control-plane/src/main/resources/application.yaml
 !docs/site
 !web/package.json
 !web/pnpm-lock.yaml

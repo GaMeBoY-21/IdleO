@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cuts the app's font files (web/DESIGN.md "Typography"): Latin (Basic Latin, Latin-1), the punctuation, arrows,
 # minus and almost-equal signs we use, and the rupee sign; tabular figures kept.
-#   - Inter, one variable file for weights 400 to 700 at its 14 px optical size, and its accented letters as a second.
+#   - Inter, one variable file for weights 400 to 700 at its 14 px optical size, and its accented letters as a second;
+#     Inter Display (its 32 px optical size) at 600, for the marketing pages' headlines.
 #   - JetBrains Mono, weight 400, for logs.
 # The sources are the google/fonts repository at a pinned commit (SIL Open Font License 1.1, copied beside each file).
 # Needs Python's fonttools and brotli (pip install fonttools brotli). Run it only to change the subset; the output is
@@ -35,6 +36,10 @@ fetch jetbrainsmono OFL-JetBrainsMono.txt OFL.txt
 
 cut inter.ttf "opsz=14 wght=400:700" inter-400-700.woff2
 cut inter.ttf "opsz=14 wght=400:700" inter-400-700-latin1.woff2 "$accents"
+# Inter Display, the marketing pages' headlines (web/DESIGN.md "Marketing expression"): its 32 px optical size at 600, only
+# letters, figures and a headline's punctuation, kerned; small enough to preload beside Inter.
+display="U+0020-002F,U+0030-003F,U+0041-005A,U+0061-007A,U+00A0,U+2013-2014,U+2018-2019,U+201C-201D,U+20B9"
+cut inter.ttf "opsz=32 wght=600" inter-display-600.woff2 "$display" "kern"
 cut jbmono.ttf "wght=400" jetbrains-mono-400.woff2 "$unicodes" "$features,liga,calt" # the logs keep the font's own ligatures
 
 cp "$work/OFL-Inter.txt" public/fonts/LICENSE-Inter.txt

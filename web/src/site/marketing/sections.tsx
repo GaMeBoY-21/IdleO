@@ -1,6 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
+import { formatPaise } from "@/lib/money";
+import { estimateDetail, estimateFor } from "../estimate";
 import { GPU_CLASSES } from "../gpus";
-import { column, exampleTag, label, largeButton, primaryButton, secondaryButton } from "../ui";
+import { CONTACT } from "../paths";
+import { typicalPrice, type HourlyRange } from "../pricing";
+import { column, exampleTag, label, primaryButton, secondaryButton } from "../ui";
 
 /**
  * The marketing pages' sections (web/DESIGN.md "Marketing expression"), shared by the home page, Rent and Earn. Each is
@@ -16,15 +20,15 @@ export interface Action {
   label: string;
 }
 
-/** The volt primary, magnetic under a fine pointer, and the secondary beside it. */
+/** The volt primary and the secondary beside it: 48 px, magnetic under a fine pointer, lit where the cursor is. */
 export function Actions({ primary, secondary }: { primary: Action; secondary?: Action }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <a href={primary.href} className={`${primaryButton} ${largeButton}`} data-magnetic="">
+      <a href={primary.href} className={`${primaryButton} mk-cta`} data-magnetic="">
         {primary.label}
       </a>
       {secondary && (
-        <a href={secondary.href} className={`${secondaryButton} ${largeButton}`}>
+        <a href={secondary.href} className={`${secondaryButton} mk-cta`} data-magnetic="">
           {secondary.label}
         </a>
       )}
@@ -133,43 +137,6 @@ export function Hero({
       <p className={`${column} mt-12 text-caption text-ink-tertiary`}>
         The points of light are an illustration, not live laptops.
       </p>
-    </section>
-  );
-}
-
-/**
- * Which GPU sizes are online now, from GET /v1/public/availability (src/site/islands/landing.ts). Its place is held, and
- * nothing in it shows, until the figures are real; if they never come, it stays empty.
- */
-export function LiveStrip({ apiUrl }: { apiUrl: string | null }) {
-  return (
-    <section
-      aria-label="GPU sizes online now"
-      className="border-y border-hairline"
-      data-live-strip=""
-      data-state="loading"
-      data-api={apiUrl ?? ""}
-    >
-      <div
-        className={`${column} flex min-h-16 flex-wrap items-center justify-between gap-x-8 gap-y-2 py-4`}
-        aria-live="polite"
-      >
-        <div className="mk-strip-content flex flex-wrap items-center gap-x-6 gap-y-2">
-          <span className="mk-mono text-caption text-ink-subtle">Online now</span>
-          {GPU_CLASSES.map((gpu) => (
-            <span
-              key={gpu.gb}
-              className="tabular flex items-center gap-2 text-small"
-              data-strip-class={gpu.gb}
-            >
-              <span className="mk-dot mk-dot-off" data-role="dot" />
-              {gpu.gb} GB
-              <span className="sr-only" data-role="state" />
-            </span>
-          ))}
-        </div>
-        <p className="mk-strip-content mk-mono text-caption text-ink-tertiary" data-role="as-of" />
-      </div>
     </section>
   );
 }
@@ -329,7 +296,7 @@ export function Sandbox({
             {LAYERS.map((layer, index) => (
               <div
                 key={layer.kind}
-                className="mk-layer absolute inset-0 flex items-end rounded-panel border border-hairline-strong bg-surface-2 p-4 text-caption text-ink-subtle"
+                className="mk-layer absolute inset-0 flex items-end rounded-panel border border-hairline-strong bg-surface-2 p-4 text-caption text-ink-muted"
                 data-kind={layer.kind}
                 data-layer=""
                 style={order(index)}
@@ -345,107 +312,108 @@ export function Sandbox({
 }
 
 /**
- * The GPU sizes and what an hour costs, filled after the page has painted by the pricing script (src/site/islands/
- * prices.ts): live across the hosts online, or "typical", and said to be so. Every card is at its final size while it
- * waits.
+ * The GPU sizes and what an hour costs, as one typographic table: each size's typical range from the price table, as
+ * built, and labelled "typical"; the pricing script (src/site/islands/prices.ts) quietly swaps in the live range across
+ * the hosts online once the API has it. Nothing here ever waits to be filled.
  */
-export function PriceCards({ id, apiUrl, title }: { id: string; apiUrl: string | null; title: string }) {
+export function PriceCards({
+  id,
+  apiUrl,
+  typical,
+  title,
+}: {
+  id: string;
+  apiUrl: string | null;
+  typical: Record<number, HourlyRange>;
+  title: string;
+}) {
   return (
     <section
-      className={`${column} py-24 md:py-32`}
+      className={`${column} pr py-24 md:py-40`}
       aria-labelledby={id}
       data-live-prices=""
       data-api={apiUrl ?? ""}
     >
-      <SectionHead
-        id={id}
-        eyebrow="Pricing"
-        title={title}
-        lede="By the minute, in rupees. You see the range before you ask, and set a cap it never passes."
-      />
-      <ul className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-reveal="stagger">
+      <div className="grid grid-cols-1 items-end gap-x-6 gap-y-6 md:grid-cols-12">
+        <SectionHead id={id} eyebrow="Pricing" title={title} className="md:col-span-7" />
+        <p className="max-w-lede text-lede text-ink-subtle md:col-span-5" data-reveal="">
+          By the minute, in rupees. You see the range before you ask, and set a cap it never passes.
+        </p>
+      </div>
+      <ul className="pr-rows mt-16" data-reveal="stagger">
         {GPU_CLASSES.map((gpu) => (
-          <li
-            key={gpu.gb}
-            className="mk-panel flex min-h-64 flex-col gap-6 p-6"
-            data-class-row={gpu.gb}
-            data-state="loading"
-            data-cursor="panel"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <p className="tabular text-hero">
-                {gpu.gb}
-                <span className="text-section text-ink-subtle"> GB</span>
-              </p>
-              <span data-role="online" className="mt-2 text-caption text-ink-subtle" hidden></span>
-            </div>
-            <p className="text-small text-ink-subtle">{gpu.cards.slice(0, 3).join(", ")}</p>
-            <div className="mt-auto border-t border-hairline pt-4">
-              <span
-                data-role="skeleton"
-                className="skeleton mt-1 block h-6 w-3/5 rounded-control"
-                aria-hidden="true"
-              />
-              <p data-role="price" className="tabular h-6 text-card text-ink" hidden></p>
-              <p data-role="kind" className="h-4.5 text-caption text-ink-subtle"></p>
-            </div>
+          <li key={gpu.gb} className="pr-row" data-class-row={gpu.gb} data-cursor="panel">
+            <span className="pr-gb tabular">
+              {gpu.gb}
+              <small> GB</small>
+            </span>
+            <span className="pr-cards text-small text-ink-subtle">{gpu.cards.slice(0, 3).join(", ")}</span>
+            <span className="pr-price tabular" data-role="price">
+              {typicalPrice(typical, gpu.gb)}
+            </span>
+            <span className="pr-kind mk-mono text-caption text-ink-subtle">
+              <span data-role="kind">Typical</span>
+              <span data-role="online" hidden></span>
+            </span>
           </li>
         ))}
       </ul>
-      <div
-        className="mt-4 flex min-h-touch items-start justify-between gap-x-2 text-caption text-ink-subtle"
-        aria-live="polite"
-      >
-        <p data-role="status" className="flex-1">
-          Looking up today&apos;s prices…
-        </p>
-        <button
-          type="button"
-          data-role="retry"
-          className="min-h-touch shrink-0 px-2 text-small font-medium text-ink underline underline-offset-4"
-          hidden
-        >
-          Try again
-        </button>
-      </div>
+      <p className="mt-6 text-small text-ink-subtle" data-role="status" aria-live="polite">
+        Typical prices, from our price table. Live prices take their place when enough hosts are online.
+      </p>
       <p data-role="credit" className="mt-2 min-h-6 text-body text-ink-subtle"></p>
-      <noscript>
-        <p className="text-small text-ink-subtle">Today&apos;s prices need JavaScript on this page.</p>
-      </noscript>
     </section>
   );
 }
 
 /**
- * The host's estimate: a GPU size and the hours a day it's rented, priced at the middle of today's range for that size,
- * at the host's share, over 30 days (src/site/islands/landing.ts). Labelled "Estimate": demand decides the hours.
+ * The host's estimate: a GPU size and the hours a day it's rented, priced at the middle of that size's range, at the
+ * host's share, over 30 days. As built it shows 12 GB for 4 hours at the typical range; the page's script
+ * (src/site/islands/landing.ts) rolls it to each choice, and to today's live range once it's known. Labelled "Estimate":
+ * demand decides the hours. The day's 24 hours stand beside it, the ones rented lit.
  */
 export function Estimate({
   id,
   apiUrl,
+  typical,
   share,
   calculator,
 }: {
   id: string;
   apiUrl: string | null;
+  typical: Record<number, HourlyRange>;
   share: number;
   calculator: string;
 }) {
+  const first = typical[12] ? estimateFor(typical[12], 4) : null;
   return (
     <section
-      className={`${column} py-24 md:py-32`}
+      className={`${column} est py-24 md:py-40`}
       aria-labelledby={id}
       data-estimate=""
       data-api={apiUrl ?? ""}
+      data-typical={JSON.stringify(typical)}
+      data-share={share}
     >
-      <SectionHead
-        id={id}
-        eyebrow="For hosts"
-        title="What could your laptop earn?"
-        lede={`Hosts keep ${share}% of what renters pay. Pick a GPU and the hours it's rented.`}
-      />
-      <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-6">
-        <div className="mk-panel flex flex-col gap-8 p-6 md:col-span-5 md:p-8" data-cursor="panel">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-12 md:grid-cols-12">
+        <div className="flex flex-col gap-6 md:col-span-7">
+          <SectionHead id={id} eyebrow="For hosts" title="What could your laptop earn?" />
+          <div className="flex items-center gap-2 text-small text-ink-subtle" data-reveal="">
+            You&apos;d keep, in 30 days <span className={exampleTag}>Estimate</span>
+          </div>
+          <p className="est-figure tabular text-live" data-role="month" aria-live="polite">
+            {first ? formatPaise(first.hostPerMonth) : ""}
+          </p>
+          <p className="max-w-lede text-small text-ink-subtle" data-role="detail">
+            {first
+              ? estimateDetail(first.pricePaisePerMin, "typical", 12, 4, share)
+              : "Pick a GPU and the hours it's rented."}
+          </p>
+          <a href={calculator} className="mk-u self-start text-small text-ink">
+            Change the price and the share rented
+          </a>
+        </div>
+        <div className="mk-panel flex flex-col gap-8 self-end p-6 md:col-span-5 md:p-8" data-cursor="panel">
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-small font-medium">Your GPU&apos;s memory</legend>
             <div className="grid grid-cols-4 gap-1 rounded-control border border-hairline bg-surface-1 p-1">
@@ -485,35 +453,13 @@ export function Estimate({
               className="mk-range min-h-touch"
             />
           </div>
-        </div>
-        <div
-          className="mk-panel flex flex-col gap-4 p-6 md:col-span-7 md:p-8"
-          role="group"
-          aria-label="Estimated earnings"
-          data-cursor="panel"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-small text-ink-subtle">You&apos;d keep, in 30 days</span>
-            <span className={exampleTag}>Estimate</span>
+          <div className="est-day" aria-hidden="true" data-role="day">
+            {Array.from({ length: 24 }, (_, hour) => (
+              <span key={hour} data-on={hour >= 20 ? "" : undefined} />
+            ))}
           </div>
-          <p
-            className="tabular min-h-18 text-hero text-live md:text-statement"
-            data-role="month"
-            aria-live="polite"
-          >
-            –
-          </p>
-          <p className="min-h-15 text-small text-ink-subtle" data-role="detail">
-            The estimate uses today&apos;s prices, which load once the page has.
-          </p>
-          <a href={calculator} className="mk-u self-start text-small text-ink">
-            Change the price and the share rented
-          </a>
         </div>
       </div>
-      <noscript>
-        <p className="mt-4 text-small text-ink-subtle">The estimate needs JavaScript on this page.</p>
-      </noscript>
     </section>
   );
 }
@@ -577,9 +523,9 @@ const copyButton =
 /** Developers: the command line's install line and an SDK example that types itself in, each with a copy button. */
 export function Developers({ id, docs }: { id: string; docs: string }) {
   return (
-    <section className={`${column} py-24 md:py-32`} aria-labelledby={id}>
-      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-12 md:grid-cols-12">
-        <div className="flex flex-col gap-8 md:col-span-5">
+    <section className={`${column} dev py-24 md:py-40`} aria-labelledby={id}>
+      <div className="grid grid-cols-1 items-center gap-x-6 gap-y-12 md:grid-cols-12">
+        <div className="flex flex-col gap-8 md:order-last md:col-span-4">
           <SectionHead
             id={id}
             eyebrow="Developers"
@@ -608,7 +554,7 @@ export function Developers({ id, docs }: { id: string; docs: string }) {
             Read the docs
           </a>
         </div>
-        <div className="mk-panel overflow-hidden md:col-span-7" data-cursor="panel" data-reveal="">
+        <div className="dev-code mk-panel overflow-hidden md:col-span-8" data-cursor="panel" data-reveal="">
           <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-2">
             <span className="mk-mono text-caption text-ink-subtle">train.py</span>
             <span className="flex items-center gap-2">
@@ -657,13 +603,20 @@ export interface Question {
   answer: string;
 }
 
-/** The questions, opening and closing smoothly. */
+/** The questions, opening and closing smoothly, beside a way to ask one of your own that stays in view. */
 export function Faq({ id, questions }: { id: string; questions: readonly Question[] }) {
   return (
-    <section className={`mk-faq ${column} py-24 md:py-32`} aria-labelledby={id}>
+    <section className={`mk-faq ${column} py-24 md:py-40`} aria-labelledby={id}>
       <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-12">
-        <div className="md:col-span-5">
-          <SectionHead id={id} eyebrow="Questions" title="Questions" />
+        <div className="faq-aside md:col-span-5">
+          <SectionHead id={id} eyebrow="Questions" title="Asked, and answered." />
+          <div className="mk-panel mt-10 flex flex-col gap-2 p-6" data-reveal="">
+            <span className="text-card">Something else?</span>
+            <span className="text-small text-ink-subtle">Write to us, and a person answers.</span>
+            <a href={CONTACT} className="mk-u self-start text-small text-ink">
+              Contact us
+            </a>
+          </div>
         </div>
         <div className="border-t border-hairline md:col-span-7" data-reveal="stagger">
           {questions.map((item) => (
@@ -683,15 +636,31 @@ export function Faq({ id, questions }: { id: string; questions: readonly Questio
   );
 }
 
-/** The last word: huge type over a calm, slow version of the hero's light field. */
-export function FinalCall({ id, title, actions }: { id: string; title: string; actions: ReactNode }) {
+/**
+ * The last word, on the left, its letters lighting under the cursor (src/motion/feel.ts, the one place they do), beside
+ * a calm India: the home page's journey at rest (`stop`), or a calm light field of its own on Rent and Earn.
+ */
+export function FinalCall({
+  id,
+  title,
+  actions,
+  stop,
+}: {
+  id: string;
+  title: string;
+  actions: ReactNode;
+  stop?: string;
+}) {
   return (
-    <section className="mk-night" data-scheme="night" aria-labelledby={id}>
-      <div className="mk-art" data-field="calm" aria-hidden="true" />
-      <div
-        className={`${column} flex min-h-svh flex-col items-center justify-center gap-10 py-32 text-center`}
-      >
-        <h2 id={id} className="mk-h1 max-w-content text-hero md:text-statement" data-lines="">
+    <section
+      className={stop ? "fin" : "mk-night fin"}
+      data-scheme="night"
+      data-stop={stop}
+      aria-labelledby={id}
+    >
+      {!stop && <div className="mk-art" data-field="calm" aria-hidden="true" />}
+      <div className={`${column} fin-frame`}>
+        <h2 id={id} className="fin-h2" data-lit="">
           {title}
         </h2>
         {actions}

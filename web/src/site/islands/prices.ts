@@ -1,10 +1,10 @@
 import { formatPaise } from "@/lib/money";
-import { formatRange, priceExample, shown, type ClassRow, type PublicAvailability } from "../pricing";
+import { exampleCost, formatRange, shown, type ClassRow, type PublicAvailability } from "../pricing";
 import { timeOfDay, watchAvailability, type Outcome } from "./availability";
 
 /**
- * The live prices (ADR 0029) wherever a page has them: pricing, Rent and the home page. Every row and line is already on
- * the page at its final size. `onOutcome` hears each answer too, for the home page's other live parts.
+ * The live prices (ADR 0029) wherever a page has them: pricing, Rent and the home page, in place of the price table's
+ * typical ones the page was built with. `onOutcome` hears each answer too, for the home page's other live parts.
  */
 
 /** A part of a row or of the page, if this page has it: the home page's table draws fewer parts than the pricing page. */
@@ -24,24 +24,15 @@ function show(element: HTMLElement | null, text: string | null): void {
 
 function fillRow(row: HTMLElement, data: ClassRow): void {
   const { range, kind } = shown(data);
-  show(part(row, "skeleton"), null);
   show(part(row, "online"), data.online ? "Online now" : "None online now");
   show(part(row, "price"), formatRange(range));
-  show(
-    part(row, "kind"),
-    kind === "live"
-      ? "Right now, across the hosts online"
-      : "Typical: too few hosts online to show today's range",
-  );
+  show(part(row, "kind"), kind === "live" ? "Live, across the hosts online" : "Typical");
   row.dataset.state = "loaded";
 }
 
+/** Live figures in place of the typical ones; if the API can't be reached, the typical ones stay, labelled so. */
 function render(root: HTMLElement, outcome: Outcome): void {
-  const status = part(root, "status");
-  const retry = part(root, "retry");
   if (outcome.kind === "failed") {
-    show(status, "We couldn't load today's prices. Check your connection and try again.");
-    show(retry, "Try again");
     return;
   }
   const data: PublicAvailability = outcome.data;
@@ -52,36 +43,26 @@ function render(root: HTMLElement, outcome: Outcome): void {
     }
   }
   for (const example of root.querySelectorAll<HTMLElement>("[data-example]")) {
-    const priced = priceExample(
-      {
-        label: example.dataset.label ?? "",
-        minutes: Number(example.dataset.minutes),
-        gpuMemoryGb: Number(example.dataset.gb),
-      },
-      data.classes,
-    );
-    if (priced) {
-      show(part(example, "skeleton"), null);
-      show(part(example, "cost"), formatRange({ min: priced.lowPaise, max: priced.highPaise }, ", typical"));
-    }
-  }
-  if (outcome.kind === "stale") {
     show(
-      status,
-      `Couldn't refresh. Showing prices from ${timeOfDay(new Date(data.asOf))}. Trying again soon.`,
+      part(example, "cost"),
+      exampleCost(
+        {
+          label: example.dataset.label ?? "",
+          minutes: Number(example.dataset.minutes),
+          gpuMemoryGb: Number(example.dataset.gb),
+        },
+        data.classes,
+      ),
     );
-    show(retry, "Try again");
-  } else {
-    show(status, `Prices as of ${timeOfDay(new Date(data.asOf))}, refreshed every minute.`);
-    show(retry, null);
   }
-  // Its place is reserved on the page, so it stays and only its words come and go.
+  const live = data.classes.some((row) => row.livePricePaisePerHour);
+  show(
+    part(root, "status"),
+    `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${timeOfDay(new Date(data.asOf))}.`,
+  );
   const credit = part(root, "credit");
-  if (credit) {
-    credit.textContent =
-      data.startingCreditPaise === null
-        ? ""
-        : `New accounts start with ${formatPaise(data.startingCreditPaise)} of credit.`;
+  if (credit && data.startingCreditPaise !== null) {
+    credit.textContent = `New accounts start with ${formatPaise(data.startingCreditPaise)} of credit.`;
   }
 }
 
@@ -90,13 +71,8 @@ export function livePrices(root: HTMLElement, onOutcome?: (outcome: Outcome) => 
   if (!api) {
     return;
   }
-  const watcher = watchAvailability(api, (outcome) => {
+  watchAvailability(api, (outcome) => {
     render(root, outcome);
     onOutcome?.(outcome);
-  });
-  part(root, "retry")?.addEventListener("click", () => {
-    show(part(root, "retry"), null);
-    show(part(root, "status"), "Looking up today's prices…");
-    watcher.retry();
   });
 }

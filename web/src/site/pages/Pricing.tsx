@@ -2,6 +2,7 @@ import { COMMISSION_PERCENT } from "@/lib/hosting";
 import type { SiteContext } from "../context";
 import { LivePrices } from "./LivePrices";
 import { EXAMPLE_CLASS_GB } from "../examples";
+import { exampleCost, typicalRows } from "../pricing";
 import { band, column, heading, largeButton, muted, primaryButton, sectionTitle, tile } from "../ui";
 
 /** A card for each of the two typical examples. */
@@ -9,9 +10,9 @@ const EXAMPLE_ROW =
   "flex h-24 flex-col justify-center rounded-card border border-hairline bg-surface-2 px-6 text-ink";
 
 /**
- * The pricing page (ADR 0029). Its figures come from GET /v1/public/availability after the page has painted
- * (src/site/islands/pricing.ts); until they arrive each row is a skeleton of the same size, and the same rows hold the
- * error and stale states, so nothing ever moves. Every worked figure says "typical".
+ * The pricing page (ADR 0029). Its figures are the price table's typical ones as built (scripts/site/prices.ts), each
+ * said to be typical, and src/site/islands/pricing.ts puts the live ones in their place from
+ * GET /v1/public/availability once it has them; nothing waits to be filled and nothing moves.
  */
 export function Pricing({ context }: { context: SiteContext }) {
   return (
@@ -30,7 +31,7 @@ export function Pricing({ context }: { context: SiteContext }) {
         data-live-prices=""
         data-api={context.apiUrl ?? ""}
       >
-        <LivePrices />
+        <LivePrices typical={context.typical} />
 
         <h2 className={`${sectionTitle} mt-10`} id="examples">
           Two examples
@@ -52,12 +53,9 @@ export function Pricing({ context }: { context: SiteContext }) {
             >
               <p className="text-card">{example.label}</p>
               <p className="text-small text-ink-subtle">About {example.minutes} minutes, typical</p>
-              <span
-                data-role="skeleton"
-                className="skeleton block h-6 w-2/5 rounded-control"
-                aria-hidden="true"
-              />
-              <p data-role="cost" className="tabular h-6 text-body text-ink" hidden></p>
+              <p data-role="cost" className="tabular h-6 text-body text-ink">
+                {exampleCost(example, typicalRows(context.typical))}
+              </p>
             </li>
           ))}
         </ul>

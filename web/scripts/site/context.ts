@@ -6,6 +6,7 @@ import type { SiteContext } from "../../src/site/context.ts";
 import { entryLinks } from "../../src/site/paths.ts";
 import { loadServices, workedExamples } from "./catalog.ts";
 import { buildDocs } from "./docs.ts";
+import { typicalPrices } from "./prices.ts";
 
 export const repository = (path: string): string =>
   fileURLToPath(new URL(`../../../${path}`, import.meta.url));
@@ -19,6 +20,7 @@ export function siteContext(apiUrl: string | undefined, appUrl: string, hostUrl:
     links: entryLinks(appUrl, hostUrl),
     services,
     examples: workedExamples(catalog, development),
+    typical: typicalPrices(repository("control-plane/src/main/resources/application.yaml")),
     docs: buildDocs({
       docsDir: repository("docs/site"),
       cliMarkdown: readFileSync(repository("docs/site/generated/cli.md"), "utf8"),

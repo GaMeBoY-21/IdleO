@@ -2,6 +2,7 @@ import { COMMISSION_PERCENT } from "@/lib/hosting";
 import { formatPaise } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { exampleTag } from "../ui";
+import { order } from "./sections";
 
 /**
  * The product, drawn as it looks in the app (web/DESIGN.md "Marketing expression"): the booking form, the session screen,
@@ -26,11 +27,14 @@ function Head({ title, live }: { title: string; live?: string }) {
   );
 }
 
-function Figure({ name, value, wide }: { name: string; value: string; wide?: boolean }) {
+/** A figure on a panel; with `tick`, its paise count up to it and on, a few at a time, while it's in view (motion only). */
+function Figure({ name, value, wide, tick }: { name: string; value: string; wide?: boolean; tick?: number }) {
   return (
     <div className={cn("rounded-card border border-hairline bg-surface-2 p-4", wide && "col-span-2")}>
       <span className="block text-caption text-ink-subtle">{name}</span>
-      <span className="tabular text-section">{value}</span>
+      <span className="tabular text-section" data-tick={tick}>
+        {value}
+      </span>
     </div>
   );
 }
@@ -103,9 +107,12 @@ export function BookingPanel() {
 /** The loss curve on the session screen, as a share of its height; the last bar is the one still to come. */
 const CURVE = [96, 82, 70, 61, 55, 50, 46, 43, 41, 39, 38, 37, 36] as const;
 const LOG = [
+  ["step 1800", "loss 0.421"],
+  ["step 1820", "loss 0.417"],
   ["step 1840", "loss 0.412"],
   ["step 1860", "loss 0.409"],
   ["checkpoint", "saved"],
+  ["step 1880", "loss 0.405"],
 ] as const;
 
 /** The session screen while it runs: time, cost against the cap, the loss and the log. */
@@ -123,28 +130,33 @@ export function SessionPanel() {
         <span className="block text-section">Fine-tune your model</span>
         <span className="text-small text-ink-subtle">RTX 4080 Laptop · 12 GB</span>
       </div>
-      <div className="grid h-hero-chart grid-cols-14 items-end gap-1 rounded-card border border-hairline bg-canvas p-4">
+      <div
+        className="grid h-hero-chart grid-cols-14 items-end gap-1 rounded-card border border-hairline bg-canvas p-4"
+        data-alive="bars"
+      >
         {CURVE.map((height, index) => (
           <span
             key={index}
             className={`rounded-tag ${index === CURVE.length - 1 ? "bg-live" : "bg-hairline-tertiary"}`}
-            style={{ height: `${height}%` }}
+            style={{ height: `${height}%`, ...order(index) }}
           />
         ))}
         <span className="rounded-tag bg-hairline" style={{ height: "8%" }} />
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Figure name="Time" value="1:24:10" />
-        <Figure name="Spent" value={formatPaise(986)} />
+        <Figure name="Spent" value={formatPaise(986)} tick={986} />
         <Figure name="Cap" value={formatPaise(5000)} />
       </div>
-      <div className="mk-mono flex flex-col gap-1 rounded-card border border-hairline bg-canvas p-4 text-caption text-ink-subtle">
-        {LOG.map(([left, right]) => (
-          <span key={left} className="flex justify-between gap-4">
-            <span>{left}</span>
-            <span className="text-ink-muted">{right}</span>
-          </span>
-        ))}
+      <div className="mk-mono h-18 overflow-hidden rounded-card border border-hairline bg-canvas px-4 text-caption text-ink-subtle">
+        <div className="flex flex-col gap-1 py-4" data-alive="log">
+          {LOG.map(([left, right]) => (
+            <span key={left} className="flex justify-between gap-4">
+              <span>{left}</span>
+              <span className="text-ink-muted">{right}</span>
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -285,13 +297,15 @@ export function EarningsPanel() {
       data-cursor="panel"
     >
       <Head title="Earned this week" />
-      <span className="tabular text-title text-live">{formatPaise(128460)}</span>
-      <div className="flex h-chart items-end gap-2">
+      <span className="tabular text-title text-live" data-tick={128460}>
+        {formatPaise(128460)}
+      </span>
+      <div className="flex h-chart items-end gap-2" data-alive="bars">
         {WEEK.map((height, index) => (
           <span key={index} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
             <span
               className={`w-full rounded-tag ${index === WEEK.length - 1 ? "bg-live" : "bg-hairline-tertiary"}`}
-              style={{ height: `${height}%` }}
+              style={{ height: `${height}%`, ...order(index) }}
             />
             <span className="text-caption text-ink-subtle">{DAYS[index]}</span>
           </span>

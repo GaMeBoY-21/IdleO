@@ -64,3 +64,25 @@ export function priceExample(example: WorkedExample, rows: ClassRow[]): Priced |
     kind,
   };
 }
+
+/** The price table's typical ranges as rows, for a page drawn before the API has answered (scripts/site/prices.ts). */
+export function typicalRows(typical: Record<number, HourlyRange>): ClassRow[] {
+  return Object.entries(typical).map(([gb, range]) => ({
+    gpuMemoryGb: Number(gb),
+    online: false,
+    livePricePaisePerHour: null,
+    typicalPricePaisePerHour: range,
+  }));
+}
+
+/** A worked example's cost in words: "₹12.00–21.00, typical", or nothing for a class the rows don't have. */
+export function exampleCost(example: WorkedExample, rows: ClassRow[]): string {
+  const priced = priceExample(example, rows);
+  return priced ? formatRange({ min: priced.lowPaise, max: priced.highPaise }, ", typical") : "";
+}
+
+/** A class's typical price in words, from the price table, or nothing for a class it doesn't have. */
+export function typicalPrice(typical: Record<number, HourlyRange>, gb: number): string {
+  const range = typical[gb];
+  return range ? formatRange(range) : "";
+}

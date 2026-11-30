@@ -1,5 +1,6 @@
 import { COMMISSION_PERCENT, MAX_PRICE, MIN_PRICE, youKeep } from "@/lib/hosting";
-import { parseRupees } from "@/lib/money";
+import { formatPaise, parseRupees } from "@/lib/money";
+import { formatRange, type HourlyRange } from "./pricing";
 
 /**
  * The earnings calculator on the host page (ADR 0029), all in integer paise: hours free a day × your price × what
@@ -69,4 +70,19 @@ export function earnings(inputs: Inputs): Earnings | null {
     feePerDay: paidByRentersPerDay - hostPerDay,
     hostPerMonth: hostPerDay * DAYS_IN_A_MONTH,
   };
+}
+
+/** The price a host is shown first for a range: its middle, as whole paise a minute, in rupees an hour ("12.00"). */
+export function middlePrice(range: HourlyRange): string {
+  return ((Math.round((range.min + range.max) / 2 / 60) * 60) / 100).toFixed(2);
+}
+
+/** Under the price: what hosts with this size ask, live, or typically. */
+export function priceHint(range: HourlyRange, kind: "live" | "typical"): string {
+  return `${kind === "live" ? "Hosts with a GPU this size ask" : "Typically asked for a GPU this size"}: ${formatRange(range)}`;
+}
+
+/** Under the result: what renters pay and what the platform keeps of it. */
+export function earningsDetail(result: Earnings): string {
+  return `Renters would pay ${formatPaise(result.paidByRentersPerDay)} a day; we keep ${COMMISSION_PERCENT}% of it, ${formatPaise(result.feePerDay)}. Priced at ${formatPaise(result.pricePaisePerMin * 60)} an hour.`;
 }

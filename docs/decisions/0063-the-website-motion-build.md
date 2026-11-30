@@ -35,10 +35,19 @@ own origin, so every site's CSP stays as it is.
 - **It degrades to a still.** Reduced motion, no WebGL 2, a software renderer, Save-Data, two cores or two gigabytes get a
   still 2D drawing of the map and no smooth scroll, pinning or cursor; a field that can't hold about 30 frames a second
   hands over to the same still.
+- **The home page is one journey.** On the home page the build draws a single scene on a fixed stage behind the page
+  (`src/motion/journey.ts`): India at night from orbit, down into Bengaluru to one host's laptop (`src/motion/laptop.ts`,
+  built in code), its lid opening and its sealed layers separating, and back up to India. The page's sections are its
+  stops (`data-stop`), so the story is told by the page's own words and panels, each of which is whole without the scene.
+- **The map is India's official outline.** `src/motion/outline.ts` is Natural Earth's 1:10m Admin 0 countries in India's
+  point of view (`ne_10m_admin_0_countries_ind`, public domain, naturalearthdata.com), which follows the boundaries as the
+  Survey of India shows them, the whole of Jammu and Kashmir and Ladakh included; simplified to 0.03° (Douglas-Peucker),
+  the mainland and its islands. An inaccurate map of India is a legal and reputational problem in India; this file is
+  never redrawn by hand.
 - **It uses the shared design tokens.** It imports `src/design/tokens.ts` and reads the page's CSS variables; it copies
   no colour or size.
-- **Its size is reported, not tested.** At this decision it is 700.5 KB raw, 192.7 KB gzipped: the field 132 KB, the
-  feel 54 KB, the rest under 7 KB. The 60 KB limit covers the site's own build only, and says so.
+- **Its size is reported, not tested.** With the journey it is 758.7 KB raw, 212.6 KB gzipped: three.js 133 KB, GSAP and
+  Lenis 54 KB, the journey with the laptop 8.4 KB, the map 7.6 KB, and the rest under 4 KB each. The 60 KB limit covers the site's own build only, and says so.
 
 ## Alternatives considered
 

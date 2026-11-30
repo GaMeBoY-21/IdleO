@@ -121,7 +121,9 @@ export function Shell({
       <main id="content" tabIndex={-1}>
         {children}
       </main>
-      <footer className={`${column} flex flex-col gap-12 pt-12 pb-10 md:pt-16`}>
+      <footer
+        className={`${column} ${marketing ? "mk-footer" : ""} flex flex-col gap-12 pt-12 pb-10 md:pt-16`}
+      >
         <div className="grid grid-cols-1 gap-8 text-small sm:grid-cols-2 md:grid-cols-4">
           {FOOTER.map((group) => (
             <nav key={group.title} aria-label={group.title} className="flex flex-col gap-1">
@@ -171,9 +173,11 @@ export function Shell({
           © {brand.name}. We provide the GPU; you bring your own model, data and code.
         </p>
         {marketing && (
-          <div className="mk-wordmark -mb-10 overflow-hidden" aria-hidden="true">
-            <Wordmark />
-          </div>
+          <div
+            className="mk-wordmark overflow-hidden"
+            aria-hidden="true"
+            data-name={brand.name.toLowerCase()}
+          />
         )}
       </footer>
     </>

@@ -1,4 +1,13 @@
-import { DEFAULT_OCCUPANCY, OCCUPANCY_CHOICES } from "../calculator";
+import { formatPaise } from "@/lib/money";
+import {
+  DEFAULT_OCCUPANCY,
+  earnings,
+  earningsDetail,
+  middlePrice,
+  OCCUPANCY_CHOICES,
+  priceHint,
+} from "../calculator";
+import type { HourlyRange } from "../pricing";
 import { GPU_CLASSES } from "../gpus";
 import { HOST_QUESTIONS as FAQ } from "../host-questions";
 import { HOST_PATH, HOST_SHARE } from "../marketing/content";
@@ -60,7 +69,23 @@ function WindowsDownload({ apiUrl }: { apiUrl: string | null }) {
  * earnings calculator (src/site/calculator.ts, wired by src/site/islands/earn.ts), whose figures are arithmetic on what
  * the person chooses, saying occupancy depends on demand and may be low at first; the questions; and one way in.
  */
-export function Earn({ apiUrl, links }: { apiUrl: string | null; links: EntryLinks }) {
+export function Earn({
+  apiUrl,
+  links,
+  typical,
+}: {
+  apiUrl: string | null;
+  links: EntryLinks;
+  typical: Record<number, HourlyRange>;
+}) {
+  // The calculator as built: 12 GB at the middle of its typical range, 8 hours a day, at the usual occupancy.
+  const range = typical[12];
+  const startPrice = range ? middlePrice(range) : "";
+  const start = earnings({
+    priceRupeesPerHour: startPrice,
+    hoursFreePerDay: 8,
+    occupancyPercent: DEFAULT_OCCUPANCY,
+  });
   return (
     <div className="mk">
       <Hero
@@ -133,6 +158,7 @@ export function Earn({ apiUrl, links }: { apiUrl: string | null; links: EntryLin
         data-calculator=""
         data-live-prices=""
         data-api={apiUrl ?? ""}
+        data-typical={JSON.stringify(typical)}
       >
         <div className="flex flex-col gap-4">
           <p className="text-eyebrow text-ink-subtle mk-mono" data-reveal="">
@@ -166,6 +192,7 @@ export function Earn({ apiUrl, links }: { apiUrl: string | null; links: EntryLin
                 id="calc-price"
                 inputMode="decimal"
                 autoComplete="off"
+                defaultValue={startPrice}
                 aria-describedby="calc-price-hint"
                 className={`${field} tabular`}
               />
@@ -174,7 +201,7 @@ export function Earn({ apiUrl, links }: { apiUrl: string | null; links: EntryLin
                 className="mt-1 min-h-4.5 text-caption text-ink-subtle"
                 data-role="hint"
               >
-                &nbsp;
+                {range ? priceHint(range, "typical") : ""}
               </p>
             </div>
             <label className="block text-small font-medium">
@@ -210,17 +237,17 @@ export function Earn({ apiUrl, links }: { apiUrl: string | null; links: EntryLin
               <div>
                 <p className="text-small text-ink-subtle">You keep, a day</p>
                 <p className="tabular text-title text-live md:text-hero" data-role="per-day">
-                  –
+                  {start ? formatPaise(start.hostPerDay) : ""}
                 </p>
               </div>
               <div>
                 <p className="text-small text-ink-subtle">You keep, in 30 days</p>
                 <p className="tabular text-hero text-live md:text-statement" data-role="per-month">
-                  –
+                  {start ? formatPaise(start.hostPerMonth) : ""}
                 </p>
               </div>
               <p className="min-h-15 text-small text-ink-subtle" data-role="detail">
-                Enter a price to see an estimate.
+                {start ? earningsDetail(start) : ""}
               </p>
             </div>
             <p className="text-small text-ink">Occupancy depends on demand; early on it may be low.</p>

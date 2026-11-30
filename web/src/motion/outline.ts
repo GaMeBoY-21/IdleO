@@ -1,4 +1,4 @@
-// India's outline (web/DESIGN.md "Marketing expression"; the lab, src/lab/), as India shows it: Natural Earth 1:10m
+// India's outline (web/DESIGN.md "Marketing expression", ADR 0063), as India shows it: Natural Earth 1:10m
 // Admin 0 countries, India's point of view (ne_10m_admin_0_countries_ind, public domain, naturalearthdata.com),
 // which includes the whole of Jammu and Kashmir and Ladakh. Simplified to 0.03° (Douglas-Peucker). Longitude, latitude
 // pairs, flattened; the mainland first, then the islands.

@@ -88,22 +88,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-@utility skeleton {
-  background: var(--surface-3);
-  background-image: linear-gradient(90deg, transparent, var(--surface-4), transparent);
-  background-size: 200% 100%;
-  animation: idleo-shimmer 1.4s linear infinite;
-}
-
-@keyframes idleo-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -332,10 +316,6 @@
     background: var(--live);
     box-shadow: 0 0 10px var(--live);
   }
-  .mk-dot-off {
-    background: var(--hairline-tertiary);
-    box-shadow: none;
-  }
   .mk-mono,
   .mk-step-n,
   .mk-layer,
@@ -357,18 +337,8 @@
         )
         border-box;
   }
-  /* The live strip under the hero: its place held, and nothing in it shown, until there is something real to say. */
-  .mk-strip-content {
-    visibility: hidden;
-    opacity: 0;
-  }
-  [data-state="loaded"] .mk-strip-content {
-    visibility: visible;
-    opacity: 1;
-  }
   /* Everything that moves here moves on the one long-settling curve. */
   .mk-u::after,
-  .mk-strip-content,
   .mk-step,
   .mk-plus {
     transition: var(--duration-reveal) var(--ease-marketing);
@@ -478,11 +448,30 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-  /* The footer's large wordmark, as wide as the frame (it is 3 em across), cut by the page's edge. */
+  /* The footer's large name, in the site's own display type, as wide as the frame, cut by the page's edge. */
   .mk-wordmark {
     color: var(--hairline-strong);
-    line-height: 0.8;
-    font-size: min(30vw, var(--spacing-96));
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 0.78;
+    letter-spacing: -0.06em;
+    font-size: min(36vw, 26rem);
+    margin-bottom: -0.12em;
+  }
+  /* Drawn, not written: decoration, like the outlined wordmark it replaces, so it is no text to read or measure. */
+  .mk-wordmark::before {
+    content: attr(data-name);
+  }
+  .mk-header {
+    view-transition-name: header;
+  }
+  /* Over the home page's fixed stage, on its own canvas. */
+  .mk-footer {
+    position: relative;
+    z-index: 1;
+    background: var(--canvas);
+    box-shadow: 0 0 0 100vmax var(--canvas);
+    clip-path: inset(0 -100vmax);
   }
 }
 
@@ -534,5 +523,418 @@ nav[aria-label="Docs"] [aria-current="page"] {
 @keyframes mk-enter {
   from {
     transform: translate3d(0, var(--spacing-4), 0);
+  }
+}
+
+/* The home page's journey (ADR 0063): sections over a fixed stage the motion build draws on. Each stop puts its words on
+   one side and leaves the other to its subject: the scene, or the page's own figure when the scene isn't running. */
+@layer components {
+  /* Sideways overflow clipped, not scrolled: clip makes no scroll container, so the stops still stick. */
+  .mk {
+    overflow-x: clip;
+  }
+  .mk-home > :not(.jr-stage) {
+    position: relative;
+    z-index: 1;
+  }
+  /* The journey is night whatever the theme: the stage is its own night canvas. */
+  .jr-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--canvas);
+  }
+  /* The sections after the journey follow the theme, on their own canvas over the stage. */
+  .jr-rest {
+    background: var(--canvas);
+  }
+  .jr-stage::before,
+  .jr-glow {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(40% 50% at 72% 48%, var(--volt), transparent 70%);
+    opacity: 0.07;
+  }
+  html[data-journey="on"] :is(.jr-stage::before, .jr-figure, .jr-still) {
+    visibility: hidden;
+  }
+  .jr-stage > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .jr-h1,
+  .jr-h2,
+  .fin-h2,
+  .pr-gb,
+  .est-figure {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  .jr-hero {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-content: end;
+    column-gap: var(--spacing-6);
+    min-height: 100svh;
+    padding: var(--spacing-32) var(--spacing-8) var(--spacing-6);
+  }
+  .jr-hero-art {
+    position: absolute;
+    inset: 0 0 0 48%;
+  }
+  .jr-still {
+    position: absolute;
+    inset: 0;
+  }
+  .jr-hero-copy {
+    grid-column: 1 / span 6;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-6);
+    max-width: 44vw;
+  }
+  .jr-h1 {
+    font-size: clamp(2.75rem, 7.4vw, 7.5rem);
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+  }
+  .jr-hero-foot {
+    grid-column: 1 / -1;
+    background: var(--canvas);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--spacing-2) var(--spacing-6);
+    margin-top: var(--spacing-16);
+    padding-top: var(--spacing-4);
+    border-top: 1px solid var(--hairline);
+  }
+  .jr-stop {
+    min-height: 170svh;
+  }
+  .jr-layers {
+    min-height: 560svh;
+  }
+  .jr-frame {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: center;
+    column-gap: var(--spacing-6);
+    min-height: 100svh;
+    padding: var(--spacing-24) var(--spacing-8);
+  }
+  .jr-copy {
+    position: relative;
+    grid-column: 1 / span 5;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-6);
+  }
+  /* The words stay readable over the field: a soft pool of the canvas behind them. */
+  .jr-copy::before {
+    content: "";
+    position: absolute;
+    inset: -20% -30%;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--canvas) 55%, transparent);
+    opacity: 0.85;
+  }
+  [data-side="right"] .jr-copy {
+    grid-column: 8 / span 5;
+  }
+  .jr-art {
+    grid-column: 7 / span 6;
+    grid-row: 1;
+    display: grid;
+    place-items: center;
+    height: 70svh;
+  }
+  [data-side="right"] .jr-art {
+    grid-column: 1 / span 6;
+  }
+  .jr-figure {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
+  .jr-h2 {
+    font-size: clamp(2rem, 3.6vw, 3.75rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  /* A product panel in perspective, lit from the top edge, with a faint sheen. */
+  .jr-panel {
+    perspective: 1600px;
+    max-width: var(--container-card);
+  }
+  .jr-panel > *,
+  .dev-code {
+    transform: rotateY(-9deg) rotateX(5deg);
+    transform-origin: left center;
+    box-shadow: 0 48px 96px -40px var(--scrim);
+  }
+  [data-side="right"] .jr-panel > * {
+    transform: rotateY(9deg) rotateX(5deg);
+    transform-origin: right center;
+  }
+  .jr-panel > *::after,
+  .dev-code::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg, var(--paper), transparent 35%);
+    opacity: 0.04;
+  }
+  .jr-layer-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .jr-layer-list li {
+    display: flex;
+    gap: var(--spacing-4);
+    padding-block: var(--spacing-4);
+    border-top: 1px solid var(--hairline);
+    transition: opacity var(--duration-reveal) var(--ease-marketing);
+  }
+  html[data-journey="on"] .jr-layer-list li:not([data-active]) {
+    opacity: 0.4;
+  }
+  /* The host's laptop, drawn in the page for when the scene isn't running. */
+  .jr-laptop {
+    position: relative;
+    width: min(80%, var(--spacing-96));
+    aspect-ratio: 1.5;
+    perspective: 1200px;
+  }
+  .jr-laptop-lid,
+  .jr-laptop-base {
+    position: absolute;
+    inset-inline: 0;
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-card);
+    background: linear-gradient(var(--surface-3), var(--surface-1));
+  }
+  .jr-laptop-base {
+    bottom: 0;
+    height: 30%;
+    transform: rotateX(62deg);
+    transform-origin: bottom;
+  }
+  .jr-laptop-lid {
+    bottom: 26%;
+    height: 8%;
+    transform-origin: bottom;
+  }
+  .is-open .jr-laptop-lid {
+    height: 68%;
+    background: var(--canvas);
+    box-shadow: 0 0 80px -20px var(--volt);
+  }
+  .jr-laptop-screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2);
+    padding: var(--spacing-4);
+    font-size: var(--text-caption);
+    color: var(--ink-subtle);
+  }
+  .jr-laptop-tag {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  /* The prices as one typographic table. */
+  .pr-row {
+    display: grid;
+    grid-template-columns: 2fr 3fr 3fr 2fr;
+    align-items: baseline;
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-8);
+    border-top: 1px solid var(--hairline);
+  }
+  .pr-row:last-child {
+    border-bottom: 1px solid var(--hairline);
+  }
+  .pr-gb {
+    font-size: clamp(3rem, 6.5vw, 6rem);
+    line-height: 0.9;
+    letter-spacing: -0.045em;
+  }
+  .pr-gb small {
+    font-size: 0.32em;
+    letter-spacing: 0;
+    color: var(--ink-subtle);
+  }
+  .pr-price {
+    font-size: clamp(1.25rem, 2.2vw, 2rem);
+    letter-spacing: -0.02em;
+  }
+  .pr-kind {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    text-align: right;
+  }
+  /* The estimate: one big figure, and the day's 24 hours beside the controls. */
+  .est-figure {
+    font-size: clamp(3.5rem, 10vw, 9rem);
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+  }
+  .est-day {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    align-items: end;
+    gap: 3px;
+    height: var(--spacing-16);
+  }
+  .est-day span {
+    height: 30%;
+    border-radius: 2px;
+    background: var(--hairline-strong);
+    transition:
+      height var(--duration-reveal) var(--ease-marketing),
+      background var(--duration-reveal);
+  }
+  .est-day span[data-on] {
+    height: 100%;
+    background: var(--volt);
+  }
+  .dev-code {
+    position: relative;
+  }
+  .faq-aside {
+    align-self: start;
+    @variant md {
+      position: sticky;
+      top: var(--spacing-24);
+    }
+  }
+  /* The last word on the left, beside a calm India. */
+  .fin {
+    display: grid;
+    align-items: center;
+    min-height: 100svh;
+  }
+  .fin-frame {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-10);
+    padding-block: var(--spacing-32);
+  }
+  .fin-h2 {
+    max-width: 44vw;
+    font-size: clamp(3rem, 6.4vw, 7rem);
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+  }
+
+  @variant max-md {
+    .jr-hero {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 54svh var(--spacing-4) var(--spacing-6);
+    }
+    .jr-hero-art {
+      inset: 0 0 46% 0;
+    }
+    .jr-hero-copy {
+      grid-column: 1;
+      max-width: none;
+    }
+    .jr-stop,
+    .jr-layers {
+      min-height: 0;
+    }
+    .jr-frame {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: end;
+      padding: 52svh var(--spacing-4) var(--spacing-16);
+    }
+    .jr-copy,
+    [data-side="right"] .jr-copy {
+      grid-column: 1;
+    }
+    .fin-h2 {
+      max-width: none;
+    }
+    .fin-frame {
+      justify-content: flex-end;
+      min-height: 100svh;
+      padding-block: 50svh var(--spacing-16);
+    }
+    .jr-art,
+    [data-side="right"] .jr-art {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 50svh;
+    }
+    .jr-panel > *,
+    [data-side="right"] .jr-panel > *,
+    .dev-code {
+      transform: none;
+    }
+    .pr-row {
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: var(--spacing-2);
+    }
+    .pr-cards {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .pr-kind {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+  }
+}
+
+/* The marketing pages' calls to action: 48 px, magnetic (feel.ts), with a glow that follows the cursor across them.
+   Outside the layers, so they outrank the button's own height utilities. */
+.mk-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 48px;
+  padding-inline: var(--spacing-6);
+  border-radius: var(--radius-full);
+}
+.mk-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(90px circle at var(--gx, 50%) var(--gy, 50%), var(--volt), transparent 70%);
+  transition: opacity var(--duration-reveal) var(--ease-marketing);
+}
+.mk-cta:hover::before {
+  opacity: 0.35;
+}
+.mk-cta:hover {
+  box-shadow: 0 0 40px -8px var(--volt);
+}
+
+/* Moving between the home page, Rent and Earn: the page cross-fades and the header stays (View Transitions). */
+@view-transition {
+  navigation: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
   }
 }

@@ -1,3 +1,4 @@
+import { alive } from "./alive";
 import styles from "./motion.css?url";
 import type { FieldMode } from "./india";
 
@@ -63,8 +64,44 @@ async function still(host: HTMLElement, mode: FieldMode): Promise<void> {
   drawStill(host, mode);
 }
 
+/**
+ * The home page's journey, on its fixed stage: the live scene for a capable GPU, and while it runs the page's own
+ * figures for each stop step aside (html[data-journey="on"]); otherwise, or if it can't keep up, the still frame of India
+ * in the hero, and the figures stay.
+ */
+function journey(stage: HTMLElement, options: MotionOptions): void {
+  const root = document.documentElement;
+  const fallback = () => {
+    delete root.dataset.journey;
+    const hero = document.querySelector<HTMLElement>("[data-still]");
+    if (hero) {
+      void still(hero, "hero");
+    }
+  };
+  if (options.tier === "still") {
+    fallback();
+    return;
+  }
+  import("./journey")
+    .then(({ startJourney }) => {
+      const run = startJourney(stage, {
+        lite: options.tier === "lite",
+        onSlow: () => {
+          run.stop();
+          fallback();
+        },
+      });
+      root.dataset.journey = "on";
+    })
+    .catch(fallback);
+}
+
 /** One night band's art: drawn when it comes near the screen, so a band far down the page costs nothing until then. */
 function art(host: HTMLElement, options: MotionOptions): void {
+  if (host.dataset.field === "journey") {
+    journey(host, options);
+    return;
+  }
   const mode: FieldMode = host.dataset.field === "calm" ? "calm" : "hero";
   const draw = async () => {
     if (options.tier === "still") {
@@ -125,6 +162,7 @@ function start(): void {
       art(host, options);
     }
     if (!options.reduced) {
+      alive();
       feelOnFirstMove(options);
     }
   });

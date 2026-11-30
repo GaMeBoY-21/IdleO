@@ -206,6 +206,15 @@ export const fonts = {
     more: { file: "inter-400-700-latin1.woff2", range: LATIN_ACCENTS },
     fallback: [107.17, 90.39, 22.51],
   },
+  /** The marketing pages' headlines (web/DESIGN.md "Marketing expression"): Inter's 32 px optical size, only at 600. */
+  display: {
+    family: "Inter Display",
+    file: "inter-display-600.woff2",
+    weight: "600",
+    range: "U+0020-003F,U+0041-005A,U+0061-007A,U+00A0,U+2013-2014,U+2018-2019,U+201C-201D,U+20B9",
+    more: null,
+    fallback: null,
+  },
   mono: {
     family: "JetBrains Mono",
     file: "jetbrains-mono-400.woff2",
@@ -216,10 +225,11 @@ export const fonts = {
   },
 } as const;
 
-/** The files a first screen preloads, by file name: Inter, for the app and the website alike. */
+/** The files a first screen preloads, by file name: Inter, for the app and the website alike, and Inter Display for the
+ * website's marketing pages. */
 export const preloadedFonts = {
   app: [fonts.sans.file],
-  site: [fonts.sans.file],
+  site: [fonts.sans.file, fonts.display.file],
 } as const;
 
 /**

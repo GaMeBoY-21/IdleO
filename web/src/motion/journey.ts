@@ -1,0 +1,676 @@
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  LineSegments,
+  PerspectiveCamera,
+  Plane,
+  PMREMGenerator,
+  Points,
+  Raycaster,
+  Scene,
+  ShaderMaterial,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { themes } from "@/design/tokens";
+import { CITIES, coast, inside, project, random } from "./india";
+import { buildLaptop, type LaptopState } from "./laptop";
+
+/**
+ * The home page's journey (web/DESIGN.md "Marketing expression", ADR 0063): one camera from India at night, seen from
+ * orbit, down into Bengaluru, to one host's laptop; the lid opens and its GPU wakes; the machine separates into the
+ * sealed layers a job runs in; and back up to India, where hosts' laptops wake across the country. The page's sections
+ * are the stops: each `[data-stop]` names one, and scrolling between two moves the camera between their shots. Fixed
+ * behind the page; it only adds to a page that is whole without it.
+ */
+const night = themes.dark;
+
+export interface JourneyOptions {
+  /** A phone or a weaker GPU: fewer points and no bloom. */
+  lite: boolean;
+  /** The device can't hold about 30 frames a second: the caller shows the still frame instead. */
+  onSlow: () => void;
+}
+
+/** One stop's shot. `frame` is where the subject sits on the screen, in -1…1 from the centre. */
+interface Shot {
+  target: Vector3;
+  distance: number;
+  tilt: number;
+  turn: number;
+  frame: [number, number];
+  open: number;
+  wake: number;
+  apart: number;
+  focus: number;
+  /** How bright the field is, and how often laptops wake (a second). */
+  gain: number;
+  rate: number;
+  /** The stage's own opacity: it steps back behind sections that don't use it. */
+  stage: number;
+}
+
+const [BX, BY] = project(77.59, 12.97);
+const BEND = 0.0045;
+/** The plane bends away like the Earth's surface; the laptop sits on the same curve. */
+const bend = (x: number, y: number) => -(x * x + y * y) * BEND;
+const LAPTOP = new Vector3(BX, BY, bend(BX, BY));
+const LAPTOP_SCALE = 0.03;
+const CENTRE = new Vector3(0.1, -0.2, 0);
+
+/** The field: a jittered grid inside the outline, the cities' dense clusters, and the coastline traced in light. */
+function build(lite: boolean) {
+  const next = random(21);
+  const cities = CITIES.map(([lon, lat, weight]) => [...project(lon, lat), weight] as const);
+  const warmth = (x: number, y: number) =>
+    Math.min(
+      1,
+      cities.reduce((sum, [cx, cy, w]) => sum + w * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / 0.7), 0),
+    );
+  const positions: number[] = [];
+  const heat: number[] = [];
+  const seeds: number[] = [];
+  const border: number[] = [];
+  const push = (x: number, y: number, edge: number, warm = warmth(x, y)) => {
+    positions.push(x, y, bend(x, y));
+    heat.push(warm);
+    seeds.push(next());
+    border.push(edge);
+  };
+  const spacing = lite ? 0.14 : 0.095;
+  for (let y = -15; y <= 15; y += spacing * 0.866) {
+    const row = Math.round(y / spacing);
+    for (let x = -14; x <= 14; x += spacing) {
+      const px = x + (row % 2 ? spacing / 2 : 0) + (next() - 0.5) * spacing * 0.7;
+      const py = y + (next() - 0.5) * spacing * 0.7;
+      if (inside(px, py)) {
+        push(px, py, 0);
+      }
+    }
+  }
+  for (const [cx, cy, w] of cities) {
+    const count = Math.round(w * (lite ? 450 : 1100));
+    for (let i = 0; i < count; i++) {
+      const angle = next() * Math.PI * 2;
+      const radius = Math.sqrt(-2 * Math.log(1 - next() * 0.985)) * (0.12 + 0.2 * w);
+      const px = cx + Math.cos(angle) * radius;
+      const py = cy + Math.sin(angle) * radius;
+      if (inside(px, py)) {
+        push(px, py, 0);
+      }
+    }
+  }
+  const line = coast(lite ? 0.08 : 0.05);
+  for (let i = 0; i < line.length; i += 2) {
+    push(line[i]!, line[i + 1]!, 1, 0);
+  }
+  return {
+    positions: Float32Array.from(positions),
+    heat: Float32Array.from(heat),
+    seeds: Float32Array.from(seeds),
+    border: Float32Array.from(border),
+    count: heat.length,
+    cities: cities.map(([x, y]) => [x, y] as const),
+  };
+}
+
+const POINT = /* glsl */ `
+  attribute float aHeat; attribute float aSeed; attribute float aBorder; attribute float aWake;
+  uniform float uTime; uniform float uPixel; uniform float uScale; uniform vec2 uMouse; uniform float uIntro;
+  uniform float uGain; uniform float uMax;
+  varying float vLight; varying float vWake; varying float vFlash; varying float vBorder; varying float vHeat;
+  varying float vSize; varying float vCore;
+  void point(float grow) {
+    vec3 p = position;
+    float d = distance(p.xy, uMouse);
+    float lean = exp(-d * d / 1.2);
+    p.z += lean * 0.35;
+    float order = aBorder > 0.5 ? aSeed * 0.3 : 0.2 + aSeed * 0.8;
+    float on = smoothstep(order, order + 0.3, uIntro);
+    float age = uTime - aWake;
+    vWake = age >= 0.0 ? exp(-age / 7.0) : 0.0;
+    vFlash = age >= 0.0 ? exp(-age * 1.6) : 0.0;
+    float twinkle = 0.8 + 0.2 * sin(uTime * (0.5 + aSeed * 1.6) + aSeed * 40.0);
+    vLight = on * (0.62 + aHeat * 1.3 + aBorder * 0.7) * twinkle * uGain + lean * 0.5;
+    vBorder = aBorder; vHeat = aHeat;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    // Sized by depth, as a real light is, but never past a few pixels: close up, points stay sharp dots.
+    float world = 0.03 * (0.75 + aHeat * 0.8 + aBorder * 0.15 + vWake * 1.6);
+    float least = uPixel * (1.8 + aHeat * 1.1 + aBorder * 0.3 + vWake * 3.6);
+    vCore = clamp(world * uScale / -mv.z, least, uMax * (1.0 + vWake));
+    vSize = vCore * grow;
+  }`;
+
+/** Where a point falls on the screen at this distance: what the stops are framed around. */
+function screenPoint(camera: PerspectiveCamera, point: Vector3): Vector2 {
+  const v = point.clone().project(camera);
+  return new Vector2(v.x, v.y);
+}
+
+export function startJourney(stage: HTMLElement, options: JourneyOptions): { stop: () => void } {
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, options.lite ? 1.5 : 2));
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.setClearColor(new Color(night.canvas), 0);
+  const canvas = renderer.domElement;
+  canvas.setAttribute("aria-hidden", "true");
+  stage.appendChild(canvas);
+
+  const scene = new Scene();
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.32;
+  const key = new DirectionalLight(0xffffff, 1.6);
+  key.position.set(-4, -5, 6);
+  scene.add(key);
+  const camera = new PerspectiveCamera(32, 1, 0.01, 400);
+  camera.up.set(0, 0, 1);
+
+  const map = build(options.lite);
+  const wakeAt = new Float32Array(map.count).fill(-100);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(map.positions, 3));
+  geometry.setAttribute("aHeat", new BufferAttribute(map.heat, 1));
+  geometry.setAttribute("aSeed", new BufferAttribute(map.seeds, 1));
+  geometry.setAttribute("aBorder", new BufferAttribute(map.border, 1));
+  const wakeAttribute = new BufferAttribute(wakeAt, 1);
+  geometry.setAttribute("aWake", wakeAttribute);
+
+  const uniforms = {
+    uTime: { value: 0 },
+    uPixel: { value: renderer.getPixelRatio() },
+    uScale: { value: 1 },
+    uMouse: { value: new Vector2(99, 99) },
+    uIntro: { value: 0 },
+    uGain: { value: 1 },
+    uMax: { value: 5 },
+    uIdle: { value: new Color(night["ink-subtle"]) },
+    uWarm: { value: new Color(night.ink) },
+    uCoast: { value: new Color(night["ink-muted"]) },
+    uVolt: { value: new Color(night.volt) },
+  };
+  // The lights themselves: sharp discs, a pixel of antialiasing at the edge.
+  const core = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms,
+    vertexShader: `${POINT}
+      void main() { point(1.0); gl_PointSize = vSize; }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uIdle; uniform vec3 uWarm; uniform vec3 uCoast; uniform vec3 uVolt;
+      varying float vLight; varying float vWake; varying float vFlash; varying float vBorder; varying float vHeat;
+      varying float vSize;
+      void main() {
+        // A pixel of antialiasing at the edge, less on the smallest, so a tiny light keeps its strength.
+        float r = length(gl_PointCoord - 0.5) * vSize;
+        float aa = clamp(vSize * 0.3, 0.4, 1.0);
+        float disc = 1.0 - smoothstep(vSize * 0.5 - aa, vSize * 0.5, r);
+        vec3 base = mix(uIdle, uWarm, clamp(vHeat * 1.3, 0.0, 1.0));
+        base = mix(base, uCoast, vBorder * 0.6);
+        vec3 colour = mix(base, uVolt, clamp(vWake * 1.6, 0.0, 1.0));
+        float alpha = disc * clamp(vLight + vWake * 1.4, 0.0, 1.0);
+        gl_FragColor = vec4(colour * alpha, alpha);
+      }`,
+  });
+  // The bloom: a soft halo around the bright ones and the woken, gone when the points come close.
+  const halo = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms,
+    vertexShader: `${POINT}
+      varying float vHalo;
+      void main() {
+        point(5.0 + vWake * 7.0);
+        float close = 1.0 - smoothstep(uMax * 0.5, uMax, vCore / (1.0 + vWake));
+        // Every light adds a little to the land's own glow; the cities, the coast and the woken add more.
+        vHalo = (0.03 + vHeat * vHeat * 0.22 + vBorder * 0.07 + vWake * 0.8 + vFlash * 0.9) * close * uGain;
+        gl_PointSize = vHalo > 0.01 ? min(vSize, 90.0 * uPixel) : 0.0;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uWarm; uniform vec3 uCoast; uniform vec3 uVolt;
+      varying float vHalo; varying float vWake; varying float vFlash; varying float vBorder;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float r = length(c) * 2.0;
+        float glow = exp(-r * r * 6.0);
+        float ring = vFlash * exp(-pow((r - (1.0 - vFlash) * 0.9) * 9.0, 2.0)) * 0.8;
+        vec3 colour = mix(mix(uWarm, uCoast, vBorder), uVolt, clamp(vWake * 2.0, 0.0, 1.0));
+        float alpha = (glow + ring) * vHalo;
+        gl_FragColor = vec4(colour * alpha, alpha);
+      }`,
+  });
+  const points = new Points(geometry, core);
+  scene.add(points);
+  if (!options.lite) {
+    const bloom = new Points(geometry, halo);
+    bloom.renderOrder = -1;
+    scene.add(bloom);
+  }
+
+  // A renter's job travelling from their city to the laptop that takes it: a comet along a lifted arc.
+  const ARCS = 32;
+  const SEGMENTS = 48;
+  const arcPositions = new Float32Array(ARCS * SEGMENTS * 2 * 3);
+  const arcT = new Float32Array(ARCS * SEGMENTS * 2);
+  const arcStart = new Float32Array(ARCS * SEGMENTS * 2).fill(-100);
+  const arcGeometry = new BufferGeometry();
+  arcGeometry.setAttribute("position", new BufferAttribute(arcPositions, 3));
+  arcGeometry.setAttribute("aT", new BufferAttribute(arcT, 1));
+  const arcStartAttribute = new BufferAttribute(arcStart, 1);
+  arcGeometry.setAttribute("aStart", arcStartAttribute);
+  const arcMaterial = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms: { uTime: uniforms.uTime, uVolt: uniforms.uVolt, uGain: uniforms.uGain },
+    vertexShader: /* glsl */ `
+      attribute float aT; attribute float aStart; uniform float uTime; varying float vGlow;
+      void main() {
+        float head = (uTime - aStart) / 1.5;
+        float behind = head - aT;
+        vGlow = behind > 0.0 && behind < 0.3 ? pow(1.0 - behind / 0.3, 2.0) : 0.0;
+        vGlow *= smoothstep(1.3, 1.0, head);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uVolt; uniform float uGain; varying float vGlow;
+      void main() { float a = vGlow * min(1.0, uGain); gl_FragColor = vec4(uVolt * a, a); }`,
+  });
+  scene.add(new LineSegments(arcGeometry, arcMaterial));
+
+  const laptop = buildLaptop();
+  laptop.group.position.copy(LAPTOP);
+  laptop.group.rotation.z = -0.35;
+  laptop.group.scale.setScalar(LAPTOP_SCALE);
+  scene.add(laptop.group);
+  const laptopState: LaptopState = { open: 0, wake: 0, apart: 0, focus: -1 };
+
+  // The shots, and where on the page each is reached.
+  const wide = () => innerWidth / innerHeight > 1.05 && innerWidth >= 768;
+  const fit = (aspect: number, share: number) => {
+    // The camera distance at which India (about 28 by 30) fills `share` of the screen's height, or of a column's width.
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const byHeight = 30 / (share * 2 * tan);
+    const byWidth = 28 / ((wide() ? 0.5 : 0.94) * 2 * tan * aspect);
+    return Math.max(byHeight, byWidth);
+  };
+  function shot(name: string, step: number, steps: number): Shot {
+    const w = wide();
+    const aspect = innerWidth / innerHeight;
+    const base: Shot = {
+      target: CENTRE.clone(),
+      distance: fit(aspect, w ? 0.86 : 0.42),
+      tilt: 0.36,
+      turn: 0,
+      frame: w ? [0.44, 0.02] : [0, 0.4],
+      open: 0,
+      wake: 0,
+      apart: 0,
+      focus: -1,
+      gain: 1,
+      rate: 7,
+      stage: 1,
+    };
+    const laptopAt = LAPTOP.clone().add(new Vector3(0, 0.02, 0.012));
+    // A narrow screen sees the close shots from further back, so the laptop and its layers fit across it.
+    const near = w ? 1 : Math.min(2.2, 1.15 / aspect);
+    switch (name) {
+      case "india":
+        return {
+          ...base,
+          target: new Vector3(-1.6, -4.5, 0),
+          distance: base.distance * 0.52,
+          tilt: 0.78,
+          turn: 0.22,
+          frame: w ? [0.34, -0.05] : [0, 0.34],
+          rate: 3,
+        };
+      case "city":
+        return {
+          ...base,
+          target: LAPTOP.clone(),
+          distance: near * 1.05,
+          tilt: 0.92,
+          turn: 0.5,
+          frame: w ? [-0.32, 0] : [0, 0.34],
+          wake: 0.2,
+          rate: 1.2,
+        };
+      case "laptop":
+        return {
+          ...base,
+          target: laptopAt,
+          distance: near * 0.42,
+          tilt: 1.02,
+          turn: 0.86,
+          frame: w ? [0.3, -0.04] : [0, 0.3],
+          wake: 0.15,
+          rate: 0.6,
+        };
+      case "open":
+        return {
+          ...base,
+          target: laptopAt.clone().add(new Vector3(0, 0.012, 0.02)),
+          distance: near * 0.3,
+          tilt: 1.16,
+          turn: 0.72,
+          frame: w ? [-0.3, -0.02] : [0, 0.3],
+          open: 1,
+          wake: 1,
+          rate: 0.6,
+        };
+      case "layers": {
+        const t = steps > 1 ? step / (steps - 1) : 1;
+        return {
+          ...base,
+          target: laptopAt.clone().add(new Vector3(0, 0, 0.03 + t * 0.02)),
+          distance: near * (0.5 + t * 0.06),
+          tilt: 0.98,
+          turn: 1.0 + t * 0.5,
+          frame: w ? [0.3, -0.04] : [0, 0.3],
+          open: 1,
+          wake: 1,
+          apart: 0.35 + t * 0.65,
+          focus: step,
+          rate: 0.6,
+        };
+      }
+      case "host":
+        return {
+          ...base,
+          distance: base.distance * 1.02,
+          tilt: 0.5,
+          turn: -0.18,
+          frame: w ? [-0.42, 0.02] : [0, 0.46],
+          open: 1,
+          wake: 1,
+          rate: 9,
+          gain: 1.1,
+        };
+      case "rest":
+        return {
+          ...base,
+          distance: base.distance * 1.1,
+          tilt: 0.3,
+          turn: -0.3,
+          open: 1,
+          wake: 1,
+          stage: 0,
+          rate: 2,
+        };
+      case "calm":
+        return {
+          ...base,
+          distance: base.distance * 1.22,
+          tilt: 0.2,
+          turn: -0.35,
+          frame: w ? [0.52, -0.02] : [0, 0.5],
+          gain: 0.75,
+          rate: 1.4,
+          open: 1,
+          wake: 1,
+        };
+      default:
+        return base;
+    }
+  }
+  let anchors: { at: number; name: string; step: number; steps: number }[] = [];
+  function measure(): void {
+    anchors = [];
+    for (const section of document.querySelectorAll<HTMLElement>("[data-stop]")) {
+      const top = section.getBoundingClientRect().top + scrollY;
+      const steps = Number(section.dataset.steps ?? 1);
+      const span = Math.max(1, section.offsetHeight - innerHeight);
+      for (let step = 0; step < steps; step++) {
+        anchors.push({
+          at: top + (steps > 1 ? (span * step) / (steps - 1) : 0) - innerHeight * 0.15,
+          name: section.dataset.stop!,
+          step,
+          steps,
+        });
+      }
+    }
+    anchors.sort((a, b) => a.at - b.at);
+  }
+
+  function aim(from: Shot, to: Shot, t: number): Shot {
+    const e = t * t * t * (t * (t * 6 - 15) + 10);
+    // Zoom at a steady pace (by the logarithm of the distance), and keep the next subject in view while doing it.
+    const distance = from.distance * Math.pow(to.distance / from.distance, e);
+    const span = from.distance - to.distance;
+    const track = Math.abs(span) > 1e-6 ? Math.min(1, Math.max(0, (from.distance - distance) / span)) : e;
+    const mix = (a: number, b: number) => a + (b - a) * e;
+    return {
+      target: from.target.clone().lerp(to.target, span > 0 ? track : e),
+      distance,
+      tilt: mix(from.tilt, to.tilt),
+      turn: mix(from.turn, to.turn),
+      frame: [mix(from.frame[0], to.frame[0]), mix(from.frame[1], to.frame[1])],
+      open: mix(from.open, to.open),
+      wake: mix(from.wake, to.wake),
+      apart: mix(from.apart, to.apart),
+      focus: t < 0.5 ? from.focus : to.focus,
+      gain: mix(from.gain, to.gain),
+      rate: mix(from.rate, to.rate),
+      stage: mix(from.stage, to.stage),
+    };
+  }
+  function wanted(): Shot {
+    if (anchors.length === 0) {
+      return shot("orbit", 0, 1);
+    }
+    const y = scrollY;
+    let i = 0;
+    while (i < anchors.length - 1 && anchors[i + 1]!.at <= y) {
+      i++;
+    }
+    const a = anchors[i]!;
+    const b = anchors[Math.min(anchors.length - 1, i + 1)]!;
+    const from = shot(a.name, a.step, a.steps);
+    if (b === a || y <= a.at) {
+      return from;
+    }
+    return aim(from, shot(b.name, b.step, b.steps), Math.min(1, (y - a.at) / Math.max(1, b.at - a.at)));
+  }
+
+  // The camera follows the wanted shot on a spring, so a jump in the scroll is still one smooth move.
+  let now: Shot = shot("orbit", 0, 1);
+  const follow = (a: number, b: number, k: number) => a + (b - a) * k;
+  function place(dt: number): void {
+    const goal = wanted();
+    const k = 1 - Math.exp(-dt * 6);
+    now = {
+      ...goal,
+      target: now.target.clone().lerp(goal.target, k),
+      distance: Math.exp(follow(Math.log(now.distance), Math.log(goal.distance), k)),
+      tilt: follow(now.tilt, goal.tilt, k),
+      turn: follow(now.turn, goal.turn, k),
+      frame: [follow(now.frame[0], goal.frame[0], k), follow(now.frame[1], goal.frame[1], k)],
+      open: follow(now.open, goal.open, k),
+      wake: follow(now.wake, goal.wake, k),
+      apart: follow(now.apart, goal.apart, k),
+      gain: follow(now.gain, goal.gain, k),
+      rate: goal.rate,
+      stage: follow(now.stage, goal.stage, k),
+      focus: goal.focus,
+    };
+    const { target, distance, tilt } = now;
+    const turn = now.turn + pointer.x * 0.05;
+    const lean = tilt + pointer.y * 0.03;
+    camera.position.set(
+      target.x + Math.sin(turn) * Math.sin(lean) * distance,
+      target.y - Math.cos(turn) * Math.sin(lean) * distance,
+      target.z + Math.cos(lean) * distance,
+    );
+    camera.near = distance * 0.02;
+    camera.far = distance * 40 + 80;
+    camera.lookAt(target);
+    // Put the subject where the stop frames it: the view shifts by the difference, in pixels.
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    const at = screenPoint(camera, target);
+    camera.setViewOffset(
+      width,
+      height,
+      ((at.x - now.frame[0]) * width) / 2,
+      (-(at.y - now.frame[1]) * height) / 2,
+      width,
+      height,
+    );
+    camera.updateProjectionMatrix();
+    uniforms.uScale.value =
+      (height * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    uniforms.uGain.value = now.gain;
+    canvas.style.opacity = String(now.stage);
+    laptopState.open = now.open;
+    laptopState.wake = now.wake;
+    laptopState.apart = now.apart;
+    laptopState.focus = now.focus;
+    // The sandbox's list lights the layer the camera is on.
+    const active = now.apart > 0.3 ? Math.round(now.focus) : -1;
+    if (active !== lit) {
+      lit = active;
+      for (const item of document.querySelectorAll<HTMLElement>("[data-layer-step]")) {
+        item.toggleAttribute("data-active", Number(item.dataset.layerStep) === active);
+      }
+    }
+  }
+  let lit = -2;
+
+  // Jobs arriving: a pulse from a city to a laptop, which wakes as it lands; laptops near cities wake more often.
+  const next = random(5);
+  let slot = 0;
+  let clock = 0;
+  const pending: { at: number; index: number }[] = [];
+  function sendJob(): void {
+    let target = 0;
+    for (let tries = 0; tries < 8; tries++) {
+      target = Math.floor(next() * map.count);
+      if (map.border[target] === 0 && map.heat[target]! > next() * 0.7) {
+        break;
+      }
+    }
+    const [cx, cy] = map.cities[Math.floor(next() * map.cities.length)]!;
+    const tx = map.positions[target * 3]!;
+    const ty = map.positions[target * 3 + 1]!;
+    const lift = Math.hypot(tx - cx, ty - cy) * 0.2 + 0.05;
+    const s = slot++ % ARCS;
+    for (let n = 0; n < SEGMENTS; n++) {
+      for (let e = 0; e < 2; e++) {
+        const t = (n + e) / SEGMENTS;
+        const i = (s * SEGMENTS + n) * 2 + e;
+        const x = cx + (tx - cx) * t;
+        const y = cy + (ty - cy) * t;
+        arcPositions[i * 3] = x;
+        arcPositions[i * 3 + 1] = y;
+        arcPositions[i * 3 + 2] = bend(x, y) + Math.sin(Math.PI * t) * lift;
+        arcT[i] = t;
+        arcStart[i] = clock;
+      }
+    }
+    arcGeometry.attributes.position!.needsUpdate = true;
+    arcGeometry.attributes.aT!.needsUpdate = true;
+    arcStartAttribute.needsUpdate = true;
+    pending.push({ at: clock + 1.5, index: target });
+  }
+
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  const raycaster = new Raycaster();
+  const ground = new Plane(new Vector3(0, 0, 1), 0);
+  const hit = new Vector3();
+  let screenMouse: Vector2 | null = null;
+  const onMove = (event: PointerEvent) => {
+    pointer.tx = (event.clientX / innerWidth) * 2 - 1;
+    pointer.ty = -((event.clientY / innerHeight) * 2 - 1);
+    screenMouse = new Vector2(pointer.tx, pointer.ty);
+  };
+  addEventListener("pointermove", onMove, { passive: true });
+
+  function resize(): void {
+    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    uniforms.uMax.value = 5 * renderer.getPixelRatio();
+    measure();
+  }
+  resize();
+  const watch = new ResizeObserver(resize);
+  watch.observe(document.body);
+
+  let running = true;
+  let frame = 0;
+  let last = performance.now();
+  const samples: number[] = [];
+  let nextJob = 0.6;
+  function tick(time: number): void {
+    if (!running) {
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (time - last) / 1000);
+    if (clock > 1.2 && samples.length < 90) {
+      samples.push(time - last);
+      if (samples.length === 90 && [...samples].sort((a, b) => a - b)[45]! > 28) {
+        options.onSlow();
+        return;
+      }
+    }
+    last = time;
+    if (document.hidden) {
+      return;
+    }
+    clock += dt;
+    uniforms.uTime.value = clock;
+    uniforms.uIntro.value = Math.min(1, clock / 2.4);
+    pointer.x += (pointer.tx - pointer.x) * 0.05;
+    pointer.y += (pointer.ty - pointer.y) * 0.05;
+    place(dt);
+    while (clock > nextJob) {
+      sendJob();
+      nextJob += (0.4 + next() * 1.2) / Math.max(0.2, now.rate);
+    }
+    let woke = false;
+    while (pending.length > 0 && pending[0]!.at <= clock) {
+      wakeAt[pending.shift()!.index] = clock;
+      woke = true;
+    }
+    if (woke) {
+      wakeAttribute.needsUpdate = true;
+    }
+    if (screenMouse) {
+      raycaster.setFromCamera(screenMouse, camera);
+      if (raycaster.ray.intersectPlane(ground, hit)) {
+        uniforms.uMouse.value.set(hit.x, hit.y);
+      }
+    }
+    laptop.update(laptopState, clock);
+    if (now.stage > 0.01) {
+      renderer.render(scene, camera);
+    }
+  }
+  frame = requestAnimationFrame(tick);
+  requestAnimationFrame(() => stage.setAttribute("data-ready", ""));
+
+  return {
+    stop() {
+      running = false;
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      removeEventListener("pointermove", onMove);
+      renderer.dispose();
+      canvas.remove();
+    },
+  };
+}

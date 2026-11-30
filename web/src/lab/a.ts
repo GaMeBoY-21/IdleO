@@ -22,7 +22,7 @@ import {
 import { themes } from "@/design/tokens";
 import { CITIES, random } from "@/motion/india";
 import { gsap, magneticButtons, pointer, reduced, ScrollTrigger, smoothScroll } from "./feel";
-import { OUTLINE } from "./outline";
+import { OUTLINE } from "@/motion/outline";
 
 /**
  * Direction A, "From orbit to your job": India at night from orbit, a light field built from its real outline (Natural

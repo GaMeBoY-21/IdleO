@@ -1,24 +1,24 @@
-import { COMMISSION_PERCENT } from "@/lib/hosting";
 import { formatPaise } from "@/lib/money";
-import { earnings } from "../calculator";
-import { shown, type PublicAvailability } from "../pricing";
-import { timeOfDay, type Outcome } from "./availability";
+import { estimateDetail, estimateFor } from "../estimate";
+import { shown, typicalRows, type ClassRow, type HourlyRange } from "../pricing";
+import type { Outcome } from "./availability";
 import { livePrices } from "./prices";
 
 /**
- * The home page's live parts (ADR 0029, web/DESIGN.md "Marketing expression"), from one ask of GET /v1/public/availability
- * after the page has painted: the prices, the strip of GPU sizes online now (shown only once the figures are real), and
- * the host's estimate, whose figure rolls to each new value (at once under reduced motion). Also the copy buttons. Plain
- * script, and none of it needs the motion build.
+ * The home page's live parts (ADR 0029, web/DESIGN.md "Marketing expression"): the prices, drawn typical and made live
+ * once GET /v1/public/availability answers (src/site/islands/prices.ts), and the host's estimate, drawn at build time from
+ * the same typical prices and worked again for each choice, its figure rolling to each new value (at once under reduced
+ * motion), the day's rented hours lit. Also the copy buttons. Plain script, and none of it needs the motion build.
  */
 const $ = (selector: string, parent: ParentNode = document) => parent.querySelector<HTMLElement>(selector);
 
-const strip = $("[data-live-strip]");
 const estimate = $("[data-estimate]");
 const hours = $("#estimate-hours") as HTMLInputElement | null;
 const month = $("[data-role=month]");
 const detail = $("[data-role=detail]", estimate ?? document);
-let data: PublicAvailability | null = null;
+let rows: ClassRow[] = typicalRows(
+  JSON.parse(estimate?.dataset.typical ?? "{}") as Record<number, HourlyRange>,
+);
 let shownPaise = Number.NaN;
 let frame = 0;
 
@@ -44,45 +44,33 @@ function update(): void {
     return;
   }
   $("[data-role=hours]", estimate)!.textContent = hours.value;
+  const day = $("[data-role=day]", estimate);
+  day
+    ?.querySelectorAll("span")
+    .forEach((hour, index) => hour.toggleAttribute("data-on", index >= 24 - Number(hours.value)));
   const gb = Number(($("input:checked", estimate) as HTMLInputElement | null)?.value);
-  const row = data?.classes.find((candidate) => candidate.gpuMemoryGb === gb);
+  const row = rows.find((candidate) => candidate.gpuMemoryGb === gb);
   if (!row) {
     return;
   }
   const { range, kind } = shown(row);
-  // The middle of the range, as the whole paise a minute a host can ask.
-  const perMinute = Math.round((range.min + range.max) / 120);
-  const result = earnings({
-    priceRupeesPerHour: String((perMinute * 60) / 100),
-    hoursFreePerDay: Number(hours.value),
-    occupancyPercent: 100,
-  });
+  const result = estimateFor(range, Number(hours.value));
   if (result) {
     roll(result.hostPerMonth);
-    detail.textContent = `At ${formatPaise(result.pricePaisePerMin * 60)} an hour, the middle of today's ${kind} range for ${gb} GB, ${hours.value} h a day for 30 days, keeping ${100 - COMMISSION_PERCENT}%. Demand decides the hours; early on it may be low.`;
+    detail.textContent = estimateDetail(
+      result.pricePaisePerMin,
+      kind,
+      gb,
+      hours.value,
+      Number(estimate.dataset.share),
+    );
   }
 }
 
 function heard(outcome: Outcome): void {
-  if (outcome.kind === "failed") {
-    if (!data && detail) {
-      detail.textContent = "We couldn't load today's prices, so there's no estimate yet.";
-    }
-    return;
-  }
-  data = outcome.data;
-  update();
-  if (strip) {
-    for (const item of strip.querySelectorAll<HTMLElement>("[data-strip-class]")) {
-      const online = data.classes.some(
-        (row) => row.gpuMemoryGb === Number(item.dataset.stripClass) && row.online,
-      );
-      $("[data-role=dot]", item)?.classList.toggle("mk-dot-off", !online);
-      $("[data-role=state]", item)!.textContent = online ? ": online" : ": none online";
-    }
-    $("[data-role=as-of]", strip)!.textContent =
-      `${outcome.kind === "stale" ? "Last seen" : "As of"} ${timeOfDay(new Date(data.asOf))}`;
-    strip.dataset.state = "loaded";
+  if (outcome.kind !== "failed") {
+    rows = outcome.data.classes;
+    update();
   }
 }
 

@@ -75,7 +75,7 @@ export function pages(context: SiteContext): PageDef[] {
       title: `Earn with your GPU · ${brand.name}`,
       description:
         "Rent out your RTX laptop or desktop while you aren't using it. How it stays safe, what you need, and an honest earnings estimate.",
-      body: <Earn apiUrl={context.apiUrl} links={context.links} />,
+      body: <Earn apiUrl={context.apiUrl} links={context.links} typical={context.typical} />,
       islands: ["earn", "motion"],
       marketing: true,
     },

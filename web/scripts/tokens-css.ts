@@ -115,6 +115,7 @@ ${Object.entries(motion.durations)
 
   --font-sans: ${stack(fonts.sans, "ui-sans-serif, system-ui, sans-serif")};
   --font-mono: ${stack(fonts.mono, 'ui-monospace, "SF Mono", Menlo, Consolas, monospace')};
+  --font-display: ${stack(fonts.display, stack(fonts.sans, "ui-sans-serif, system-ui, sans-serif"))};
 ${Object.entries(spacing)
   .map(([step, value]) => `  --spacing-${step.replace(".", "\\.")}: ${px(value)};`)
   .join("\n")}

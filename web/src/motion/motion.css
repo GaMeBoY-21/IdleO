@@ -219,3 +219,52 @@ html.has-cursor
 .mk-sandbox.is-pinned .mk-stack-view {
   height: 80svh;
 }
+
+/* The product panels, alive once seen (feel.ts marks them `data-seen`): the bars grow in turn, the log streams. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-alive="bars"]:not([data-seen]) > span,
+  [data-alive="bars"]:not([data-seen]) > span > span:first-child {
+    transform: scaleY(0.04);
+  }
+  [data-alive="bars"] > span,
+  [data-alive="bars"] > span > span:first-child {
+    transform-origin: bottom;
+    transition: transform 1.1s var(--ease-marketing) calc(var(--i, 0) * 70ms);
+  }
+  [data-alive="log"][data-seen] {
+    animation: mk-stream 9s steps(1) infinite;
+  }
+}
+@keyframes mk-stream {
+  0% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-22px);
+  }
+  50% {
+    transform: translateY(-44px);
+  }
+  75% {
+    transform: translateY(-66px);
+  }
+}
+
+/* The closing headline's letters, lit in volt under the cursor (feel.ts, lit()): the one place they are. */
+.lit-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.lit-word > span {
+  display: inline-block;
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+  color: transparent;
+  background: radial-gradient(
+    var(--reach, 18vw) circle at var(--lx, -100vw) var(--ly, -100vh),
+    var(--volt),
+    var(--ink) 32%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+}

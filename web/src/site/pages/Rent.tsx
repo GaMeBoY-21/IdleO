@@ -37,7 +37,12 @@ export function Rent({ context }: { context: SiteContext }) {
         lede="Four steps from your laptop to someone's idle RTX and back."
         paths={[renterPath(context.services)]}
       />
-      <PriceCards id="prices" apiUrl={context.apiUrl} title="The GPUs, and what they cost right now" />
+      <PriceCards
+        id="prices"
+        apiUrl={context.apiUrl}
+        typical={context.typical}
+        title="The GPUs, and what they cost right now"
+      />
       <Sandbox
         id="sandbox"
         eyebrow="The sandbox"

@@ -293,12 +293,67 @@ function magnetic(): void {
     button.addEventListener("pointermove", (event) => {
       toX((event.clientX - centre.x) * 0.3);
       toY((event.clientY - centre.y) * 0.4);
+      const rect = button.getBoundingClientRect();
+      button.style.setProperty("--gx", `${event.clientX - rect.left}px`);
+      button.style.setProperty("--gy", `${event.clientY - rect.top}px`);
     });
     button.addEventListener("pointerleave", () => {
       toX(0);
       toY(0);
     });
   }
+}
+
+/**
+ * The closing headline (`[data-lit]`), its letters lit in volt where the cursor is and lifted a little toward it: the one
+ * place on the site that does it. The heading keeps its words for screen readers; the letters are only drawn.
+ */
+function lit(): void {
+  const heading = document.querySelector<HTMLElement>("[data-lit]");
+  if (!heading) {
+    return;
+  }
+  const words = heading.textContent.trim().split(/\s+/);
+  heading.setAttribute("aria-label", words.join(" "));
+  heading.textContent = "";
+  const letters: HTMLElement[] = [];
+  words.forEach((word, index) => {
+    const holder = document.createElement("span");
+    holder.className = "lit-word";
+    holder.setAttribute("aria-hidden", "true");
+    for (const char of Array.from(word)) {
+      const letter = document.createElement("span");
+      letter.textContent = char;
+      holder.appendChild(letter);
+      letters.push(letter);
+    }
+    heading.appendChild(holder);
+    if (index < words.length - 1) {
+      heading.appendChild(document.createTextNode(" "));
+    }
+  });
+  let px = -9999;
+  let py = -9999;
+  addEventListener("pointermove", (event) => {
+    px = event.clientX;
+    py = event.clientY;
+  });
+  const lifts = letters.map((letter) => gsap.quickTo(letter, "y", { duration: 0.5, ease: "power3.out" }));
+  gsap.ticker.add(() => {
+    const box = heading.getBoundingClientRect();
+    if (box.bottom < 0 || box.top > innerHeight) {
+      return;
+    }
+    letters.forEach((letter, i) => {
+      const rect = letter.getBoundingClientRect();
+      letter.style.setProperty("--lx", `${px - rect.left}px`);
+      letter.style.setProperty("--ly", `${py - rect.top}px`);
+      const near = Math.exp(
+        -((px - rect.left - rect.width / 2) ** 2 + (py - rect.top - rect.height / 2) ** 2) / 2 / 160 ** 2,
+      );
+      lifts[i]!(-near * rect.height * 0.06);
+    });
+  });
 }
 
 /** A moment for the browser between setting up one part and the next, so none is a long task on a slow phone. */
@@ -320,6 +375,7 @@ export async function startFeel(options: MotionOptions): Promise<void> {
   if (options.cursor) {
     cursor();
     magnetic();
+    lit();
   }
   await breathe();
   ScrollTrigger.refresh();
