@@ -103,7 +103,10 @@ describe("the public site's bundle", () => {
           target === "react" ||
           SHARED.includes(target) ||
           // the type of the shared money helper's own dependencies
-          target === "tailwindcss";
+          target === "tailwindcss" ||
+          // two of the three parts "tailwindcss" is, which the style sheet takes without the third, the preflight
+          target === "tailwindcss/theme.css" ||
+          target === "tailwindcss/utilities.css";
         expect(allowed, `${relative(web, source)} imports ${target}`).toBe(true);
       }
       // A relative import must stay inside the site's own folder.

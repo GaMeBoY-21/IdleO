@@ -27,13 +27,12 @@ function fillRow(row: HTMLElement, data: ClassRow): void {
   show(part(row, "skeleton"), null);
   show(part(row, "online"), data.online ? "Online now" : "None online now");
   show(part(row, "price"), formatRange(range));
-  const caption = part(row, "kind");
-  if (caption) {
-    caption.textContent =
-      kind === "live"
-        ? "Right now, across the hosts online"
-        : "Typical: too few hosts online to show today's range";
-  }
+  show(
+    part(row, "kind"),
+    kind === "live"
+      ? "Right now, across the hosts online"
+      : "Typical: too few hosts online to show today's range",
+  );
   row.dataset.state = "loaded";
 }
 
@@ -63,12 +62,7 @@ function render(root: HTMLElement, outcome: Outcome): void {
     );
     if (priced) {
       show(part(example, "skeleton"), null);
-      show(
-        part(example, "cost"),
-        priced.lowPaise === priced.highPaise
-          ? `${formatPaise(priced.lowPaise)}, typical`
-          : `${formatPaise(priced.lowPaise)}–${formatPaise(priced.highPaise).slice(1)}, typical`,
-      );
+      show(part(example, "cost"), formatRange({ min: priced.lowPaise, max: priced.highPaise }, ", typical"));
     }
   }
   if (outcome.kind === "stale") {
@@ -79,9 +73,7 @@ function render(root: HTMLElement, outcome: Outcome): void {
     show(retry, "Try again");
   } else {
     show(status, `Prices as of ${timeOfDay(new Date(data.asOf))}, refreshed every minute.`);
-    if (retry) {
-      retry.hidden = true;
-    }
+    show(retry, null);
   }
   // Its place is reserved on the page, so it stays and only its words come and go.
   const credit = part(root, "credit");

@@ -3,7 +3,7 @@ import type { FieldMode } from "./india";
 
 /**
  * The marketing pages' motion (web/DESIGN.md "Marketing expression"), its own build (vite.motion.config.ts), loaded by
- * src/site/islands/motion.ts once the page has painted. It draws each night band's light field (three.js, its own chunk)
+ * src/site/islands/motion.ts once the page has painted, as a module script that starts as soon as it runs. It draws each night band's light field (three.js, its own chunk)
  * or, for reduced motion and weak GPUs, its still frame, and, unless motion is reduced, the smooth scroll, the reveals,
  * the pinned story and sandbox, the typing and the cursor (GSAP and Lenis, another chunk). It only adds to a page that is
  * whole without it.
@@ -98,7 +98,7 @@ function art(host: HTMLElement, options: MotionOptions): void {
   near.observe(host);
 }
 
-export function start(): void {
+function start(): void {
   const options = capability();
   const root = document.documentElement;
   void stylesheet().then(() => {
@@ -111,3 +111,5 @@ export function start(): void {
     }
   });
 }
+
+start();

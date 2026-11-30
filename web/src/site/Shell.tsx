@@ -81,10 +81,7 @@ export function Shell({
     path === href || (href !== LANDING && path.startsWith(href)) ? "page" : undefined;
   return (
     <>
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:rounded-control focus:bg-volt focus:px-4 focus:py-4 focus:text-on-volt"
-      >
+      <a href="#content" className="skip sr-only">
         Skip to the content
       </a>
       <header
@@ -156,7 +153,7 @@ export function Shell({
                   type="button"
                   aria-pressed="false"
                   data-choice={choice.value}
-                  className="min-h-control rounded-control border border-hairline bg-surface-1 px-button text-button text-ink-subtle hover:bg-surface-2 pointer-coarse:min-h-touch aria-pressed:border-hairline-tertiary aria-pressed:bg-surface-3 aria-pressed:text-ink"
+                  className="min-h-control rounded-control border border-hairline bg-surface-1 px-button text-button text-ink-subtle hover:bg-surface-2 pointer-coarse:min-h-touch"
                 >
                   {choice.label}
                 </button>

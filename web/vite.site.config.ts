@@ -35,6 +35,7 @@ export default defineConfig({
         grievance: "src/site/islands/grievance.ts",
         schemaLinks: "src/site/islands/schemaLinks.ts",
         vitals: "src/site/islands/vitals.ts",
+        report: "src/site/islands/report.ts",
         theme: "src/site/islands/theme.ts",
       },
     },

@@ -16,7 +16,7 @@ export function Docs({ page, pages }: { page: DocPage; pages: DocPage[] }) {
               <a
                 href={item.path}
                 aria-current={item.path === page.path ? "page" : undefined}
-                className="flex min-h-control items-center rounded-control px-2 text-button text-ink-subtle hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-touch aria-[current=page]:bg-surface-3 aria-[current=page]:text-ink"
+                className="flex min-h-control items-center rounded-control px-2 text-button text-ink-subtle hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-touch aria-[current=page]:text-ink"
               >
                 {item.title}
               </a>

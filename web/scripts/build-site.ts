@@ -72,6 +72,8 @@ const ISLANDS = {
   vitals: "src/site/islands/vitals.ts",
   theme: "src/site/islands/theme.ts",
 } as const;
+// The reporter, which vitals.ts adds once the page has loaded (ADR 0036): named on every page, fetched by none at first.
+const reportEntry = script("src/site/islands/report.ts").entry;
 
 const sha = (body: string) => `sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`;
 // The one inline script is the theme's (src/design/theme.ts), which the app's pages carry too, so a chosen theme never
@@ -128,7 +130,7 @@ function document(page: PageDef, body: string): string {
     <link rel="stylesheet" href="/${stylesheet}" />
 ${preloads.map((file) => `    <link rel="modulepreload" href="/${file}" />`).join("\n")}
   </head>
-  <body data-api="${escape(env.VITE_API_URL ?? "")}" data-app="${escape(appUrl)}"${page.islands.includes("motion") ? ` data-motion="/${motionEntry}"` : ""}>
+  <body data-api="${escape(env.VITE_API_URL ?? "")}" data-app="${escape(appUrl)}" data-report="/${reportEntry}"${page.islands.includes("motion") ? ` data-motion="/${motionEntry}"` : ""}>
 ${tighten(body)}
 ${loaded.map((one) => `    <script type="module" src="/${one.entry}"></script>`).join("\n")}
   </body>

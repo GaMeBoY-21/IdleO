@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
  * nothing of the app reaches these pages (ADR 0029).
  */
 const button =
-  "inline-flex min-h-control items-center justify-center gap-2 rounded-control px-button text-button transition-colors duration-press pointer-coarse:min-h-touch";
+  "inline-flex min-h-control items-center justify-center gap-2 rounded-control px-button text-button [transition-property:background-color] duration-press pointer-coarse:min-h-touch";
 
 /** The one primary button of a screen: volt, with canvas text. */
 export const primaryButton = cn(button, "bg-volt text-on-volt hover:bg-volt-hover active:bg-volt-pressed");
@@ -21,12 +21,13 @@ export const link = "text-ink underline underline-offset-4 hover:text-ink-muted"
 /** The card (web/DESIGN.md "Shapes and space"): a card on the canvas. */
 export const tile = "rounded-card border border-hairline bg-surface-1 p-6 text-ink";
 /** A framed picture of the product (web/DESIGN.md "The public pages"): a 16 px panel, its figures labelled as examples. */
-export const frame = "rounded-panel border border-hairline bg-surface-1 p-4 shadow-lift md:p-6";
+export const frame =
+  "rounded-panel border border-hairline bg-surface-1 p-4 [box-shadow:var(--shadow-lift)] md:p-6";
 /** The "Example" label on a picture's figures: the rule against invented numbers still holds. */
 export const exampleTag =
   "inline-flex items-center rounded-tag border border-hairline bg-surface-2 px-2 text-caption text-ink-subtle";
 /** The grid the pages lay their panels on: 16 px apart. */
-export const grid = "grid grid-cols-1 gap-4 md:gap-4";
+export const grid = "grid grid-cols-1 gap-4";
 
 /** The page's frame, as drawn: 1280 px with 32 px at the sides (16 on a phone). */
 export const column = "mx-auto w-full max-w-site px-4 md:px-8";

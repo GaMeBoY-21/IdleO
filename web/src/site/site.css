@@ -1,11 +1,63 @@
 /* The public pages' style sheet (ADR 0029): the app's tokens, fonts and type, and only the classes these pages use. Tailwind
-   is told to read nothing but this folder and the wordmark, so none of the app's styles are in it. */
-@import "tailwindcss" source(none);
+   is told to read nothing but this folder and the wordmark, so none of the app's styles are in it. Its preflight is left
+   out for the reset below, which covers only the elements these pages have (no images, media, date or file inputs). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) source(none);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./";
 @source "../brand";
+/* Words in the pages' text that are also utilities' names, and no class of theirs. */
+@source not inline("container outline");
 @import "../design/tokens.gen.css";
 
 @layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  :is(h1, h2, h3, h4) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  strong {
+    font-weight: bolder;
+  }
+  :is(code, pre) {
+    font-family: var(--font-mono);
+    font-size: 1em;
+  }
+  table {
+    border-collapse: collapse;
+    border-color: inherit;
+  }
+  :is(ol, ul) {
+    list-style: none;
+  }
+  :is(svg, canvas) {
+    display: block;
+    vertical-align: middle;
+  }
+  :is(button, input, select, textarea) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+  }
+  textarea {
+    resize: vertical;
+  }
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
   /* The docs' code is set in the reader's own monospace font: JetBrains Mono (19 KB) is for the app's logs, and fetching
      it on a docs page cost the speed budget and moved the page when it arrived. */
   :root {
@@ -15,21 +67,20 @@
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-sans);
+    line-height: 1.5;
+    tab-size: 4;
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply text-body;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     min-height: 100dvh;
   }
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-  select,
-  input,
-  button {
-    font: inherit;
   }
 }
 
@@ -67,62 +118,103 @@
    same tokens, rather than by classes on each one. */
 @layer components {
   .docs {
-    @apply text-body text-ink;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--ink);
   }
   .docs > div > * + * {
-    @apply mt-4;
+    margin-top: var(--spacing-4);
   }
   .docs h2 {
-    @apply text-section mt-10;
+    margin-top: var(--spacing-10);
+    font-size: var(--text-section);
+    line-height: var(--text-section--line-height);
+    letter-spacing: var(--text-section--letter-spacing);
+    font-weight: var(--text-section--font-weight);
   }
   .docs h3 {
-    @apply mt-8 text-card;
+    margin-top: var(--spacing-8);
+    font-size: var(--text-card);
+    line-height: var(--text-card--line-height);
+    font-weight: var(--text-card--font-weight);
   }
   .docs h4 {
-    @apply mt-6 text-body font-medium;
+    margin-top: var(--spacing-6);
   }
-  .docs p,
-  .docs li {
+  .docs :is(h4, th),
+  .docs .method {
+    font-weight: var(--font-weight-medium);
+  }
+  .docs :is(p, li) {
     @apply max-w-prose;
   }
-  .docs ul {
-    @apply list-disc space-y-1 pl-6;
+  .docs :is(ul, ol) {
+    padding-left: var(--spacing-6);
+    list-style: disc;
   }
   .docs ol {
-    @apply list-decimal space-y-1 pl-6;
+    list-style: decimal;
+  }
+  .docs li + li {
+    margin-top: var(--spacing-1);
   }
   .docs a {
-    @apply text-ink underline underline-offset-4 hover:text-ink;
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
-  .docs code {
-    @apply rounded-tag bg-surface-3 px-2 font-mono text-small;
+  .docs :is(code, .method) {
+    border-radius: var(--radius-tag);
+    background: var(--surface-3);
+    padding-inline: var(--spacing-2);
+    font-family: var(--font-mono);
+  }
+  .docs :is(code, pre code, table) {
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .docs :is(pre, blockquote) {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-card);
+    padding: var(--spacing-4);
   }
   .docs pre {
-    @apply overflow-x-auto rounded-card border border-hairline bg-surface-2 p-4 text-ink;
+    overflow-x: auto;
+    background: var(--surface-2);
   }
   .docs pre code {
-    @apply bg-transparent p-0 text-small text-ink;
+    background: none;
+    padding: 0;
   }
   .docs .table-scroll {
-    @apply overflow-x-auto;
+    overflow-x: auto;
   }
   .docs table {
-    @apply w-max min-w-full text-small;
+    width: max-content;
+    min-width: 100%;
+  }
+  .docs :is(th, td) {
+    padding: var(--spacing-2) var(--spacing-4);
+    text-align: left;
   }
   .docs th {
-    @apply bg-surface-2 px-4 py-2 text-left font-medium;
+    background: var(--surface-2);
   }
   .docs td {
-    @apply border-b border-hairline px-4 py-2 align-top;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: top;
   }
   .docs blockquote {
-    @apply rounded-card border border-hairline bg-surface-1 px-4 py-4 text-ink-subtle;
+    background: var(--surface-1);
+    color: var(--ink-subtle);
   }
   .docs :target {
     scroll-margin-top: 1rem;
   }
   .docs .method {
-    @apply mr-2 inline-block rounded-tag bg-surface-3 px-2 font-mono text-caption font-medium;
+    display: inline-block;
+    margin-right: var(--spacing-2);
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
   }
 }
 
@@ -191,11 +283,11 @@
     min-height: 88svh;
     --field: 0.45;
   }
-  /* The art behind a night band: a glow of volt until the light field, or its still frame, fades in over it. */
+  /* The art behind a night band: a glow of volt until the light field, or its still frame (the motion build's canvas,
+     styled in src/motion/motion.css), fades in over it. */
   .mk-art,
   .mk-art::before,
-  .mk-art::after,
-  .mk-art > canvas {
+  .mk-art::after {
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -218,18 +310,6 @@
   }
   .mk-hero .mk-art::after {
     background: linear-gradient(transparent calc(100% - var(--spacing-16)), var(--page-canvas));
-  }
-  .mk-art > canvas {
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-  }
-  .mk-art[data-ready] > canvas {
-    opacity: var(--field, 1);
-    /* Behind the headline on a phone, the field steps back so the words stay first. */
-    @variant max-md {
-      opacity: 0.55;
-    }
   }
   /* The load sequence: the headline is painted from its first frame and rises into place; the rest follows. */
   .mk-rise {
@@ -263,7 +343,7 @@
     font-family: var(--font-mono);
   }
   /* A panel: a surface whose 1 px hairline catches the light, from the top edge at rest and from the pointer when the
-     cursor is over it (--mx and --my, set by the motion build). */
+     cursor is over it (--mx and --my, and data-lit, set by the motion build). */
   .mk-panel {
     position: relative;
     border: 1px solid transparent;
@@ -276,9 +356,6 @@
           var(--hairline) 70%
         )
         border-box;
-  }
-  .mk-panel[data-lit] {
-    --glint: var(--volt);
   }
   /* The live strip under the hero: its place held, and nothing in it shown, until there is something real to say. */
   .mk-strip-content {
@@ -293,8 +370,7 @@
   .mk-u::after,
   .mk-strip-content,
   .mk-step,
-  .mk-plus,
-  .mk-art > canvas {
+  .mk-plus {
     transition: var(--duration-reveal) var(--ease-marketing);
     transition-property: opacity, transform;
   }
@@ -410,7 +486,31 @@
   }
 }
 
-/* Outside the layers, so they outrank the text-size utilities they extend. */
+/* Outside the layers, so they outrank the utilities they undo or extend. */
+/* The Appearance switch's chosen button, over its resting and hover colours. */
+[data-appearance] [aria-pressed="true"] {
+  border-color: var(--hairline-tertiary);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+/* The docs' page in their menu, over its hover colour. */
+nav[aria-label="Docs"] [aria-current="page"] {
+  background: var(--surface-3);
+}
+/* The skip link (sr-only): out of sight until a keyboard reaches it. */
+.skip:focus {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  white-space: normal;
+  top: var(--spacing-4);
+  left: var(--spacing-4);
+  border-radius: var(--radius-control);
+  padding: var(--spacing-4);
+  background: var(--volt);
+  color: var(--on-volt);
+}
 /* The headlines past the app's sizes, on a wide screen: a section's, and the page's own. */
 .mk-h2 {
   @variant xl {

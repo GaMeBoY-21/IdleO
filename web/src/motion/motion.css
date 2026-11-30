@@ -1,6 +1,30 @@
 /* The motion build's styles (web/DESIGN.md "Marketing expression"), loaded with it: the custom cursor, Lenis's few rules,
-   and the pinned story and sandbox. Every colour and size is a token from the page's own style sheet. Nothing here applies
+   the light field's canvas, and the pinned story and sandbox. Every colour and size is a token from the page's own style sheet. Nothing here applies
    until the motion build has started (html[data-motion="on"]) or added the class it styles. */
+
+/* The light field, or its still frame, over a night band's glow: faded in once it has drawn (data-ready). Behind the
+   headline on a phone, it steps back so the words stay first. */
+.mk-art > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-reveal) var(--ease-marketing);
+}
+.mk-art[data-ready] > canvas {
+  opacity: var(--field, 1);
+}
+@media (width < 48rem) {
+  .mk-art[data-ready] > canvas {
+    opacity: 0.55;
+  }
+}
+/* The panel the pinned story, or the cursor, is on: its hairline lit in volt. */
+.mk-panel[data-lit] {
+  --glint: var(--volt);
+}
 
 /* Lenis (its own recommended rules). */
 html.lenis,

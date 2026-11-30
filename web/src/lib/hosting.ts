@@ -158,13 +158,16 @@ export function pauseChoices(now: number): PauseChoice[] {
   return choices;
 }
 
-const clock = new Intl.DateTimeFormat("en-IN", {
+const clock = /* @__PURE__ */ new Intl.DateTimeFormat("en-IN", {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
   timeZone: "Asia/Kolkata",
 });
-const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" });
+const weekday = /* @__PURE__ */ new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  timeZone: "Asia/Kolkata",
+});
 
 /** "6 pm", "8:30 am", and with the day when it isn't today in India: "Wed 8 am". */
 export function formatPauseEnd(until: string, now: number): string {
