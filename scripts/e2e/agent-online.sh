@@ -137,9 +137,11 @@ await_state() {
   done
   fail "session $session didn't reach $wanted within $limit s (it's $state)"
 }
-# Books template $2 with a spending cap of $3 paise, as whoever $token belongs to.
+# Books template $2 with a spending cap of $3 paise, as whoever $token belongs to. A booking made while another of the
+# same renter's is being made is told to try again (429, Retry-After: 1); curl sends it again after the wait, with the
+# same key, as the CLI and the SDK do, so it books once.
 book() {
-  api_post /v1/sessions -H "Idempotency-Key: \"$user-$1\"" \
+  api_post /v1/sessions --retry 3 -H "Idempotency-Key: \"$user-$1\"" \
     -d "{\"templateId\": \"$2\", \"maxPricePaisePerMin\": 5, \"maxSpendPaise\": $3}" | json_get .id
 }
 # A read-only query against the stack's PostgreSQL.

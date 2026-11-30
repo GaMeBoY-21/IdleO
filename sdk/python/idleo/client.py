@@ -18,6 +18,7 @@ import httpx
 from idleo import _run_args as args
 from idleo._config import api_url as resolve_api_url
 from idleo._config import config_dir as resolve_config_dir
+from idleo._generated.errors import RateLimited
 from idleo._generated.models import (
     Availability,
     CreateSessionRequest,
@@ -42,6 +43,8 @@ ImageArg = Image | str | uuid.UUID
 
 #: How many times a booking is tried when the answer doesn't come, always with the same key.
 BOOKING_TRIES = 3
+#: The longest Retry-After a booking waits for by itself; a longer one is a real limit, for the person to read.
+SOON_SECONDS = 5
 PAGE = 100
 
 
@@ -239,7 +242,8 @@ class Sessions:
 
     def _book(self, request: CreateSessionRequest, asked: str, kept: builtins.list[Uploaded]) -> Session:
         """`POST /v1/sessions`, keeping its Idempotency-Key, from what was `asked` for, until the API answers, and
-        trying again with the same key when no answer comes. Once answered, the kept upload records go too."""
+        trying again with the same key when no answer comes, or when another of the person's bookings was being made
+        just then. Once answered, the kept upload records go too."""
         key = self._pending.key_for(asked)
 
         def answered() -> None:
@@ -259,6 +263,13 @@ class Sessions:
                         "book twice."
                     ) from error
                 self._transport.sleep(tries * 2)
+            except RateLimited as error:
+                # Another of the person's bookings was being made just then: wait as asked, and send it again.
+                wait = error.retry_after
+                if wait is None or wait > SOON_SECONDS or tries >= BOOKING_TRIES:
+                    answered()
+                    raise
+                self._transport.sleep(wait)
             except IdleoError:
                 # The API's answer is final: the key has done its job.
                 answered()

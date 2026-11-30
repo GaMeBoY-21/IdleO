@@ -213,7 +213,7 @@ pub fn asked_for(
 }
 
 /// `POST /v1/sessions`, keeping its Idempotency-Key, from what was `asked` for, until the API answers, and trying
-/// again with the same key when no answer comes. Once the API has answered, the uploads' records are let go too.
+/// again with the same key when no answer comes, or when another of the person's bookings was being made just then. Once the API has answered, the uploads' records are let go too.
 async fn book(
     ctx: &Context,
     stores: &Stores,
@@ -247,11 +247,14 @@ async fn book(
                 }
                 tokio::time::sleep(Duration::from_secs(u64::from(tries) * 2)).await;
             }
-            Err(error) => {
-                // The API's answer is final: the key has done its job.
-                answered();
-                return Err(error);
-            }
+            Err(error) => match crate::client::soon_again(&error) {
+                Some(wait) if tries < BOOKING_TRIES => tokio::time::sleep(wait).await,
+                _ => {
+                    // The API's answer is final: the key has done its job.
+                    answered();
+                    return Err(error);
+                }
+            },
         }
     }
 }

@@ -17,6 +17,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// Whole-file transfers to and from storage: a 64 MiB part over home internet can take minutes.
 const TRANSFER_TIMEOUT: Duration = Duration::from_mins(30);
 const RETRIES: u32 = 2;
+/// The longest Retry-After a booking waits for by itself before trying again.
+const SOON_SECONDS: u64 = 5;
 
 /// How the CLI reaches the API, signed in or not.
 #[derive(Clone)]
@@ -198,6 +200,16 @@ fn worth_retrying(error: &CliError) -> bool {
     error.exit == Exit::Network || error.problem.as_deref() == Some("server-error")
 }
 
+/// The wait a `rate-limited` answer asked for, when it's short enough to wait for (another booking of the person's
+/// being made at that moment); a longer one is a real limit, for the person to read.
+#[must_use]
+pub fn soon_again(error: &CliError) -> Option<Duration> {
+    match (error.problem.as_deref(), error.retry_after) {
+        (Some("rate-limited"), Some(seconds)) if seconds <= SOON_SECONDS => Some(Duration::from_secs(seconds)),
+        _ => None,
+    }
+}
+
 /// What a network failure says, in words: where it couldn't reach, and why.
 fn network(base: &Url, error: &reqwest::Error) -> CliError {
     let place = base.host_str().unwrap_or("the API");
@@ -248,6 +260,7 @@ pub fn from_problem(status: StatusCode, body: &serde_json::Value, retry_after: O
     }
     let mut error = CliError::new(exit, message);
     error.problem = slug;
+    error.retry_after = retry_after;
     if status.is_server_error() {
         error.problem = Some("server-error".to_owned());
     }
@@ -294,6 +307,9 @@ mod tests {
         let error = from_problem(StatusCode::TOO_MANY_REQUESTS, &body, Some(17));
         assert_eq!(error.exit, Exit::RateLimited);
         assert!(error.message.ends_with("Try again in 17 s."), "{}", error.message);
+        assert_eq!(soon_again(&error), None, "a real limit is the person's to read");
+        let busy = from_problem(StatusCode::TOO_MANY_REQUESTS, &body, Some(1));
+        assert_eq!(soon_again(&busy), Some(Duration::from_secs(1)), "another booking at that moment is waited out");
     }
 
     #[test]

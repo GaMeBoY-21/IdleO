@@ -128,6 +128,41 @@ def test_a_dropped_connection_is_retried_with_the_same_key(fake, tmp_path):
     assert list((tmp_path / "config" / "pending").glob("*.key")) == []
 
 
+def test_a_booking_made_while_another_is_being_made_waits_and_is_sent_again_with_the_same_key(fake, tmp_path):
+    tries = []
+
+    def busy_once(request):
+        tries.append(request.headers["Idempotency-Key"])
+        if len(tries) == 1:
+            response = problem("rate-limited", 429, "Another of your bookings is being made just now.")
+            response.headers["Retry-After"] = "1"
+            return response
+        return httpx.Response(201, json=session())
+
+    books(fake, busy_once)
+    s = fake.client(tmp_path).sessions.run(
+        "fine-tune-simulated", inputs={"model": "https://x.example/m", "data": "https://x.example/d"}
+    )
+    assert s.id == SESSION_ID
+    assert len(tries) == 2
+    assert len(set(tries)) == 1
+    assert fake.sleeps == [1]
+
+
+def test_a_real_limit_is_not_waited_out(fake, tmp_path):
+    def limited(request):
+        response = problem("rate-limited", 429, "More than 60 requests in a minute.")
+        response.headers["Retry-After"] = "40"
+        return response
+
+    books(fake, limited)
+    with pytest.raises(errors.RateLimited):
+        fake.client(tmp_path).sessions.run(
+            "fine-tune-simulated", inputs={"model": "https://x.example/m", "data": "https://x.example/d"}
+        )
+    assert fake.sleeps == []
+
+
 def test_after_giving_up_the_next_call_reuses_the_key_so_it_cannot_book_twice(fake, tmp_path):
     keys = []
     fail = {"on": True}

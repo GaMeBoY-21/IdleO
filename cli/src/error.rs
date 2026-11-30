@@ -49,12 +49,14 @@ pub struct CliError {
     pub message: String,
     /// The API's problem type, when the API said what was wrong; for `--json` output.
     pub problem: Option<String>,
+    /// The seconds the API's Retry-After asked for, when it sent one.
+    pub retry_after: Option<u64>,
 }
 
 impl CliError {
     #[must_use]
     pub fn new(exit: Exit, message: impl Into<String>) -> Self {
-        Self { exit, message: message.into(), problem: None }
+        Self { exit, message: message.into(), problem: None, retry_after: None }
     }
 
     #[must_use]
