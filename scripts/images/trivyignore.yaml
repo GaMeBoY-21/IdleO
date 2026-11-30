@@ -127,6 +127,10 @@ vulnerabilities:
     purls: ["pkg:apk/alpine/libcrypto3@3.5.7-r0", "pkg:apk/alpine/libssl3@3.5.7-r0"]
     statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
     expired_at: 2026-12-30
+  - id: CVE-2026-124709
+    purls: ["pkg:apk/alpine/libcrypto3@3.5.7-r0", "pkg:apk/alpine/libssl3@3.5.7-r0"]
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    expired_at: 2026-12-30
   - id: CVE-2026-56854
     paths: ["flagger"]
     statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
