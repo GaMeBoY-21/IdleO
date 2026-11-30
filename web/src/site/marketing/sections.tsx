@@ -329,7 +329,7 @@ export function PriceCards({
 }) {
   return (
     <section
-      className={`${column} pr py-24 md:py-40`}
+      className={`${column} pr py-20 md:py-28`}
       aria-labelledby={id}
       data-live-prices=""
       data-api={apiUrl ?? ""}
@@ -388,7 +388,7 @@ export function Estimate({
   const first = typical[12] ? estimateFor(typical[12], 4) : null;
   return (
     <section
-      className={`${column} est py-24 md:py-40`}
+      className={`${column} est py-20 md:py-28`}
       aria-labelledby={id}
       data-estimate=""
       data-api={apiUrl ?? ""}
@@ -523,7 +523,7 @@ const copyButton =
 /** Developers: the command line's install line and an SDK example that types itself in, each with a copy button. */
 export function Developers({ id, docs }: { id: string; docs: string }) {
   return (
-    <section className={`${column} dev py-24 md:py-40`} aria-labelledby={id}>
+    <section className={`${column} dev py-20 md:py-28`} aria-labelledby={id}>
       <div className="grid grid-cols-1 items-center gap-x-6 gap-y-12 md:grid-cols-12">
         <div className="flex flex-col gap-8 md:order-last md:col-span-4">
           <SectionHead
@@ -606,7 +606,7 @@ export interface Question {
 /** The questions, opening and closing smoothly, beside a way to ask one of your own that stays in view. */
 export function Faq({ id, questions }: { id: string; questions: readonly Question[] }) {
   return (
-    <section className={`mk-faq ${column} py-24 md:py-40`} aria-labelledby={id}>
+    <section className={`mk-faq ${column} py-20 md:py-28`} aria-labelledby={id}>
       <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-12">
         <div className="faq-aside md:col-span-5">
           <SectionHead id={id} eyebrow="Questions" title="Asked, and answered." />

@@ -310,10 +310,10 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     const aspect = innerWidth / innerHeight;
     const base: Shot = {
       target: CENTRE.clone(),
-      distance: fit(aspect, w ? 0.86 : 0.42),
+      distance: fit(aspect, w ? 0.86 : 0.38),
       tilt: 0.36,
       turn: 0,
-      frame: w ? [0.44, 0.02] : [0, 0.4],
+      frame: w ? [0.44, 0.02] : [0, 0.33],
       open: 0,
       wake: 0,
       apart: 0,
