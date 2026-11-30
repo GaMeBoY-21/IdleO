@@ -87,7 +87,7 @@ test("a new account enters its invite code, edits its account and signs out", as
   await expect(page.getByRole("switch", { name: "Low credit: in the app" })).toBeChecked();
 
   // Signing out, then in again: an active account goes straight to Home, with no code to enter.
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL("**/sign-in/**");
   await page.getByLabel("Email", { exact: true }).fill(`${who}@example.com`);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();

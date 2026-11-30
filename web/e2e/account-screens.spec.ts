@@ -452,7 +452,7 @@ test.describe("the account", () => {
     await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await theme.getByRole("radio", { name: "Match my device" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     await sections.getByRole("link", { name: "API keys" }).click();
     await expect(page).toHaveURL(/\/account\/keys\/$/);
   });
@@ -610,7 +610,7 @@ test.describe("the account", () => {
   test("signs out", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL("**/sign-in/**");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   });
