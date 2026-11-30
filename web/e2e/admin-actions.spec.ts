@@ -198,6 +198,11 @@ const WRITES: Write[] = [
     does: pressAndConfirm("Reinstate"),
   },
   {
+    write: "POST /users/{id}/sign-out-everywhere",
+    screen: USER,
+    does: pressAndConfirm("Sign out everywhere"),
+  },
+  {
     write: "POST /users/{id}/deletion/legal-order",
     screen: USER,
     does: pressAndConfirm("Erase under a legal order"),
