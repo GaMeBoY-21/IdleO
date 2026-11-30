@@ -27,16 +27,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       string[]
     >;
     const modules = Object.values(chunks).flat();
-    // The component gallery and the website's lab are a development server's alone (vite.config.ts, galleryPage and
-    // labPages): never in a build.
+    // The component gallery is a development server's alone (vite.config.ts, galleryPage): never in a build.
     const found = [
       ...strangers(site, chunks),
       ...Object.entries(chunks).flatMap(([chunk, held]) =>
         held
-          .filter((module) => module.startsWith("src/gallery/") || module.startsWith("src/lab/"))
-          .map(
-            (module) => `${chunk}: ${module} (${module.startsWith("src/lab/") ? "the lab" : "the gallery"})`,
-          ),
+          .filter((module) => module.startsWith("src/gallery/"))
+          .map((module) => `${chunk}: ${module} (the gallery)`),
       ),
     ];
     if (found.length > 0) {

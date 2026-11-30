@@ -44,35 +44,6 @@ function galleryPage(): Plugin {
 }
 
 /**
- * The website's design lab at /lab/a/, /lab/b/, /lab/c/ and /lab/brand/ (web/README.md "The website's lab"): prototypes
- * of the home page's hero and the brand mark's options, a development server's alone like the gallery (`apply: "serve"`), so no build has them; scripts/site-modules.ts
- * fails a build that holds any of src/lab/.
- */
-function labPages(): Plugin {
-  return {
-    name: "idleo-lab",
-    apply: "serve",
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        const lab = /^\/lab\/(a|b|c|brand)\/?(\?.*)?$/.exec(request.url ?? "")?.[1];
-        if (!lab) {
-          next();
-          return;
-        }
-        const page = readFileSync(fileURLToPath(new URL(`./lab/${lab}.html`, import.meta.url)), "utf8");
-        server
-          .transformIndexHtml(request.url!, page)
-          .then((html) => {
-            response.setHeader("Content-Type", "text/html; charset=utf-8");
-            response.end(html);
-          })
-          .catch(next);
-      });
-    },
-  };
-}
-
-/**
  * The main script, React and the frame's own code in one chunk (ADR 0018, web/README.md "The budgets"). The shell's small modules are
  * shared with the lazily loaded screens, and the bundler would otherwise give each its own file: every one is another request the
  * first screen waits on. Modules only later screens use stay out of it. Each screen's first load is this and one file of its own.
@@ -154,7 +125,7 @@ export default defineConfig(({ mode }) => {
   // bundle exists (ADR 0018).
   assertBuildSettings(env);
   return {
-    plugins: [react(), tailwindcss(), themeBoot(), mainScriptModules(), galleryPage(), labPages()],
+    plugins: [react(), tailwindcss(), themeBoot(), mainScriptModules(), galleryPage()],
     resolve: {
       alias: {
         "@site": fileURLToPath(new URL(`./src/sites/${site}`, import.meta.url)),
