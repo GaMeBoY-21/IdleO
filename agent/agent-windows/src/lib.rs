@@ -46,7 +46,7 @@ pub use crate::shell::{Progress, ask, create_pipe_server, create_shortcut, messa
 pub use crate::toast::toast;
 #[cfg(windows)]
 pub use crate::windows::{
-    create_private_file, file_access_sddl, free_disk_space, idle_time, is_arm, is_s_mode, performance_counter,
+    create_private_file, file_access, free_disk_space, idle_time, is_arm, is_s_mode, performance_counter,
     system_manufacturer, total_memory_mb, windows_build,
 };
 
@@ -87,6 +87,42 @@ pub fn private_file_sddl(owner_sid: &str) -> String {
     format!("D:P(A;;FA;;;SY)(A;;FA;;;{owner_sid})")
 }
 
+/// SYSTEM's SID, the account `SY` names in SDDL.
+pub const SYSTEM_SID: &str = "S-1-5-18";
+
+/// Full access to a file (`FILE_ALL_ACCESS`, what `FA` names in SDDL).
+pub const FILE_ALL_ACCESS: u32 = 0x001F_01FF;
+
+/// One entry of a file's access list as Windows holds it: the account by its SID (never an alias such as `LA`, which
+/// Windows writes for a machine's built-in Administrator), the rights given or denied, and whether it was inherited.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessEntry {
+    pub account: String,
+    pub rights: u32,
+    pub allowed: bool,
+    pub inherited: bool,
+}
+
+/// A file's access list: whether it is protected from its folder's, and its entries in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileAccess {
+    pub protected: bool,
+    pub entries: Vec<AccessEntry>,
+}
+
+/// What [`private_file_sddl`] gives a file, as accounts and rights: protected, and full access for SYSTEM and the owner
+/// alone.
+#[must_use]
+pub fn private_file_access(owner_sid: &str) -> FileAccess {
+    let full = |account: &str| AccessEntry {
+        account: account.to_owned(),
+        rights: FILE_ALL_ACCESS,
+        allowed: true,
+        inherited: false,
+    };
+    FileAccess { protected: true, entries: vec![full(SYSTEM_SID), full(owner_sid)] }
+}
+
 /// The access list of the local channel's named pipe: SYSTEM and the signed-in owner, nobody else (ADR 0033).
 #[must_use]
 pub fn pipe_sddl(owner_sid: &str) -> String {
@@ -102,6 +138,13 @@ mod tests {
         assert_eq!(private_file_sddl("S-1-5-21-1-2-3-1001"), "D:P(A;;FA;;;SY)(A;;FA;;;S-1-5-21-1-2-3-1001)");
         assert_eq!(pipe_sddl("S-1-5-21-1-2-3-1001"), "D:P(A;;GA;;;SY)(A;;GA;;;S-1-5-21-1-2-3-1001)");
         assert!(!private_file_sddl("S-1-5-21-1").contains(";BA)"));
+        let access = private_file_access("S-1-5-21-1-2-3-1001");
+        assert!(access.protected);
+        let accounts: Vec<_> = access.entries.iter().map(|entry| entry.account.as_str()).collect();
+        assert_eq!(accounts, ["S-1-5-18", "S-1-5-21-1-2-3-1001"]);
+        assert!(
+            access.entries.iter().all(|entry| entry.allowed && entry.rights == FILE_ALL_ACCESS && !entry.inherited)
+        );
     }
 
     #[test]

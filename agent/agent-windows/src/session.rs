@@ -5,15 +5,13 @@
 use std::ffi::c_void;
 use std::io;
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
-use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, IsProcessorFeaturePresent, OpenProcessToken, PF_VIRT_FIRMWARE_ENABLED,
 };
 use windows::Win32::UI::Shell::SHQueryUserNotificationState;
-use windows::core::PWSTR;
 
 /// A handle closed when dropped.
 struct Handle(HANDLE);
@@ -53,16 +51,7 @@ pub fn current_user_sid() -> io::Result<String> {
     .map_err(io::Error::other)?;
     // SAFETY: on success the buffer starts with a TOKEN_USER whose SID points into the same buffer, alive here.
     let sid = unsafe { (*buffer.as_ptr().cast::<TOKEN_USER>()).User.Sid };
-    let mut text = PWSTR::null();
-    // SAFETY: `sid` is a valid SID; Windows allocates `text` with LocalAlloc.
-    unsafe { ConvertSidToStringSidW(sid, &raw mut text) }.map_err(io::Error::other)?;
-    // SAFETY: on success `text` is a NUL-terminated UTF-16 string.
-    let result = unsafe { text.to_string() };
-    // SAFETY: `text` came from a LocalAlloc in Windows and is freed exactly once.
-    unsafe {
-        LocalFree(Some(HLOCAL(text.0.cast())));
-    }
-    result.map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "the SID isn't valid UTF-16"))
+    crate::windows::sid_text(sid)
 }
 
 /// `SHQueryUserNotificationState`'s answer as a number (2 busy, 3 a full-screen Direct3D app, 4 presentation mode,

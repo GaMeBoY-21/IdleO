@@ -51,8 +51,8 @@ async fn enrolment_saves_the_key_certificate_and_host_id() {
     }
     #[cfg(windows)]
     assert_eq!(
-        agent_windows::file_access_sddl(&dir.path().join(KEY_FILE)).unwrap(),
-        agent_windows::private_file_sddl(&agent_windows::current_user_sid().unwrap())
+        agent_windows::file_access(&dir.path().join(KEY_FILE)).unwrap(),
+        agent_windows::private_file_access(&agent_windows::current_user_sid().unwrap())
     );
 }
 
