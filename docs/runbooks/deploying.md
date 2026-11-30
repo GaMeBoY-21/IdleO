@@ -7,8 +7,8 @@ Nobody deploys by hand (ADR 0046). Flux keeps each cluster as its folder of `mai
 1. A pull request merges to `main`.
 2. The images workflow (`.github/workflows/images.yml`) builds, scans and publishes the four images and the chart for that commit, each signed with cosign keyless.
 3. Its last job, "deploy to staging", writes the commit's digests into `deploy/clusters/staging/idleo/release.yaml` (`scripts/deploy/release.py write staging <commit>`). It then verifies every one with `scripts/deploy/verify-release.sh`: each image's signature, bill of materials and provenance, and the chart's signature.
-4. It opens **"Deploy <short sha> to staging"** and turns on auto-merge. An older open staging pull request is closed as superseded.
-5. It is opened as the deploy app (a GitHub App on this repository only; the variable `DEPLOY_APP_CLIENT_ID` and secret `DEPLOY_APP_PRIVATE_KEY`), so its own required checks start as a person's would. When they pass, GitHub merges it by rebase.
+4. It opens **"Deploy <short sha> to staging"**. An older open staging pull request is closed as superseded.
+5. It is opened as the deploy app (a GitHub App on this repository only; the variable `DEPLOY_APP_CLIENT_ID` and secret `DEPLOY_APP_PRIVATE_KEY`), so its own checks start as a person's would. The job waits for every one of them (`scripts/deploy/open-pull-request.sh --merge-when-green`, up to 40 minutes) and then merges it by rebase. Main has no required checks (ADR 0044), so GitHub's auto-merge isn't used: it refuses a branch without them. A check that fails, or doesn't finish in time, fails the job and leaves the pull request open: fix the cause on main, and the next commit's images workflow opens a fresh one (or re-run the failed job).
 6. Flux sees the new commit within 2 minutes. It applies the release: the migration Job first, then Flagger's canary of the control plane, while the web, scanner and database roll as usual.
 
 Watch it on the server with `kubectl -n flux-system get kustomizations` and `kubectl -n idleo get canary -w`. The commit's status on GitHub shows each Kustomization's outcome (Flux's notification controller).

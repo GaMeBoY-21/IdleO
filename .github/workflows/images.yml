@@ -256,12 +256,17 @@ jobs:
     runs-on: ubuntu-24.04
     # The deploy branch and its pull request are the deploy app's, with a token of its own; this job's own token only
     # reads (and checks the attestations).
+    # The deploy app's token lasts an hour; the pull request's checks take about 15 minutes.
+    timeout-minutes: 55
     permissions:
       contents: read
+      checks: read
+      statuses: read
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      # The deploy app's token (ADR 0046): its pull request starts its own required checks, as a person's does.
+      # The deploy app's token (ADR 0046): its pull request starts its own checks, as a person's does.
       - name: The deploy app's token
         id: app
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -281,9 +286,10 @@ jobs:
         run: |
           scripts/deploy/release.py write staging "$GITHUB_SHA"
           scripts/deploy/verify-release.sh staging
-      - name: Open the pull request, which merges itself once the required checks pass
+      - name: Open the pull request, and merge it once its checks pass
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          CHECKS_TOKEN: ${{ github.token }}
           DEPLOY_APP_SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
           short="${GITHUB_SHA:0:7}"
@@ -294,6 +300,6 @@ jobs:
           Every digest was verified before it was pinned (signature, bill of materials and build provenance from the
           images workflow on main). Once merged, Flux applies it and Flagger releases the control plane as a canary.
 
-          Opened by the images workflow, run $GITHUB_RUN_ID; it merges itself when the required checks pass.
+          Opened by the images workflow, run $GITHUB_RUN_ID, which merges it once every check on it passes.
           TEXT
-          scripts/deploy/open-pull-request.sh staging "deploy/staging-$short" "Deploy $short to staging" body.md --auto-merge
+          scripts/deploy/open-pull-request.sh staging "deploy/staging-$short" "Deploy $short to staging" body.md --merge-when-green
