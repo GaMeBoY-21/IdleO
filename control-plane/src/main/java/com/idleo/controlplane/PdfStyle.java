@@ -32,11 +32,12 @@ public final class PdfStyle {
     private static final float WORDMARK_SIZE = 20;
     /**
      * Inter Bold's i, in its 2048 units, which the wordmark draws itself so that the dot can be lit: its stem (a plain
-     * rectangle), its dot's centre and radius, and its advance (the font has no dotless i to set instead).
+     * rectangle), its dot's centre and a radius 1.45 times the font's (the wordmark's dot is drawn larger, so it reads), and
+     * its advance (the font has no dotless i to set instead).
      */
     private static final float[] I_STEM = {128, 0, 300, 1118};
 
-    private static final float[] I_DOT = {278, 1418, 156};
+    private static final float[] I_DOT = {278, 1418, 226};
     private static final float I_ADVANCE = 555;
     private static final float UNITS = 2048;
     /** The tight tracking headings have (-0.02 em), in points of the wordmark's size. */

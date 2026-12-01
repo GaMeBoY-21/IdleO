@@ -1,6 +1,14 @@
 import { cn } from "@/lib/cn";
 import { brand } from "./brand";
-import { I_BOX, I_STEM, WORDMARK_DOT, WORDMARK_EM, WORDMARK_LETTERS, WORDMARK_VIEWBOX } from "./wordmark.gen";
+import {
+  I_BOX,
+  I_DOT,
+  I_STEM,
+  WORDMARK_DOT,
+  WORDMARK_EM,
+  WORDMARK_LETTERS,
+  WORDMARK_VIEWBOX,
+} from "./wordmark.gen";
 
 /**
  * The wordmark (web/DESIGN.md "Brand"): the name in lowercase in the site's display type, its i's dot lit, the one mark
@@ -30,7 +38,7 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox={I_BOX} className={className}>
       <path d={I_STEM} fill="currentColor" />
-      <path d={WORDMARK_DOT} className="fill-live" />
+      <path d={I_DOT} className="fill-live" />
     </svg>
   );
 }

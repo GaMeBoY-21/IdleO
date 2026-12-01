@@ -10,6 +10,7 @@ import { chromium } from "@playwright/test";
 import { brand } from "../src/brand/brand.ts";
 import {
   I_BOX,
+  I_DOT,
   I_STEM,
   WORDMARK_DOT,
   WORDMARK_LETTERS,
@@ -28,7 +29,7 @@ const [first = "", second = ""] = brand.share
   .split(". ")
   .map((part, index, all) => (index < all.length - 1 ? `${part}.` : part));
 const wordmark = `<svg viewBox="${WORDMARK_VIEWBOX}" height="58"><path fill="#F7F8F8" d="${WORDMARK_LETTERS}"/><path fill="#C8FF3D" d="${WORDMARK_DOT}"/></svg>`;
-const litI = `<svg viewBox="${I_BOX}" height="340"><path fill="#F7F8F8" d="${I_STEM}"/><path fill="#C8FF3D" d="${WORDMARK_DOT}"/></svg>`;
+const litI = `<svg viewBox="${I_BOX}" height="340"><path fill="#F7F8F8" d="${I_STEM}"/><path fill="#C8FF3D" d="${I_DOT}"/></svg>`;
 const card = `<!doctype html><meta charset="utf-8"><style>${faces}
 * { box-sizing: border-box; }
 body { margin: 0; width: 1200px; height: 630px; background: #08090A; color: #F7F8F8; font-family: "Inter", Arial, sans-serif; font-weight: 600; position: relative; overflow: hidden; border-top: 1px solid #23252A; }

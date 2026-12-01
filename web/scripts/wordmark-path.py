@@ -21,6 +21,9 @@ from fontTools.varLib.instancer import instantiateVariableFont
 SOURCE = "https://raw.githubusercontent.com/google/fonts/a4c0b21f839d7ac65a7d8b49eb81bddd110774a3/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
 NAME = "idleo"
 TRACKING = -0.035  # em, as the marketing pages' headlines are set
+# The wordmark's dot is drawn larger than the font's, about its own centre, so the lit dot reads at 16 px and in a header;
+# the icon keeps the font's own dot.
+DOT_SCALE = 1.45
 CANVAS, INK, VOLT = "#08090A", "#F7F8F8", "#C8FF3D"  # the night tokens (src/design/tokens.ts)
 
 font = instantiateVariableFont(TTFont(io.BytesIO(urllib.request.urlopen(SOURCE).read())), {"opsz": 32, "wght": 600})
@@ -50,6 +53,15 @@ I, DOTLESS = cmap[ord("i")], cmap[0x131]
 stem, stem_parts = draw(DOTLESS)
 _, i_parts = draw(I)
 dot = " ".join(p for p in i_parts if p not in stem_parts)
+x0, y0, x1, y1 = bounds(I)
+_, stem_top, _, _ = bounds(DOTLESS)
+# The dot's own centre, from its outline, and the i drawn again scaled about it; its scaled dot is the contour above the stem.
+dot_ys = [float(v) for v in re.findall(r"-?\d+", dot)[1::2]]
+cx, cy = (x0 + x1) / 2, (min(dot_ys) + max(dot_ys)) / 2
+dot_pen = SVGPathPen(glyphs)
+glyphs[I].draw(TransformPen(dot_pen, (DOT_SCALE, 0, 0, -DOT_SCALE, cx * (1 - DOT_SCALE), cy * (1 - DOT_SCALE))))
+lit_parts = [whole(p.strip() + "Z") for p in dot_pen.getCommands().split("Z") if p.strip()]
+lit_dot = " ".join(part for part in lit_parts if max(float(v) for v in re.findall(r"-?\d+", part)[1::2]) < stem_top)
 letters, x = [], 0
 for char in NAME:
     name = DOTLESS if char == "i" else cmap[ord(char)]
@@ -76,8 +88,9 @@ print(f'export const WORDMARK_VIEWBOX = "0 {-ascent} {width} {ascent + descent}"
 print(f"export const WORDMARK_EM = {{ width: {width / upm:.3f}, height: {(ascent + descent) / upm:.3f} }};")
 print("/** The letters, the i without its dot. */")
 print(f'export const WORDMARK_LETTERS = "{" ".join(letters)}";')
-print("/** The i's dot, which is lit: it is the first letter, so it is where the i has it. */")
-print(f'export const WORDMARK_DOT = "{dot}";')
-print("/** The lit i alone, at the origin, for the mark: its stem and its dot, and its box. */")
+print("/** The i's dot, which is lit, drawn larger than the font's about its own centre so it reads small. */")
+print(f'export const WORDMARK_DOT = "{lit_dot}";')
+print("/** The lit i alone, at the origin, for the mark: its stem, its dot (the font's own, as the icon's), and its box. */")
 print(f'export const I_STEM = "{stem}";')
+print(f'export const I_DOT = "{dot}";')
 print(f'export const I_BOX = "{round(x0)} {round(y0)} {round(x1 - x0)} {round(y1 - y0)}";')

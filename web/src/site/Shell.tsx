@@ -94,7 +94,7 @@ export function Shell({
             className="flex min-h-touch items-center text-ink"
             aria-label={`${brand.name} home`}
           >
-            <Wordmark className="text-section" />
+            <Wordmark className="text-title" />
           </a>
           <nav aria-label="Pages" className="order-last flex w-full gap-1 md:order-none md:w-auto">
             {NAV.map((item) => (
