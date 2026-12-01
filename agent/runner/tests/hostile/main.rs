@@ -1056,7 +1056,10 @@ async fn a_job_cant_open_connections_faster_than_the_limit() {
 }
 
 /// Not an attack: a job that uploads as fast as it can for 20 seconds is held to its cap (10 Mbit/s here), within 30%: the
-/// token bucket lets a quarter of a second through ahead of the rate, and TCP slows to fit what it drops.
+/// token bucket lets a quarter of a second through ahead of the rate, and TCP slows to fit what it drops. The same upload, from
+/// the same image, is then run on the distribution's own network, outside any session and its cap: what this machine's
+/// internet gives right now. A machine slower than the cap can't show the cap holding anything, and the test says so rather
+/// than blame the cap; otherwise the cap is held to exactly the same bounds.
 #[tokio::test]
 #[ignore = "needs the development distribution and the internet: agent/runner/tests/hostile/run.sh"]
 async fn a_job_cant_use_more_of_the_upload_than_its_cap() {
@@ -1069,14 +1072,39 @@ async fn a_job_cant_use_more_of_the_upload_than_its_cap() {
     let run = h.finish(&session, events, Duration::from_secs(120)).await;
     let kbps = number_after(&run, "upload_flood", "kbps");
     let drops = h.fair_drops(slot);
+    // The image the session ran, already pulled into the runner's namespace.
+    let alone = Run::new(
+        Ended::Succeeded,
+        h.inside(&[
+            "nerdctl",
+            "--namespace",
+            idleo_runner::container::NAMESPACE,
+            "run",
+            "--rm",
+            "--pull",
+            "never",
+            "--network",
+            "host",
+            &h.image,
+            "upload_flood",
+        ]),
+    );
+    let uncapped = number_after(&alone, "upload_flood", "kbps");
     println!(
-        "FAIR upload: {kbps:.0} kbit/s achieved of a cap of 10000 ({:.0}%), the rules dropped {} packets ({} bytes)",
+        "FAIR upload: {kbps:.0} kbit/s achieved of a cap of 10000 ({:.0}%), the rules dropped {} packets ({} bytes); the same upload without a cap: {uncapped:.0} kbit/s",
         kbps / 100.0,
         drops.upload_packets,
         drops.upload_bytes
     );
+    assert!(
+        uncapped >= 13_000.0,
+        "this machine uploads at only {uncapped:.0} kbit/s without a cap, too slow to show a cap of 10000 holding anything: a slow runner, not the cap (the capped job got {kbps:.0})"
+    );
     assert!(kbps <= 13_000.0, "the job uploaded at {kbps} kbit/s, over its cap of 10000");
-    assert!(kbps >= 7_000.0, "the job got only {kbps} kbit/s of its 10000: the cap is too hard on honest uploads");
+    assert!(
+        kbps >= 7_000.0,
+        "the job got only {kbps} kbit/s of its 10000 while this machine uploads at {uncapped:.0} without a cap: the cap is too hard on honest uploads"
+    );
     assert!(drops.upload_packets > 0, "nothing was dropped, so the cap wasn't what held it");
 }
 
