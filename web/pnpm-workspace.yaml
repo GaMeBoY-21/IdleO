@@ -20,6 +20,8 @@ overrides:
   undici: "^8.12.2"
   # firebase -> @firebase/firestore -> re2js (unused; tree-shaken out of the bundle): GHSA-gg6h-894w-4m9c.
   re2js: "^2.8.7"
+  # eslint and its plugins (lint only; command injection when spawning batch files on Windows): GHSA-ghv9-86vm-4v8m.
+  cross-spawn: "^7.1.0"
 
 auditConfig:
   ignoreGhsas:
