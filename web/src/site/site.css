@@ -580,13 +580,17 @@ nav[aria-label="Docs"] [aria-current="page"] {
     font-weight: 600;
     text-wrap: balance;
   }
+  /* The hero and the stops lay out in the site's one container and its 12 columns, as the header and the footer do. */
   .jr-hero {
+    display: flex;
+    min-height: 100svh;
+    padding-block: var(--spacing-32) var(--spacing-6);
+  }
+  .jr-hero-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     align-content: end;
     column-gap: var(--spacing-6);
-    min-height: 100svh;
-    padding: var(--spacing-32) var(--spacing-8) var(--spacing-6);
   }
   .jr-hero-art {
     position: absolute;
@@ -604,7 +608,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
     max-width: 44vw;
   }
   .jr-h1 {
-    font-size: clamp(2.75rem, 7.4vw, 7.5rem);
+    font-size: clamp(2.75rem, 6.6vw, 7rem);
     line-height: 0.92;
     letter-spacing: -0.045em;
   }
@@ -633,7 +637,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
     align-items: center;
     column-gap: var(--spacing-6);
     min-height: 100svh;
-    padding: var(--spacing-24) var(--spacing-8);
+    padding-block: var(--spacing-24);
   }
   .jr-copy {
     position: relative;
@@ -864,8 +868,10 @@ nav[aria-label="Docs"] [aria-current="page"] {
 
   @variant max-md {
     .jr-hero {
+      padding-block: 54svh var(--spacing-6);
+    }
+    .jr-hero-grid {
       grid-template-columns: minmax(0, 1fr);
-      padding: 54svh var(--spacing-4) var(--spacing-6);
     }
     .jr-hero-art {
       inset: 9svh 0 46% 0;
@@ -882,7 +888,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
       position: relative;
       grid-template-columns: minmax(0, 1fr);
       align-content: end;
-      padding: 52svh var(--spacing-4) var(--spacing-16);
+      padding-block: 52svh var(--spacing-16);
     }
     .jr-copy,
     [data-side="right"] .jr-copy {

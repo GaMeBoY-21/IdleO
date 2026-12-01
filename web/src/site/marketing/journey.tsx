@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { GPU_CLASSES } from "../gpus";
-import { exampleTag } from "../ui";
+import { column, exampleTag } from "../ui";
 import { order } from "./sections";
 
 /**
@@ -36,38 +36,40 @@ export function JourneyHero({
       <div className="jr-hero-art" aria-hidden="true">
         <div className="jr-still" data-still="" />
       </div>
-      <div className="jr-hero-copy">
-        <span
-          className="mk-mono mk-enter inline-flex items-center gap-2 self-start rounded-full border border-hairline-strong bg-surface-1 px-4 py-1 text-caption text-ink-muted"
-          style={order(0)}
-        >
-          <span className="mk-dot" />
-          {kicker}
-        </span>
-        <h1 id={id} className="jr-h1">
-          {lines.map((line, index) => (
-            <span key={line} className="mk-rise">
-              <span style={order(index)}>{line}</span>
-            </span>
-          ))}
-        </h1>
-        <p className="mk-enter max-w-lede text-lede text-ink-muted" style={order(1)}>
-          {lede}
-        </p>
-        <div className="mk-enter" style={order(2)}>
-          {actions}
+      <div className={`${column} jr-hero-grid`}>
+        <div className="jr-hero-copy">
+          <span
+            className="mk-mono mk-enter inline-flex items-center gap-2 self-start rounded-full border border-hairline-strong bg-surface-1 px-4 py-1 text-caption text-ink-muted"
+            style={order(0)}
+          >
+            <span className="mk-dot" />
+            {kicker}
+          </span>
+          <h1 id={id} className="jr-h1">
+            {lines.map((line, index) => (
+              <span key={line} className="mk-rise">
+                <span style={order(index)}>{line}</span>
+              </span>
+            ))}
+          </h1>
+          <p className="mk-enter max-w-lede text-lede text-ink-muted" style={order(1)}>
+            {lede}
+          </p>
+          <div className="mk-enter" style={order(2)}>
+            {actions}
+          </div>
+          <div className="mk-enter text-small text-ink-subtle" style={order(3)}>
+            {note}
+          </div>
         </div>
-        <div className="mk-enter text-small text-ink-subtle" style={order(3)}>
-          {note}
+        <div className="jr-hero-foot">
+          <p className="mk-mono text-caption text-ink-subtle">
+            {GPU_CLASSES.map((gpu) => `${gpu.gb} GB`).join(" · ")} · billed by the minute
+          </p>
+          <p className="text-caption text-ink-tertiary">
+            The points of light are an illustration, not live laptops.
+          </p>
         </div>
-      </div>
-      <div className="jr-hero-foot">
-        <p className="mk-mono text-caption text-ink-subtle">
-          {GPU_CLASSES.map((gpu) => `${gpu.gb} GB`).join(" · ")} · billed by the minute
-        </p>
-        <p className="text-caption text-ink-tertiary">
-          The points of light are an illustration, not live laptops.
-        </p>
       </div>
     </section>
   );
@@ -107,7 +109,7 @@ export function Stop({
       data-scheme="night"
       aria-labelledby={id}
     >
-      <div className="jr-frame">
+      <div className={`${column} jr-frame`}>
         <div className="jr-copy">
           <p className="mk-mono text-caption text-ink-subtle" data-reveal="">
             {eyebrow}
@@ -179,7 +181,7 @@ export function Layers({
       data-scheme="night"
       aria-labelledby={id}
     >
-      <div className="jr-frame">
+      <div className={`${column} jr-frame`}>
         <div className="jr-copy">
           <p className="mk-mono text-caption text-ink-subtle" data-reveal="">
             {eyebrow}
