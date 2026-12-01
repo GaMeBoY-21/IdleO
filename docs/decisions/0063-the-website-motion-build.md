@@ -44,10 +44,19 @@ own origin, so every site's CSP stays as it is.
   Survey of India shows them, the whole of Jammu and Kashmir and Ladakh included; simplified to 0.03° (Douglas-Peucker),
   the mainland and its islands. An inaccurate map of India is a legal and reputational problem in India; this file is
   never redrawn by hand.
+- **Its lights are spread as India's people are.** `src/motion/places.gen.ts` is every place in India that GeoNames
+  counts at 1,000 people or more (`cities1000`, 7,244 places, CC BY 4.0, geonames.org; taken 2026-12-01), its position
+  rounded to 0.02° and its population to a quarter of a doubling, written by `scripts/places.py`. The field
+  (`src/motion/india.ts`, `lights`) lays a fine grid over the land, thinned and dimmed where few people live, and adds a
+  light for every so many people in each place, spread over its breadth and brighter toward its core; each city of
+  200,000 or more has a soft glow of its size. Where lights crowd, each gives a share of the light, so a big city's core
+  is bright but never a clipped white blob. The licence asks for credit: the line under every field names GeoNames and
+  the licence. Natural Earth's populated places (public domain) were the first choice, but hold only 214 places in
+  India, too few for a field of small lights.
 - **It uses the shared design tokens.** It imports `src/design/tokens.ts` and reads the page's CSS variables; it copies
   no colour or size.
-- **Its size is reported, not tested.** With the journey it is 758.7 KB raw, 212.6 KB gzipped: three.js 133 KB, GSAP and
-  Lenis 54 KB, the journey with the laptop 8.4 KB, the map 7.6 KB, and the rest under 4 KB each. The 60 KB limit covers the site's own build only, and says so.
+- **Its size is reported, not tested.** With the journey it is 821.2 KB raw, 232.7 KB gzipped: three.js 133 KB, GSAP and
+  Lenis 54 KB, the map with its places 27.1 KB, the journey with the laptop 9.1 KB, and the rest under 4 KB each. The 60 KB limit covers the site's own build only, and says so.
 
 ## Alternatives considered
 

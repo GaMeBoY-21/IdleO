@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { GPU_CLASSES } from "../gpus";
 import { column, exampleTag } from "../ui";
-import { order } from "./sections";
+import { FieldNote, order } from "./sections";
 
 /**
  * The home page's journey (web/DESIGN.md "Marketing expression", ADR 0063): the sections the motion build's camera
@@ -66,9 +66,7 @@ export function JourneyHero({
           <p className="mk-mono text-caption text-ink-subtle">
             {GPU_CLASSES.map((gpu) => `${gpu.gb} GB`).join(" · ")} · billed by the minute
           </p>
-          <p className="text-caption text-ink-tertiary">
-            The points of light are an illustration, not live laptops.
-          </p>
+          <FieldNote className="text-caption text-ink-tertiary" />
         </div>
       </div>
     </section>

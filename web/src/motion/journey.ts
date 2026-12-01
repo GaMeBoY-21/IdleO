@@ -20,7 +20,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { themes } from "@/design/tokens";
-import { CITIES, coast, inside, project, random } from "./india";
+import { brightness, CITIES, coast, crowding, lights, PEOPLE, project, random } from "./india";
 import { buildLaptop, type LaptopState } from "./laptop";
 
 /**
@@ -65,47 +65,24 @@ const LAPTOP = new Vector3(BX, BY, bend(BX, BY));
 const LAPTOP_SCALE = 0.03;
 const CENTRE = new Vector3(0.1, -0.2, 0);
 
-/** The field: a jittered grid inside the outline, the cities' dense clusters, and the coastline traced in light. */
+/**
+ * The field: India's lights, spread as its people are (src/motion/india.ts), finer and more of them than the other
+ * pages' fields, and the coastline traced in light; with how crowded each is, for its share of the light.
+ */
 function build(lite: boolean) {
   const next = random(21);
-  const cities = CITIES.map(([lon, lat, weight]) => [...project(lon, lat), weight] as const);
-  const warmth = (x: number, y: number) =>
-    Math.min(
-      1,
-      cities.reduce((sum, [cx, cy, w]) => sum + w * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / 0.7), 0),
-    );
   const positions: number[] = [];
   const heat: number[] = [];
   const seeds: number[] = [];
   const border: number[] = [];
-  const push = (x: number, y: number, edge: number, warm = warmth(x, y)) => {
+  const push = (x: number, y: number, edge: number, warm: number) => {
     positions.push(x, y, bend(x, y));
     heat.push(warm);
     seeds.push(next());
     border.push(edge);
   };
-  const spacing = lite ? 0.14 : 0.095;
-  for (let y = -15; y <= 15; y += spacing * 0.866) {
-    const row = Math.round(y / spacing);
-    for (let x = -14; x <= 14; x += spacing) {
-      const px = x + (row % 2 ? spacing / 2 : 0) + (next() - 0.5) * spacing * 0.7;
-      const py = y + (next() - 0.5) * spacing * 0.7;
-      if (inside(px, py)) {
-        push(px, py, 0);
-      }
-    }
-  }
-  for (const [cx, cy, w] of cities) {
-    const count = Math.round(w * (lite ? 450 : 1100));
-    for (let i = 0; i < count; i++) {
-      const angle = next() * Math.PI * 2;
-      const radius = Math.sqrt(-2 * Math.log(1 - next() * 0.985)) * (0.12 + 0.2 * w);
-      const px = cx + Math.cos(angle) * radius;
-      const py = cy + Math.sin(angle) * radius;
-      if (inside(px, py)) {
-        push(px, py, 0);
-      }
-    }
+  for (const { x, y, heat: warm } of lights(lite ? 0.13 : 0.08, lite ? 60_000 : 18_000, next)) {
+    push(x, y, 0, warm);
   }
   const line = coast(lite ? 0.08 : 0.05);
   for (let i = 0; i < line.length; i += 2) {
@@ -116,17 +93,26 @@ function build(lite: boolean) {
     heat: Float32Array.from(heat),
     seeds: Float32Array.from(seeds),
     border: Float32Array.from(border),
+    crowd: crowding(positions, 3),
     count: heat.length,
-    cities: cities.map(([x, y]) => [x, y] as const),
+    cities: CITIES.map(([lon, lat]) => project(lon, lat)),
   };
 }
 
 const POINT = /* glsl */ `
-  attribute float aHeat; attribute float aSeed; attribute float aBorder; attribute float aWake;
+  attribute float aHeat; attribute float aSeed; attribute float aBorder; attribute float aWake; attribute float aCrowd;
   uniform float uTime; uniform float uPixel; uniform float uScale; uniform vec2 uMouse; uniform float uIntro;
   uniform float uGain; uniform float uMax;
   varying float vLight; varying float vWake; varying float vFlash; varying float vBorder; varying float vHeat;
   varying float vSize; varying float vCore;
+  float perUnit; // pixels per unit of the plane at the point's depth, set by point()
+  /**
+   * The share of its light a point gives, from the light it spreads (in square pixels): one over how many lights share
+   * its pixels where they crowd, so a city's core is as bright as its size says and never a clipped white blob.
+   */
+  float share(float lit) {
+    return 1.0 / max(1.0, aCrowd * lit / (perUnit * perUnit));
+  }
   void point(float grow) {
     vec3 p = position;
     float d = distance(p.xy, uMouse);
@@ -138,16 +124,76 @@ const POINT = /* glsl */ `
     vWake = age >= 0.0 ? exp(-age / 7.0) : 0.0;
     vFlash = age >= 0.0 ? exp(-age * 1.6) : 0.0;
     float twinkle = 0.8 + 0.2 * sin(uTime * (0.5 + aSeed * 1.6) + aSeed * 40.0);
-    vLight = on * (0.62 + aHeat * 1.3 + aBorder * 0.7) * twinkle * uGain + lean * 0.5;
+    vLight = on * (0.5 + aHeat * 0.45 + aBorder * 0.3) * twinkle * uGain + lean * 0.3;
     vBorder = aBorder; vHeat = aHeat;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     // Sized by depth, as a real light is, but never past a few pixels: close up, points stay sharp dots.
-    float world = 0.03 * (0.75 + aHeat * 0.8 + aBorder * 0.15 + vWake * 1.6);
-    float least = uPixel * (1.8 + aHeat * 1.1 + aBorder * 0.3 + vWake * 3.6);
-    vCore = clamp(world * uScale / -mv.z, least, uMax * (1.0 + vWake));
+    perUnit = uScale / -mv.z;
+    float world = 0.02 * (0.7 + aHeat * 0.5 + aBorder * 0.15 + vWake * 2.2);
+    float least = uPixel * (1.3 + aHeat * 0.5 + aBorder * 0.3 + vWake * 4.0);
+    vCore = clamp(world * perUnit, least, uMax * (1.0 + vWake));
     vSize = vCore * grow;
   }`;
+
+/**
+ * A soft glow over each city of 200,000 people or more, as wide and as bright as its size says (Mumbai's brightest, and
+ * still well short of white over its core's own light), so the big cities read from orbit, where their breadth is a few
+ * pixels. Gone as the camera comes close, where the city's own lights are enough.
+ */
+function cityGlows(uniforms: {
+  uScale: { value: number };
+  uGain: { value: number };
+  uPixel: { value: number };
+}) {
+  const big = PEOPLE.filter(([, , people]) => people >= 200_000);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(Float32Array.from(big.flatMap(([x, y]) => [x, y, bend(x, y)])), 3),
+  );
+  geometry.setAttribute(
+    "aGlow",
+    new BufferAttribute(
+      Float32Array.from(big, ([, , people]) => 0.6 * brightness(people) ** 2),
+      1,
+    ),
+  );
+  geometry.setAttribute(
+    "aReach",
+    new BufferAttribute(
+      Float32Array.from(big, ([, , people]) => 0.15 + 0.008 * Math.sqrt(people / 1000)),
+      1,
+    ),
+  );
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms: { ...uniforms, uWarm: { value: new Color(night.ink) } },
+    vertexShader: /* glsl */ `
+      attribute float aGlow; attribute float aReach;
+      uniform float uScale; uniform float uGain; uniform float uPixel;
+      varying float vGlow;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float size = aReach * 2.0 * uScale / -mv.z;
+        vGlow = aGlow * uGain * (1.0 - smoothstep(60.0 * uPixel, 160.0 * uPixel, size));
+        gl_PointSize = vGlow > 0.003 ? size : 0.0;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uWarm; varying float vGlow;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        float a = exp(-r * r * 5.0) * (1.0 - smoothstep(0.8, 1.0, r)) * vGlow;
+        gl_FragColor = vec4(uWarm * a, a);
+      }`,
+  });
+  const glows = new Points(geometry, material);
+  glows.renderOrder = -2;
+  return glows;
+}
 
 /** Where a point falls on the screen at this distance: what the stops are framed around. */
 function screenPoint(camera: PerspectiveCamera, point: Vector3): Vector2 {
@@ -182,6 +228,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
   geometry.setAttribute("aHeat", new BufferAttribute(map.heat, 1));
   geometry.setAttribute("aSeed", new BufferAttribute(map.seeds, 1));
   geometry.setAttribute("aBorder", new BufferAttribute(map.border, 1));
+  geometry.setAttribute("aCrowd", new BufferAttribute(map.crowd, 1));
   const wakeAttribute = new BufferAttribute(wakeAt, 1);
   geometry.setAttribute("aWake", wakeAttribute);
 
@@ -205,10 +252,16 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     blending: AdditiveBlending,
     uniforms,
     vertexShader: `${POINT}
-      void main() { point(1.0); gl_PointSize = vSize; }`,
+      varying float vLit;
+      void main() {
+        point(1.0);
+        gl_PointSize = vSize;
+        // Its disc, less the antialiased rim, which for the smallest is most of it.
+        vLit = vLight * share(0.785 * pow(max(vSize - 0.6, 0.5), 2.0));
+      }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uIdle; uniform vec3 uWarm; uniform vec3 uCoast; uniform vec3 uVolt;
-      varying float vLight; varying float vWake; varying float vFlash; varying float vBorder; varying float vHeat;
+      varying float vLit; varying float vWake; varying float vFlash; varying float vBorder; varying float vHeat;
       varying float vSize;
       void main() {
         // A pixel of antialiasing at the edge, less on the smallest, so a tiny light keeps its strength.
@@ -218,7 +271,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
         vec3 base = mix(uIdle, uWarm, clamp(vHeat * 1.3, 0.0, 1.0));
         base = mix(base, uCoast, vBorder * 0.6);
         vec3 colour = mix(base, uVolt, clamp(vWake * 1.6, 0.0, 1.0));
-        float alpha = disc * clamp(vLight + vWake * 1.4, 0.0, 1.0);
+        float alpha = disc * clamp(vLit + vWake * 1.4, 0.0, 1.0);
         gl_FragColor = vec4(colour * alpha, alpha);
       }`,
   });
@@ -232,10 +285,14 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       varying float vHalo;
       void main() {
         point(5.0 + vWake * 7.0);
+        float size = min(vSize, 90.0 * uPixel);
         float close = 1.0 - smoothstep(uMax * 0.5, uMax, vCore / (1.0 + vWake));
-        // Every light adds a little to the land's own glow; the cities, the coast and the woken add more.
-        vHalo = (0.03 + vHeat * vHeat * 0.22 + vBorder * 0.07 + vWake * 0.8 + vFlash * 0.9) * close * uGain;
-        gl_PointSize = vHalo > 0.01 ? min(vSize, 90.0 * uPixel) : 0.0;
+        // Every light adds a little to the land's own glow, the cities and the coast more, each its share where they crowd;
+        // the woken and their pulse in full.
+        // (A glow's light is a sixth of its square's: exp(-6r²) over the disc.)
+        float lit = (0.02 + vHeat * vHeat * 0.2 + vBorder * 0.06) * share(0.131 * size * size);
+        vHalo = (lit + vWake * 0.8 + vFlash * 0.9) * close * uGain;
+        gl_PointSize = vHalo > 0.01 ? size : 0.0;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uWarm; uniform vec3 uCoast; uniform vec3 uVolt;
@@ -256,6 +313,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     const bloom = new Points(geometry, halo);
     bloom.renderOrder = -1;
     scene.add(bloom);
+    scene.add(cityGlows(uniforms));
   }
 
   // A renter's job travelling from their city to the laptop that takes it: a comet along a lifted arc.

@@ -4,7 +4,7 @@ import { estimateDetail, estimateFor } from "../estimate";
 import { GPU_CLASSES } from "../gpus";
 import { CONTACT } from "../paths";
 import { typicalPrice, type HourlyRange } from "../pricing";
-import { column, exampleTag, label, primaryButton, secondaryButton } from "../ui";
+import { column, exampleTag, label, link, primaryButton, secondaryButton } from "../ui";
 
 /**
  * The marketing pages' sections (web/DESIGN.md "Marketing expression"), shared by the home page, Rent and Earn. Each is
@@ -134,9 +134,7 @@ export function Hero({
           </div>
         )}
       </div>
-      <p className={`${column} mt-12 text-caption text-ink-tertiary`}>
-        The points of light are an illustration, not live laptops.
-      </p>
+      <FieldNote className={`${column} mt-12 text-caption text-ink-tertiary`} />
     </section>
   );
 }
@@ -666,5 +664,21 @@ export function FinalCall({
         {actions}
       </div>
     </section>
+  );
+}
+
+/**
+ * Under every light field: what its points are, and whose data spreads them (GeoNames, whose licence asks for the credit;
+ * ADR 0063).
+ */
+export function FieldNote({ className }: { className: string }) {
+  return (
+    <p className={className}>
+      The points of light are an illustration, not live laptops, spread as India&apos;s people live (
+      <a className={link} href="https://www.geonames.org/">
+        GeoNames
+      </a>
+      , CC BY 4.0).
+    </p>
   );
 }

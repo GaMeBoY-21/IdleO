@@ -46,10 +46,13 @@ export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => voi
     for (let i = 0; i < map.count; i++) {
       const [x, y] = at(map.positions[i * 3]!, map.positions[i * 3 + 1]!);
       const heat = map.heat[i]!;
-      const light = (0.3 + heat * 0.5 + map.seeds[i]! * 0.2) * (calm ? 0.75 : 1);
+      const radius = (0.9 + heat * 0.8) * (scale / 24);
+      // Where lights crowd, each gives its share, so a city's core is as bright as its size says, never a white blob.
+      const share = 1 / Math.max(1, (map.crowd[i]! * Math.PI * radius * radius) / (scale * scale * squash));
+      const light = (0.45 + heat * 0.5 + map.seeds[i]! * 0.2) * share * (calm ? 0.75 : 1);
       context.fillStyle = rgba(night["ink-muted"], light);
       context.beginPath();
-      context.arc(x, y, (0.9 + heat * 0.8) * (scale / 24), 0, Math.PI * 2);
+      context.arc(x, y, radius, 0, Math.PI * 2);
       context.fill();
     }
 

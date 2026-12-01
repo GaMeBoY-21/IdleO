@@ -1,16 +1,17 @@
 import { OUTLINE } from "./outline";
+import { PLACES, PLACES_LEAST, PLACES_STEP } from "./places.gen";
 
 /**
  * The light field's map (web/DESIGN.md "Marketing expression"): India's official outline, as the Survey of India draws it
  * (the whole of Jammu and Kashmir and Ladakh included), from Natural Earth's India point of view (src/motion/outline.ts,
- * ADR 0063), and the cities renters book from. It is art, not data: no point stands for a real laptop, and the page says
- * so under the hero.
+ * ADR 0063); its lights, spread as India's people are (GeoNames, src/motion/places.gen.ts); and the cities renters book
+ * from. It is art, not data: no point stands for a real laptop, and the page says so under the hero.
  */
 
 /** The hero's field, or the closing band's calm one. */
 export type FieldMode = "hero" | "calm";
 
-/** Where renters book from, and the weight of the laptops around each: [longitude, latitude, weight]. */
+/** Where renters book from, for the arcs that carry their jobs: [longitude, latitude, weight]. */
 export const CITIES: ReadonlyArray<readonly [number, number, number]> = [
   [77.2, 28.6, 1], // Delhi
   [72.88, 19.08, 1], // Mumbai
@@ -115,69 +116,174 @@ export function random(seed: number): () => number {
   };
 }
 
+/** Every place of PLACES_LEAST people or more on the plane: [x, y, people]. */
+export const PEOPLE: ReadonlyArray<readonly [number, number, number]> = (() => {
+  const people: [number, number, number][] = [];
+  let lon = 0;
+  let lat = 0;
+  for (let i = 0; i < PLACES.length; i += 3) {
+    lon += PLACES[i]!;
+    lat += PLACES[i + 1]!;
+    people.push([...project(lon * PLACES_STEP, lat * PLACES_STEP), PLACES_LEAST * 2 ** (PLACES[i + 2]! / 4)]);
+  }
+  return people;
+})();
+
+/** The country's extent on the plane, for the grids below. */
+const EDGE = 16;
+
+/**
+ * How peopled the land is around a point, 0 to 1: the places' people summed into half-unit cells and blurred, so the
+ * Gangetic plain is lit, the Thar and the high Himalaya dark.
+ */
+const peopled = (() => {
+  const CELL = 0.5;
+  const N = Math.ceil((EDGE * 2) / CELL);
+  let grid = new Float32Array(N * N);
+  for (const [x, y, people] of PEOPLE) {
+    const i = Math.floor((x + EDGE) / CELL);
+    const j = Math.floor((y + EDGE) / CELL);
+    if (i >= 0 && i < N && j >= 0 && j < N) {
+      grid[j * N + i]! += people;
+    }
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const blurred = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) {
+      for (let i = 0; i < N; i++) {
+        let sum = 0;
+        let weight = 0;
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const w = (2 - Math.abs(di)) * (2 - Math.abs(dj));
+            const ii = i + di;
+            const jj = j + dj;
+            if (ii >= 0 && ii < N && jj >= 0 && jj < N) {
+              sum += grid[jj * N + ii]! * w;
+              weight += w;
+            }
+          }
+        }
+        blurred[j * N + i] = sum / weight;
+      }
+    }
+    grid = blurred;
+  }
+  return (x: number, y: number): number => {
+    const i = Math.min(N - 1, Math.max(0, Math.floor((x + EDGE) / CELL)));
+    const j = Math.min(N - 1, Math.max(0, Math.floor((y + EDGE) / CELL)));
+    return 1 - Math.exp(-grid[j * N + i]! / 400_000);
+  };
+})();
+
+/** How bright a place's lights are, 0 to 1, by its people: a village of 1,000 dim, a city of 12 million or more brightest. */
+export const brightness = (people: number): number => Math.min(1, Math.log10(people / 1000) / 4.1);
+
+/** One light: where it is, and how bright, 0 to 1 (a village's dim, a big city's core bright). */
+export interface Light {
+  x: number;
+  y: number;
+  heat: number;
+}
+
+/**
+ * India's lights: a jittered grid `spacing` apart (in the plane's units, about a degree), thinned and dimmed where few
+ * people live, and one more light for every `perLight` people in a place, spread over a city's breadth (wider for a
+ * bigger one) and brighter toward its core. A place smaller than `perLight` is lit by chance in proportion.
+ */
+export function lights(spacing: number, perLight: number, next: () => number): Light[] {
+  const out: Light[] = [];
+  for (let y = -EDGE; y <= EDGE; y += spacing * 0.866) {
+    const row = Math.round(y / spacing);
+    for (let x = -EDGE; x <= EDGE; x += spacing) {
+      const px = x + (row % 2 ? spacing / 2 : 0) + (next() - 0.5) * spacing * 0.7;
+      const py = y + (next() - 0.5) * spacing * 0.7;
+      const life = peopled(px, py);
+      if (next() < 0.2 + 0.8 * life && inside(px, py)) {
+        out.push({ x: px, y: py, heat: 0.15 * life });
+      }
+    }
+  }
+  for (const [cx, cy, people] of PEOPLE) {
+    const count = Math.floor(people / perLight + next());
+    // About a city's breadth: Mumbai's lights spread some 30 km, a town's a kilometre or two.
+    const sigma = 0.0009 * Math.sqrt(people / 1000) + 0.004;
+    const size = brightness(people);
+    for (let i = 0; i < count; i++) {
+      const angle = next() * Math.PI * 2;
+      const r2 = -2 * Math.log(1 - next() * 0.99);
+      const px = cx + Math.cos(angle) * Math.sqrt(r2) * sigma;
+      const py = cy + Math.sin(angle) * Math.sqrt(r2) * sigma;
+      if (inside(px, py)) {
+        out.push({ x: px, y: py, heat: size * (0.55 + 0.45 * Math.exp(-r2 / 2)) });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * How many lights crowd around each, per square unit of the plane, from a count in small cells: where they crowd, the
+ * field gives each a share of the light, so a city's core is as bright as its size says and never a clipped white blob.
+ */
+export function crowding(positions: ArrayLike<number>, stride: number): Float32Array {
+  const CELL = 0.04;
+  const N = Math.ceil((EDGE * 2) / CELL);
+  const count = Math.floor(positions.length / stride);
+  const cells = new Uint16Array(N * N);
+  const cellOf = (k: number) => {
+    const i = Math.min(N - 1, Math.max(0, Math.floor((positions[k * stride]! + EDGE) / CELL)));
+    const j = Math.min(N - 1, Math.max(0, Math.floor((positions[k * stride + 1]! + EDGE) / CELL)));
+    return [i, j] as const;
+  };
+  for (let k = 0; k < count; k++) {
+    const [i, j] = cellOf(k);
+    cells[j * N + i] = Math.min(65535, cells[j * N + i]! + 1);
+  }
+  const crowd = new Float32Array(count);
+  for (let k = 0; k < count; k++) {
+    const [i, j] = cellOf(k);
+    let sum = 0;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        sum += cells[Math.min(N - 1, Math.max(0, j + dj)) * N + Math.min(N - 1, Math.max(0, i + di))]!;
+      }
+    }
+    crowd[k] = sum / (9 * CELL * CELL);
+  }
+  return crowd;
+}
+
 export interface Field {
   /** x, y, z per point; z is a little depth so the map has a body when it tilts. */
   positions: Float32Array;
-  /** 0 to 1 per point: how near a city it is, which makes it brighter and likelier to wake. */
+  /** 0 to 1 per point: how bright it is, a city's core brightest, which also makes it likelier to wake. */
   heat: Float32Array;
   /** 0 to 1 per point, for twinkling out of step. */
   seeds: Float32Array;
+  /** How many lights crowd around each, per square unit of the plane ([crowding]). */
+  crowd: Float32Array;
   count: number;
   /** The cities on the plane, for the arcs' ends. */
   cities: Array<[number, number]>;
 }
 
 /**
- * The points: a jittered grid inside the outline, `spacing` apart (in the plane's units, about a degree), and more of
- * them around the cities. About 5,000 at 0.3, 2,500 at 0.42.
+ * The points for the Rent and Earn pages' fields and the still frame: India's lights with the grid `spacing` apart (in
+ * the plane's units, about a degree) and a light for every 500,000 people at 0.3, fewer as the spacing widens. About
+ * 5,000 at 0.3, 3,000 at 0.44.
  */
 export function field(spacing: number): Field {
   const next = random(7);
   const cities = CITIES.map(([lon, lat]) => project(lon, lat));
-  const positions: number[] = [];
-  const heat: number[] = [];
-  const seeds: number[] = [];
-  const warmth = (x: number, y: number) =>
-    CITIES.reduce((sum, city, index) => {
-      const [cx, cy] = cities[index]!;
-      const d2 = (x - cx) ** 2 + (y - cy) ** 2;
-      return sum + city[2] * Math.exp(-d2 / 1.6);
-    }, 0);
-  const push = (x: number, y: number) => {
-    const warm = Math.min(1, warmth(x, y));
-    positions.push(x, y, (next() - 0.5) * 0.35);
-    heat.push(warm);
-    seeds.push(next());
-  };
-  for (let y = -15; y <= 15; y += spacing * 0.866) {
-    const row = Math.round(y / spacing);
-    for (let x = -15; x <= 15; x += spacing) {
-      const px = x + (row % 2 ? spacing / 2 : 0) + (next() - 0.5) * spacing * 0.5;
-      const py = y + (next() - 0.5) * spacing * 0.5;
-      if (inside(px, py)) {
-        push(px, py);
-      }
-    }
-  }
-  // The cities' own clusters: laptops are where people are.
-  CITIES.forEach((city, index) => {
-    const [cx, cy] = cities[index]!;
-    const extra = Math.round((city[2] * 60 * 0.3) / spacing);
-    for (let i = 0; i < extra; i++) {
-      const angle = next() * Math.PI * 2;
-      const radius = Math.sqrt(-2 * Math.log(1 - next() * 0.98)) * 0.45;
-      const px = cx + Math.cos(angle) * radius;
-      const py = cy + Math.sin(angle) * radius;
-      if (inside(px, py)) {
-        push(px, py);
-      }
-    }
-  });
+  const lit = lights(spacing, (500_000 * spacing) / 0.3, next);
+  const positions = Float32Array.from(lit.flatMap(({ x, y }) => [x, y, (next() - 0.5) * 0.35]));
   return {
-    positions: Float32Array.from(positions),
-    heat: Float32Array.from(heat),
-    seeds: Float32Array.from(seeds),
-    count: heat.length,
+    positions,
+    crowd: crowding(positions, 3),
+    heat: Float32Array.from(lit, ({ heat }) => heat),
+    seeds: Float32Array.from(lit, () => next()),
+    count: lit.length,
     cities,
   };
 }
