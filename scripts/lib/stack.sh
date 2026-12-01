@@ -115,10 +115,11 @@ stack_start_control_plane() {
 # fake RazorpayX too (ADR 0040, FakeRazorpayXServer), its payouts' webhooks to this stack: $state/fake-razorpayx.pid,
 # $out/fake-razorpayx.log.
 stack_start_fake_razorpay() {
-  local classpath="$state/fake-razorpay.classpath"
+  # The build writes the test classpath as it compiles the tests (control-plane/pom.xml, maven-dependency-plugin).
+  local classpath="$root/control-plane/target/test.classpath"
   (
     cd "$root/control-plane"
-    ./mvnw -B -q test-compile dependency:build-classpath -Dmdep.includeScope=test -Dmdep.outputFile="$classpath"
+    ./mvnw -B -q test-compile
   ) >"$out/fake-razorpay-build.log" 2>&1 || fail "the fake Razorpay didn't build; see $logs_dir/fake-razorpay-build.log"
   java -cp "$root/control-plane/target/test-classes:$(cat "$classpath")" \
     com.idleo.controlplane.razorpay.FakeRazorpayServer "$razorpay_port" "$api/v1/payments/razorpay/webhook" \
