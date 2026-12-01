@@ -158,12 +158,17 @@ class SessionStarts implements SessionCredentials {
         var sessionId = UUID.fromString(start.getSessionId());
         record Current(
                 @Nullable Integer resumeAttempt, @Nullable Integer resumeSeq) {}
+        // The session's row stays locked until the delivery that sends this start has recorded it. A cancel
+        // meanwhile waits, then sees the start was sent and tells the agent to stop; one that came first has
+        // ended the attempt, so the start is withdrawn, never sent. Taken first, it also keeps the delivery's
+        // locks in the cancel's order (the session, then its attempt), so the two can't deadlock.
         var current = jdbc.sql("""
                         select a.resume_from_attempt, a.resume_from_seq
                         from sessions.sessions s
                         join sessions.attempts a on a.session_id = s.id and a.attempt = s.attempt
                         where s.id = :sessionId and s.attempt = :attempt and s.host_id = :hostId
                           and a.command_id = :commandId and s.state in ('PROVISIONING', 'RUNNING')
+                        for update of s
                         """)
                 .param("sessionId", sessionId)
                 .param("attempt", start.getAttempt())
