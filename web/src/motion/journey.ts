@@ -289,7 +289,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
         float close = 1.0 - smoothstep(uMax * 0.5, uMax, vCore / (1.0 + vWake));
         // Every light adds a little to the land's own glow, the cities and the coast more, each its share where they crowd;
         // the woken and their pulse in full.
-        // (A glow's light is a sixth of its square's: exp(-6r²) over the disc.)
+        // (A glow's light is a sixth of its square's: exp(-6 r^2) over the disc.)
         float lit = (0.02 + vHeat * vHeat * 0.2 + vBorder * 0.06) * share(0.131 * size * size);
         vHalo = (lit + vWake * 0.8 + vFlash * 0.9) * close * uGain;
         gl_PointSize = vHalo > 0.01 ? size : 0.0;
