@@ -54,6 +54,18 @@ function reveals(): void {
       if (!below(heading)) {
         continue;
       }
+      // On a phone a heading arrives while the scroll hands one stop to the next: it comes whole, by fading and rising,
+      // since a line rising out of its mask, caught mid-way in a quick scroll, reads as struck through.
+      if (innerWidth < layout.breakpoints.md) {
+        gsap.from(heading, {
+          y: 24,
+          opacity: 0,
+          duration: REVEAL,
+          ease: EASE,
+          scrollTrigger: { trigger: heading, start: "top 92%", once: true },
+        });
+        continue;
+      }
       SplitText.create(heading, {
         type: "lines",
         mask: "lines",
