@@ -30,7 +30,10 @@ function fillRow(row: HTMLElement, data: ClassRow): void {
   row.dataset.state = "loaded";
 }
 
-/** Live figures in place of the typical ones; if the API can't be reached, the typical ones stay, labelled so. */
+/**
+ * Live figures in place of the typical ones; if the API can't be reached, the typical ones stay, labelled so, and if a
+ * refresh fails, the last figures stay and the status line says from when.
+ */
 function render(root: HTMLElement, outcome: Outcome): void {
   if (outcome.kind === "failed") {
     return;
@@ -56,9 +59,12 @@ function render(root: HTMLElement, outcome: Outcome): void {
     );
   }
   const live = data.classes.some((row) => row.livePricePaisePerHour);
+  const asOf = timeOfDay(new Date(data.asOf));
   show(
     part(root, "status"),
-    `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${timeOfDay(new Date(data.asOf))}.`,
+    outcome.kind === "stale"
+      ? `Couldn't refresh. Showing prices from ${asOf}; we'll try again in a minute.`
+      : `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${asOf}.`,
   );
   const credit = part(root, "credit");
   if (credit && data.startingCreditPaise !== null) {

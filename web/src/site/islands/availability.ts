@@ -2,7 +2,7 @@ import type { PublicAvailability } from "../pricing";
 
 /**
  * Asks GET /v1/public/availability for the pages that show live figures (ADR 0029), once the page has painted and
- * again each minute while it's visible. A failed refresh keeps the last figures and says so; "Try again" asks at once.
+ * again each minute while it's visible. A failed refresh keeps the last figures and says so, and asks again a minute later.
  * Plain script: nothing of the app is loaded here.
  */
 export type Outcome =
@@ -12,7 +12,7 @@ export type Outcome =
 
 const REFRESH_MS = 60_000;
 
-export function watchAvailability(api: string, onChange: (outcome: Outcome) => void): { retry: () => void } {
+export function watchAvailability(api: string, onChange: (outcome: Outcome) => void): void {
   let last: PublicAvailability | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,7 +43,6 @@ export function watchAvailability(api: string, onChange: (outcome: Outcome) => v
 
   // After the first paint, so the page never waits on it.
   requestAnimationFrame(() => setTimeout(() => void load(), 0));
-  return { retry: () => void load() };
 }
 
 export const timeOfDay = (when: Date): string =>

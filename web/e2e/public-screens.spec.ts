@@ -52,7 +52,7 @@ for (const path of PAGES) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // The live figures have arrived, so axe sees the settled page.
     if (path === "/pricing/") {
-      await expect(page.getByText("Prices as of")).toBeVisible();
+      await expect(page.getByText(/, as of \d/)).toBeVisible();
     }
     if (path === "/contact/" || path === "/privacy/") {
       await expect(page.getByText("grievance@example.invalid")).toBeVisible();
@@ -131,7 +131,7 @@ test.describe("what loads", () => {
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
     await page.goto("/pricing/");
-    await expect(page.getByText("Prices as of")).toBeVisible();
+    await expect(page.getByText(/, as of \d/)).toBeVisible();
     expect(
       requests.filter((path) => path.endsWith(".js")).every((path) => path.startsWith("/site-assets/")),
     ).toBe(true);
@@ -164,21 +164,23 @@ test.describe("what loads", () => {
 });
 
 test.describe("pricing", () => {
-  test("holds its place while waiting, then shows live and typical ranges, said to be so", async ({
+  test("shows the typical ranges while it waits, then the live ones in their place, each said to be so", async ({
     page,
   }) => {
     await fakeApi(page, { "/v1/public/availability": "hold" });
     await page.goto("/pricing/");
-    await expect(page.getByText("Looking up today's prices…")).toBeVisible();
+    // Nothing waits to be filled: the price table's typical figures are there from the first paint, said to be typical.
     const row = page.locator('[data-class-row="12"]');
+    await expect(row.locator('[data-role="price"]')).toHaveText(/^₹[\d.]+–[\d.]+ an hour$/);
+    await expect(row.locator('[data-role="kind"]')).toHaveText("Typical");
+    await expect(page.getByText(/^Typical prices, from our price table\./)).toBeVisible();
     const waiting = await row.boundingBox();
-    await expect(row.locator('[data-role="skeleton"]')).toBeVisible();
 
     await page.unrouteAll();
     await fakeApi(page, { "/v1/public/availability": { json: availability(10_000) } });
     await page.reload();
     await expect(row.getByText("₹7.20–10.80 an hour")).toBeVisible();
-    await expect(row.getByText("Right now, across the hosts online")).toBeVisible();
+    await expect(row.getByText("Live, across the hosts online")).toBeVisible();
     expect(await row.boundingBox()).toEqual(waiting);
     // Under three hosts, only the typical range, and it says so.
     const eight = page.locator('[data-class-row="8"]');
@@ -205,19 +207,27 @@ test.describe("pricing", () => {
     await expectAccessible(page);
   });
 
-  test("says what happened when it can't load, and tries again", async ({ page }, info) => {
+  test("keeps the typical figures, said to be so, when it can't load, and tries again a minute later", async ({
+    page,
+  }, info) => {
+    await page.clock.install({ time: new Date("2026-10-13T10:05:00Z") });
+    let calls = 0;
     await fakeApi(page, {
-      "/v1/public/availability": (call) => (call === 1 ? { status: 503 } : { json: availability() }),
+      "/v1/public/availability": (call) => {
+        calls = call;
+        return call === 1 ? { status: 503 } : { json: availability() };
+      },
     });
     await page.goto("/pricing/");
-    await expect(
-      page.getByText("We couldn't load today's prices. Check your connection and try again."),
-    ).toBeVisible();
+    await expect.poll(() => calls).toBe(1);
+    const row = page.locator('[data-class-row="12"]');
+    await expect(row.locator('[data-role="kind"]')).toHaveText("Typical");
+    await expect(page.getByText(/^Typical prices, from our price table\./)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "public-pricing-error");
-    await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText("Prices as of")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+    await page.clock.runFor(61_000);
+    await expect(page.getByText(/, as of \d/)).toBeVisible();
+    await expect(row.getByText("₹7.20–10.80 an hour")).toBeVisible();
   });
 
   test("keeps the last figures and says when a refresh fails", async ({ page }) => {
@@ -226,11 +236,10 @@ test.describe("pricing", () => {
       "/v1/public/availability": (call) => (call === 1 ? { json: availability() } : { status: 503 }),
     });
     await page.goto("/pricing/");
-    await expect(page.getByText("Prices as of")).toBeVisible();
+    await expect(page.getByText(/, as of \d/)).toBeVisible();
     await page.clock.runFor(61_000);
-    await expect(page.getByText(/Couldn't refresh\. Showing prices from/)).toBeVisible();
+    await expect(page.getByText(/Couldn't refresh\. Showing prices from \d/)).toBeVisible();
     await expect(page.locator('[data-class-row="12"]').getByText("₹7.20–10.80 an hour")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
   for (const path of ["/rent/", "/pricing/", "/earn/"]) {
