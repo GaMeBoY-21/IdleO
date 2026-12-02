@@ -1,7 +1,7 @@
 # Findings the nightly scan (scripts/images/scan-deployed.sh, ADR 0048) accepts in vendors' images, each scoped to the
 # binary or package it's in, with why and an expiry at most 60 days away, after which it fails again until it's
 # looked at; scripts/checks/deploy.sh refuses an entry without a reason, scope or such an expiry. Every vendor below is
-# on its latest release; the entries go when Renovate's weekly pull request brings the one with the fix. Nothing on our
+# on its latest release; the entries go when Renovate's weekly cluster-vendors branch brings the one with the fix. Nothing on our
 # own images is ever accepted: they're scanned without this file, here and in .github/workflows/images.yml.
 vulnerabilities:
   # CloudNativePG's operator 1.30.1 (ghcr.io/cloudnative-pg/cloudnative-pg), its latest release (2026-09-23), is built

@@ -20,11 +20,11 @@ The message names it:
 | The message says | What it is | What to do |
 | --- | --- | --- |
 | `ValidatingAdmissionPolicy 'idleo-images-pinned' ... pinned by digest` | An image by tag | Pin it: `name:tag@sha256:…`. Ours are pinned by `release.yaml` (`scripts/deploy/release.py`); a vendor's in its HelmRelease's values |
-| `... 'idleo-images-pinned' ... allowed repositories` | A repository not on the list, or a name without its registry (`valkey/valkey` for `docker.io/valkey/valkey`) | Name the registry. A new vendor image goes on the list in `images-pinned.yaml`, in a reviewed pull request; say in ADR 0048's list whether it's signed |
+| `... 'idleo-images-pinned' ... allowed repositories` | A repository not on the list, or a name without its registry (`valkey/valkey` for `docker.io/valkey/valkey`) | Name the registry. A new vendor image goes on the list in `images-pinned.yaml`, in a commit of its own; say in ADR 0048's list whether it's signed |
 | `... 'idleo-images-pinned' ... tagged latest` | `:latest` | Use the release's own tag and digest |
 | `... 'idleo-pods-unprivileged' ...` or `violates PodSecurity "restricted"` | A pod asking for more than it may | Fix the pod: non-root, read-only root, all capabilities dropped, no privilege escalation, `seccompProfile: RuntimeDefault`, no host anything. Never relabel the namespace to get past it |
 | `ImageValidatingPolicy idleo-images-signed ... no signature` (or `bill of materials`, `provenance`) | One of ours without the images workflow's signature or attestations | See "Signing or policy?" below |
-| `idleo-<vendor>-signed ... no signature` | A vendor image without its release workflow's signature | The pinned digest isn't the vendor's release: check it (below). A vendor that changed how it signs needs its policy changed, in a reviewed pull request |
+| `idleo-<vendor>-signed ... no signature` | A vendor image without its release workflow's signature | The pinned digest isn't the vendor's release: check it (below). A vendor that changed how it signs needs its policy changed, in a commit of its own |
 | `failed calling webhook ... kyverno` | Kyverno isn't answering: the check failed closed | kyverno.md |
 | `Get "https://ghcr.io/v2/": ...` or `... (or GHCR or Sigstore could not be reached to check one ...)` | A new digest while Kyverno can't reach GHCR or Sigstore: it can't be checked, so it's refused | kyverno.md, "It's up but can't verify". Pods whose images a verified controller already names still start |
 
@@ -36,7 +36,7 @@ For one of our images, ask the same question by hand, from a machine with `cosig
 scripts/images/verify.sh ghcr.io/gameboy-21/idleo-control-plane@sha256:<the digest the pod named>
 ```
 
-- **verify.sh fails too**: the image is the problem. The usual cause is a digest that was never published by the images workflow on main: a pull request's build, a hand-typed digest, a copy from somewhere else. Take the digests `scripts/deploy/release.py` resolves for a commit of main, which the deploy pull request does by itself. If the images workflow's signing step failed on main, the build has no signature: run the workflow again for that commit, don't deploy it.
+- **verify.sh fails too**: the image is the problem. The usual cause is a digest that was never published by the images workflow on main: a Renovate branch's build, a hand-typed digest, a copy from somewhere else. Take the digests `scripts/deploy/release.py` resolves for a commit of main, which the staging deploy does by itself. If the images workflow's signing step failed on main, the build has no signature: run the workflow again for that commit, don't deploy it.
 - **verify.sh passes, Kyverno refuses**: the policy is the problem. Compare `images-signed.yaml`'s `subjectRegExp` with what verify.sh checked (the workflow's path and `refs/heads/main` or `refs/tags/v…`); a renamed workflow or a new release branch needs both changed together. Kyverno also needs to reach GHCR, Sigstore's transparency log and its TUF mirror on HTTPS: its log (`kubectl -n kyverno logs deploy/kyverno-admission-controller`) says if it couldn't. Its network policy is in `deploy/infrastructure/base/kyverno.yaml`.
 
 For a vendor image, `cosign verify <image@digest> --certificate-identity-regexp '<the policy's subjectRegExp>' --certificate-oidc-issuer https://token.actions.githubusercontent.com` answers the same question.

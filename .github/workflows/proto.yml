@@ -2,11 +2,9 @@ name: proto
 
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     paths: ["proto/**", ".github/workflows/proto.yml", "scripts/checks/proto.sh"]
-  # No path filter on pull requests: the ruleset on main requires this workflow's checks, and a check that never starts
-  # would block the merge. Pushes to main still run only for the paths that matter.
-  pull_request:
   # Run by hand too, to check any commit against this workflow.
   workflow_dispatch:
 
@@ -26,8 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history, so the breaking check can read the base branch
-          # from the local .git (the repository is private).
+          # Full history, so the breaking check can read the commit before from the local .git.
           fetch-depth: 0
       # Only installs buf; the checks are the same as scripts/check-all.sh runs (scripts/checks/proto.sh).
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
@@ -36,7 +33,11 @@ jobs:
           setup_only: true
       - name: Lint, format and build
         run: scripts/checks/proto.sh
-      - name: No breaking change against the base branch
-        if: github.event_name == 'pull_request'
+      # On main, against the commit before the push (rule 8: .proto changes are additive). Elsewhere proto.sh has compared
+      # with main already.
+      - name: No breaking change against the commit before
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.before, '0000000')
         working-directory: proto
-        run: buf breaking --against '../.git#commit=${{ github.event.pull_request.base.sha }},subdir=proto'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: buf breaking --against "../.git#commit=$BEFORE,subdir=proto"

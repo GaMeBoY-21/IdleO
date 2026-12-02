@@ -4,10 +4,10 @@ vulnerability (one Trivy knows a fixed version for) or any CRITICAL or HIGH secr
 accepted, so no ignore file is read here.
 
     scan-gate.py REPORT                          main's build: every finding fails
-    scan-gate.py REPORT --baseline MAIN          a pull request: a vulnerability fails only if main's last scan of the
+    scan-gate.py REPORT --baseline MAIN          a Renovate branch: a vulnerability fails only if main's last scan of the
                                                  same image doesn't have it (the same id in the same package); a secret
                                                  always fails
-    scan-gate.py REPORT --baseline-missing WHY   a pull request whose baseline couldn't be fetched: every finding fails
+    scan-gate.py REPORT --baseline-missing WHY   a Renovate branch whose baseline couldn't be fetched: every finding fails
     scan-gate.py --age STATE NOW REPORT...       the nightly scan of what main deployed: keeps each finding's first night
                                                  in STATE (JSON) and prints the oldest one's age in seconds (0: none)
 
@@ -59,7 +59,7 @@ def load(path: str) -> dict:
 
 
 def gate(report: dict, baseline: dict | None, missing: str | None) -> tuple[list[dict], list[dict]]:
-    """(failing, inherited): on main or without a baseline every finding fails; on a pull request a vulnerability
+    """(failing, inherited): on main or without a baseline every finding fails; on a Renovate branch a vulnerability
     main's last scan of the same image already had is inherited, reported but not failing."""
     found = findings(report)
     if baseline is None:

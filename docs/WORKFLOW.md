@@ -4,7 +4,7 @@
 
 - **The product owner:** decides what gets built; owns accounts, real data and deployment. Pastes each prompt into Claude Code and pastes its report back to the architect.
 - **Claude desktop (architect and reviewer):** does not write application code. Writes each step's prompt as a Markdown file in `private/next-prompts/` (git-ignored; used prompts move to `private/prompts-done/`), checks every report against the actual code, and recommends what comes next.
-- **Claude Code in VS Code (builder):** builds, runs the fast checks on what changed, commits and pushes straight to main (no pull requests, ADR 0044), reads last night's long suites at the start of a session, and reports back.
+- **Claude Code in VS Code (builder):** builds, runs the fast checks on what changed, commits and pushes straight to main (no pull requests, ADR 0044 and ADR 0064), reads last night's long suites at the start of a session, and reports back.
 
 ## The loop
 

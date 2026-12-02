@@ -12,8 +12,8 @@ token (ADR 0048), so a broken-into pod can read only what is mounted into it. k3
 (`deploy/k3s/server/`).
 
 **When to rotate:** at once when one may have leaked (a laptop lost, a log that printed it, someone who had it leaving,
-`docs/runbooks/breach.md`); otherwise on the cadence in the table. Each rotation is a pull request changing only the
-environment's SOPS file, like a deploy (ADR 0046), except where the table says the provider's console is the first step.
+`docs/runbooks/breach.md`); otherwise on the cadence in the table. Each rotation is a commit to main changing only the
+environment's SOPS file (ADR 0046), except where the table says the provider's console is the first step.
 
 ## The inventory
 
@@ -36,7 +36,7 @@ environment's SOPS file, like a deploy (ADR 0046), except where the table says t
 | Identity provider admin credentials | Firebase's admin API (ADR 0009) | SOPS, `control-plane.yaml` (a file) | control plane | yearly, or at once | `docs/runbooks/identity-provider-setup.md` |
 | Payer UPI pepper | Payers' UPI IDs, hashed | SOPS, `control-plane.yaml` | control plane | never by itself (`payer-upi-pepper.md`) | — |
 | The environment's age key | Every SOPS file of that environment | `private/k8s/age/` on Nikki's Mac; the cluster's `sops-age` Secret | Nikki, Flux | at once only | `scripts/deploy/age-key.sh` |
-| `DEPLOY_APP_PRIVATE_KEY` (GitHub) | The deploy app that opens and merges deploy pull requests | GitHub Actions secret | `images.yml`, `promote.yml` | yearly, or at once | the next deploy pull request |
+| `DEPLOY_APP_PRIVATE_KEY` (GitHub) | The deploy app that commits the releases and runs Renovate | GitHub Actions secret | `images.yml`, `promote.yml`, `renovate.yml` | yearly, or at once | the next staging deploy |
 | `GRAFANA_CLOUD_OTLP_*` (GitHub and clusters) | Sending metrics, logs and traces | GitHub Actions secret; SOPS (monitoring) | the reporters, the cluster's collector | yearly, or at once | the long suites' next report |
 | `SOPS_AGE_KEY_LOCAL` (GitHub) | The local cluster's committed stand-ins, nothing real | GitHub Actions secret | the k8s, gitops, security, failover jobs | when the local key changes | every nightly cluster job |
 | The agent's release signing key (Ed25519) | Every agent release | offline, never on a server | Nikki, at release | at once only | `docs/runbooks/rolling-out-an-agent-release.md` |
@@ -47,8 +47,8 @@ Images are signed keylessly (cosign with GitHub's OIDC, ADR 0048): there is no s
 ## The rotation, in general
 
 1. Make the new value (`openssl rand -hex 24` for a password; the provider's console for a provider's key).
-2. `sops edit deploy/clusters/<env>/secrets/<namespace>/<file>.yaml`, change the value, and open the pull request; once
-   merged, Flux applies it within its interval (`flux reconcile kustomization secrets -n flux-system` to hurry it).
+2. `sops edit deploy/clusters/<env>/secrets/<namespace>/<file>.yaml`, change the value, and commit and push it to main;
+   Flux applies it within its interval (`flux reconcile kustomization secrets -n flux-system` to hurry it).
 3. Restart what reads it (`kubectl -n idleo rollout restart deployment idleo-control-plane-primary`, and the scanner for
    its token); readiness must come back UP on every pod.
 4. Check the old value no longer works, then revoke it at the provider where there is one.

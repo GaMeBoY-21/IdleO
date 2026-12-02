@@ -2,10 +2,9 @@ name: workflows
 
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     paths: [".github/**", "scripts/checks/workflows.sh"]
-  # No path filter on pull requests, so a pull request that changes a workflow is always checked.
-  pull_request:
   workflow_dispatch:
 
 concurrency:

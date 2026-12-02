@@ -1,24 +1,23 @@
 name: images
 
 # The server's container images (ADR 0045): control-plane, web and scanner (the database's is CloudNativePG's own, ADR
-# 0047). Each is built and scanned on every pull request, which fails only on a fixable CRITICAL or HIGH finding
-# main's last scan doesn't have; on main every fixable finding fails it (ADR 0048; scripts/images/scan-gate.py). On
+# 0047). Each is built and scanned on every push to a Renovate branch, which fails only on a fixable CRITICAL or HIGH
+# finding main's last scan doesn't have; on main every fixable finding fails it (ADR 0048; scripts/images/scan-gate.py). On
 # main (and a release tag) the very bytes that were scanned are pushed to GHCR, signed keylessly with cosign (this
 # workflow's GitHub identity; no key is stored anywhere), and given a CycloneDX bill of materials and a build
 # provenance attestation. scripts/images/verify.sh checks all three. The Helm chart (deploy/helm/idleo) is
 # published beside them as an OCI artifact, versioned with the commit and signed the same way, for Flux to verify.
-# Then, on main, staging is deployed (ADR 0046): a pull request pins main's newest build in deploy/clusters/staging/, and merges
-# itself once the required checks pass. Only main and release tags publish: a run by hand on any other branch builds
-# and scans, nothing more.
+# Then, on main, staging is deployed (ADR 0064): once every push suite on the commit has passed, the deploy app commits
+# main's newest build, pinned in deploy/clusters/staging/, straight to main. Only main and release tags publish: a run on
+# any other branch (Renovate's) builds and scans, nothing more.
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one that passes merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     tags: ["v*"]
     # Every change to main gets images tagged with its commit, but for a deploy, which changes only an environment's
-    # release (deploy/clusters/<env>/): building again would open the next deploy, and so on for ever.
+    # release (deploy/clusters/<env>/): building again would commit the next deploy, and so on for ever.
     paths-ignore: ["deploy/clusters/**"]
-  # No path filter: every pull request has them scanned.
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -39,7 +38,7 @@ jobs:
   build:
     name: image ${{ matrix.image }}
     runs-on: ubuntu-24.04
-    # actions: read, for a pull request to fetch main's last scan of the image (its baseline).
+    # actions: read, for a Renovate branch to fetch main's last scan of the image (its baseline).
     permissions:
       contents: read
       actions: read
@@ -76,7 +75,7 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/scan:/scan" \
             "$TRIVY_IMAGE" image --no-progress --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed \
             --format json --output "/scan/${{ matrix.image }}.json" "idleo-${{ matrix.image }}:ci"
-      # Main keeps every scan, red or green: it's what a pull request is judged against (ADR 0048).
+      # Main keeps every scan, red or green: it's what a Renovate branch is judged against (ADR 0048).
       - name: Keep main's scan
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -84,9 +83,9 @@ jobs:
           name: scan-${{ matrix.image }}
           path: scan/${{ matrix.image }}.json
           retention-days: 90
-      # A pull request: main's last scan of the image, from its newest finished run that kept one.
+      # A Renovate branch: main's last scan of the image, from its newest finished run that kept one.
       - name: Main's last scan
-        if: github.event_name == 'pull_request'
+        if: startsWith(github.ref, 'refs/heads/renovate/')
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ${{ matrix.image }}
@@ -101,17 +100,17 @@ jobs:
           done
           [[ -s "scan/main/$IMAGE.json" ]] ||
             echo "none of main's last 20 finished runs kept a scan of $IMAGE" >scan/main-missing
-      # Main (and a tag, or a run by hand): every fixable CRITICAL or HIGH vulnerability, and any secret, fails. A pull
-      # request: only a vulnerability main's last scan doesn't have fails, and any secret; one main has too is printed
-      # and left to main's own alerts (a ticket while it's red, a page once a finding is a week old). With no baseline,
-      # every finding fails.
+      # Main (and a tag, or a run by hand): every fixable CRITICAL or HIGH vulnerability, and any secret, fails. A
+      # Renovate branch: only a vulnerability main's last scan doesn't have fails, and any secret; one main has too is
+      # printed and left to main's own alerts (a ticket while it's red, a page once a finding is a week old). With no
+      # baseline, every finding fails.
       - name: Gate
         env:
           IMAGE: ${{ matrix.image }}
-          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           gate=(python3 scripts/images/scan-gate.py "scan/$IMAGE.json" --count scan/findings.txt)
-          if [[ "$EVENT" == pull_request ]]; then
+          if [[ "$REF" == refs/heads/renovate/* ]]; then
             if [[ -s "scan/main/$IMAGE.json" ]]; then
               gate+=(--baseline "scan/main/$IMAGE.json")
             else
@@ -133,7 +132,7 @@ jobs:
           path: idleo-${{ matrix.image }}.tar.gz
           retention-days: 1
       # Main's result, with its findings' count, to Grafana Cloud: a red build of main is a ticket (ImageBuildFailing,
-      # ops/alerts/security.yaml). The action reports nothing from a pull request.
+      # ops/alerts/security.yaml). The action reports nothing from another branch.
       - name: Report
         if: always()
         uses: ./.github/actions/report-suite
@@ -254,38 +253,24 @@ jobs:
     needs: chart
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # The deploy branch and its pull request are the deploy app's, with a token of its own; this job's own token only
-    # reads (and checks the attestations).
-    # The deploy app's token lasts an hour; the pull request's checks take about 15 minutes.
-    timeout-minutes: 55
-    # Only the newest commit deploys: a newer run's deploy cancels an older one still waiting on its pull request's
-    # checks, which it closes as superseded, so two deploys never race to change the same file.
+    # Up to an hour waiting for the push suites (the control plane's take about 15 minutes), then the push.
+    timeout-minutes: 80
+    # Only the newest commit deploys: a newer run's deploy cancels an older one still waiting on its suites, so two
+    # deploys never race to change the same file.
     concurrency:
       group: deploy-staging
       cancel-in-progress: true
+    # This job's own token only reads: the commit, the runs and the attestations. The push is the deploy app's.
     permissions:
       contents: read
-      checks: read
-      statuses: read
-      pull-requests: read
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      # The deploy app's token (ADR 0046): its pull request starts its own checks, as a person's does.
-      - name: The deploy app's token
-        id: app
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          client-id: ${{ vars.DEPLOY_APP_CLIENT_ID }}
-          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-      # Main's newest commit, not this run's: the deploy branch is built on it, so a deploy merged since this run began
-      # can't leave its pull request in conflict (one in conflict never starts its checks).
+      # Main's newest commit, not this run's: the deploy is committed on top of it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          token: ${{ steps.app.outputs.token }}
           ref: main
           fetch-depth: 0
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
@@ -300,31 +285,50 @@ jobs:
           newest="$(git log -1 --format=%H HEAD -- . ':(exclude)deploy/clusters')"
           target="$GITHUB_SHA"
           git merge-base --is-ancestor "$newest" "$GITHUB_SHA" || target="$newest"
+          previous="$(scripts/deploy/release.py commit staging)"
           if scripts/deploy/release.py write staging "$target" && scripts/deploy/verify-release.sh staging; then
             echo "commit=$target" >>"$GITHUB_OUTPUT"
+            echo "previous=$previous" >>"$GITHUB_OUTPUT"
           elif [[ "$target" != "$GITHUB_SHA" ]]; then
             echo "::notice::main has moved on to ${target:0:7}, whose build isn't published yet; its own run deploys it"
             git checkout -- deploy/clusters/staging
           else
             exit 1
           fi
-      - name: Open the pull request, and merge it once its checks pass
+      # Staging only ever gets a build whose push suites passed (ADR 0064): every one on this commit and on those since
+      # staging's release. One that failed stops the deploy here, red; one cancelled was started again by a newer push,
+      # whose own deploy follows.
+      - name: Wait for the push suites, and stop if one failed
+        id: suites
         if: steps.pin.outputs.commit != ''
         env:
+          COMMIT: ${{ steps.pin.outputs.commit }}
+          PREVIOUS: ${{ steps.pin.outputs.previous }}
+        run: |
+          status=0
+          scripts/deploy/suites-passed.py "$COMMIT" --since "$PREVIOUS" --wait 60 || status=$?
+          if ((status == 0)); then
+            echo "deploy=true" >>"$GITHUB_OUTPUT"
+          elif ((status == 2)); then
+            echo "::notice::a suite on ${COMMIT:0:7} was cancelled by a newer push; that commit's own run deploys it"
+          else
+            echo "::error::not deployed: a push suite on ${COMMIT:0:7} (or since staging's ${PREVIOUS:0:7}) didn't pass"
+            exit 1
+          fi
+      # The deploy app's token (ADR 0046), taken only now, so its hour is all the push's: a commit pushed with it starts
+      # main's suites, as a person's does.
+      - name: The deploy app's token
+        id: app
+        if: steps.suites.outputs.deploy == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.DEPLOY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Commit staging's release to main
+        if: steps.suites.outputs.deploy == 'true'
+        env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          CHECKS_TOKEN: ${{ github.token }}
           DEPLOY_APP_SLUG: ${{ steps.app.outputs.app-slug }}
           COMMIT: ${{ steps.pin.outputs.commit }}
-        run: |
-          short="${COMMIT:0:7}"
-          cat >body.md <<TEXT
-          Deploys $short to staging: the chart and the four images that commit's images workflow built, scanned and
-          signed, pinned by digest in \`deploy/clusters/staging/idleo/release.yaml\`, the only file this changes.
-
-          Every digest was verified before it was pinned (signature, bill of materials and build provenance from the
-          images workflow on main). Once merged, Flux applies it and Flagger releases the control plane as a canary.
-
-          Opened by the images workflow, run $GITHUB_RUN_ID (for ${GITHUB_SHA:0:7}), which merges it once every check on it
-          passes.
-          TEXT
-          scripts/deploy/open-pull-request.sh staging "deploy/staging-$short" "Deploy $short to staging" body.md --merge-when-green
+        run: scripts/deploy/commit-release.sh staging "deploy ${COMMIT:0:7} to staging"

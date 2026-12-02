@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The proof of GitOps and canary releases (ADR 0046; .github/workflows/gitops.yml runs it on pull requests that touch
-# deploy/, and weekly), on the Mac's cluster under Flux:
+# The proof of GitOps and canary releases (ADR 0046; .github/workflows/gitops.yml runs it every night and by
+# hand), on the Mac's cluster under Flux:
 #
 #   1. up.sh --gitops: Flux bootstrapped from this commit on GitHub; the Secrets decrypted from SOPS; the release
 #      installed, the control plane as Flagger's primary; and the cluster's Flux verifying staging's real chart with
@@ -101,7 +101,7 @@ release_image() {
   local_push "idleo-control-plane:$name" 2>>"$out/canary-test.log" || fail "the $name image couldn't be pushed"
 }
 
-# Releases control plane image $2 under tag $1, as a merged pull request would: Flux reads the new release and
+# Releases control plane image $2 under tag $1, as a deploy commit would: Flux reads the new release and
 # upgrades the chart, the migration Job runs, and Flagger starts the canary.
 release() {
   release_settings "$1" "$chart_digest" "$2"

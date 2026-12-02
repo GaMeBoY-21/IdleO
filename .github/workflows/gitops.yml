@@ -1,10 +1,10 @@
 name: gitops
 
 # GitOps and canary releases, proven on the Mac's cluster on a runner (ADR 0046): scripts/k8s/canary-test.sh bootstraps
-# Flux from this pull request's commit on GitHub (the Secrets decrypted from SOPS, staging's chart's signature checked), then
+# Flux from the run's commit on GitHub (the Secrets decrypted from SOPS, staging's chart's signature checked), then
 # releases a good version, which rolls through every canary step to promotion, and a bad one, which Flagger rolls back
-# by itself; an agent from the previous release works against both, and an incompatible migration is refused. On
-# changes to the deployment, and weekly. Not a required check: it takes about 40 minutes.
+# by itself; an agent from the previous release works against both, and an incompatible migration is refused. Every
+# night and by hand: it takes about 40 minutes.
 on:
   schedule:
     - cron: "43 20 * * *"
@@ -26,9 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The pull request's own commit, which Flux reads from GitHub (not the merge commit, which isn't there), and
-          # the whole history, for the previous release's agent.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The whole history, for the previous release's agent.
           fetch-depth: 0
       - name: Install the pinned Rust toolchain
         working-directory: agent
@@ -57,7 +55,7 @@ jobs:
           (umask 077 && printf '%s\n' "$KEY" >private/k8s/age/local.agekey)
       - name: Canary test
         env:
-          GITOPS_BRANCH: ${{ github.head_ref || github.ref_name }}
+          GITOPS_BRANCH: ${{ github.ref_name }}
         run: scripts/k8s/canary-test.sh
       - name: Memory
         if: always()

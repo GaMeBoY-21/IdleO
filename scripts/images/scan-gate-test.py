@@ -57,10 +57,10 @@ expect(open(count).read().strip() == "1", "main's count isn't 1")
 quiet = report(vulnerability("CVE-1", "a", fixed=""), vulnerability("CVE-2", "b", severity="MEDIUM"))
 expect(run(write("quiet.json", quiet)).returncode == 0, "an unfixed or MEDIUM finding failed")
 
-# A pull request: what main's last scan already had is inherited, reported, and doesn't fail it.
+# A Renovate branch: what main's last scan already had is inherited, reported, and doesn't fail it.
 baseline = write("baseline.json", report(ZLIB, name=IMAGE + "@sha256:" + "b" * 64))
 inherited = run(write("pr-same.json", report(ZLIB)), "--baseline", baseline, "--count", count)
-expect(inherited.returncode == 0, f"an inherited finding failed the pull request: {inherited.stdout}")
+expect(inherited.returncode == 0, f"an inherited finding failed the branch: {inherited.stdout}")
 expect("on main too, not this change's: HIGH CVE-2026-85091" in inherited.stdout, "the inherited finding isn't reported")
 expect(open(count).read().strip() == "0", "an inherited finding was counted")
 

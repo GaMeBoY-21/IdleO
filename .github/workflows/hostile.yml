@@ -4,8 +4,8 @@ name: hostile
 # distribution, because amd64 containers can't run containers under Rosetta; a GitHub runner is amd64, so here the sealed Linux
 # image is built for linux/amd64, natively, run as the stand-in "laptop" (scripts/dev-distro.sh: systemd as PID 1 in a privileged
 # container, our runner, our nftables rules, real containers), and the hostile job is run against it 16 ways. Every attempt
-# must fail, and an attack whose image didn't arrive is a FAIL, never a refusal. On a pull request that touches what they
-# prove, by hand, and weekly. Not a required check: it takes about 15 minutes.
+# must fail, and an attack whose image didn't arrive is a FAIL, never a refusal. By hand, and weekly: it takes about 15
+# minutes.
 on:
   workflow_dispatch:
   schedule:

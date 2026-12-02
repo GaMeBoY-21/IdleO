@@ -22,4 +22,4 @@ Then:
 
 ## The thresholds
 
-`hosts.rollouts.*` in application.yaml: the window (24 h), the fewest sessions (5), the lost-share margin (0.10), the fewest reconnects (3) and the factor over the rest (2). Change them with numbers from real hosts, in a pull request, saying why.
+`hosts.rollouts.*` in application.yaml: the window (24 h), the fewest sessions (5), the lost-share margin (0.10), the fewest reconnects (3) and the factor over the rest (2). Change them with numbers from real hosts, in a commit that says why.

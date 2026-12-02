@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The proof of the cluster's security (ADR 0048; .github/workflows/security.yml runs it on pull requests that touch
-# deploy/, and weekly), on the Mac's cluster under Flux, as production runs. It assumes a pod has been broken into and
+# The proof of the cluster's security (ADR 0048; .github/workflows/security.yml runs it every night and by
+# hand), on the Mac's cluster under Flux, as production runs. It assumes a pod has been broken into and
 # tries what the attacker would; every attempt must fail, and each "unreachable" has a control showing the same
 # address answers someone allowed to reach it, so a refusal means the policy and not an empty port.
 #

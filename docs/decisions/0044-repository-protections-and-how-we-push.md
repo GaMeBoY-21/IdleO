@@ -1,6 +1,6 @@
 # 0044. Repository protections, and how we push
 
-- **Status:** Accepted. The way of working below ("Direct to main") replaced pull requests on 2026-11-16; the rest stands.
+- **Status:** Accepted. The way of working below ("Direct to main") replaced pull requests on 2026-11-16; ADR 0064 (2026-12-02) took away the last ones (staging's deploy, production's promotion, Dependabot's updates); the rest stands.
 - **Date:** 2026-10-29 (amended 2026-11-16)
 
 ## Context

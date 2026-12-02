@@ -16,8 +16,8 @@
 #      admit and refuse, signatures included, against the real registries (scripts/deploy/policy-test.sh);
 #   7. every finding the nightly scan accepts (scripts/images/trivyignore.yaml) has a reason, a scope and an expiry
 #      within 60 days (and the check is shown to refuse one that hasn't);
-#   8. the gate on our images' scans (scripts/images/scan-gate.py): main fails on every fixable finding, a pull request
-#      only on one main's last scan doesn't have, and the nightly scan keeps each finding's first night.
+#   8. the gate on our images' scans (scripts/images/scan-gate.py): main fails on every fixable finding, a Renovate
+#      branch only on one main's last scan doesn't have, and the nightly scan keeps each finding's first night.
 #
 # Each tool runs from its own image, pinned by digest, so a laptop and CI run the same ones and neither needs them
 # installed.

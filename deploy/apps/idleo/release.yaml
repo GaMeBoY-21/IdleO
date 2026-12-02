@@ -23,7 +23,7 @@ spec:
     remediation:
       retries: 3
   # A failed upgrade is left as it is and alerted on: undoing it would run an older release's hook against a database
-  # a newer migration may already have changed. Rolling back is reverting the release's pull request.
+  # a newer migration may already have changed. Rolling back is reverting the release's commit.
   upgrade:
     remediation:
       retries: 0

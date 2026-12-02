@@ -1,6 +1,6 @@
 # 0048. Cluster security
 
-- **Status:** Accepted
+- **Status:** Accepted. Since ADR 0064 (2026-12-02) Renovate keeps every dependency current without pull requests, and the scan baseline below judges Renovate's branches.
 - **Date:** 2026-10-31
 
 ## Context

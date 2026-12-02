@@ -1,6 +1,6 @@
 # 0046. GitOps and progressive delivery
 
-- **Status:** Accepted
+- **Status:** Accepted. "Promotion" below is superseded by ADR 0064 (2026-12-02): staging's deploy and production's promotion are commits to main by the images and promote workflows, not pull requests.
 - **Date:** 2026-10-30
 
 ## Context

@@ -72,7 +72,7 @@ The cluster's Secrets are committed in `deploy/clusters/local/secrets/idleo/` as
 - **The key:** `private/k8s/age/local.agekey`, made by `scripts/deploy/age-key.sh local`. The same key is the repository secret `SOPS_AGE_KEY_LOCAL`, for the k8s and gitops workflows. On a new machine, copy the key from the old one (or from the password manager).
 - **Read one:** `SOPS_AGE_KEY_FILE=private/k8s/age/local.agekey sops decrypt deploy/clusters/local/secrets/idleo/database-application.yaml`.
 - **Change them:** `scripts/k8s/secrets.sh --make` encrypts this machine's development secrets again: `private/k8s/database.env`, `private/dev-ca` and `private/k8s/ca`, each made first if it's missing. Commit the result. New database passwords change the users' passwords in place (the operator follows the Secrets); restart the control plane to pick them up.
-- **A new local key:** `scripts/deploy/age-key.sh local --rotate` encrypts the files for the new key. Commit them and `.sops.yaml`, then put the new key in the repository secret: `gh secret set SOPS_AGE_KEY_LOCAL < private/k8s/age/local.agekey`, and `gh secret set SOPS_AGE_KEY_LOCAL --app dependabot` the same way.
+- **A new local key:** `scripts/deploy/age-key.sh local --rotate` encrypts the files for the new key. Commit them and `.sops.yaml`, then put the new key in the repository secret: `gh secret set SOPS_AGE_KEY_LOCAL < private/k8s/age/local.agekey`.
 
 ## Proof
 
@@ -106,7 +106,7 @@ It runs `up.sh --gitops` and then proves five things:
 4. A migration that drops a column without a contract line is refused.
 5. An agent built from the previous release runs a booking through the canary.
 
-It prints how long each release took. It takes about 40 minutes and leaves the cluster on the good release, with the bad one failed. The `gitops` workflow runs it on pull requests that touch `deploy/`, and weekly.
+It prints how long each release took. It takes about 40 minutes and leaves the cluster on the good release, with the bad one failed. The `gitops` workflow runs it every night and by hand.
 
 ## Failover
 

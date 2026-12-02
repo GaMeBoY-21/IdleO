@@ -4,4 +4,4 @@ The code here is published for transparency, under all rights reserved (see [LIC
 
 If you have found a security problem, please don't open an issue or a pull request. Report it privately, as [SECURITY.md](SECURITY.md) describes.
 
-How the team itself works (branches, checks and pull requests) is in [CLAUDE.md](CLAUDE.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md).
+How the team itself works (commits straight to main, the checks, deploys and dependency updates) is in [CLAUDE.md](CLAUDE.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md).

@@ -1,13 +1,12 @@
 name: gitleaks
 
-# Secret scanning of the pull request's commits (or the push's), with the repository's own .gitleaks.toml, which lists the
-# fake keys tests and fixtures use file by file. The same tool and file scripts/go-public/verify.sh runs over the whole history.
-# No path filters: the ruleset on main requires this check.
+# Secret scanning of the push's commits, with the repository's own .gitleaks.toml, which lists the fake keys tests and
+# fixtures use file by file. The same tool and file scripts/go-public/verify.sh runs over the whole history. No path
+# filters: every push is read.
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
   workflow_dispatch:
 
 # A newer push to the same branch cancels this one's run: only the latest commit is worth the minutes.
@@ -33,12 +32,15 @@ jobs:
       - name: Scan the new commits
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           range="$BASE_SHA..$HEAD_SHA"
-          # A first push, a manual run or a forced push has no usable base: scan everything then.
-          if [[ "$EVENT" == workflow_dispatch || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+          # A new branch (Renovate's) is read from where it left main.
+          if [[ "$BASE_SHA" =~ ^0+$ ]] && base="$(git merge-base origin/main "$HEAD_SHA" 2>/dev/null)"; then
+            range="$base..$HEAD_SHA"
+          # A manual run, or a forced push (Renovate rebasing its branch) has no usable base: scan everything then.
+          elif [[ "$EVENT" == workflow_dispatch || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             range="$HEAD_SHA"
           fi
           docker run --rm -v "$PWD":/repo:ro \

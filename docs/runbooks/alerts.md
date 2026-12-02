@@ -192,7 +192,7 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 **Check first:** what failed and when: `kubectl -n idleo describe canary idleo-control-plane` (its events name the check and its value) and Flagger's log (`kubectl -n flagger-system logs deploy/flagger --since=1h`). The canary's own log, if its pod is still there, or the failed release's commit status on GitHub, which Flux set to failed. A latency or error failure caused by something outside the release (a slow database, Valkey down) shows in the primary's meters too.
 
-**Do:** revert the release's pull request (docs/runbooks/deploying.md, "Rolling back"), so git asks for what runs again and the alert clears with the next release; then fix the cause and release again. If the failure was outside the release, fix that and release it again unchanged: a new commit to main redeploys staging, and production is promoted again. Never edit the cluster by hand to push the release through.
+**Do:** revert the release's commit (docs/runbooks/deploying.md, "Rolling back"), so git asks for what runs again and the alert clears with the next release; then fix the cause and release again. If the failure was outside the release, fix that and release it again unchanged: a new commit to main redeploys staging, and production is promoted again. Never edit the cluster by hand to push the release through.
 
 ## Nightly scan failing
 
@@ -200,13 +200,13 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 **Check first:** the failed run's log (the workflow's page on GitHub): one line per image, `FAIL` with each finding's package, installed and fixed versions, and the cluster's findings below.
 
-**Do:** for our own image, update the dependency and let the next build of main deploy it; nothing on our own images is ever accepted. For a vendor's, take its release with the fix (Renovate's weekly pull request may already have it). If no release has it yet, add one entry per finding to `trivyignore.yaml`: the finding's id and the binary it's in (`paths`), the vendor's tracking issue or why it can't affect us, and an expiry no more than 60 days away (the deploy check refuses one further). An expired entry is looked at again, not extended without a reason.
+**Do:** for our own image, update the dependency and let the next build of main deploy it; nothing on our own images is ever accepted. For a vendor's, take its release with the fix (Renovate's weekly cluster-vendors branch may already have it). If no release has it yet, add one entry per finding to `trivyignore.yaml`: the finding's id and the binary it's in (`paths`), the vendor's tracking issue or why it can't affect us, and an expiry no more than 60 days away (the deploy check refuses one further). An expired entry is looked at again, not extended without a reason.
 
 ## Nightly scan red for a week
 
 **Means:** every nightly scan for seven days found something it doesn't accept (`NightlyScanRedForAWeek`, a page). `NightlyScanFailing` is a daily digest and `ImageFindingOld` ages only the findings on main's own images, so a vendor's finding, or several, can otherwise stand for weeks with nothing past the digest.
 
-**Check first:** the latest failed `scan` run: which images are `FAIL`, and for each whether it is ours or a vendor's, and whether its fix is a release we can take (Renovate's weekly pull request, a Dependabot docker group) or a rebuild we have to make.
+**Check first:** the latest failed `scan` run: which images are `FAIL`, and for each whether it is ours or a vendor's, and whether its fix is a release we can take (Renovate's cluster-vendors or docker branch) or a rebuild we have to make.
 
 **Do:** the same as "Nightly scan failing", and do it this week: take the releases, rebuild our own images on a newer base, and for a vendor with no release yet add scoped, expiring entries to `trivyignore.yaml` (never for our own). The alert clears the first night the scan is green.
 
@@ -220,7 +220,7 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 ## Image build failing
 
-**Means:** main's last build of one of our images (`image-control-plane`, `image-web` or `image-scanner`; `.github/workflows/images.yml`) failed. On main every fixable CRITICAL or HIGH vulnerability, and any secret, fails the build (ADR 0048), so nothing new is published or deployed until it's fixed. Pull requests stay mergeable meanwhile: their gate fails only on what main's last scan didn't already have. A digest, not a page; it pages as *Image finding old* once a finding has stood a week.
+**Means:** main's last build of one of our images (`image-control-plane`, `image-web` or `image-scanner`; `.github/workflows/images.yml`) failed. On main every fixable CRITICAL or HIGH vulnerability, and any secret, fails the build (ADR 0048), so nothing new is published or deployed until it's fixed. Renovate's branches still merge meanwhile: their gate fails only on what main's last scan didn't already have. A digest, not a page; it pages as *Image finding old* once a finding has stood a week.
 
 **Check first:** the failed run's "Gate" step: each `FAIL` line names the finding, its package and the fixed version. A build that failed before the scan (the Dockerfile, the base image) shows in the step that's red.
 

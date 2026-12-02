@@ -19,7 +19,7 @@ A refusal while it's down reads `failed calling webhook "...kyverno..."`, not a 
 
 Measured on the Mac (`scripts/k8s/security-test.sh`, check 11): Kyverno's pod and a control-plane pod killed hard at the same moment. Kyverno's Deployment starts a new pod at once (its namespace isn't checked); while it starts, the control plane's replacement is refused and retried; the other control plane serves every request. The times are in ADR 0048.
 
-It's evicted last on a full node (priority class `idleo-platform`). One copy, held to 384 MiB; if it's OOM-killed (`kubectl -n kyverno describe pod` says `OOMKilled`), raise its limit in `deploy/infrastructure/base/kyverno.yaml` (measure first: `kubectl top pod -n kyverno`) in a pull request.
+It's evicted last on a full node (priority class `idleo-platform`). One copy, held to 384 MiB; if it's OOM-killed (`kubectl -n kyverno describe pod` says `OOMKilled`), raise its limit in `deploy/infrastructure/base/kyverno.yaml` (measure first: `kubectl top pod -n kyverno`) in a commit of its own.
 
 ## When it doesn't come back
 

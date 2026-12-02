@@ -1,11 +1,11 @@
 name: security
 
 # The cluster's security, proven on the Mac's cluster on a runner (ADR 0048): scripts/k8s/security-test.sh bootstraps
-# Flux from this pull request's commit on GitHub, then attacks from inside, as from a broken-into pod: an unsigned image
+# Flux from the run's commit on GitHub, then attacks from inside, as from a broken-into pod: an unsigned image
 # under our name, an image by tag, root, privileged and hostPath pods; connections from the web, scanner and control
 # plane pods to what each mustn't reach (with controls that must reach it); Valkey without its password; the pods'
 # tokens and every service account's rights; a Secret on k3s's disk; and Kyverno killed with a control-plane pod. Every
-# attempt must fail. On changes to the deployment, and weekly. Not a required check: it takes about 25 minutes.
+# attempt must fail. Every night and by hand: it takes about 25 minutes.
 on:
   schedule:
     - cron: "29 22 * * *"
@@ -27,8 +27,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The pull request's own commit, which Flux reads from GitHub (not the merge commit, which isn't there).
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         with:
           version: v4.3.1
@@ -52,7 +50,7 @@ jobs:
         run: getent hosts api.idleo.localhost storage.idleo.localhost signin.idleo.localhost
       - name: Security test
         env:
-          GITOPS_BRANCH: ${{ github.head_ref || github.ref_name }}
+          GITOPS_BRANCH: ${{ github.ref_name }}
         run: scripts/k8s/security-test.sh
       - name: Memory
         if: always()

@@ -1,5 +1,5 @@
 # IdleO in production (ADR 0046): the shared release (deploy/apps/idleo), production's values and Secrets, and release.yaml,
-# which pins the chart and every image by digest. A pull request changes release.yaml and nothing else to deploy.
+# which pins the chart and every image by digest. A deploy is a workflow's commit to release.yaml and nothing else (ADR 0064).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

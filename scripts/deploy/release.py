@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """An environment's release (ADR 0046): deploy/clusters/<env>/idleo/release.yaml, which pins the chart and every image
-by digest. A deploy is a pull request that changes this file and nothing else.
+by digest. A deploy is a commit to main, by the images or promote workflow, that changes this file and nothing else
+(ADR 0064).
 
   scripts/deploy/release.py resolve <commit>
       The digests GHCR holds for a build of main: the chart (charts/idleo:<version>-<commit>) and the four images
@@ -77,7 +78,7 @@ def write(environment, release):
     images = "\n".join(f"        {name}: {release['images'][name]}" for name in IMAGES)
     release_file(environment).write_text(f"""\
 # {environment.capitalize()}'s release (ADR 0046): the build of main it runs, the chart and every image pinned by digest.
-# Written by scripts/deploy/release.py; a deploy is a pull request that changes this file and nothing else.
+# Written by scripts/deploy/release.py; a deploy is a workflow's commit that changes this file and nothing else.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:

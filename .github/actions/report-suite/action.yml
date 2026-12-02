@@ -1,7 +1,7 @@
 name: Report a long suite
 description: >
   Tells Grafana Cloud how a long suite ended on main or on its schedule (scripts/ops/report-suite.py), where
-  ops/alerts/long-suites.yaml and security.yaml read it. A pull request's run reports nothing.
+  ops/alerts/long-suites.yaml and security.yaml read it. A run on another branch reports nothing.
 inputs:
   suite:
     description: The suite's name, as the alert rules know it

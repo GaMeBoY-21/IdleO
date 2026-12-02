@@ -2,11 +2,9 @@ name: cli
 
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     paths: ["cli/**", "api/**", "docs/site/generated/**", ".github/workflows/cli.yml", "scripts/checks/cli.sh"]
-  # No path filter on pull requests: the ruleset on main requires this workflow's checks, and a check that never starts
-  # would block the merge. Pushes to main still run only for the paths that matter.
-  pull_request:
   # Run by hand too, to check any commit against this workflow; by hand and weekly, on macOS and Windows as well.
   workflow_dispatch:
   schedule:

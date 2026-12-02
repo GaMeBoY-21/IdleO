@@ -49,7 +49,7 @@ Users are the Cluster's managed roles (`spec.managed.roles` in `templates/databa
 2. Add the role under `managed.roles`, with the least it needs: `login: true`, the roles it's in (`inRoles`, for example `pg_read_all_data` for a read-only reporting login), and `passwordSecret: {name: idleo-database-<who>}`. Never `superuser`, `createrole` or `createdb`.
 3. Its table privileges, if it needs more than a predefined role gives, come from a Flyway migration (granted by the migration user, as V61 grants `idleo_application`), never by hand.
 4. If it connects from a new pod, that pod needs the label `idleo.in/database-client: "true"`, or the network policy keeps it out.
-5. A pull request, as for any change. `ApplicationRoleTests` (and `scripts/k8s/smoke.sh`, against the cluster) still check the application user has no more than it should.
+5. A commit to main, as for any change. `ApplicationRoleTests` (and `scripts/k8s/smoke.sh`, against the cluster) still check the application user has no more than it should.
 
 The two users the service runs as are fixed (ADR 0045): `idleo_migration` owns the database and only the migration Job logs in as it; `idleo_app`, a member of `idleo_application` and `pg_monitor`, is the control plane's. Changing either's password is changing its Secret: the operator changes the role's to match, and the control plane picks it up when its pods restart (`kubectl -n idleo rollout restart deployment idleo-control-plane-primary`).
 

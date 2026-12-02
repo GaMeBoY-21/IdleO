@@ -32,9 +32,9 @@ The control plane and operator commands carry all of them (`idleo.controlPlaneCl
 2. **Allow both ends.** A connection inside the cluster needs the caller's egress *and* the callee's ingress: one without the other still times out. In `idleo`, prefer an existing label on the caller; add a new label (and its policy in `network.yaml`) only for a new kind of destination, and give it only to the pods that need it.
 3. **Never widen the internet.** A new outside host on 443 needs nothing (the policy can't name hosts). A new outside port gets its own policy and label, like `mail-client`, never a change to `internet-client`. Nothing gets the private ranges or `169.254.169.254`.
 4. **Ports by number to another pod, by name only on the pod's own ingress.** A policy matches the port after the Service is resolved: the container's port, not the Service's.
-5. **Add the row to ADR 0048's table**, in the same pull request.
+5. **Add the row to ADR 0048's table**, in the same commit.
 6. **A new kind of pod** in the chart starts with `{{- include "idleo.networkPolicyWait" $ | nindent 8 }}` as its first init container (the chart's tests fail without it).
-7. **Prove it.** `scripts/checks/deploy.sh` renders it; `scripts/k8s/security-test.sh` (the `security` workflow runs it on the pull request) must still pass, and if the new connection is one a broken-into pod mustn't make, add a probe for it there, with a control that's allowed.
+7. **Prove it.** `scripts/checks/deploy.sh` renders it; `scripts/k8s/security-test.sh` (the `security` workflow runs it every night; run it by hand, `gh workflow run security.yml`, before relying on the change) must still pass, and if the new connection is one a broken-into pod mustn't make, add a probe for it there, with a control that's allowed.
 
 ## Debugging a blocked connection
 

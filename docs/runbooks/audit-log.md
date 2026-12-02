@@ -34,7 +34,7 @@ ls -l /var/lib/rancher/k3s/server/logs/
 
 - A person's `list` of Secrets across a namespace, or a `get` of one no runbook reads.
 - A shell or debug container into the control plane, Valkey or a database instance outside a runbook or an incident.
-- Any create or change of a Role, ClusterRole or binding that isn't Flux applying a merged pull request (Flux's user is `system:serviceaccount:flux-system:kustomize-controller` or `helm-controller`).
+- Any create or change of a Role, ClusterRole or binding that isn't Flux applying a commit on main (Flux's user is `system:serviceaccount:flux-system:kustomize-controller` or `helm-controller`).
 - A `serviceaccounts/token` request by anyone but the kubelet.
 - A 403 answer to something a person tried (someone probing what they may do).
 

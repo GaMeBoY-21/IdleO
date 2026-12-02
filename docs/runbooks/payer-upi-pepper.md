@@ -10,7 +10,7 @@ The owner of the environment's age key does this, for staging and then productio
 
 1. Make a pepper: `openssl rand -base64 32`.
 2. Add it to `deploy/clusters/<env>/secrets/idleo/control-plane.yaml` with `sops`, as `BILLING_PAYER_PEPPER`. Never in plain text, and never the same value in two environments.
-3. Deploy the change through a pull request as usual (docs/runbooks/deploying.md).
+3. Commit and push the change to main as usual; it deploys as any change does (docs/runbooks/deploying.md).
 4. After the next UPI payment, check that a row appeared: `select key_version, count(*) from billing.payer_hashes group by 1`.
 
 Payments made before this have no hash: the UPI ID was never kept, so they can't be filled in.

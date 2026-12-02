@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks an environment's release before a pull request pins it (ADR 0046): every image as scripts/images/verify.sh
+# Checks an environment's release before a workflow commits it (ADR 0046, ADR 0064): every image as scripts/images/verify.sh
 # checks it (its signature, bill of materials and build provenance, all from this repository's images workflow on main)
 # and the chart's signature from the same workflow, the one the cluster's Flux checks again before installing it.
 #

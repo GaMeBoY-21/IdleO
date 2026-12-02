@@ -1,6 +1,6 @@
 # Staging's values (ADR 0046): production's settings on its own hosts, with test-mode payment keys (ADR 0039) in its
 # Secret. Its server and issuer come with production's (S5). The release itself, the chart's and the images' digests,
-# is release.yaml, which a pull request moves after every build of main.
+# is release.yaml, which the images workflow commits after every build of main whose push suites pass.
 controlPlane:
   profiles: prod,cluster
 

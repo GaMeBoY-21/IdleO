@@ -2,11 +2,9 @@ name: scanner
 
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     paths: ["scanner/**", ".github/workflows/scanner.yml", "scripts/checks/scanner.sh"]
-  # No path filter on pull requests: the ruleset on main requires this workflow's checks, and a check that never starts
-  # would block the merge. Pushes to main still run only for the paths that matter.
-  pull_request:
   workflow_dispatch:
 
 # A newer push to the same branch cancels this one's run: only the latest commit is worth the minutes.

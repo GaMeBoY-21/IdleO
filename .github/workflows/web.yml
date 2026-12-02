@@ -5,10 +5,9 @@ name: web
 # budgets.
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     paths: ["web/**", ".github/workflows/web.yml", "scripts/checks/web.sh", "scripts/e2e/agent-online.sh"]
-  # A pull request (Dependabot's) gets the quick checks only.
-  pull_request:
   # The browser run, nightly, so a quiet day still reports its result (ADR 0050).
   schedule:
     - cron: "47 18 * * *"

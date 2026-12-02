@@ -4,10 +4,9 @@ name: deploy
 # and the chart's unit tests, from scripts/checks/deploy.sh, the same as on a laptop.
 on:
   push:
-    branches: [main]
+    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
+    branches: [main, "renovate/**"]
     paths: ["deploy/**", "scripts/checks/deploy.sh", ".github/workflows/deploy.yml"]
-  # No path filter on pull requests, so the check can be required: a check that never starts would block the merge.
-  pull_request:
   workflow_dispatch:
 
 concurrency:

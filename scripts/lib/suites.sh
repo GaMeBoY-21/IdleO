@@ -48,7 +48,7 @@ suites_for_path() {
     scripts/deploy/* | scripts/images/trivyignore.yaml | scripts/images/scan-gate*) echo deploy ;;
     scripts/k8s/*) echo k8s gitops security ;;
     # The workflows themselves, and the update bots' settings beside them.
-    .github/workflows/* | .github/actions/* | .github/dependabot.yml | .github/renovate.json5) echo workflows ;;
+    .github/workflows/* | .github/actions/* | .github/renovate.json5) echo workflows ;;
     agent/distro/*) echo agent distro e2e ;;
     agent/images/*) echo images ;;
     agent/*) echo agent e2e ;;
