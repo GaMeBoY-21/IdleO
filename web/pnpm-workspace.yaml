@@ -22,6 +22,11 @@ overrides:
   re2js: "^2.8.7"
   # eslint and its plugins (lint only; command injection when spawning batch files on Windows): GHSA-ghv9-86vm-4v8m.
   cross-spawn: "^7.1.0"
+  # firebase -> @firebase/database -> faye-websocket (unused; tree-shaken out of the bundle): GHSA-v36f-rjg3-3v46,
+  # GHSA-c4gv-fww2-jp3r, GHSA-9g4r-f5gq-qjrr, GHSA-7487-9gcw-9w8w, GHSA-v674-7268-hvqh.
+  websocket-driver: "^0.8.1"
+  # @lhci/cli -> lighthouse -> puppeteer-core (Lighthouse's link to our own local Chrome while measuring): GHSA-37g9-w4hg-h9qr.
+  ws: "^8.23.0"
 
 auditConfig:
   ignoreGhsas:
