@@ -2,8 +2,7 @@ name: cli
 
 on:
   push:
-    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
     paths: ["cli/**", "api/**", "docs/site/generated/**", ".github/workflows/cli.yml", "scripts/checks/cli.sh"]
   # Run by hand too, to check any commit against this workflow; by hand and weekly, on macOS and Windows as well.
   workflow_dispatch:

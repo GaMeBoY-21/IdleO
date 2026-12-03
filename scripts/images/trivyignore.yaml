@@ -1,7 +1,7 @@
 # Findings the nightly scan (scripts/images/scan-deployed.sh, ADR 0048) accepts in vendors' images, each scoped to the
 # binary or package it's in, with why and an expiry at most 60 days away, after which it fails again until it's
 # looked at; scripts/checks/deploy.sh refuses an entry without a reason, scope or such an expiry. Every vendor below is
-# on its latest release; the entries go when Renovate's weekly cluster-vendors branch brings the one with the fix. Nothing on our
+# on its latest release; the entries go in the update round that takes the release with the fix. Nothing on our
 # own images is ever accepted: they're scanned without this file, here and in .github/workflows/images.yml.
 vulnerabilities:
   # CloudNativePG's operator 1.30.1 (ghcr.io/cloudnative-pg/cloudnative-pg), its latest release (2026-09-23), is built
@@ -9,19 +9,19 @@ vulnerabilities:
   # server and Prometheus inside the cluster, never from the internet (deploy/infrastructure/base/cloudnative-pg.yaml).
   - id: CVE-2026-78669
     paths: ["operator/manager_amd64", "operator/manager_arm64"]
-    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (Renovate)
+    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-111943
     paths: ["operator/manager_amd64", "operator/manager_arm64"]
-    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (Renovate)
+    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-78667
     paths: ["operator/manager_amd64", "operator/manager_arm64"]
-    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (Renovate)
+    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-97031
     paths: ["operator/manager_amd64", "operator/manager_arm64"]
-    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (Renovate)
+    statement: in CloudNativePG 1.30.1's operator, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   # The Barman Cloud plugin v0.15.1 (ghcr.io/cloudnative-pg/plugin-barman-cloud and -sidecar), released 2026-09-30 (v0.16.0, 2026-11-09,
   # is out): the manager in both is built with Go 1.26.6 and x/net 0.58.0; the plugin's UBI 9.8 has pcre2 10.40-6;
@@ -30,300 +30,279 @@ vulnerabilities:
   # operator and the database's instances, inside the cluster.
   - id: CVE-2026-78669
     paths: ["manager"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-111943
     paths: ["manager"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-78667
     paths: ["manager"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-97031
     paths: ["manager"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-103111
     purls: ["pkg:rpm/redhat/pcre2@10.40-6.el9", "pkg:rpm/redhat/pcre2-syntax@10.40-6.el9"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-86145
     purls: ["pkg:rpm/redhat/pcre2@10.40-6.el9", "pkg:rpm/redhat/pcre2-syntax@10.40-6.el9"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-89161
     purls: ["pkg:rpm/redhat/pcre2@10.40-6.el9", "pkg:rpm/redhat/pcre2-syntax@10.40-6.el9"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-66046
     purls: ["pkg:deb/debian/libexpat1@2.8.3-1~deb13u1"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-76956
     purls: ["pkg:deb/debian/libexpat1@2.8.3-1~deb13u1"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-76957
     purls: ["pkg:deb/debian/libexpat1@2.8.3-1~deb13u1"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-77214
     purls: ["pkg:deb/debian/libexpat1@2.8.3-1~deb13u1"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-93990
     purls: ["pkg:deb/debian/libexpat1@2.8.3-1~deb13u1"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-84782
     purls: ["pkg:deb/debian/libssl3t64@3.5.7-1~deb13u2"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: GHSA-6q48-6c7w-9gw2
     purls: ["pkg:pypi/certifi@2026.7.22", "pkg:pypi/certifi@2026.6.17"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-114613
     purls: ["pkg:pypi/msgpack@1.1.2"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: GHSA-6v7p-g79w-8964
     purls: ["pkg:pypi/msgpack@1.1.2"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-119194
     purls: ["pkg:pypi/pyasn1@0.6.4"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-119195
     purls: ["pkg:pypi/pyasn1@0.6.4"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-119196
     purls: ["pkg:pypi/pyasn1@0.6.4"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-119197
     purls: ["pkg:pypi/pyasn1@0.6.4"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2025-47273
     purls: ["pkg:pypi/setuptools@70.3.0"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-97687
     purls: ["pkg:pypi/urllib3@2.7.0"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-97689
     purls: ["pkg:pypi/urllib3@2.7.0"]
-    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in the Barman Cloud plugin v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   # Flagger 1.45.0 (ghcr.io/fluxcd/flagger), its latest release (2026-09-01): Alpine 3.22.5's OpenSSL 3.5.7, and Go
   # 1.26.7 with older x/crypto, x/mod, x/net, x/text and gRPC. It reads the API server and Prometheus and takes no
   # traffic from outside the cluster; it uses neither SSH nor Go's checksum database (x/crypto/ssh, x/mod/sumdb).
   - id: CVE-2026-14456
     purls: ["pkg:apk/alpine/libcrypto3@3.5.7-r0", "pkg:apk/alpine/libssl3@3.5.7-r0"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-124709
     purls: ["pkg:apk/alpine/libcrypto3@3.5.7-r0", "pkg:apk/alpine/libssl3@3.5.7-r0"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-56854
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-56864
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-56865
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-78669
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-56851
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-84304
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-84445
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-111943
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-78667
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-97031
     paths: ["flagger"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   # Kyverno 1.19.2 (ghcr.io/kyverno/kyverno and kyvernopre; 1.20.0, 2026-11-12, is out): go-jose 4.1.4 (a crafted
   # JWK set with RSA keys exhausts the parser) and Go 1.26.9. Kyverno takes traffic only from the API server and fetches
   # no JWK set; it reaches only GHCR and Sigstore, over TLS.
   - id: CVE-2026-116587
     paths: ["ko-app/kyverno", "ko-app/kyverno-init"]
-    statement: in Kyverno 1.19.2 (1.20.0 is out); taken in the release that fixes it (Renovate)
+    statement: in Kyverno 1.19.2 (1.20.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   - id: CVE-2026-111943
     paths: ["ko-app/kyverno", "ko-app/kyverno-init"]
-    statement: in Kyverno 1.19.2 (1.20.0 is out); taken in the release that fixes it (Renovate)
+    statement: in Kyverno 1.19.2 (1.20.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
   # cert-manager v1.21.3's controller (quay.io/jetstack/cert-manager-controller), its latest release (2026-10-23):
   # go-jose 4.1.4, for its ACME client, which talks only to the issuer it's given, over TLS, and parses no JWK set.
   - id: CVE-2026-116587
     paths: ["app/cmd/controller/controller"]
-    statement: in cert-manager v1.21.3, its latest release; taken in the release that fixes it (Renovate)
+    statement: in cert-manager v1.21.3, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2026-12-30
-  # Flux's kustomize-controller v1.10.1, its latest release (2026-10-26), is on Alpine 3.24.3 with libexpat 2.9.0-r0 (fixed
-  # in 2.10.0-r0). The controller parses YAML and JSON from our own Git repository, never XML, and it takes no traffic
-  # from outside the cluster (deploy/flux's network policies).
-  - id: CVE-2026-113351
-    purls: ["pkg:apk/alpine/libexpat@2.9.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  - id: CVE-2026-117610
-    purls: ["pkg:apk/alpine/libexpat@2.9.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  - id: CVE-2026-118370
-    purls: ["pkg:apk/alpine/libexpat@2.9.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
   # golang.org/x/net/html: a crafted HTML document is a denial of service (fixed in x/net 0.62.0, Go modules the vendors
   # haven't yet rebuilt with). Every binary below is a Kubernetes controller or a server that takes calls only from the
   # API server, Prometheus or another pod in the cluster; none reads untrusted HTML.
   - id: CVE-2026-78661
     paths: ["app/cmd/cainjector/cainjector", "app/cmd/controller/controller", "app/cmd/webhook/webhook", "bin/prometheus", "bin/promtool", "flagger", "ko-app/kyverno", "ko-app/kyverno-init", "manager", "operator/manager_amd64", "operator/manager_arm64", "usr/local/bin/helm-controller", "usr/local/bin/kustomize-controller", "usr/local/bin/notification-controller", "usr/local/bin/source-controller"]
-    statement: in the vendors' pinned releases (cert-manager, Prometheus, Flagger, Kyverno, CloudNativePG, the Barman Cloud plugin, Flux); taken in the release that fixes it (Renovate)
+    statement: in the vendors' pinned releases (cert-manager, Prometheus, Flagger, Kyverno, CloudNativePG, the Barman Cloud plugin, Flux); taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   # The canary's load generator, curl 8.23.0 (docker.io/curlimages/curl), the curl project's latest release (2026-10-14), is
   # on Alpine 3.24.3 with krb5 1.22.2-r1 (fixed in 1.22.3-r0). The container runs one curl a second at the canary's own
   # service; it has no KDC, kadmind or Kerberos login, which every one of these is in.
   - id: CVE-2026-107364
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112315
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112316
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112317
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112318
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112319
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112320
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112321
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112322
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-112323
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-118380
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-119079
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-40355
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-40356
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-71199
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-71200
     purls: ["pkg:apk/alpine/krb5@1.22.2-r1", "pkg:apk/alpine/krb5-libs@1.22.2-r1"]
-    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  # Flux's kustomize-controller v1.10.1 (above) is on Alpine 3.24.3 with git 2.54.0-r0 (fixed in 2.54.1-r0), OpenSSH
-  # 10.3_p1-r1 (fixed in 10.3_p1-r2) and libexpat 2.9.0-r0 (fixed in 2.10.0-r0). The controller reads one repository, ours,
-  # over HTTPS with no submodules, so there is no recursive clone or fast-import, no SSH login or sshd, and no XML.
-  - id: CVE-2026-105437
-    purls: ["pkg:apk/alpine/git@2.54.0-r0", "pkg:apk/alpine/git-init-template@2.54.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  - id: CVE-2026-111760
-    purls: ["pkg:apk/alpine/git@2.54.0-r0", "pkg:apk/alpine/git-init-template@2.54.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  - id: CVE-2026-114466
-    purls: ["pkg:apk/alpine/git@2.54.0-r0", "pkg:apk/alpine/git-init-template@2.54.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  - id: CVE-2026-123158
-    purls: ["pkg:apk/alpine/openssh-client-common@10.3_p1-r1", "pkg:apk/alpine/openssh-client-default@10.3_p1-r1", "pkg:apk/alpine/openssh-keygen@10.3_p1-r1"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
-    expired_at: 2027-01-03
-  - id: CVE-2026-115506
-    purls: ["pkg:apk/alpine/libexpat@2.9.0-r0"]
-    statement: in Flux's kustomize-controller v1.10.1, its latest release; taken in the release that fixes it (Renovate)
+    statement: in curl 8.23.0's image, curl's latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   # Flagger 1.45.0 (above), on Alpine 3.22.5: musl 1.2.5-r12 (regcomp, fixed in -r13) and zlib 1.3.2-r0 (gzip file
   # functions, fixed in -r1). Flagger is a Go program that compiles no POSIX regular expressions through musl and reads
   # no gzip files.
   - id: CVE-2026-107891
     purls: ["pkg:apk/alpine/musl@1.2.5-r12", "pkg:apk/alpine/musl-utils@1.2.5-r12"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   - id: CVE-2026-85091
     purls: ["pkg:apk/alpine/zlib@1.3.2-r0"]
-    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (Renovate)
+    statement: in Flagger 1.45.0, its latest release; taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
+  # Alpine's busybox and OpenSSL, in the canary's curl 8.23.0 (Alpine 3.24.3), Flux v2.10.1's four controllers (Alpine
+  # 3.24.4) and Flagger 1.45.0 (Alpine 3.22.5), each its project's latest release (2026-12-03). The busybox finding is
+  # BusyBox httpd serving / as root when started without a document root: none of these images runs httpd. The OpenSSL
+  # ones are in its QUIC stack (unbounded RETIRE_CONNECTION_ID frames; a rejected stream's state kept): Flux and Flagger
+  # are Go programs that never load OpenSSL, and the curl loop speaks plain HTTP/1.1 to the canary's own service.
+  - id: CVE-2026-140044
+    purls: ["pkg:apk/alpine/busybox@1.37.0-r31", "pkg:apk/alpine/busybox-binsh@1.37.0-r31", "pkg:apk/alpine/ssl_client@1.37.0-r31", "pkg:apk/alpine/busybox@1.37.0-r20", "pkg:apk/alpine/busybox-binsh@1.37.0-r20", "pkg:apk/alpine/ssl_client@1.37.0-r20"]
+    statement: in curl 8.23.0's image, Flux v2.10.1's controllers and Flagger 1.45.0, each its latest release; taken in the release that fixes it (the next update round)
+    expired_at: 2027-01-31
+  - id: CVE-2026-107494
+    purls: ["pkg:apk/alpine/libcrypto3@3.5.9-r0", "pkg:apk/alpine/libssl3@3.5.9-r0", "pkg:apk/alpine/libcrypto3@3.5.7-r0", "pkg:apk/alpine/libssl3@3.5.7-r0"]
+    statement: in curl 8.23.0's image, Flux v2.10.1's controllers and Flagger 1.45.0, each its latest release; taken in the release that fixes it (the next update round)
+    expired_at: 2027-01-31
+  - id: CVE-2026-124709
+    purls: ["pkg:apk/alpine/libcrypto3@3.5.9-r0", "pkg:apk/alpine/libssl3@3.5.9-r0"]
+    statement: in curl 8.23.0's image and Flux v2.10.1's controllers, each its latest release; taken in the release that fixes it (the next update round)
+    expired_at: 2027-01-31
   # zlib1g 1:1.3.dfsg+really1.3.1-1+b1 on Debian 13.7 (gz_vacate, fixed in deb13u1): Valkey 9.1.4 and the Barman Cloud
   # sidecar v0.15.1. Neither opens a gzip file with zlib's gz functions: Valkey takes only its own protocol, and the
   # sidecar's backups go over TLS to the store.
   - id: CVE-2026-85091
     purls: ["pkg:deb/debian/zlib1g@1.3.dfsg%2Breally1.3.1-1%2Bb1"]
-    statement: in Valkey 9.1.4's image, its latest release, and the Barman Cloud sidecar v0.15.1 (v0.16.0 is out); taken in the release that fixes it (Renovate)
+    statement: in Valkey 9.1.4's image, its latest release, and the Barman Cloud sidecar v0.15.1 (v0.16.0 is out); taken in the release that fixes it (the next update round)
     expired_at: 2027-01-03
   # libzstd1 1.5.7+dfsg-1 on Debian 13.7 (fixed in deb13u1, published after both images were built): Valkey 9.1.4, its
   # latest release and its tag's newest image, and the Barman Cloud sidecar v0.15.1 (v0.16.0, its latest, has it too).
   # Valkey never decompresses with zstd; the sidecar compresses only its own backups before sending them over TLS.
   - id: CVE-2026-124851
     purls: ["pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1"]
-    statement: in Valkey 9.1.4's image and the Barman Cloud sidecar, both their latest; taken in the rebuild that fixes it (Renovate)
+    statement: in Valkey 9.1.4's image and the Barman Cloud sidecar, both their latest; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   # MIT Kerberos 1.21.3-5+deb13u1 on Debian 13.7 (fixed in deb13u2, published after the image was built): the Barman
   # Cloud sidecar v0.15.1 (v0.16.0, its latest, has it too). The libraries come in with libpq and libcurl; the sidecar
@@ -331,59 +310,59 @@ vulnerabilities:
   # backup store with a key over TLS.
   - id: CVE-2026-107364
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112315
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112316
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112317
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112318
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112319
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112320
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112321
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112322
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-112323
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-118380
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-119079
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-71199
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
   - id: CVE-2026-71200
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
-    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (Renovate)
+    statement: in the Barman Cloud sidecar, v0.15.1 and v0.16.0 (its latest) alike; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
 secrets:
   # CloudNativePG's PostgreSQL image (ghcr.io/cloudnative-pg/postgresql) ships Debian's ssl-cert snakeoil key, made when

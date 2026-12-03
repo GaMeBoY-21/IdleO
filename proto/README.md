@@ -31,8 +31,7 @@ buf breaking --against '../.git#branch=main,subdir=proto'   # FILE rules
 ```
 
 CI (`.github/workflows/proto.yml`) runs:
-- **On pull requests:** lint, format and the breaking check against the base branch.
-- **On pushes to main:** lint and format.
+- **On pushes to main:** lint, format and the breaking check against the commit before the push.
 
 It runs only when `proto/**` or the workflow itself changes.
 
@@ -42,7 +41,7 @@ No generated code is committed. Each side generates its own when it's built, wit
 
 ## Compatibility rules
 
-**When v1 freezes.** v1 stays open to breaking changes until the first agent build is released. From that release on, these rules apply, and the pull-request breaking check (`buf breaking`, `FILE` rules) is the guard.
+**When v1 freezes.** v1 stays open to breaking changes until the first agent build is released. From that release on, these rules apply, and the breaking check on every push (`buf breaking`, `FILE` rules) is the guard.
 
 - **Additive only.** Add new fields, messages, enum values and RPCs. Never change a field's type, name, number or meaning.
 - **Removed fields are `reserved`**, both number and name, so they can never come back with another meaning.

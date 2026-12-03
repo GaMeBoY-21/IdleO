@@ -2,8 +2,7 @@ name: proto
 
 on:
   push:
-    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
     paths: ["proto/**", ".github/workflows/proto.yml", "scripts/checks/proto.sh"]
   # Run by hand too, to check any commit against this workflow.
   workflow_dispatch:

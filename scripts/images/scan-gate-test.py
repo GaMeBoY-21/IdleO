@@ -53,41 +53,14 @@ main_run = run(write("main.json", report(ZLIB)), "--count", count)
 expect(main_run.returncode == 1 and "FAIL HIGH CVE-2026-85091 in zlib1g" in main_run.stdout, f"main: {main_run.stdout}")
 expect(open(count).read().strip() == "1", "main's count isn't 1")
 
-# Unfixed, MEDIUM or LOW findings never fail, anywhere.
+# Unfixed, MEDIUM or LOW findings never fail.
 quiet = report(vulnerability("CVE-1", "a", fixed=""), vulnerability("CVE-2", "b", severity="MEDIUM"))
 expect(run(write("quiet.json", quiet)).returncode == 0, "an unfixed or MEDIUM finding failed")
 
-# A Renovate branch: what main's last scan already had is inherited, reported, and doesn't fail it.
-baseline = write("baseline.json", report(ZLIB, name=IMAGE + "@sha256:" + "b" * 64))
-inherited = run(write("pr-same.json", report(ZLIB)), "--baseline", baseline, "--count", count)
-expect(inherited.returncode == 0, f"an inherited finding failed the branch: {inherited.stdout}")
-expect("on main too, not this change's: HIGH CVE-2026-85091" in inherited.stdout, "the inherited finding isn't reported")
-expect(open(count).read().strip() == "0", "an inherited finding was counted")
-
-# A finding that's new against main fails it, with the inherited one still only reported.
-new = run(write("pr-new.json", report(ZLIB, NEW)), "--baseline", baseline)
-expect(new.returncode == 1 and "FAIL CRITICAL CVE-2026-99999 in libssl3t64" in new.stdout
-       and "on main too" in new.stdout, f"a new finding: {new.stdout}")
-
-# The same id in another package is another finding.
-moved = run(write("pr-moved.json", report(vulnerability("CVE-2026-85091", "zlib1g-dev"))), "--baseline", baseline)
-expect(moved.returncode == 1, "the same CVE in another package was taken as main's")
-
-# A secret always fails, even one main's scan had too.
-with_secret = write("secret-main.json", report(ZLIB, secrets=[SECRET], name=IMAGE + ":main"))
-secret = run(write("pr-secret.json", report(ZLIB, secrets=[SECRET])), "--baseline", with_secret)
-expect(secret.returncode == 1 and "FAIL a CRITICAL or HIGH secret in /app/config.yaml" in secret.stdout and "github-pat" not in secret.stdout, f"a secret: {secret.stdout}")
-
-# No baseline: fail closed, and say why.
-missing = run(write("pr-missing.json", report(ZLIB)), "--baseline-missing", "no main run kept a scan")
-expect(missing.returncode == 1 and "no baseline from main (no main run kept a scan)" in missing.stdout,
-       f"no baseline: {missing.stdout}")
-
-# A baseline of another image is refused, never compared.
-other = write("other.json", report(ZLIB, name="ghcr.io/gameboy-21/idleo-web@sha256:" + "c" * 64))
-refused = run(write("pr-other.json", report(ZLIB)), "--baseline", other)
-expect(refused.returncode != 0 and "not ghcr.io/gameboy-21/idleo-control-plane's" in refused.stderr,
-       f"another image's baseline: {refused.stdout} {refused.stderr}")
+# A secret always fails.
+secret = run(write("secret.json", report(secrets=[SECRET])))
+expect(secret.returncode == 1 and "FAIL a CRITICAL or HIGH secret in /app/config.yaml" in secret.stdout
+       and "github-pat" not in secret.stdout, f"a secret: {secret.stdout}")
 
 # The nightly age: a finding's first night is kept across nights, and a gone one is forgotten.
 state = os.path.join(work, "first-seen.json")

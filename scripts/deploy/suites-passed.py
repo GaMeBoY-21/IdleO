@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Whether a build of main passed its push suites (ADR 0064): the gate before staging pins it and before production does.
+"""Whether a build of main passed its push suites (ADR 0064): the gate before the images workflow deploys it.
 
   scripts/deploy/suites-passed.py <commit> [--since <commit>] [--wait <minutes>]
 
-Every workflow a push to main ran, on <commit> and on each commit after --since up to it (the release the environment
+Every workflow a push to main ran, on <commit> and on each commit after --since up to it (the release that
 runs now), is judged by its newest run in that range: a later run of the same workflow saw the earlier commits too, and a
 workflow a commit didn't touch ran on an earlier one. Each must have succeeded. The images workflow isn't judged: its
 build is the release itself, published only once its scan passed, and verify-release.sh checks its signatures.

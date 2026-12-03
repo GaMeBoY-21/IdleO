@@ -34,7 +34,7 @@ This changes how things look and are laid out. How a GPU is requested, how it is
 
 **Four small departures from the reference,** so the contrast table still holds in both themes (WCAG 2.2 AA): the light theme's `ink-subtle` (`#5F646D`) and `ink-tertiary` (`#666B74`) are darker than the reference's `#6B7079`; the dark theme's `ink-tertiary` is `#80858E`, not `#62666D` (3.45:1 on the canvas); `control`, the border of a field or a switch, is `#666B73` (dark) and `#80858E` (light), stronger than a hairline, because a control's edge needs 3:1 (WCAG 1.4.11); and `danger` is lighter in the dark theme (`#EB5A5F`, not `#E5484D`, which is 4.31:1 on the selected-row surface) and `#C0262D` in the light one.
 
-**Where it applies,** in six parts, each its own pull request: the foundation (tokens, fonts, every shared component, the gallery, DESIGN.md); the console; the renter app; the host site; the website; and everything outside the browser apps (emails, PDFs, the Windows setup window and tray, the error pages).
+**Where it applies,** in six parts, each its own change: the foundation (tokens, fonts, every shared component, the gallery, DESIGN.md); the console; the renter app; the host site; the website; and everything outside the browser apps (emails, PDFs, the Windows setup window and tray, the error pages).
 
 **The budgets don't move:** first-load JavaScript of 150 KB (the host site and the console have their own, ADR 0058), LCP, CLS 0, axe 0 violations, accessibility 100.
 

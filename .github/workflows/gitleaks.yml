@@ -5,8 +5,7 @@ name: gitleaks
 # filters: every push is read.
 on:
   push:
-    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
   workflow_dispatch:
 
 # A newer push to the same branch cancels this one's run: only the latest commit is worth the minutes.
@@ -36,11 +35,8 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           range="$BASE_SHA..$HEAD_SHA"
-          # A new branch (Renovate's) is read from where it left main.
-          if [[ "$BASE_SHA" =~ ^0+$ ]] && base="$(git merge-base origin/main "$HEAD_SHA" 2>/dev/null)"; then
-            range="$base..$HEAD_SHA"
-          # A manual run, or a forced push (Renovate rebasing its branch) has no usable base: scan everything then.
-          elif [[ "$EVENT" == workflow_dispatch || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+          # A first push or a manual run has no usable base: scan everything then.
+          if [[ "$EVENT" == workflow_dispatch || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             range="$HEAD_SHA"
           fi
           docker run --rm -v "$PWD":/repo:ro \

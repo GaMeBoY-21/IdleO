@@ -1,46 +1,31 @@
 # Deploying
 
-Nobody deploys by hand (ADR 0046). Flux keeps each cluster as its folder of `main` says (`deploy/clusters/<env>`), and every release is pinned by digest in that folder's `idleo/release.yaml`. A deploy is a workflow's commit to main that changes that one file, with no pull request (ADR 0064): only the images and promote workflows write it. This runbook covers how a change gets to staging and production, promoting, rolling back, a failed canary, and the secrets. The Mac's cluster is kubernetes.md.
+Nobody deploys by hand (ADR 0046). Flux keeps each cluster as its folder of `main` says (`deploy/clusters/<env>`), and every release is pinned by digest in that folder's `idleo/release.yaml`. There is one path (ADR 0064): a push to main deploys itself to staging and production, once its push suites pass. Only the images workflow writes a `release.yaml`. This runbook covers how a push reaches the clusters, rolling back, a failed canary, and the secrets. The Mac's cluster is kubernetes.md.
 
-## How a change reaches staging
+## How a push reaches staging and production
 
-1. A commit reaches `main`: a push, or a Renovate branch merged by itself.
-2. The images workflow (`.github/workflows/images.yml`) builds, scans and publishes the three images and the chart for that commit, each signed with cosign keyless.
-3. Its last job, "deploy to staging", writes the commit's digests into `deploy/clusters/staging/idleo/release.yaml` (`scripts/deploy/release.py write staging <commit>`). It then verifies every one with `scripts/deploy/verify-release.sh`: each image's signature, bill of materials and provenance, and the chart's signature.
-4. It waits, up to an hour, for main's push suites (`scripts/deploy/suites-passed.py <commit> --since <staging's release>`). Every workflow a push to main ran, on this commit or any since staging's release, is judged by its newest run there.
-   - Each must have succeeded. One that failed stops the deploy and turns the job red ("not deployed: a push suite … didn't pass"). Fix the cause on main, and the next commit deploys, or re-run the failed job once the suite is green.
+1. A commit is pushed to `main`.
+2. The images workflow (`.github/workflows/images.yml`) builds, scans and publishes the three images and the chart for that commit, each signed with cosign keyless. Any fixable CRITICAL or HIGH finding in our images fails it, and nothing is published.
+3. Its last job, "deploy", writes the commit's digests into both `deploy/clusters/staging/idleo/release.yaml` and `deploy/clusters/production/idleo/release.yaml` (`scripts/deploy/release.py write <env> <commit>`). It verifies each with `scripts/deploy/verify-release.sh`: every image's signature, bill of materials and provenance, and the chart's signature.
+4. It waits, up to an hour, for main's push suites (`scripts/deploy/suites-passed.py <commit> --since <the release that runs now>`). Every workflow a push to main ran, on this commit or any since that release, is judged by its newest run there.
+   - Each must have succeeded. One that failed stops the deploy and turns the job red ("not deployed: a push suite … didn't pass"). Fix the cause on main, and the next push deploys, or re-run the failed job once the suite is green.
    - One that was cancelled was restarted by a newer push, whose own run deploys.
-5. Only the newest commit deploys. The job is in one concurrency group, `deploy-staging`, so a newer commit's deploy cancels an older one still waiting. A run whose commit main has already passed deploys the newer build instead when it's published and verifies. Otherwise it stops and leaves it to the newer commit's own run.
-6. It commits **"deploy <short sha> to staging"** on main's newest commit, as the deploy app (`scripts/deploy/commit-release.sh`). If main moved meanwhile, it rebases and pushes again, up to five times, never forcing. A push with the app's token starts main's push suites, as a person's does; the images workflow ignores a commit that changes only `deploy/clusters/`, so a deploy never builds and deploys again.
-7. Flux sees the new commit within 2 minutes. It applies the release: the migration Job first, then Flagger's canary of the control plane, while the web, scanner and database roll as usual.
-
-Watch it on the server with `kubectl -n flux-system get kustomizations` and `kubectl -n idleo get canary -w`. The commit's status on GitHub shows each Kustomization's outcome (Flux's notification controller).
-
-To see whether a build would pass the gate without deploying it, run the same check from a laptop: `scripts/deploy/suites-passed.py <commit> [--since <commit>]` (exit 0 passed, 1 failed or still running, 2 cancelled by a newer push).
-
-## Promoting staging to production
-
-Production changes only when the product owner asks.
-
-1. Run:
-
-   ```bash
-   gh workflow run promote.yml -f confirm=production
-   ```
-
-   Anything but `production` in `confirm` is refused.
-2. The workflow refuses if production already pins staging's build. It also refuses if staging's build didn't pass its push suites (the same check, judged since production's release).
-3. It copies staging's exact pins (the commit, the chart's and every image's digest) into production's release, verifies every signature again, and writes the commits between the two releases into the run's summary.
-4. It commits **"promote <short sha> to production"** to main as the deploy app.
-5. Flux applies it. The control plane goes out as a canary: 10%, 25%, 50%, then 100% of the API's traffic, two minutes a step, about ten minutes in all.
+5. Only the newest commit deploys. The job is in one concurrency group, `deploy`, so a newer commit's deploy cancels an older one still waiting. A run whose commit main has already passed deploys the newer build instead when it's published and verifies. Otherwise it stops and leaves it to the newer commit's own run.
+6. It commits **"deploy <short sha>"**, both release files and nothing else, on main's newest commit, as the deploy app (`scripts/deploy/commit-release.sh`). If main moved meanwhile, it rebases and pushes again, up to five times, never forcing. The images workflow ignores a commit that changes only `deploy/clusters/`, so a deploy never builds and deploys again.
+7. Flux sees the new commit within 2 minutes, in each cluster. It applies the release: the migration Job first, then Flagger's canary of the control plane, while the web, scanner and database roll as usual.
+   - The canary goes 10%, 25%, 50%, then 100% of the API's traffic, two minutes a step, about ten minutes in all.
    - Each step checks three things: the share of 5xx stays below 1%, p95 latency stays below 800 ms, and session starts aren't more than 10 points down.
    - A failed check halts it at once, and the next step, within 2 minutes, rolls it back (see "A failed canary").
+
+Watch it on a server with `kubectl -n flux-system get kustomizations` and `kubectl -n idleo get canary -w`. The commit's status on GitHub shows each Kustomization's outcome (Flux's notification controller).
+
+To see whether a build would pass the gate without deploying it, run the same check from a laptop: `scripts/deploy/suites-passed.py <commit> [--since <commit>]` (exit 0 passed, 1 failed or still running, 2 cancelled by a newer push).
 
 The migration Job runs before the canary, so the release before keeps serving on the new schema. That is why every migration must work with both releases (expand and contract below).
 
 ## Rolling back
 
-Revert the workflow's commit that deployed the release (`git revert <sha>` of "promote … to production" or "deploy … to staging"), then push it to main. That brings back exactly the pins the workflow replaced, which it had verified. Flux applies the release before as a canary of its own, so going back takes the same ten minutes as going forward. The database isn't rolled back: its migrations stay. Under expand and contract, the release before works with them.
+Revert the "deploy <sha>" commit (`git revert <its sha>`), then push it to main. That brings back exactly the pins it replaced, in both environments, which the workflow had verified. Flux applies the release before as a canary of its own, so going back takes the same ten minutes as going forward. The database isn't rolled back: its migrations stay. Under expand and contract, the release before works with them.
 
 A canary that fails is rolled back by Flagger by itself. Still revert its commit, so git says what runs again.
 
@@ -56,7 +41,7 @@ kubectl -n flagger-system logs deploy/flagger --since=1h
 kubectl -n flux-system describe kustomization idleo             # "health check failed" with the canary's phase
 ```
 
-All traffic is already back on the release before, and the canary's pods are scaled to zero. Revert the release's commit, fix the cause, and release again. If the failure came from outside the release (a database or Valkey problem shows in the primary's meters too), fix that, then release the same commit again by promoting it once more.
+All traffic is already back on the release before, and the canary's pods are scaled to zero. Revert the release's commit, fix the cause, and release again. If the failure came from outside the release (a database or Valkey problem shows in the primary's meters too), fix that, then release the same commit again by re-running its deploy job.
 
 ## Expand and contract
 
@@ -124,13 +109,7 @@ What each environment's Secrets hold:
 
 ## The deploy app
 
-The releases and Renovate's branches are pushed by a GitHub App installed on this repository alone (ADR 0064). The workflows take a one-run token from it (`actions/create-github-app-token`), asking only for what each needs:
-- the images and promote workflows ask for Contents: write;
-- Renovate asks for Contents and Workflows: write, Checks: read, Commit statuses: write, Issues: write and Pull requests: read.
-
-A push with its token starts the push suites, as a person's does; one with GitHub Actions' own token would start none. The app's client ID (in its settings, under About) is the repository variable `DEPLOY_APP_CLIENT_ID`, and its private key is the secret `DEPLOY_APP_PRIVATE_KEY`.
-
-If a job fails with "The permissions requested are not granted to this installation", the app lacks one of those permissions. Add it in the app's settings (Permissions & events), then accept it on the installation (Settings → GitHub Apps → the app → Review request). If a job fails with "Bad credentials" or "not installed", check that the app is still installed on the repository and that its key hasn't been revoked. To rotate the key, generate a new one in the app's settings, replace the secret, then delete the old key.
+The deploy commits are pushed by a GitHub App installed on this repository alone. The deploy job takes a one-run token from it (`actions/create-github-app-token`) that can write contents and nothing else. A push with its token starts the push suites, as a person's does; one with GitHub Actions' own token would start none. The app's client ID (in its settings, under About) is the repository variable `DEPLOY_APP_CLIENT_ID`, and its private key is the secret `DEPLOY_APP_PRIVATE_KEY`. If the job fails with "Bad credentials" or "not installed", check that the app is still installed on the repository and that its key hasn't been revoked. To rotate the key, generate a new one in the app's settings, replace the secret, then delete the old key.
 
 ## Bootstrapping a server's Flux (S5)
 
@@ -142,7 +121,7 @@ kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=pri
 kubectl apply -f deploy/clusters/<env>/flux-system/sync.yaml
 ```
 
-From then on Flux follows `main` and keeps itself up to date. An upgrade of Flux is Renovate's cluster-vendors branch, or a commit that changes `deploy/flux` (its kustomization says how to export the new release).
+From then on Flux follows `main` and keeps itself up to date. An upgrade of Flux is a commit that changes `deploy/flux` (its kustomization says how to export the new release).
 
 ## Going live (S5)
 

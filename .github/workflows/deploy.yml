@@ -4,8 +4,7 @@ name: deploy
 # and the chart's unit tests, from scripts/checks/deploy.sh, the same as on a laptop.
 on:
   push:
-    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
     paths: ["deploy/**", "scripts/checks/deploy.sh", ".github/workflows/deploy.yml"]
   workflow_dispatch:
 

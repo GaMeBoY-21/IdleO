@@ -1,19 +1,17 @@
 name: images
 
 # The server's container images (ADR 0045): control-plane, web and scanner (the database's is CloudNativePG's own, ADR
-# 0047). Each is built and scanned on every push to a Renovate branch, which fails only on a fixable CRITICAL or HIGH
-# finding main's last scan doesn't have; on main every fixable finding fails it (ADR 0048; scripts/images/scan-gate.py). On
-# main (and a release tag) the very bytes that were scanned are pushed to GHCR, signed keylessly with cosign (this
+# 0047). Each is built and scanned on every push to main, which every fixable CRITICAL or HIGH finding fails (ADR 0048;
+# scripts/images/scan-gate.py). On main (and a release tag) the very bytes that were scanned are pushed to GHCR, signed keylessly with cosign (this
 # workflow's GitHub identity; no key is stored anywhere), and given a CycloneDX bill of materials and a build
 # provenance attestation. scripts/images/verify.sh checks all three. The Helm chart (deploy/helm/idleo) is
 # published beside them as an OCI artifact, versioned with the commit and signed the same way, for Flux to verify.
-# Then, on main, staging is deployed (ADR 0064): once every push suite on the commit has passed, the deploy app commits
-# main's newest build, pinned in deploy/clusters/staging/, straight to main. Only main and release tags publish: a run on
-# any other branch (Renovate's) builds and scans, nothing more.
+# Then, on main, it is deployed (ADR 0064): once every push suite on the commit has passed, the deploy app commits main's
+# newest build, pinned in both deploy/clusters/staging/ and deploy/clusters/production/, straight to main as one commit.
+# Only main and release tags publish: a run by hand on another ref builds and scans, nothing more.
 on:
   push:
-    # Renovate's branches too: one that passes merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
     tags: ["v*"]
     # Every change to main gets images tagged with its commit, but for a deploy, which changes only an environment's
     # release (deploy/clusters/<env>/): building again would commit the next deploy, and so on for ever.
@@ -38,10 +36,8 @@ jobs:
   build:
     name: image ${{ matrix.image }}
     runs-on: ubuntu-24.04
-    # actions: read, for a Renovate branch to fetch main's last scan of the image (its baseline).
     permissions:
       contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -75,49 +71,11 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/scan:/scan" \
             "$TRIVY_IMAGE" image --no-progress --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed \
             --format json --output "/scan/${{ matrix.image }}.json" "idleo-${{ matrix.image }}:ci"
-      # Main keeps every scan, red or green: it's what a Renovate branch is judged against (ADR 0048).
-      - name: Keep main's scan
-        if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scan-${{ matrix.image }}
-          path: scan/${{ matrix.image }}.json
-          retention-days: 90
-      # A Renovate branch: main's last scan of the image, from its newest finished run that kept one.
-      - name: Main's last scan
-        if: startsWith(github.ref, 'refs/heads/renovate/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ matrix.image }}
-        run: |
-          runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow images.yml --branch main --event push \
-            --status completed --limit 20 --json databaseId --jq '.[].databaseId')" || runs=""
-          for run in $runs; do
-            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "scan-$IMAGE" --dir scan/main 2>/dev/null; then
-              echo "main's scan of $IMAGE: run $run"
-              break
-            fi
-          done
-          [[ -s "scan/main/$IMAGE.json" ]] ||
-            echo "none of main's last 20 finished runs kept a scan of $IMAGE" >scan/main-missing
-      # Main (and a tag, or a run by hand): every fixable CRITICAL or HIGH vulnerability, and any secret, fails. A
-      # Renovate branch: only a vulnerability main's last scan doesn't have fails, and any secret; one main has too is
-      # printed and left to main's own alerts (a ticket while it's red, a page once a finding is a week old). With no
-      # baseline, every finding fails.
+      # Every fixable CRITICAL or HIGH vulnerability, and any secret, fails.
       - name: Gate
         env:
           IMAGE: ${{ matrix.image }}
-          REF: ${{ github.ref }}
-        run: |
-          gate=(python3 scripts/images/scan-gate.py "scan/$IMAGE.json" --count scan/findings.txt)
-          if [[ "$REF" == refs/heads/renovate/* ]]; then
-            if [[ -s "scan/main/$IMAGE.json" ]]; then
-              gate+=(--baseline "scan/main/$IMAGE.json")
-            else
-              gate+=(--baseline-missing "$(cat scan/main-missing)")
-            fi
-          fi
-          "${gate[@]}"
+        run: python3 scripts/images/scan-gate.py "scan/$IMAGE.json" --count scan/findings.txt
       - name: Size
         run: |
           docker image inspect "idleo-${{ matrix.image }}:ci" --format '{{.Size}}' |
@@ -248,17 +206,17 @@ jobs:
       - name: Sign
         run: cosign sign --yes "$REGISTRY/charts/idleo@${{ steps.push.outputs.digest }}"
 
-  staging:
-    name: deploy to staging
+  deploy:
+    name: deploy
     needs: chart
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # Up to an hour waiting for the push suites (the control plane's take about 15 minutes), then the push.
     timeout-minutes: 80
     # Only the newest commit deploys: a newer run's deploy cancels an older one still waiting on its suites, so two
-    # deploys never race to change the same file.
+    # deploys never race to change the same files.
     concurrency:
-      group: deploy-staging
+      group: deploy
       cancel-in-progress: true
     # This job's own token only reads: the commit, the runs and the attestations. The push is the deploy app's.
     permissions:
@@ -276,7 +234,7 @@ jobs:
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: v3.1.3
-      - name: Pin main's newest build as staging's release, once it verifies
+      - name: Pin main's newest build as staging's and production's release, once it verifies
         id: pin
         run: |
           # The newest commit a build of main is for (a deploy, which changes only deploy/clusters/, starts no build). If
@@ -285,19 +243,21 @@ jobs:
           newest="$(git log -1 --format=%H HEAD -- . ':(exclude)deploy/clusters')"
           target="$GITHUB_SHA"
           git merge-base --is-ancestor "$newest" "$GITHUB_SHA" || target="$newest"
-          previous="$(scripts/deploy/release.py commit staging)"
-          if scripts/deploy/release.py write staging "$target" && scripts/deploy/verify-release.sh staging; then
+          # Production's release is never ahead of staging's, so the suites are judged since production's.
+          previous="$(scripts/deploy/release.py commit production)"
+          if scripts/deploy/release.py write staging "$target" && scripts/deploy/release.py write production "$target" &&
+            scripts/deploy/verify-release.sh staging && scripts/deploy/verify-release.sh production; then
             echo "commit=$target" >>"$GITHUB_OUTPUT"
             echo "previous=$previous" >>"$GITHUB_OUTPUT"
           elif [[ "$target" != "$GITHUB_SHA" ]]; then
             echo "::notice::main has moved on to ${target:0:7}, whose build isn't published yet; its own run deploys it"
-            git checkout -- deploy/clusters/staging
+            git checkout -- deploy/clusters
           else
             exit 1
           fi
-      # Staging only ever gets a build whose push suites passed (ADR 0064): every one on this commit and on those since
-      # staging's release. One that failed stops the deploy here, red; one cancelled was started again by a newer push,
-      # whose own deploy follows.
+      # Only a build whose push suites passed deploys (ADR 0064): every one on this commit and on those since the
+      # release that runs now. One that failed stops the deploy here, red; one cancelled was started again by a newer
+      # push, whose own deploy follows.
       - name: Wait for the push suites, and stop if one failed
         id: suites
         if: steps.pin.outputs.commit != ''
@@ -312,7 +272,7 @@ jobs:
           elif ((status == 2)); then
             echo "::notice::a suite on ${COMMIT:0:7} was cancelled by a newer push; that commit's own run deploys it"
           else
-            echo "::error::not deployed: a push suite on ${COMMIT:0:7} (or since staging's ${PREVIOUS:0:7}) didn't pass"
+            echo "::error::not deployed: a push suite on ${COMMIT:0:7} (or since ${PREVIOUS:0:7}) didn't pass"
             exit 1
           fi
       # The deploy app's token (ADR 0046), taken only now, so its hour is all the push's: a commit pushed with it starts
@@ -325,10 +285,10 @@ jobs:
           client-id: ${{ vars.DEPLOY_APP_CLIENT_ID }}
           private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
           permission-contents: write
-      - name: Commit staging's release to main
+      - name: Commit both releases to main
         if: steps.suites.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           DEPLOY_APP_SLUG: ${{ steps.app.outputs.app-slug }}
           COMMIT: ${{ steps.pin.outputs.commit }}
-        run: scripts/deploy/commit-release.sh staging "deploy ${COMMIT:0:7} to staging"
+        run: scripts/deploy/commit-release.sh "deploy ${COMMIT:0:7}"

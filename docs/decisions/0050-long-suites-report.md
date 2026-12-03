@@ -11,7 +11,7 @@ The long suites aren't required checks (ADR 0044): they take up to an hour, so n
 
 **Every long suite reports through one reporter:** the composite action `.github/actions/report-suite`, which runs `scripts/ops/report-suite.py` as the last step of each suite's job. It sends `idleo_suite_passed{suite}` (1 or 0) to Grafana Cloud over OTLP, and `idleo_suite_findings{suite}` where a suite counts findings. The nightly scan moved onto it; its metric is the same one now, with `suite="scan"`.
 
-**Only main and the schedule count.** A pull request's run reports nothing: a red branch is that branch's business. A cancelled run reports nothing either, since a newer run replaced it or it ran out of time.
+**Only main and the schedule count.** A run on another ref reports nothing. A cancelled run reports nothing either, since a newer run replaced it or it ran out of time.
 
 **Two alerts for each suite, at `digest`, the daily ticket route, never a page:** one when its last result was red, one when no result came inside its interval plus a margin (`ops/alerts/long-suites.yaml`, `security.yaml`). Weekly suites get 8 days and the nightly scan 30 hours. The suites are hostile, failover, k8s, gitops, security, e2e, web-browser and scan.
 

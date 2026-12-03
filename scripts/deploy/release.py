@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """An environment's release (ADR 0046): deploy/clusters/<env>/idleo/release.yaml, which pins the chart and every image
-by digest. A deploy is a commit to main, by the images or promote workflow, that changes this file and nothing else
-(ADR 0064).
+by digest. A deploy is the images workflow's commit to main that changes staging's and production's together and nothing
+else (ADR 0064).
 
   scripts/deploy/release.py resolve <commit>
-      The digests GHCR holds for a build of main: the chart (charts/idleo:<version>-<commit>) and the four images
+      The digests GHCR holds for a build of main: the chart (charts/idleo:<version>-<commit>) and the three images
       (idleo-<name>:<commit>), as JSON. Anonymous: the packages are public.
   scripts/deploy/release.py write <env> <commit>
       Resolves that build and writes it as <env>'s release.
-  scripts/deploy/release.py copy <from> <to>
-      Writes <from>'s release as <to>'s (promoting staging to production).
   scripts/deploy/release.py commit <env>
       The commit <env> runs.
 """
@@ -78,7 +76,7 @@ def write(environment, release):
     images = "\n".join(f"        {name}: {release['images'][name]}" for name in IMAGES)
     release_file(environment).write_text(f"""\
 # {environment.capitalize()}'s release (ADR 0046): the build of main it runs, the chart and every image pinned by digest.
-# Written by scripts/deploy/release.py; a deploy is a workflow's commit that changes this file and nothing else.
+# Written by scripts/deploy/release.py; a deploy is the images workflow's commit of both environments' releases.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -119,8 +117,6 @@ def main(arguments):
         print(json.dumps(resolve(rest[0]), indent=2))
     elif command == "write" and len(rest) == 2:
         write(rest[0], resolve(rest[1]))
-    elif command == "copy" and len(rest) == 2:
-        write(rest[1], read(rest[0]))
     elif command == "commit" and len(rest) == 1:
         print(read(rest[0])["commit"])
     else:

@@ -36,7 +36,7 @@ environment's SOPS file (ADR 0046), except where the table says the provider's c
 | Identity provider admin credentials | Firebase's admin API (ADR 0009) | SOPS, `control-plane.yaml` (a file) | control plane | yearly, or at once | `docs/runbooks/identity-provider-setup.md` |
 | Payer UPI pepper | Payers' UPI IDs, hashed | SOPS, `control-plane.yaml` | control plane | never by itself (`payer-upi-pepper.md`) | — |
 | The environment's age key | Every SOPS file of that environment | `private/k8s/age/` on Nikki's Mac; the cluster's `sops-age` Secret | Nikki, Flux | at once only | `scripts/deploy/age-key.sh` |
-| `DEPLOY_APP_PRIVATE_KEY` (GitHub) | The deploy app that commits the releases and runs Renovate | GitHub Actions secret | `images.yml`, `promote.yml`, `renovate.yml` | yearly, or at once | the next staging deploy |
+| `DEPLOY_APP_PRIVATE_KEY` (GitHub) | The deploy app that commits the releases | GitHub Actions secret | `images.yml` | yearly, or at once | the next deploy |
 | `GRAFANA_CLOUD_OTLP_*` (GitHub and clusters) | Sending metrics, logs and traces | GitHub Actions secret; SOPS (monitoring) | the reporters, the cluster's collector | yearly, or at once | the long suites' next report |
 | `SOPS_AGE_KEY_LOCAL` (GitHub) | The local cluster's committed stand-ins, nothing real | GitHub Actions secret | the k8s, gitops, security, failover jobs | when the local key changes | every nightly cluster job |
 | The agent's release signing key (Ed25519) | Every agent release | offline, never on a server | Nikki, at release | at once only | `docs/runbooks/rolling-out-an-agent-release.md` |

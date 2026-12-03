@@ -1,11 +1,10 @@
 name: codeql
 
-# Code scanning with CodeQL's security-extended queries, on every push to main or a Renovate branch, and weekly. No path
-# filters: every commit is read.
+# Code scanning with CodeQL's security-extended queries, on every push to main, and weekly. No path filters: every commit
+# is read.
 on:
   push:
-    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "0 5 * * 2"

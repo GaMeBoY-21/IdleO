@@ -2,8 +2,7 @@ name: scanner
 
 on:
   push:
-    # Renovate's branches too: one whose checks pass merges into main by itself (ADR 0064).
-    branches: [main, "renovate/**"]
+    branches: [main]
     paths: ["scanner/**", ".github/workflows/scanner.yml", "scripts/checks/scanner.sh"]
   workflow_dispatch:
 

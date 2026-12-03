@@ -3,13 +3,9 @@
 vulnerability (one Trivy knows a fixed version for) or any CRITICAL or HIGH secret; nothing on our images is ever
 accepted, so no ignore file is read here.
 
-    scan-gate.py REPORT                          main's build: every finding fails
-    scan-gate.py REPORT --baseline MAIN          a Renovate branch: a vulnerability fails only if main's last scan of the
-                                                 same image doesn't have it (the same id in the same package); a secret
-                                                 always fails
-    scan-gate.py REPORT --baseline-missing WHY   a Renovate branch whose baseline couldn't be fetched: every finding fails
-    scan-gate.py --age STATE NOW REPORT...       the nightly scan of what main deployed: keeps each finding's first night
-                                                 in STATE (JSON) and prints the oldest one's age in seconds (0: none)
+    scan-gate.py REPORT                     main's build: every finding fails
+    scan-gate.py --age STATE NOW REPORT...  the nightly scan of what main deployed: keeps each finding's first night in
+                                            STATE (JSON) and prints the oldest one's age in seconds (0: none)
 
 --count FILE writes how many findings failed it, for the alerts (scripts/ops/report-suite.py). Exits 1 when any did.
 """
@@ -58,20 +54,6 @@ def load(path: str) -> dict:
         return json.load(file)
 
 
-def gate(report: dict, baseline: dict | None, missing: str | None) -> tuple[list[dict], list[dict]]:
-    """(failing, inherited): on main or without a baseline every finding fails; on a Renovate branch a vulnerability
-    main's last scan of the same image already had is inherited, reported but not failing."""
-    found = findings(report)
-    if baseline is None:
-        return found, []
-    if image_of(baseline) != image_of(report):
-        raise SystemExit(f"scan-gate: the baseline is {image_of(baseline)}'s scan, not {image_of(report)}'s")
-    on_main = {finding["key"] for finding in findings(baseline) if finding["kind"] == "vulnerability"}
-    failing = [f for f in found if f["kind"] == "secret" or f["key"] not in on_main]
-    inherited = [f for f in found if f not in failing]
-    return failing, inherited
-
-
 def age(state_path: str, now_text: str, reports: list[str]) -> int:
     """Each finding's first night on main, kept across nights; one that's gone is forgotten. The oldest's age."""
     now = datetime.datetime.fromisoformat(now_text.replace("Z", "+00:00"))
@@ -96,8 +78,6 @@ def age(state_path: str, now_text: str, reports: list[str]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("report", nargs="?")
-    parser.add_argument("--baseline")
-    parser.add_argument("--baseline-missing")
     parser.add_argument("--age", nargs="+", metavar=("STATE", "NOW"))
     parser.add_argument("--count")
     arguments = parser.parse_args()
@@ -109,24 +89,18 @@ def main() -> int:
         reports += [arguments.report] if arguments.report else []
         print(age(state, now, reports))
         return 0
-    if not arguments.report or (arguments.baseline and arguments.baseline_missing):
-        parser.error("one report, and --baseline or --baseline-missing at most")
+    if not arguments.report:
+        parser.error("one report")
 
     report = load(arguments.report)
-    baseline = load(arguments.baseline) if arguments.baseline else None
-    failing, inherited = gate(report, baseline, arguments.baseline_missing)
+    failing = findings(report)
     image = image_of(report)
-    if arguments.baseline_missing:
-        print(f"scan-gate: no baseline from main ({arguments.baseline_missing}): every finding counts")
-    for finding in inherited:
-        print(f"scan-gate: on main too, not this change's: {finding['text']}")
     for finding in failing:
         print(f"scan-gate: FAIL {finding['text']}")
     if arguments.count:
         with open(arguments.count, "w") as file:
             file.write(f"{len(failing)}\n")
-    where = "new against main's last scan" if baseline is not None else "fixable"
-    print(f"scan-gate: {image}: {len(failing)} {where} failing, {len(inherited)} inherited from main")
+    print(f"scan-gate: {image}: {len(failing)} fixable failing")
     return 1 if failing else 0
 
 

@@ -125,7 +125,7 @@ The contract lives in `proto/gpu/agent/v1/` as a buf v2 module. It's linted with
 - endpoint and notebook fields; `SessionType` has only `UNSPECIFIED` and `BATCH`
 - `cached_images`, which waits for the Phase 2 image and model cache
 
-**Freeze rule.** v1 stays open to breaking changes until the first agent build is released. From that release on, changes are additive only, and the pull-request breaking check is the guard. Step 2's breaking changes were made under this rule, before any release:
+**Freeze rule.** v1 stays open to breaking changes until the first agent build is released. From that release on, changes are additive only, and the breaking check on every push is the guard. Step 2's breaking changes were made under this rule, before any release:
 - `rpc Connect` became `rpc OpenStream`; `ConnectRequest` and `ConnectResponse` became `OpenStreamRequest` and `OpenStreamResponse`.
 - `Credentials` lost `input_download_url`, `checkpoint_upload_url`, `resume_checkpoint_url` and `output_upload_url` (numbers 2–5 reserved), and gained `attempt_grant` and `read_grant`.
 - `SessionStatus.checkpoints_uploaded` was removed (number 4 reserved), replaced by `latest_checkpoint_seq`.
@@ -142,7 +142,7 @@ The contract lives in `proto/gpu/agent/v1/` as a buf v2 module. It's linted with
 
 - **Both languages generate code with default settings.** In Step 1 the stream was named `Connect`, which collided with the `connect()` constructor that tonic generates on every Rust client (error E0592). That forced `.build_transport(false)` into every Rust build. Renaming the stream to `OpenStream` removed the special case.
 - **The one absolute time left is `IssuedCertificate.not_after`** (a `Timestamp`). It mirrors the certificate's own expiry and is for display only. No `int64 ..._unix_ms` fields remain.
-- **CI checks the contract.** `buf lint`, `buf format` and `buf breaking` (`FILE`) run on every pull request that touches `proto/`.
+- **CI checks the contract.** `buf lint`, `buf format` and `buf breaking` (`FILE`) run on every push to main that touches `proto/`, the breaking check against the commit before it.
 
 - **Lease deadlines survive a process restart, never a reboot.** The agent persists each deadline as the boot id plus the lease-clock value.
   - Same boot id after a restart: it restores them.

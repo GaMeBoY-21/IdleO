@@ -1,7 +1,7 @@
 # Reporting a security problem
 
 If you think you have found a vulnerability in IdleO, please tell us privately.
-Do not open a public issue or pull request about it.
+Do not report it in public.
 
 Use GitHub's private reporting: open this repository's **Security** tab and choose
 **Report a vulnerability** (https://github.com/GaMeBoY-21/IdleO/security/advisories/new). Only the maintainers can
