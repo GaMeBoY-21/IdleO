@@ -1,5 +1,5 @@
 # Production's release (ADR 0046): the build of main it runs, the chart and every image pinned by digest.
-# Written by scripts/deploy/release.py; a deploy is a pull request that changes this file and nothing else.
+# Written by scripts/deploy/release.py; a deploy is a workflow's commit that changes this file and nothing else.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -7,8 +7,8 @@ metadata:
   namespace: idleo
 spec:
   ref:
-    # ghcr.io/gameboy-21/charts/idleo:0.1.0-5c3175f603801433b4590d012780cc3915b534df
-    digest: sha256:57429438985e45fcade3f7f2c5a741244d91dfa24f0488c0175fddb45aad1285
+    # ghcr.io/gameboy-21/charts/idleo:0.1.0-be0f84f55cd0750d7c293f42516e5f86dc54932e
+    digest: sha256:3c5cf4229edf0ea78659abf7cedfa0099f759d61621e8492bd6eab59167c9067
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -18,8 +18,8 @@ metadata:
 spec:
   values:
     images:
-      tag: "5c3175f603801433b4590d012780cc3915b534df"
+      tag: "be0f84f55cd0750d7c293f42516e5f86dc54932e"
       digests:
-        control-plane: sha256:23e92b2c785564fb79070b7536c8ccb3f58333d0c4dd55ed2367186d8b37fd8e
-        web: sha256:23c5161685de56b6a35011649fd0fbce3abd5b811fcf61433b203f3353264e12
-        scanner: sha256:731e54144fa2b0f29f785ca150b2d44edb976d14fd839ca94454227db9b8c0d5
+        control-plane: sha256:9557636d9925c50574b859f0b8a375660fed1c297377edf65609f931e4340532
+        web: sha256:e853761508fbd8cb60b239dba3096e02609c6aad6df569eb65fc1b76e77dd937
+        scanner: sha256:a33feed7f6909826947d9318fa1da634e786a423c3ed5b4f0f026cb337d743fe
