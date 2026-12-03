@@ -5,6 +5,8 @@
 
 use std::sync::Mutex;
 
+use idleo_release::settings::Limits;
+
 use super::{GpuError, GpuInfo, GpuReading, GpuSource};
 
 /// What a fake GPU says it is.
@@ -17,6 +19,13 @@ pub struct FakeModel {
 impl FakeModel {
     /// The least memory a fake GPU may have: its readings drift between 300 MB in use and 300 MB free.
     pub const MIN_VRAM_MB: i32 = 1_024;
+}
+
+/// The warmest a fake GPU drifts to: below the cool-down line of a host's default temperature limit, so a fake host is
+/// never too hot to take work by chance (a test wanting a hot host sets the reading itself).
+fn hottest_c() -> i32 {
+    let limits = Limits::default();
+    i32::try_from(limits.max_gpu_temp_c.saturating_sub(Limits::COOL_BY_C)).unwrap_or(i32::MAX) - 1
 }
 
 impl Default for FakeModel {
@@ -72,7 +81,7 @@ impl GpuSource for FakeGpus {
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (seed, readings) = &mut *state;
         for (reading, gpu) in readings.iter_mut().zip(&self.gpus) {
-            reading.temp_c = drift(seed, reading.temp_c, 2, 35, 83);
+            reading.temp_c = drift(seed, reading.temp_c, 2, 35, hottest_c());
             reading.util_pct = drift(seed, reading.util_pct, 10, 0, 100);
             reading.vram_used_mb = drift(seed, reading.vram_used_mb, 256, 300, gpu.vram_mb - 300);
             reading.power_w = reading.power_w.map(|w| drift(seed, w, 5, 10, 175));
@@ -107,7 +116,8 @@ mod tests {
 
         for _ in 0..1000 {
             for reading in source.read().unwrap() {
-                assert!((35..=83).contains(&reading.temp_c));
+                assert!((35..=hottest_c()).contains(&reading.temp_c));
+                assert!(hottest_c() < 83, "the fake never reaches the default limit");
                 assert!((0..=100).contains(&reading.util_pct));
                 assert!((300..=12_282 - 300).contains(&reading.vram_used_mb));
                 assert!(reading.power_w.is_some_and(|w| (10..=175).contains(&w)));
