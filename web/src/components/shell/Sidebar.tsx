@@ -19,6 +19,21 @@ export function Sidebar() {
   const [pathname] = useLocation();
   const collapsed = useSidebarCollapsed();
   const icons = new Map(nav.phoneDestinations.map((destination) => [destination.href, destination.icon]));
+  const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const what = collapsed ? "Expand the sidebar" : "Collapse the sidebar";
+  // One button: at the top beside the wordmark, or at the foot once collapsed to the icons.
+  const toggle = (
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      aria-label={what}
+      aria-pressed={collapsed}
+      title={what}
+      className="flex min-h-control min-w-8 items-center justify-center rounded-control text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
+    >
+      <Toggle aria-hidden="true" className="size-4" strokeWidth={1.75} />
+    </button>
+  );
   return (
     <aside
       className={cn(
@@ -30,18 +45,7 @@ export function Sidebar() {
         <Link href="/" className="flex min-h-control items-center text-ink" aria-label={`${brand.name} home`}>
           {collapsed ? <BrandMark className="size-6" /> : <Wordmark className="text-section" />}
         </Link>
-        {!collapsed && (
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            aria-label="Collapse the sidebar"
-            aria-pressed={false}
-            title="Collapse the sidebar"
-            className="flex size-8 items-center justify-center rounded-control text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
-          >
-            <PanelLeftClose aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          </button>
-        )}
+        {!collapsed && toggle}
       </div>
       <nav aria-label="Main" className="flex flex-col gap-1 pt-2">
         {nav.destinations.map(({ href, label }) => {
@@ -69,18 +73,7 @@ export function Sidebar() {
         })}
       </nav>
       <span className="flex-1" />
-      {collapsed && (
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label="Expand the sidebar"
-          aria-pressed={true}
-          title="Expand the sidebar"
-          className="flex min-h-control items-center justify-center rounded-control text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
-        >
-          <PanelLeftOpen aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        </button>
-      )}
+      {collapsed && toggle}
       {config.deployment === "local" && !collapsed && (
         <p className="rounded-control border border-hairline px-2 py-1 text-caption text-ink-subtle">
           Development build: jobs run on the development runner, simulated.

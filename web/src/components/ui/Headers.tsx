@@ -16,9 +16,18 @@ export interface Crumb {
 }
 
 /** The way up from a page under another: each page above it, a link, then this page's own name. */
-export function Breadcrumbs({ trail, current }: { trail: Crumb[]; current: string }) {
+export function Breadcrumbs({
+  trail,
+  current,
+  label = "Breadcrumb",
+}: {
+  trail: Crumb[];
+  current: string;
+  /** The landmark's name: the top bar's is "Where you are", so it never shares one with a page's own. */
+  label?: string;
+}) {
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={label} className="min-w-0">
       <ol className="flex flex-wrap items-center gap-x-2 text-small text-ink-subtle">
         {trail.map((crumb) => (
           <li key={crumb.href} className="flex items-center gap-2">

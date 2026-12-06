@@ -1,6 +1,7 @@
-import { Command, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
+import { Breadcrumbs } from "@/components/ui/Headers";
 import { nav } from "@site/site";
 import { NotificationBell } from "./NotificationBell";
 
@@ -40,37 +41,15 @@ export function TopBar() {
     : here
       ? [here]
       : [];
+  const last = crumbs.at(-1);
   const Chip = nav.chip;
   return (
     <div className="sticky top-0 z-raised hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas px-8 md:flex xl:px-10">
-      <nav aria-label="Where you are" className="min-w-0">
-        <ol className="flex min-w-0 items-center gap-2 text-button">
-          {crumbs.map((crumb, index) => {
-            const last = index === crumbs.length - 1;
-            return (
-              <li key={crumb.href} className="flex min-w-0 items-center gap-2">
-                {index > 0 && (
-                  <span aria-hidden="true" className="text-ink-tertiary">
-                    /
-                  </span>
-                )}
-                {last ? (
-                  <span aria-current="page" className="truncate text-ink" title={crumb.label}>
-                    {crumb.label}
-                  </span>
-                ) : (
-                  <Link
-                    href={crumb.href}
-                    className="truncate text-ink-subtle transition-colors duration-press hover:text-ink"
-                  >
-                    {crumb.label}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+      {last ? (
+        <Breadcrumbs trail={crumbs.slice(0, -1)} current={last.label} label="Where you are" />
+      ) : (
+        <span />
+      )}
       <div className="flex shrink-0 items-center gap-2">
         {Chip && <Chip />}
         <button
@@ -84,7 +63,7 @@ export function TopBar() {
           <Search aria-hidden="true" className="size-4" strokeWidth={1.75} />
           <span>Go to</span>
           <kbd className="flex items-center gap-1 rounded-tag border border-hairline bg-surface-2 px-1 font-sans text-caption text-ink-subtle">
-            {mac ? <Command aria-label="Command" className="size-3" strokeWidth={2} /> : "Ctrl "}K
+            {mac ? "Cmd" : "Ctrl"} K
           </kbd>
         </button>
         <NotificationBell />
