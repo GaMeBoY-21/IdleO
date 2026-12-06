@@ -117,7 +117,6 @@ class HostLinks {
         record NotFound() implements Redemption {}
     }
 
-    private static final int MAX_CONCURRENT_SESSIONS = 1;
     private static final TypeReference<List<Gpu>> GPU_LIST = new TypeReference<>() {};
 
     private final JdbcClient jdbc;
@@ -220,13 +219,7 @@ class HostLinks {
             }
             var host = hosts.create(userId, terms.name());
             var keepFree = terms.keepFreeGb();
-            listings.put(
-                            userId,
-                            host.id(),
-                            terms.batchPricePaisePerMin(),
-                            terms.gpuTempCapC(),
-                            MAX_CONCURRENT_SESSIONS,
-                            keepFree)
+            listings.put(userId, host.id(), terms.batchPricePaisePerMin(), terms.gpuTempCapC(), keepFree)
                     .orElseThrow();
             jdbc.sql("""
                             update hosts.host_links set approved_by = :user, approved_at = :now, host_id = :host

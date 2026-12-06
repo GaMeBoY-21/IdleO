@@ -15,7 +15,7 @@ import org.springframework.validation.annotation.Validated;
  * @param presenceTtl how long presence lives after the last heartbeat
  * @param heartbeatInterval how often agents send Heartbeat; sent in Welcome
  * @param gpuTempCapC the GPU temperature cap sent in Welcome, until host listings set one per host
- * @param maxConcurrentSessions the session limit sent in Welcome, until host listings set one per host
+ * @param maxConcurrentSessions how many sessions a host runs at once, sent in Welcome and held to by the agent
  * @param minimumAgentVersion older agents are welcomed but marked update_required in presence
  * @param allowDevelopmentHosts accept a Hello from a Mac or with fake GPUs; on only in the local and
  *     test profiles, and the application refuses to start with it in prod (ADR 0013)

@@ -11,7 +11,7 @@
 #   id, name               stable id and display name
 #   tagline                a few words under the name ("a model on your data")
 #   running_label          what a running session of it is doing, on its live screen ("Fine-tuning")
-#   icon                   one of: layers, code, table, cube, notebook, plug, gamepad, flask, pulse;
+#   icon                   one of: layers, code, table, cube, flask, pulse;
 #                          each client draws its own
 #   hidden                 optional, true to keep it off Home and Book's list (its templates still book)
 #

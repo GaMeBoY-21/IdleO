@@ -136,7 +136,7 @@ host="$(stack_register_host "$token" "Real runner laptop" "$user-host")"
 stack_agent_config 1
 stack_enrol_agent 1 "$(stack_enrolment_code "$token" "$host")"
 curl -sf -X PUT "$api/v1/hosts/$host/listing" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-  -d '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "maxConcurrentSessions": 1, "keepFreeGb": 10}' >/dev/null || fail "PUT listing failed"
+  -d '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "keepFreeGb": 10}' >/dev/null || fail "PUT listing failed"
 stack_runner="--container-runner docker:$distro"
 run_agent() { stack_run_agent 1 --fake-free-disk-mb 200000 --fake-gpu-vram-mb 12282; }
 host_online() { curl -sf "$api/v1/hosts/$host" -H "Authorization: Bearer $token" | grep -q '"online":true'; }

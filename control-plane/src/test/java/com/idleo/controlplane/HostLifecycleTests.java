@@ -203,7 +203,7 @@ class HostLifecycleTests {
                         .header("Authorization", host.agent().bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "maxConcurrentSessions": 1,
+                                {"batchPricePaisePerMin": 2, "gpuTempCapC": 85,
                                  "keepFreeGb": 10}
                                 """))
                 .andExpect(status().isOk())
@@ -226,7 +226,7 @@ class HostLifecycleTests {
                             .header("Authorization", host.agent().bearer)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "maxConcurrentSessions": 1,
+                                    {"batchPricePaisePerMin": 2, "gpuTempCapC": 85,
                                      "keepFreeGb": %d}
                                     """.formatted(keepFree)))
                     .andExpect(status().isBadRequest());
@@ -240,7 +240,7 @@ class HostLifecycleTests {
                         .header("Authorization", host.agent().bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "maxConcurrentSessions": 1,
+                                {"batchPricePaisePerMin": 2, "gpuTempCapC": 85,
                                  "keepFreeGb": 50}
                                 """))
                 .andExpect(status().isOk())
@@ -251,7 +251,7 @@ class HostLifecycleTests {
                         .header("Authorization", host.agent().bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"batchPricePaisePerMin": 3, "gpuTempCapC": 85, "maxConcurrentSessions": 1}
+                                {"batchPricePaisePerMin": 3, "gpuTempCapC": 85}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.batchPricePaisePerMin").value(3))

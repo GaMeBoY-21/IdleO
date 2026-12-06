@@ -262,7 +262,7 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   // The cheapest host on the stack, so the session comes here: 1 paisa a minute.
   const saved = await request.put(`${API}/v1/hosts/${hostId}/listing`, {
     headers: await authorised(request),
-    data: { batchPricePaisePerMin: 1, gpuTempCapC: 85, maxConcurrentSessions: 1, keepFreeGb: 10 },
+    data: { batchPricePaisePerMin: 1, gpuTempCapC: 85, keepFreeGb: 10 },
   });
   expect(saved.status()).toBe(200);
   const booked = await request.post(`${API}/v1/sessions`, {

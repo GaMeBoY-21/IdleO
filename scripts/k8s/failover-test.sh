@@ -118,7 +118,7 @@ for host in "${hosts[@]}"; do
     sleep 2
   done
   curl -sf -X PUT "$api/v1/hosts/$host/listing" -H "Authorization: Bearer $owner" -H 'Content-Type: application/json' \
-    -d "{\"batchPricePaisePerMin\": $price, \"gpuTempCapC\": 85, \"maxConcurrentSessions\": 1, \"keepFreeGb\": 10}" \
+    -d "{\"batchPricePaisePerMin\": $price, \"gpuTempCapC\": 85, \"keepFreeGb\": 10}" \
     >/dev/null || fail "host $host's listing couldn't be set"
   ops activate-host --host "$host" --reason "'Failover test'" || fail "activate-host failed"
 done

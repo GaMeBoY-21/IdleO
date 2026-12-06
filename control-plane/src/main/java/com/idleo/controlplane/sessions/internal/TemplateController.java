@@ -41,18 +41,7 @@ class TemplateController {
             String tagline,
             String runningLabel,
 
-            @Schema(
-                    allowableValues = {
-                        "layers",
-                        "code",
-                        "table",
-                        "cube",
-                        "notebook",
-                        "plug",
-                        "gamepad",
-                        "flask",
-                        "pulse"
-                    })
+            @Schema(allowableValues = {"layers", "code", "table", "cube", "flask", "pulse"})
             String icon,
 
             boolean hidden) {

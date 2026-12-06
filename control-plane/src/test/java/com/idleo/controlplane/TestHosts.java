@@ -157,7 +157,7 @@ public final class TestHosts {
                         .header("Authorization", agent.bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"batchPricePaisePerMin": %d, "gpuTempCapC": %d, "maxConcurrentSessions": 1}
+                                {"batchPricePaisePerMin": %d, "gpuTempCapC": %d}
                                 """.formatted(pricePaisePerMin, gpuTempCapC)))
                 .andExpect(status().isOk());
     }

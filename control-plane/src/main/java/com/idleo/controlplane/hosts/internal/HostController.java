@@ -65,13 +65,11 @@ class HostController {
     }
 
     /**
-     * A host's listing (ADR 0015). One session at a time for now: one job per GPU host keeps isolation and
-     * billing simple. {@code keepFreeGb} left out keeps what the host has (20 GB for a new host, ADR 0023).
+     * A host's listing (ADR 0015). A host runs one session at a time, so there's no number of them to set. {@code keepFreeGb} left out keeps what the host has (20 GB for a new host, ADR 0023).
      */
     record ListingRequest(
             @NotNull @Min(1) Integer batchPricePaisePerMin,
             @NotNull @Min(60) @Max(95) Integer gpuTempCapC,
-            @NotNull @Min(1) @Max(1) Integer maxConcurrentSessions,
 
             @Min(HostListings.Listing.MIN_KEEP_FREE_GB) @Max(HostListings.Listing.MAX_KEEP_FREE_GB) @Nullable
             Integer keepFreeGb) {}
@@ -85,13 +83,7 @@ class HostController {
             @PathVariable UUID id,
             @Valid @RequestBody ListingRequest request) {
         views.owned(user.id(), id);
-        return listings.put(
-                        user.id(),
-                        id,
-                        request.batchPricePaisePerMin(),
-                        request.gpuTempCapC(),
-                        request.maxConcurrentSessions(),
-                        request.keepFreeGb())
+        return listings.put(user.id(), id, request.batchPricePaisePerMin(), request.gpuTempCapC(), request.keepFreeGb())
                 .orElseThrow(HostViews::notFound);
     }
 

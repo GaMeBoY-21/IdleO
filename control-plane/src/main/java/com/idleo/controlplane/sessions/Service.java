@@ -14,6 +14,5 @@ import java.util.List;
 public record Service(String id, String name, String tagline, String runningLabel, String icon, boolean hidden) {
 
     /** The icons a service may name; each client draws its own. */
-    public static final List<String> ICONS =
-            List.of("layers", "code", "table", "cube", "notebook", "plug", "gamepad", "flask", "pulse");
+    public static final List<String> ICONS = List.of("layers", "code", "table", "cube", "flask", "pulse");
 }

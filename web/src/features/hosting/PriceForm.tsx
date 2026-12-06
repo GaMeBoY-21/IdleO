@@ -262,7 +262,6 @@ export function PriceForm({
             {
               batchPricePaisePerMin: price,
               gpuTempCapC: temp,
-              maxConcurrentSessions: 1,
               keepFreeGb: keepFree,
             },
             { onSuccess: onSaved },

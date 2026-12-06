@@ -480,7 +480,7 @@ test.describe("price and limits", () => {
     expect(body).toEqual({
       batchPricePaisePerMin: 20,
       gpuTempCapC: 85,
-      maxConcurrentSessions: 1,
+
       keepFreeGb: 20,
     });
   });

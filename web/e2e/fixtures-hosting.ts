@@ -169,7 +169,7 @@ const gpu = (model: string, vramMb: number) => ({ model, vramMb, gone: false });
 const listing = (price: number, temp = 85) => ({
   batchPricePaisePerMin: price,
   gpuTempCapC: temp,
-  maxConcurrentSessions: 1,
+
   keepFreeGb: 20,
 });
 

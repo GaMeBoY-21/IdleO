@@ -89,9 +89,7 @@ class AccessMatrixTests {
     /** Bodies that pass validation, so a write reaches its owner check rather than stopping at a 400. */
     private static final Map<String, String> BODIES = Map.ofEntries(
             Map.entry("PATCH /v1/hosts/{id}", "{\"name\":\"not yours\"}"),
-            Map.entry(
-                    "PUT /v1/hosts/{id}/listing",
-                    "{\"batchPricePaisePerMin\":12,\"gpuTempCapC\":85,\"maxConcurrentSessions\":1}"),
+            Map.entry("PUT /v1/hosts/{id}/listing", "{\"batchPricePaisePerMin\":12,\"gpuTempCapC\":85}"),
             Map.entry("POST /v1/sessions/{id}/rating", "{\"stars\":5}"),
             Map.entry("POST /v1/sessions/{id}/stop", "{\"checkpointFirst\":false}"),
             Map.entry("POST /v1/support/tickets/{id}/messages", "{\"message\":\"not yours\"}"),

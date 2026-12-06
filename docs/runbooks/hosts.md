@@ -23,11 +23,10 @@ The command refuses a host unless all three of these hold:
 1. **Its agent enrolled,** and the host has a valid certificate that isn't revoked.
 2. **Its owner published a listing** (`PUT /v1/hosts/{id}/listing`):
    - the batch price per minute, at least 1 paisa;
-   - a GPU temperature cap between 60 and 95 °C;
-   - `maxConcurrentSessions`, which is 1 for now.
+   - a GPU temperature cap between 60 and 95 °C.
 3. **Its agent connected at least once,** so the control plane knows its GPUs, and at least one of them isn't gone.
 
-In Phase 1 an active host is available whenever it's online and idle. There are no availability windows yet.
+An active host is available whenever it's online and idle, inside the hours its owner set on the machine (ADR 0061).
 
 ## The commands
 

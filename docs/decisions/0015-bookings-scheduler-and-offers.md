@@ -17,7 +17,7 @@ Money, hosts and live agent streams exist (ADRs 0010–0014). This builds bookin
 1. **`PUT /v1/hosts/{id}/listing`** sets three things, owner only:
    - the batch price per minute, at least 1 paisa, in `hosts.price_listings` (one price per workload type; batch only for now);
    - the GPU temperature cap, 60–95 °C, which the agent gets in `Welcome` instead of the config default;
-   - `maxConcurrentSessions`, which is exactly 1.
+   - `maxConcurrentSessions`, which was exactly 1, and so was taken out on 2026-12-06: a host runs one session at a time.
 
    One job per GPU host keeps isolation simple: one sandbox, one GPU, nothing shared. It keeps billing simple too: one live session per host, which the database's partial unique index enforces.
 2. **Availability windows are deliberately not built.** In Phase 1 an active, listed host is available whenever it's online and idle.

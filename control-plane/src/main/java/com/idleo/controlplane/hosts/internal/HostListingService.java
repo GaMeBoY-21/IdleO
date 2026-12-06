@@ -26,17 +26,14 @@ class HostListingService implements HostListings {
     @Override
     public Optional<Listing> listing(UUID hostId) {
         return jdbc.sql("""
-                        select l.price_paise_per_min, h.gpu_temp_cap_c, h.max_concurrent_sessions, h.keep_free_gb
+                        select l.price_paise_per_min, h.gpu_temp_cap_c, h.keep_free_gb
                         from hosts.hosts h
                         join hosts.price_listings l on l.host_id = h.id and l.workload_type = 'batch'
                         where h.id = :hostId
                         """)
                 .param("hostId", hostId)
                 .query((rs, n) -> new Listing(
-                        rs.getInt("price_paise_per_min"),
-                        rs.getInt("gpu_temp_cap_c"),
-                        rs.getInt("max_concurrent_sessions"),
-                        rs.getInt("keep_free_gb")))
+                        rs.getInt("price_paise_per_min"), rs.getInt("gpu_temp_cap_c"), rs.getInt("keep_free_gb")))
                 .optional();
     }
 
@@ -46,22 +43,14 @@ class HostListingService implements HostListings {
      * owner's disk never changes it.
      */
     @Transactional
-    Optional<Listing> put(
-            UUID ownerUserId,
-            UUID hostId,
-            int price,
-            int gpuTempCapC,
-            int maxConcurrent,
-            @Nullable Integer keepFreeGb) {
+    Optional<Listing> put(UUID ownerUserId, UUID hostId, int price, int gpuTempCapC, @Nullable Integer keepFreeGb) {
         var now = Timestamp.from(Instant.now(clock));
         int updated = jdbc.sql("""
                         update hosts.hosts
-                        set gpu_temp_cap_c = :cap, max_concurrent_sessions = :max,
-                            keep_free_gb = coalesce(:keepFree, keep_free_gb), updated_at = :now
+                        set gpu_temp_cap_c = :cap, keep_free_gb = coalesce(:keepFree, keep_free_gb), updated_at = :now
                         where id = :hostId and owner_user_id = :owner and status <> 'removed'
                         """)
                 .param("cap", gpuTempCapC)
-                .param("max", maxConcurrent)
                 .param("keepFree", keepFreeGb, java.sql.Types.INTEGER)
                 .param("now", now)
                 .param("hostId", hostId)

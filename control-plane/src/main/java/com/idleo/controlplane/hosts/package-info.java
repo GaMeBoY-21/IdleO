@@ -36,8 +36,8 @@
  *       host's enrolment code once. An approved host is pending until an admin activates it ({@code hosts.auto-activate}).
  *   <li>{@code POST /v1/hosts/{id}/enrolment-code}: issues a one-time code for the host's agent and
  *       replaces any earlier one. The code is shown once, works once, and expires after an hour.
- *   <li>{@code PUT /v1/hosts/{id}/listing}, body {@code {"batchPricePaisePerMin": …, "gpuTempCapC": 60–95,
- *       "maxConcurrentSessions": 1}}: the host's batch price and limits (ADR 0015). The temperature cap goes
+ *   <li>{@code PUT /v1/hosts/{id}/listing}, body {@code {"batchPricePaisePerMin": …, "gpuTempCapC": 60–95}}:
+ *       the host's batch price and limits (ADR 0015). The temperature cap goes
  *       to the agent in Welcome.
  *   <li>{@code GET /v1/hosts}: my hosts, not the ones I removed. {@code GET /v1/hosts/{id}}: one of my hosts.
  *       Each says whether it is online now and since when, when its agent was last seen (to the minute), the

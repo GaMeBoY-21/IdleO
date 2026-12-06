@@ -18336,14 +18336,10 @@ components:
         keepFreeGb:
           type: integer
           format: int32
-        maxConcurrentSessions:
-          type: integer
-          format: int32
       required:
       - batchPricePaisePerMin
       - gpuTempCapC
       - keepFreeGb
-      - maxConcurrentSessions
     ListingRequest:
       type: object
       properties:
@@ -18363,15 +18359,9 @@ components:
           format: int32
           maximum: 500
           minimum: 10
-        maxConcurrentSessions:
-          type: integer
-          format: int32
-          maximum: 1
-          minimum: 1
       required:
       - batchPricePaisePerMin
       - gpuTempCapC
-      - maxConcurrentSessions
     LogChunk:
       type: object
       properties:
@@ -20041,9 +20031,6 @@ components:
           - code
           - table
           - cube
-          - notebook
-          - plug
-          - gamepad
           - flask
           - pulse
         id:

@@ -657,7 +657,6 @@ class Listing(BaseModel):
     batch_price_paise_per_min: Annotated[int, Field(alias="batchPricePaisePerMin")]
     gpu_temp_cap_c: Annotated[int, Field(alias="gpuTempCapC")]
     keep_free_gb: Annotated[int, Field(alias="keepFreeGb")]
-    max_concurrent_sessions: Annotated[int, Field(alias="maxConcurrentSessions")]
 
 
 class ListingRequest(BaseModel):
@@ -667,7 +666,6 @@ class ListingRequest(BaseModel):
     batch_price_paise_per_min: Annotated[int, Field(alias="batchPricePaisePerMin", ge=1)]
     gpu_temp_cap_c: Annotated[int, Field(alias="gpuTempCapC", ge=60, le=95)]
     keep_free_gb: Annotated[int | None, Field(alias="keepFreeGb", ge=10, le=500)] = None
-    max_concurrent_sessions: Annotated[int, Field(alias="maxConcurrentSessions", ge=1, le=1)]
 
 
 class LogChunk(BaseModel):
@@ -1246,9 +1244,6 @@ class Icon(Enum):
     code = "code"
     table = "table"
     cube = "cube"
-    notebook = "notebook"
-    plug = "plug"
-    gamepad = "gamepad"
     flask = "flask"
     pulse = "pulse"
 

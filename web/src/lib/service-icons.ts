@@ -1,15 +1,4 @@
-import {
-  Activity,
-  Box,
-  Code,
-  FlaskConical,
-  Gamepad2,
-  Layers,
-  NotebookPen,
-  Plug,
-  Table,
-  type LucideIcon,
-} from "lucide-react";
+import { Activity, Box, Code, FlaskConical, Layers, Table, type LucideIcon } from "lucide-react";
 import type { components } from "@/api/schema.gen";
 
 type IconKey = components["schemas"]["ServiceResponse"]["icon"];
@@ -20,9 +9,6 @@ export const SERVICE_ICONS: Record<IconKey, LucideIcon> = {
   code: Code,
   table: Table,
   cube: Box,
-  notebook: NotebookPen,
-  plug: Plug,
-  gamepad: Gamepad2,
   flask: FlaskConical,
   pulse: Activity,
 };

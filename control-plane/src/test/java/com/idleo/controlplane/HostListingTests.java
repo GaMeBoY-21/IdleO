@@ -36,29 +36,27 @@ class HostListingTests {
         var agent = TestAgent.enrol(mvc, grpcPort);
 
         putListing(agent, """
-                        {"batchPricePaisePerMin": 22, "gpuTempCapC": 80, "maxConcurrentSessions": 1}
+                        {"batchPricePaisePerMin": 22, "gpuTempCapC": 80}
                         """)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.batchPricePaisePerMin").value(22));
         putListing(agent, """
-                        {"batchPricePaisePerMin": 25, "gpuTempCapC": 78, "maxConcurrentSessions": 1}
+                        {"batchPricePaisePerMin": 25, "gpuTempCapC": 78}
                         """).andExpect(status().isOk());
 
         mvc.perform(get("/v1/hosts/" + agent.hostId).header("Authorization", agent.bearer))
                 .andExpect(jsonPath("$.listing.batchPricePaisePerMin").value(25))
-                .andExpect(jsonPath("$.listing.gpuTempCapC").value(78))
-                .andExpect(jsonPath("$.listing.maxConcurrentSessions").value(1));
+                .andExpect(jsonPath("$.listing.gpuTempCapC").value(78));
     }
 
     @Test
     void outOfRangeValuesAreRefused() throws Exception {
         var agent = TestAgent.enrol(mvc, grpcPort);
         for (var body : new String[] {
-            "{\"batchPricePaisePerMin\": 0, \"gpuTempCapC\": 80, \"maxConcurrentSessions\": 1}",
-            "{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 59, \"maxConcurrentSessions\": 1}",
-            "{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 96, \"maxConcurrentSessions\": 1}",
-            "{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 80, \"maxConcurrentSessions\": 2}",
-            "{\"gpuTempCapC\": 80, \"maxConcurrentSessions\": 1}"
+            "{\"batchPricePaisePerMin\": 0, \"gpuTempCapC\": 80}",
+            "{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 59}",
+            "{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 96}",
+            "{\"gpuTempCapC\": 80}"
         }) {
             putListing(agent, body).andExpect(status().isBadRequest());
         }
@@ -72,7 +70,7 @@ class HostListingTests {
         mvc.perform(put("/v1/hosts/" + agent.hostId + "/listing")
                         .header("Authorization", other.bearer())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 80, \"maxConcurrentSessions\": 1}"))
+                        .content("{\"batchPricePaisePerMin\": 22, \"gpuTempCapC\": 80}"))
                 .andExpect(status().isNotFound());
     }
 

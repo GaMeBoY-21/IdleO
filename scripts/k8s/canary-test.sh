@@ -167,7 +167,7 @@ until host_online; do
   sleep 2
 done
 curl -sf -X PUT "$api/v1/hosts/$host_id/listing" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-  -d '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "maxConcurrentSessions": 1, "keepFreeGb": 10}' >/dev/null ||
+  -d '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "keepFreeGb": 10}' >/dev/null ||
   fail "the host's listing couldn't be set"
 ops activate-host --host "$host_id" --reason "'Canary test'" || fail "activate-host failed"
 ops grant-credits --user "$user_id" --paise 10000 --reason "'Canary test'" --key "$user" || fail "grant-credits failed"

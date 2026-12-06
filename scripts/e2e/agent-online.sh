@@ -102,7 +102,7 @@ api_patch() { curl -sf -X PATCH "$api$1" -H "Authorization: Bearer $token" -H 'C
 # small machine still has room for the test sessions' files.
 list_host() {
   curl -sf -X PUT "$api/v1/hosts/$1/listing" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-    -d "{\"batchPricePaisePerMin\": $2, \"gpuTempCapC\": 85, \"maxConcurrentSessions\": 1, \"keepFreeGb\": 10}" >/dev/null ||
+    -d "{\"batchPricePaisePerMin\": $2, \"gpuTempCapC\": 85, \"keepFreeGb\": 10}" >/dev/null ||
     fail "PUT listing failed for host $1"
 }
 json_str() { python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"; }

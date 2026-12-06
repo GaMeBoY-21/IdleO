@@ -175,7 +175,7 @@ pass "the agent enrolled (its certificate from $issuer) and connected over mutua
 
 # 6. A booking, run by the agent's development runner to the end.
 api_put "/v1/hosts/$host_id/listing" \
-  '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "maxConcurrentSessions": 1, "keepFreeGb": 10}' >/dev/null ||
+  '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "keepFreeGb": 10}' >/dev/null ||
   fail "the host's listing couldn't be set"
 ops activate-host --host "$host_id" --reason "'Cluster smoke test'" || fail "activate-host failed; see private/k8s/logs/smoke.log"
 ops grant-credits --user "$user_id" --paise 10000 --reason "'Cluster smoke test'" --key "$user" ||
