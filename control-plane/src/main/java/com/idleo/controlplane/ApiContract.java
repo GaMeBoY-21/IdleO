@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -28,9 +29,10 @@ import org.springframework.http.HttpHeaders;
  * caller's ID token as a bearer token, but those the server lets in without one ({@link SignedOutCalls}), and every error is an RFC 9457 problem detail; {@code Idempotency-Key} is
  * required on the create requests that take it, though the controllers read it as optional to answer its absence
  * with a problem detail of their own. The document has no server URL, so it doesn't change with the port that
- * generated it.
+ * generated it. An operator command has no API to describe.
  */
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnWebApplication
 class ApiContract {
 
     static final String BEARER = "idToken";
