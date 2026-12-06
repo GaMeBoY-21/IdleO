@@ -53,16 +53,24 @@ export function WideServiceTile({ service, index = 1 }: { service: Service; inde
  * With nothing running, the first tile is the question itself, with the services inside it (the first as the volt
  * button, the others as ghost ones), so there is one way to start and no tile twice.
  */
-export function QuestionTile({ services }: { services: Service[] }) {
+export function QuestionTile({ services, newcomer = false }: { services: Service[]; newcomer?: boolean }) {
   return (
     <Tile
       tone="raised"
       aria-labelledby="question"
       className={services.length > 2 ? "col-span-2 row-span-3" : "col-span-2 row-span-2"}
     >
-      <PageTitle variant="card" id="question">
-        What do you want to run?
-      </PageTitle>
+      {/* A newcomer's page is the welcome, so the question is a section of it, and the screen's one primary is the
+          first step above: the services are all secondary here. */}
+      {newcomer ? (
+        <h2 id="question" className="text-section">
+          What do you want to run?
+        </h2>
+      ) : (
+        <PageTitle variant="card" id="question">
+          What do you want to run?
+        </PageTitle>
+      )}
       <div className="mt-4 flex flex-col gap-2">
         {services.map((service, index) => {
           const Icon = SERVICE_ICONS[service.icon];
@@ -70,7 +78,7 @@ export function QuestionTile({ services }: { services: Service[] }) {
             <Link
               key={service.id}
               href={bookHref(service.id)}
-              className={buttonClasses(index === 0 ? "primary" : "secondary", true)}
+              className={buttonClasses(index === 0 && !newcomer ? "primary" : "secondary", true)}
             >
               <Icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
               {service.name}

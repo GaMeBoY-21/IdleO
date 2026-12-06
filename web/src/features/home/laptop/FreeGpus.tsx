@@ -1,7 +1,6 @@
 import type { components } from "@/api/schema.gen";
 import { useAvailability } from "@/api/queries";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
-import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { siteLink } from "@/lib/site-links";
 import { PRICING } from "@/site/paths";
@@ -64,14 +63,14 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
   const availability = useAvailability(enabled, AVAILABILITY_EVERY_MS);
   const rows = availability.data ? classRows(availability.data.gpus) : [];
   return (
-    <Tile size="lg" aria-labelledby="free-gpus" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex items-center justify-between text-caption text-ink-subtle">
-        <h2 id="free-gpus" className="text-card text-ink">
+    <section aria-labelledby="free-gpus" className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-control items-center justify-between gap-2">
+        <h2 id="free-gpus" className="text-section">
           GPUs online now
         </h2>
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 text-small text-ink-subtle">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-live" />
-          live
+          Every 30 s
         </span>
       </div>
       {availability.data && rows.length === 0 ? (
@@ -113,6 +112,6 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
       ) : (
         <div aria-hidden="true" className="h-24 skeleton rounded-control" />
       )}
-    </Tile>
+    </section>
   );
 }

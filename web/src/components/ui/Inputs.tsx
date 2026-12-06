@@ -82,6 +82,15 @@ export const Select = forwardRef<
   );
 });
 
+/**
+ * A switch's track and knob (web/DESIGN.md "Colour"): on is a neutral ink fill, never volt, so a page of settings stays
+ * calm. Every switch uses these two, the notification table's included.
+ */
+export const SWITCH_TRACK =
+  "peer h-5 w-9 cursor-pointer appearance-none rounded-full border border-control bg-surface-3 transition-colors duration-press checked:border-ink checked:bg-ink disabled:cursor-not-allowed disabled:opacity-60";
+export const SWITCH_KNOB =
+  "pointer-events-none absolute left-1 size-3 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-4 peer-checked:bg-canvas";
+
 /** A yes-or-no setting: a checkbox announced as a switch, with its label beside it. */
 export const Switch = forwardRef<
   HTMLInputElement,
@@ -103,13 +112,10 @@ export const Switch = forwardRef<
             type="checkbox"
             role="switch"
             aria-describedby={`${id}-message`}
-            className="peer h-5 w-9 cursor-pointer appearance-none rounded-full border border-control bg-surface-3 transition-colors duration-press checked:border-live checked:bg-live"
+            className={SWITCH_TRACK}
             {...props}
           />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1 size-3 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-4 peer-checked:bg-canvas"
-          />
+          <span aria-hidden="true" className={SWITCH_KNOB} />
         </span>
       </label>
       <Message id={`${id}-message`} error={error} hint={hint} />

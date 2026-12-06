@@ -90,8 +90,13 @@ test("Fine-tune a model: three plain questions, the best free GPU and its price"
   await signIn(page, "asha", FINE_TUNE);
   await expect(page.getByRole("heading", { level: 1, name: "Fine-tune a model" })).toBeVisible();
   await expect(page.getByRole("link", { name: "All services" })).toBeVisible();
-  for (const step of ["1. Your model", "2. Your training data", "3. How thorough?", "Budget"]) {
-    await expect(page.getByRole("heading", { name: step })).toBeVisible();
+  // Three steps (what to run, your files, budget and confirm), each with its questions under it.
+  // Three steps (what to run, your files, budget and confirm; each says ", done" once given), each with its questions.
+  for (const step of [/^What to run/, /^Your files/, /^Budget and confirm/]) {
+    await expect(page.getByRole("heading", { level: 2, name: step })).toBeVisible();
+  }
+  for (const question of ["How thorough?", "Your model", "Your training data", "Budget"]) {
+    await expect(page.getByRole("heading", { level: 3, name: question, exact: true })).toBeVisible();
   }
   // Without a model yet, the template's least memory: the 6 GB RTX 3060 and the 12 GB RTX 4080s fit, 6 to 18 paise a
   // minute; the server's ceiling is 18, held 30 minutes within the ₹100 budget.
@@ -143,7 +148,7 @@ test("a model folder uploading, sized for its GPU while it goes", async ({ page 
 test("from My files, and a model too big for any GPU here", async ({ page }, info) => {
   await fakeApi(page, api());
   await signIn(page, "asha", FINE_TUNE);
-  const model = page.getByRole("region", { name: "1. Your model" });
+  const model = page.getByRole("region", { name: "Your model", exact: true });
   await model.getByRole("radio", { name: "From My files" }).check();
   const choices = model.getByRole("group", { name: "Your model from My files" });
   await expect(choices.getByRole("button")).toHaveCount(4);
@@ -167,7 +172,7 @@ test("from My files, and a model too big for any GPU here", async ({ page }, inf
 test("a model as a link, and Advanced opened", async ({ page }, info) => {
   await fakeApi(page, api());
   await signIn(page, "asha", FINE_TUNE);
-  const model = page.getByRole("region", { name: "1. Your model" });
+  const model = page.getByRole("region", { name: "Your model", exact: true });
   await model.getByRole("radio", { name: "Link" }).check();
   await model.getByLabel("Link to it").fill("https://huggingface.co/asha/my-llm-7b");
   await expect(
@@ -180,7 +185,9 @@ test("a model as a link, and Advanced opened", async ({ page }, info) => {
   await expect(page.getByLabel("The most per hour, in ₹ (optional)")).toHaveValue("");
   await page.getByLabel("GPU memory").selectOption({ label: "At least 16 GB" });
   // Only the 24 GB RTX 4090 has 16 GB, and none of those is free.
-  await expect(yourRequest(page).getByText("No GPU is free right now", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("gpu-card").getByText("No GPU is free right now", { exact: true }),
+  ).toBeVisible();
   await expectAccessible(page);
   await capture(page, info, "book-advanced");
 });
@@ -189,8 +196,11 @@ test("Run your code: a folder, a command and the GPU memory it needs", async ({ 
   await fakeApi(page, api());
   await signIn(page, "asha", "/book/?service=run-code");
   await expect(page.getByRole("heading", { level: 1, name: "Run your code" })).toBeVisible();
-  for (const step of ["1. Your code", "2. Your data (optional)", "3. Command", "4. GPU memory you need"]) {
-    await expect(page.getByRole("heading", { name: step })).toBeVisible();
+  for (const step of [/^What to run/, /^Your files/, /^Budget and confirm/]) {
+    await expect(page.getByRole("heading", { level: 2, name: step })).toBeVisible();
+  }
+  for (const question of ["Command", "GPU memory you need", "Your code", "Your data (optional)"]) {
+    await expect(page.getByRole("heading", { level: 3, name: question, exact: true })).toBeVisible();
   }
   await expect(page.getByRole("textbox", { name: "Command" })).toHaveValue("python main.py");
   await expect(page.getByRole("radio", { name: "8 GB" })).toBeChecked();
@@ -231,11 +241,19 @@ test("not enough credit, with both numbers", async ({ page }, info) => {
   );
   await signIn(page, "asha", FINE_TUNE);
   await expect(
-    page.getByText("₹5.40 is held while it runs, and you have ₹4.60. Choose a lower budget.", {
-      exact: false,
-    }),
+    page.getByText(
+      "₹5.40 is held while it runs, and you have ₹4.60. You need ₹0.80 more, or a lower budget.",
+      {
+        exact: false,
+      },
+    ),
   ).toBeVisible();
-  await expect(request(page)).toBeDisabled();
+  // Not a dead end: the button is the fix, Credit, which comes back to this booking.
+  await expect(request(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add ₹0.80 credit" })).toHaveAttribute(
+    "href",
+    `/credit/?next=${encodeURIComponent(FINE_TUNE)}`,
+  );
   await expectAccessible(page);
   await capture(page, info, "book-short");
 });
@@ -250,7 +268,9 @@ test("no GPU is free right now: the request waits", async ({ page }, info) => {
     }),
   );
   await signIn(page, "asha", FINE_TUNE);
-  await expect(yourRequest(page).getByText("No GPU is free right now", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("gpu-card").getByText("No GPU is free right now", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("No GPU is free right now. We look again every 15 seconds.")).toBeVisible();
   await expect(request(page)).toBeDisabled();
   await expectAccessible(page);

@@ -23,7 +23,7 @@ const ID = "own-image";
  * its warnings show here; only a ready image can be chosen, and the choice is the booking's `imageId`. Without a verified
  * PAN it says why and where to give one. The token is sent once, in the check's own request, and kept nowhere here.
  */
-export function StepImage({ number }: { number: number }) {
+export function StepImage({ number }: { number: number | null }) {
   const form = useFormContext<BookValues>();
   const chosen = useWatch({ control: form.control, name: "imageId" });
   const images = useImages();

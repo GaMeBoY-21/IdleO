@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 /**
  * What the shared frame needs from a site (ADR 0058): where its bars lead, its account's sections, and its one link to
@@ -22,6 +23,8 @@ export interface SiteNav {
   menuItems: ReadonlyArray<{ href: string; label: string; icon: LucideIcon }>;
   /** The quiet link to the other site, in the account menu ("Earn with your laptop", "Rent a GPU"). */
   otherSite: { href: string; label: string };
+  /** The top bar's figure for this site, beside the search (the renter's credit; the host's next payout). */
+  chip?: ComponentType;
 }
 
 /** Whether a path is one of a destination's: Home only at `/`, the rest by their prefix. */

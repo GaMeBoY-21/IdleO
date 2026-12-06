@@ -25,20 +25,27 @@ const variants: Record<ButtonVariant, string> = {
 /** The confirm dialog's danger button: solid, the only place danger is a fill. */
 const SOLID_DANGER = "bg-danger text-danger-fg hover:bg-danger/90";
 
+/**
+ * A button that can't be pressed now (web/DESIGN.md "Buttons"): plainly off, whatever its variant: a quiet fill and
+ * tertiary text, never a faded volt that reads as half on. It says why on hover and on focus.
+ */
+const INACTIVE = "cursor-not-allowed bg-surface-2 text-ink-tertiary";
+
 export function buttonClasses(
   variant: ButtonVariant = "primary",
   block = false,
   large = false,
   solid = false,
+  inactive = false,
 ) {
   return cn(
     "inline-flex items-center justify-center gap-2 text-button",
-    "transition-colors duration-press select-none disabled:cursor-not-allowed disabled:opacity-60",
+    "transition-colors duration-press select-none",
     // One least height each: with both, the stylesheet's order, not this line, would decide which wins.
     large
       ? "min-h-10 rounded-control px-4 pointer-coarse:min-h-touch"
       : "min-h-control rounded-control px-button pointer-coarse:min-h-touch",
-    variant === "danger" && solid ? SOLID_DANGER : variants[variant],
+    inactive ? INACTIVE : variant === "danger" && solid ? SOLID_DANGER : variants[variant],
     block && "w-full",
   );
 }
@@ -66,31 +73,44 @@ export function Button({
   disabled,
   why,
   type,
+  onClick,
   ...props
 }: ButtonProps) {
   const whyId = useId();
-  const saysWhy = disabled === true && why !== undefined;
+  const inactive = disabled === true && !busy;
+  // A button that says why it can't be pressed stays focusable (aria-disabled), so a keyboard reaches the reason too;
+  // pressing it does nothing. One with no reason is plainly disabled.
+  const saysWhy = inactive && why !== undefined;
+  const button = (
+    <button
+      type={saysWhy ? "button" : (type ?? "button")}
+      className={cn(buttonClasses(variant, block, large, solid, inactive), className)}
+      disabled={saysWhy ? undefined : disabled || busy}
+      aria-disabled={saysWhy || undefined}
+      aria-busy={busy || undefined}
+      aria-describedby={saysWhy ? whyId : undefined}
+      onClick={saysWhy ? (event) => event.preventDefault() : onClick}
+      {...props}
+    >
+      {busy && <Spinner />}
+      {children}
+    </button>
+  );
+  if (!saysWhy) {
+    return button;
+  }
   return (
-    <>
-      <button
-        type={type ?? "button"}
-        className={cn(buttonClasses(variant, block, large, solid), className)}
-        disabled={disabled || busy}
-        aria-busy={busy || undefined}
-        title={saysWhy ? why : undefined}
-        aria-describedby={saysWhy ? whyId : undefined}
-        {...props}
+    <span className={cn("group relative inline-flex", block && "flex w-full")}>
+      {button}
+      {/* Beside the button, not in it: its description, never part of its name; shown on hover and on focus. */}
+      <span
+        id={whyId}
+        role="tooltip"
+        className="pointer-events-none absolute right-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100"
       >
-        {busy && <Spinner />}
-        {children}
-      </button>
-      {/* Beside the button, not in it: its description, never part of its name. */}
-      {saysWhy && (
-        <span id={whyId} className="sr-only">
-          {why}
-        </span>
-      )}
-    </>
+        {why}
+      </span>
+    </span>
   );
 }
 

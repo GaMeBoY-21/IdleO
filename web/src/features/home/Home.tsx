@@ -107,9 +107,21 @@ export function Home() {
     );
   }
 
+  const newcomer = sessions.data !== undefined && list.length === 0;
   return (
     <div className={PHONE_FRAME}>
       {since !== null && <StaleNotice updatedAt={since} />}
+      {newcomer && (
+        <>
+          <div className="flex flex-col gap-1 pt-2">
+            <PageTitle tabTitle="Home">Welcome to IdleO</PageTitle>
+            <p className="text-small text-ink-muted">
+              Your free credit is ready. Three steps to your first GPU job.
+            </p>
+          </div>
+          <FirstRun wallet={wallet} sessions={list} catalog={templates.data} primary />
+        </>
+      )}
       {live.some((session) => session.lowCredit) && (
         <Banner tone="warning">
           Your credit is running low. A running session stops, after a last checkpoint, when it runs out.
@@ -134,7 +146,7 @@ export function Home() {
             />
           </Tile>
         ) : live.length === 0 ? (
-          <QuestionTile services={services} />
+          <QuestionTile services={services} newcomer={newcomer} />
         ) : (
           services[0] && <MainServiceTile service={services[0]} />
         )}
@@ -166,7 +178,7 @@ export function Home() {
           </Link>
         )}
       </div>
-      <FirstRun wallet={wallet} sessions={sessions.data?.sessions} catalog={templates.data} />
+      {!newcomer && <FirstRun wallet={wallet} sessions={sessions.data?.sessions} catalog={templates.data} />}
       {/* The list is also a tab; here it is one row away from what Home shows of it. */}
       {sessions.data && list.length > 0 && (
         <Link

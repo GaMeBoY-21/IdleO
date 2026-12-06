@@ -2,6 +2,7 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  skipToken,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -153,7 +154,9 @@ export function useMeAfterPaint() {
 /** What the frame draws of the account, as far as it's already known (fetched by a screen, or kept): it never asks for it. */
 export function useCachedMe(): KeptMe | undefined {
   const me = useQuery({ ...meQuery(), enabled: false });
-  const kept = useQuery<KeptMe>({ queryKey: KEPT_ME_KEY, enabled: false });
+  // Only ever written from the browser's store (persisted-cache.ts), never fetched: skipToken says so, so a refetch of
+  // every query (after a download, a sign-in) passes it by instead of complaining it has nothing to fetch with.
+  const kept = useQuery<KeptMe>({ queryKey: KEPT_ME_KEY, queryFn: skipToken });
   return me.data ? keptMe(me.data) : kept.data;
 }
 

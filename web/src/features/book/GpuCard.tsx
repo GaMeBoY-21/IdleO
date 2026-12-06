@@ -87,16 +87,16 @@ export function GpuCard({
   return (
     <div
       data-testid="gpu-card"
-      className={cn("flex items-center gap-4 rounded-control bg-surface-3", laptop ? "p-4" : "p-4")}
+      className="flex items-center gap-4 rounded-control border border-hairline bg-surface-1 p-4"
     >
       <span
         aria-hidden="true"
         className={cn(
-          "flex size-12 shrink-0 items-center justify-center rounded-control",
-          free ? "bg-surface-3 text-live" : "bg-surface-2 text-ink-subtle",
+          "flex size-10 shrink-0 items-center justify-center rounded-control border border-hairline",
+          free ? "bg-surface-2 text-ink" : "bg-surface-2 text-ink-subtle",
         )}
       >
-        <Cpu className="size-7" strokeWidth={1.75} />
+        <Cpu className="size-5" strokeWidth={1.75} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className={cn("font-semibold", laptop ? "text-card" : "text-body")}>{title}</p>

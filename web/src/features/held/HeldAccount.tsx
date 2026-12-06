@@ -23,13 +23,15 @@ export function HeldShell({ children }: { children: ReactNode }) {
           <div className="flex flex-1 items-center">
             <Link
               href="/"
-              className="flex min-h-touch items-center text-live"
+              className="flex min-h-touch items-center text-ink"
               aria-label={`${brand.name} home`}
             >
               <Wordmark className="text-section" />
             </Link>
           </div>
-          <UserMenuButton />
+          <div className="w-sidebar">
+            <UserMenuButton />
+          </div>
         </div>
       </header>
       <main id="main" className="flex w-full flex-1 flex-col pb-8">

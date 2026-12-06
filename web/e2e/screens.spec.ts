@@ -104,8 +104,8 @@ test.describe("home", () => {
       await expect(page.getByRole("link", { name: /^Book again/ })).toContainText("Fine-tuning · 6 min 10 s");
       await expect(page.getByRole("link", { name: "All sessions" }).first()).toBeVisible();
     } else {
-      // On a laptop the live session is the night panel beside the credit, and a row of the recent sessions, with Open;
-      // Run again is only for a service that is offered, and Book again is the ion panel at the foot.
+      // On a laptop the live session is a strip at the top, and a row of the recent sessions, with Open; Run again is
+      // only for a service that is offered (the recent sessions are where a setup is booked again).
       await expect(page.getByRole("link", { name: /^Running now/ })).toContainText("Fine-tuning");
       const recent = page.getByRole("table", { name: "Recent sessions" });
       const live = recent.getByRole("row").filter({ hasText: "Open" });
@@ -113,14 +113,16 @@ test.describe("home", () => {
       await expect(live).toContainText("₹3.08");
       await expect(recent.getByRole("link", { name: "Run again" }).first()).toHaveAttribute("href", /from=/);
       await expect(recent.getByRole("row").filter({ hasText: "Diagnostics" })).not.toContainText("Run again");
-      await expect(page.getByRole("link", { name: /^Book again/ })).toContainText("Fine-tuning · 6 min 10 s");
-      await expect(page.getByRole("link", { name: "All sessions ›" })).toHaveAttribute("href", "/sessions/");
+      await expect(page.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/sessions/");
       await expect(page.getByRole("region", { name: "GPUs online now" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Credit" })).toContainText("₹462.12");
     }
-    // The first service is the lime tile, the other a white one.
+    // Each service opens Book at it.
     await expect(page.locator('a[href="/book/?service=fine-tune"]')).toContainText("Fine-tune a model");
     await expect(page.locator('a[href="/book/?service=run-code"]')).toContainText("Run your code");
-    await expect(page.getByRole("main").getByRole("link", { name: /^Credit/ })).toContainText("₹462.12");
+    if (onPhone(info)) {
+      await expect(page.getByRole("main").getByRole("link", { name: /^Credit/ })).toContainText("₹462.12");
+    }
     // No hosting on the renter app (ADR 0058): the host site is one quiet link in the account menu.
     await expect(page.getByRole("link", { name: /^(For gamers|Earn)/ })).toHaveCount(0);
     await expectAccessible(page);
@@ -149,9 +151,10 @@ test.describe("home", () => {
     await expect(question.getByRole("link")).toHaveCount(2);
     await expect(page.getByRole("link", { name: /^Book again/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "All sessions" })).toHaveCount(0);
-    if (!onPhone(info)) {
-      await expect(page.getByText("No sessions yet. Pick a service above to start.")).toBeVisible();
-    }
+    // A new renter is welcomed, with the three steps to a first job, and no empty tiles of zeros.
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome to IdleO" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Recent sessions" })).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "home-empty");
   });
@@ -218,7 +221,7 @@ test.describe("home", () => {
 });
 
 test.describe("the sidebar", () => {
-  test("has five destinations, the bell, and the account at the foot, a link to Account", async ({
+  test("has five destinations, the credit, Go to, the bell, and the account's menu at the foot", async ({
     page,
   }, info) => {
     test.skip(onPhone(info), "the sidebar is from 768 px");
@@ -227,13 +230,17 @@ test.describe("the sidebar", () => {
     const tabs = page.getByRole("navigation", { name: "Main" });
     await expect(tabs.getByRole("link")).toHaveText(["Home", "Book a GPU", "Sessions", "My files", "Credit"]);
     await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    // The credit is a panel on Home, not a chip in a bar.
-    await expect(page.getByRole("main").getByRole("link", { name: /^Credit/ })).toContainText("₹462.12");
-    const avatar = page.getByRole("link", { name: "Account" });
-    await expect(avatar).toHaveAttribute("href", "/account/");
-    await expect(page.getByRole("button", { name: "Your account and settings" })).toHaveCount(0);
-    await avatar.click();
-    await expect(page.getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
+    // The credit is the top bar's chip, beside Go to (the command palette) and the bell.
+    await expect(page.getByRole("link", { name: "Credit, ₹462.12" })).toHaveAttribute("href", "/credit/");
+    await expect(page.getByRole("button", { name: /^Go to/ })).toBeVisible();
+    // The account at the foot opens its menu: Account, Appearance, the other site, Sign out.
+    await page.getByRole("button", { name: "Asha, account and settings" }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/account/");
+    await expect(menu.getByRole("menuitemradio")).toHaveText(["Match my device", "Light", "Dark"]);
+    await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Account" }).click();
+    await expect(page).toHaveURL(/\/account\/$/);
     await expectAccessible(page);
   });
 });

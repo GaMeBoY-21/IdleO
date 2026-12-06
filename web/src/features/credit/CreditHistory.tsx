@@ -1,7 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageTitle, SectionHeader } from "@/components/ui/Headers";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
+import { Banner } from "@/components/ui/Banner";
 import { useHistory, useWallet, type HistoryEntry } from "@/api/queries";
 import { Page } from "@/components/shell/AppShell";
 import { RailColumns } from "@/components/shell/Layout";
@@ -61,6 +62,9 @@ export function CreditHistory() {
   const now = useNow("half-minute");
   const wide = useWide();
   const Frame = wide ? Rail : Narrow;
+  // Sent here from a booking that needed more credit ("Add ₹5.40 credit"): the way back, which finds it as it was left.
+  const next = new URLSearchParams(useSearch()).get("next");
+  const back = next !== null && next.startsWith("/book/") ? next : null;
 
   return (
     <Frame
@@ -79,6 +83,15 @@ export function CreditHistory() {
       }
       documents={<Documents invoices={invoices} />}
     >
+      {back && (
+        <Banner tone="info">
+          Add the credit you need, then{" "}
+          <Link href={back} className="font-medium underline underline-offset-4">
+            go back to your booking
+          </Link>
+          . It&apos;s kept as you left it.
+        </Banner>
+      )}
       {since !== null && <StaleNotice updatedAt={since} />}
       <section aria-labelledby="history-title" className="flex flex-col gap-1">
         <SectionHeader id="history-title">History</SectionHeader>

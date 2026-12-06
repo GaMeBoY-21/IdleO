@@ -1,6 +1,5 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { SectionHeader } from "@/components/ui/Headers";
 import { AppLink } from "@/components/ui/AppLink";
 import { buttonClasses } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
@@ -17,11 +16,23 @@ export interface Step {
 }
 
 /**
- * A first run's steps as one checklist (ADR 0058): each in order, ticked when done; the first not done carries a button,
- * the rest a plain link. Never the primary style: the screen it's on has its own one primary. Shown until every step is
- * done.
+ * A first run's steps (ADR 0058, web/DESIGN.md "New users"): a progress line, left to right from 768 px and down the
+ * page on a phone, each step ticked when done. Only the next step carries an action; with `primary` it is the screen's
+ * one primary (a new renter's Home), otherwise a secondary one (the screen has its own). Shown until every step is done.
  */
-export function Checklist({ id, title, steps }: { id: string; title: string; steps: Step[] }) {
+export function Checklist({
+  id,
+  title,
+  description,
+  steps,
+  primary = false,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  steps: Step[];
+  primary?: boolean;
+}) {
   // Drawn only once every step is known, so it never appears and then goes for someone who is done: what a screen
   // kept from an earlier visit is enough, and a first visit draws it with the rest of the screen.
   if (steps.some((step) => step.done === null) || steps.every((step) => step.done === true)) {
@@ -30,51 +41,73 @@ export function Checklist({ id, title, steps }: { id: string; title: string; ste
   const next = steps.findIndex((step) => step.done !== true);
   const done = steps.filter((step) => step.done === true).length;
   return (
-    <Tile as="section" aria-labelledby={id} className="flex flex-col gap-2 md:p-6 xl:p-8">
-      <div className="flex items-baseline justify-between gap-2">
-        <SectionHeader id={id}>{title}</SectionHeader>
+    <Tile as="section" aria-labelledby={id} size="lg" className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id={id} className="text-section">
+            {title}
+          </h2>
+          {description && <p className="max-w-prose text-small text-ink-muted">{description}</p>}
+        </div>
         <span className="text-small text-ink-subtle tabular">
           {done} of {steps.length} done
         </span>
       </div>
-      <ol className="flex flex-col divide-y divide-hairline">
-        {steps.map((step, index) => (
-          <li key={step.title} className="flex min-h-18 items-start gap-2 py-4">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-full text-small font-semibold",
-                step.done === true ? "bg-surface-3 text-success" : "bg-surface-3 text-ink-subtle",
-              )}
-            >
-              {step.done === true ? <Check className="size-4" strokeWidth={2.5} /> : index + 1}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-card font-semibold">
-                {step.title}
-                <span className="sr-only">{step.done === true ? ": done" : ": to do"}</span>
-              </p>
-              <p className="text-small text-ink-subtle">{step.detail}</p>
-            </div>
-            {step.control && step.done === false ? (
-              <span className="shrink-0">{step.control}</span>
-            ) : (
-              step.action &&
-              step.done === false && (
-                <AppLink
-                  href={step.action.href}
-                  className={
-                    index === next
-                      ? cn(buttonClasses("ghost", false, false), "shrink-0")
-                      : "min-h-touch shrink-0 self-center text-small font-semibold underline"
-                  }
+      <ol className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-0">
+        {steps.map((step, index) => {
+          const isNext = index === next;
+          const last = index === steps.length - 1;
+          return (
+            <li key={step.title} className="flex gap-4 md:flex-col md:gap-4 md:pr-6">
+              <div className="flex flex-col items-center gap-2 md:flex-row">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-full text-caption font-medium",
+                    step.done === true
+                      ? "bg-ink text-canvas"
+                      : isNext
+                        ? "border border-ink text-ink"
+                        : "border border-hairline-strong text-ink-subtle",
+                  )}
                 >
-                  {step.action.label}
-                </AppLink>
-              )
-            )}
-          </li>
-        ))}
+                  {step.done === true ? <Check className="size-3.5" strokeWidth={2.5} /> : index + 1}
+                </span>
+                {!last && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-px flex-1 md:h-px md:w-auto",
+                      step.done === true ? "bg-ink" : "bg-hairline-strong",
+                    )}
+                  />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1 pb-2 md:pb-0">
+                <p className={cn("text-button", step.done === true ? "text-ink-subtle" : "text-ink")}>
+                  {step.title}
+                  <span className="sr-only">{step.done === true ? ": done" : ": to do"}</span>
+                </p>
+                <p className={cn("text-small", step.done === true ? "text-ink-subtle" : "text-ink-muted")}>
+                  {step.detail}
+                </p>
+                {isNext && step.done === false && (
+                  <div className="pt-2">
+                    {step.control ??
+                      (step.action && (
+                        <AppLink
+                          href={step.action.href}
+                          className={buttonClasses(primary ? "primary" : "secondary")}
+                        >
+                          {step.action.label}
+                        </AppLink>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </Tile>
   );

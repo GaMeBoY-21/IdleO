@@ -23,12 +23,15 @@ export function FirstRun({
   sessions,
   catalog,
   sampleCost = null,
+  primary = false,
 }: {
   wallet: UseQueryResult<Wallet>;
   sessions: Session[] | undefined;
   catalog: components["schemas"]["TemplateList"] | undefined;
   /** The test's typical cost, once the typical prices are known. */
   sampleCost?: string | null;
+  /** Whether its next step is the screen's one primary (Home, while the renter is new). */
+  primary?: boolean;
 }) {
   const me = useCachedMe();
   const sample = catalog?.templates.find((template) => template.id === SAMPLE_TEMPLATE);
@@ -41,14 +44,14 @@ export function FirstRun({
       action: { href: "/agree/", label: "Read and accept" },
     },
     {
-      title: "Have credit to spend",
-      detail: "Your free credit counts. Top up by UPI when you want more.",
+      title: "Have credit",
+      detail: "Your free credit counts. Add more by UPI whenever you like.",
       done: wallet.data ? wallet.data.availablePaise > 0 || (sessions?.length ?? 0) > 0 : null,
-      action: { href: "/credit/", label: "Top up" },
+      action: { href: "/credit/", label: "Add credit" },
     },
     {
-      title: "Run a first test job",
-      detail: `The CUDA test runs nvidia-smi on a GPU and stops, proving a GPU reaches your job${sampleCost ? `, ${sampleCost}` : ""}.`,
+      title: "Run a test job",
+      detail: `A one-minute check that a GPU reaches your job${sampleCost ? `, ${sampleCost}` : ""}.`,
       done: sessions ? sessions.some((session) => session.state === "COMPLETED") : null,
       action: { href: FIRST_JOB, label: "Run the test" },
       ...(sample && budget
@@ -57,17 +60,25 @@ export function FirstRun({
               <Suspense
                 fallback={
                   // The same button, busy, while its code arrives, so nothing moves.
-                  <Button variant="ghost" busy>
+                  <Button variant={primary ? "primary" : "secondary"} busy>
                     {sampleLabel(budget)}
                   </Button>
                 }
               >
-                <SampleJob templateId={sample.id} budgetPaise={budget} />
+                <SampleJob templateId={sample.id} budgetPaise={budget} primary={primary} />
               </Suspense>
             ),
           }
         : {}),
     },
   ];
-  return <Checklist id="first-run-title" title="Get started" steps={steps} />;
+  return (
+    <Checklist
+      id="first-run-title"
+      title="Get started"
+      description="Three steps to your first GPU job."
+      steps={steps}
+      primary={primary}
+    />
+  );
 }

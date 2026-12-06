@@ -156,7 +156,8 @@ export const typeScale = {
   card: [16, 24],
   /** The website's opening paragraph: large, but regular weight. */
   lede: [18, 28],
-  section: [20, 26],
+  /** A section's title (web/DESIGN.md "Type"): 18 px at 600. */
+  section: [18, 26],
   figure: [24, 28],
   title: [28, 34],
   hero: [40, 44],
@@ -170,7 +171,7 @@ export const typeScale = {
 export const typeStyle: Record<string, { weight: 400 | 500 | 600; tracking: number }> = {
   button: { weight: 500, tracking: 0 },
   card: { weight: 500, tracking: 0 },
-  section: { weight: 500, tracking: -0.2 },
+  section: { weight: 600, tracking: -0.2 },
   figure: { weight: 600, tracking: -0.4 },
   title: { weight: 600, tracking: -0.6 },
   hero: { weight: 600, tracking: -1 },
@@ -356,7 +357,8 @@ export const layout = {
   /** The laptop's left column on Account: the profile tile and the section navigation. */
   railSm: 320,
   prose: "68ch",
-  content: 1200,
+  /** A page's content: 1280 px inside its 40 px gutters, left-aligned beside the sidebar, never a centred column. */
+  content: 1360,
   /** The website's frame, as drawn: 1280 px with 32 px at the sides. */
   site: 1280,
   /** The laptop's left panel: the question, the choices and the one button. */

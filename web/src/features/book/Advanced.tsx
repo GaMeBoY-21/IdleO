@@ -59,7 +59,7 @@ export function Advanced({
         className="flex w-full items-center gap-4 rounded-control text-left"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-section">Advanced</span>
+          <span className="text-card font-semibold">Advanced</span>
           <span className="text-small text-ink-subtle">{advancedSummary(template)}</span>
         </span>
         <ChevronDown

@@ -519,7 +519,7 @@ test.describe("sessions it ran", () => {
 
   test("what ran, how long, what it earned and how it ended, never who for", async ({ page }, info) => {
     await open(page, at(hosting.hostRunning));
-    const rows = page.getByRole("listitem");
+    const rows = page.getByRole("main").getByRole("listitem");
     await expect(rows.first()).toContainText("Fine-tuning · 18 min");
     await expect(page.getByRole("main")).toContainText("Lost, ₹0.57 given back");
     await expect(page.getByRole("main")).toContainText("Failed");
@@ -665,7 +665,7 @@ test.describe("adding a machine", () => {
   test("is a download and an approval, never a code", async ({ page }, info) => {
     await open(page, "/add/");
     await expect(page.getByRole("heading", { level: 1, name: "Earn with this laptop" })).toBeVisible();
-    await expect(page.getByRole("listitem")).toHaveText([
+    await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
       /Download the IdleO app for Windows/,
       /Open it: it sets everything up/,
       /Approve the link in your browser/,

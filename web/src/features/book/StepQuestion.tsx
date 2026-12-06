@@ -13,7 +13,7 @@ export function StepParam({
   label,
   help,
 }: {
-  number: number;
+  number: number | null;
   param: TemplateParam;
   label: string;
   help: string | null;
@@ -43,7 +43,7 @@ export function StepGpu({
   help,
   choicesGb,
 }: {
-  number: number;
+  number: number | null;
   label: string;
   help: string | null;
   choicesGb: number[];

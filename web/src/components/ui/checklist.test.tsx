@@ -18,7 +18,7 @@ const step = (title: string, done: boolean | null): Step => ({
 });
 
 describe("a first run's checklist (ADR 0058)", () => {
-  it("ticks what's done, counts it, and offers each step not done", () => {
+  it("ticks what's done, counts it, and offers only the next step's action", () => {
     render(
       <Checklist
         id="c"
@@ -31,7 +31,8 @@ describe("a first run's checklist (ADR 0058)", () => {
     expect(screen.getAllByText(": to do")).toHaveLength(2);
     expect(screen.queryByRole("link", { name: "Do Terms" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Do Credit" })).toHaveAttribute("href", "/credit/");
-    expect(screen.getByRole("link", { name: "Do Test" })).toHaveAttribute("href", "/test/");
+    // One action at a time: the step after next waits its turn.
+    expect(screen.queryByRole("link", { name: "Do Test" })).not.toBeInTheDocument();
   });
 
   it("is gone once everything is done", () => {

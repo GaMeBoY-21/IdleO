@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { PageTitle } from "@/components/ui/Headers";
 import { Link } from "wouter";
 
@@ -10,12 +11,13 @@ export function ServiceHeader({ name, description }: { name: string; description
     <div className="flex flex-col gap-2">
       <Link
         href="/book/"
-        className="flex min-h-touch items-center self-start rounded-full border border-hairline bg-surface-1 px-4 text-small font-semibold hover:bg-surface-3"
+        className="inline-flex min-h-control items-center gap-1 self-start rounded-control text-small text-ink-subtle transition-colors duration-press hover:text-ink pointer-coarse:min-h-touch"
       >
-        <span aria-hidden="true">←&nbsp;</span>All services
+        <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
+        All services
       </Link>
       <PageTitle>{name}</PageTitle>
-      <p className="text-body text-ink-subtle">{description}</p>
+      <p className="max-w-prose text-body text-ink-muted">{description}</p>
     </div>
   );
 }

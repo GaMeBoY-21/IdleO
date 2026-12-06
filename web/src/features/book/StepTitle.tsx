@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * A step's heading on a service's booking screen (docs/design/redesign/book-finetune-laptop.html): "1. Your model",
- * with "(optional)" when it is, and the catalog's help under it.
+ * A question's heading on a service's booking screen, under its step (FlowGroup): "Your model", with "(optional)" when
+ * it is, and the catalog's help under it.
  */
 export function StepTitle({
   id,
@@ -19,12 +19,12 @@ export function StepTitle({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <h2 id={id} className="text-section">
+      <h3 id={id} className="text-card font-semibold">
         {number !== null && <span className="tabular">{number}. </span>}
         {children}
-        {optional && <span className="font-medium text-ink-subtle"> (optional)</span>}
-      </h2>
-      {help && <p className="text-small text-ink-subtle">{help}</p>}
+        {optional && <span className="font-normal text-ink-subtle"> (optional)</span>}
+      </h3>
+      {help && <p className="text-small text-ink-muted">{help}</p>}
     </div>
   );
 }

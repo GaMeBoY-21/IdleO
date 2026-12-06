@@ -1,9 +1,10 @@
+import { ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { isLive, type Session } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { Money } from "@/components/ui/Money";
-import { Tile } from "@/components/ui/Tile";
+import { buttonClasses } from "@/components/ui/Button";
 import { Elapsed } from "@/components/ui/Time";
 import { offeredServices, serviceOf } from "@/lib/catalog";
 import { gpuName } from "@/lib/gpu";
@@ -30,107 +31,96 @@ export function sessionLabel(session: Session, catalog: Catalog): string {
   return [service ?? template?.name ?? session.templateId, chosen].filter(Boolean).join(" · ");
 }
 
-/** The row's grid: what, GPU, ran, cost and the action. */
-
 /**
- * "Recent sessions", a panel under the credit (approved reference `AppHome`): a table of the last
- * few, with what each was, its GPU, how long it ran and what it cost, and "Run again". A live one shows a volt dot, its
- * time ticking and its cost so far, and "Open": on a laptop it replaces the phone's "Running now" tile. Run again
- * is offered only for services Home shows. With none, it says so and shows no table.
+ * "Recent sessions", a section with no box around it (web/DESIGN.md "Layout"): a table of the last few, with what each
+ * was, its GPU, how long it ran and what it cost, and "Run again". A live one shows a volt dot, its time ticking and its
+ * cost so far, and "Open". Run again is offered only for services Home shows. With none, Home leaves it out.
  */
 export function RecentSessions({ sessions, catalog }: { sessions: Session[]; catalog: Catalog }) {
   const shown = sessions.slice(0, RECENT);
   const offered = new Set(offeredServices(catalog).map((service) => service.id));
+  if (shown.length === 0) {
+    return null;
+  }
   return (
-    <Tile aria-labelledby="recent-title" size="lg" className="flex min-h-0 flex-col gap-1">
-      <div className="flex items-baseline justify-between pb-2">
+    <section aria-labelledby="recent-title" className="flex min-h-0 min-w-0 flex-col gap-2">
+      <div className="flex min-h-control items-center justify-between gap-2">
         <h2 id="recent-title" className="text-section">
           Recent sessions
         </h2>
-        {shown.length > 0 && (
-          <Link
-            href="/sessions/"
-            className="text-small font-semibold text-ink hover:text-ink hover:underline"
-          >
-            All sessions ›
-          </Link>
-        )}
-      </div>
-      {shown.length === 0 ? (
-        <p className="py-6 text-body text-ink-subtle">No sessions yet. Pick a service above to start.</p>
-      ) : (
-        <DataTable
-          caption="Recent sessions"
-          columns={[
-            { label: "What" },
-            { label: "GPU" },
-            { label: "Ran", numeric: true },
-            { label: "Cost", numeric: true },
-            { label: "Action", hidden: true },
-          ]}
+        <Link
+          href="/sessions/"
+          className="inline-flex min-h-control items-center gap-1 text-small text-ink-subtle transition-colors duration-press hover:text-ink"
         >
-          {shown.map((session) => {
-            const live = isLive(session);
-            const service = serviceOf(catalog, session.templateId);
-            const again = !live && service !== undefined && offered.has(service.id);
-            const label = sessionLabel(session, catalog);
-            return (
-              <DataRow key={session.id} className="text-body">
-                <DataCell className="max-w-0 w-2/5">
-                  <Link
-                    href={`/session/?id=${session.id}`}
-                    title={label}
-                    className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
-                  >
-                    {live && (
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 shrink-0 rounded-full bg-live ring-1 ring-live/30 motion-safe:animate-pulse"
-                      />
-                    )}
-                    <span className="truncate">{label}</span>
-                  </Link>
-                </DataCell>
-                <DataCell className="max-w-0 truncate text-ink-subtle">
-                  {session.gpu ? gpuName(session.gpu.model) : "—"}
-                </DataCell>
-                <DataCell numeric>
-                  {session.startedAt ? (
-                    live ? (
-                      <Elapsed from={session.startedAt} />
-                    ) : (
-                      formatDuration(session.startedAt, session.endedAt ?? session.startedAt)
-                    )
-                  ) : (
-                    "—"
+          All sessions
+          <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
+        </Link>
+      </div>
+      <DataTable
+        caption="Recent sessions"
+        columns={[
+          { label: "What" },
+          { label: "GPU" },
+          { label: "Ran", numeric: true },
+          { label: "Cost", numeric: true },
+          { label: "Action", hidden: true },
+        ]}
+      >
+        {shown.map((session) => {
+          const live = isLive(session);
+          const service = serviceOf(catalog, session.templateId);
+          const again = !live && service !== undefined && offered.has(service.id);
+          const label = sessionLabel(session, catalog);
+          return (
+            <DataRow key={session.id}>
+              <DataCell className="w-1/2 max-w-0">
+                <Link
+                  href={`/session/?id=${session.id}`}
+                  title={label}
+                  className="flex min-w-0 items-center gap-2 text-ink hover:underline"
+                >
+                  {live && (
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full bg-live motion-safe:animate-pulse"
+                    />
                   )}
-                </DataCell>
-                <DataCell numeric>
-                  <Money paise={live ? costSoFar(session) : session.chargedPaise} />
-                  {live && <span className="sr-only"> so far</span>}
-                </DataCell>
-                <DataCell className="text-right">
-                  {live ? (
-                    <Link
-                      href={`/session/?id=${session.id}`}
-                      className="inline-flex min-h-touch items-center rounded-control bg-surface-2 px-4 text-small font-semibold hover:bg-hairline"
-                    >
-                      Open
-                    </Link>
-                  ) : again ? (
-                    <Link
-                      href={bookFrom(session)}
-                      className="inline-flex min-h-touch items-center rounded-control bg-surface-2 px-4 text-small font-semibold hover:bg-hairline"
-                    >
-                      Run again
-                    </Link>
-                  ) : null}
-                </DataCell>
-              </DataRow>
-            );
-          })}
-        </DataTable>
-      )}
-    </Tile>
+                  <span className="truncate">{label}</span>
+                </Link>
+              </DataCell>
+              <DataCell className="whitespace-nowrap text-ink-muted">
+                {session.gpu ? gpuName(session.gpu.model) : "—"}
+              </DataCell>
+              <DataCell numeric className="whitespace-nowrap">
+                {session.startedAt ? (
+                  live ? (
+                    <Elapsed from={session.startedAt} />
+                  ) : (
+                    formatDuration(session.startedAt, session.endedAt ?? session.startedAt)
+                  )
+                ) : (
+                  "—"
+                )}
+              </DataCell>
+              <DataCell numeric>
+                <Money paise={live ? costSoFar(session) : session.chargedPaise} />
+                {live && <span className="sr-only"> so far</span>}
+              </DataCell>
+              <DataCell className="text-right whitespace-nowrap">
+                {live ? (
+                  <Link href={`/session/?id=${session.id}`} className={buttonClasses("ghost")}>
+                    Open
+                  </Link>
+                ) : again ? (
+                  <Link href={bookFrom(session)} className={buttonClasses("ghost")}>
+                    Run again
+                  </Link>
+                ) : null}
+              </DataCell>
+            </DataRow>
+          );
+        })}
+      </DataTable>
+    </section>
   );
 }

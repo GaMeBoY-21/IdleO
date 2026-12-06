@@ -24,7 +24,7 @@ export function BookLayout({
   if (laptop) {
     return (
       <div className={cn(FRAME, GRID, "flex-1 items-start pt-4 pb-12 md:pt-8")}>
-        <div className="col-span-6 flex min-w-0 flex-col gap-4 xl:col-span-7">{left}</div>
+        <div className="col-span-6 flex min-w-0 flex-col gap-8 xl:col-span-7">{left}</div>
         <section
           aria-label={service ? "Your request" : "What happens next"}
           className="sticky top-8 col-span-6 flex flex-col xl:col-span-5"

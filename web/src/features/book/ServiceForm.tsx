@@ -10,6 +10,7 @@ import { Advanced } from "./Advanced";
 import { BookLayout } from "./BookLayout";
 import { Budget } from "./Budget";
 import { forgetDraft, keptUploads, saveDraft } from "./draft";
+import { FlowGroup } from "./FlowGroup";
 import { bookSchema, inputGiven, modelBytes, toRequest, type BookValues } from "./form";
 import { GpuCard, memoryNeeded, tooBig } from "./GpuCard";
 import { ModelLine } from "./ModelLine";
@@ -216,44 +217,84 @@ export function ServiceForm({
       laptop={laptop}
     />
   );
+  // The three steps (web/DESIGN.md "Book"): what to run (the template's choice and plain questions), your files (its
+  // inputs), then budget and confirm. A template with no files has two. Each is done once everything in it is given.
+  const steps = stepsOf(template);
+  const files = steps.filter((step) => step.kind === "input");
+  const what = steps.filter((step) => step.kind !== "input");
+  const renderStep = (step: (typeof steps)[number]) => {
+    switch (step.kind) {
+      case "image":
+        return <StepImage key="image" number={null} />;
+      case "input":
+        return (
+          <StepInput
+            key={step.input.name}
+            number={null}
+            input={step.input}
+            upload={uploads[step.input.name] ?? null}
+            missing={missing.includes(step.input.name) && needed.includes(step.input.name)}
+            onChoose={(chosen) => choose(step.input.name, chosen)}
+            onPick={(picked) => pick(step.input.name, picked)}
+            onRemove={() => void remove(step.input.name)}
+            onRetry={() => retry(step.input.name)}
+          />
+        );
+      case "preset":
+        return <StepPreset key={step.name} {...step} number={null} quote={quotable ? quote : null} />;
+      case "param":
+        return <StepParam key={step.param.name} {...step} number={null} />;
+      case "gpu":
+        return <StepGpu key="gpu" {...step} number={null} />;
+    }
+  };
+  const filesGiven = needed.length === 0 && uploading === null;
+  const confirmed = quote.kind === "quoted" && quote.quote.enoughCredit && !big;
+  const groups = [
+    ...(what.length > 0 || choice
+      ? [
+          {
+            id: "step-what",
+            title: "What to run",
+            done: quotable || needed.length > 0,
+            body: (
+              <>
+                {choice}
+                {what.map(renderStep)}
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(files.length > 0
+      ? [{ id: "step-files", title: "Your files", done: filesGiven, body: <>{files.map(renderStep)}</> }]
+      : []),
+    {
+      id: "step-budget",
+      title: "Budget and confirm",
+      done: confirmed && filesGiven,
+      body: (
+        <>
+          <Budget chips={template.budgetChips} />
+          <Advanced
+            template={template}
+            neededMb={neededMb(template, modelBytes(template, values, uploads))}
+            open={advancedOpen}
+            onToggle={() => setAdvanced(!advancedOpen)}
+          />
+          {!laptop && yourRequest}
+        </>
+      ),
+    },
+  ];
   const left = (
     <>
       <ServiceHeader name={serviceName} description={template.description} />
-      {choice}
-      {stepsOf(template).map((step) => {
-        switch (step.kind) {
-          case "image":
-            return <StepImage key="image" number={step.number} />;
-          case "input":
-            return (
-              <StepInput
-                key={step.input.name}
-                number={step.number}
-                input={step.input}
-                upload={uploads[step.input.name] ?? null}
-                missing={missing.includes(step.input.name) && needed.includes(step.input.name)}
-                onChoose={(chosen) => choose(step.input.name, chosen)}
-                onPick={(picked) => pick(step.input.name, picked)}
-                onRemove={() => void remove(step.input.name)}
-                onRetry={() => retry(step.input.name)}
-              />
-            );
-          case "preset":
-            return <StepPreset key={step.name} {...step} quote={quotable ? quote : null} />;
-          case "param":
-            return <StepParam key={step.param.name} {...step} />;
-          case "gpu":
-            return <StepGpu key="gpu" {...step} />;
-        }
-      })}
-      <Budget chips={template.budgetChips} />
-      <Advanced
-        template={template}
-        neededMb={neededMb(template, modelBytes(template, values, uploads))}
-        open={advancedOpen}
-        onToggle={() => setAdvanced(!advancedOpen)}
-      />
-      {!laptop && yourRequest}
+      {groups.map((group, index) => (
+        <FlowGroup key={group.id} id={group.id} number={index + 1} title={group.title} done={group.done}>
+          {group.body}
+        </FlowGroup>
+      ))}
     </>
   );
 

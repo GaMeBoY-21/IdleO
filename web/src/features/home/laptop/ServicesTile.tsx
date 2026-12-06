@@ -1,17 +1,17 @@
 import type { components } from "@/api/schema.gen";
 import { TileLink } from "@/components/ui/Tile";
-import { bookHref, serviceSentence, serviceTime, serviceTypicalCost } from "@/lib/catalog";
+import { bookHref, sentence, serviceSentence, serviceTime, serviceTypicalCost } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
-import { serviceTone } from "../ServiceTiles";
+import { SERVICE_ICONS } from "@/lib/service-icons";
 
 type Service = components["schemas"]["ServiceResponse"];
 type Catalog = components["schemas"]["TemplateList"];
 
 /**
- * The services, as accent cards in a row (approved reference `AppHome`): the first ember, the second ion, the others
- * panels, each with its typical time and typical cost as the small labels, its name, and what you bring. The catalog decides what is
- * here and in which order. Dropping a folder anywhere on Home opens the matching service with it (HomeDrop); while
- * one is over the page the row is ringed in the focus colour.
+ * The services, one card each (web/DESIGN.md "Type"): its icon, its name, what you bring in ink-muted, and last its
+ * typical time and cost as quiet meta, never louder than the name. The catalog decides what is here and in which order.
+ * Dropping a folder anywhere on Home opens the matching service with it (HomeDrop); while one is over the page the
+ * row is ringed in the focus colour.
  */
 export function ServicesTile({
   services,
@@ -26,39 +26,37 @@ export function ServicesTile({
   prices?: Parameters<typeof serviceTypicalCost>[2];
 }) {
   return (
-    <section
+    <div
       aria-label="Services"
+      role="region"
       className={cn(
         "grid cols-cards gap-4 rounded-card",
         dropping && "ring-4 ring-focus ring-offset-4 ring-offset-canvas",
       )}
     >
-      {services.map((service, index) => {
-        const tone = serviceTone(index);
+      {services.map((service) => {
+        const Icon = SERVICE_ICONS[service.icon];
+        const cost = prices ? serviceTypicalCost(catalog, service.id, prices) : null;
         return (
-          <TileLink
-            key={service.id}
-            href={bookHref(service.id)}
-            tone={tone}
-            size="lg"
-            className="min-h-service-card gap-4"
-          >
-            <span className="flex flex-col gap-1 text-caption font-semibold">
-              <span>{serviceTime(catalog, service.id)}</span>
-              {/* Its line is kept from the start, so the cost arriving moves nothing. */}
-              <span className="min-h-4.5 font-semibold">
-                {prices ? serviceTypicalCost(catalog, service.id, prices) : null}
-              </span>
+          <TileLink key={service.id} href={bookHref(service.id)} size="lg" className="justify-start gap-4">
+            <span
+              aria-hidden="true"
+              className="flex size-8 items-center justify-center rounded-control border border-hairline bg-surface-2 text-ink"
+            >
+              <Icon className="size-4" strokeWidth={1.75} />
             </span>
             <span className="flex flex-col gap-1">
-              <span className="text-section break-words">{service.name}</span>
-              <span className={cn("text-small", tone === "panel" && "text-ink-subtle")}>
-                {serviceSentence(catalog, service.id)}
-              </span>
+              <span className="text-card font-semibold break-words text-ink">{service.name}</span>
+              <span className="text-small text-ink-muted">{serviceSentence(catalog, service.id)}</span>
+            </span>
+            {/* Its line is kept from the start, so the cost arriving moves nothing. */}
+            <span className="mt-auto min-h-5 text-small text-ink-subtle tabular">
+              {sentence(serviceTime(catalog, service.id))}
+              {cost ? ` · ${cost}` : ""}
             </span>
           </TileLink>
         );
       })}
-    </section>
+    </div>
   );
 }

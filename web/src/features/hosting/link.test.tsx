@@ -107,14 +107,22 @@ describe("the approval page", () => {
   it("won't approve without a name, or before it knows the price", async () => {
     render(<LinkApproval id={pending.id} />);
     await user().clear(screen.getByLabelText("Name"));
-    expect(screen.getByRole("button", { name: "Approve and start earning" })).toBeDisabled();
+    // Off, saying why (aria-disabled, so a keyboard reaches the reason).
+    expect(screen.getByRole("button", { name: "Approve and start earning" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByText("Give it a name.")).toBeInTheDocument();
   });
 
   it("holds the button while the price is looked up", () => {
     mocks.band.data = undefined;
     render(<LinkApproval id={pending.id} />);
-    expect(screen.getByRole("button", { name: "Approve and start earning" })).toBeDisabled();
+    // Off, saying why (aria-disabled, so a keyboard reaches the reason).
+    expect(screen.getByRole("button", { name: "Approve and start earning" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("falls back to ₹7.20 an hour when no price can be suggested", () => {

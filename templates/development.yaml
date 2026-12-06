@@ -36,7 +36,7 @@ templates:
   - id: fine-tune-simulated
     service: fine-tune
     name: Fine-tune your model (simulated)
-    description: Bring your model and your examples; you get back a LoRA adapter for your model. Simulated on the development runner.
+    description: Bring your model and your examples; you get back a LoRA adapter for your model.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "120s", "--simulate", "fine-tune"]
     min_vram_mb: 6144
@@ -111,7 +111,7 @@ templates:
   - id: run-code-simulated
     service: run-code
     name: Run your Python project (simulated)
-    description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/. Simulated on the development runner.
+    description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "90s", "--simulate", "run-code"]
     min_vram_mb: 4096

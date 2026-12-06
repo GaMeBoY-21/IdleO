@@ -111,7 +111,7 @@ export function loadServices(catalogPath: string, developmentPath: string): Serv
         id: service.id,
         name: service.name,
         tagline: service.tagline,
-        description: template?.description?.replace(/ Simulated on the development runner\.$/, "") ?? null,
+        description: template?.description ?? null,
         youGet: template?.you_get ?? null,
         inputs,
         questions: template ? questions(template) : [],

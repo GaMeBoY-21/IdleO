@@ -19,7 +19,7 @@ export function UsagePanel({ enabled }: { enabled: boolean }) {
   const month = usage.data;
   return (
     <Tile size="lg" aria-labelledby="usage-title" className="flex flex-col gap-2">
-      <h2 id="usage-title" className="text-caption font-semibold text-ink-subtle">
+      <h2 id="usage-title" className="text-small font-medium text-ink-subtle">
         This month
       </h2>
       <div className="flex min-h-14 flex-col justify-center">
@@ -32,7 +32,7 @@ export function UsagePanel({ enabled }: { enabled: boolean }) {
           </p>
         ) : month ? (
           <p className="flex flex-wrap items-baseline gap-x-2 tabular">
-            <span className="text-hero">
+            <span className="text-title">
               <Money paise={month.spentPaise} />
             </span>
             <span className="text-small text-ink-subtle">{formatMinutes(month.minutes)} of GPU time</span>

@@ -1,3 +1,4 @@
+import { SWITCH_KNOB, SWITCH_TRACK } from "@/components/ui/Inputs";
 import { Lock } from "lucide-react";
 import { useSaveNotifications, type NotificationItem } from "@/api/account";
 import { Banner } from "@/components/ui/Banner";
@@ -97,15 +98,9 @@ function SwitchBox({
           checked={checked}
           disabled={locked || disabled}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer h-5 w-9 cursor-pointer appearance-none rounded-full border border-control bg-surface-3 transition-colors duration-press checked:border-live checked:bg-live disabled:cursor-not-allowed"
+          className={SWITCH_TRACK}
         />
-        <span
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute left-1 size-3 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-4 peer-checked:bg-canvas",
-            locked && "opacity-60",
-          )}
-        />
+        <span aria-hidden="true" className={cn(SWITCH_KNOB, locked && "opacity-60")} />
       </span>
     </span>
   );

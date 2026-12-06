@@ -31,7 +31,7 @@ export function StepInput({
   onRemove,
   onRetry,
 }: {
-  number: number;
+  number: number | null;
   input: TemplateInput;
   upload: InputUpload | null;
   missing: boolean;

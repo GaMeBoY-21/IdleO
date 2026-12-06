@@ -1,4 +1,5 @@
 import { Activity, FolderOpen, House, Wallet, Zap } from "lucide-react";
+import { CreditChip } from "@/features/credit/CreditChip";
 import { hostLink } from "@/lib/site-links";
 import { currentByPrefix, type SiteNav } from "../types";
 
@@ -48,4 +49,5 @@ export const nav: SiteNav = {
   ],
   menuItems: [],
   otherSite: { href: hostLink("/"), label: "Earn with your laptop" },
+  chip: CreditChip,
 };

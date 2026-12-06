@@ -415,17 +415,13 @@ test.describe("the account", () => {
     await capture(page, info, "account");
   });
 
-  test("is reached from the More menu, or on a laptop the account link in the sidebar", async ({
+  test("is reached from the More menu, or on a laptop the account's menu at the sidebar's foot", async ({
     page,
   }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha");
-    if (onPhone(info)) {
-      await page.getByRole("button", { name: "More" }).click();
-      await page.getByRole("menuitem", { name: "Account" }).click();
-    } else {
-      await page.getByRole("link", { name: "Account" }).click();
-    }
+    await page.getByRole("button", { name: onPhone(info) ? "More" : "Asha, account and settings" }).click();
+    await page.getByRole("menuitem", { name: "Account" }).click();
     await expect(page).toHaveURL(/\/account\/$/);
     await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   });

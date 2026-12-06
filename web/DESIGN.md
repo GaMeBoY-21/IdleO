@@ -59,8 +59,10 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 - **Files** (WOFF2): `inter-400-700.woff2` 16.8 KB, `inter-400-700-latin1.woff2` 9.2 KB (Inter's accented letters, fetched only by a page that has one) and `jetbrains-mono-400.woff2` 18.3 KB. Both the app and the website preload Inter alone (16.8 KB); the wordmark is drawn, so it needs no file (ADR 0049). The website's code is set in the reader's own monospace font, so JetBrains Mono is the app's alone. The first-screen files hold Basic Latin and the few signs we use (a test keeps every other accented letter out of our own text).
 - **They swap.** Each face is `font-display: swap`, over a fallback of Arial (or Liberation Sans or Arimo, which have its metrics, on a machine without Arial: Linux, ChromeOS, the build's browser) scaled to the face's metrics (`size-adjust`, `ascent-override`, `descent-override`; generated from the same table), so the swap moves nothing: cumulative layout shift stays 0.
 - **Numbers** (money, durations, counts, times) use tabular figures everywhere: the body sets `font-variant-numeric: tabular-nums`, and the `tabular` class sets it where a component resets it.
-- **Weights:** 400 for reading, 500 for buttons, navigation, card and section titles, 600 for page titles, heroes and figures. Nothing is heavier than 600. Headings are tight: negative letter-spacing is built into the token of every size from `section` up (−0.2 px at 20, −0.4 px at 24, −0.6 px at 28, −1.0 px at 40, −1.8 px at 56 and the timers).
+- **Weights:** 400 for reading, 500 for buttons, navigation, labels and card titles, 600 for page and section titles, heroes and figures. Nothing is heavier than 600. Headings are tight: negative letter-spacing is built into the token of every size from `section` up (−0.2 px at 18, −0.4 px at 24, −0.6 px at 28, −1.0 px at 40, −1.8 px at 56 and the timers).
 - **The eyebrow** is `text-eyebrow`: 12 px at 500, tracked +0.4 px, in sentence case.
+- **One hierarchy, on every screen:** page title 28/600 (`text-title`); section 18/600 (`text-section`); body 14–15 (`text-button`, `text-body`); a label 13/500 in `ink-subtle` (`TileLabel`); meta 12–13 in `ink-subtle`; numbers in tabular figures. **Meta is never louder than what it describes:** a card's name comes first, what you bring under it in `ink-muted`, its typical time and cost last in `ink-subtle`.
+- **One colour for each role:** content in `ink`, descriptions in `ink-muted`, labels and meta in `ink-subtle`. Nothing is squeezed into a column that breaks it a word a line, and no email or name is cut short without its whole value on hover and focus: it wraps instead.
 
 | Token | Size / line height | Used for |
 | --- | --- | --- |
@@ -70,7 +72,7 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 | `text-body` | 15 / 24 px | Reading text (14 px in the console, set once by `.dense`) |
 | `text-card` | 16 / 24 px | A card's or an option's title (weight 500) |
 | `text-lede` | 18 / 28 px | The website's opening paragraph (regular) |
-| `text-section` | 20 / 26 px | A section's title (weight 500, −0.2 px) |
+| `text-section` | 18 / 26 px | A section's title (weight 600, −0.2 px) |
 | `text-figure` | 24 / 28 px | A figure on a small card (weight 600) |
 | `text-title` | 28 / 34 px | A page's title (weight 600, −0.6 px) |
 | `text-hero` | 40 / 44 px | A page hero, a big figure (weight 600, −1.0 px) |
@@ -86,7 +88,7 @@ Two themes with the same layout. The **dark** theme is the default: a near-black
 - **Choosing.** An Appearance choice (Match my device, Light, Dark) is a cookie on the parent domain, so the website and the app, on different addresses of one domain, share it on the same browser; it is never a server setting. In the app it is under Account, and on the website a small switch in the footer. With no choice, both follow the device's setting (`prefers-color-scheme`); with no setting, dark.
 - **No flash.** A tiny inline script in each page's head (`themeBootScript`, allowed by its hash in the content security policy) reads the cookie and sets `data-theme` on `<html>` before the first paint. Every colour token has a dark and a light value in `tokens.ts`, switched by that one attribute (and by the device's setting when there is none).
 - **The surface ladder.** The page is `canvas`; a card is `surface-1` with a 1 px `hairline`; what is on a card, or hovered, or selected, is the next step up (`surface-2`, `surface-3`). Depth is the ladder and the hairlines, never a shadow. The only shadows are a soft one on what floats over a scrim (a menu, a popover, a dialog: `shadow-menu`), and a faint top-edge highlight on a lifted panel (`shadow-lift`).
-- **Volt is the one accent** (`#C8FF3D`, with canvas text on it). It is used only for: the screen's one primary button, the focus ring (2 px, at half strength in the dark theme), the brand mark, and live or running indicators. It is never a background, a card fill or decoration. A hover shade (`volt-hover`) and a pressed shade (`volt-pressed`) exist. In the light theme, where volt fails contrast as text and as a ring, `live` and `focus` are a darker volt (`#4A7300`); the primary button is still volt with canvas text.
+- **Volt is the one accent** (`#C8FF3D`, with canvas text on it). It is used only for: the screen's one primary button, the focus ring (2 px, at half strength in the dark theme), the lit i's dot (the wordmark's letters are ink), and live or running indicators. It is never a background, a card fill, an icon's colour or decoration. A switch that's on is an `ink` fill with a `canvas` knob, never volt, so a page of settings stays calm. A hover shade (`volt-hover`) and a pressed shade (`volt-pressed`) exist. In the light theme, where volt fails contrast as text and as a ring, `live` and `focus` are a darker volt (`#4A7300`); the primary button is still volt with canvas text.
 - **Status colours** (`success`, `warning`, `danger`, `info`) are muted and for chips' dots, small marks and charts. They are never fills, with one exception: the danger button is solid, in the confirm dialog only. A status chip is a `surface-2` pill with 12 px text, a coloured dot and words.
 - **Colour is never the only signal.** A state chip has a word in it; an error has an icon and a sentence; the selected option has a check.
 - **Two values are a hair off the reference** so the contrast table holds in both themes: the light theme's `ink-subtle` and `ink-tertiary` are darker than the reference's, and `control` (the border of a field or a switch, WCAG 1.4.11) is stronger than a hairline.
@@ -187,14 +189,16 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 | --- | --- | --- |
 | Up to 767 px (phone) | One column of cards; a 48 px header and a docked 56 px bottom tab bar of the five most used destinations and "More"; Book and the session are full-screen flows with a back button | 16 px |
 | 768 px and up (tablet, small laptop) | The left sidebar and the 48 px top bar; the same cards, wider | 32 px |
-| 1200 px and up (laptop) | The sidebar and a twelve-column grid of cards, content at most 1200 px on the renter and host sites (full width in the console); Book is its questions beside the "Your request" card | 40 px |
+| 1200 px and up (laptop) | The sidebar and a twelve-column grid, content at most 1280 px on the renter and host sites, left-aligned at the sidebar's edge, never a centred column (full width in the console); Book is its questions beside the "Your request" card | 40 px |
 
 - **Navigation:** each site has its own (ADR 0058, `src/sites/<site>/site.ts`). The renter app: Home, Book a GPU, Sessions, My files and Credit. The host site: Home, Laptops, Earnings, Payouts and Help. Neither has the other's screens; the account menu has one quiet link to the other ("Earn with your laptop", "Rent a GPU").
-  - **Laptop and tablet:** a **left sidebar**, 240 px wide (collapsible to 56 px of icons, remembered per browser), on `surface-1` with a hairline on its right: the brand mark at the top, then the site's destinations (32 px rows, each with its icon), and the collapse button at the foot. The current item goes up to `surface-3`. A **top bar** of 48 px runs over the content: where you are on the left, the bell and the account's menu on the right (the console's adds the search palette).
+  - **Laptop and tablet:** a **left sidebar**, 240 px wide (collapsible to 56 px of icons, remembered per browser), on `surface-1` with a hairline on its right: the lit-i wordmark and the collapse button at the top, then the site's destinations (32 px rows, each with its Lucide icon at 16 px), and at the foot the account: its avatar and name, opening a menu of Account, Appearance (Match my device, Light, Dark), the other site and Sign out. The current item goes up to `surface-3` with ink text and a 2 px ink bar at its edge; every row has a 150 ms hover. A local build says so in one quiet line above the account (the development runner's note); no other build has it. A **top bar** of 48 px runs over the content: breadcrumbs on the left; on the right the site's figure (the renter's credit), the command palette with its hint (⌘K or Ctrl K: every page of the site, by name) and the bell.
   - **Phone (under 768 px):** the sidebar becomes a **bottom tab bar** on `surface-1`, 56 px tall and docked to the edge with a hairline over it: the site's five destinations and "More", which opens the account, the other site and Sign out. The current one is in the ink colour, the others in `ink-subtle`. Book and the session screen are flows: on a phone they are full screen with their own back button.
   - A laptop and its price and limits, adding one and approving a link are flows on the host site's phone layout, with their own back button; its home and its earnings keep the bar.
 - **Tables:** 36 px rows in the console and 44 px elsewhere, a hairline between rows, sticky headings, a quiet hover on `surface-2`, numbers aligned right in tabular figures.
-- **Empty states:** a small icon, one line saying what would be here, and one button. Calm, not big.
+- **Fewer boxes:** group with space and section headings; a card holds one object (a service, the credit, a session), never a section of the page.
+- **Empty states:** a small icon, one line saying what would be here, and one button. Calm, not big. A tile of zeros isn't drawn until there's something in it.
+- **New users:** Home for someone who has run nothing leads with a welcome and the three steps (Terms, credit, a test job) as a progress line, whose next step is the screen's one primary; then the services, the GPUs online and their free credit.
 
 ## Buttons
 
@@ -207,6 +211,8 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 - **Quiet:** a text action, like "Change".
 - **Large** (`large`): 40 px, the one at the foot of a flow.
 - **Chips and segmented tabs** are pills; the chosen one goes up the ladder. A pressed button that's waiting shows a small spinner inside it.
+- **Disabled** is plainly off, whatever the variant: `surface-2` with `ink-tertiary` text, never a faded volt. One that can't be pressed says why on hover and on focus (`why`: it stays focusable, `aria-disabled`, and the reason is its description).
+- **Never a red error where there's a fix:** the fix is the action. Short of credit, "Request a GPU" becomes "Add ₹5.40 credit", which opens Credit and comes back to the booking as it was left. Red is for real failures.
 - **Inputs** are `surface-1` with a `control` border and, on focus, the volt ring.
 
 ## Motion

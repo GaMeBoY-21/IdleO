@@ -152,26 +152,36 @@ describe("Request a GPU", () => {
 
   it("waits for the uploads, saying how far they've got", () => {
     button({ uploadingPercent: 64 });
-    expect(screen.getByRole("button", { name: "Waiting for your upload… 64%" })).toBeDisabled();
+    // It says why it waits, so it stays focusable: off by aria-disabled, the reason its description.
+    expect(screen.getByRole("button", { name: "Waiting for your upload… 64%" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
-  it("waits when credit is short, with both figures", () => {
+  it("offers the fix when credit is short: Add credit, back to this booking, with both figures", () => {
     button({ quote: quote({ enoughCredit: false, availablePaise: 300 }) });
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Request a GPU" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add ₹2.40 credit" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/credit\/\?next=/),
+    );
     expect(screen.getByText(/is held while it runs/)).toHaveTextContent(
-      "₹5.40 is held while it runs, and you have ₹3.00. Choose a lower budget.",
+      "₹5.40 is held while it runs, and you have ₹3.00. You need ₹2.40 more, or a lower budget.",
     );
   });
 
   it("waits while no GPU is free", () => {
     button({ quote: { kind: "none-free", quote: null } });
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toBeDisabled();
-    expect(screen.getByText(/No GPU is free right now/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Request a GPU" })).toHaveAccessibleDescription(
+      "No GPU is free right now",
+    );
+    expect(screen.getByText(/We look again every 15 seconds/)).toBeInTheDocument();
   });
 
   it("can't be pressed for a model too big for any GPU here", () => {
     button({ tooBig: true });
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Request a GPU" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/No GPU here has that much memory/)).toBeInTheDocument();
   });
 

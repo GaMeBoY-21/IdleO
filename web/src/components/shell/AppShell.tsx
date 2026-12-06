@@ -40,11 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={cn("sticky top-0 z-raised border-b border-hairline bg-canvas md:hidden", flow && "hidden")}
       >
         <div className="flex h-header items-center justify-between gap-6 px-4">
-          <Link
-            href="/"
-            className="flex min-h-touch items-center text-live"
-            aria-label={`${brand.name} home`}
-          >
+          <Link href="/" className="flex min-h-touch items-center text-ink" aria-label={`${brand.name} home`}>
             <Wordmark className="text-section" />
           </Link>
           <NotificationBell />
@@ -83,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
           <li className="flex">
-            <UserMenuButton tab />
+            <UserMenuButton place="tab" />
           </li>
         </ul>
       </nav>
@@ -110,12 +106,12 @@ export function ShellSkeleton({ children }: { children?: ReactNode }) {
 
 /**
  * A list screen's content (Notifications; Account and the lists use their own frames on a laptop): one column the
- * width of the card, centred (7 of the 12 columns from 1200 px), with the page margins; its headline big.
+ * width of a form, left-aligned in the frame like every page, with the page margins; its headline big.
  */
 export function Page({ title, trail, children }: { title: string; trail?: Crumb[]; children: ReactNode }) {
   return (
     <div className="w-full px-4 pt-4 pb-8 md:px-8 md:pt-8 xl:px-10 md:pb-12">
-      <div className="mx-auto flex w-full max-w-form flex-col gap-6">
+      <div className="flex w-full max-w-form flex-col gap-6">
         <PageHeader title={title} trail={trail} />
         {children}
       </div>

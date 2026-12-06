@@ -1,10 +1,14 @@
+import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import { useLocation, useSearch } from "wouter";
 import { ApiError } from "@/api/errors";
+import { AppLink } from "@/components/ui/AppLink";
 import { Banner } from "@/components/ui/Banner";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
+import { formatPaise } from "@/lib/money";
 import { problemMessage } from "@/lib/problems";
 import { siteLink } from "@/lib/site-links";
 import type { QuoteState } from "./useQuote";
@@ -39,12 +43,16 @@ export function RequestButton({
   onRequest: () => void;
   laptop: boolean;
 }) {
+  const [pathname] = useLocation();
+  const search = useSearch();
   const quoted = quote?.kind === "quoted" ? quote.quote : null;
   const short = quoted !== null && !quoted.enoughCredit;
+  // Short of credit isn't a dead end (web/DESIGN.md "Buttons"): the button becomes the fix, which comes back here.
+  const more = quoted && short ? Math.max(0, quoted.holdPaise - quoted.availablePaise) : 0;
+  const here = `${pathname}${search ? `?${search}` : ""}`;
   const waiting =
     tooBig ||
     uploadingPercent !== null ||
-    short ||
     quote?.kind === "loading" ||
     quote?.kind === "none-free" ||
     (quote?.kind === "error" && !settingsRefused(quote.error));
@@ -64,7 +72,7 @@ export function RequestButton({
     line = (
       <>
         <Money paise={quote.quote.holdPaise} /> is held while it runs, and you have{" "}
-        <Money paise={quote.quote.availablePaise} />. Choose a lower budget.
+        <Money paise={quote.quote.availablePaise} />. You need <Money paise={more} /> more, or a lower budget.
       </>
     );
   } else {
@@ -86,23 +94,65 @@ export function RequestButton({
         </a>
         .
       </p>
-      <Button variant="primary" block large disabled={waiting} busy={busy} onClick={onRequest}>
-        {uploadingPercent !== null ? (
-          <span className="tabular">Waiting for your upload… {uploadingPercent}%</span>
-        ) : (
-          "Request a GPU"
-        )}
-      </Button>
+      {short ? (
+        <AppLink
+          href={`/credit/?next=${encodeURIComponent(here)}`}
+          className={cn(buttonClasses("primary", true, true), "tabular")}
+        >
+          <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+          Add {formatPaise(more)} credit
+        </AppLink>
+      ) : (
+        <Button
+          variant="primary"
+          block
+          large
+          disabled={waiting}
+          why={waitingWhy(tooBig, uploadingPercent, quote)}
+          busy={busy}
+          onClick={onRequest}
+        >
+          {uploadingPercent !== null ? (
+            <span className="tabular">Waiting for your upload… {uploadingPercent}%</span>
+          ) : (
+            "Request a GPU"
+          )}
+        </Button>
+      )}
       <div
         aria-live="polite"
         className={cn(
           "text-center tabular",
           laptop ? "min-h-5 text-small" : "min-h-4.5 text-caption",
-          short || tooBig ? "text-danger" : "text-ink-subtle",
+          tooBig ? "text-danger" : "text-ink-subtle",
         )}
       >
         {line}
       </div>
     </div>
   );
+}
+
+/** Why "Request a GPU" can't be pressed yet, for its hover and focus. */
+function waitingWhy(
+  tooBig: boolean,
+  uploadingPercent: number | null,
+  quote: QuoteState | null,
+): string | undefined {
+  if (tooBig) {
+    return "No GPU here has the memory this needs";
+  }
+  if (uploadingPercent !== null) {
+    return "It can be requested once your upload has finished";
+  }
+  if (quote?.kind === "loading") {
+    return "Finding the best free GPU";
+  }
+  if (quote?.kind === "none-free") {
+    return "No GPU is free right now";
+  }
+  if (quote?.kind === "error") {
+    return "The price couldn't be worked out";
+  }
+  return undefined;
 }

@@ -31,7 +31,7 @@ export function StepPreset({
   options,
   quote,
 }: {
-  number: number;
+  number: number | null;
   name: string;
   label: string;
   help: string | null;

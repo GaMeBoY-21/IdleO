@@ -2,10 +2,10 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { isLive, type Session, type Wallet } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
+import { SectionHeader } from "@/components/ui/Headers";
 import { useAfterPaint } from "@/lib/after-first-screen";
-import { offeredServices, serviceOf, serviceTypicalCost } from "@/lib/catalog";
+import { offeredServices, serviceTypicalCost } from "@/lib/catalog";
 import { useTypicalPrices } from "@/api/home";
-import { BookAgainTile, latestSetup } from "../BookAgain";
 import { RunningTile } from "../RunningTile";
 import { FirstRun } from "../FirstRun";
 import { CreditPanel } from "./CreditPanel";
@@ -20,10 +20,11 @@ import { useDropAnywhere } from "./useDropAnywhere";
 type Catalog = components["schemas"]["TemplateList"];
 
 /**
- * Home from 768 px (approved reference `AppHome`, ADR 0058's "full and simple"): the question and "Book a GPU" over the
- * services as accent cards, each with its typical time and cost; then a row of three: the credit, the GPUs online by
- * size and this month's use; what is running and the recent sessions; and a last row for a new renter's checklist, what
- * to book again and the terminal. Everything after the services is asked for once the screen has painted.
+ * Home from 768 px (web/DESIGN.md "New users", "Layout"). Someone who has run nothing yet is welcomed: the three steps
+ * to a first job as a progress line, whose next step is the screen's one primary, then the services, the GPUs online and
+ * their free credit; no empty tiles of zeros. Everyone else: what's running, the services, the recent sessions beside
+ * the credit and this month, then the GPUs online and the code panel. Sections are grouped by space and headings; a
+ * card holds one thing. Everything after the services is asked for once the screen has painted.
  */
 export function LaptopHome({
   catalog,
@@ -41,40 +42,67 @@ export function LaptopHome({
   const dropping = useDropAnywhere(services, true);
   const prices = useTypicalPrices(painted);
   const live = sessions.filter(isLive);
-  const again = latestSetup(sessions, catalog);
-  const againName = again
-    ? (serviceOf(catalog, again.templateId)?.runningLabel ??
-      catalog.templates.find((template) => template.id === again.templateId)?.name ??
-      again.templateId)
-    : "";
+  const newcomer = sessions.length === 0;
+  const firstRun = (
+    <FirstRun
+      wallet={wallet}
+      sessions={sessions}
+      catalog={catalog}
+      primary={newcomer}
+      sampleCost={prices.data ? serviceTypicalCost(catalog, "diagnostics", prices.data.classes) : null}
+    />
+  );
+  const servicesSection = (
+    <section aria-labelledby={newcomer ? "services-title" : undefined} className="flex flex-col gap-2">
+      {newcomer && (
+        <SectionHeader id="services-title" description="Or drop a folder anywhere on this page.">
+          What do you want to run?
+        </SectionHeader>
+      )}
+      <ServicesTile services={services} catalog={catalog} dropping={dropping} prices={prices.data?.classes} />
+    </section>
+  );
   return (
     <div className={HOME}>
       {banners && <div className="flex flex-col gap-2">{banners}</div>}
-      <HomeHeader />
-      <ServicesTile services={services} catalog={catalog} dropping={dropping} prices={prices.data?.classes} />
-      <div className="grid grid-cols-1 gap-4 xl:h-home-panel xl:grid-cols-3">
-        <CreditPanel wallet={wallet} enabled={painted} />
-        <FreeGpus enabled={painted} />
-        <UsagePanel enabled={painted} />
-      </div>
-      {live.length > 0 && (
-        <div className="grid cols-panels gap-4">
-          {live.map((session) => (
-            <RunningTile key={session.id} session={session} catalog={catalog} wide />
-          ))}
-        </div>
+      <HomeHeader newcomer={newcomer} />
+      {newcomer ? (
+        <>
+          {firstRun}
+          {servicesSection}
+          <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-12">
+            <div className="xl:col-span-8">
+              <FreeGpus enabled={painted} />
+            </div>
+            <div className="xl:col-span-4">
+              <CreditPanel wallet={wallet} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {live.length > 0 && (
+            <div className="grid cols-panels gap-4">
+              {live.map((session) => (
+                <RunningTile key={session.id} session={session} catalog={catalog} wide />
+              ))}
+            </div>
+          )}
+          {servicesSection}
+          {firstRun}
+          <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-12">
+            <div className="flex min-w-0 flex-col gap-8 xl:col-span-8">
+              <RecentSessions sessions={sessions} catalog={catalog} />
+              <FreeGpus enabled={painted} />
+              <DevelopersPanel />
+            </div>
+            <div className="flex flex-col gap-4 xl:col-span-4">
+              <CreditPanel wallet={wallet} />
+              <UsagePanel enabled={painted} />
+            </div>
+          </div>
+        </>
       )}
-      <RecentSessions sessions={sessions} catalog={catalog} />
-      <FirstRun
-        wallet={wallet}
-        sessions={sessions}
-        catalog={catalog}
-        sampleCost={prices.data ? serviceTypicalCost(catalog, "diagnostics", prices.data.classes) : null}
-      />
-      <div className="grid cols-panels gap-4">
-        {again && <BookAgainTile session={again} name={againName} />}
-        <DevelopersPanel />
-      </div>
     </div>
   );
 }

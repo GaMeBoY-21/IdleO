@@ -178,7 +178,7 @@ describe("the list", () => {
 
     state.inbox.data = pages([item(3, { read: true })], 0);
     rerender(<Notifications />);
-    expect(screen.getByRole("button", { name: "Mark all read" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mark all read" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("All read")).toBeInTheDocument();
   });
 

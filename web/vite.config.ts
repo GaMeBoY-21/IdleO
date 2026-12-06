@@ -49,7 +49,7 @@ function galleryPage(): Plugin {
  * first screen waits on. Modules only later screens use stay out of it. Each screen's first load is this and one file of its own.
  */
 const LATER =
-  /src\/(lib\/(bytes|endings|log-signals|support|uploads|invite|payouts|problem-words)|api\/(logs|stream|session-follower|useLiveSession|wallet|images|privacy|support|payouts)|components\/shell\/(UserMenu|AccountRail|AppearanceChoice)|components\/ui\/(Sheet|Toast)|design\/theme)\./;
+  /src\/(lib\/(bytes|endings|log-signals|support|uploads|invite|payouts|problem-words)|api\/(logs|stream|session-follower|useLiveSession|wallet|images|privacy|support|payouts)|components\/shell\/(UserMenu|AccountRail|AppearanceChoice|CommandPalette)|components\/ui\/(Sheet|Toast)|design\/theme)\./;
 function shellChunk(id: string): string | undefined {
   if (/\/src\/(main|App)\.tsx|node_modules\/(\.pnpm\/)?(react|react-dom|scheduler)[@/]/.test(id)) {
     return "shell";
@@ -142,6 +142,8 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.IDLEO_HOST_URL": JSON.stringify(env.IDLEO_HOST_URL ?? ""),
       "import.meta.env.IDLEO_ADMIN_URL": JSON.stringify(env.IDLEO_ADMIN_URL ?? ""),
       "import.meta.env.IDLEO_WEB_SITE": JSON.stringify(site),
+      // Which deployment this build is for: a local one says so in the frame, with the development runner's note.
+      "import.meta.env.IDLEO_DEPLOYMENT": JSON.stringify(env.IDLEO_DEPLOYMENT ?? "local"),
       // The release real visits' vitals and errors name (ADR 0036).
       "import.meta.env.IDLEO_RELEASE": JSON.stringify(process.env.IDLEO_RELEASE ?? "development"),
     },
