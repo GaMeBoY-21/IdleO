@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRange, priceExample, shown, type ClassRow } from "./pricing";
+import { type ClassRow, formatRange, priceExample, sessionsSoFar, shown } from "./pricing";
 
 const row = (over: Partial<ClassRow> = {}): ClassRow => ({
   gpuMemoryGb: 12,
@@ -42,5 +42,13 @@ describe("the pricing page's figures", () => {
 
   it("has no price for a class it hasn't heard about", () => {
     expect(priceExample({ label: "x", minutes: 15, gpuMemoryGb: 24 }, [row()])).toBeNull();
+  });
+});
+
+describe("sessionsSoFar", () => {
+  it("says the count in Indian digits, and nothing while there are too few", () => {
+    expect(sessionsSoFar(99, "IdleO")).toBeNull();
+    expect(sessionsSoFar(undefined, "IdleO")).toBeNull();
+    expect(sessionsSoFar(124_800, "IdleO")).toBe("1,24,800 sessions run on IdleO so far.");
   });
 });

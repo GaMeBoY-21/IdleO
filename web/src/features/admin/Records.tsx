@@ -631,6 +631,33 @@ function HostEarnings({ id }: { id: string }) {
 }
 
 /** A host's page (ADR 0052). */
+/** The flags admins put on a host's record when a report was the host's fault (ADR 0028); its score counts them. */
+function HostFlags({ id }: { id: string }) {
+  const query = useQuery({
+    queryKey: [ADMIN, "host-flags", id],
+    queryFn: () =>
+      adminData(adminApi.GET("/admin/v1/disputes/host-flags", { params: { query: { host: id } } })),
+  });
+  return (
+    <Listed
+      query={query}
+      what="the flags from reports"
+      rows={(page) => page.flags}
+      columns={["Report", "Why", "By", "Flagged"]}
+      row={(flag) => (
+        <Row key={flag.id}>
+          <Cell>
+            <Id value={flag.disputeId} page="report" />
+          </Cell>
+          <Cell>{flag.reason}</Cell>
+          <Cell>{flag.flaggedBy}</Cell>
+          <Cell>{when(flag.createdAt)}</Cell>
+        </Row>
+      )}
+    />
+  );
+}
+
 export function HostTabs({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
@@ -653,6 +680,7 @@ export function HostTabs({ id }: { id: string }) {
           },
           { id: "sessions", label: "Sessions", needs: "sessions.read", render: () => <Sessions host={id} /> },
           { id: "earnings", label: "Earnings", needs: "money.read", render: () => <HostEarnings id={id} /> },
+          { id: "flags", label: "Flags", needs: "disputes.read", render: () => <HostFlags id={id} /> },
           {
             id: "abuse",
             label: "Blocklist and abuse",

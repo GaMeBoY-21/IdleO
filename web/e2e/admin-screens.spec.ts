@@ -426,6 +426,30 @@ test.describe("the console", () => {
     expect(sent).toEqual({ reason: "after a driver update" });
   });
 
+  test("a host's flags from reports, each leading to its report", async ({ page }) => {
+    await open(page, `/admin/hosts/?id=${admin.HOST_ID}&tab=flags`, {
+      "/admin/v1/disputes/host-flags": {
+        json: {
+          flags: [
+            {
+              id: "01a1340a-0000-7000-8000-00000000f101",
+              hostId: admin.HOST_ID,
+              disputeId: "01a1340a-0000-7000-8000-00000000f102",
+              reason: "The GPU ran at half speed.",
+              flaggedBy: "Operations",
+              createdAt: "2026-10-12T10:00:00Z",
+            },
+          ],
+          nextCursor: null,
+        },
+      },
+    });
+    await page.getByRole("tab", { name: "Flags" }).click();
+    const flags = page.getByRole("table", { name: "the flags from reports" });
+    await expect(flags.getByText("The GPU ran at half speed.")).toBeVisible();
+    await expect(flags.getByRole("link")).toHaveAttribute("href", /\/admin\/disputes\/\?id=/);
+  });
+
   test("shows when a host was online, and how often it reconnected a day", async ({ page }, info) => {
     await open(page, `/admin/hosts/?id=${admin.HOST_ID}&tab=presence`, {
       [`/admin/v1/hosts/${admin.HOST_ID}/presence`]: {

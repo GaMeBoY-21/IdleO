@@ -1,5 +1,13 @@
+import { brand } from "@/brand/brand";
 import { formatPaise } from "@/lib/money";
-import { exampleCost, formatRange, shown, type ClassRow, type PublicAvailability } from "../pricing";
+import {
+  exampleCost,
+  formatRange,
+  sessionsSoFar,
+  shown,
+  type ClassRow,
+  type PublicAvailability,
+} from "../pricing";
 import { timeOfDay, watchAvailability, type Outcome } from "./availability";
 
 /**
@@ -66,9 +74,17 @@ function render(root: HTMLElement, outcome: Outcome): void {
       ? `Couldn't refresh. Showing prices from ${asOf}; we'll try again in a minute.`
       : `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${asOf}.`,
   );
+  // One line whose height the page already holds: what a new account starts with, and how many sessions have run.
   const credit = part(root, "credit");
-  if (credit && data.startingCreditPaise !== null) {
-    credit.textContent = `New accounts start with ${formatPaise(data.startingCreditPaise)} of credit.`;
+  if (credit) {
+    credit.textContent = [
+      data.startingCreditPaise === null
+        ? null
+        : `New accounts start with ${formatPaise(data.startingCreditPaise)} of credit.`,
+      sessionsSoFar(data.sessionsRun, brand.name),
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 }
 

@@ -35,6 +35,7 @@ export const classes = (): ClassAnswer[] => [
 export const availability = (startingCreditPaise: number | null = null, asOf = "2026-10-13T10:00:00Z") => ({
   asOf,
   startingCreditPaise,
+  sessionsRun: 0,
   classes: classes(),
 });
 
@@ -42,5 +43,6 @@ export const availability = (startingCreditPaise: number | null = null, asOf = "
 export const nobodyOnline = () => ({
   asOf: "2026-10-13T10:00:00Z",
   startingCreditPaise: null,
+  sessionsRun: 0,
   classes: classes().map((row) => ({ ...row, online: false, livePricePaisePerHour: null })),
 });

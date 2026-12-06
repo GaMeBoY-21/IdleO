@@ -18,6 +18,18 @@ export interface PublicAvailability {
   asOf: string;
   classes: ClassRow[];
   startingCreditPaise: number | null;
+  /** Missing from an API older than this page: the website and the API are deployed apart. */
+  sessionsRun?: number;
+}
+
+/** Fewest sessions before their count is shown: below it the number says nothing about us but that we're new. */
+const ENOUGH_SESSIONS = 100;
+
+/** "12,480 sessions run on IdleO so far.", or none while there are too few to say. */
+export function sessionsSoFar(count: number | undefined, product: string): string | null {
+  return count === undefined || count < ENOUGH_SESSIONS
+    ? null
+    : `${count.toLocaleString("en-IN")} sessions run on ${product} so far.`;
 }
 
 /** The range to show for a class, and whether it's live or only typical. */
