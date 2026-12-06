@@ -141,10 +141,10 @@ test.describe("on a laptop", () => {
     const chosenAt = Date.now();
     await page.getByTestId("model-folder").setInputFiles(model.path);
     await page.getByTestId("data-file").setInputFiles(examples());
-    const yourModel = page.getByRole("region", { name: "1. Your model" });
+    const yourModel = page.getByRole("region", { name: "Your model", exact: true });
     await expect(yourModel.getByText(/· 3 files · in My files$/)).toBeVisible({ timeout: 60_000 });
     await expect(
-      page.getByRole("region", { name: "2. Your training data" }).getByText(/in My files$/),
+      page.getByRole("region", { name: "Your training data", exact: true }).getByText(/in My files$/),
     ).toBeVisible({
       timeout: 60_000,
     });
@@ -238,7 +238,7 @@ test.describe("on a laptop", () => {
       "aria-pressed",
       "true",
     );
-    const yourModel = page.getByRole("region", { name: "1. Your model" });
+    const yourModel = page.getByRole("region", { name: "Your model", exact: true });
     await expect(yourModel.getByRole("radio", { name: "From My files" })).toBeChecked();
     // The one picked is the model the session used.
     await expect(yourModel.locator('button[aria-pressed="true"]')).toContainText(/^finetune-model\//);
@@ -282,7 +282,7 @@ test.describe("on a laptop", () => {
       (r) => r.url().endsWith("/v1/uploads") && r.request().method() === "POST",
     );
     const startedAt = Date.now();
-    const data = page.getByRole("region", { name: "2. Your training data" });
+    const data = page.getByRole("region", { name: "Your training data", exact: true });
     await data.getByTestId("data-file").setInputFiles(path);
     const first = ((await (await opened).json()) as { upload: { id: string } }).upload.id;
     // Two 5 MiB parts of 24 MiB.
@@ -302,12 +302,12 @@ test.describe("on a laptop", () => {
       (r) => r.url().endsWith("/v1/uploads") && r.request().method() === "POST",
     );
     await page
-      .getByRole("region", { name: "2. Your training data" })
+      .getByRole("region", { name: "Your training data", exact: true })
       .getByTestId("data-file")
       .setInputFiles(path);
     const resumed = (await (await again).json()) as { upload: { id: string } };
     await expect(
-      page.getByRole("region", { name: "2. Your training data" }).getByText(/in My files$/),
+      page.getByRole("region", { name: "Your training data", exact: true }).getByText(/in My files$/),
     ).toBeVisible({
       timeout: 60_000,
     });
@@ -347,7 +347,9 @@ test.describe("on a laptop", () => {
     ]);
     // ...but its disk can't hold a session's scratch space, so for a 24 GB session nothing is free.
     await startAt(page, "/book/?template=needs-big-gpu");
-    await expect(page.getByText("No GPU is free right now", { exact: true })).toBeVisible({
+    await expect(
+      page.getByTestId("gpu-card").getByText("No GPU is free right now", { exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByRole("button", { name: "Request a GPU" })).toBeDisabled();
@@ -373,12 +375,17 @@ test.describe("on a laptop", () => {
     expect(ended.events.at(-1)?.reason).toBe("no_candidate");
   });
 
-  test("not enough credit: both numbers, and the button stays disabled", async ({ page }) => {
+  test("not enough credit: both numbers, and the fix in place of the button", async ({ page }) => {
     await startAt(page, "/book/?template=cuda-smoke-test", `${user}-broke`);
     await expect(page.getByText(/₹\d+\.\d\d is held while it runs, and you have ₹0\.00\./)).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("button", { name: "Request a GPU" })).toBeDisabled();
+    // Not a dead end: "Add ₹x credit" opens Credit and comes back to this booking.
+    await expect(page.getByRole("button", { name: "Request a GPU" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Add ₹\d+\.\d\d credit$/ })).toHaveAttribute(
+      "href",
+      /^\/credit\/\?next=/,
+    );
     await expectAccessible(page);
   });
 
@@ -418,14 +425,14 @@ test.describe("on a laptop", () => {
       uploadOpened ||= r.url().endsWith("/v1/uploads") && r.method() === "POST";
     });
     await page.getByTestId("model-file").setInputFiles(fileOf("paper.pdf", 1));
-    const yourModel = page.getByRole("region", { name: "1. Your model" });
+    const yourModel = page.getByRole("region", { name: "Your model", exact: true });
     await expect(yourModel.getByRole("alert")).toHaveText(
       "This folder has no config.json, so it isn't a Hugging Face model. Upload the model's folder, the one with config.json and the weights.",
     );
     await page.getByTestId("data-file").setInputFiles(fileOf("notes.pdf", 1));
-    await expect(page.getByRole("region", { name: "2. Your training data" }).getByRole("alert")).toHaveText(
-      "This file isn't JSONL. Use a .jsonl file with one example per line.",
-    );
+    await expect(
+      page.getByRole("region", { name: "Your training data", exact: true }).getByRole("alert"),
+    ).toHaveText("This file isn't JSONL. Use a .jsonl file with one example per line.");
     expect(uploadOpened).toBe(false);
     await expectAccessible(page);
   });
