@@ -2,6 +2,7 @@ package com.idleo.controlplane.scheduling.internal;
 
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.sessions.GpuClasses;
+import com.idleo.controlplane.sessions.SessionTotals;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
  * online and, once at least {@link #MIN_HOSTS} are, the lowest and highest price an hour. Below that, one host's
  * price would be that host's, so only the class's typical range (the one the hosts' price suggestion starts from,
  * {@code scheduling.price-band-defaults}) is given, and it is labelled as typical. It never counts hosts and never
- * names one. The answer is worked out at most once a minute, whoever asks.
+ * names one. It also says how many sessions have ever run. The answer is worked out at most once a minute, whoever asks.
  */
 @Component
 @EnableConfigurationProperties(PublicSiteProperties.class)
@@ -29,6 +30,7 @@ class PublicAvailability {
     static final int MIN_HOSTS = 3;
 
     static final Duration TTL = Duration.ofSeconds(60);
+    static final Duration COUNT_TTL = Duration.ofMinutes(10);
 
     /** Paise an hour. */
     record HourlyPriceRange(int min, int max) {}
@@ -49,27 +51,35 @@ class PublicAvailability {
     /**
      * @param asOf when this was worked out
      * @param startingCreditPaise a new account's credit, if one has been decided
+     * @param sessionsRun how many sessions have ever started on IdleO, counted at most once every ten minutes
      */
     record PublicAvailabilityAnswer(
             Instant asOf,
             List<PublicClassAvailability> classes,
-            @Nullable Long startingCreditPaise) {}
+            @Nullable Long startingCreditPaise,
+            long sessionsRun) {}
 
     private record Cached(Instant at, PublicAvailabilityAnswer answer) {}
+
+    private record Counted(Instant at, long sessions) {}
 
     private final CandidateFinder candidates;
     private final SchedulableHosts hosts;
     private final SchedulingProperties scheduling;
     private final PublicSiteProperties site;
+    private final SessionTotals totals;
     private final Clock clock;
     private final AtomicReference<@Nullable Cached> cached = new AtomicReference<>();
+    private final AtomicReference<@Nullable Counted> counted = new AtomicReference<>();
 
     PublicAvailability(
             CandidateFinder candidates,
             SchedulableHosts hosts,
             SchedulingProperties scheduling,
             PublicSiteProperties site,
+            SessionTotals totals,
             Clock clock) {
+        this.totals = totals;
         this.candidates = candidates;
         this.hosts = hosts;
         this.scheduling = scheduling;
@@ -101,7 +111,17 @@ class PublicAvailability {
                         .add(looked.candidate().pricePaisePerMin());
             }
         }
-        return new PublicAvailabilityAnswer(now, rows(pricesByClass, scheduling, site), site.startingCreditPaise());
+        return new PublicAvailabilityAnswer(
+                now, rows(pricesByClass, scheduling, site), site.startingCreditPaise(), sessionsRun(now));
+    }
+
+    private long sessionsRun(Instant now) {
+        var held = counted.get();
+        if (held == null || Duration.between(held.at(), now).compareTo(COUNT_TTL) >= 0) {
+            held = new Counted(now, totals.everRun());
+            counted.set(held);
+        }
+        return held.sessions();
     }
 
     /** The row for every class, whether or not any host is online: the page lists them all. */

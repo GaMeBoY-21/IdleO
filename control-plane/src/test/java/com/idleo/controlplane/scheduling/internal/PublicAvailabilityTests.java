@@ -102,8 +102,9 @@ class PublicAvailabilityTests {
                 return now[0];
             }
         };
-        var availability =
-                new PublicAvailability(candidates, hosts, SCHEDULING, new PublicSiteProperties(10_000L), clock);
+        var ran = new long[] {41};
+        var availability = new PublicAvailability(
+                candidates, hosts, SCHEDULING, new PublicSiteProperties(10_000L), () -> ran[0]++, clock);
 
         var first = availability.get();
         now[0] = now[0].plusSeconds(59);
@@ -114,5 +115,11 @@ class PublicAvailabilityTests {
         assertThat(later).isNotSameAs(first);
         assertThat(later.startingCreditPaise()).isEqualTo(10_000L);
         verify(candidates, times(2)).look(anyList(), anyInt());
+        assertThat(first.sessionsRun()).isEqualTo(41);
+        assertThat(later.sessionsRun())
+                .as("counted again only after ten minutes")
+                .isEqualTo(41);
+        now[0] = now[0].plus(PublicAvailability.COUNT_TTL);
+        assertThat(availability.get().sessionsRun()).isEqualTo(42);
     }
 }

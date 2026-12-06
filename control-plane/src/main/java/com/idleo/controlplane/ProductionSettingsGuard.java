@@ -399,9 +399,6 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         if (!apiUrl.strip().replaceAll("/+$", "").equals("https://api.razorpay.com")) {
             problems.add("billing.razorpay.api-url " + apiUrl + " isn't Razorpay's");
         }
-        if (binder.bind("legal.invoicing.tcs", Boolean.class).orElse(false)) {
-            problems.add("legal.invoicing.tcs is true, which isn't built");
-        }
         var keyId =
                 binder.bind("billing.razorpay.key-id", String.class).orElse("").strip();
         if (keyId.isEmpty()) {

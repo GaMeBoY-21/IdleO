@@ -21,8 +21,8 @@ Without a key id, payments are off and top-ups answer `payments-unavailable`. Lo
 Razorpay instead and never read `.env`.
 
 `ProductionSettingsGuard` refuses test keys in production, live keys anywhere else, an API other than
-`https://api.razorpay.com`, live keys without `RAZORPAY_WEBHOOK_SECRET`, live keys without `INVOICING_GSTIN`,
-`INVOICING_LEGAL_NAME` and `INVOICING_ADDRESS`, and `legal.invoicing.tcs: true`.
+`https://api.razorpay.com`, live keys without `RAZORPAY_WEBHOOK_SECRET`, and live keys without `INVOICING_GSTIN`,
+`INVOICING_LEGAL_NAME` and `INVOICING_ADDRESS`.
 
 ## The dashboard's settings
 

@@ -32,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>LEASE_EXPIRED or STOPPED means the host is lost ({@link HostLosses}).
  * </ul>
  *
- * Every end state releases the hold; nothing is charged until metering exists.
+ * Every end state releases the hold; what a session that ran is charged is metering's (ADR 0017).
  */
 @Component
 class SessionProgress implements SessionStatuses {

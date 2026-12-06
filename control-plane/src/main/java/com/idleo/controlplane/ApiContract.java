@@ -2,6 +2,7 @@ package com.idleo.controlplane;
 
 import io.swagger.v3.core.converter.ModelConverter;
 import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.Content;
@@ -24,7 +25,7 @@ import org.springframework.http.HttpHeaders;
 
 /**
  * The API contract (ADR 0018): what springdoc can't see from the controllers alone. Every operation needs the
- * caller's ID token as a bearer token, and every error is an RFC 9457 problem detail; {@code Idempotency-Key} is
+ * caller's ID token as a bearer token, but those the server lets in without one ({@link SignedOutCalls}), and every error is an RFC 9457 problem detail; {@code Idempotency-Key} is
  * required on the create requests that take it, though the controllers read it as optional to answer its absence
  * with a problem detail of their own. The document has no server URL, so it doesn't change with the port that
  * generated it.
@@ -60,13 +61,14 @@ class ApiContract {
     }
 
     @Bean
-    OpenApiCustomizer apiContractCustomizer() {
+    OpenApiCustomizer apiContractCustomizer(SignedOutCalls signedOut) {
         return openApi -> {
             openApi.setInfo(new Info()
                     .title("IdleO control plane API")
                     .version("v1")
-                    .description("The renter and host API. Money is integer paise; times are UTC. Every request "
-                            + "needs the caller's ID token from the identity provider as a bearer token."));
+                    .description("The renter and host API. Money is integer paise; times are UTC. A request needs the "
+                            + "caller's ID token from the identity provider as a bearer token, unless its operation "
+                            + "says otherwise."));
             openApi.setServers(List.of(new Server().url("/")));
             if (openApi.getComponents() == null) {
                 openApi.setComponents(new Components());
@@ -99,6 +101,20 @@ class ApiContract {
                             .filter(operation -> name.startsWith("/admin/v1/") && operation.getSecurity() == null)
                             .forEach(operation -> operation.setSecurity(List.of(
                                     new SecurityRequirement().addList(BEARER).addList(ADMIN_SESSION)))));
+            for (var call : signedOut.calls()) {
+                var path = openApi.getPaths().get(call.path());
+                var operation = path == null
+                        ? null
+                        : path.readOperationsMap()
+                                .get(PathItem.HttpMethod.valueOf(call.method().name()));
+                if (operation != null) {
+                    // None at all, or, for one that also knows who asks, none or the ID token.
+                    operation.setSecurity(
+                            call.knowsWhoAsks()
+                                    ? List.of(new SecurityRequirement(), new SecurityRequirement().addList(BEARER))
+                                    : List.of());
+                }
+            }
             openApi.getPaths()
                     .values()
                     .forEach(path -> path.readOperations().forEach(operation -> {

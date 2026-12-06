@@ -63,8 +63,7 @@ public record LegalSettings(
      * is charged and every document says "Not a tax invoice: GST registration pending". {@code pricesIncludeGst} says
      * whether the prices renters see have GST in them (a host's listing price is always before GST). {@code mode} is
      * {@code per_topup} (a tax invoice for each top-up, GST owed when it's paid) or {@code monthly_usage} (a receipt for
-     * each top-up, and a monthly tax invoice for the credit used). {@code tcs} is the e-commerce operator's tax
-     * collected at source, not built: the prod profile refuses it on until it is.
+     * each top-up, and a monthly tax invoice for the credit used).
      */
     public record Invoicing(
             String legalName,
@@ -75,7 +74,6 @@ public record LegalSettings(
             @Min(0) @jakarta.validation.constraints.Max(28) int gstRatePercent,
             boolean pricesIncludeGst,
             @NotNull InvoiceMode mode,
-            boolean tcs,
             @NotBlank @Pattern(regexp = "[A-Z]{1,4}") String numberPrefix) {
 
         /** Whether we're registered for GST, so a tax invoice can be issued and GST charged. */

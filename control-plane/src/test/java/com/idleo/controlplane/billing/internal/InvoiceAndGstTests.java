@@ -113,7 +113,6 @@ class InvoiceAndGstTests {
                         18,
                         true,
                         mode,
-                        false,
                         base.numberPrefix()),
                 legal.payouts(),
                 legal.tds());

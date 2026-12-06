@@ -464,8 +464,7 @@ class ProductionSettingsGuardTests {
             {"billing.razorpay.api-url=http://localhost:8091", "billing.razorpay.api-url http://localhost:8091"},
             {"legal.invoicing.gstin=", "legal.invoicing.gstin is missing"},
             {"legal.invoicing.legal-name=", "legal.invoicing.legal-name is missing"},
-            {"legal.invoicing.address=", "legal.invoicing.address is missing"},
-            {"legal.invoicing.tcs=true", "legal.invoicing.tcs is true"}
+            {"legal.invoicing.address=", "legal.invoicing.address is missing"}
         }) {
             prod(live)
                     .withPropertyValues(setting[0])

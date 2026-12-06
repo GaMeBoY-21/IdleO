@@ -1,8 +1,10 @@
 package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.ClientAccessDeniedException;
+import com.idleo.controlplane.SignedOutCalls;
 import com.idleo.controlplane.identity.SecurityLog;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,9 +19,6 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
-import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * What the application's security configuration needs from the identity module, as plain Spring
@@ -37,38 +36,37 @@ class IdentitySecurityConfiguration {
      * measurements (ADR 0034), the email provider's signed webhook and real visits' vitals (ADR 0036).
      */
     @Bean
-    RequestMatcher signedOutCalls() {
-        var paths = PathPatternRequestMatcher.withDefaults();
-        return new OrRequestMatcher(
-                paths.matcher(HttpMethod.POST, "/v1/cli-logins"),
-                paths.matcher(HttpMethod.POST, "/v1/cli-logins/{id}/token"),
+    SignedOutCalls signedOutCalls() {
+        return new SignedOutCalls(List.of(
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/cli-logins"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/cli-logins/{id}/token"),
                 // A host's agent asking to be linked, and polling for its ticket (ADR 0032): its poll token is its
                 // proof.
-                paths.matcher(HttpMethod.POST, "/v1/host-links"),
-                paths.matcher(HttpMethod.POST, "/v1/host-links/{id}/ticket"),
-                paths.matcher(HttpMethod.GET, "/v1/public/availability"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/host-links"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/host-links/{id}/ticket"),
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/availability"),
                 // The Windows app's latest release and its download, for the setup app and the Download buttons.
-                paths.matcher(HttpMethod.GET, "/v1/agent-releases/latest"),
-                paths.matcher(HttpMethod.GET, "/v1/agent-releases/latest/setup"),
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/agent-releases/latest"),
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/agent-releases/latest/setup"),
                 // The setup app's measurements, under an install id it makes, before anyone has signed in.
-                paths.matcher(HttpMethod.POST, "/v1/host-installs/{installId}/events"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/host-installs/{installId}/events"),
                 // The email provider's bounces and complaints (ADR 0036): its signature is its proof.
-                paths.matcher(HttpMethod.POST, "/v1/email-events/resend"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/email-events/resend"),
                 // Razorpay's webhooks (ADR 0039): X-Razorpay-Signature is its proof.
-                paths.matcher(HttpMethod.POST, "/v1/payments/razorpay/webhook"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/payments/razorpay/webhook"),
                 // RazorpayX's webhooks (ADR 0040): X-Razorpay-Signature under its own secret is its proof.
-                paths.matcher(HttpMethod.POST, "/v1/payouts/razorpayx/webhook"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/payouts/razorpayx/webhook"),
                 // What real visits meet, sent by the pages with navigator.sendBeacon, which carries no token (ADR
                 // 0036).
-                paths.matcher(HttpMethod.POST, "/v1/vitals"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/vitals"),
                 // Cancelling a scheduled deletion from its email's link (ADR 0037): the link's token is its proof.
-                paths.matcher(HttpMethod.POST, "/v1/deletion-requests/{id}/cancel"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/deletion-requests/{id}/cancel"),
                 // The Contact page, signed in or not (ADR 0037): limited per address, and refused when it's a machine.
-                paths.matcher(HttpMethod.POST, "/v1/support/tickets"),
-                paths.matcher(HttpMethod.GET, "/v1/public/contact"),
+                SignedOutCalls.Call.signedInOrNot(HttpMethod.POST, "/v1/support/tickets"),
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/contact"),
                 // What's paused and whether IdleO is in maintenance, for the app's banner and the website's status
                 // line (ADR 0056).
-                paths.matcher(HttpMethod.GET, "/v1/public/status"));
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/status")));
     }
 
     /**

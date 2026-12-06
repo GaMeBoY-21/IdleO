@@ -132,7 +132,9 @@ Money, hosts and live agent streams exist (ADRs 0010–0014). This builds bookin
     Otherwise it declines with the matching `OfferDeclineReason`. An offer that had already expired when the agent looked at it gets `EXPIRED`. The decision is a pure function, unit-tested for every reason.
 20. **The agent keeps its `OfferReply` until the `Ack`,** resending it with the same message id every 3 seconds on the same stream. A stream drop drops it; the offer will have expired anyway.
 
-## Deliberately not built yet
+## Deliberately not built yet (all decided since)
+
+Sessions, leases and storage: ADR 0016. Metering, settlement, charges and `/stop`: ADR 0017. The events stream: ADR 0019. The host score, measured bandwidth and cached images: ADR 0041, which the scheduler's score now reads. The hours a host is available: the host's own settings on the machine (ADR 0061). cosign on our own images: not needed, since the catalog pins the exact bytes (ADR 0035). The score's latency term, whose weight was 0 and which nothing measured, is gone. The list as it stood:
 
 - `StartSession`, storage grants, leases, usage, metering, settlement and charges.
 - Availability windows, the host score, bandwidth benchmarks and cache-aware scoring (defaults stand in).

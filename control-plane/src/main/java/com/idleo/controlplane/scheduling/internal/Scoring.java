@@ -3,17 +3,15 @@ package com.idleo.controlplane.scheduling.internal;
 import java.util.Comparator;
 
 /**
- * The batch score: S = w_p(1 − P/P_max) + w_r·R + w_l(1 − L/L_max) +
- * w_b·B + w_c·C, with the batch weights: starting guesses to tune with pilot data (ADR 0015). R is the host
- * score's reliability and B its bandwidth, both from 0 to 1 and kept by the hosts module (0.5 for a host with no
- * data yet); C is 1 when the agent's last heartbeat said the template's image is already on the machine. Ties are
+ * The batch score: S = w_p(1 − P/P_max) + w_r·R + w_b·B + w_c·C, with starting weights to tune with pilot data (ADR
+ * 0015). R is the host score's reliability and B its bandwidth, both measured, from 0 to 1 and kept by the hosts module
+ * (ADR 0041; a host with no history yet is exactly between the two); C is 1 when the agent's last heartbeat said the template's image is already on the machine. Ties are
  * broken by host id, so ranking is deterministic.
  */
 final class Scoring {
 
     static final double PRICE_WEIGHT = 0.3;
     static final double RELIABILITY_WEIGHT = 0.35;
-    static final double LATENCY_WEIGHT = 0.0;
     static final double BANDWIDTH_WEIGHT = 0.15;
     static final double CACHE_WEIGHT = 0.2;
 
@@ -32,7 +30,6 @@ final class Scoring {
         double priceTerm = 1.0 - (double) pricePaisePerMin / maxPricePaisePerMin;
         return PRICE_WEIGHT * priceTerm
                 + RELIABILITY_WEIGHT * reliability
-                + LATENCY_WEIGHT * 0.0
                 + BANDWIDTH_WEIGHT * bandwidth
                 + CACHE_WEIGHT * (cached ? 1.0 : 0.0);
     }

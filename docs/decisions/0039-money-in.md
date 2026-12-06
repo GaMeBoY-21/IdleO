@@ -82,7 +82,7 @@ runs in Razorpay's test mode and no real money moves. The rules that bind every 
   locked counter row in the document's own transaction. The tests issue them from many threads at once.
 - **The documents:** each document's JSON is kept whole and never changed. Its PDF is drawn by PDFBox with the embedded
   Plus Jakarta Sans, and is the same bytes every time.
-- **TCS isn't built**, and production refuses `tcs: true`.
+- **TCS isn't built**, and since 2026-12-06 there's no setting for it: it comes whole, if the CA says it applies.
 
 ### Reconciliation
 
@@ -280,7 +280,7 @@ Open question: the list above is what the documentation gives; it becomes final 
 | `legal.invoicing.gst-rate-percent` | 18 | Our CA: is 18% right for GPU compute rented by the minute, and under which SAC (`legal.invoicing.sac`)? |
 | `legal.invoicing.prices-include-gst` | listing before GST, GST added | Our CA: may renters be shown the price with GST added on the booking screen, and must the screen show the GST separately? |
 | `legal.invoicing.state-code` | 29 (Karnataka) | Our CA: which state is our place of business for the CGST/SGST against IGST split? |
-| `legal.invoicing.tcs` | off, not built | Our CA: as a marketplace paying hosts, do we collect TCS under section 52 of the CGST Act, and when? |
+| TCS (no setting) | not built | Our CA: as a marketplace paying hosts, do we collect TCS under section 52 of the CGST Act, and when? |
 | `legal.invoicing.number-prefix` | IDL | Our CA: is `IDL2627-000001` (16 characters, one series a financial year) a valid invoice series? |
 | `legal.top-ups.*` | ₹50 to ₹10,000 a top-up, ₹10,000 a day, ₹25,000 held, ₹2,000 for the first 7 days | Our lawyer and Razorpay: are these limits right for closed-loop credit and our risk, and does holding up to ₹25,000 change anything under RBI rules? |
 | GST timing in per_topup | owed at top-up, carried on the lot, taken back on refund | Our CA: in per_topup, if a renter is refunded unused credit, is a credit note against the top-up's invoice the right way to reduce the GST already paid? |

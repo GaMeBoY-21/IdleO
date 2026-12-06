@@ -85,7 +85,9 @@ The test suite runs the backoff tests on tokio's paused clock. They use an in-me
     The agent never falls back to fake GPUs by itself. GPUs are read every second, and each heartbeat carries per GPU the highest temperature and power, the mean utilisation and the latest memory in use. `net_up_kbps` is 0 until the onboarding benchmark exists.
 15. **`OwnerActivity`:** on Windows, keyboard or mouse input within 2 minutes (`GetLastInputInfo`). On Linux and macOS, always false for now.
 
-### Deliberately not built yet
+### Deliberately not built yet (all decided since)
+
+The lease clock and sessions: ADR 0016. The container runner and its images: ADR 0035. The updater, the watchdog and starting with Windows: ADR 0033 and ADR 0034. Outgoing messages kept until acknowledged, on disk: ADR 0016's addendum. The list as it stood:
 
 The lease clock, the local store (SQLite), the session runner, the cache manager, the policy enforcer, the watchdog, the updater, and installing as a Windows service or systemd unit. The connection manager doesn't yet keep outgoing messages until they're acknowledged, because nothing it sends is acked: Hello and Heartbeat aren't, and the acked messages arrive with sessions.
 

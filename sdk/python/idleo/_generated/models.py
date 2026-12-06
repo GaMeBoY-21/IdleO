@@ -2028,6 +2028,7 @@ class PublicAvailabilityAnswer(BaseModel):
     )
     as_of: Annotated[AwareDatetime, Field(alias="asOf")]
     classes: list[PublicClassAvailability]
+    sessions_run: Annotated[int, Field(alias="sessionsRun")]
     starting_credit_paise: Annotated[int | None, Field(alias="startingCreditPaise")] = None
 
 

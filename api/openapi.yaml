@@ -1,7 +1,8 @@
 openapi: 3.1.0
 info:
-  description: The renter and host API. Money is integer paise; times are UTC. Every
-    request needs the caller's ID token from the identity provider as a bearer token.
+  description: "The renter and host API. Money is integer paise; times are UTC. A\
+    \ request needs the caller's ID token from the identity provider as a bearer token,\
+    \ unless its operation says otherwise."
   title: IdleO control plane API
   version: v1
 servers:
@@ -7153,6 +7154,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - agentRelease
   /v1/agent-releases/latest/setup:
@@ -7171,6 +7173,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - agentRelease
   /v1/api-keys:
@@ -7314,6 +7317,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - cliLogin
   /v1/cli-logins/{id}/approve:
@@ -7370,6 +7374,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - cliLogin
   /v1/deletion-requests/{id}/cancel:
@@ -7401,6 +7406,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - deletion
   /v1/demand:
@@ -7585,6 +7591,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - hostInstall
   /v1/host-links:
@@ -7609,6 +7616,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - hostLink
   /v1/host-links/{id}:
@@ -7721,6 +7729,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - hostLink
   /v1/hosts:
@@ -8714,6 +8723,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - razorpayWebhook
   /v1/payout-details:
@@ -8883,6 +8893,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - razorpayXWebhook
   /v1/payouts/statement:
@@ -8982,6 +8993,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - publicAvailability
   /v1/public/contact:
@@ -9000,6 +9012,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - support
   /v1/public/status:
@@ -9018,6 +9031,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security: []
       tags:
       - publicStatus
   /v1/session-quotes:
@@ -9394,6 +9408,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "An error, as an RFC 9457 problem detail"
+      security:
+      - {}
+      - idToken: []
       tags:
       - support
   /v1/support/tickets/{id}:
@@ -19517,6 +19534,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicClassAvailability"
+        sessionsRun:
+          type: integer
+          format: int64
         startingCreditPaise:
           type:
           - integer
@@ -19525,6 +19545,7 @@ components:
       required:
       - asOf
       - classes
+      - sessionsRun
     PublicClassAvailability:
       type: object
       properties:

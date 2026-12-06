@@ -66,6 +66,9 @@ identity:
 
 # PANs sealed under the tests' committed key (the prod profile refuses it), checked by the fake (ADR 0040).
 billing:
+  # As sessions.outputs-warning below: only its own test sends these.
+  weekly-earnings:
+    every: 24h
   payer-hash:
     pepper: dGVzdHMtb25seS1wYXllci1wZXBwZXItMzItYnl0ZXM=
 
@@ -120,6 +123,10 @@ sessions:
   uploads:
     part-size: 5MB
   provisioning-timeout: 5s
+  # The notices that go out on a timer are only sent by their own tests: otherwise other tests' people would be told, and
+  # emailed, in the middle of a test that counts emails.
+  outputs-warning:
+    every: 24h
   # Few streams, so the cap is quick to reach in a test.
   streams:
     max-per-renter: 3

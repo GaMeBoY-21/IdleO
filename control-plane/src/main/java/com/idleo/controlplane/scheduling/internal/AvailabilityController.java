@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * What's available now (ADR 0019): one row per GPU model and memory size among hosts that are
  * active, listed and online, with how many are free and their prices. Renters choose a template and a maximum price,
- * never a host, so no host is named. Signed-in only for now; the public, cached version comes with the pricing page.
+ * never a host, so no host is named. Counts of hosts are for signed-in people only: what anyone may see, cached, is
+ * {@link PublicAvailabilityController}'s (ADR 0029).
  */
 @RestController
 @RequestMapping("/v1/availability")

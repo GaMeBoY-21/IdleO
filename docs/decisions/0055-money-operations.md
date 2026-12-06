@@ -122,7 +122,7 @@ Every format waits on the CA (CA(confirm)), and so do:
 - the SAC code;
 - the place of supply;
 - the TDS rates;
-- whether IdleO, as an e-commerce operator, must collect TCS under section 52 of the CGST Act on hosts' supplies. Until the CA says so, TCS isn't built: no account and no export, and production still refuses `tcs: true` (ADR 0039).
+- whether IdleO, as an e-commerce operator, must collect TCS under section 52 of the CGST Act on hosts' supplies. Until the CA says so, TCS isn't built: no account, no export and no setting (ADR 0039).
 
 ### Money reports
 
