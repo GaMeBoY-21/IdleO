@@ -1,4 +1,5 @@
 import { House, Landmark, Laptop, LifeBuoy, Wallet } from "lucide-react";
+import { NextPayoutChip } from "@/features/hosting/NextPayoutChip";
 import { appLink } from "@/lib/site-links";
 import { currentByPrefix, type SiteNav } from "../types";
 import { HOST_PATHS } from "./paths";
@@ -56,4 +57,5 @@ export const nav: SiteNav = {
   ],
   menuItems: [],
   otherSite: { href: appLink("/"), label: "Rent a GPU" },
+  chip: NextPayoutChip,
 };

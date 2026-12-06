@@ -194,7 +194,7 @@ export function RecentPayoutsTile({ enabled }: { enabled: boolean }) {
     <Tile
       as="section"
       aria-labelledby="recent-payouts-title"
-      className="flex flex-col gap-1 md:col-span-3 xl:col-span-3 xl:h-host-panel xl:p-8"
+      className="flex flex-col gap-1 md:col-span-3 xl:col-span-3 xl:min-h-host-panel xl:p-8"
     >
       <SectionHeader
         id="recent-payouts-title"

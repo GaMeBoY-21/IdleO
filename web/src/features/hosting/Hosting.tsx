@@ -1,4 +1,5 @@
 import { ChevronRight, Plus } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { Link } from "wouter";
 import { SectionHeader } from "@/components/ui/Headers";
 import { useEarnings, useHosts } from "@/api/hosting";
@@ -13,11 +14,21 @@ import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 import { LaptopHosting, LaptopPitch } from "./laptop/LaptopHosting";
 import { useAfterPaint } from "@/lib/after-first-screen";
-import { FirstRun } from "./FirstRun";
 import { MachineRow } from "./MachineRow";
 import { PauseSwitch } from "./PauseSwitch";
 import { WeekBars, WeekBarsSkeleton } from "./WeekBars";
 import { HOST_PATHS } from "@/sites/host/paths";
+
+// The first run's checklist is drawn only once its steps are known, after the screen's data, and only for a new host: its
+// code (and the payout details it reads) is a chunk of its own, never in the home's first load (ADR 0018).
+const LazyFirstRun = lazy(() => import("./FirstRun").then((module) => ({ default: module.FirstRun })));
+function FirstRun(props: Parameters<typeof LazyFirstRun>[0]) {
+  return (
+    <Suspense fallback={null}>
+      <LazyFirstRun {...props} />
+    </Suspense>
+  );
+}
 
 /** Figures updated before this were restored from an earlier visit (src/api/persisted-cache.ts). */
 const PAGE_OPENED_AT = Date.now();

@@ -1,6 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Wallet } from "@/api/queries";
-import { StatGrid, StatTile } from "@/components/ui/KeyValues";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, InShape } from "@/components/ui/States";
@@ -11,8 +10,8 @@ import { formatDay, formatTime } from "@/lib/time";
 const PAGE_OPENED_AT = Date.now();
 
 /**
- * The renter's credit, as the big raised card (web/DESIGN.md "Credit"): what they can spend now at 54 px, and under it
- * what's on hold and both together, then how much of it was bought and how much is free (ADR 0039). A stale refresh is said once, at the top of the screen (staleSince), not here.
+ * The renter's credit, one card (web/DESIGN.md "Credit"): what they can spend now at 54 px, and under it on one line
+ * what's on hold, bought and free (ADR 0039), never four tiles of ₹0.00. A stale refresh is said once, at the top of the screen (staleSince), not here.
  */
 export function CreditCard({ wallet, wide = false }: { wallet: UseQueryResult<Wallet>; wide?: boolean }) {
   // Figures kept from an earlier visit say when they're from until the fresh ones arrive.
@@ -31,28 +30,27 @@ export function CreditCard({ wallet, wide = false }: { wallet: UseQueryResult<Wa
       {wallet.data ? (
         <>
           <div className="flex flex-col gap-1">
-            <p className="text-small font-semibold text-ink-subtle">Available</p>
+            <p className="text-small font-medium text-ink-subtle">Available</p>
             <Money paise={wallet.data.availablePaise} className="block text-timer xl:text-timer-lg" />
+            {/* What's on hold, bought and free, on one line: only the parts that aren't zero. */}
+            <p className="min-h-5 text-small text-ink-muted tabular">
+              {parts(wallet.data).map((part, index) => (
+                <span key={part.what}>
+                  {index > 0 && " · "}
+                  <Money paise={part.paise} /> {part.what}
+                </span>
+              ))}
+            </p>
             <p className="min-h-4.5 text-caption text-ink-subtle" role="status">
               {restored ? (
                 <>
                   Updated <span className="tabular">{formatTime(wallet.dataUpdatedAt)}</span> · refreshing
                 </>
               ) : (
-                "What you can spend now."
+                freeNote(wallet.data)
               )}
             </p>
           </div>
-          <StatGrid>
-            <Figure
-              label="On hold"
-              paise={wallet.data.reservedPaise}
-              note="Set aside while a session runs."
-            />
-            <Figure label="Total" paise={wallet.data.balancePaise} note="Available plus on hold." />
-            <Figure label="Bought" paise={wallet.data.boughtPaise} note="Spent after free credit." />
-            <Figure label="Free" paise={wallet.data.freePaise} note={freeNote(wallet.data)} />
-          </StatGrid>
         </>
       ) : wallet.isError ? (
         <InShape shape={<CreditSkeleton />}>
@@ -70,20 +68,23 @@ export function CreditCard({ wallet, wide = false }: { wallet: UseQueryResult<Wa
   );
 }
 
-/** When the free credit runs out: the soonest expiry, or that it doesn't. */
+/** When the free credit runs out: the soonest expiry, or that it doesn't; free credit is always spent first. */
 function freeNote(wallet: Wallet): string {
   if (wallet.freePaise === 0) {
-    return "Spent first.";
+    return "What you can spend now.";
   }
-  return wallet.freeExpiresAt ? `Some expires ${formatDay(wallet.freeExpiresAt)}.` : "Never expires.";
+  return wallet.freeExpiresAt
+    ? `Free credit is spent first; some expires ${formatDay(wallet.freeExpiresAt)}.`
+    : "Free credit is spent first, and never expires.";
 }
 
-function Figure({ label, paise, note }: { label: string; paise: number; note: string }) {
-  return (
-    <StatTile label={label} note={note}>
-      <Money paise={paise} />
-    </StatTile>
-  );
+/** The parts of the balance worth naming, in the order a renter reads them. */
+function parts(wallet: Wallet): { paise: number; what: string }[] {
+  return [
+    { paise: wallet.reservedPaise, what: "on hold" },
+    { paise: wallet.boughtPaise, what: "bought" },
+    { paise: wallet.freePaise, what: "free" },
+  ].filter((part) => part.paise > 0);
 }
 
 /** Exactly the loaded figures' shape, line for line, so nothing below them moves when they arrive. */
@@ -96,21 +97,8 @@ function CreditSkeleton() {
         <div aria-hidden="true" className="flex h-14 items-center xl:h-15">
           <div className="skeleton h-12 w-1/2 rounded-control" />
         </div>
+        <SkeletonLine size="small" width="w-2/3" />
         <SkeletonLine size="caption" width="w-1/3" />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {[0, 1, 2, 3].map((key) => (
-          <div
-            key={key}
-            className="flex flex-col gap-1 rounded-card border border-hairline bg-surface-2 px-4 py-4"
-          >
-            <SkeletonLine size="small" width="w-1/2" />
-            <SkeletonLine size="card" width="w-2/3" />
-            <div className="min-h-9">
-              <SkeletonLine size="caption" width="w-full" />
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   );

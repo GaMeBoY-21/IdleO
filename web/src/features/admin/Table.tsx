@@ -593,14 +593,15 @@ function TableControls({
   const small =
     "min-h-6 min-w-6 rounded-control border border-hairline-strong bg-surface-1 px-1 text-caption font-medium";
   return (
-    <div className="flex flex-wrap items-center gap-2 text-small">
+    // Quiet, at the table's end: a tool for the table, never louder than what's in it (web/DESIGN.md "Tables").
+    <div className="flex flex-wrap items-center justify-end gap-1 text-caption text-ink-subtle">
       <details ref={details} className="relative" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="flex min-h-touch cursor-pointer items-center rounded-control px-4 font-medium md:min-h-9">
+        <summary className="flex min-h-control cursor-pointer items-center rounded-control px-2 transition-colors duration-press hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-touch">
           Columns
         </summary>
         {/* Only while it's open, so a closed menu's column names aren't labels on the page beside the real fields. */}
         {open && (
-          <fieldset className="absolute z-popover mt-1 flex flex-col gap-1 rounded-card border border-hairline bg-surface-1 p-4">
+          <fieldset className="absolute right-0 z-popover mt-1 flex flex-col gap-1 rounded-card border border-hairline bg-surface-1 p-4 text-small text-ink">
             <legend className="sr-only">Columns of {caption}</legend>
             {named.map((index) => {
               const column = columns[index] ?? "";
@@ -676,7 +677,7 @@ function TableControls({
         onClick={() =>
           onChange({ ...settings, density: settings.density === "compact" ? "comfortable" : "compact" })
         }
-        className="flex min-h-touch items-center rounded-control px-4 font-medium md:min-h-9"
+        className="flex min-h-control items-center rounded-control px-2 transition-colors duration-press hover:bg-surface-2 hover:text-ink aria-pressed:text-ink pointer-coarse:min-h-touch"
       >
         Compact rows
       </button>

@@ -45,8 +45,9 @@ test("shows bought and free credit, Add credit, billing details, refunds and the
   page,
 }, info) => {
   await open(page);
-  await expect(page.getByText("Bought", { exact: true })).toBeVisible();
-  await expect(page.getByText("Free", { exact: true })).toBeVisible();
+  // One balance card: what's bought and what's free on one line under the figure, never four tiles.
+  await expect(page.getByText(/₹[\d,]+\.\d\d bought/)).toBeVisible();
+  await expect(page.getByText(/₹[\d,]+\.\d\d free/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Pay ₹500.00" })).toBeEnabled();
   await expect(page.getByText("Your receipt goes to you in Karnataka.")).toBeVisible();
   await expect(page.getByText("IDL2627-000042")).toBeVisible();
@@ -106,8 +107,11 @@ test("goes back to the start when Checkout is closed", async ({ page }) => {
 
 test("asks for the renter's state before the first payment", async ({ page }, info) => {
   await open(page, { "/v1/wallet/billing-details": { json: credit.noBillingDetails } });
-  await expect(page.getByRole("button", { name: "Pay ₹500.00" })).toBeDisabled();
-  await expect(page.getByText(/Choose your state under/)).toBeVisible();
+  // Billing details come first, and Pay without a state is the way to it, never a dead button.
+  await expect(page.getByRole("button", { name: "Pay ₹500.00" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Your state" })).toBeVisible();
+  await page.getByRole("button", { name: "Choose your state to pay" }).click();
+  await expect(page.getByRole("combobox", { name: "Your state" })).toBeFocused();
   await expectAccessible(page);
   await capture(page, info, "credit-no-state");
 });

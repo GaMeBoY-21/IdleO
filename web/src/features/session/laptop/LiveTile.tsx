@@ -89,7 +89,7 @@ export function LiveTile({
           <span className="text-caption text-ink-tertiary">
             Spent<span className="sr-only"> so far</span> · stops at <Money paise={session.maxSpendPaise} />
           </span>
-          <Money paise={costSoFar(session)} className="text-hero text-live" />
+          <Money paise={costSoFar(session)} className="text-hero text-ink" />
           <span className="min-h-4.5" />
         </div>
         {running ? (

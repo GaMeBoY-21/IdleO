@@ -5,6 +5,14 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 
+/** The grid of a progress line across, by how many steps it has. */
+const ACROSS: Record<number, string> = {
+  1: "md:grid-cols-1",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-4",
+};
+
 export interface Step {
   title: string;
   detail: string;
@@ -39,6 +47,8 @@ export function Checklist({
     return null;
   }
   const next = steps.findIndex((step) => step.done !== true);
+  // Left to right from 768 px for up to four steps; a longer list stays a column, so it never wraps into a second row.
+  const across = steps.length <= 4 ? ACROSS[steps.length] : undefined;
   const done = steps.filter((step) => step.done === true).length;
   return (
     <Tile as="section" aria-labelledby={id} size="lg" className="flex flex-col gap-6">
@@ -53,13 +63,13 @@ export function Checklist({
           {done} of {steps.length} done
         </span>
       </div>
-      <ol className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-0">
+      <ol className={cn("grid grid-cols-1 gap-4", across && `${across} md:gap-0`)}>
         {steps.map((step, index) => {
           const isNext = index === next;
           const last = index === steps.length - 1;
           return (
-            <li key={step.title} className="flex gap-4 md:flex-col md:gap-4 md:pr-6">
-              <div className="flex flex-col items-center gap-2 md:flex-row">
+            <li key={step.title} className={cn("flex gap-4", across && "md:flex-col md:gap-4 md:pr-6")}>
+              <div className={cn("flex flex-col items-center gap-2", across && "md:flex-row")}>
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -77,13 +87,14 @@ export function Checklist({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "w-px flex-1 md:h-px md:w-auto",
+                      "w-px flex-1",
+                      across && "md:h-px md:w-auto",
                       step.done === true ? "bg-ink" : "bg-hairline-strong",
                     )}
                   />
                 )}
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1 pb-2 md:pb-0">
+              <div className={cn("flex min-w-0 flex-1 flex-col gap-1 pb-2", across && "md:pb-0")}>
                 <p className={cn("text-button", step.done === true ? "text-ink-subtle" : "text-ink")}>
                   {step.title}
                   <span className="sr-only">{step.done === true ? ": done" : ": to do"}</span>

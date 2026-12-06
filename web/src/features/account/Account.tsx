@@ -7,7 +7,6 @@ import { AccountFrame } from "@/components/shell/AccountFrame";
 import { AppearanceChoice } from "@/components/shell/AppearanceChoice";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { Tile } from "@/components/ui/Tile";
 import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
@@ -46,16 +45,16 @@ export function Account() {
   const everywhere = useSignOutEverywhere();
 
   return (
-    <AccountFrame title="Account" className="xl:grid xl:grid-cols-5 xl:items-start">
+    <AccountFrame title="Account">
       {since !== null && <StaleNotice updatedAt={since} />}
-      <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-        <Tile as="section" aria-labelledby="you-title" className="flex flex-col gap-1 md:p-6 xl:p-8">
+      <div className="flex min-w-0 flex-col gap-10">
+        <section aria-labelledby="you-title" className="flex flex-col">
           <SectionHeader id="you-title">
             <span className="md:hidden">You</span>
             <span className="hidden md:inline">Profile</span>
           </SectionHeader>
           {me.data || (kept && !me.isError) ? (
-            <div className="flex flex-col divide-y divide-hairline">
+            <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
               <NameRow
                 name={
                   me.data
@@ -68,7 +67,10 @@ export function Account() {
                 value={me.data ? (me.data.email ?? "No email on file") : undefined}
                 note={me.data?.emailUndeliverable ? UNDELIVERABLE : undefined}
                 action={
-                  <Link href="/account/help/" className="shrink-0 text-small underline">
+                  <Link
+                    href="/account/help/"
+                    className="shrink-0 text-small text-ink-subtle underline-offset-4 hover:text-ink hover:underline"
+                  >
                     To change it, write to us
                   </Link>
                 }
@@ -118,14 +120,18 @@ export function Account() {
               ))}
             </div>
           )}
-          <div className={ROW}>
+        </section>
+        <section aria-labelledby="security-title" className="flex flex-col">
+          <SectionHeader id="security-title">Signing in</SectionHeader>
+          <div className={`${ROW} border-t border-hairline`}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-card font-semibold">Signed in somewhere you&rsquo;re not?</p>
-              <p className="text-small text-ink-subtle">
-                Sign out every browser and phone at once, this one too.
+              <p className="text-button text-ink">Sign out everywhere</p>
+              <p className="max-w-prose text-small text-ink-muted">
+                Signed in somewhere you&rsquo;re not? This signs out every browser and phone at once, this one
+                too.
               </p>
             </div>
-            <Button variant="ghost" className="shrink-0" onClick={() => setEnding(true)}>
+            <Button variant="danger" className="shrink-0" onClick={() => setEnding(true)}>
               Sign out everywhere
             </Button>
           </div>
@@ -134,51 +140,49 @@ export function Account() {
               Sign out
             </Button>
           </div>
-        </Tile>
+        </section>
         <AppearanceChoice />
-      </div>
-      <Tile
-        as="section"
-        aria-labelledby="notifications-title"
-        className="flex flex-col gap-1 md:p-6 xl:col-span-3 xl:p-8"
-      >
-        <SectionHeader id="notifications-title">Notifications</SectionHeader>
-        <p className="mb-2 max-w-prose text-small text-ink-subtle">
-          Choose what we tell you about. Messages about your money and your safety always stay on.
-        </p>
-        {notifications.data ? (
-          notifications.data.items.length === 0 ? (
-            <EmptyState title="Nothing to choose yet">
-              The messages we send will be listed here, each with a switch.
-            </EmptyState>
-          ) : (
-            <NotificationChoices items={notifications.data.items} />
-          )
-        ) : notifications.isError ? (
-          <ErrorState
-            error={notifications.error}
-            what="your notification choices"
-            onRetry={() => void notifications.refetch()}
-            retrying={notifications.isFetching}
-          />
-        ) : (
-          <div
-            className="flex flex-col divide-y divide-hairline"
-            role="status"
-            aria-label="Loading your notification choices"
+        <section aria-labelledby="notifications-title" className="flex flex-col gap-2">
+          <SectionHeader
+            id="notifications-title"
+            description="Choose what we tell you about, by email and in the app."
           >
-            {[0, 1, 2, 3, 4].map((key) => (
-              <div key={key} className={ROW}>
-                <div className="flex flex-1 flex-col gap-1">
-                  <SkeletonLine size="card" width="w-2/3" />
+            Notifications
+          </SectionHeader>
+          {notifications.data ? (
+            notifications.data.items.length === 0 ? (
+              <EmptyState title="Nothing to choose yet">
+                The messages we send will be listed here, each with a switch.
+              </EmptyState>
+            ) : (
+              <NotificationChoices items={notifications.data.items} />
+            )
+          ) : notifications.isError ? (
+            <ErrorState
+              error={notifications.error}
+              what="your notification choices"
+              onRetry={() => void notifications.refetch()}
+              retrying={notifications.isFetching}
+            />
+          ) : (
+            <div
+              className="flex flex-col divide-y divide-hairline"
+              role="status"
+              aria-label="Loading your notification choices"
+            >
+              {[0, 1, 2, 3, 4].map((key) => (
+                <div key={key} className={ROW}>
+                  <div className="flex flex-1 flex-col gap-1">
+                    <SkeletonLine size="card" width="w-2/3" />
+                  </div>
+                  <Skeleton className="h-7 w-12" />
+                  <Skeleton className="h-7 w-12" />
                 </div>
-                <Skeleton className="h-7 w-12" />
-                <Skeleton className="h-7 w-12" />
-              </div>
-            ))}
-          </div>
-        )}
-      </Tile>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
       {ending && (
         <Suspense fallback={null}>
           <SignOutEverywhereDialog
@@ -219,15 +223,14 @@ export function Fact({
   return (
     <div className={ROW}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-caption text-ink-subtle">{label}</p>
+        <p className="text-small font-medium text-ink-subtle">{label}</p>
         {value === undefined ? (
           <SkeletonLine size="card" width="w-1/2" />
         ) : (
-          <p className="truncate text-card font-semibold" title={value}>
-            {value}
-          </p>
+          // Never cut short: a long email wraps (web/DESIGN.md "Type").
+          <p className="text-body break-all text-ink">{value}</p>
         )}
-        {note !== undefined && <p className="text-small font-semibold text-ink">{note}</p>}
+        {note !== undefined && <p className="text-small text-danger">{note}</p>}
       </div>
       {action}
     </div>

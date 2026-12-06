@@ -217,7 +217,7 @@ export function PayoutRow({ payout }: { payout: PayoutView }) {
   return (
     <li className="flex min-h-18 items-center gap-2 py-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-card font-semibold">
+        <p className="text-button text-ink">
           {formatDay(payout.createdAt)}
           {payout.kind === "final" && " · final"}
         </p>
@@ -234,7 +234,12 @@ export function PayoutRow({ payout }: { payout: PayoutView }) {
           {status.label}
           {payout.processedAt && payout.status === "processed" && ` ${formatDateTime(payout.processedAt)}`}
         </p>
-        {payout.why && <p className="text-small text-ink-subtle">{payout.why}</p>}
+        {/* Two lines at most, the whole reason on hover and focus, so a long one never spills out of its card. */}
+        {payout.why && (
+          <p className="line-clamp-2 text-small text-ink-subtle" title={payout.why}>
+            {payout.why}
+          </p>
+        )}
         {payout.tdsPaise > 0 && (
           <p className="text-caption text-ink-subtle">
             <Money paise={payout.grossPaise} /> less <Money paise={payout.tdsPaise} /> tax (section{" "}
@@ -242,7 +247,7 @@ export function PayoutRow({ payout }: { payout: PayoutView }) {
           </p>
         )}
       </div>
-      <p className="text-card font-semibold tabular">
+      <p className="shrink-0 self-start text-button text-ink tabular">
         <Money paise={payout.netPaise} />
       </p>
     </li>

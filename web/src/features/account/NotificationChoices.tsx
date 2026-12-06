@@ -2,6 +2,7 @@ import { SWITCH_KNOB, SWITCH_TRACK } from "@/components/ui/Inputs";
 import { Lock } from "lucide-react";
 import { useSaveNotifications, type NotificationItem } from "@/api/account";
 import { Banner } from "@/components/ui/Banner";
+import { DataCell, DataGroup, DataRow, DataTable } from "@/components/ui/DataTable";
 import { cn } from "@/lib/cn";
 import { problemMessage } from "@/lib/problems";
 
@@ -12,13 +13,40 @@ const CHANNELS: { channel: Channel; label: string }[] = [
   { channel: "inApp", label: "In the app" },
 ];
 
-const ROWS = "flex items-center gap-2";
-const COLUMN = "flex w-16 shrink-0 justify-center md:w-20";
+/** Which topic each kind is under, so the table reads by subject; a kind not listed here is under Other. */
+const TOPICS: { name: string; kinds: string[] }[] = [
+  {
+    name: "Sessions",
+    kinds: [
+      "session-completed",
+      "session-failed",
+      "stopped-for-credit",
+      "no-host-free",
+      "host-lost",
+      "outputs-expiring",
+    ],
+  },
+  { name: "Money", kinds: ["low-credit", "top-up-confirmed", "report-answered", "payout"] },
+  { name: "Hosts", kinds: ["machine-offline", "agent-update-needed", "weekly-earnings"] },
+  { name: "Account", kinds: ["new-device-sign-in", "image-blocked", "account-and-data"] },
+];
+
+function byTopic(items: NotificationItem[]): { name: string; items: NotificationItem[] }[] {
+  const known = new Set(TOPICS.flatMap((topic) => topic.kinds));
+  return [
+    ...TOPICS.map((topic) => ({
+      name: topic.name,
+      items: topic.kinds.flatMap((kind) => items.filter((item) => item.kind === kind)),
+    })),
+    { name: "Other", items: items.filter((item) => !known.has(item.kind)) },
+  ].filter((topic) => topic.items.length > 0);
+}
 
 /**
- * What the person is told about, one row for each kind and one switch each for email and for the app. The kinds
- * about money and safety are locked on, each with its reason: they can't be switched off, and the server refuses
- * if asked. A switch moves only when the server has saved it (never optimistically); until then every switch waits.
+ * What the person is told about (web/DESIGN.md "Account"): a table by topic (Sessions, Money, Hosts, Account), one
+ * switch each for email and for the app. The kinds about money and safety are locked on, which one line above the table
+ * says once; each locked row carries the lock and its own reason. A switch moves only when the server has saved it
+ * (never optimistically); until then every switch waits.
  */
 export function NotificationChoices({ items }: { items: NotificationItem[] }) {
   const save = useSaveNotifications();
@@ -29,43 +57,50 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className={cn(ROWS, "pb-1 text-caption font-medium text-ink-subtle")} aria-hidden="true">
-        <span className="flex-1" />
-        {CHANNELS.map(({ channel, label }) => (
-          <span key={channel} className={COLUMN}>
-            {label}
-          </span>
-        ))}
-      </div>
-      <ul className="flex flex-col divide-y divide-hairline">
-        {items.map((item) => (
-          <li
-            key={item.kind}
-            className={cn(ROWS, "min-h-18 py-4 xl:min-h-16", save.isPending && "opacity-60")}
-          >
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-card font-semibold">{item.title}</p>
-              {item.locked && (
-                <p className="flex items-start gap-1 text-caption text-ink-subtle">
-                  <Lock aria-hidden="true" className="mt-1 size-3.5 shrink-0" strokeWidth={2} />
-                  <span>{item.lockedReason}</span>
-                </p>
-              )}
-            </div>
-            {CHANNELS.map(({ channel, label }) => (
-              <span key={channel} className={COLUMN}>
-                <SwitchBox
-                  label={`${item.title}: ${label.toLowerCase()}`}
-                  checked={item[channel]}
-                  locked={item.locked}
-                  disabled={save.isPending}
-                  onChange={(on) => change(item.kind, channel, on)}
-                />
-              </span>
-            ))}
-          </li>
-        ))}
-      </ul>
+      {items.some((item) => item.locked) && (
+        <p className="flex items-center gap-2 text-small text-ink-subtle">
+          <Lock aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+          Locked ones are about your money or your safety, so they always stay on.
+        </p>
+      )}
+      <DataTable
+        caption="Notifications, by topic"
+        className={cn(save.isPending && "opacity-60")}
+        columns={[{ label: "Notification" }, ...CHANNELS.map(({ label }) => ({ label, numeric: true }))]}
+      >
+        {byTopic(items).flatMap((topic) => [
+          <DataGroup key={topic.name} label={topic.name} span={3} />,
+          ...topic.items.map((item) => (
+            <DataRow key={item.kind}>
+              <DataCell className="text-ink">
+                <span className="flex flex-wrap items-center gap-x-2">
+                  {item.title}
+                  {item.locked && (
+                    <span className="flex items-center gap-1 text-caption text-ink-subtle">
+                      <Lock aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+                      <span className="sr-only">Locked on: </span>
+                      {item.lockedReason}
+                    </span>
+                  )}
+                </span>
+              </DataCell>
+              {CHANNELS.map(({ channel, label }) => (
+                <DataCell key={channel} numeric className="w-20">
+                  <span className="inline-flex">
+                    <SwitchBox
+                      label={`${item.title}: ${label.toLowerCase()}`}
+                      checked={item[channel]}
+                      locked={item.locked}
+                      disabled={save.isPending}
+                      onChange={(on) => change(item.kind, channel, on)}
+                    />
+                  </span>
+                </DataCell>
+              ))}
+            </DataRow>
+          )),
+        ])}
+      </DataTable>
       <div className="min-h-4.5 text-caption text-ink-subtle" aria-live="polite">
         {save.isPending ? "Saving…" : save.isSuccess ? "Saved." : ""}
       </div>

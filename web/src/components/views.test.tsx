@@ -14,15 +14,14 @@ vi.mock("@/api/queries", async (original) => ({
 }));
 
 describe("the credit card", () => {
-  it("shows available, on hold, total, bought and free, exactly", () => {
+  it("shows what's available, then on one line only the parts that aren't zero, exactly", () => {
     render(<CreditCard wallet={queryResult({ data: wallet })} />);
     expect(screen.getByText("₹462.12")).toBeInTheDocument();
+    // On hold and free; nothing bought, so no "₹0.00 bought" (never a tile of zeros).
     expect(screen.getByText("₹5.40")).toBeInTheDocument();
-    // The fixture's credit is all free, so the total and the free credit are the same figure.
-    expect(screen.getAllByText("₹467.52")).toHaveLength(2);
-    expect(screen.getByText("₹0.00")).toBeInTheDocument();
-    expect(screen.getByText("Never expires.")).toBeInTheDocument();
-    expect(screen.getByText("What you can spend now.")).toBeInTheDocument();
+    expect(screen.getByText("₹467.52")).toBeInTheDocument();
+    expect(screen.queryByText("₹0.00")).not.toBeInTheDocument();
+    expect(screen.getByText("Free credit is spent first, and never expires.")).toBeInTheDocument();
   });
 
   it("shows a skeleton of the same shape while loading", () => {

@@ -20,18 +20,18 @@ export function AddTile({ className }: { className?: string }) {
       >
         <Plus className="size-6" strokeWidth={2} />
       </span>
-      <span className="flex flex-col gap-2">
-        <ul className="flex flex-col gap-1 text-small text-ink">
+      <span className="flex flex-col gap-4">
+        <span className="flex flex-col gap-1">
+          <span className="text-section text-ink">Add a machine</span>
+          <span className="text-small text-ink-muted">
+            A one-time code links your laptop. Takes about 5 minutes.
+          </span>
+        </span>
+        <ul className="flex flex-col gap-1 text-small text-ink-subtle">
           <li>Windows 10 or 11</li>
           <li>An NVIDIA RTX graphics card</li>
           <li>Plugged in, with an internet connection that stays on</li>
         </ul>
-        <span className="flex flex-col gap-1">
-          <span className="text-section">Add a machine</span>
-          <span className="text-body text-ink">
-            A one-time code links your laptop. Takes about 5 minutes.
-          </span>
-        </span>
       </span>
     </TileLink>
   );
@@ -95,7 +95,11 @@ export function LaptopHosting({
         </>
       ) : (
         machines.map((host) => (
-          <MachineTile key={host.id} host={host} className="md:col-span-3 xl:col-span-4 xl:h-host-panel" />
+          <MachineTile
+            key={host.id}
+            host={host}
+            className="md:col-span-3 xl:col-span-4 xl:min-h-host-panel"
+          />
         ))
       )}
       <DemandTile host={first} enabled={enabled} />

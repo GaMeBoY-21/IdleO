@@ -100,10 +100,11 @@ afterEach(() => {
 });
 
 describe("adding credit", () => {
-  it("waits for the renter's state before it lets them pay, and says where to give it", () => {
+  it("asks for the renter's state before paying: Pay becomes the way to it", () => {
     renderWith(<AddCredit details={queryResult({ data: withoutState })} />);
-    expect(screen.getByRole("button", { name: "Pay ₹500.00" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Billing details" })).toHaveAttribute("href", "#billing-details");
+    expect(screen.queryByRole("button", { name: "Pay ₹500.00" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose your state to pay" })).toBeEnabled();
+    expect(screen.getByText(/under Billing details above/)).toBeInTheDocument();
   });
 
   it("says it's adding until the server has the captured payment, and only then that it's added", async () => {
@@ -217,7 +218,8 @@ describe("adding credit", () => {
     checkout.available = false;
     renderWith(<AddCredit details={queryResult({ data: withState })} />);
     expect(screen.getByText("Payments aren't set up on this server.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pay ₹500.00" })).toBeDisabled();
+    // Off, saying why (aria-disabled, so a keyboard reaches the reason).
+    expect(screen.getByRole("button", { name: "Pay ₹500.00" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 

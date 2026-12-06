@@ -25,7 +25,7 @@ export function MachineTile({ host, className }: { host: Host; className?: strin
   const label = state.kind === "paused" ? state.detail : state.label;
   return (
     <Tile size="lg" className={cn("flex min-h-0 flex-col justify-between gap-4 xl:p-6", className)}>
-      <Link href={laptopPath(host.id)} className="flex flex-1 flex-col justify-between gap-4 hover:underline">
+      <Link href={laptopPath(host.id)} className="flex flex-1 flex-col gap-4 hover:underline">
         <span className="flex items-center justify-between gap-2 text-caption">
           <span
             className={cn(
@@ -57,6 +57,13 @@ export function MachineTile({ host, className }: { host: Host; className?: strin
                   : "offline"}
           </span>
         </span>
+        <span className="flex flex-col gap-1">
+          <span className="text-section break-words text-ink">{host.name}</span>
+          <span className="text-small text-ink-subtle tabular">
+            {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "No GPU reported yet"}
+            {host.listing && ` · ${rupeesAnHour(host.listing.batchPricePaisePerMin)}`}
+          </span>
+        </span>
         <span className="flex flex-col gap-2">
           <span className="flex flex-col gap-1 text-small text-ink-subtle">
             {host.currentSession && (
@@ -78,13 +85,6 @@ export function MachineTile({ host, className }: { host: Host; className?: strin
                 ? `${host.rating.averageStars.toFixed(1)} from ${host.rating.countAtLeast}+ ratings`
                 : "Ratings appear after 5 sessions."}
             </span>
-          </span>
-        </span>
-        <span className="flex flex-col gap-1">
-          <span className="text-section break-words">{host.name}</span>
-          <span className="text-small text-ink-subtle tabular">
-            {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "No GPU reported yet"}
-            {host.listing && ` · ${rupeesAnHour(host.listing.batchPricePaisePerMin)}`}
           </span>
         </span>
       </Link>

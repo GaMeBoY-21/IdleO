@@ -84,12 +84,12 @@ export const Select = forwardRef<
 
 /**
  * A switch's track and knob (web/DESIGN.md "Colour"): on is a neutral ink fill, never volt, so a page of settings stays
- * calm. Every switch uses these two, the notification table's included.
+ * calm, and 24 px tall, a whole target (WCAG 2.5.8). Every switch uses these two, the notification table's included.
  */
 export const SWITCH_TRACK =
-  "peer h-5 w-9 cursor-pointer appearance-none rounded-full border border-control bg-surface-3 transition-colors duration-press checked:border-ink checked:bg-ink disabled:cursor-not-allowed disabled:opacity-60";
+  "peer h-6 w-11 pointer-coarse:h-7 pointer-coarse:w-12 cursor-pointer appearance-none rounded-full border border-control bg-surface-3 transition-colors duration-press checked:border-ink checked:bg-ink disabled:cursor-not-allowed disabled:opacity-60";
 export const SWITCH_KNOB =
-  "pointer-events-none absolute left-1 size-3 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-4 peer-checked:bg-canvas";
+  "pointer-events-none absolute left-1 size-4 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-5 peer-checked:bg-canvas pointer-coarse:size-5";
 
 /** A yes-or-no setting: a checkbox announced as a switch, with its label beside it. */
 export const Switch = forwardRef<

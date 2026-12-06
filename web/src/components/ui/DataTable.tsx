@@ -70,3 +70,18 @@ export function DataCell({
     <td className={cn("py-2 pr-4 align-middle last:pr-0", numeric && NUMERIC, className)}>{children}</td>
   );
 }
+
+/** A heading row that groups the rows under it ("Sessions", "Money"), across every column. */
+export function DataGroup({ label, span }: { label: ReactNode; span: number }) {
+  return (
+    <tr>
+      <th
+        scope="colgroup"
+        colSpan={span}
+        className="pt-6 pb-2 text-left text-small font-medium text-ink-subtle"
+      >
+        {label}
+      </th>
+    </tr>
+  );
+}

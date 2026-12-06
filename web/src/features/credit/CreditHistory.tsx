@@ -1,4 +1,3 @@
-import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageTitle, SectionHeader } from "@/components/ui/Headers";
 import { Link, useSearch } from "wouter";
@@ -11,9 +10,7 @@ import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { RelativeTime } from "@/components/ui/Time";
-import { useNow } from "@/lib/clock";
-import { dayHeading, dayOf } from "@/lib/time";
-import { Tile } from "@/components/ui/Tile";
+import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { useBillingDetails, useInvoices, useRefundRequests } from "@/api/wallet";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { AddCredit } from "./AddCredit";
@@ -22,26 +19,10 @@ import { CreditCard } from "./CreditCard";
 import { Documents } from "./Documents";
 import { RefundTile } from "./RefundTile";
 import { creditKind } from "./kinds";
-import { cn } from "@/lib/cn";
 import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 
-const ROW = "flex min-h-18 items-center gap-2 py-4";
-
-/** The entries as days, in the order they came (newest first): a day's entries are consecutive. */
-function byDay(entries: HistoryEntry[]): { day: string; first: string; entries: HistoryEntry[] }[] {
-  const days: { day: string; first: string; entries: HistoryEntry[] }[] = [];
-  for (const entry of entries) {
-    const day = dayOf(entry.createdAt);
-    const last = days.at(-1);
-    if (last?.day === day) {
-      last.entries.push(entry);
-    } else {
-      days.push({ day, first: entry.createdAt, entries: [entry] });
-    }
-  }
-  return days;
-}
+const ROW = "flex h-11 items-center gap-4 border-b border-hairline";
 
 /**
  * The renter's credit, big, the way to add more (ADR 0039), then every movement of it, newest first, a page at a time,
@@ -59,7 +40,6 @@ export function CreditHistory() {
   const refunds = useRefundRequests(painted);
   const entries = history.data?.pages.flatMap((page) => page.entries);
   const since = staleSince(wallet, history);
-  const now = useNow("half-minute");
   const wide = useWide();
   const Frame = wide ? Rail : Narrow;
   // Sent here from a booking that needed more credit ("Add ₹5.40 credit"): the way back, which finds it as it was left.
@@ -69,18 +49,16 @@ export function CreditHistory() {
   return (
     <Frame
       title="Credit"
+      // Billing details come before paying (web/DESIGN.md "Credit"): the state they name decides the invoice, so it's
+      // asked first, and Pay without it opens it rather than sitting there disabled.
       summary={
         <>
           <CreditCard wallet={wallet} wide={wide} />
+          <BillingDetailsTile details={details} />
           <AddCredit details={details} />
         </>
       }
-      more={
-        <>
-          <BillingDetailsTile details={details} />
-          <RefundTile wallet={wallet} refunds={refunds} />
-        </>
-      }
+      more={<RefundTile wallet={wallet} refunds={refunds} />}
       documents={<Documents invoices={invoices} />}
     >
       {back && (
@@ -102,24 +80,14 @@ export function CreditHistory() {
                 Credit you receive, and what your sessions are charged, will be listed here.
               </EmptyState>
             ) : (
-              byDay(entries).map((group) => (
-                <section
-                  key={group.day}
-                  aria-label={dayHeading(group.first, now)}
-                  className="flex flex-col gap-2"
-                >
-                  <h3 className="px-1 text-small font-semibold text-ink-subtle">
-                    {dayHeading(group.first, now)}
-                  </h3>
-                  <Tile as="div" className="px-4 py-0">
-                    <ul className="flex flex-col divide-y divide-hairline">
-                      {group.entries.map((entry) => (
-                        <HistoryRow key={entry.id} entry={entry} />
-                      ))}
-                    </ul>
-                  </Tile>
-                </section>
-              ))
+              <DataTable
+                caption="Credit history, newest first"
+                columns={[{ label: "What" }, { label: "When" }, { label: "Amount", numeric: true }]}
+              >
+                {entries.map((entry) => (
+                  <HistoryRow key={entry.id} entry={entry} />
+                ))}
+              </DataTable>
             )}
             {history.hasNextPage && (
               <Button
@@ -145,23 +113,17 @@ export function CreditHistory() {
             retrying={history.isFetching}
           />
         ) : (
-          <Tile
-            as="div"
-            className="flex flex-col divide-y divide-hairline px-4 py-0"
-            role="status"
-            aria-label="Loading your credit history"
-          >
+          // The table's shape: its heading row, then rows of 44 px, so nothing moves when it arrives.
+          <div role="status" aria-label="Loading your credit history" className="flex flex-col">
+            <div className="h-8 border-b border-hairline" />
             {[0, 1, 2, 3].map((key) => (
               <div key={key} className={ROW}>
-                <div className="flex flex-1 flex-col gap-1">
-                  <SkeletonLine size="card" width="w-1/2" />
-                  <SkeletonLine size="small" width="w-1/3" />
-                </div>
-                <SkeletonLine size="card" width="w-1/4" />
-                <span aria-hidden="true" className="size-5 shrink-0" />
+                <SkeletonLine size="small" width="w-1/3" />
+                <span className="flex-1" />
+                <SkeletonLine size="small" width="w-1/6" />
               </div>
             ))}
-          </Tile>
+          </div>
         )}
       </section>
     </Frame>
@@ -214,39 +176,29 @@ function Rail({ title, summary, more, documents, children }: FrameProps) {
   );
 }
 
-/** One movement of credit; one that came from a session is, as a whole, the link to it. */
+/** One movement of credit, a row: what it was (a session's is the link to it), when, and the amount. */
 function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const credit = entry.direction === "credit";
   const isSession = ["session", "session_refund", "dispute_refund"].includes(entry.reference.type);
-  const content = (
-    <>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-card font-semibold">{creditKind(entry.kind)}</p>
-        <p className="text-small text-ink-subtle first-letter:">
-          <RelativeTime value={entry.createdAt} />
-        </p>
-      </div>
-      <p className={cn("text-card font-semibold tabular", credit && "text-live")}>
+  return (
+    <DataRow>
+      <DataCell className="text-ink">
+        {isSession ? (
+          <Link href={`/session/?id=${entry.reference.id}`} className="underline-offset-4 hover:underline">
+            {creditKind(entry.kind)}
+          </Link>
+        ) : (
+          creditKind(entry.kind)
+        )}
+      </DataCell>
+      <DataCell className="whitespace-nowrap text-ink-subtle">
+        <RelativeTime value={entry.createdAt} />
+      </DataCell>
+      <DataCell numeric className="whitespace-nowrap text-ink">
         <span className="sr-only">{credit ? "Added" : "Taken"} </span>
         <span aria-hidden="true">{credit ? "+" : "−"}</span>
         <Money paise={entry.amountPaise} />
-      </p>
-    </>
-  );
-  return (
-    <li>
-      {isSession ? (
-        <Link href={`/session/?id=${entry.reference.id}`} className={cn(ROW, "hover:underline")}>
-          {content}
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" strokeWidth={1.75} />
-        </Link>
-      ) : (
-        // The same width as a linked row's chevron, so amounts line up down the list.
-        <div className={ROW}>
-          {content}
-          <span aria-hidden="true" className="size-5 shrink-0" />
-        </div>
-      )}
-    </li>
+      </DataCell>
+    </DataRow>
   );
 }

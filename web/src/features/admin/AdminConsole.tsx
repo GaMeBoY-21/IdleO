@@ -207,7 +207,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="flex basis-full items-center gap-2 md:basis-auto md:flex-col md:items-start">
           <Link
             href="/admin/"
-            className="flex min-h-touch items-center gap-2 text-live md:h-header md:min-h-0 md:px-2"
+            className="flex min-h-touch items-center gap-2 text-ink md:h-header md:min-h-0 md:px-2"
             aria-label="IdleO admin, control room"
           >
             <Wordmark className="text-section" />

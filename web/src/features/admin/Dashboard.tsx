@@ -275,7 +275,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
                   {HEALTH_LINKS[check.name] !== undefined ? (
                     <Link
                       href={HEALTH_LINKS[check.name] ?? "/admin/"}
-                      className="inline-flex min-h-6 items-center font-medium underline-offset-4 hover:underline"
+                      className="inline-flex min-h-7 items-center font-medium underline-offset-4 hover:underline"
                     >
                       {check.name}
                     </Link>

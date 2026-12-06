@@ -62,15 +62,15 @@ export function SessionRow({ session }: { session: Session }) {
 }
 
 /**
- * The laptop's table of sessions (web/DESIGN.md "Laptop layout"): one card, a row for each session as a link,
- * with its columns under a header: what, when it started, how long, its state and what it cost.
+ * The laptop's table of sessions (web/DESIGN.md "Tables"): no box around it, a 44 px row for each session as a link,
+ * with its columns under a quiet header: what, when it started, how long, its state and what it cost.
  */
 export function SessionTable({ sessions }: { sessions: Session[] }) {
   return (
-    <Tile as="div" className="flex flex-col px-6 py-2">
+    <div className="flex flex-col">
       <div
         aria-hidden="true"
-        className="flex items-center gap-4 border-b border-hairline px-4 py-4 text-caption font-semibold text-ink-tertiary"
+        className="flex items-center gap-4 border-b border-hairline px-2 py-2 text-caption font-medium text-ink-subtle"
       >
         <span className="flex-1">Service</span>
         <span className="w-1/5 shrink-0 text-left">Started</span>
@@ -84,7 +84,7 @@ export function SessionTable({ sessions }: { sessions: Session[] }) {
           <TableRow key={session.id} session={session} />
         ))}
       </ul>
-    </Tile>
+    </div>
   );
 }
 
@@ -95,13 +95,18 @@ function TableRow({ session }: { session: Session }) {
     <li>
       <Link
         href={`/session/?id=${session.id}`}
-        className="flex min-h-18 items-center gap-4 rounded-control px-4 py-4 hover:bg-surface-2"
+        className="flex min-h-11 items-center gap-4 px-2 py-2 transition-colors duration-press hover:bg-surface-2"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {live && (
-            <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-live ring-1 ring-live/30" />
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-live motion-safe:animate-pulse"
+            />
           )}
-          <span className="text-card font-semibold break-words">{templateName(session.templateId)}</span>
+          <span className="truncate text-button text-ink" title={templateName(session.templateId)}>
+            {templateName(session.templateId)}
+          </span>
         </span>
         <span className="w-1/5 shrink-0 text-left text-small text-ink-subtle">
           {session.startedAt ? (
@@ -129,7 +134,7 @@ function TableRow({ session }: { session: Session }) {
         </span>
         <p className="w-1/6 shrink-0 text-right text-small tabular">
           <span className="sr-only">{live ? "Cost so far" : "Charged"} </span>
-          <Money paise={live ? costSoFar(session) : session.chargedPaise} className="font-semibold" />
+          <Money paise={live ? costSoFar(session) : session.chargedPaise} className="text-ink" />
           {live && <span className="text-ink-subtle"> so far</span>}
         </p>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" strokeWidth={1.75} />

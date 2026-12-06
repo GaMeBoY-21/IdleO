@@ -199,6 +199,9 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 - **Fewer boxes:** group with space and section headings; a card holds one object (a service, the credit, a session), never a section of the page.
 - **Empty states:** a small icon, one line saying what would be here, and one button. Calm, not big. A tile of zeros isn't drawn until there's something in it.
 - **New users:** Home for someone who has run nothing leads with a welcome and the three steps (Terms, credit, a test job) as a progress line, whose next step is the screen's one primary; then the services, the GPUs online and their free credit.
+- **Settings (Account, and every screen under it):** the sections as a plain list on the left that stays in view, Sign out at its foot; on the right, sections of rows at most a form's width, each row its label and one line on it at the left and its control at the right. Notifications are one table by topic (Sessions, Money, Hosts, Account), a switch each for email and the app, the locked ones explained in one line above it and each marked with a lock and its reason. "Sign out everywhere" is a row like any other, with a danger button and a confirm dialog.
+- **Credit:** one balance card (what can be spent, then on one line what's on hold, bought and free, only the parts that aren't zero); billing details before Add credit, and Pay without a state is "Choose your state to pay", which takes the renter to the field; the history is one table (what, when, amount), a session's row its link.
+- **Switches** are 24 px tall (28 px on a touch screen), a whole target; on is ink, never volt.
 
 ## Buttons
 

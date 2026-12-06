@@ -45,10 +45,8 @@ export function NameRow({ name }: { name: string }) {
     return (
       <div className={ROW}>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-caption text-ink-subtle">Name</p>
-          <p className="truncate text-card font-semibold" title={name}>
-            {name}
-          </p>
+          <p className="text-small font-medium text-ink-subtle">Name</p>
+          <p className="text-body break-words text-ink">{name}</p>
         </div>
         <Button
           variant="ghost"
@@ -107,4 +105,4 @@ export function NameRow({ name }: { name: string }) {
 }
 
 /** A row of the account's facts: a caption and the value. Edit rows share its height. */
-export const ROW = "flex min-h-18 items-center gap-2 py-4";
+export const ROW = "flex min-h-16 items-center gap-4 py-4";

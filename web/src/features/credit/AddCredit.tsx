@@ -88,24 +88,45 @@ export function AddCredit({ details }: { details: UseQueryResult<BillingDetails>
         />
       )}
       <InvoiceLine details={details} />
-      <Button
-        block
-        large
-        busy={busy}
-        disabled={!available || !stateSet || amountPaise === null}
-        onClick={() => amountPaise !== null && void start(amountPaise)}
-      >
-        {amountPaise === null ? "Pay" : `Pay ${formatPaise(amountPaise)}`}
-      </Button>
+      {details.data && !stateSet ? (
+        // Not a dead button: without a state there's no invoice, so it takes the renter to the one field it needs.
+        <Button block large variant="secondary" onClick={focusState}>
+          Choose your state to pay
+        </Button>
+      ) : (
+        <Button
+          block
+          large
+          busy={busy}
+          disabled={!available || !stateSet || amountPaise === null}
+          why={
+            !available
+              ? "Payments aren't set up on this server"
+              : amountPaise === null
+                ? "Choose an amount first"
+                : undefined
+          }
+          onClick={() => amountPaise !== null && void start(amountPaise)}
+        >
+          {amountPaise === null ? "Pay" : `Pay ${formatPaise(amountPaise)}`}
+        </Button>
+      )}
       <PaymentLine payment={payment} available={available} />
     </Tile>
   );
 }
 
+/** Billing details' state field, above: scrolled to and focused, so the renter can pay once it's chosen. */
+function focusState() {
+  const field = document.getElementById("billing-details")?.closest("section")?.querySelector("select");
+  field?.scrollIntoView({ block: "center" });
+  field?.focus();
+}
+
 function chip(selected: boolean) {
   return cn(
     "flex min-h-touch items-center rounded-full px-4 text-small font-semibold transition-colors disabled:opacity-60",
-    selected ? "bg-surface-4 text-ink ring-1 ring-ink-tertiary" : "bg-surface-2 hover:bg-surface-3",
+    selected ? "bg-surface-3 text-ink ring-1 ring-ink" : "bg-surface-2 text-ink-muted hover:bg-surface-3",
   );
 }
 
@@ -131,13 +152,7 @@ function InvoiceLine({ details }: { details: UseQueryResult<BillingDetails> }) {
           {saved.gstin ? `, GSTIN ${saved.gstin}` : ""}.
         </>
       ) : (
-        <>
-          Choose your state under{" "}
-          <a href="#billing-details" className="font-semibold text-ink underline">
-            Billing details
-          </a>{" "}
-          first.
-        </>
+        <>Your state, under Billing details above, says who your invoice goes to.</>
       )}
     </p>
   );
@@ -173,7 +188,7 @@ function PaymentLine({ payment, available }: { payment: Payment; available: bool
       role={problem ? "alert" : "status"}
       className={cn(
         "min-h-9 text-small",
-        problem ? "text-danger" : payment.step === "added" ? "font-semibold text-live" : "text-ink-subtle",
+        problem ? "text-danger" : payment.step === "added" ? "font-semibold text-success" : "text-ink-subtle",
       )}
     >
       {text}

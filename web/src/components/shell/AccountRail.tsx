@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { PageHeader, type Crumb } from "@/components/ui/Headers";
 import { signOut } from "@/auth";
-import { useCachedMe, useMeAfterPaint } from "@/api/queries";
-import { RailColumns } from "@/components/shell/Layout";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { Tile } from "@/components/ui/Tile";
+import { FIT_FRAME } from "@/components/shell/Layout";
 import { cn } from "@/lib/cn";
 import { nav } from "@site/site";
 
-/** Account's laptop frame: the 320 px rail (the person, the sections, appearance, Sign out) and the screen beside it. */
+/**
+ * Account's laptop frame (web/DESIGN.md "Account"): a settings layout, the sections as a plain list on the left that
+ * stays in view, Sign out at its foot, and the section's rows beside it, at most a form's width.
+ */
 export function AccountRail({
   title,
   trail,
@@ -22,87 +22,46 @@ export function AccountRail({
   className?: string;
 }) {
   return (
-    <RailColumns
-      rail="sm"
-      fit={false}
-      left={
-        <>
-          <ProfileTile />
-          <SectionNav />
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="min-h-12 rounded-control border border-hairline bg-surface-1 text-small font-semibold hover:bg-surface-3"
-          >
-            Sign out
-          </button>
-        </>
-      }
-      right={
-        <div className="flex flex-col gap-4">
-          <PageHeader title={title} trail={trail} />
-          {/* The screen's own layout (a grid, for some) is its content's, never the header's. */}
-          <div className={cn("flex flex-col gap-4 2xl:gap-4", className)}>{children}</div>
-        </div>
-      }
-    />
-  );
-}
-
-/** Who this is: the raised card of the rail. The shapes are drawn first, so the name arriving moves nothing. */
-function ProfileTile() {
-  const me = useMeAfterPaint();
-  const kept = useCachedMe();
-  const name = me.data
-    ? (me.data.displayName ?? me.data.email ?? "You")
-    : kept
-      ? (kept.displayName ?? kept.emailName ?? "You")
-      : null;
-  return (
-    <Tile tone="raised" size="lg" aria-label="You" className="flex flex-col gap-4">
-      <span
-        aria-hidden="true"
-        className="flex size-16 items-center justify-center rounded-full border border-hairline bg-surface-3 text-title text-ink"
-      >
-        {(name ?? " ").charAt(0).toUpperCase()}
-      </span>
-      {name === null ? (
-        <span role="status" aria-label="Loading your account" className="flex flex-col">
-          <Skeleton className="skeleton h-7 w-1/2" />
-          <Skeleton className="skeleton h-5 w-3/4" />
-        </span>
-      ) : (
-        <span className="flex flex-col">
-          <span className="min-h-7 text-section break-words">{name}</span>
-          <span className="min-h-5 text-small break-words text-ink-subtle">{me.data?.email}</span>
-        </span>
-      )}
-    </Tile>
+    <div className={cn(FIT_FRAME, "grid grid-cols-1 gap-8 xl:cols-rail-sm")}>
+      <div className="flex flex-col gap-4 xl:sticky xl:top-20 xl:self-start">
+        <SectionNav />
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="flex min-h-control items-center rounded-control px-2 text-left text-button text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
+        >
+          Sign out
+        </button>
+      </div>
+      <div className="flex min-w-0 max-w-form flex-col gap-6">
+        <PageHeader title={title} trail={trail} />
+        {/* The screen's own layout (a grid, for some) is its content's, never the header's. */}
+        <div className={cn("flex flex-col gap-4", className)}>{children}</div>
+      </div>
+    </div>
   );
 }
 
 function SectionNav() {
   const [pathname] = useLocation();
   return (
-    <Tile as="div" className="p-2">
-      <nav aria-label="Account" className="flex flex-col gap-1">
-        {nav.accountSections.map(({ href, label }) => {
-          const current = pathname === href || (href === "/account/" && pathname === "/account");
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={current ? "page" : undefined}
-              className={cn(
-                "flex min-h-touch items-center rounded-control px-4 text-body",
-                current ? "bg-surface-3 font-semibold" : "font-semibold text-ink-subtle hover:text-ink",
-              )}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
-    </Tile>
+    <nav aria-label="Account" className="flex flex-col gap-1">
+      {nav.accountSections.map(({ href, label }) => {
+        const current = pathname === href || (href === "/account/" && pathname === "/account");
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={current ? "page" : undefined}
+            className={cn(
+              "flex min-h-control items-center rounded-control px-2 text-button transition-colors duration-press pointer-coarse:min-h-touch",
+              current ? "bg-surface-3 text-ink" : "text-ink-subtle hover:bg-surface-2 hover:text-ink",
+            )}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
