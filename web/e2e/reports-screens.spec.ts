@@ -136,9 +136,9 @@ test.describe("the credit history", () => {
       }),
     );
     await signIn(page, "ravi", "/credit/");
-    const row = page.getByRole("link", { name: /Refund after your report/ });
-    await expect(row).toContainText("+₹1.00");
-    await expect(row).toHaveAttribute("href", `/session/?id=${data.reportedSession.id}`);
+    const link = page.getByRole("link", { name: /Refund after your report/ });
+    await expect(page.getByRole("row").filter({ has: link })).toContainText("+₹1.00");
+    await expect(link).toHaveAttribute("href", `/session/?id=${data.reportedSession.id}`);
     await expectAccessible(page);
     await capture(page, info, "credit-report-refund");
   });

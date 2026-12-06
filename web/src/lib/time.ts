@@ -27,6 +27,8 @@ export function dayHeading(value: string, now: number): string {
 
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 export const formatTime = (value: string | number) => time.format(new Date(value));
+/** A day without its year: 21 Oct. */
+export const formatDayMonth = (value: string | number) => dayMonth.format(new Date(value));
 /** A day, written out: 21 Oct 2026. */
 export const formatDay = (value: string | number) => date.format(new Date(value));
 

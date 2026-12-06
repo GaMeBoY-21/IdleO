@@ -379,6 +379,8 @@ export const layout = {
   price: 112,
   /** An amount in the header, reserved so the label beside it never moves: up to ₹9,999.99. */
   amount: "9ch",
+  /** The host's next payout in the header ("21 Oct · ₹9,999.99"), reserved so the bar never moves as it arrives. */
+  payout: "15ch",
 } as const;
 
 /**

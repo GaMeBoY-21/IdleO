@@ -208,6 +208,8 @@ export function Account() {
 /** What Account says once mail to the person's address hard-bounced (ADR 0036); it goes when the address changes. */
 export const UNDELIVERABLE = "We couldn't email you: check your address";
 
+const STACKED_ROW = "flex min-h-16 flex-col items-start gap-2 py-4 md:flex-row md:items-center md:gap-4";
+
 export function Fact({
   label,
   value,
@@ -221,8 +223,10 @@ export function Fact({
   action?: React.ReactNode;
 }) {
   return (
-    <div className={ROW}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    // With an action, a phone puts it under the value, so an email has the row's whole width and its line count
+    // doesn't wait on the action's (CLS 0).
+    <div className={action ? STACKED_ROW : ROW}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 self-stretch md:self-auto">
         <p className="text-small font-medium text-ink-subtle">{label}</p>
         {value === undefined ? (
           <SkeletonLine size="card" width="w-1/2" />

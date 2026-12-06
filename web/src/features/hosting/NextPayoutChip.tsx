@@ -2,17 +2,17 @@ import { Landmark } from "lucide-react";
 import { usePayoutSummary } from "@/api/payouts";
 import { AppLink } from "@/components/ui/AppLink";
 import { formatPaise } from "@/lib/money";
-import { formatDay } from "@/lib/time";
+import { formatDayMonth } from "@/lib/time";
 import { HOST_PATHS } from "@/sites/host/paths";
 
 /**
  * The host's next payout in the top bar (web/DESIGN.md "Navigation"): when, and how much is payable now, a link to
- * Payouts. Its width is held before the summary arrives, so the bar never moves.
+ * Payouts. Its width is held for the day and up to ₹9,999.99 before the summary arrives, so the bar never moves.
  */
 export function NextPayoutChip() {
   const summary = usePayoutSummary().data;
   const text = summary
-    ? `${formatDay(summary.nextPayoutAt)}${summary.payablePaise > 0 ? ` · ${formatPaise(summary.payablePaise)}` : ""}`
+    ? `${formatDayMonth(summary.nextPayoutAt)}${summary.payablePaise > 0 ? ` · ${formatPaise(summary.payablePaise)}` : ""}`
     : "";
   return (
     <AppLink
@@ -21,7 +21,7 @@ export function NextPayoutChip() {
     >
       <Landmark aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
       <span className="text-ink-subtle">Next payout</span>
-      <span className="min-w-amount tabular text-ink">{text}</span>
+      <span className="min-w-payout tabular text-ink">{text}</span>
     </AppLink>
   );
 }

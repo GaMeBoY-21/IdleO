@@ -215,6 +215,13 @@ export async function expectAccessible(page: Page): Promise<void> {
   if (process.env.UI_REVIEW_DIR) {
     return;
   }
+  // Read from the top, as the screen opens: a click lower down leaves the page scrolled, a control half under the
+  // sticky top bar, and axe counts a covered control as a small target, though a person scrolls.
+  await page.evaluate(() => {
+    if (window.scrollY > 0) {
+      window.scrollTo(0, 0);
+    }
+  });
   // Contrast is measured on the settled screen, not halfway through a fade-in. Two frames first, so an animation
   // that something just opened has started, and is waited for, rather than missed.
   await page.evaluate(

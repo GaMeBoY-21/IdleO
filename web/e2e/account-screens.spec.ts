@@ -579,9 +579,6 @@ test.describe("the account", () => {
       email: false,
       inApp: true,
     });
-    // The click left the page scrolled, a switch half under the phone's sticky header; axe counts that as a small
-    // target, though a person scrolls. Read it as it opens.
-    await page.evaluate(() => window.scrollTo(0, 0));
     await expectAccessible(page);
     await capture(page, info, "account-saved");
   });
@@ -602,9 +599,6 @@ test.describe("the account", () => {
       "Messages about your money and your safety always stay on, so they can't be turned off.",
     );
     await expect(page.getByRole("switch", { name: "Low credit: email" })).toBeChecked();
-    // The click left the page scrolled, a switch half under the phone's sticky header; axe counts that as a small
-    // target, though a person scrolls. Read it as it opens.
-    await page.evaluate(() => window.scrollTo(0, 0));
     await expectAccessible(page);
     await capture(page, info, "account-switch-error");
   });
