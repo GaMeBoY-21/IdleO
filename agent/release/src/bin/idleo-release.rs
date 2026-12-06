@@ -7,6 +7,8 @@
 //! - `verify --public <path> <manifest>`: checks a manifest and its `.sig`, as the app will.
 //! - `blocklist …`: writes the abuse blocklist for the feed (ADR 0038): the distribution's list, a version that is now, and
 //!   the builds admins confirmed as abuse. It is signed with `sign` like a manifest, and checked with `verify-blocklist`.
+//! - `verify-distro --public <path> --tarball <path> <manifest>`: checks the sealed Linux image's manifest and its `.sig`, and
+//!   that the tarball is the one it names. It is signed with `sign`.
 //! - `upload …`: puts files in the release bucket (S3: MinIO locally, R2 in production), keys from the environment.
 #![forbid(unsafe_code)]
 
@@ -19,6 +21,7 @@ use base64::engine::general_purpose::STANDARD;
 use clap::{Parser, Subcommand};
 use ed25519_dalek::{Signer, SigningKey};
 use idleo_release::blocklist;
+use idleo_release::distro;
 use idleo_release::download::{hex, sha256_file};
 use idleo_release::manifest::{self, Artifact, CHANNEL, Distro, Manifest};
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
@@ -109,6 +112,17 @@ enum Command {
         /// The blocklist.
         blocklist: PathBuf,
     },
+    /// Check the sealed Linux image's manifest and its `.sig` against a public key, and that the tarball is the one it names.
+    VerifyDistro {
+        /// The public key file.
+        #[arg(long)]
+        public: PathBuf,
+        /// The tarball.
+        #[arg(long)]
+        tarball: PathBuf,
+        /// The image's manifest.
+        manifest: PathBuf,
+    },
     /// Put files in the release bucket, with keys from `IDLEO_RELEASE_S3_ACCESS_KEY_ID` and
     /// `IDLEO_RELEASE_S3_SECRET_ACCESS_KEY`.
     Upload {
@@ -148,6 +162,7 @@ fn main() -> ExitCode {
                 write_blocklist(&base, additions.as_deref(), version.as_deref(), &out)
             }
             Command::VerifyBlocklist { public, blocklist } => verify_blocklist(&public, &blocklist),
+            Command::VerifyDistro { public, tarball, manifest } => verify_distro(&public, &tarball, &manifest).await,
             Command::Upload { endpoint, bucket, region, create_bucket, files } => {
                 upload(&endpoint, &bucket, &region, create_bucket, &files).await
             }
@@ -262,16 +277,35 @@ fn sign(key: &Path, manifest_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn verify(public: &Path, manifest_path: &Path) -> Result<(), String> {
+/// A signed file, its signature and the public key to check it with.
+struct Signed {
+    bytes: Vec<u8>,
+    signature: Vec<u8>,
+    key: [u8; 32],
+}
+
+fn read_signed(public: &Path, path: &Path) -> Result<Signed, String> {
     let key = STANDARD
         .decode(std::fs::read_to_string(public).map_err(|e| format!("{}: {e}", public.display()))?.trim())
         .map_err(|_| "the public key isn't base64".to_owned())?;
     let key: [u8; 32] = key.try_into().map_err(|_| "the public key isn't 32 bytes".to_owned())?;
-    let bytes = std::fs::read(manifest_path).map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let signature = manifest::decode_signature(
-        &std::fs::read_to_string(sig_path(manifest_path)).map_err(|e| format!("the signature: {e}"))?,
+        &std::fs::read_to_string(sig_path(path)).map_err(|e| format!("the signature: {e}"))?,
     )
     .map_err(|e| e.to_string())?;
+    Ok(Signed { bytes, signature, key })
+}
+
+async fn verify_distro(public: &Path, tarball: &Path, manifest_path: &Path) -> Result<(), String> {
+    let Signed { bytes, signature, key } = read_signed(public, manifest_path)?;
+    let verified = distro::verify(&bytes, &signature, &key, tarball).await?;
+    println!("{} {} verifies.", tarball.display(), verified.version);
+    Ok(())
+}
+
+fn verify(public: &Path, manifest_path: &Path) -> Result<(), String> {
+    let Signed { bytes, signature, key } = read_signed(public, manifest_path)?;
     let verified = manifest::verify(&bytes, &signature, &key).map_err(|e| e.to_string())?;
     println!("{} {} verifies ({}% rollout).", manifest_path.display(), verified.version, verified.rollout_percent);
     Ok(())

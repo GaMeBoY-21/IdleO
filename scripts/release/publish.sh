@@ -11,7 +11,8 @@
 #
 # 1. builds the Windows programs with this version (scripts/build-windows.sh; --release-keys unless --dev);
 # 2. Authenticode-signs them (scripts/release/sign-windows.sh), before anything is hashed;
-# 3. zips the app, takes the distro tarball from dist/distro/ (scripts/build-distro.sh makes it);
+# 3. zips the app, takes the distro tarball from dist/distro/ (scripts/build-distro.sh makes and signs it), and refuses one
+#    whose signature isn't from this release's key: a changed file, or a development image in a real release;
 # 4. a real release also writes a CycloneDX software bill of materials for the app and for the Linux image
 #    (scripts/release/sbom.py), which go to the feed beside them;
 # 5. writes the manifest and signs it; 6. uploads the files, then the manifest and its signature.
@@ -91,6 +92,7 @@ fi
 release="$root/dist/release/$version"
 distro_version="$(tr -d '[:space:]' <agent/distro/VERSION)"
 tarball="$root/dist/distro/idleo-distro-$distro_version.tar.gz"
+distro_manifest="$root/dist/distro/idleo-distro-$distro_version.manifest.json"
 zip="$release/idleo-app-$version.zip"
 setup="$release/IdleO-Setup.exe"
 app_sbom="$release/idleo-app-$version.cdx.json"
@@ -100,6 +102,8 @@ idleo_release() { (cd "$root/agent" && cargo run --quiet --locked -p release --b
 
 if ! $manifest_only; then
   [[ -s "$tarball" ]] || { echo "publish: $tarball is missing: run scripts/build-distro.sh first" >&2; exit 1; }
+  [[ -s "$distro_manifest.sig" ]] || { echo "publish: $tarball isn't signed: build it again with scripts/build-distro.sh" >&2; exit 1; }
+  idleo_release verify-distro --public "$public" --tarball "$tarball" "$distro_manifest"
   IDLEO_APP_VERSION="$version" "$root/scripts/build-windows.sh" ${build_flags[@]+"${build_flags[@]}"}
   "$root/scripts/release/sign-windows.sh" "$root/dist/windows"
   rm -rf "$release"
@@ -128,7 +132,9 @@ idleo_release verify --public "$public" "$manifest"
 uploads=()
 if ! $manifest_only; then
   uploads+=("$zip=stable/$version/idleo-app-$version.zip" "$setup=stable/$version/IdleO-Setup.exe"
-    "$tarball=stable/distro/idleo-distro-$distro_version.tar.gz")
+    "$tarball=stable/distro/idleo-distro-$distro_version.tar.gz"
+    "$distro_manifest=stable/distro/idleo-distro-$distro_version.manifest.json"
+    "$distro_manifest.sig=stable/distro/idleo-distro-$distro_version.manifest.json.sig")
   if ! $dev; then
     uploads+=("$app_sbom=stable/$version/idleo-app-$version.cdx.json" "$distro_sbom=stable/distro/idleo-distro-$distro_version.cdx.json")
   fi

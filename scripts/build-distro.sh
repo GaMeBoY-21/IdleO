@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the sealed Linux image the Windows installer will import into WSL2 (agent/distro/README.md): the image for
 # linux/amd64 whatever machine this runs on (the laptops are x86-64, the product owner's Mac is not), its root filesystem as
-# dist/distro/idleo-distro-<version>.tar.gz, the tarball's SHA-256, and a manifest of what is in it.
+# dist/distro/idleo-distro-<version>.tar.gz, the tarball's SHA-256, and a signed manifest of what is in it.
 #
 #   scripts/build-distro.sh              build, using Docker's layer cache
 #   scripts/build-distro.sh --no-cache   build everything again (the reproducibility test does)
@@ -112,10 +112,10 @@ json.dump(
 )
 PY
 
-# TODO(signing): the one place the tarball is signed, once there is a code-signing certificate (the installer checks
-# the signature before it imports anything). Until then it is checked only against its SHA-256 and the manifest.
-sign_artifact() { :; }
-sign_artifact "$out/$tarball"
+# Signed as releases are (ADR 0034), with the key whose public half the image carries: the manifest, which names the tarball by
+# SHA-256. publish.sh releases only a tarball that verifies against the release's own key.
+cp "$context/release.pub" "$out/idleo-distro-$version.release.pub"
+"$root/scripts/release/sign-distro.sh" "$out/idleo-distro-$version.manifest.json" "$out/$tarball" "$context/release.pub"
 
 printf 'build-distro: %s: %s MB, sha256 %s, %s packages, %s s\n' "$tarball" \
   "$(($(wc -c <"$out/$tarball") / 1000000))" "$sha" "$(wc -l <"$out/idleo-distro-$version.packages.txt" | tr -d ' ')" "$((SECONDS - started))"

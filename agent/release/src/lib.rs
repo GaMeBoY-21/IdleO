@@ -28,6 +28,7 @@ pub mod browser;
 pub mod channel;
 pub mod crash;
 pub mod diagnostics;
+pub mod distro;
 pub mod download;
 pub mod drivers;
 pub mod install;

@@ -2,7 +2,7 @@
 
 The Windows installer will import this into WSL2 as its own distribution, `idleo`, so that renters' jobs run in a Linux
 space that is ours, locked down, and never the Store's or downloaded at install time.
-This folder builds it, now, with tests; the installer that imports it comes with the Windows app.
+This folder builds it, with tests; `IdleO-Setup.exe` imports it (ADR 0033).
 
 ## What is in it, and why
 
@@ -42,8 +42,11 @@ scripts/build-distro.sh --no-cache  # everything again
 - The GPU-check image is built first (also `linux/amd64`), `docker save`d and copied in.
 - The root filesystem is `docker export`ed and gzipped without a timestamp. The manifest has the version, the base
   digest, every package with its version, the size, the SHA-256 and the build date.
-- **Signing** comes with the code-signing certificate: the one place is `sign_artifact` in `scripts/build-distro.sh`
-  (`TODO(signing)`). Until then the installer can only check the SHA-256 and the manifest.
+- **Signed as releases are** (ADR 0034): the manifest, which names the tarball by SHA-256, is signed with the release key
+  whose public half the image carries (`scripts/release/sign-distro.sh`; the development key unless `IDLEO_RELEASE_KEY` is
+  set). `scripts/release/publish.sh` releases only an image that verifies against that release's key, so a changed file or a
+  development image never goes out. The installer and the updater import only a tarball with the size and SHA-256 the signed
+  release manifest names.
 - To move a pin forward (a base, containerd, the toolkit), change it in the `Dockerfile`, build, and run the test.
 
 ## Testing it

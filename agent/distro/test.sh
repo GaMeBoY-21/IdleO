@@ -163,6 +163,13 @@ else
 fi
 (cd "$out" && shasum -a 256 -c "idleo-distro-$version.tar.gz.sha256" >/dev/null) && pass "its SHA-256 file matches" || fail "its SHA-256 file matches"
 
+if "$root/agent/target/release/idleo-release" verify-distro --public "$out/idleo-distro-$version.release.pub" \
+  --tarball "$tarball" "$out/idleo-distro-$version.manifest.json" >/dev/null; then
+  pass "its manifest is signed by the key the image carries"
+else
+  fail "its manifest is signed by the key the image carries"
+fi
+
 # Reproducible, as far as the package list goes: byte-for-byte reproducibility isn't asked for yet (agent/distro/README.md).
 if $quick; then
   echo "SKIP  a second build from scratch (--quick)"
