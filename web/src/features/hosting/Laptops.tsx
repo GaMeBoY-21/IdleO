@@ -60,10 +60,12 @@ export function Laptops() {
         {failed || (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {machines
-              ? machines.map((host) => <MachineTile key={host.id} host={host} className="xl:h-host-panel" />)
-              : [0, 1].map((key) => <Skeleton key={key} tile className="h-service-card xl:h-host-panel" />)}
+              ? machines.map((host) => (
+                  <MachineTile key={host.id} host={host} className="xl:min-h-host-machine" />
+                ))
+              : [0, 1].map((key) => <Skeleton key={key} tile className="h-service-card xl:h-host-machine" />)}
             {/* Adding another is the grid's last tile: what it takes, and the one step. */}
-            <AddTile className="xl:h-host-panel" />
+            <AddTile className="xl:min-h-host-machine" />
           </div>
         )}
         {!hosts.isError && machines && machines.length > 0 && (

@@ -157,6 +157,7 @@ ${Object.entries(radii)
   --container-narrow: ${px(layout.narrow)};
   --container-price: ${px(layout.price)};
   --container-amount: ${layout.amount};
+  --container-payout: ${layout.payout};
   --ease-enter: ${motion.easing.enter};
   --ease-marketing: ${marketing.ease};
 ${Object.entries(marketing.type)

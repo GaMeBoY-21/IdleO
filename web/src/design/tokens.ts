@@ -324,6 +324,9 @@ export const spacing = {
   "home-panel": 256,
   /** The host's home from 1200 px: its row of the demand, the score and the last payouts, the same way. */
   "host-panel": 320,
+  /** A machine's card from 1200 px, on the home and Laptops: its state, name, GPU, what it's doing and its switch, and the
+   * placeholder drawn before it, one height, so nothing under them moves; a long name grows it. */
+  "host-machine": 384,
   recent: 320,
   /** The hero card's chart on the website. */
   "hero-chart": 168,
