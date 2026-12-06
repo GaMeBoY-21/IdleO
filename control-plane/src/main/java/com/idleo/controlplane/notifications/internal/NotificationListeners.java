@@ -23,7 +23,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
 /**
@@ -55,7 +54,7 @@ class NotificationListeners {
     }
 
     /** Something an admin must be told about their access or an approval (ADR 0051): in the app and by email. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(AdminNoticed event) {
         notifier.tell(
                 event.userId(),
@@ -65,7 +64,7 @@ class NotificationListeners {
     }
 
     /** A session that ran has ended and its last charge is posted: how it went, with what it cost. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(SessionSettled event) {
         var session = outcome(event.sessionId());
         if (session == null) {
@@ -107,7 +106,7 @@ class NotificationListeners {
     }
 
     /** A session that never ran: no GPU was free, or it failed before it started. Nothing was charged. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(SessionNeverRan event) {
         var session = outcome(event.sessionId());
         if (session == null) {
@@ -122,7 +121,7 @@ class NotificationListeners {
     }
 
     /** A renter's own image was blocked after its check: each owner once, for each of their images of it (ADR 0042). */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(ImageBlocked event) {
         for (var image : event.images()) {
             notifier.tell(
@@ -134,7 +133,7 @@ class NotificationListeners {
     }
 
     /** The renter's report on a session was answered: once a report. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(ReportResolved event) {
         var session = outcome(event.sessionId());
         if (session == null) {
@@ -148,7 +147,7 @@ class NotificationListeners {
     }
 
     /** A payout reached the host's UPI ID, or came back: once a payout (ADR 0040). */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(PayoutSettled event) {
         var message = event.outcome().equals("processed")
                 ? messages.payoutProcessed(event.netPaise(), event.tdsPaise())
@@ -161,7 +160,7 @@ class NotificationListeners {
     }
 
     /** The UPI ID payouts go to changed: told at once, by email too, so a change they didn't make is caught. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(PayoutMethodChanged event) {
         notifier.tell(
                 event.userId(),
@@ -171,7 +170,7 @@ class NotificationListeners {
     }
 
     /** Earnings already paid out were refunded to a renter: the owner is told what was taken and what's owed. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(EarningsClawedBack event) {
         notifier.tell(
                 event.ownerId(),
@@ -181,7 +180,7 @@ class NotificationListeners {
     }
 
     /** A top-up's credit is in: once a top-up. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(TopUpConfirmed event) {
         notifier.tell(
                 event.userId(),
@@ -191,7 +190,7 @@ class NotificationListeners {
     }
 
     /** What an owner's machines earned last week: once a week. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(WeekEarned event) {
         notifier.tell(
                 event.ownerId(),
@@ -201,7 +200,7 @@ class NotificationListeners {
     }
 
     /** A sign-in from a device the account hasn't used before, or a command line given a key: once each. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(NewDeviceSignedIn event) {
         notifier.tell(
                 event.userId(),
@@ -211,7 +210,7 @@ class NotificationListeners {
     }
 
     /** Outputs about to be deleted: once for the sessions found together. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(OutputsExpiring event) {
         var session = event.sessions() == 1 ? outcome(event.sessionId()) : null;
         notifier.tell(
@@ -223,7 +222,7 @@ class NotificationListeners {
     }
 
     /** A machine's app is too old to take work and can't update itself: once for each oldest supported release. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(HostUpdateNeeded event) {
         owners.ownerOf(event.hostId())
                 .ifPresent(ownerId -> notifier.tell(
@@ -242,7 +241,7 @@ class NotificationListeners {
     }
 
     /** At most one message and one email for each session, however often its credit dips under 10 minutes. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(SessionLowOnCredit event) {
         var session = outcome(event.sessionId());
         if (session == null || session.startedAt() == null || isFinal(session)) {
@@ -256,7 +255,7 @@ class NotificationListeners {
     }
 
     /** An attempt lost its host: the renter is told it is moving, and the host's owner that it went offline. */
-    @ApplicationModuleListener
+    @NoticeListener
     void on(AttemptLost event) {
         var session = outcome(event.sessionId());
         if (session == null) {

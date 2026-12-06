@@ -51,8 +51,8 @@ class DisputeController {
     }
 
     /**
-     * @param reason {@code didnt_start}, {@code failed}, {@code slow}, {@code wrong_output}, {@code charged_wrong} or
-     *     {@code other}
+     * @param reason {@code didnt_start}, {@code failed}, {@code slow}, {@code host_stopped}, {@code wrong_output},
+     *     {@code charged_wrong} or {@code other}
      * @param details what happened, up to 2,000 characters; empty or left out for none
      */
     record CreateDisputeRequest(

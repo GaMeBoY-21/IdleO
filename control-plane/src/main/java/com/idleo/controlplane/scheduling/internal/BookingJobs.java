@@ -1,5 +1,6 @@
 package com.idleo.controlplane.scheduling.internal;
 
+import com.idleo.controlplane.AsyncConfiguration;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.agentgateway.AgentCommands;
@@ -56,19 +57,19 @@ class BookingJobs {
         this.clock = clock;
     }
 
-    @Async
+    @Async(AsyncConfiguration.APPLICATION)
     @TransactionalEventListener
     void on(SessionRequested event) {
         matcher.match(event.sessionId());
     }
 
-    @Async
+    @Async(AsyncConfiguration.APPLICATION)
     @TransactionalEventListener
     void on(MatchRequested event) {
         matcher.match(event.sessionId());
     }
 
-    @Async
+    @Async(AsyncConfiguration.APPLICATION)
     @TransactionalEventListener
     void on(SessionCancelled event) {
         outcomes.withdraw(event.sessionId());

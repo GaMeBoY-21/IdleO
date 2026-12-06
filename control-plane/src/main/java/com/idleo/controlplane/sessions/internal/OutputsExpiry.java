@@ -32,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class OutputsExpiry {
 
     static final String TASK = "outputs-warning";
-    private static final int BATCH = 500;
+    private static final int BATCH = 200;
     /** Sessions due this soon after the first join its notice. */
     private static final Duration TOGETHER = Duration.ofDays(1);
 

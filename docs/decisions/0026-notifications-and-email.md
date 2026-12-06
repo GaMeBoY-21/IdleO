@@ -90,4 +90,5 @@ Account offered switches for five kinds that nothing sent. Each now has its even
 
 - **A new device is told by its family, not its exact browser.** The security log's `device` hash changes with every browser update, which would be a false alarm each month. `device_family` is the same hash with every version number left out. The browser's own words are still never stored.
 - **An agent that can update itself isn't worth a notice:** it does so when it's idle. The owner is told only when they have to act.
-- **The two on a timer go out in batches** (100 owners a minute, 500 renters a turn), keep their place in the database, and have an alert (`NoticesStopped`).
+- **The two on a timer go out in batches** (100 owners a minute, 200 sessions a turn), keep their place in the database, and have an alert (`NoticesStopped`).
+- **Listeners run a few at a time.** A batch of 100 events started 100 listeners, each holding a database connection and asking for a second to commit its own step, and the pool of 10 locked up with every request beside it. Module listeners now take turns (`events.listeners-at-once`), notices on an executor of their own (`events.notices-at-once`), and a notice holds no connection while the mail server answers. Matching a session keeps a thread of its own: a renter is waiting.

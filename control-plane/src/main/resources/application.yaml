@@ -533,6 +533,10 @@ events:
   # Publications whose listener failed are retried this often, once this old.
   retry-every: 30s
   retry-older-than: 30s
+  # How many listeners run at once on an instance (AsyncConfiguration): each holds a database connection while it works, so
+  # together they stay well inside the pool. The rest wait their turn.
+  listeners-at-once: 4
+  notices-at-once: 3
 
 agentgateway:
   # The agent stream (ADR 0011).
