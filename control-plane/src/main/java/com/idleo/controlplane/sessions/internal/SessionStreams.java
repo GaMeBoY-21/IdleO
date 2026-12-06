@@ -39,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
  * It closes after the last {@code session} event once the session is settled, and after a while in any case, so the
  * client reconnects with a fresh token. Changes arrive as hints ({@link SessionHints}); each stream also re-reads on
  * its own timer and sends only what differs, which covers the per-minute accrual, a lost hint and Valkey being down.
- * A renter has at most a few streams open on an instance.
+ * A renter has at most a few streams open, on every instance together ({@link OpenStreamCounts}).
  */
 @Component
 @EnableConfigurationProperties(SessionStreams.Properties.class)
@@ -48,7 +48,7 @@ class SessionStreams implements DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(SessionStreams.class);
 
     /**
-     * @param maxPerRenter the most streams one renter may have open on an instance
+     * @param maxPerRenter the most streams one renter may have open at once, whichever instances hold them
      * @param rereadEvery how often an open stream re-reads its session without a hint
      * @param keepAliveEvery how often a quiet stream sends a comment
      * @param maxOpen how long a stream stays open before it closes and the client reconnects
@@ -68,6 +68,7 @@ class SessionStreams implements DisposableBean {
     private final SessionStore store;
     private final SessionViews views;
     private final SessionLogs logs;
+    private final OpenStreamCounts counts;
     private final Properties properties;
     private final JsonMapper json;
     private final Set<Stream> open = ConcurrentHashMap.newKeySet();
@@ -83,20 +84,31 @@ class SessionStreams implements DisposableBean {
             SessionViews views,
             SessionLogs logs,
             SessionHints hints,
+            OpenStreamCounts counts,
             Properties properties,
             JsonMapper json) {
         this.store = store;
         this.views = views;
         this.logs = logs;
+        this.counts = counts;
         this.properties = properties;
         this.json = json;
         hints.listen(this::wake);
         timer.scheduleWithFixedDelay(this::tick, 1, 1, TimeUnit.SECONDS);
+        timer.scheduleWithFixedDelay(
+                () -> work.execute(() ->
+                        counts.renew(open.stream().map(stream -> stream.counted).toList())),
+                OpenStreamCounts.RENEW_EVERY.toSeconds(),
+                OpenStreamCounts.RENEW_EVERY.toSeconds(),
+                TimeUnit.SECONDS);
     }
 
     /** One open stream. Sends are serialised per stream. */
     private final class Stream {
         final UUID renterId;
+        /** How it counts towards the renter's most, across instances. */
+        final OpenStreamCounts.Counted counted;
+
         final UUID sessionId;
         final SseEmitter emitter;
         /** System.nanoTime() readings: these are timers, not times anything is billed or shown by. */
@@ -108,8 +120,9 @@ class SessionStreams implements DisposableBean {
         final Map<Integer, Integer> lastLogs = new HashMap<>();
         boolean closed;
 
-        Stream(UUID renterId, UUID sessionId, SseEmitter emitter, long now) {
-            this.renterId = renterId;
+        Stream(OpenStreamCounts.Counted counted, UUID sessionId, SseEmitter emitter, long now) {
+            this.renterId = counted.renterId();
+            this.counted = counted;
             this.sessionId = sessionId;
             this.emitter = emitter;
             this.openedAt = now;
@@ -171,14 +184,20 @@ class SessionStreams implements DisposableBean {
         synchronized void close() {
             if (!closed) {
                 closed = true;
-                open.remove(this);
+                forget();
                 emitter.complete();
             }
         }
 
         synchronized void drop() {
             closed = true;
-            open.remove(this);
+            forget();
+        }
+
+        private void forget() {
+            if (open.remove(this)) {
+                work.execute(() -> counts.close(counted));
+            }
         }
     }
 
@@ -187,8 +206,14 @@ class SessionStreams implements DisposableBean {
      * has checked the session is theirs and their account is active.
      */
     SseEmitter open(UUID renterId, UUID sessionId) {
-        long theirs =
+        // Only a name for the count: never stored, so not a UUIDv7 from the generator.
+        var counted = new OpenStreamCounts.Counted(renterId, UUID.randomUUID());
+        long theirs = switch (counts.open(counted, properties.maxPerRenter())) {
+            case OpenStreamCounts.Answer.Added _ -> 0;
+            case OpenStreamCounts.Answer.Full full -> full.open();
+            case OpenStreamCounts.Answer.Unknown _ ->
                 open.stream().filter(stream -> stream.renterId.equals(renterId)).count();
+        };
         if (theirs >= properties.maxPerRenter()) {
             throw ApiProblem.of(
                     Problem.TOO_MANY_STREAMS,
@@ -196,7 +221,7 @@ class SessionStreams implements DisposableBean {
         }
         // A little longer than the stream lasts, so it's always closed here, never by the container's timeout.
         var emitter = new SseEmitter(properties.maxOpen().plusMinutes(1).toMillis());
-        var stream = new Stream(renterId, sessionId, emitter, System.nanoTime());
+        var stream = new Stream(counted, sessionId, emitter, System.nanoTime());
         emitter.onCompletion(stream::drop);
         emitter.onTimeout(stream::close);
         emitter.onError(error -> stream.drop());
@@ -239,7 +264,16 @@ class SessionStreams implements DisposableBean {
     @Override
     public void destroy() {
         timer.shutdownNow();
+        // The streams close, and stop counting at once: their clients open them again on another instance.
         open.forEach(Stream::close);
-        work.shutdownNow();
+        work.shutdown();
+        try {
+            if (!work.awaitTermination(2, TimeUnit.SECONDS)) {
+                work.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            work.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 }

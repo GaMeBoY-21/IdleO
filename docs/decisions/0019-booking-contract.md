@@ -94,7 +94,7 @@ Every endpoint here serves all three clients, so none is shaped for the web app 
 - **Keeping inputs under `sessions/{id}/input/`, copied from the upload.** Lost: two ways to the same file, and a copy of every dataset for every session.
 - **Listing storage to find log chunks.** Lost: listing is slower, costs more on R2, and would trust whatever an attempt wrote; the reported seq names only what exists.
 - **WebSockets for the live view.** Lost: one-way updates are what's needed, SSE works through proxies and with `fetch`, and the CLI reads it with plain HTTP.
-- **A Valkey-backed count of open streams across instances.** Lost for now: it would put Valkey in the request path for opening a stream. The cap is per instance, which is one instance in Phase 1.
+- **A Valkey-backed count of open streams across instances.** Lost at first, with one instance: it would put Valkey in the request path for opening a stream. Built on 2026-12-06; see the addendum.
 
 ## Consequences
 
@@ -103,6 +103,12 @@ Every endpoint here serves all three clients, so none is shaped for the web app 
 - Uploads need storage's CORS rule (docs/runbooks/object-storage.md) before the browser can upload in production.
 - The agent now writes to its data folder (`work/`), and wipes each attempt's folder at the end and the whole folder at start.
 - A terminal status can wait up to 10 seconds for logs to flush.
-- **Open question:** the per-renter stream cap is per instance; it needs a shared count once there's more than one instance (Phase 3, multi-region).
+- The per-renter stream cap holds across instances (the addendum).
 - **Open question:** secret parameters (tokens a job needs) go through `Credentials`, designed later.
-- **Open question:** old logs are kept as long as outputs; their deletion comes with output retention.
+- Old logs are kept as long as outputs, and deleted with them (ADR 0037).
+
+## Addendum (2026-12-06): the stream cap holds across instances
+
+- **The gap:** each instance counted only its own streams, so a renter could open 10 on each of three.
+- **The count is in Valkey** (`OpenStreamCounts`): a sorted set for each renter, one member a stream, scored by when it stops counting (50 s). The instance holding a stream renews it every 15 s and removes it when it closes, so an instance that dies frees its streams by itself. Checking and adding is one script, so streams opened at once on different instances can't both be the tenth.
+- **When Valkey is down,** an instance counts its own streams, as before: the cap loosens, and opening a stream never fails for it.

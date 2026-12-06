@@ -55,7 +55,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>a job that must run once runs on one instance at a time, and each such job takes its lock by name;
  *   <li>a host whose stream is on B gets the offer for a booking made on A (ADR 0015), and a renter watching the
  *       session on A sees what its agent reports to B (ADR 0019);
- *   <li>a request limit counts across both, not per instance (ADR 0025);
+ *   <li>a request limit counts across both, not per instance (ADR 0025), and so does the cap on a renter's open event
+ *       streams (ADR 0019);
  *   <li>after Valkey loses its data (a restart), presence is unknown, never offline, until agents heartbeat.
  * </ul>
  */
@@ -352,6 +353,55 @@ class TwoInstancesTests {
         }
         assertThat(answered.subList(0, LOG_READS_PER_MINUTE)).doesNotContain(429);
         assertThat(answered.subList(LOG_READS_PER_MINUTE, answered.size())).containsOnly(429);
+    }
+
+    @Test
+    void theCapOnOpenStreamsHoldsAcrossBothInstances() throws Exception {
+        var jdbc = a.bean(JdbcTemplate.class);
+        ConnectedHost host = TestHosts.ready(b.mvc(), b.grpcPort(), jdbc, 2);
+        try {
+            var renter = TestUsers.signUp(a.mvc());
+            TestCredit.grant(a.context(), renter.id(), 50_000);
+            var session = book(a.mvc(), renter);
+            var offer = offerFor(new BookingWaits(a.mvc(), a.context(), b.context()), host, session, jdbc);
+            host.reply(offer, true, gpu.agent.v1.Session.OfferDeclineReason.OFFER_DECLINE_REASON_UNSPECIFIED);
+            host.ack(host.awaitStart(WAIT));
+            report(host, session, SessionStatus.newBuilder().setState(SessionState.SESSION_STATE_RUNNING));
+
+            // The test profile's most is 3: two on A and one on B, and then neither takes another.
+            for (var instance : List.of(a, b, a)) {
+                openStream(instance, renter, session).andExpect(request().asyncStarted());
+            }
+            for (var instance : List.of(a, b)) {
+                openStream(instance, renter, session).andExpect(status().isTooManyRequests());
+            }
+
+            // The session settles, the streams close, and they stop counting whichever instance held them.
+            report(
+                    host,
+                    session,
+                    SessionStatus.newBuilder()
+                            .setState(SessionState.SESSION_STATE_FAILED)
+                            .setError(SessionError.newBuilder().setCode("job_failed")));
+            var redis = a.bean(StringRedisTemplate.class);
+            var deadline = System.nanoTime() + WAIT.toNanos();
+            Long counted;
+            do {
+                Thread.sleep(100);
+                counted = redis.opsForZSet().zCard("sessions:streams:" + renter.id());
+            } while (counted != null && counted > 0 && System.nanoTime() < deadline);
+            assertThat(counted).isZero();
+        } finally {
+            host.disconnect();
+        }
+    }
+
+    private static org.springframework.test.web.servlet.ResultActions openStream(
+            Instance instance, TestUser renter, UUID session) throws Exception {
+        return instance.mvc()
+                .perform(get("/v1/sessions/" + session + "/events")
+                        .header("Authorization", renter.bearer())
+                        .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
