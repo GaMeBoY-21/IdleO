@@ -30,7 +30,7 @@ services:
       # A random host port, reachable from this machine only.
       - "127.0.0.1::5432"
   valkey:
-    image: valkey/valkey:9.1.4@sha256:3ab0eca823ebbf0fe352476ebac330ac9e5f14b592b9a954eab296d341e81b0e
+    image: valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
     labels:
       # Valkey speaks the Redis protocol; Spring Boot connects to it as Redis.
       org.springframework.boot.service-connection: redis

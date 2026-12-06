@@ -17,7 +17,7 @@ class TestcontainersConfiguration {
 
     /** Same image as compose.yaml; {@link ComposeImageTests} keeps the two identical. */
     static final String VALKEY_IMAGE =
-            "valkey/valkey:9.1.4@sha256:3ab0eca823ebbf0fe352476ebac330ac9e5f14b592b9a954eab296d341e81b0e";
+            "valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508";
 
     /** Throwaway, test-only, and distinctive, so log tests can prove it never appears. */
     static final String DATABASE_PASSWORD = "tc-only-password-3f9c1d";
