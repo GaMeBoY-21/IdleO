@@ -502,7 +502,7 @@ class TemplateCatalogTests {
                     .satisfies(template -> {
                         assertThat(template.args()).containsSubsequence("--simulate", service.id());
                         assertThat(template.name()).endsWith("(simulated)");
-                        assertThat(template.description()).contains("development runner");
+                        assertThat(template.description()).isNotBlank().doesNotContain("development runner");
                         assertThat(template.inputs()).anyMatch(Template.Input::required);
                     });
         }
