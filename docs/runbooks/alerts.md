@@ -98,6 +98,14 @@ Two alerts share this section.
 
 **Do:** an authentication error: `MAIL_USERNAME` and `MAIL_PASSWORD` (Resend's API key) were rotated or revoked. A sending limit: Resend's free plan stops at 100 emails a day (docs/runbooks/email.md); move to a paid plan. A domain error: the DNS records in docs/runbooks/email.md.
 
+## Notices stopped
+
+**Means:** a task that sends notices on a timer (the alert's `task`) hasn't finished on any instance for 6 hours. `weekly-earnings` tells owners what their machines earned, from Monday 9 am in India; `outputs-warning` tells renters 3 days before a session's outputs are deleted. Nothing is lost yet: both carry on from where they stopped. But outputs are still deleted on time, so a renter could lose files without a warning.
+
+**Check first:** Loki, `{service_name="control-plane"} |= "it carries on at the next turn"` or `|= "Warning renters about outputs"`: each failed turn logs its error. `jobs_one_at_a_time_total` with `outcome="skipped"` climbing and none `ran` means one instance holds the task's lock and is stuck.
+
+**Do:** fix what the error says (most often the database). For a stuck lock, restart the instance whose log says `Scheduled job ... took`. If `outputs-warning` was down for more than 2 days, pause the deletion until it has caught up: set `RETENTION_PERIODS_OUTPUTS` a few days longer, then put it back.
+
 ## Agents dropped
 
 **Means:** more than half the connected agents disconnected within 5 minutes, from at least 4. One home connection dropping is that host's business; half the fleet at once is ours: the control plane, its network or the load balancer.

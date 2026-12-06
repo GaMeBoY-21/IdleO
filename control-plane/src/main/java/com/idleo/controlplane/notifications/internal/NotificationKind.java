@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Every kind of message a person may be sent. Each can be
  * switched for email and for the app, except the kinds about money and safety, which are always on
- * ({@link #lockedReason()}). A kind that nothing sends yet still has its switch, so a choice made today
- * holds when it starts.
+ * ({@link #lockedReason()}). Every kind has a listener that sends it; a switch for one that nothing sends would be a
+ * promise we don't keep ({@code NotificationDeliveryTests} checks).
  */
 enum NotificationKind {
     SESSION_COMPLETED("session-completed", "Session finished", null, true),

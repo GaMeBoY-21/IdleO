@@ -28,7 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>{@code last_sign_in_at} is written at most once a minute per identity, so requests aren't
  *       writes.
  *   <li>A token whose {@code auth_time} is newer than any before it for this identity is a new sign-in: it goes in
- *       the security log (ADR 0037), once.
+ *       the security log (ADR 0037), once, and the person is told when it's from a new device ({@link NewDevices}).
  *   <li>The provider's verified email is the account's: when a token brings a different one, the account takes it
  *       and the change goes in the security log.
  *   <li>Once the account signed out everywhere, a token from a sign-in before then ({@code auth_time}, which a
@@ -49,6 +49,7 @@ class SignInService {
     private final SecurityLog security;
 
     private final Flags flags;
+    private final NewDevices devices;
 
     SignInService(
             JdbcClient jdbc,
@@ -58,7 +59,9 @@ class SignInService {
             Clock clock,
             IdentityProperties properties,
             SecurityLog security,
-            Flags flags) {
+            Flags flags,
+            NewDevices devices) {
+        this.devices = devices;
         this.flags = flags;
         this.properties = properties;
         this.security = security;
@@ -176,7 +179,7 @@ class SignInService {
                     .param("id", identity.id())
                     .update();
             if (updated == 1) {
-                security.record(SecurityLog.Kind.SIGN_IN, identity.userId());
+                devices.signedIn(identity.userId());
             }
         });
     }

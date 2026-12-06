@@ -2,7 +2,9 @@ package com.idleo.controlplane.agentgateway.internal;
 
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
+import com.idleo.controlplane.SemanticVersion;
 import com.idleo.controlplane.agentgateway.AgentCommands;
+import com.idleo.controlplane.agentgateway.HostUpdateNeeded;
 import com.idleo.controlplane.billing.HostEarnings;
 import com.idleo.controlplane.billing.HostEarningsChanged;
 import com.idleo.controlplane.hosts.AgentReleaseCached;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -59,6 +62,8 @@ class HostStatusSender {
     private final AgentCommands commands;
     private final ConnectedAgents connected;
     private final TransactionTemplate transactions;
+    private final ApplicationEventPublisher events;
+    private final String minimumAgentVersion;
 
     HostStatusSender(
             HostAgentRequests hosts,
@@ -68,7 +73,11 @@ class HostStatusSender {
             Blocklists blocklists,
             AgentCommands commands,
             ConnectedAgents connected,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ApplicationEventPublisher events,
+            AgentGatewayProperties properties) {
+        this.events = events;
+        this.minimumAgentVersion = properties.minimumAgentVersion();
         this.hosts = hosts;
         this.earnings = earnings;
         this.work = work;
@@ -83,9 +92,19 @@ class HostStatusSender {
     void welcomed(UUID hostId, String agentVersion, String blocklistVersion) {
         transactions.executeWithoutResult(status -> {
             queueStatus(hostId);
-            queueUpdate(hostId, agentVersion);
+            boolean updating = queueUpdate(hostId, agentVersion);
+            if (!updating && tooOld(agentVersion)) {
+                events.publishEvent(new HostUpdateNeeded(hostId, minimumAgentVersion));
+            }
             queueBlocklist(hostId, blocklistVersion);
         });
+    }
+
+    private boolean tooOld(String agentVersion) {
+        var oldest = SemanticVersion.parse(minimumAgentVersion).orElseThrow();
+        return SemanticVersion.parse(agentVersion)
+                .map(version -> version.compareTo(oldest) < 0)
+                .orElse(false);
     }
 
     /** The host rolled a version back: an update it hasn't received yet isn't sent any more. */
@@ -210,9 +229,9 @@ class HostStatusSender {
 
     /**
      * Queues the update the host should have, in place of any earlier one, or withdraws an undelivered one it should no
-     * longer get (its rollout lowered to stop a release, or rolled back there).
+     * longer get (its rollout lowered to stop a release, or rolled back there). Whether there is one.
      */
-    void queueUpdate(UUID hostId, String agentVersion) {
+    boolean queueUpdate(UUID hostId, String agentVersion) {
         var offered = releases.updateFor(hostId, agentVersion);
         if (offered.isEmpty()) {
             commands.withdrawFor(hostId, UPDATE_AGENT);
@@ -227,6 +246,7 @@ class HostStatusSender {
                                 .setManifestSignature(ByteString.copyFrom(update.signature()))
                                 .setAppUrl(update.appUrl())
                                 .setDistroUrl(update.distroUrl()))));
+        return offered.isPresent();
     }
 
     static HostState state(String standing) {

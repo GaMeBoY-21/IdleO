@@ -46,6 +46,25 @@ tests:
               summary: 'The mail provider refused about 9 emails in the last 15 minutes.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#email-failing
 
+  # Two instances: one finishes the task every few minutes, the other never gets its lock; then neither does.
+  - interval: 5m
+    input_series:
+      - series: 'tasks_age_seconds{job="control-plane", instance="cp-1", task="outputs-warning"}'
+        values: '60x24 300+300x100'
+      - series: 'tasks_age_seconds{job="control-plane", instance="cp-2", task="outputs-warning"}'
+        values: '0+300x125'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: NoticesStopped
+        exp_alerts: []
+      - eval_time: 9h
+        alertname: NoticesStopped
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, task: outputs-warning}
+            exp_annotations:
+              summary: 'Notices on a timer (outputs-warning) have stopped going out.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#notices-stopped
+
   # Two instances with 10 agents between them; one loses all 6 of its own at 10m.
   - interval: 30s
     input_series:

@@ -17,6 +17,9 @@
  *   <li>{@code PayoutSettled}, {@code PayoutMethodChanged} (payouts) and {@code EarningsClawedBack} (billing): a host's
  *       payout reached their UPI ID or came back, their payout UPI ID changed ("Not you? Contact us."), or earnings
  *       already paid out were refunded to a renter (ADR 0040). The locked payout kind: always in the app and by email.
+ *   <li>{@code TopUpConfirmed} and {@code WeekEarned} (billing), {@code OutputsExpiring} (sessions), {@code
+ *       NewDeviceSignedIn} (identity) and {@code HostUpdateNeeded} (agentgateway): credit that arrived, a week's earnings,
+ *       outputs about to be deleted, a sign-in from somewhere new, and a machine too old to take work.
  * </ul>
  *
  * <p>A person's choices (ADR 0024) decide each message: in the app, by email, both or neither, except the kinds

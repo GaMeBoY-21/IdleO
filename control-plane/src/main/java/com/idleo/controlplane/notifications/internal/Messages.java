@@ -158,6 +158,62 @@ class Messages {
                 .onHostSite();
     }
 
+    /** A top-up was paid (ADR 0039). */
+    Message topUpConfirmed(long amountPaise) {
+        return new Message(
+                Rupees.format(amountPaise) + " was added to your credit",
+                "Your top-up went through. Its receipt is on Credit, and credit you buy doesn't expire.",
+                "/credit/");
+    }
+
+    /** What an owner's machines earned from a Monday to its Sunday. */
+    Message weeklyEarnings(java.time.LocalDate weekStart, long netPaise, int machines) {
+        return new Message(
+                        "You earned " + Rupees.format(netPaise) + " last week",
+                        "That's from " + DAY.format(weekStart) + " to " + DAY.format(weekStart.plusDays(6)) + ", on "
+                                + (machines == 1 ? "one machine" : machines + " machines")
+                                + ". Earnings shows each session.",
+                        EARNINGS)
+                .onHostSite();
+    }
+
+    /** A sign-in from somewhere new: what it was, when, and what to do if it wasn't them. */
+    Message newDevice(String device, java.time.Instant at) {
+        return new Message(
+                "New sign-in to your account",
+                device + " signed in on " + HOLD_DAY.format(at)
+                        + ". If that was you, there's nothing to do. Not you? Sign out everywhere on Account, and revoke"
+                        + " any API key you don't know.",
+                "/account/");
+    }
+
+    /** Outputs about to be deleted; {@code session} only when it's the one. */
+    Message outputsExpiring(
+            @Nullable Outcome session, UUID sessionId, int sessions, java.time.Instant deletedFrom, long keptDays) {
+        var day = DAY.format(deletedFrom.atZone(INDIA));
+        var which = sessions == 1
+                ? (session == null ? SESSION_ENDED_FALLBACK : service(session)) + ": its outputs are"
+                : "The outputs of " + sessions + " sessions are";
+        return new Message(
+                "Download your outputs before " + day,
+                which + " deleted from " + day + ", " + keptDays
+                        + " days after a session ends. Download what you want to keep.",
+                sessions == 1 ? sessionLink(sessionId) + "#outputs" : "/sessions/");
+    }
+
+    /** A machine whose app is too old to take work and has no update coming to it. */
+    Message updateNeeded(String machineName, UUID hostId) {
+        return new Message(
+                        machineName + " needs an update",
+                        "Its IdleO app is too old to take new work, and it couldn't update itself. Download IdleO again and"
+                                + " run it on that machine; it stays linked to your account.",
+                        "/laptop/?id=" + hostId)
+                .onHostSite();
+    }
+
+    private static final java.time.ZoneId INDIA = java.time.ZoneId.of("Asia/Kolkata");
+    private static final java.time.format.DateTimeFormatter DAY =
+            java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.ENGLISH);
     private static final String EARNINGS = "/earnings/";
     private static final String PAYOUT_DETAILS = "/payout-details/";
     private static final java.time.format.DateTimeFormatter HOLD_DAY = java.time.format.DateTimeFormatter.ofPattern(

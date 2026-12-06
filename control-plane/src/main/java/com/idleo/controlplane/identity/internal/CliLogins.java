@@ -1,7 +1,6 @@
 package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.identity.SecurityLog;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -66,7 +65,7 @@ class CliLogins {
     private final IdGenerator ids;
     private final IdentityProperties properties;
     private final Clock clock;
-    private final SecurityLog security;
+    private final NewDevices devices;
     private final SecureRandom random = new SecureRandom();
 
     CliLogins(
@@ -76,8 +75,8 @@ class CliLogins {
             IdGenerator ids,
             IdentityProperties properties,
             Clock clock,
-            SecurityLog security) {
-        this.security = security;
+            NewDevices devices) {
+        this.devices = devices;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.keys = keys;
@@ -153,7 +152,7 @@ class CliLogins {
                     .param("now", Timestamp.from(now))
                     .param("id", id)
                     .update();
-            security.record(SecurityLog.Kind.CLI_SIGN_IN_APPROVED, userId);
+            devices.commandLineApproved(userId, login.deviceName());
             return new Approval.Approved(login.pending());
         });
     }

@@ -90,6 +90,24 @@ class HostService implements HostOwners, HostGpus {
     }
 
     @Override
+    public java.util.Map<UUID, UUID> ownersOf(java.util.Collection<UUID> hostIds) {
+        var owners = new java.util.HashMap<UUID, UUID>();
+        if (!hostIds.isEmpty()) {
+            jdbc.sql("select id, owner_user_id from hosts.hosts where id = any(cast(:ids as uuid[]))")
+                    // One array, not a parameter each: a fleet has more hosts than a statement may have parameters.
+                    .param(
+                            "ids",
+                            hostIds.stream()
+                                    .map(UUID::toString)
+                                    .collect(java.util.stream.Collectors.joining(",", "{", "}")))
+                    .query(rs -> {
+                        owners.put(rs.getObject("id", UUID.class), rs.getObject("owner_user_id", UUID.class));
+                    });
+        }
+        return owners;
+    }
+
+    @Override
     public List<UUID> ownersRunning(
             @org.jspecify.annotations.Nullable String minAgentVersion,
             @org.jspecify.annotations.Nullable String maxAgentVersion) {

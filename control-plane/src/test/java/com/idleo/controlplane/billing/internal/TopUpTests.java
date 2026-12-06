@@ -169,6 +169,11 @@ class TopUpTests {
         mvc.perform(get("/v1/wallet").header("Authorization", user.bearer()))
                 .andExpect(jsonPath("$.boughtPaise").value(50_000))
                 .andExpect(jsonPath("$.balancePaise").value(50_000));
+        var told = com.idleo.controlplane.Notices.await(jdbc, user.id(), "top-up-confirmed", 1);
+        assertThat(told).hasSize(1);
+        assertThat(told.getFirst())
+                .containsEntry("title", "₹500.00 was added to your credit")
+                .containsEntry("link", "/credit/");
     }
 
     @Test

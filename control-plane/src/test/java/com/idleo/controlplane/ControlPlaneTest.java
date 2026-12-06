@@ -16,7 +16,10 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+// The notices that go out on a timer are only sent by their own tests: a batch of other tests' people would be told,
+// and
+// emailed, in the middle of a test that counts emails.
+@SpringBootTest(properties = {"billing.weekly-earnings.every=PT24H", "sessions.outputs-warning.every=PT24H"})
 @AutoConfigureMockMvc
 @ExtendWith(NoSessionsLeftWaiting.class)
 @Import({

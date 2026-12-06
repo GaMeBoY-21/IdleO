@@ -107,6 +107,13 @@ class NotificationDeliveryTests {
             }
 
             @Override
+            public Map<UUID, UUID> ownersOf(java.util.Collection<UUID> hostIds) {
+                return hostIds.stream()
+                        .filter(owners::containsKey)
+                        .collect(java.util.stream.Collectors.toMap(id -> id, owners::get));
+            }
+
+            @Override
             public List<OwnedHost> ownedBy(UUID userId) {
                 return owners.entrySet().stream()
                         .filter(entry -> entry.getValue().equals(userId))
@@ -203,6 +210,20 @@ class NotificationDeliveryTests {
                         "We looked into your report on a Fine-tune a model session and didn't give anything back."
                                 + " Your job's own code stopped with an error.");
         assertThat(mail.sent()).hasSize(2);
+    }
+
+    @Test
+    void everyKindAPersonCanChooseIsSentBySomething() throws Exception {
+        var sources = new StringBuilder();
+        try (var files = java.nio.file.Files.list(
+                java.nio.file.Path.of("src/main/java/com/idleo/controlplane/notifications/internal"))) {
+            for (var file : files.toList()) {
+                sources.append(java.nio.file.Files.readString(file));
+            }
+        }
+        assertThat(NotificationKind.all())
+                .as("a switch for a kind nothing sends promises what we don't do")
+                .allMatch(kind -> sources.indexOf("NotificationKind." + kind.name()) >= 0);
     }
 
     @Test

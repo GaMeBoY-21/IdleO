@@ -15,6 +15,9 @@ public interface HostOwners {
     /** The user who owns the host, removed or not; empty for a host that doesn't exist. */
     java.util.Optional<UUID> ownerOf(UUID hostId);
 
+    /** The owner of each of these hosts, removed or not; a host that doesn't exist isn't in the map. */
+    java.util.Map<UUID, UUID> ownersOf(java.util.Collection<UUID> hostIds);
+
     /** Every machine the user owns, removed ones too, oldest first. */
     List<OwnedHost> ownedBy(UUID userId);
 

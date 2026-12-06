@@ -29,6 +29,18 @@ groups:
           summary: 'The mail provider refused about {{ printf "%.0f" $value }} emails in the last 15 minutes.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#email-failing
 
+      - alert: NoticesStopped
+        # No instance has finished a task that sends notices on a timer (each turns every few minutes) for 6 hours: owners
+        # aren't told what a week earned, or renters that their outputs are about to be deleted.
+        expr: min by (task) (tasks_age_seconds{job="control-plane"}) > 6 * 3600
+        for: 10m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Notices on a timer ({{ $labels.task }}) have stopped going out.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#notices-stopped
+
       - alert: AgentsDropped
         # More than half the connected agents went within 5 minutes, from at least 4: one home connection is the
         # host's business, half the fleet at once is ours (the control plane, its network or the load balancer).

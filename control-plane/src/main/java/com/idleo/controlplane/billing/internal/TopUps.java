@@ -7,6 +7,7 @@ import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.Rupees;
+import com.idleo.controlplane.billing.TopUpConfirmed;
 import com.idleo.controlplane.billing.VerifiedPans;
 import com.idleo.controlplane.identity.UserDirectory;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -67,6 +69,7 @@ class TopUps {
     private final Invoices invoices;
     private final BillingDetails billingDetails;
     private final VerifiedPans pans;
+    private final ApplicationEventPublisher events;
 
     TopUps(
             PayerHashes payers,
@@ -84,7 +87,9 @@ class TopUps {
             Gst gst,
             Invoices invoices,
             BillingDetails billingDetails,
-            VerifiedPans pans) {
+            VerifiedPans pans,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.pans = pans;
         this.billingDetails = billingDetails;
         this.gst = gst;
@@ -357,6 +362,8 @@ class TopUps {
                     .update();
             payers.keep(locked.id(), locked.userId(), payment.vpa());
             invoices.forTopUp(find(locked.id()).orElseThrow());
+            events.publishEvent(new TopUpConfirmed(
+                    locked.id(), locked.userId(), locked.amount().value()));
             metrics.paid(payment.method(), Duration.between(payment.createdAt(), clock.instant()));
             return true;
         }));

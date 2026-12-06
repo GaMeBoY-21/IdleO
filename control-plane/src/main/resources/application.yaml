@@ -291,6 +291,9 @@ billing:
   # The platform's commission on session charges, in percent (ADR 0017;
   # the plan is to test 15–25). The host's share is rounded down.
   commission-percent: 20
+  # Owners are told what the week before earned from Monday 9 am in India (ADR 0026), 100 owners a turn.
+  weekly-earnings:
+    every: 1m
   # The nightly check that every wallet equals the ledger (ADR 0014).
   reconciliation:
     cron: "0 30 2 * * *"
@@ -463,6 +466,11 @@ sessions:
     reread-every: 5s
     keep-alive-every: 15s
     max-open: 30m
+  # A renter is warned this long before a completed session's outputs are
+  # deleted (retention.periods.outputs), once a session (ADR 0026).
+  outputs-warning:
+    before: 3d
+    every: 10m
   # An uploaded input is staged before the job starts (ADR 0019), so the
   # timeout grows by its size at this rate: home internet, about 4 MB/s.
   input-staging-rate: 4MB

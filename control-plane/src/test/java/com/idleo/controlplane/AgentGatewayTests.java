@@ -188,6 +188,14 @@ class AgentGatewayTests {
 
         assertThat(redis.opsForHash().get("agentgateway:presence:" + agent.hostId, "update_required"))
                 .isEqualTo("true");
+        // No release is on its way to it, so its owner is told, once however often it connects (ADR 0026).
+        var owner = jdbc.queryForObject("select owner_user_id from hosts.hosts where id = ?", UUID.class, agent.hostId);
+        assertThat(Notices.await(jdbc, owner, "agent-update-needed", 1)).hasSize(1);
+        var again = TestAgent.open(track(agent.channel(grpcPort)));
+        again.send(TestAgent.hello("0.0.9", TestAgent.GPU_A));
+        again.next(WAIT);
+        Thread.sleep(300);
+        assertThat(Notices.of(jdbc, owner, "agent-update-needed")).hasSize(1);
     }
 
     @Test

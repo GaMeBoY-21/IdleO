@@ -1,12 +1,17 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.agentgateway.HostUpdateNeeded;
 import com.idleo.controlplane.billing.EarningsClawedBack;
+import com.idleo.controlplane.billing.TopUpConfirmed;
+import com.idleo.controlplane.billing.WeekEarned;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AdminNoticed;
+import com.idleo.controlplane.identity.NewDeviceSignedIn;
 import com.idleo.controlplane.images.ImageBlocked;
 import com.idleo.controlplane.payouts.PayoutMethodChanged;
 import com.idleo.controlplane.payouts.PayoutSettled;
 import com.idleo.controlplane.sessions.AttemptLost;
+import com.idleo.controlplane.sessions.OutputsExpiring;
 import com.idleo.controlplane.sessions.SessionCosts;
 import com.idleo.controlplane.sessions.SessionLowOnCredit;
 import com.idleo.controlplane.sessions.SessionNeverRan;
@@ -175,6 +180,67 @@ class NotificationListeners {
                 messages.clawedBack(event.amountPaise(), event.owedPaise(), event.sessionId(), event.at()));
     }
 
+    /** A top-up's credit is in: once a top-up. */
+    @ApplicationModuleListener
+    void on(TopUpConfirmed event) {
+        notifier.tell(
+                event.userId(),
+                NotificationKind.TOP_UP_CONFIRMED,
+                "top-up-confirmed:" + event.topUpId(),
+                messages.topUpConfirmed(event.amountPaise()));
+    }
+
+    /** What an owner's machines earned last week: once a week. */
+    @ApplicationModuleListener
+    void on(WeekEarned event) {
+        notifier.tell(
+                event.ownerId(),
+                NotificationKind.WEEKLY_EARNINGS,
+                "weekly-earnings:" + event.ownerId() + ":" + event.weekStart(),
+                messages.weeklyEarnings(event.weekStart(), event.netPaise(), event.machines()));
+    }
+
+    /** A sign-in from a device the account hasn't used before, or a command line given a key: once each. */
+    @ApplicationModuleListener
+    void on(NewDeviceSignedIn event) {
+        notifier.tell(
+                event.userId(),
+                NotificationKind.NEW_DEVICE_SIGN_IN,
+                "new-device:" + event.signInId(),
+                messages.newDevice(event.device(), event.at()));
+    }
+
+    /** Outputs about to be deleted: once for the sessions found together. */
+    @ApplicationModuleListener
+    void on(OutputsExpiring event) {
+        var session = event.sessions() == 1 ? outcome(event.sessionId()) : null;
+        notifier.tell(
+                event.renterId(),
+                NotificationKind.OUTPUTS_EXPIRING,
+                "outputs-expiring:" + event.sessionId(),
+                messages.outputsExpiring(
+                        session, event.sessionId(), event.sessions(), event.deletedFrom(), event.keptDays()));
+    }
+
+    /** A machine's app is too old to take work and can't update itself: once for each oldest supported release. */
+    @ApplicationModuleListener
+    void on(HostUpdateNeeded event) {
+        owners.ownerOf(event.hostId())
+                .ifPresent(ownerId -> notifier.tell(
+                        ownerId,
+                        NotificationKind.AGENT_UPDATE_NEEDED,
+                        "agent-update:" + event.hostId() + ":" + event.minimumVersion(),
+                        messages.updateNeeded(nameOf(ownerId, event.hostId()), event.hostId())));
+    }
+
+    private String nameOf(UUID ownerId, UUID hostId) {
+        return owners.ownedBy(ownerId).stream()
+                .filter(host -> host.id().equals(hostId))
+                .map(HostOwners.OwnedHost::name)
+                .findFirst()
+                .orElse("Your machine");
+    }
+
     /** At most one message and one email for each session, however often its credit dips under 10 minutes. */
     @ApplicationModuleListener
     void on(SessionLowOnCredit event) {
@@ -199,18 +265,12 @@ class NotificationListeners {
         var key = event.sessionId() + ":" + event.attempt();
         notifier.tell(session.renterId(), NotificationKind.HOST_LOST, "host-lost:" + key, messages.hostLost(session));
         sessions.hostOfAttempt(event.sessionId(), event.attempt())
-                .ifPresent(hostId -> owners.ownerOf(hostId).ifPresent(ownerId -> {
-                    var name = owners.ownedBy(ownerId).stream()
-                            .filter(host -> host.id().equals(hostId))
-                            .map(HostOwners.OwnedHost::name)
-                            .findFirst()
-                            .orElse("Your machine");
-                    notifier.tell(
-                            ownerId,
-                            NotificationKind.MACHINE_OFFLINE,
-                            "machine-offline:" + key,
-                            messages.machineOffline(name, hostId));
-                }));
+                .ifPresent(hostId -> owners.ownerOf(hostId)
+                        .ifPresent(ownerId -> notifier.tell(
+                                ownerId,
+                                NotificationKind.MACHINE_OFFLINE,
+                                "machine-offline:" + key,
+                                messages.machineOffline(nameOf(ownerId, hostId), hostId))));
     }
 
     private Outcome outcome(UUID sessionId) {
