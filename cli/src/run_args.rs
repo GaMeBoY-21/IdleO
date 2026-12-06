@@ -12,11 +12,13 @@ use crate::api::{
 use crate::brand::BIN_NAME;
 use crate::error::{CliError, Result};
 
-/// What an input is given: a link the job fetches inside its sandbox, or a local file or folder to upload.
+/// What an input is given: a link the job fetches inside its sandbox, a local file or folder to upload, or files uploaded
+/// before.
 #[derive(Debug, PartialEq, Eq)]
 pub enum InputValue {
     Url(String),
     Path(PathBuf),
+    Uploaded(uuid::Uuid),
 }
 
 /// Pairs each `--input` with the template's input it fills.
@@ -83,6 +85,10 @@ fn value_of(input: &TemplateInput, value: &str) -> Result<InputValue> {
         return Err(CliError::usage(format!("{} takes an https:// link, not files from this computer", input.name)));
     }
     let path = PathBuf::from(value);
+    // An upload's id, unless something on this computer is really called that.
+    if let (Ok(id), false) = (value.parse::<uuid::Uuid>(), path.exists()) {
+        return Ok(InputValue::Uploaded(id));
+    }
     let meta = std::fs::metadata(&path)
         .map_err(|e| CliError::usage(format!("{}: {value:?} can't be read ({e})", input.name)))?;
     match (&input.kind, meta.is_dir()) {

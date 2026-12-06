@@ -7,17 +7,19 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::api::{CreateSessionRequest, Outputs, ParamValue, SessionInput, SessionResponse, TemplateResponse};
+use crate::api::{
+    CreateSessionRequest, Outputs, ParamValue, QuoteResponse, SessionInput, SessionResponse, TemplateResponse,
+};
 use crate::brand::BIN_NAME;
 use crate::bytes_fmt::format_bytes;
-use crate::cli::RunArgs;
+use crate::cli::{BookingArgs, RunArgs};
 use crate::commands::reads::find;
 use crate::context::Context;
 use crate::error::{CliError, Exit, Result};
 use crate::files::{self, fingerprint};
 use crate::follow::{Outcome, Show, follow};
 use crate::gpu_class::parse_gpu_memory;
-use crate::money::{format_paise, parse_rupees};
+use crate::money::{format_paise, format_per_hour, parse_rupees};
 use crate::pending::PendingKeys;
 use crate::resume::ResumeStore;
 use crate::run_args::{InputValue, map_inputs, map_params, map_presets, parse_duration};
@@ -41,7 +43,78 @@ struct Finished<'a> {
     outputs: Option<&'a Outputs>,
 }
 
+/// A booking ready to send: its inputs are uploaded and its arguments checked against the template.
+struct Prepared {
+    request: CreateSessionRequest,
+    /// What was asked for, which the booking's Idempotency-Key is kept under.
+    asked: String,
+    uploaded: Vec<Uploaded>,
+}
+
 pub async fn run(ctx: &Context, stores: &Stores, args: &RunArgs) -> Result<()> {
+    let Prepared { request, asked, uploaded } = prepare(ctx, stores, &args.booking).await?;
+    let session = book(ctx, stores, &request, &asked, &uploaded).await?;
+    ctx.say(format!(
+        "Booked {}. It can cost at most {}.",
+        session.id,
+        format_paise(i64::try_from(request.max_spend_paise.get()).unwrap_or(i64::MAX))
+    ));
+    if args.detach {
+        ctx.result(&session, || format!("{}\nFollow it: {BIN_NAME} logs {} -f", session.id, session.id));
+        return Ok(());
+    }
+    let id = session.id.to_string();
+    match follow(ctx, &id, Show { logs: true }).await? {
+        Outcome::Detached => Ok(()),
+        Outcome::Settled(settled) => finish(ctx, &settled).await,
+    }
+}
+
+/// `quote`: what booking exactly this would hold and cost now (`POST /v1/session-quotes`, the same check as booking). It
+/// reserves nothing. Files on this computer are uploaded first, since the check reads them; `run` with the same files then
+/// uses that upload instead of sending them again.
+pub async fn quote(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<()> {
+    let prepared = prepare(ctx, stores, args).await?;
+    let quote: QuoteResponse = ctx.client.post("/v1/session-quotes", &prepared.request, None).await?;
+    let cap = i64::try_from(prepared.request.max_spend_paise.get()).unwrap_or(i64::MAX);
+    ctx.result(&quote, || describe_quote(&quote, cap));
+    Ok(())
+}
+
+/// The hold is what's set aside to start; `cap`, the spending cap, is the most it can cost.
+fn describe_quote(quote: &QuoteResponse, cap: i64) -> String {
+    let mut lines = vec![
+        format!(
+            "It would hold {} to start, and can cost at most {}.",
+            format_paise(quote.hold_paise),
+            format_paise(cap)
+        ),
+        match (&quote.price_paise_per_min, quote.hosts_fit_now) {
+            (Some(price), fit) if fit > 0 => format!(
+                "{fit} GPU{} fit now, at {}.",
+                if fit == 1 { "" } else { "s" },
+                if price.min == price.max {
+                    format_per_hour(i64::from(price.min))
+                } else {
+                    format!("{}–{}", format_per_hour(i64::from(price.min)), format_per_hour(i64::from(price.max)))
+                }
+            ),
+            _ => format!("No GPU that fits is free right now. `{BIN_NAME} gpus` shows what is."),
+        },
+    ];
+    lines.push(if quote.enough_credit {
+        format!("You have {} available, which is enough.", format_paise(quote.available_paise))
+    } else {
+        format!(
+            "You have {} available: {} short. Add credit in the web app.",
+            format_paise(quote.available_paise),
+            format_paise(quote.hold_paise - quote.available_paise)
+        )
+    });
+    lines.join("\n")
+}
+
+async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<Prepared> {
     ctx.client.require_key()?;
     let list: crate::api::TemplateList = ctx.client.get("/v1/templates", &[]).await?;
     let template = find(&list, &args.template)?;
@@ -65,6 +138,9 @@ pub async fn run(ctx: &Context, stores: &Stores, args: &RunArgs) -> Result<()> {
         match inputs.get(&input.name) {
             Some(InputValue::Url(url)) => {
                 given.insert(input.name.clone(), SessionInput { upload_id: None, url: Some(url.clone()) });
+            }
+            Some(InputValue::Uploaded(id)) => {
+                given.insert(input.name.clone(), SessionInput { upload_id: Some(*id), url: None });
             }
             Some(InputValue::Path(path)) => {
                 let done = upload(ctx, &stores.resume, path, &input.name).await?;
@@ -90,25 +166,11 @@ pub async fn run(ctx: &Context, stores: &Stores, args: &RunArgs) -> Result<()> {
         vram_needed_mb: shape.vram_mb,
         image_id,
     };
-    let session = book(ctx, stores, &request, &asked, &uploaded).await?;
-    ctx.say(format!(
-        "Booked {}. It can cost at most {}.",
-        session.id,
-        format_paise(i64::try_from(shape.max_spend.get()).unwrap_or(i64::MAX))
-    ));
-    if args.detach {
-        ctx.result(&session, || format!("{}\nFollow it: {BIN_NAME} logs {} -f", session.id, session.id));
-        return Ok(());
-    }
-    let id = session.id.to_string();
-    match follow(ctx, &id, Show { logs: true }).await? {
-        Outcome::Detached => Ok(()),
-        Outcome::Settled(settled) => finish(ctx, &settled).await,
-    }
+    Ok(Prepared { request, asked, uploaded })
 }
 
 /// The renter's own image for a template that runs one (ADR 0042), from `--image`; none for any other.
-fn image_for(args: &RunArgs, template: &TemplateResponse) -> Result<Option<uuid::Uuid>> {
+fn image_for(args: &BookingArgs, template: &TemplateResponse) -> Result<Option<uuid::Uuid>> {
     match (&args.image, template.own_image) {
         (Some(id), true) => id
             .trim()
@@ -133,7 +195,7 @@ pub struct Shape {
 }
 
 impl Shape {
-    fn of(args: &RunArgs, template: &TemplateResponse) -> Result<Self> {
+    fn of(args: &BookingArgs, template: &TemplateResponse) -> Result<Self> {
         let spend = match &args.max_spend {
             Some(text) => parse_rupees(text).map_err(CliError::usage)?,
             None => template.default_budget_paise.ok_or_else(|| {
@@ -191,6 +253,7 @@ pub fn asked_for(
     for (name, value) in inputs {
         let described = match value {
             InputValue::Url(url) => serde_json::json!({ "url": url }),
+            InputValue::Uploaded(id) => serde_json::json!({ "upload": id }),
             InputValue::Path(path) => {
                 let (root, files) = files::collect(path)?;
                 let place = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
@@ -334,6 +397,27 @@ mod tests {
         assert_eq!(asked(&inputs, 2, 20_000), asked(&inputs, 2, 20_000));
         let keys = crate::pending::PendingKeys::new(dir.path());
         assert_eq!(keys.key_for(&asked(&inputs, 2, 20_000)), keys.key_for(&asked(&inputs, 2, 20_000)));
+    }
+
+    #[test]
+    fn a_quote_says_the_hold_what_fits_and_whether_the_credit_does() {
+        let mut quote = QuoteResponse {
+            available_paise: 5_000,
+            ceiling_paise_per_min: 20,
+            enough_credit: false,
+            hold_paise: 12_000,
+            hosts_fit_now: 2,
+            price_paise_per_min: Some(crate::api::PriceRange { min: 12, max: 18 }),
+            vram_needed_mb: 8_192,
+        };
+        assert_eq!(
+            describe_quote(&quote, 50_000),
+            "It would hold ₹120.00 to start, and can cost at most ₹500.00.\n2 GPUs fit now, at ₹7.20/h–₹10.80/h.\nYou have ₹50.00 available: ₹70.00 short. Add credit in the web app."
+        );
+        quote.hosts_fit_now = 0;
+        quote.price_paise_per_min = None;
+        quote.enough_credit = true;
+        assert!(describe_quote(&quote, 50_000).contains("No GPU that fits is free right now."));
     }
 
     #[test]

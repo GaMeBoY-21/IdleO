@@ -4,7 +4,9 @@
 //! (src/error.rs); saying so on each one would only repeat it.
 #![allow(clippy::missing_errors_doc)]
 
+pub mod after;
 pub mod docs;
+pub mod files;
 pub mod images;
 pub mod keys;
 pub mod login;

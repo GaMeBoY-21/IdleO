@@ -46,6 +46,14 @@ Who you're signed in as.
 
 Your balance, what's held for running sessions, and what's available; all in paise.
 
+### `client.credit_history(limit: int = 20) -> list[HistoryEntry]`
+
+The newest movements of your credit, up to `limit`: grants, top-ups, sessions and what was given back.
+
+### `client.usage() -> MonthUsage`
+
+What you've run and spent this month, in all and day by day.
+
 ### `client.availability() -> Availability`
 
 Which GPU memory classes have a host online now, and their price.
@@ -77,6 +85,23 @@ Uploads a folder (every file, paths kept) or one file, straight to storage, and 
 for `inputs=`. Called again with the same files after a failure, it carries on from the last part storage
 took.
 
+### `client.uploads.list(limit: int = 20) -> list[UploadResponse]`
+
+Your newest uploads, up to `limit`.
+
+### `client.uploads.iter() -> Iterator[UploadResponse]`
+
+Your uploads, newest first, a page at a time as you read them. Any that's `ready` can be a session's input
+again, by its id.
+
+### `client.uploads.get(upload_id: str | uuid.UUID) -> UploadDetail`
+
+One of your uploads, and every file in it.
+
+### `client.uploads.delete(upload_id: str | uuid.UUID) -> None`
+
+Deletes an upload. Sessions that already used it keep their outputs.
+
 ## `client.sessions`
 
 Booking, finding and following sessions.
@@ -91,6 +116,14 @@ you made before. `max_spend_paise` is the most the session may cost, in paise (`
 template's usual budget if left out. `max_runtime` is seconds or a timedelta. `progress` shows the upload as it
 goes: by default only in a notebook. `max_spend` is the old name of `max_spend_paise`, kept for one release.
 `image` is your own image, or its id, for the `custom-image` template: checked and ready (`client.images`).
+
+### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None) -> QuoteResponse`
+
+What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
+`max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
+
+It's the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check
+reads them; `run()` with the same files then uses that upload. The arguments are `run()`'s.
 
 ### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None) -> Session`
 
@@ -188,6 +221,20 @@ Cancels a session that hasn't started; nothing is charged.
 
 What a completed session made: `outputs.list()` and `outputs.download(folder)`.
 
+### `session.rate(stars: int, comment: str | None = None) -> SessionRating`
+
+Rates the session from 1 to 5 stars once it has ended; only we read the comment. Rating again changes it,
+until `rateable_until`.
+
+### `session.rating() -> SessionRating`
+
+The rating you gave it, if any, and whether you still can.
+
+### `session.report(reason: str, details: str | None = None) -> DisputeResponse`
+
+Reports a problem with the session, within 7 days of its end (`client.reports.create()` lists the reasons).
+We look into it and may give credit back.
+
 ## `Outputs`
 
 `session.outputs`: what a completed session made.
@@ -200,6 +247,112 @@ The files, each with its size and a short-lived download link. Raises OutputsNot
 
 Downloads every file into `directory`, keeping its path; a file already whole is left, a part-way one is
 carried on. Returns where each went.
+
+## `client.images`
+
+Your own container images (`client.images`). Using one needs a verified PAN.
+
+### `client.images.submit(reference: str, *, username: str | None = None, token: str | None = None) -> Image`
+
+Queues a check of `reference` (a tag or a digest). A private registry needs `username` and a read-only
+`token`, which is kept sealed, used only to download the image, and never shown back. Call `wait()` on the
+result for the check.
+
+### `client.images.get(image_id: str | uuid.UUID) -> Image`
+
+
+
+### `client.images.list() -> list[Image]`
+
+Your images, newest first.
+
+### `client.images.can_use() -> tuple[bool, str | None]`
+
+Whether you may use your own images now, and if not, what to do.
+
+### `client.images.remove(image_id: str | uuid.UUID) -> None`
+
+Removes an image, and its registry token unless another of your images uses it.
+
+## `Image`
+
+One of your images and its check. Its fields are the API's `ImageResponse` (`state`, `reason`, `detail`,
+`progress`, `result`); `refresh()` reads it again.
+
+### `image.id`
+
+
+
+### `image.reference`
+
+
+
+### `image.state`
+
+`queued`, `checking`, `ready`, `blocked` or `failed` (not checked: check it again).
+
+### `image.detail`
+
+Why it's blocked or wasn't checked, in plain words.
+
+### `image.warnings`
+
+What the check found that doesn't block it: known vulnerabilities, secrets, a root USER, no shell.
+
+### `image.done`
+
+Whether its check has ended.
+
+### `image.refresh() -> Image`
+
+
+
+### `image.wait(timeout: float | None = None, *, progress: bool | None = None, check: bool = True) -> Image`
+
+Waits until the check has ended and returns the image. With `check` (the default) an image that isn't ready
+raises ImageNotChecked, which carries it. Raises WaitTimeout if `timeout` seconds pass first; the check goes on.
+`progress` shows it as it goes: by default only in a notebook.
+
+### `image.vulnerabilities() -> VulnerabilityList`
+
+Everything Trivy found, most severe first (at most 5,000), with the counts by severity.
+
+## `client.reports`
+
+Your reports (`client.reports`). `session.report()` makes one.
+
+### `client.reports.create(session_id: str | uuid.UUID, reason: str, details: str | None = None) -> DisputeResponse`
+
+Reports a problem with a session within 7 days of its end. `reason` is one of `didnt_start`, `failed`,
+`slow`, `host_stopped`, `wrong_output`, `charged_wrong` or `other`. A session is reported once.
+
+### `client.reports.get(report_id: str | uuid.UUID) -> DisputeResponse`
+
+One report: its state (`open`, `refunded` or `not_refunded`), our answer, and what was given back.
+
+### `client.reports.list(limit: int = 20) -> list[DisputeResponse]`
+
+Your newest reports, up to `limit`.
+
+### `client.reports.iter() -> Iterator[DisputeResponse]`
+
+Your reports, newest first, a page at a time as you read them.
+
+## `client.notifications`
+
+Your messages (`client.notifications`).
+
+### `client.notifications.list(limit: int = 20) -> list[InboxItem]`
+
+Your newest messages, up to `limit`.
+
+### `client.notifications.iter() -> Iterator[InboxItem]`
+
+Your messages, newest first, a page at a time as you read them.
+
+### `client.notifications.mark_read(message: InboxItem | str | uuid.UUID, *, and_older: bool = False) -> int`
+
+Marks a message as read, and with `and_older` every one before it too. Returns how many are left unread.
 
 ## Money
 

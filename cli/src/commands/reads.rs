@@ -1,11 +1,13 @@
-//! `credit`, `templates` and `gpus`: what you have, what you can run, and what's free now.
+//! `credit`, `templates`, `gpus`, `usage` and `notifications`: what you have, what you can run, what's free now, what you've
+//! run, and what we've told you.
 
 use jiff::Timestamp;
 
 use crate::api::{
-    Availability, HistoryPage, TemplateInputKind, TemplateList, TemplateQuestionKind, TemplateResponse, WalletResponse,
+    Availability, HistoryPage, InboxPage, MonthUsage, ReadRequest, TemplateInputKind, TemplateList,
+    TemplateQuestionKind, TemplateResponse, Unread, WalletResponse,
 };
-use crate::cli::{CreditArgs, CreditCommand, TemplatesArgs, TemplatesCommand};
+use crate::cli::{CreditArgs, CreditCommand, NotificationsArgs, TemplatesArgs, TemplatesCommand};
 use crate::context::Context;
 use crate::error::{CliError, Result};
 use crate::gpu_class::{CLASSES_GB, class_of};
@@ -177,5 +179,52 @@ pub async fn gpus(ctx: &Context) -> Result<()> {
             .collect();
         table(&["GPU MEMORY", "FREE NOW", "ONLINE", "PRICE"], &rows)
     });
+    Ok(())
+}
+
+pub async fn usage(ctx: &Context) -> Result<()> {
+    let month: MonthUsage = ctx.client.get("/v1/usage", &[]).await?;
+    ctx.result(&month, || {
+        let rows: Vec<Vec<String>> = month
+            .days
+            .iter()
+            .filter(|day| day.minutes > 0 || day.spent_paise != 0)
+            .map(|day| vec![day.date.to_string(), day.minutes.to_string(), format_paise(day.spent_paise)])
+            .collect();
+        if rows.is_empty() {
+            return format!("Nothing has run in {} yet.", month.month);
+        }
+        format!(
+            "{}\n\n{} in all: {} minutes, {}.",
+            table(&["DAY", "MINUTES", "SPENT"], &rows),
+            month.month,
+            month.minutes,
+            format_paise(month.spent_paise)
+        )
+    });
+    Ok(())
+}
+
+pub async fn notifications(ctx: &Context, args: &NotificationsArgs) -> Result<()> {
+    let page: InboxPage = ctx.client.get("/v1/notifications", &[("limit", args.limit.to_string())]).await?;
+    ctx.result(&page, || {
+        if page.items.is_empty() {
+            return "Nothing yet.".to_owned();
+        }
+        let now = Timestamp::now();
+        page.items
+            .iter()
+            .map(|item| {
+                let mark = if item.read { " " } else { "*" };
+                format!("{mark} {}  ({})\n  {}", item.title, ago(item.created_at, now), item.body)
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    });
+    if let (true, Some(newest)) = (args.read, page.items.first()) {
+        let read = ReadRequest { id: None, up_to: Some(newest.id) };
+        let left: Unread = ctx.client.post("/v1/notifications/read", &read, None).await?;
+        ctx.note(if left.unread == 0 { "All read.".to_owned() } else { format!("{} still unread.", left.unread) });
+    }
     Ok(())
 }

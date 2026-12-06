@@ -14,12 +14,21 @@ import httpx
 
 from idleo._events import Event, SessionEvent, SseParser
 from idleo._generated.errors import NoGpuFree, RateLimited
-from idleo._generated.models import SessionGpu, SessionLogPage, SessionResponse, StopRequest
+from idleo._generated.models import (
+    DisputeResponse,
+    RatingRequest,
+    SessionGpu,
+    SessionLogPage,
+    SessionRating,
+    SessionResponse,
+    StopRequest,
+)
 from idleo._http import Transport
 from idleo._notebook import Status
 from idleo._problem import IdleoError, NetworkError, ServerError, SessionNotCompleted, WaitTimeout
 from idleo.money import rupees
 from idleo.outputs import Outputs
+from idleo.reports import Reports
 
 #: How often logs are read even when the stream says nothing, and how long to wait before reconnecting.
 TICK = 2.0
@@ -213,6 +222,21 @@ class Session:
         """Cancels a session that hasn't started; nothing is charged."""
         self.data = self._transport.post(f"/v1/sessions/{self.id}/cancel", SessionResponse)
         return self
+
+    def rate(self, stars: int, comment: str | None = None) -> SessionRating:
+        """Rates the session from 1 to 5 stars once it has ended; only we read the comment. Rating again changes it,
+        until `rateable_until`."""
+        body = RatingRequest(stars=stars, comment=comment)
+        return self._transport.post(f"/v1/sessions/{self.id}/rating", SessionRating, body)
+
+    def rating(self) -> SessionRating:
+        """The rating you gave it, if any, and whether you still can."""
+        return self._transport.get(f"/v1/sessions/{self.id}/rating", SessionRating)
+
+    def report(self, reason: str, details: str | None = None) -> DisputeResponse:
+        """Reports a problem with the session, within 7 days of its end (`client.reports.create()` lists the reasons).
+        We look into it and may give credit back."""
+        return Reports(self._transport).create(self.id, reason, details)
 
     # The stream
 

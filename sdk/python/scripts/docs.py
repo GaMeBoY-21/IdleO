@@ -18,7 +18,10 @@ from idleo import Client, Session, errors, money
 from idleo._brand import PRODUCT
 from idleo._problem import exit_code_for
 from idleo.client import Sessions, Templates, Uploads
+from idleo.images import Image, Images
+from idleo.notifications import Notifications
 from idleo.outputs import Outputs
+from idleo.reports import Reports
 
 ROOT = Path(__file__).resolve().parents[3]
 PAGE = ROOT / "docs" / "site" / "generated" / "sdk.md"
@@ -116,10 +119,10 @@ def errors_table() -> list[str]:
 def page() -> str:
     lines = INTRO.splitlines()
     lines.append("")
-    lines += document("Client", "client", Client, ["me", "credit", "availability", "close"])
+    lines += document("Client", "client", Client, ["me", "credit", "credit_history", "usage", "availability", "close"])
     lines += document("client.templates", "client.templates", Templates, ["list", "get"])
-    lines += document("client.uploads", "client.uploads", Uploads, ["upload"])
-    lines += document("client.sessions", "client.sessions", Sessions, ["run", "create", "get", "list", "iter"])
+    lines += document("client.uploads", "client.uploads", Uploads, ["upload", "list", "iter", "get", "delete"])
+    lines += document("client.sessions", "client.sessions", Sessions, ["run", "quote", "create", "get", "list", "iter"])
     lines += document(
         "Session",
         "session",
@@ -142,9 +145,21 @@ def page() -> str:
             "stop",
             "cancel",
             "outputs",
+            "rate",
+            "rating",
+            "report",
         ],
     )
     lines += document("Outputs", "session.outputs", Outputs, ["list", "download"])
+    lines += document("client.images", "client.images", Images, ["submit", "get", "list", "can_use", "remove"])
+    lines += document(
+        "Image",
+        "image",
+        Image,
+        ["id", "reference", "state", "detail", "warnings", "done", "refresh", "wait", "vulnerabilities"],
+    )
+    lines += document("client.reports", "client.reports", Reports, ["create", "get", "list", "iter"])
+    lines += document("client.notifications", "client.notifications", Notifications, ["list", "iter", "mark_read"])
     lines += ["## Money", ""]
     for name in ("rupees", "paise"):
         function = getattr(money, name)

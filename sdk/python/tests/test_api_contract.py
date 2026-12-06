@@ -28,6 +28,24 @@ CALLS = [
     ("post", "/v1/sessions/{id}/stop", "session.stop()"),
     ("post", "/v1/sessions/{id}/cancel", "session.cancel()"),
     ("get", "/v1/sessions/{id}/outputs", "session.outputs"),
+    ("post", "/v1/session-quotes", "client.sessions.quote()"),
+    ("get", "/v1/sessions/{id}/rating", "session.rating()"),
+    ("post", "/v1/sessions/{id}/rating", "session.rate()"),
+    ("post", "/v1/disputes", "session.report() and client.reports.create(), with an Idempotency-Key"),
+    ("get", "/v1/disputes", "client.reports.list() and iter()"),
+    ("get", "/v1/disputes/{id}", "client.reports.get()"),
+    ("get", "/v1/uploads", "client.uploads.list() and iter()"),
+    ("get", "/v1/uploads/{id}", "client.uploads.get()"),
+    ("delete", "/v1/uploads/{id}", "client.uploads.delete()"),
+    ("get", "/v1/wallet/transactions", "client.credit_history()"),
+    ("get", "/v1/usage", "client.usage()"),
+    ("get", "/v1/notifications", "client.notifications.list() and iter()"),
+    ("post", "/v1/notifications/read", "client.notifications.mark_read()"),
+    ("get", "/v1/images", "client.images.list()"),
+    ("post", "/v1/images", "client.images.submit(), with an Idempotency-Key"),
+    ("get", "/v1/images/{id}", "client.images.get() and image.refresh()"),
+    ("delete", "/v1/images/{id}", "client.images.remove()"),
+    ("get", "/v1/images/{id}/vulnerabilities", "image.vulnerabilities()"),
 ]
 
 
@@ -41,7 +59,7 @@ def operation(method: str, path: str) -> dict:
 
 
 def test_the_creating_calls_take_an_idempotency_key():
-    for path in ("/v1/uploads", "/v1/sessions"):
+    for path in ("/v1/uploads", "/v1/sessions", "/v1/disputes", "/v1/images"):
         names = [p.get("name") for p in operation("post", path).get("parameters", [])]
         assert "Idempotency-Key" in names, path
 

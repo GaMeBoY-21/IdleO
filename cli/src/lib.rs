@@ -58,6 +58,10 @@ pub async fn execute(cli: Cli) -> Result<()> {
             let stores = Stores { resume: resume::ResumeStore::new(&dir), pending: pending::PendingKeys::new(&dir) };
             commands::run::run(&ctx, &stores, &args).await
         }
+        Command::Quote(args) => {
+            let stores = Stores { resume: resume::ResumeStore::new(&dir), pending: pending::PendingKeys::new(&dir) };
+            commands::run::quote(&ctx, &stores, &args).await
+        }
         Command::Ls(args) => commands::sessions::ls(&ctx, &args).await,
         Command::Status(args) => commands::sessions::status(&ctx, &args).await,
         Command::Logs(args) => commands::sessions::logs(&ctx, &args).await,
@@ -65,6 +69,12 @@ pub async fn execute(cli: Cli) -> Result<()> {
         Command::Stop(args) => commands::sessions::stop(&ctx, &args).await,
         Command::Cancel(args) => commands::sessions::cancel(&ctx, &args).await,
         Command::Outputs(args) => commands::outputs::outputs(&ctx, &args).await,
+        Command::Rate(args) => commands::after::rate(&ctx, &args).await,
+        Command::Report(args) => commands::after::report(&ctx, &args).await,
+        Command::Reports(args) => commands::after::reports(&ctx, &args).await,
+        Command::Files(args) => commands::files::files(&ctx, &args).await,
+        Command::Usage => commands::reads::usage(&ctx).await,
+        Command::Notifications(args) => commands::reads::notifications(&ctx, &args).await,
         Command::Keys(args) => commands::keys::keys(&ctx, args.command.as_ref()).await,
         Command::Images(args) => commands::images::images(&ctx, args.command.as_ref()).await,
         Command::Docs(_) => unreachable!("answered before the API is looked up"),

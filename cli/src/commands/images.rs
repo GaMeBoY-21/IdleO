@@ -1,4 +1,4 @@
-//! `images`, `images submit`, `images show` and `images remove` (ADR 0042): a renter's own container images and the check
+//! `images`, `images submit`, `images show`, `images vulnerabilities` and `images remove` (ADR 0042): a renter's own container images and the check
 //! each must pass on our server before it can run. A private registry's token is read from `IDLEO_REGISTRY_TOKEN` or, with
 //! `--token-stdin`, standard input: never from the command line, where it would land in the shell's history.
 
@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use crate::api::{ImageList, ImageResponse, ImageResponseState, NewImage};
+use crate::api::{ImageList, ImageResponse, ImageResponseState, NewImage, VulnerabilityList};
 use crate::brand::BIN_NAME;
 use crate::bytes_fmt::format_bytes;
 use crate::cli::ImagesCommand;
@@ -26,6 +26,7 @@ pub async fn images(ctx: &Context, command: Option<&ImagesCommand>) -> Result<()
             submit(ctx, reference, username.as_deref(), *token_stdin, *wait).await
         }
         Some(ImagesCommand::Show { id, wait }) => show(ctx, id, *wait).await,
+        Some(ImagesCommand::Vulnerabilities { id, limit }) => vulnerabilities(ctx, id, *limit).await,
         Some(ImagesCommand::Remove { id }) => remove(ctx, id).await,
     }
 }
@@ -171,6 +172,40 @@ fn describe(image: &ImageResponse) -> String {
         }
     }
     lines.join("\n")
+}
+
+async fn vulnerabilities(ctx: &Context, id: &str, limit: usize) -> Result<()> {
+    let image = get(ctx, id).await?;
+    let found: VulnerabilityList = ctx.client.get(&format!("/v1/images/{}/vulnerabilities", image.id), &[]).await?;
+    ctx.result(&found, || {
+        let counts = &found.counts;
+        let mut lines = vec![format!(
+            "{}: {} critical, {} high, {} medium, {} low.",
+            image.reference, counts.critical, counts.high, counts.medium, counts.low
+        )];
+        if !found.vulnerabilities.is_empty() {
+            let rows: Vec<Vec<String>> = found
+                .vulnerabilities
+                .iter()
+                .take(limit)
+                .map(|entry| {
+                    vec![
+                        entry.severity.to_string().to_lowercase(),
+                        entry.id.clone(),
+                        entry.package_name.clone(),
+                        entry.installed.clone(),
+                        if entry.fixed.is_empty() { "—".to_owned() } else { entry.fixed.clone() },
+                    ]
+                })
+                .collect();
+            lines.push(table(&["SEVERITY", "ID", "PACKAGE", "INSTALLED", "FIXED IN"], &rows));
+            if found.vulnerabilities.len() > limit {
+                lines.push(format!("{} more: --limit, or --json for all.", found.vulnerabilities.len() - limit));
+            }
+        }
+        lines.join("\n")
+    });
+    Ok(())
 }
 
 async fn remove(ctx: &Context, id: &str) -> Result<()> {

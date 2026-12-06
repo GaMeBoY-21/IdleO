@@ -28,6 +28,21 @@ const CALLS: &[(&str, &str, &str)] = &[
     ("post", "/v1/sessions/{id}/stop", "stop"),
     ("post", "/v1/sessions/{id}/cancel", "cancel"),
     ("get", "/v1/sessions/{id}/outputs", "outputs, run"),
+    ("post", "/v1/session-quotes", "quote"),
+    ("post", "/v1/sessions/{id}/rating", "rate"),
+    ("post", "/v1/disputes", "report"),
+    ("get", "/v1/disputes", "reports"),
+    ("get", "/v1/uploads", "files"),
+    ("get", "/v1/uploads/{id}", "files show"),
+    ("delete", "/v1/uploads/{id}", "files delete"),
+    ("get", "/v1/usage", "usage"),
+    ("get", "/v1/notifications", "notifications"),
+    ("post", "/v1/notifications/read", "notifications --read"),
+    ("get", "/v1/images", "images"),
+    ("post", "/v1/images", "images submit"),
+    ("get", "/v1/images/{id}", "images show"),
+    ("delete", "/v1/images/{id}", "images remove"),
+    ("get", "/v1/images/{id}/vulnerabilities", "images vulnerabilities"),
 ];
 
 fn contract() -> Value {

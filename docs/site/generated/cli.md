@@ -84,6 +84,26 @@ What GPUs are free now, by memory.
 idleo gpus
 ```
 
+## `idleo quote`
+
+What a booking would hold and cost now, without booking it.
+
+```
+idleo quote <TEMPLATE> [OPTIONS]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `<TEMPLATE>` | The template to run (see `templates`). |
+| `-i, --input <NAME=PATH\|URL\|ID>` | An input, as `name=PATH`, `name=https://…` or `name=ID`, a file you uploaded before (see `files`); repeat it for each input. With one input, `--input PATH` alone. |
+| `--param <NAME=VALUE>` | A parameter, as `name=value`. |
+| `--preset <QUESTION=OPTION>` | A question's answer, as `question=option`. |
+| `--max-spend <RUPEES>` | The most to spend on this session, in rupees; the template's usual budget if left out. |
+| `--max-price <RUPEES>` | The highest price you'll pay, in rupees an hour; the best GPU that fits is used if left out. |
+| `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
+| `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
+| `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
+
 ## `idleo run`
 
 Book a GPU for a template, then follow it until it ends.
@@ -95,15 +115,15 @@ idleo run <TEMPLATE> [OPTIONS]
 | Argument | What it does |
 | --- | --- |
 | `<TEMPLATE>` | The template to run (see `templates`). |
-| `-i, --input <NAME=PATH\|URL>` | An input, as `name=PATH` or `name=https://…`; repeat it for each input. With one input, `--input PATH` alone. |
+| `-i, --input <NAME=PATH\|URL\|ID>` | An input, as `name=PATH`, `name=https://…` or `name=ID`, a file you uploaded before (see `files`); repeat it for each input. With one input, `--input PATH` alone. |
 | `--param <NAME=VALUE>` | A parameter, as `name=value`. |
 | `--preset <QUESTION=OPTION>` | A question's answer, as `question=option`. |
 | `--max-spend <RUPEES>` | The most to spend on this session, in rupees; the template's usual budget if left out. |
 | `--max-price <RUPEES>` | The highest price you'll pay, in rupees an hour; the best GPU that fits is used if left out. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
-| `--detach` | Book and print the session's id, without following it. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
+| `--detach` | Book and print the session's id, without following it. |
 
 ## `idleo ls`
 
@@ -194,6 +214,103 @@ idleo outputs <ID> [OPTIONS]
 | `<ID>` | . |
 | `--download <DIR>` | Download the outputs into this folder; a partly downloaded file carries on. |
 
+## `idleo rate`
+
+Rate a session that ended, from 1 to 5 stars.
+
+```
+idleo rate <ID> <STARS> [OPTIONS]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `<ID>` | The session's id. |
+| `<STARS>` | How it went, from 1 to 5. |
+| `--comment <COMMENT>` | A few words about it, which only we read. |
+
+## `idleo report`
+
+Report a problem with a session that ended; we look into it and may give credit back.
+
+```
+idleo report <ID> [OPTIONS]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `<ID>` | The session's id. |
+| `--reason <REASON>` | What went wrong. |
+| `--details <DETAILS>` | What happened, in your words. |
+
+## `idleo reports`
+
+Your reports, and what we did about each.
+
+```
+idleo reports [OPTIONS]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `--limit <LIMIT>` | How many, newest first. Default: 20. |
+
+## `idleo files`
+
+The files you've uploaded, which a session can use again.
+
+```
+idleo files [OPTIONS] [COMMAND]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `--limit <LIMIT>` | How many, newest first. Default: 20. |
+
+### `idleo files show`
+
+One upload, and every file in it.
+
+```
+idleo files show <ID>
+```
+
+| Argument | What it does |
+| --- | --- |
+| `<ID>` | . |
+
+### `idleo files delete`
+
+Delete an upload. Sessions that already used it keep their outputs.
+
+```
+idleo files delete <ID>
+```
+
+| Argument | What it does |
+| --- | --- |
+| `<ID>` | . |
+
+## `idleo usage`
+
+What you've run and spent this month, day by day.
+
+```
+idleo usage
+```
+
+## `idleo notifications`
+
+What we've told you: sessions that ended, credit, your account.
+
+```
+idleo notifications [OPTIONS]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `--limit <LIMIT>` | How many, newest first. Default: 20. |
+| `--read` | Mark the ones shown, and everything older, as read. |
+
 ## `idleo keys`
 
 Your API keys.
@@ -261,6 +378,19 @@ idleo images show <ID> [OPTIONS]
 | --- | --- |
 | `<ID>` | . |
 | `--wait` | Wait until its check is done. |
+
+### `idleo images vulnerabilities`
+
+The known vulnerabilities its check found, most severe first.
+
+```
+idleo images vulnerabilities <ID> [OPTIONS]
+```
+
+| Argument | What it does |
+| --- | --- |
+| `<ID>` | . |
+| `--limit <LIMIT>` | How many to list; `--json` has them all. Default: 50. |
 
 ### `idleo images remove`
 

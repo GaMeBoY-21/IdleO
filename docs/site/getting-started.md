@@ -33,6 +33,16 @@ If something went wrong, you can report a problem with a session within 7 days o
 
 The command line, `idleo`, signs in through the web app and then runs, follows and downloads from your terminal; see the [Command line](/docs/cli/) reference. It isn't a packaged download yet; for now it is built from the project's repository. From Python, or a notebook, the [Python SDK](/docs/sdk/) does the same. Other scripts can call the [API](/docs/api/) with an API key made on your Account page.
 
+Everything you do with a session works from all three: a quote, booking, following, stopping, downloading, rating and reporting it, your files, your own images, your credit's history and the month's usage.
+
+Some things are only in the browser, on purpose, because an API key that leaked must not be able to do them, or because they need a person at a screen:
+
+- **Adding credit, refunds, invoices and billing details:** payments go through the payment company's own page.
+- **Making an API key and approving a new device.**
+- **Your account:** the Terms, what we notify you about, signing out everywhere, downloading your data, deleting your account, and appealing a decision.
+- **Messages to support.**
+- **Hosting:** linking a machine, its price, payouts and your PAN. These are on the host site.
+
 ## Where next
 
 - [What each GPU can run](/gpus/) and [what it costs](/pricing/)

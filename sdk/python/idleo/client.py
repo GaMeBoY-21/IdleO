@@ -22,11 +22,18 @@ from idleo._generated.errors import RateLimited
 from idleo._generated.models import (
     Availability,
     CreateSessionRequest,
+    HistoryEntry,
+    HistoryPage,
     MeResponse,
+    MonthUsage,
+    QuoteResponse,
     SessionList,
     SessionResponse,
     TemplateList,
     TemplateResponse,
+    UploadDetail,
+    UploadList,
+    UploadResponse,
     WalletResponse,
 )
 from idleo._http import Transport
@@ -36,6 +43,8 @@ from idleo._problem import IdleoError, NetworkError, ServerError, UsageError
 from idleo._resume import PendingKeys, ResumeStore
 from idleo._upload import Uploaded, Uploader
 from idleo.images import Image, Images
+from idleo.notifications import Notifications
+from idleo.reports import Reports
 from idleo.session import Session
 
 #: An image to run: one of yours, or its id.
@@ -91,6 +100,24 @@ class Uploads:
             status.update(f"{label}: {sent * 100 // total if total else 100}%  {sent:,} of {total:,} bytes")
 
         return Uploader(self._transport, self._resume, on_progress=show).upload(root, name, keep_record=keep_record)
+
+    def get(self, upload_id: str | uuid.UUID) -> UploadDetail:
+        """One of your uploads, and every file in it."""
+        return self._transport.get(f"/v1/uploads/{upload_id}", UploadDetail)
+
+    def iter(self) -> Iterator[UploadResponse]:
+        """Your uploads, newest first, a page at a time as you read them. Any that's `ready` can be a session's input
+        again, by its id."""
+        for page in self._transport.pages("/v1/uploads", UploadList, PAGE):
+            yield from page.uploads
+
+    def list(self, limit: int = 20) -> builtins.list[UploadResponse]:
+        """Your newest uploads, up to `limit`."""
+        return builtins.list(itertools.islice(self.iter(), limit))
+
+    def delete(self, upload_id: str | uuid.UUID) -> None:
+        """Deletes an upload. Sessions that already used it keep their outputs."""
+        self._transport.call("DELETE", f"/v1/uploads/{upload_id}")
 
     def forget(self, uploaded: Uploaded) -> None:
         """Lets go of a kept upload record, once the booking that used it has been answered."""
@@ -170,25 +197,44 @@ class Sessions:
         )
         return self._book(request, asked, [])
 
+    def quote(
+        self,
+        template: str,
+        *,
+        inputs: Mapping[str, args.InputValue] | None = None,
+        params: Mapping[str, Any] | None = None,
+        presets: Mapping[str, str] | None = None,
+        gpu_memory_gb: int | None = None,
+        max_spend_paise: int | None = None,
+        max_runtime: int | timedelta | None = None,
+        progress: bool | None = None,
+        image: ImageArg | None = None,
+    ) -> QuoteResponse:
+        """What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
+        `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
+
+        It's the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check
+        reads them; `run()` with the same files then uses that upload. The arguments are `run()`'s."""
+
+        def upload(name: str, path: Path) -> uuid.UUID:
+            return uuid.UUID(self._uploads._upload(path.expanduser(), name, progress, keep_record=True).id)
+
+        found = self._templates.get(template)
+        request, _ = self._request(
+            found, inputs, params, presets, gpu_memory_gb, max_spend_paise, max_runtime, upload, image
+        )
+        return self._transport.post("/v1/session-quotes", QuoteResponse, request)
+
     def get(self, session_id: str | uuid.UUID) -> Session:
         """One of your sessions by its id."""
         return Session(self._transport, self._transport.get(f"/v1/sessions/{session_id}", SessionResponse))
 
     def iter(self, *, active: bool | None = None) -> Iterator[Session]:
         """Your sessions, newest first, a page at a time as you read them. `active` keeps only those still going."""
-        cursor: str | None = None
-        while True:
-            params: dict[str, str | int | bool] = {"limit": PAGE}
-            if active is not None:
-                params["active"] = active
-            if cursor:
-                params["cursor"] = cursor
-            page = self._transport.get("/v1/sessions", SessionList, params)
+        params: dict[str, str | int | bool] = {} if active is None else {"active": active}
+        for page in self._transport.pages("/v1/sessions", SessionList, PAGE, params):
             for data in page.sessions:
                 yield Session(self._transport, data)
-            cursor = page.next_cursor
-            if not cursor or not page.sessions:
-                return
 
     def list(self, *, active: bool | None = None, limit: int = 20) -> builtins.list[Session]:
         """Your newest sessions, up to `limit`."""
@@ -336,6 +382,8 @@ class Client:
         self.uploads = Uploads(self._transport, ResumeStore(directory))
         self.sessions = Sessions(self._transport, directory, self.templates, self.uploads)
         self.images = Images(self._transport)
+        self.reports = Reports(self._transport)
+        self.notifications = Notifications(self._transport)
 
     def me(self) -> MeResponse:
         """Who you're signed in as."""
@@ -344,6 +392,18 @@ class Client:
     def credit(self) -> WalletResponse:
         """Your balance, what's held for running sessions, and what's available; all in paise."""
         return self._transport.get("/v1/wallet", WalletResponse)
+
+    def credit_history(self, limit: int = 20) -> builtins.list[HistoryEntry]:
+        """The newest movements of your credit, up to `limit`: grants, top-ups, sessions and what was given back."""
+        return builtins.list(itertools.islice(self._credit_entries(), limit))
+
+    def _credit_entries(self) -> Iterator[HistoryEntry]:
+        for page in self._transport.pages("/v1/wallet/transactions", HistoryPage, PAGE):
+            yield from page.entries
+
+    def usage(self) -> MonthUsage:
+        """What you've run and spent this month, in all and day by day."""
+        return self._transport.get("/v1/usage", MonthUsage)
 
     def availability(self) -> Availability:
         """Which GPU memory classes have a host online now, and their price."""

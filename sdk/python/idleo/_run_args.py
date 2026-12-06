@@ -61,6 +61,14 @@ def map_inputs(given: Mapping[str, InputValue] | None, template: TemplateRespons
     return mapped
 
 
+def _as_id(text: str) -> uuid.UUID | None:
+    """An upload's id written as text, as `client.uploads` and the command line show it."""
+    try:
+        return uuid.UUID(text)
+    except ValueError:
+        return None
+
+
 def _value_of(input_: TemplateInput, value: InputValue) -> Given:
     name = input_.name
     if isinstance(value, uuid.UUID):
@@ -74,6 +82,8 @@ def _value_of(input_: TemplateInput, value: InputValue) -> Given:
     if not input_.upload:
         raise UsageError(f"{name} takes an https:// link, not files from this computer")
     path = Path(value).expanduser()
+    if not path.exists() and isinstance(value, str) and (existing := _as_id(value)):
+        return Existing(existing)
     if not path.exists():
         raise UsageError(f"{name}: {str(value)!r} can't be read (no such file or folder)")
     if input_.kind == Kind.folder and not path.is_dir():

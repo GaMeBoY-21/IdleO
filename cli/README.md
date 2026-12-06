@@ -116,6 +116,21 @@ Download them: idleo outputs 01a12ffa-… --download ./out
 - **A dropped connection never books twice.** The booking's Idempotency-Key is kept in a file until the API answers, so running the same command again returns the session it made.
 - **Ctrl-C detaches.** It never stops the session; it prints the commands that follow or stop it.
 
+### Ask the price first
+
+```
+$ idleo quote fine-tune-simulated --input model=./my-model --input data=./train.jsonl
+It would hold ₹3.60 to start, and can cost at most ₹100.00.
+2 GPUs fit now, at ₹7.20/h–₹10.80/h.
+You have ₹250.00 available, which is enough.
+```
+
+It takes `run`'s flags, makes the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check reads them; `run` with the same files then uses that upload.
+
+### Your files
+
+`idleo files` lists what you've uploaded, with each one's id; `idleo files show ID` lists what's in it, and `idleo files delete ID` deletes it. Use one again without uploading it: `--input model=ID`.
+
 ### Your sessions
 
 ```
@@ -128,6 +143,11 @@ $ idleo logs 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # the whole log so fa
 $ idleo logs 01a12ffa-824c-7565-8c16-74ed14ef1c3d -f       # and carry on until it ends
 $ idleo watch 01a12ffa-824c-7565-8c16-74ed14ef1c3d         # state changes, no logs
 $ idleo stop 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # after a last checkpoint; --no-checkpoint to stop at once
+$ idleo rate 01a12ffa-824c-7565-8c16-74ed14ef1c3d 5        # once it has ended; --comment for a few words
+$ idleo report 01a12ffa-824c-7565-8c16-74ed14ef1c3d --reason slow --details "half the usual speed"
+$ idleo reports                                           # what we did about each
+$ idleo usage                                             # this month, day by day
+$ idleo notifications --read                              # what we've told you, then mark it read
 $ idleo cancel 01a12ffa-824c-7565-8c16-74ed14ef1c3d        # one that hasn't started
 ```
 

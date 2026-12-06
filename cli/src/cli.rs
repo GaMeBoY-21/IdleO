@@ -33,6 +33,8 @@ pub enum Command {
     Templates(TemplatesArgs),
     /// What GPUs are free now, by memory.
     Gpus,
+    /// What a booking would hold and cost now, without booking it.
+    Quote(BookingArgs),
     /// Book a GPU for a template, then follow it until it ends.
     Run(RunArgs),
     /// Your sessions.
@@ -49,6 +51,18 @@ pub enum Command {
     Cancel(SessionId),
     /// A session's outputs, and downloading them.
     Outputs(OutputsArgs),
+    /// Rate a session that ended, from 1 to 5 stars.
+    Rate(RateArgs),
+    /// Report a problem with a session that ended; we look into it and may give credit back.
+    Report(ReportArgs),
+    /// Your reports, and what we did about each.
+    Reports(PageArgs),
+    /// The files you've uploaded, which a session can use again.
+    Files(FilesArgs),
+    /// What you've run and spent this month, day by day.
+    Usage,
+    /// What we've told you: sessions that ended, credit, your account.
+    Notifications(NotificationsArgs),
     /// Your API keys.
     Keys(KeysArgs),
     /// Your own container images, and the check each passes before it can run.
@@ -106,12 +120,14 @@ pub enum TemplatesCommand {
     Show { id: String },
 }
 
+/// What to book: the same for `run` and `quote`.
 #[derive(Debug, Args)]
-pub struct RunArgs {
+pub struct BookingArgs {
     /// The template to run (see `templates`).
     pub template: String,
-    /// An input, as `name=PATH` or `name=https://…`; repeat it for each input. With one input, `--input PATH` alone.
-    #[arg(long, short = 'i', value_name = "NAME=PATH|URL")]
+    /// An input, as `name=PATH`, `name=https://…` or `name=ID`, a file you uploaded before (see `files`); repeat it for
+    /// each input. With one input, `--input PATH` alone.
+    #[arg(long, short = 'i', value_name = "NAME=PATH|URL|ID")]
     pub input: Vec<String>,
     /// A parameter, as `name=value`.
     #[arg(long, value_name = "NAME=VALUE")]
@@ -131,12 +147,104 @@ pub struct RunArgs {
     /// The longest it may run, like 90m or 2h.
     #[arg(long, value_name = "DURATION")]
     pub max_runtime: Option<String>,
-    /// Book and print the session's id, without following it.
-    #[arg(long)]
-    pub detach: bool,
     /// Your own image to run, by its id from `images` (for `custom-image`): checked and ready.
     #[arg(long, value_name = "IMAGE_ID")]
     pub image: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct RunArgs {
+    #[command(flatten)]
+    pub booking: BookingArgs,
+    /// Book and print the session's id, without following it.
+    #[arg(long)]
+    pub detach: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct RateArgs {
+    /// The session's id.
+    pub id: String,
+    /// How it went, from 1 to 5.
+    #[arg(value_parser = clap::value_parser!(u8).range(1..=5))]
+    pub stars: u8,
+    /// A few words about it, which only we read.
+    #[arg(long)]
+    pub comment: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ReportArgs {
+    /// The session's id.
+    pub id: String,
+    /// What went wrong.
+    #[arg(long, value_enum)]
+    pub reason: ReportReason,
+    /// What happened, in your words.
+    #[arg(long)]
+    pub details: Option<String>,
+}
+
+/// What can be wrong with a session (ADR 0028).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ReportReason {
+    DidntStart,
+    Failed,
+    Slow,
+    HostStopped,
+    WrongOutput,
+    ChargedWrong,
+    Other,
+}
+
+impl ReportReason {
+    /// The API's word for it.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::DidntStart => "didnt_start",
+            Self::Failed => "failed",
+            Self::Slow => "slow",
+            Self::HostStopped => "host_stopped",
+            Self::WrongOutput => "wrong_output",
+            Self::ChargedWrong => "charged_wrong",
+            Self::Other => "other",
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct PageArgs {
+    /// How many, newest first.
+    #[arg(long, default_value_t = 20)]
+    pub limit: u32,
+}
+
+#[derive(Debug, Args)]
+pub struct FilesArgs {
+    #[command(subcommand)]
+    pub command: Option<FilesCommand>,
+    /// How many, newest first.
+    #[arg(long, default_value_t = 20)]
+    pub limit: u32,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FilesCommand {
+    /// One upload, and every file in it.
+    Show { id: String },
+    /// Delete an upload. Sessions that already used it keep their outputs.
+    Delete { id: String },
+}
+
+#[derive(Debug, Args)]
+pub struct NotificationsArgs {
+    /// How many, newest first.
+    #[arg(long, default_value_t = 20)]
+    pub limit: u32,
+    /// Mark the ones shown, and everything older, as read.
+    #[arg(long)]
+    pub read: bool,
 }
 
 #[derive(Debug, Args)]
@@ -229,6 +337,13 @@ pub enum ImagesCommand {
         #[arg(long)]
         wait: bool,
     },
+    /// The known vulnerabilities its check found, most severe first.
+    Vulnerabilities {
+        id: String,
+        /// How many to list; `--json` has them all.
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+    },
     /// Remove an image, and its registry token unless another of your images uses it.
     Remove { id: String },
 }
@@ -280,11 +395,11 @@ mod tests {
         ])
         .unwrap();
         let Command::Run(run) = cli.command else { panic!("not run") };
-        assert_eq!(run.template, "fine-tune-simulated");
-        assert_eq!(run.input, ["model=./m", "data=./d.jsonl"]);
-        assert_eq!(run.param, ["epochs=3"]);
-        assert_eq!(run.preset, ["quality=quick"]);
-        assert_eq!(run.max_spend.as_deref(), Some("50"));
+        assert_eq!(run.booking.template, "fine-tune-simulated");
+        assert_eq!(run.booking.input, ["model=./m", "data=./d.jsonl"]);
+        assert_eq!(run.booking.param, ["epochs=3"]);
+        assert_eq!(run.booking.preset, ["quality=quick"]);
+        assert_eq!(run.booking.max_spend.as_deref(), Some("50"));
         assert!(run.detach);
     }
 
@@ -292,6 +407,16 @@ mod tests {
     fn global_flags_work_after_the_command() {
         let cli = Cli::try_parse_from(["idleo", "ls", "--json", "--api", "https://x.example", "--all"]).unwrap();
         assert!(cli.json && cli.api.as_deref() == Some("https://x.example"));
+    }
+
+    #[test]
+    fn a_rating_is_one_to_five_and_a_report_names_what_was_wrong() {
+        assert!(Cli::try_parse_from(["idleo", "rate", "id", "5", "--comment", "fast"]).is_ok());
+        assert!(Cli::try_parse_from(["idleo", "rate", "id", "6"]).is_err());
+        assert!(Cli::try_parse_from(["idleo", "report", "id"]).is_err(), "a report needs its reason");
+        let cli = Cli::try_parse_from(["idleo", "report", "id", "--reason", "wrong-output"]).unwrap();
+        let Command::Report(report) = cli.command else { panic!("not report") };
+        assert_eq!(report.reason.code(), "wrong_output");
     }
 
     #[test]

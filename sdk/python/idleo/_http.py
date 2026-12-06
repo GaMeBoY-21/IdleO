@@ -4,7 +4,7 @@ repeat (the same as the command line's client, cli/src/client.rs)."""
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, TypeVar
 
 import httpx
@@ -118,6 +118,21 @@ class Transport:
 
     def get(self, path: str, model: type[M], params: Mapping[str, str | int | bool] | None = None, **kw: Any) -> M:
         return parse(model, self.call("GET", path, params=params, retry=True, **kw))
+
+    def pages(
+        self, path: str, model: type[M], size: int = 100, params: Mapping[str, str | int | bool] | None = None
+    ) -> Iterator[M]:
+        """Every page of a list, one at a time as they're read, following `next_cursor` until there's none."""
+        cursor: str | None = None
+        while True:
+            asked: dict[str, str | int | bool] = {"limit": size, **(params or {})}
+            if cursor:
+                asked["cursor"] = cursor
+            page = self.get(path, model, asked)
+            yield page
+            cursor = getattr(page, "next_cursor", None)
+            if not cursor:
+                return
 
     def post(self, path: str, model: type[M], body: BaseModel | None = None, idempotency_key: str | None = None) -> M:
         return parse(model, self.post_raw(path, body, idempotency_key))
