@@ -32,6 +32,7 @@ use crate::host::{self, Host, Kind};
 use crate::lease_clock::LeaseClock;
 use crate::local;
 use crate::offers::{self, OfferFacts};
+use crate::outbox::Outbox;
 use crate::pki::{self, NewKey};
 use crate::runner::SessionRunner;
 use crate::state::{self, StateError};
@@ -249,7 +250,7 @@ enum Outcome {
 /// # Errors
 /// If the identity is missing or unsafe, or the GPUs can't be read at start.
 pub async fn run(mut options: RunOptions, mut shutdown: watch::Receiver<bool>) -> Result<(), RunError> {
-    state::load(&options.data_dir).map_err(RunError::State)?;
+    let host_id = state::load(&options.data_dir).map_err(RunError::State)?.host_id;
     let gpus = read_gpus(&options.gpus).await.map_err(RunError::Gpu)?;
     tracing::info!(gpus = gpus.len(), version = AGENT_VERSION, "agent starting");
 
@@ -258,12 +259,18 @@ pub async fn run(mut options: RunOptions, mut shutdown: watch::Receiver<bool>) -
         let readings = Arc::clone(&readings);
         Arc::new(move |gpus: &[String]| readings.take_usage(gpus))
     };
+    // What the last run still owed the control plane goes out on the first stream.
+    let (kept, waiting) = Outbox::open(&options.data_dir, host_id)
+        .map_err(|e| RunError::Sessions(format!("the waiting messages couldn't be opened: {e}")))?;
+    options.host.restore(Arc::clone(&kept), waiting.host);
     let (sessions, reports) = supervisor::new(
         Arc::clone(&options.lease_clock),
         utilisation,
         options.runner.clone(),
         gpus.iter().map(|gpu| gpu.uuid.clone()),
         options.data_dir.join("work"),
+        kept,
+        waiting.sessions,
     )
     .map_err(RunError::Sessions)?;
     // A job keeps running in its runner when the agent restarts (ADR 0035): pick those up before the first connection, so

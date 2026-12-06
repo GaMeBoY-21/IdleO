@@ -21,6 +21,7 @@ dependencies = [
  "jobcore",
  "nvml-wrapper",
  "pem",
+ "prost",
  "prost-types",
  "rcgen",
  "release",

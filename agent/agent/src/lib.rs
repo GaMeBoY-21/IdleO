@@ -23,6 +23,7 @@ pub mod limits;
 pub mod link;
 pub mod local;
 pub mod offers;
+pub mod outbox;
 pub mod owner;
 pub mod pki;
 pub mod runner;

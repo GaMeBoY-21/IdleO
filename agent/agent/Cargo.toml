@@ -33,6 +33,8 @@ clap = { version = "4.6.7", features = ["derive"] }
 getrandom = "0.4.3"
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 pem = "4.0.0"
+# The waiting messages on disk are the protocol's own bytes (outbox.rs).
+prost = "0.14.4"
 prost-types = "0.14.4"
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
 # HTTP for object storage, over our own rustls config (ring, the operating system's roots).

@@ -9,10 +9,11 @@
 //! - **What the host chose** ([`Host::set_settings`]): stored in `settings.toml` and applied at once.
 //! - **The tray's status**: pushed to every local-channel client on every change ([`Host::subscribe`]).
 //! - **The outbox**: `SetPause`, `Leave`, `UpdateResult` and `SelfTestReport`, kept until the control plane acks them
-//!   and sent again on every new stream, like the supervisor's statuses.
+//!   and sent again on every new stream, like the supervisor's statuses. A pause and the self-test's results are kept on
+//!   disk too ([`crate::outbox`]), so a restart sends them.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use agent_proto::v1::open_stream_request::Body as AgentBody;
@@ -27,6 +28,7 @@ use tokio::time::Instant;
 
 use crate::availability::{Availability, Inputs, OwnerPause, State};
 use crate::new_message_id;
+use crate::outbox::Outbox;
 use crate::owner::MachineInputs;
 use crate::settings;
 
@@ -178,6 +180,8 @@ pub struct Host {
     resumes: watch::Sender<u64>,
     /// The owner chose Quit IdleO: the agent shuts down and exits with [`channel::QUIT_BY_OWNER_EXIT_CODE`].
     quit: watch::Sender<bool>,
+    /// The outbox on disk, once the agent knows which host it is ([`Host::restore`]).
+    kept: OnceLock<Arc<Outbox>>,
 }
 
 impl Host {
@@ -250,6 +254,7 @@ impl Host {
             autostart: Arc::new(NoAutostart),
             resumes: watch::channel(0).0,
             quit: watch::channel(false).0,
+            kept: OnceLock::new(),
         })
     }
 
@@ -633,6 +638,30 @@ impl Host {
         self.window.subscribe()
     }
 
+    /// Keeps the outbox on disk from now on, and queues what the last run hadn't had acked (`waiting`) before anything
+    /// queued since. An older pause than one already queued is dropped.
+    pub fn restore(&self, kept: Arc<Outbox>, waiting: Vec<OpenStreamRequest>) {
+        let mut inner = self.lock();
+        for pending in &inner.outbox {
+            kept.keep(&pending.request);
+        }
+        let newer_pause = inner.outbox.iter().any(|pending| pending.kind == Kind::SetPause);
+        let mut restored = Vec::new();
+        for request in waiting {
+            let kind =
+                if matches!(request.body, Some(AgentBody::SetPause(_))) { Kind::SetPause } else { Kind::SelfTest };
+            if kind == Kind::SetPause && newer_pause {
+                kept.remove(&request.message_id);
+            } else {
+                restored.push(Pending { request, kind, sent_at: None });
+            }
+        }
+        inner.outbox.splice(0..0, restored);
+        let _ = self.kept.set(kept);
+        drop(inner);
+        self.changed.notify_one();
+    }
+
     /// Queues a message for the control plane, kept until acked. Returns its message id.
     pub fn queue(&self, body: AgentBody, kind: Kind) -> String {
         let request = OpenStreamRequest { message_id: new_message_id(), body: Some(body) };
@@ -643,7 +672,14 @@ impl Host {
         }
         // Only the latest pause matters: an older one not yet acked is dropped.
         if kind == Kind::SetPause {
-            inner.outbox.retain(|pending| pending.kind != Kind::SetPause);
+            for older in inner.outbox.extract_if(.., |pending| pending.kind == Kind::SetPause) {
+                if let Some(kept) = self.kept.get() {
+                    kept.remove(&older.request.message_id);
+                }
+            }
+        }
+        if let Some(kept) = self.kept.get() {
+            kept.keep(&request);
         }
         inner.outbox.push(Pending { request, kind, sent_at: None });
         drop(inner);
@@ -681,6 +717,9 @@ impl Host {
         let mut inner = self.lock();
         let index = inner.outbox.iter().position(|pending| pending.request.message_id == message_id)?;
         let kind = inner.outbox.remove(index).kind;
+        if let Some(kept) = self.kept.get() {
+            kept.remove(message_id);
+        }
         if kind == Kind::Leave {
             inner.leaving = Leaving::Done;
         }
@@ -955,6 +994,36 @@ mod tests {
         assert_eq!(host.acked(&latest), Some(Kind::SetPause));
         assert_eq!(host.acked(&latest), None);
         assert_eq!(host.due(now, Duration::ZERO), Vec::new());
+    }
+
+    #[tokio::test]
+    async fn a_pause_and_a_self_test_not_yet_acked_survive_a_restart() {
+        let (host, dir) = host();
+        let id = uuid::Uuid::now_v7();
+        let report = || AgentBody::SelfTestReport(agent_proto::v1::SelfTestReport::default());
+        // Queued before the agent knows which host it is, then after.
+        let test = host.queue(report(), Kind::SelfTest);
+        let (kept, waiting) = Outbox::open(dir.path(), id).unwrap();
+        host.restore(kept, waiting.host);
+        host.queue(pause_body(), Kind::SetPause);
+        let pause = host.queue(pause_body(), Kind::SetPause);
+
+        let (restarted, _other) = self::host();
+        let (kept, waiting) = Outbox::open(dir.path(), id).unwrap();
+        restarted.restore(kept, waiting.host);
+        let sent: Vec<_> =
+            restarted.due(Instant::now(), Duration::ZERO).into_iter().map(|message| message.message_id).collect();
+        assert_eq!(sent, [test.clone(), pause.clone()], "once each, and only the latest pause");
+        assert_eq!(restarted.acked(&test), Some(Kind::SelfTest));
+
+        // The owner pauses again before the old pause is sent: only the new one goes.
+        let (again, _third) = self::host();
+        let newer = again.queue(pause_body(), Kind::SetPause);
+        let (kept, waiting) = Outbox::open(dir.path(), id).unwrap();
+        again.restore(kept, waiting.host);
+        assert_eq!(again.acked(&pause), None);
+        assert_eq!(again.acked(&newer), Some(Kind::SetPause));
+        assert_eq!(Outbox::open(dir.path(), id).unwrap().1.host, Vec::new());
     }
 
     #[test]

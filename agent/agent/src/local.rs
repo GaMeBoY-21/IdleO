@@ -309,6 +309,8 @@ mod tests {
             None,
             Vec::<String>::new(),
             dir.path().join("work"),
+            crate::outbox::Outbox::open(dir.path(), uuid::Uuid::nil()).unwrap().0,
+            Vec::new(),
         )
         .unwrap();
         let self_test: SelfTestFn = Arc::new(|_quick| {
@@ -460,6 +462,8 @@ mod tests {
                 None,
                 Vec::<String>::new(),
                 dir.path().join("work"),
+                crate::outbox::Outbox::open(dir.path(), uuid::Uuid::nil()).unwrap().0,
+                Vec::new(),
             )
             .unwrap();
             let context = Context {

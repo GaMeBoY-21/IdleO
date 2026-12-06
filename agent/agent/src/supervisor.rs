@@ -10,8 +10,8 @@
 //!   deadlines before anything else, so after the machine wakes from sleep the first thing that
 //!   happens is fencing whatever lapsed meanwhile.
 //! - **Statuses** go out on every state change and checkpoint, kept until acked and resent, and all
-//!   resent on a new stream. They're in memory for now; the persistent store comes with the Docker
-//!   runner.
+//!   resent on a new stream. They're kept on disk too ([`crate::outbox`]), so a restart sends what the last run
+//!   still owed.
 //! - **Usage** (ADR 0017): one `UsageReport` per whole minute of each attempt, counted on the lease
 //!   clock from its first RUNNING, with `minute_index` = `minute_index_base` plus the minute's count,
 //!   and the last, partial minute when the job ends, with its real seconds. Nothing after a lease
@@ -44,6 +44,7 @@ use uuid::Uuid;
 use crate::lease_clock::LeaseClock;
 use crate::logs::{self, LogEvent, LogWriter};
 use crate::new_message_id;
+use crate::outbox::Outbox;
 use crate::runner::{Adopted, Fence, Job, Report, SessionRunner};
 use crate::staging;
 use crate::storage::{Grant, ObjectStore, S3Store};
@@ -79,7 +80,7 @@ pub struct Shared {
 }
 
 impl Shared {
-    /// Locks the supervisor. Every method is quick and never waits on I/O.
+    /// Locks the supervisor. Every method is quick: the only I/O is keeping a message it queues, a small file.
     pub fn lock(&self) -> MutexGuard<'_, Supervisor> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -189,11 +190,24 @@ impl Attempt {
     }
 
     fn is_live(&self) -> bool {
-        !matches!(
-            self.state,
-            SessionState::Succeeded | SessionState::Failed | SessionState::Stopped | SessionState::LeaseExpired
-        )
+        !is_over(self.state)
     }
+}
+
+/// Whether an attempt in `state` has ended.
+fn is_over(state: SessionState) -> bool {
+    matches!(state, SessionState::Succeeded | SessionState::Failed | SessionState::Stopped | SessionState::LeaseExpired)
+}
+
+/// The session a waiting message is about.
+fn session_of(request: &OpenStreamRequest) -> Option<Uuid> {
+    let session_id = match request.body.as_ref()? {
+        AgentBody::SessionStatus(status) => &status.session_id,
+        AgentBody::UsageReport(report) => &report.session_id,
+        AgentBody::AbuseSignal(signal) => &signal.session_id,
+        _ => return None,
+    };
+    Uuid::parse_str(session_id).ok()
 }
 
 struct Queued {
@@ -229,13 +243,16 @@ pub struct Supervisor {
     attempts: HashMap<Uuid, Attempt>,
     seen_commands: HashSet<String>,
     outbox: Vec<Queued>,
+    /// The same messages on disk, for a restart.
+    kept: Arc<Outbox>,
     reports: mpsc::UnboundedSender<Tagged>,
     changed: Arc<Notify>,
 }
 
 /// A new supervisor, and the receiver its background task ([`supervise`]) reads runner reports from. Attempts'
 /// scratch folders go under `work_root`, which is emptied now: nothing runs yet, so anything there is left from
-/// before a crash.
+/// before a crash. `waiting` is what the last run hadn't had acked, which `kept` still holds: it goes out on the first
+/// stream.
 ///
 /// # Errors
 /// If a runner is given but the storage client can't be built, or `work_root` can't be emptied.
@@ -245,6 +262,8 @@ pub fn new(
     runner: Option<Arc<dyn SessionRunner>>,
     gpus: impl IntoIterator<Item = String>,
     work_root: PathBuf,
+    kept: Arc<Outbox>,
+    waiting: Vec<OpenStreamRequest>,
 ) -> Result<(Shared, mpsc::UnboundedReceiver<Tagged>), String> {
     let http = match runner {
         Some(_) => Some(crate::storage::http_client()?),
@@ -257,6 +276,13 @@ pub fn new(
             Err(e) => return Err(format!("the work folder couldn't be emptied: {e}")),
         }
     }
+    if !waiting.is_empty() {
+        tracing::info!(messages = waiting.len(), "the last run's unacknowledged messages will be sent again");
+    }
+    let outbox = waiting
+        .into_iter()
+        .filter_map(|request| Some(Queued { session_id: session_of(&request)?, request, sent_at: None }))
+        .collect();
     let (reports, received) = mpsc::unbounded_channel();
     let changed = Arc::new(Notify::new());
     let supervisor = Supervisor {
@@ -268,7 +294,8 @@ pub fn new(
         work_root,
         attempts: HashMap::new(),
         seen_commands: HashSet::new(),
-        outbox: Vec::new(),
+        outbox,
+        kept,
         reports,
         changed: Arc::clone(&changed),
     };
@@ -331,6 +358,12 @@ impl Supervisor {
             tracing::info!(%session_id, attempt = start.attempt, "a repeated StartSession; acked, not run again");
             return Some(ack(message_id));
         }
+        if self.known(session_id, start.attempt) {
+            // The last run started it and stopped before its ack arrived: it's still running here (picked up again), or
+            // its end is waiting to be sent.
+            tracing::info!(%session_id, attempt = start.attempt, "a StartSession from before a restart; acked, not run again");
+            return Some(ack(message_id));
+        }
         if let Some(older) = self.attempts.get(&session_id).filter(|a| a.is_live() && a.number != start.attempt) {
             let older = older.number;
             self.end(session_id, SessionState::Stopped, Some(("superseded", "a newer attempt started here")), None);
@@ -349,6 +382,16 @@ impl Supervisor {
             }
         }
         Some(ack(message_id))
+    }
+
+    /// Whether this attempt is here already: running, ended, or reported by a run before this one.
+    fn known(&self, session_id: Uuid, attempt: i32) -> bool {
+        self.attempts.get(&session_id).is_some_and(|a| a.number == attempt)
+            || self.outbox.iter().any(|queued| {
+                queued.session_id == session_id
+                    && matches!(&queued.request.body, Some(AgentBody::SessionStatus(status))
+                        if status.attempt == attempt && is_over(status.state()))
+            })
     }
 
     #[allow(clippy::too_many_lines)] // One list of checks on a StartSession, then the attempt: clearer whole than split.
@@ -597,6 +640,7 @@ impl Supervisor {
     /// The control plane acked one of our messages.
     pub fn acked(&mut self, message_id: &str) {
         self.outbox.retain(|queued| queued.request.message_id != message_id);
+        self.kept.remove(message_id);
         // An ended attempt is forgotten once the control plane has everything it reported, its last status included.
         let waiting: HashSet<Uuid> = self.outbox.iter().map(|queued| queued.session_id).collect();
         self.attempts.retain(|session_id, attempt| {
@@ -772,11 +816,14 @@ impl Supervisor {
             printed_lines: behaviour.map_or(0, |b| b.printed_lines),
             connections_dropped: behaviour.map_or(0, |b| b.connections_dropped),
         };
-        self.outbox.push(Queued {
-            request: OpenStreamRequest { message_id: new_message_id(), body: Some(AgentBody::UsageReport(report)) },
-            session_id,
-            sent_at: None,
-        });
+        self.queue(session_id, AgentBody::UsageReport(report));
+    }
+
+    /// Queues a message, on disk and in memory, until the control plane acks it.
+    fn queue(&mut self, session_id: Uuid, body: AgentBody) {
+        let request = OpenStreamRequest { message_id: new_message_id(), body: Some(body) };
+        self.kept.keep(&request);
+        self.outbox.push(Queued { request, session_id, sent_at: None });
         self.changed.notify_one();
     }
 
@@ -808,12 +855,7 @@ impl Supervisor {
             count: i64::try_from(count).unwrap_or(i64::MAX),
             stopped,
         };
-        self.outbox.push(Queued {
-            request: OpenStreamRequest { message_id: new_message_id(), body: Some(AgentBody::AbuseSignal(signal)) },
-            session_id,
-            sent_at: None,
-        });
-        self.changed.notify_one();
+        self.queue(session_id, AgentBody::AbuseSignal(signal));
     }
 
     /// What a runner reported. Anything about an attempt that has ended, or been replaced, is dropped.
@@ -953,12 +995,7 @@ impl Supervisor {
             latest_checkpoint_seq: attempt.latest_seq,
             latest_log_seq: attempt.latest_log_seq,
         };
-        self.outbox.push(Queued {
-            request: OpenStreamRequest { message_id: new_message_id(), body: Some(AgentBody::SessionStatus(status)) },
-            session_id,
-            sent_at: None,
-        });
-        self.changed.notify_one();
+        self.queue(session_id, AgentBody::SessionStatus(status));
     }
 }
 
@@ -1047,12 +1084,16 @@ pub mod testing {
 
     /// An idle supervisor and the receiver of its reports.
     pub fn idle_supervisor() -> (Shared, mpsc::UnboundedReceiver<Tagged>) {
+        let dir = std::env::temp_dir().join(format!("idleo-idle-supervisor-{}", Uuid::now_v7()));
+        let (kept, _) = Outbox::open(&dir, Uuid::nil()).expect("an outbox in the temporary folder");
         new(
             Arc::new(FakeLeaseClock::default()),
             Arc::new(|_| crate::telemetry::GpuUsage::util(0)),
             None,
             [],
-            std::env::temp_dir().join("idleo-idle-supervisor"),
+            dir.join("work"),
+            kept,
+            Vec::new(),
         )
         .expect("a supervisor without a runner")
     }
@@ -1094,15 +1135,22 @@ mod tests {
     }
 
     fn setup() -> Setup {
+        setup_in(tempfile::tempdir().unwrap())
+    }
+
+    /// The agent started (again) in a folder.
+    fn setup_in(work: tempfile::TempDir) -> Setup {
         let clock = Arc::new(FakeLeaseClock::default());
         let runner = Arc::new(FakeRunner::default());
-        let work = tempfile::tempdir().unwrap();
+        let (kept, waiting) = Outbox::open(work.path(), Uuid::nil()).unwrap();
         let (shared, received) = new(
             Arc::clone(&clock) as Arc<dyn LeaseClock>,
             Arc::new(|_: &[String]| crate::telemetry::GpuUsage::util(42)),
             Some(Arc::clone(&runner) as Arc<dyn SessionRunner>),
             HashSet::from([GPU.to_owned()]),
             work.path().join("work"),
+            kept,
+            waiting.sessions,
         )
         .unwrap();
         Setup { shared, received, clock, runner, work }
@@ -1212,6 +1260,51 @@ mod tests {
         setup.shared.lock().acked(&resent[0].message_id);
         setup.shared.lock().unsend_all();
         assert_eq!(statuses(&setup.shared).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_restart_sends_what_was_not_acked_and_never_runs_an_ended_attempt_again() {
+        let mut before = setup();
+        let session = Uuid::now_v7();
+        before.shared.lock().start("m1", start(session, 1, "c1"), Duration::ZERO);
+        let reports = before.runner.started.lock().unwrap()[0].1.clone();
+        reports.send(Report::State(SessionState::Running)).unwrap();
+        settle(&mut before).await;
+        for _ in 0..2 {
+            before.clock.advance(Duration::from_secs(59));
+            before.shared.lock().check_deadlines();
+        }
+        before.clock.advance(Duration::from_secs(1));
+        reports.send(Report::Succeeded).unwrap();
+        settle(&mut before).await;
+        let sent = before.shared.lock().due(Instant::now(), Duration::ZERO);
+        assert_eq!(sent.len(), 4, "running, two minutes and the end: {sent:?}");
+        before.shared.lock().acked(&sent[0].message_id);
+
+        // The agent stops before the rest is acked, and starts again in the same folder.
+        let Setup { shared, work, .. } = before;
+        drop(shared);
+        let after = setup_in(work);
+        let resent = after.shared.lock().due(Instant::now(), Duration::ZERO);
+        assert_eq!(resent, sent[1..], "the same messages, with their ids, in order");
+        let minutes: Vec<_> = resent
+            .iter()
+            .filter_map(|message| match &message.body {
+                Some(AgentBody::UsageReport(report)) => report.minute_index,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(minutes, [0, 1], "both minutes still have the agent's witness");
+
+        // The control plane never got the StartSession's ack either, so it sends the command again.
+        assert!(acked(after.shared.lock().start("m2", start(session, 1, "c1"), Duration::ZERO), "m2"));
+        assert!(after.runner.started.lock().unwrap().is_empty(), "it ended here already");
+
+        for message in &resent {
+            after.shared.lock().acked(&message.message_id);
+        }
+        let last = setup_in(after.work);
+        assert_eq!(last.shared.lock().due(Instant::now(), Duration::ZERO), Vec::new());
     }
 
     #[tokio::test]
@@ -1750,12 +1843,15 @@ mod tests {
 
     #[tokio::test]
     async fn without_a_runner_a_start_fails_rather_than_hanging() {
+        let dir = tempfile::tempdir().unwrap();
         let (shared, _received) = new(
             Arc::new(FakeLeaseClock::default()),
             Arc::new(|_: &[String]| crate::telemetry::GpuUsage::util(0)),
             None,
             HashSet::from([GPU.to_owned()]),
-            std::env::temp_dir().join("idleo-unused"),
+            dir.path().join("work"),
+            Outbox::open(dir.path(), Uuid::nil()).unwrap().0,
+            Vec::new(),
         )
         .unwrap();
         let session = Uuid::now_v7();

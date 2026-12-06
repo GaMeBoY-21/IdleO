@@ -97,7 +97,7 @@ Metering, settlement and charges come next. Until then an ended session releases
     - reqwest uses the ring provider the agent already has, and the operating system's trust store (`rustls-platform-verifier`), since storage presents a public certificate. The control plane connection still trusts only our root.
     - Rejected: `rust-s3` (pulls in `sysinfo`, its own credential loader and native TLS by default); `aws-sdk-s3` (heavy, and a second crypto stack); `object_store` (much more than we need).
     - The agent checks every key against the grant's prefixes, and refuses writes through a read-only grant, before any request. Storage enforces the same. Grants print without their secrets, and transport errors are reported without their signed URLs.
-16. **`SessionStatus`** goes out on every state change and completed checkpoint, with `latest_checkpoint_seq`, `exit_code` and `error`. Statuses are kept until acked, resent every 5 s, and all resent on a new stream. They're in memory for now; the persistent store comes with the Docker runner. An agent restart loses its attempts, and the control plane's lease handles them.
+16. **`SessionStatus`** goes out on every state change and completed checkpoint, with `latest_checkpoint_seq`, `exit_code` and `error`. Statuses are kept until acked, resent every 5 s, and all resent on a new stream. They were in memory until 2026-12-06; see the addendum.
 
 ### The control plane follows the job
 
@@ -137,7 +137,9 @@ Metering, settlement and charges come next. Until then an ended session releases
     - It's selected with `SESSIONS_TEMPLATES_CATALOG` (the end-to-end test does) and isn't bundled.
     - The production guard refuses any catalog but the bundled one.
 
-## Deliberately not built yet
+## Deliberately not built yet (all built since)
+
+The runner, pulls and registry tokens: ADR 0035 and ADR 0042. The persistent store: the addendum below. Usage, settlement and `/stop`: ADR 0017. Refreshed credentials: ADR 0017. The web screens: ADR 0020. The list as it stood:
 
 - The Docker runner and its sandbox flags, image pulls, `registry_token` and cosign.
 - The agent's persistent store (ADR 0007's boot-id deadlines across restarts).
@@ -162,5 +164,13 @@ Metering, settlement and charges come next. Until then an ended session releases
 - **A booked session now runs, completes and recovers from a lost host.** The end-to-end test does all of it on every change: the run completes, the renter downloads its output, and the agent is killed and the session resumes as attempt 2.
 - **No storage secret is stored or logged anywhere.** Tests prove it on both sides.
 - **In production, a lost host is noticed 2 minutes plus 50 seconds after its last renewal.** That's the price of never running two attempts at once.
-- **An agent restart loses its running attempts and unsent statuses** until the persistent store exists. Leases and reconciliation make that safe, not free.
+- **An agent restart lost its running attempts and unsent statuses** until ADR 0035 (the runner keeps the attempts) and the addendum below (the outbox on disk).
 - **Before production storage, the product owner creates the R2 bucket, parent key and API token** (docs/runbooks/object-storage.md). Nothing is created now.
+
+## Addendum (2026-12-06): what the agent owes survives a restart
+
+- **The gap:** statuses, usage reports and abuse signals waited for their ack in memory. An agent that restarted (an update, a crash, the owner signing out) before an ack lost them, and a minute without the agent's report has one witness and is never charged (ADR 0017), so the host lost its earnings.
+- **The fix:** every one is written to `outbox/<host id>/` in the agent's folder before it's sent, flushed, and deleted at its ack. On start the agent loads what's there and sends it on the first stream, in order, with the same message ids. The control plane already records each once. The owner's pause and the self-test's results are kept the same way.
+- **One small file for each message, not SQLite:** a host owes a few messages at a time, they're only ever added, read in order and deleted, and a file of the protocol's own bytes needs no schema, no migration and no new dependency.
+- **If the disk can't be written,** the job carries on and the message stays in memory, with a warning.
+- **Never kept:** `Leave`. Sent by a later run, it would remove a machine its owner had linked again.

@@ -55,23 +55,27 @@ No generated code is committed. Each side generates its own when it's built, wit
 - **`command_id`**, on `StartSession` and `StopSession`, is business idempotency. It survives reconnects and outbox re-sends, and a repeated command is acked and never run twice.
 - **`Ack.acked_message_id`** names the envelope being acked. An ack means "received and durably recorded", not "accepted". The sender keeps its retry copy until the ack arrives. Acks are never acked.
 
-| Message | Direction | Acked? | Why | Handled by the control plane today |
+| Message | Direction | Acked? | Why | What the receiver does |
 | --- | --- | --- | --- | --- |
-| `Hello` | agent → control plane | No | Answered by `Welcome` | Yes: validated, GPUs and versions recorded, `free_disk_mb` into presence |
-| `Welcome` | control plane → agent | No | Sent again on every new stream | Yes: sent after a valid `Hello` |
-| `Heartbeat` | agent → control plane | No | The next one is 5 seconds away | Yes: validated, refreshes presence in Valkey, with `free_disk_mb` for the scheduler's disk filter (ADR 0022) |
-| `Offer` | control plane → agent | No | Answered by `OfferReply` | Yes: sent by the scheduler through the command queue (ADR 0015) |
-| `OfferReply` | agent → control plane | Yes | | Yes: recorded by the scheduler, then acked (ADR 0015) |
-| `StartSession` | control plane → agent | Yes | | Yes: queued without credentials; fresh grants minted at each delivery (ADR 0016) |
-| `LeaseRenew` | control plane → agent | No | The lease survives three missed renewals | Yes: every 30 s by the instance holding the stream (ADR 0016) |
-| `SessionStatus` | agent → control plane | Yes | Kept on disk until acked (in memory until the agent's store exists) | Yes: applied by the sessions module, then acked (ADR 0016) |
-| `UsageReport` | agent → control plane | Yes | Kept on disk until acked | Not yet: counted and dropped, never acked |
-| `StopSession` | control plane → agent | Yes | | Yes: `SUPERSEDED` on reconnect, `RENTER_REQUESTED` on a cancel after the start (ADR 0016) |
-| `UpdateAgent` | control plane → agent | Yes | | Not yet (agent releases) |
-| `RefreshCredentials` | control plane → agent | Yes | | Not yet (sessions) |
-| `Ack` | both | No | Acks are never acked | Yes: marks the agent's command acked |
+| `Hello` | agent → control plane | No | Answered by `Welcome` | Validated; GPUs and versions recorded, `free_disk_mb` into presence |
+| `Welcome` | control plane → agent | No | Sent again on every new stream | The heartbeat interval, limits, and images to fetch ahead |
+| `Heartbeat` | agent → control plane | No | The next one is 5 seconds away | Validated; refreshes presence in Valkey, with `free_disk_mb` for the scheduler's disk filter (ADR 0022) |
+| `Offer` | control plane → agent | No | Answered by `OfferReply` | Sent by the scheduler through the command queue (ADR 0015) |
+| `OfferReply` | agent → control plane | Yes | | Recorded by the scheduler, then acked (ADR 0015) |
+| `StartSession` | control plane → agent | Yes | | Queued without credentials; fresh grants minted at each delivery (ADR 0016) |
+| `LeaseRenew` | control plane → agent | No | The lease survives three missed renewals | Every 30 s by the instance holding the stream (ADR 0016) |
+| `SessionStatus` | agent → control plane | Yes | Kept on disk until acked | Applied by the sessions module, then acked (ADR 0016) |
+| `UsageReport` | agent → control plane | Yes | Kept on disk until acked | One of billing's two witnesses: recorded by metering, then acked (ADR 0017) |
+| `AbuseSignal` | agent → control plane | Yes | Kept on disk until acked | Recorded by the trust module, then acked (ADR 0038) |
+| `StopSession` | control plane → agent | Yes | | Acted on once for each `command_id` (ADR 0016) |
+| `RefreshCredentials` | control plane → agent | Yes | | Replaces a running attempt's grants before they expire |
+| `UpdateAgent`, `UpdateBlocklist`, `RunSelfTest`, `HostStatus` | control plane → agent | Yes | | ADR 0034, ADR 0038, ADR 0061 |
+| `SetPause`, `SelfTestReport`, `SelfTestProgress` | agent → control plane | Yes | Kept on disk until acked | Recorded by the hosts module, then acked (ADR 0034) |
+| `UpdateResult`, `Leave` | agent → control plane | Yes | An update's state file reports it again; an uninstall waits for its answer | Recorded by the hosts module, then acked (ADR 0034) |
+| `SpeedTestRequest`, `SpeedTestGrant` | both | No | Asked again by the next self-test | ADR 0034 |
+| `Ack` | both | No | Acks are never acked | Ends the sender's retries |
 
-Messages that aren't handled yet arrive with their features. Until then the control plane counts them and drops them; it never acks them, so an agent keeps its on-disk copies.
+A message the control plane doesn't know, from a newer agent, is counted and dropped, never acked.
 
 The unary calls: `EnrollmentService.Enroll` is handled (ADR 0010). `AgentGatewayService.RenewCertificate` is handled in a certificate's last 10 days (ADR 0011).
 
@@ -102,17 +106,10 @@ A laptop that sleeps must not run past its lease. Say a lid closes mid-job, the 
 
 **2. On wake, check every deadline first.** When the OS reports a resume, the agent checks every deadline before doing anything else. It stops each attempt whose deadline has passed.
 
-**3. Deadlines survive a process restart, but never a reboot.** (Not built yet: the agent keeps its attempts in memory until its persistent store exists, so a restart loses them and the control plane's lease handles them, ADR 0016.)
-- The agent persists each deadline as the **boot id** plus that clock's value.
-  - Linux boot id: `/proc/sys/kernel/random/boot_id`.
-  - Windows boot id: `Win32_OperatingSystem.LastBootUpTime`.
-- **Same boot id after a process restart:** restore the deadlines and check them at once.
-- **Different boot id, or one it can't read:** treat it as a reboot. Nothing the agent started can still be running, because the WSL2 VM restarted with the machine. So the agent:
-  - restores nothing
-  - stops and removes any session container it finds
-  - reports those attempts as `SESSION_STATE_LEASE_EXPIRED`
-
-  Any doubt counts as a reboot, because stopping is the safe direction.
+**3. Deadlines survive an agent restart, but never a reboot.** The job runner holds each attempt and enforces its lease itself, in the Linux space where the job runs (ADR 0035), so a lease runs out on time with no agent there.
+- **The agent restarts:** it asks the runner what it holds, with the lease and runtime left on each, and supervises those attempts again. Minutes that passed while no agent was there are never reported. A `StartSession` sent again for an attempt that is still here, or whose end is waiting to be sent, is acked and not run.
+- **The machine reboots:** the Linux space restarted with it, so the runner holds nothing and the agent restores nothing. The control plane's lease handles those attempts.
+- **What the last run still owed** (statuses, usage reports, abuse signals) is on disk and goes out on the first stream (`agent/agent/src/outbox.rs`).
 
 Sources:
 - clock_gettime(2): https://man7.org/linux/man-pages/man2/clock_gettime.2.html
