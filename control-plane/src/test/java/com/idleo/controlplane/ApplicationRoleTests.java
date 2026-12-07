@@ -130,6 +130,31 @@ class ApplicationRoleTests {
         }
     }
 
+    /** As the application's own user, since the retention rule ran only as the owner in every other test. */
+    @Test
+    void theApplicationRemovesOldWalletChecksButNeverARecentOne() throws SQLException {
+        try (var app = application();
+                var statement = app.createStatement()) {
+            statement.execute("""
+                    insert into billing.reconciliation_runs
+                        (id, trigger, finished_at, ledger_debits_paise, ledger_credits_paise, mismatches)
+                    values ('00000000-0000-7000-8000-00000000a001', 'nightly', now() - interval '400 days', 0, 0, 1),
+                        ('00000000-0000-7000-8000-00000000a002', 'nightly', now() - interval '2 days', 0, 0, 1)""");
+            statement.execute("""
+                    insert into billing.reconciliation_mismatches
+                        (run_id, position, kind, user_id, wallet_paise, expected_paise)
+                    select id, 0, 'balance', id, 1, 2 from billing.reconciliation_runs""");
+            for (var table : List.of("reconciliation_mismatches where run_id", "reconciliation_runs where id")) {
+                assertThat(statement.executeUpdate(
+                                "delete from billing." + table + " = '00000000-0000-7000-8000-00000000a001'"))
+                        .isEqualTo(1);
+                assertThatThrownBy(() -> statement.executeUpdate(
+                                "delete from billing." + table + " = '00000000-0000-7000-8000-00000000a002'"))
+                        .hasMessageContaining("keeps its last 30 days");
+            }
+        }
+    }
+
     @Test
     void everyTableAMigrationMadeIsGrantedToTheApplication() throws SQLException {
         try (var app = application()) {
