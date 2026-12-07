@@ -46,10 +46,14 @@ if [[ -z "$from" ]]; then
 print(((v.get("database") or {}).get("backups") or {}).get("name") or "idleo-database")' "$values")"
 fi
 echo "reopen: making idleo-database from the backups under $from, up to ${to:-the latest}; its own go under $as"
+# Applied as whoever applies the chart here (Helm, or Flux's helm-controller), read from a part of it that's still there: under
+# any other name the next release would find these fields someone else's, and stop.
+manager="$(in_namespace get networkpolicy idleo-database --show-managed-fields -o jsonpath='{.metadata.managedFields[0].manager}')" ||
+  fail "the release isn't installed here: idleo-database's network policy is gone too"
 started=$SECONDS
 helm template idleo deploy/helm/idleo --namespace "$namespace" -f "$values" --set database.recovery.from="$from" \
   --set-string database.recovery.to="$to" --set database.backups.name="$as" --show-only templates/database.yaml |
-  in_namespace apply -f - >/dev/null
+  in_namespace apply --server-side --force-conflicts --field-manager="${manager:-helm}" -f - >/dev/null
 # The whole Cluster, its standby too: a database that could be lost again at once isn't one to reopen on.
 deadline=$((SECONDS + ${REOPEN_TIMEOUT:-3600}))
 until [[ "$(in_namespace get cluster idleo-database -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == True ]]; do

@@ -257,6 +257,16 @@ class SettlementTests {
         assertThat(settledPaise(fixture)).isEqualTo(20);
     }
 
+    @Test
+    void aRunningSessionHasItsTurnWellInsideItsLeaseHoweverItsSet() {
+        assertThat(MeteringJobs.turn(Duration.ofSeconds(15), Duration.ofMinutes(2)))
+                .isEqualTo(Duration.ofSeconds(15));
+        assertThat(MeteringJobs.turn(Duration.ofHours(1), Duration.ofMinutes(2)))
+                .isEqualTo(Duration.ofSeconds(15));
+        assertThat(MeteringJobs.turn(Duration.ofSeconds(15), Duration.ofSeconds(10)))
+                .isEqualTo(Duration.ofMillis(1250));
+    }
+
     private long settledPaise(Fixture fixture) {
         return jdbcTemplate.queryForObject(
                 "select coalesce(sum(amount_paise), 0) from metering.settlements where session_id = ?",

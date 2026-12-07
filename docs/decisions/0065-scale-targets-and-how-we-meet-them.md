@@ -35,7 +35,7 @@ Until now nothing said how many people the service must carry, and nothing measu
 
 **Sweeps ask one question for the fleet, not one a host.** The command sweep asks which hosts have something due. Only a host's latest status message is kept. A page of sessions reads what it shows for all of them at once, where it was ten statements each.
 
-**The instances share the running sessions.** Metering goes over a running session every 15 seconds (`metering.turn-every`), by one instance, where every instance went over every session every 5 seconds. One that has ended is still gone over on the next tick. Who is charged for what doesn't change: minutes are decided from the same records, under the same lock.
+**The instances share the running sessions.** Metering goes over a running session every 15 seconds (`metering.turn-every`, and never less than eight times in a lease, so a session at its spending cap is stopped before its lease runs out), by one instance, where every instance went over every session every 5 seconds. One that has ended is still gone over on the next tick. Who is charged for what doesn't change: minutes are decided from the same records, under the same lock.
 
 **A backlog of events comes back a little at a time.** A listener's try is counted as the event is handed back, and listeners run a few at a time. After a mail server stopped answering, thousands were handed back every 30 seconds and used up their tries in line. Now at most 500 come back in a turn.
 

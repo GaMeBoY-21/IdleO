@@ -74,7 +74,7 @@ class MeteringJobs {
             @Value("${metering.settlement-window}") Duration window,
             @Value("${metering.review-after}") Duration reviewAfter,
             @Value("${metering.turn-every}") Duration turnEvery) {
-        this.turnEvery = turnEvery;
+        this.turnEvery = turn(turnEvery, sessions.leaseTtl());
         this.sessions = sessions;
         this.witnesses = witnesses;
         this.settlements = settlements;
@@ -88,6 +88,16 @@ class MeteringJobs {
         this.clock = clock;
         this.window = window;
         this.reviewAfter = reviewAfter;
+    }
+
+    /**
+     * How often a running session has its turn: {@code metering.turn-every}, but at least eight times in a lease. Its turn is
+     * when a session out of credit, or at its spending cap, is stopped with a checkpoint; its lease isn't renewed past that
+     * point either, and if the lease ran out first it would count as a lost host and be matched again.
+     */
+    static Duration turn(Duration every, Duration leaseTtl) {
+        var most = leaseTtl.dividedBy(8);
+        return every.compareTo(most) < 0 ? every : most;
     }
 
     @Async

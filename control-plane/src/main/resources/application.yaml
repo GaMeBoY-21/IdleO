@@ -509,7 +509,8 @@ sessions:
 
 metering:
   # Minutes and their two witnesses (ADR 0017): this often, each session that has ended is gone over until it closes, and
-  # each running one whose last turn, by whichever instance, was turn-every ago (ADR 0065).
+  # each running one whose last turn, by whichever instance, was turn-every ago (ADR 0065), or an eighth of a lease if
+  # that is sooner: a session at its spending cap is stopped on its turn, before its lease runs out.
   tick-every: 5s
   turn-every: 15s
   # Each running session is settled every 15 minutes, and once when it ends;

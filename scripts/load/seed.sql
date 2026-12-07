@@ -8,6 +8,9 @@
 --
 -- It reads hosts.csv (idleo-swarm prepare) from the standard input of the \copy below.
 \set ON_ERROR_STOP on
+-- A year of data takes longer than the minute a statement has (V102).
+set statement_timeout = 0;
+set idle_in_transaction_session_timeout = 0;
 \timing on
 -- No triggers and no foreign keys while loading: each row below balances by construction, and checking ten million entries
 -- one at a time would take hours. Only a superuser can do this, and only here.
