@@ -4,7 +4,7 @@ name: next runner
 # runs the fast suites on ubuntu-latest once a week, so we see when it's safe to move the pin (ADR 0044).
 on:
   schedule:
-    - cron: "41 5 * * 3"
+    - cron: "41 21 * * 2"
   workflow_dispatch:
 
 concurrency:

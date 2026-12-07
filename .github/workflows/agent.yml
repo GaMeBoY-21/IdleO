@@ -7,7 +7,7 @@ on:
   # Run by hand too, to check any commit against this workflow; by hand and weekly, on macOS and Windows as well.
   workflow_dispatch:
   schedule:
-    - cron: "0 3 * * 1"
+    - cron: "0 21 * * 0"
 
 # A newer push to the same branch cancels this one's run: only the latest commit is worth the minutes.
 concurrency:

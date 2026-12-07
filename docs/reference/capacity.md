@@ -24,4 +24,17 @@ On a Mac with 10 cores, Docker given 7.75 GB for everything, the generators incl
 | 10,000 hosts connecting | 927 at most | All, at 120 a second, none lost or refused |
 | 10,000 hosts connected, at rest | Not possible | 1.2 cores across three control planes, 0.3 for the database, 0.1 for Valkey; about 950 MB a control plane |
 
+The 300-a-second rows are the first day's. A later run the same day, with the waste in tracing and garbage collection gone, gave reads 31 ms, writes 37 ms and bookings 50 ms at 300 a second with 3,000 hosts, none failed. Runs after that, on data with thousands of leftover sessions and unsent emails and a Mac short of memory, were slower: it has not been repeated since.
+
+On a GitHub runner (4 cores, 16 GB), a fifth of the targets, 2,000 hosts and 200 requests a second at the peak, once each, with every core busy:
+
+| | Straight to the database | Through the pooler |
+| --- | --- | --- |
+| Read | 365 ms, missed | 53 ms |
+| Write | 415 ms, missed | 69 ms |
+| Booking | 452 ms | 92 ms |
+| Failed requests | 0 | 0 |
+
+One run of each isn't proof, so the pooler stays off (`database.pooler.bypass`) until the nightly run has compared them again.
+
 **Not measured yet: the full targets together** (10,000 hosts with 300, then 1,000 requests a second), and twice them. They need more memory than that Docker has: three control planes, two databases and the generators take over 7.5 GB, and the machine then kills whatever it likes.

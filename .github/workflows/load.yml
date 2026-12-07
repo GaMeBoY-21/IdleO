@@ -6,7 +6,7 @@ name: load
 # targets need a larger machine (docs/runbooks/capacity.md). Weekly, and by hand at any scale.
 on:
   schedule:
-    - cron: "37 2 * * 3"
+    - cron: "37 20 * * 2"
   workflow_dispatch:
     inputs:
       scale:

@@ -9,7 +9,7 @@ name: hostile
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 4 * * 1"
+    - cron: "0 20 * * 0"
 
 # A newer run of this workflow on the same ref cancels this one.
 concurrency:
