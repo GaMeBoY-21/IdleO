@@ -82,7 +82,7 @@ test.describe("each admin sees only what they may", () => {
     await page.getByRole("link", { name: /^Open/ }).first().click();
     const suspend = page.getByRole("button", { name: /^(Suspend|Reinstate)$/ });
     await expect(suspend).toBeDisabled();
-    await expect(suspend).toHaveAttribute("title", /permission/);
+    await expect(suspend).toHaveAccessibleDescription(/permission/);
   });
 
   test("the Owner sees everything, makes a passkey on a virtual authenticator, and signs in with it", async ({

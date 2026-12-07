@@ -324,9 +324,9 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await expect(row).toContainText(`${shown(refund)} refunded`, { timeout: 30_000 });
     await expect(row).toContainText("end-to-end refund");
     await renterPage.goto("/credit/");
-    const entry = renterPage.getByRole("link", { name: /Refund after your report/ });
+    const entry = renterPage.getByRole("row").filter({ hasText: "Refund after your report" });
     await expect(entry).toContainText(`+${shown(refund)}`);
-    await expect(entry).toHaveAttribute("href", `/session/?id=${runningSession}`);
+    await expect(entry.getByRole("link")).toHaveAttribute("href", `/session/?id=${runningSession}`);
     await renterPage.goto("/account/reports/");
     await expect(
       renterPage.getByRole("listitem").filter({ hasText: "The charge looks wrong" }),
