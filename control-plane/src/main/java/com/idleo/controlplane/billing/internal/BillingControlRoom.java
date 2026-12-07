@@ -1,6 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.ControlRoom;
+import com.idleo.controlplane.Standby;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -18,7 +19,7 @@ class BillingControlRoom implements ControlRoom.MoneySource, ControlRoom.FunnelS
     private final MoneyReports reports;
     private final JdbcClient jdbc;
 
-    BillingControlRoom(MoneyReports reports, JdbcClient jdbc) {
+    BillingControlRoom(MoneyReports reports, @Standby JdbcClient jdbc) {
         this.reports = reports;
         this.jdbc = jdbc;
     }

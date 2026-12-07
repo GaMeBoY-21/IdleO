@@ -1,14 +1,11 @@
 package com.idleo.controlplane.scheduling.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.idleo.controlplane.hosts.SchedulableHosts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,6 +23,7 @@ class PublicAvailabilityTests {
             Duration.ofSeconds(1),
             Duration.ofSeconds(5),
             Duration.ofMinutes(10),
+            Duration.ZERO,
             Map.of(
                     8, new SchedulingProperties.BandDefault(8, 14),
                     12, new SchedulingProperties.BandDefault(12, 20),
@@ -82,9 +80,7 @@ class PublicAvailabilityTests {
     @Test
     void theAnswerIsWorkedOutOnceAMinute() {
         var candidates = mock(CandidateFinder.class);
-        var hosts = mock(SchedulableHosts.class);
-        when(hosts.listedForBatch()).thenReturn(List.of());
-        when(candidates.look(anyList(), anyInt())).thenReturn(List.of());
+        when(candidates.look()).thenReturn(List.of());
         var now = new Instant[] {Instant.parse("2026-10-13T10:00:00Z")};
         var clock = new Clock() {
             @Override
@@ -104,7 +100,7 @@ class PublicAvailabilityTests {
         };
         var ran = new long[] {41};
         var availability = new PublicAvailability(
-                candidates, hosts, SCHEDULING, new PublicSiteProperties(10_000L), () -> ran[0]++, clock);
+                candidates, SCHEDULING, new PublicSiteProperties(10_000L), () -> ran[0]++, clock);
 
         var first = availability.get();
         now[0] = now[0].plusSeconds(59);
@@ -114,7 +110,7 @@ class PublicAvailabilityTests {
 
         assertThat(later).isNotSameAs(first);
         assertThat(later.startingCreditPaise()).isEqualTo(10_000L);
-        verify(candidates, times(2)).look(anyList(), anyInt());
+        verify(candidates, times(2)).look();
         assertThat(first.sessionsRun()).isEqualTo(41);
         assertThat(later.sessionsRun())
                 .as("counted again only after ten minutes")

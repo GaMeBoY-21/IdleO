@@ -180,6 +180,12 @@ CA and its name (verify-full), so nothing in between can read or answer for it. 
 jdbc:postgresql://{{ index . 1 }}-rw:5432/{{ $root.Values.database.name }}?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt
 {{- end }}
 
+{{/* The same database's standby, for reports (ADR 0065); the primary while there's no standby. */}}
+{{- define "idleo.databaseStandbyUrl" -}}
+{{- $root := index . 0 -}}
+jdbc:postgresql://{{ index . 1 }}-ro:5432,{{ index . 1 }}-rw:5432/{{ $root.Values.database.name }}?targetServerType=preferSecondary&connectTimeout=3&sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt
+{{- end }}
+
 {{/* The Cluster's CA certificate alone, never its key, for idleo.databaseUrl. Called with the Cluster's name. */}}
 {{- define "idleo.databaseCaVolume" -}}
 - name: database-ca

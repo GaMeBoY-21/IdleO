@@ -152,4 +152,12 @@ class SessionBookingService implements SessionBookings {
                         where host_id in (:hostIds) and state in ('MATCHED', 'PROVISIONING', 'RUNNING', 'FINISHING')
                         """).param("hostIds", hostIds).query(UUID.class).list());
     }
+
+    @Override
+    public Set<UUID> hostsWithLiveSessions() {
+        return new HashSet<>(jdbc.sql("""
+                        select host_id from sessions.sessions
+                        where state in ('MATCHED', 'PROVISIONING', 'RUNNING', 'FINISHING') and host_id is not null
+                        """).query(UUID.class).list());
+    }
 }

@@ -307,6 +307,10 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         if (!binder.bind("spring.datasource.url", String.class).orElse("").contains("sslmode=verify-full")) {
             problems.add("spring.datasource.url doesn't check the database's certificate (sslmode=verify-full)");
         }
+        var standby = binder.bind("database.standby-url", String.class).orElse("");
+        if (!standby.isBlank() && !standby.contains("sslmode=verify-full")) {
+            problems.add("database.standby-url doesn't check the database's certificate (sslmode=verify-full)");
+        }
         if (!binder.bind("spring.data.redis.url", String.class).orElse("").startsWith("rediss://")) {
             problems.add("spring.data.redis.url isn't TLS (rediss://)");
         }

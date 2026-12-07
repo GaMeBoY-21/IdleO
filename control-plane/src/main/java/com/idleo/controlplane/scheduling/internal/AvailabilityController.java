@@ -1,6 +1,5 @@
 package com.idleo.controlplane.scheduling.internal;
 
-import com.idleo.controlplane.hosts.SchedulableHosts;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -20,11 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v1/availability")
 class AvailabilityController {
 
-    private final SchedulableHosts hosts;
     private final CandidateFinder candidates;
 
-    AvailabilityController(SchedulableHosts hosts, CandidateFinder candidates) {
-        this.hosts = hosts;
+    AvailabilityController(CandidateFinder candidates) {
         this.candidates = candidates;
     }
 
@@ -48,7 +45,7 @@ class AvailabilityController {
         var byKind = new TreeMap<Kind, List<CandidateFinder.Looked>>(
                 Comparator.comparing(Kind::model).thenComparingInt(Kind::vramMb));
         // Free means free for the smallest session: online, current, owner away, cool, idle, its disk known.
-        for (var looked : candidates.look(hosts.listedForBatch(), 0)) {
+        for (var looked : candidates.look()) {
             if (looked.online()) {
                 byKind.computeIfAbsent(
                                 new Kind(

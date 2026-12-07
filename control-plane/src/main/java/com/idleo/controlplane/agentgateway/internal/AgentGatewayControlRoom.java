@@ -1,6 +1,7 @@
 package com.idleo.controlplane.agentgateway.internal;
 
 import com.idleo.controlplane.ControlRoom;
+import com.idleo.controlplane.Standby;
 import com.idleo.controlplane.hosts.HostGpus;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +27,7 @@ class AgentGatewayControlRoom implements ControlRoom.SupplySource, ControlRoom.H
     private final HostGpus gpus;
     private final JdbcClient jdbc;
 
-    AgentGatewayControlRoom(PresenceHistory history, Presence presence, HostGpus gpus, JdbcClient jdbc) {
+    AgentGatewayControlRoom(PresenceHistory history, Presence presence, HostGpus gpus, @Standby JdbcClient jdbc) {
         this.history = history;
         this.presence = presence;
         this.gpus = gpus;

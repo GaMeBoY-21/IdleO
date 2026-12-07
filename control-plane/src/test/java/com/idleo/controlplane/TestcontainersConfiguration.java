@@ -3,6 +3,7 @@ package com.idleo.controlplane;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -42,6 +43,12 @@ class TestcontainersConfiguration {
         return new GenericContainer<>(DockerImageName.parse(VALKEY_IMAGE))
                 .withCommand("valkey-server", "--save", "", "--appendonly", "no")
                 .withExposedPorts(6379);
+    }
+
+    /** Tests change a host and ask about it at once: the scheduler's shared view of the fleet (ADR 0065) is never old. */
+    @Bean
+    DynamicPropertyRegistrar fleetReadEachTime() {
+        return registry -> registry.add("scheduling.fleet-max-age", () -> "0s");
     }
 
     /** Valkey speaks the Redis protocol; Spring Boot connects to it as Redis. */

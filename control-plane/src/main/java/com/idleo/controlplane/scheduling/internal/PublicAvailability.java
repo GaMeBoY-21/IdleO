@@ -1,6 +1,5 @@
 package com.idleo.controlplane.scheduling.internal;
 
-import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.sessions.GpuClasses;
 import com.idleo.controlplane.sessions.SessionTotals;
 import java.time.Clock;
@@ -64,7 +63,6 @@ class PublicAvailability {
     private record Counted(Instant at, long sessions) {}
 
     private final CandidateFinder candidates;
-    private final SchedulableHosts hosts;
     private final SchedulingProperties scheduling;
     private final PublicSiteProperties site;
     private final SessionTotals totals;
@@ -74,14 +72,12 @@ class PublicAvailability {
 
     PublicAvailability(
             CandidateFinder candidates,
-            SchedulableHosts hosts,
             SchedulingProperties scheduling,
             PublicSiteProperties site,
             SessionTotals totals,
             Clock clock) {
         this.totals = totals;
         this.candidates = candidates;
-        this.hosts = hosts;
         this.scheduling = scheduling;
         this.site = site;
         this.clock = clock;
@@ -100,7 +96,7 @@ class PublicAvailability {
 
     private PublicAvailabilityAnswer compute(Instant now) {
         var pricesByClass = new TreeMap<Integer, List<Integer>>();
-        for (var looked : candidates.look(hosts.listedForBatch(), 0)) {
+        for (var looked : candidates.look()) {
             if (!looked.online()) {
                 continue;
             }

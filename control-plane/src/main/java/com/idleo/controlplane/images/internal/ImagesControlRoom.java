@@ -1,6 +1,7 @@
 package com.idleo.controlplane.images.internal;
 
 import com.idleo.controlplane.ControlRoom;
+import com.idleo.controlplane.Standby;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,7 +19,7 @@ class ImagesControlRoom implements ControlRoom.HealthSource {
     private final JdbcClient jdbc;
     private final ImageProperties properties;
 
-    ImagesControlRoom(JdbcClient jdbc, ImageProperties properties) {
+    ImagesControlRoom(@Standby JdbcClient jdbc, ImageProperties properties) {
         this.jdbc = jdbc;
         this.properties = properties;
     }

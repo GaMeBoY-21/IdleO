@@ -45,6 +45,7 @@ class AgentStreamServices implements DisposableBean {
     private final Presence presence;
     private final TelemetryRing telemetry;
     private final ConnectedAgents connected;
+    private final ConnectQueue queue;
     private final AgentGatewayMetrics metrics;
     private final AgentGatewayProperties properties;
     private final SemanticVersion minimumAgentVersion;
@@ -77,6 +78,7 @@ class AgentStreamServices implements DisposableBean {
             Presence presence,
             TelemetryRing telemetry,
             ConnectedAgents connected,
+            ConnectQueue queue,
             AgentGatewayMetrics metrics,
             AgentGatewayProperties properties,
             IdGenerator ids,
@@ -101,6 +103,7 @@ class AgentStreamServices implements DisposableBean {
         this.presence = presence;
         this.telemetry = telemetry;
         this.connected = connected;
+        this.queue = queue;
         this.metrics = metrics;
         this.properties = properties;
         this.minimumAgentVersion = SemanticVersion.parse(properties.minimumAgentVersion())
@@ -188,6 +191,10 @@ class AgentStreamServices implements DisposableBean {
 
     TelemetryRing telemetry() {
         return telemetry;
+    }
+
+    ConnectQueue queue() {
+        return queue;
     }
 
     ConnectedAgents connected() {

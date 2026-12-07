@@ -62,6 +62,9 @@ class SessionMatcher {
             java.time.Duration.ofSeconds(4),
             java.time.Duration.ofSeconds(8));
 
+    /** How many of the ranked hosts are read again at once, before the first of them still free is offered the session. */
+    static final int CHECKED_AT_ONCE = 10;
+
     /** The tries used so far, by session, while presence is unknown. */
     private final ConcurrentHashMap<UUID, Integer> presenceRetries = new ConcurrentHashMap<>();
 
@@ -136,26 +139,16 @@ class SessionMatcher {
             endWithoutHost(sessionId, "offers_exhausted");
             return;
         }
-        var found = candidates.find(request, offers.hostsOffered(sessionId, request.attempt()));
-        var ranked = found.ranked();
-        for (var scored : ranked) {
-            var attempt = tryCandidate(request, scored.candidate());
-            switch (attempt) {
-                case MATCHED -> {
-                    presenceRetries.remove(sessionId);
-                    metrics.matched(java.time.Duration.ofNanos(System.nanoTime() - started), ranked.size());
-                    return;
-                }
-                case NEXT -> {}
-                case SESSION_MOVED -> {
-                    metrics.outcome("session_moved");
-                    return;
-                }
-                case NO_CREDIT -> {
-                    transactions.executeWithoutResult(status -> sessions.cancel(sessionId, "insufficient_credit"));
-                    metrics.outcome("insufficient_credit");
-                    return;
-                }
+        var offered = offers.hostsOffered(sessionId, request.attempt());
+        var found = candidates.find(request, offered);
+        if (tryInOrder(request, found.ranked(), started)) {
+            return;
+        }
+        if (!found.ranked().isEmpty()) {
+            // Every one of them was taken, or changed, since the fleet was read: once more, as it is now.
+            found = candidates.findAgain(request, offered);
+            if (tryInOrder(request, found.ranked(), started)) {
+                return;
             }
         }
         if (!found.presenceKnown()) {
@@ -172,6 +165,40 @@ class SessionMatcher {
             return;
         }
         endWithoutHost(sessionId, "no_candidate");
+    }
+
+    /**
+     * Offers the session to the first of the ranked hosts that can still take it, reading them again a few at a time; whether
+     * the match is over, matched or not.
+     */
+    private boolean tryInOrder(SessionBookings.BookingRequest request, List<Scoring.Scored> ranked, long started) {
+        var sessionId = request.sessionId();
+        for (int from = 0; from < ranked.size(); from += CHECKED_AT_ONCE) {
+            var next = ranked.subList(from, Math.min(from + CHECKED_AT_ONCE, ranked.size())).stream()
+                    .map(Scoring.Scored::candidate)
+                    .toList();
+            for (var candidate : candidates.stillFree(request, next)) {
+                switch (tryCandidate(request, candidate)) {
+                    case MATCHED -> {
+                        candidates.matched(candidate.hostId());
+                        presenceRetries.remove(sessionId);
+                        metrics.matched(java.time.Duration.ofNanos(System.nanoTime() - started), ranked.size());
+                        return true;
+                    }
+                    case NEXT -> {}
+                    case SESSION_MOVED -> {
+                        metrics.outcome("session_moved");
+                        return true;
+                    }
+                    case NO_CREDIT -> {
+                        transactions.executeWithoutResult(status -> sessions.cancel(sessionId, "insufficient_credit"));
+                        metrics.outcome("insufficient_credit");
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**

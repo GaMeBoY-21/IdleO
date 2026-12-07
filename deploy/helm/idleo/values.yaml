@@ -60,10 +60,10 @@ controlPlane:
     requests: { cpu: 500m, memory: 1024Mi }
     limits: { memory: 1536Mi }
   # A rolling update: the new pod is ready before the old one stops. The old one leaves the Service, waits preStop
-  # seconds for the ingress and load balancer to notice, tells its agents to reconnect, drains HTTP within Spring's 30 s
-  # shutdown phase, and is gone within the grace period.
+  # seconds for the ingress and load balancer to notice, tells its agents to reconnect (at most 20 s, so thousands don't
+  # reach the other pods at once), drains HTTP within Spring's 30 s shutdown phase, and is gone within the grace period.
   preStopSeconds: 10
-  terminationGracePeriodSeconds: 60
+  terminationGracePeriodSeconds: 75
 
 # The control plane is released as a canary (Flagger, ADR 0046): the new version takes 10%, then 25%, 50% and 100% of
 # the API's traffic, a step each interval while every check passes, then becomes the primary. One failed check rolls
@@ -154,6 +154,15 @@ database:
     effective_cache_size: 512MB
     work_mem: 4MB
     maintenance_work_mem: 64MB
+    # Vacuumed and analysed once 2 to 5% of a table has changed, not 10 to 20%: a fifth of a million sessions or ten million
+    # ledger entries is months of changes, and a sum read from an index alone needs the table vacuumed (ADR 0065).
+    autovacuum_vacuum_scale_factor: "0.05"
+    autovacuum_vacuum_insert_scale_factor: "0.02"
+    autovacuum_analyze_scale_factor: "0.02"
+    # Which statements cost the most (docs/runbooks/capacity.md): CloudNativePG loads the extension and makes it when a
+    # setting of its is here. Statements only, never their values.
+    pg_stat_statements.max: "2000"
+    pg_stat_statements.track: top
     # A WAL segment goes to the backups at least every 30 seconds while anything is written: the most a lost node and
     # its disk cost (docs/runbooks/backups.md).
     archive_timeout: 30s

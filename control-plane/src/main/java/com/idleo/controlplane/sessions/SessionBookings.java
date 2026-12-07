@@ -74,4 +74,7 @@ public interface SessionBookings {
 
     /** The hosts among {@code hostIds} that have a live session. */
     Set<UUID> hostsWithLiveSessions(Collection<UUID> hostIds);
+
+    /** Every host with a live session. */
+    Set<UUID> hostsWithLiveSessions();
 }

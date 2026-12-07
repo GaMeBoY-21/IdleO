@@ -46,9 +46,10 @@ public interface AgentCommands {
     void withdraw(UUID sessionId, String type);
 
     /**
-     * Queues {@code message} for the host's agent in place of any command of the same {@code type} for that host not
-     * yet delivered or acked, inside the caller's transaction; kept and resent until the agent's Ack. For messages
-     * where only the latest matters, such as HostStatus and UpdateAgent.
+     * Queues {@code message} for the host's agent in place of every earlier command of the same {@code type} for that host,
+     * delivered or not, inside the caller's transaction; kept and resent until the agent's Ack. For messages where only the
+     * latest matters, such as HostStatus and UpdateAgent: a host earning has a new HostStatus every minute, and the ones before
+     * are of no use to anyone.
      *
      * @return the message id
      */

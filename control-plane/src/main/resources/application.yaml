@@ -106,6 +106,11 @@ management:
       service.version: ${IDLEO_RELEASE:development}
       service.instance.id: ${IDLEO_INSTANCE:${HOSTNAME:local}}
       deployment.environment.name: ${IDLEO_ENVIRONMENT:local}
+  # Not a span and a timer for each of Spring Security's twenty filters on every request: nothing reads them, and they cost
+  # more than the requests did (ADR 0065).
+  observations:
+    enable:
+      spring.security: false
   # The same meters in Prometheus's format only in a cluster (application-cluster.yaml, MetricsPort, ADR 0046).
   prometheus:
     metrics:
@@ -524,6 +529,9 @@ scheduling:
   # is tried this often, for up to this long, then it's NO_HOST_FREE (ADR 0016).
   rematch-retry-every: 5s
   rematch-wait: 10m
+  # Every listed host, with its presence and whether it's busy, is read once for everyone who asks within this long
+  # (ADR 0065): quotes, availability, and the order hosts are tried in. A host is read again before it's offered a session.
+  fleet-max-age: 3s
   # The price range suggested to a host when fewer than 3 other active hosts have its GPU model (ADR 0023), by
   # GPU memory class in GB, in paise a minute: 1 paisa a minute is ₹0.60 an hour.
   price-band-defaults:
@@ -545,6 +553,12 @@ events:
   listeners-at-once: 4
   notices-at-once: 3
 
+# The admins' reports and the control room's figures read the database's standby (Standby, ADR 0065) through these connections of
+# their own: DATABASE_STANDBY_URL, the standby's address and then the primary's, which the chart sets. Unset, the database.
+database:
+  standby-url: ""
+  standby-connections: 3
+
 agentgateway:
   # The agent stream (ADR 0011).
   hello-timeout: 10s
@@ -557,6 +571,10 @@ agentgateway:
   # delivery hint was lost; a command needing an ack is resent after this long.
   command-sweep-interval: 5s
   command-resend-after: 10s
+  # How many agents may be connecting to one instance at once, and how long another waits before it's told to try again
+  # (ADR 0065): the fleet comes back together after an outage, and mustn't take every database connection.
+  connects-at-once: 4
+  connect-wait: 5s
   # Accept a Hello from a Mac or with fake GPUs (ADR 0013). Only the local and
   # test profiles turn it on; the application refuses to start with it in prod.
   allow-development-hosts: false

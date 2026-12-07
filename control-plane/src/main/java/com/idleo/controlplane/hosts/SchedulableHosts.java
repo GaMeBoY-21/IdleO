@@ -1,5 +1,6 @@
 package com.idleo.controlplane.hosts;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,16 +31,13 @@ public interface SchedulableHosts {
             @org.jspecify.annotations.Nullable String gpuDriverVersion) {}
 
     /**
-     * Active hosts listed for batch work at or under {@code maxPricePaisePerMin}, whose largest reported GPU
-     * that isn't gone has at least {@code vramNeededMb}. The one query behind matching, quotes and availability
-     * (ADR 0019), so they never disagree about prices.
+     * Every active host listed for batch work that has a GPU, at any price and GPU size. The one query behind matching,
+     * quotes and availability (ADR 0019), so they never disagree about prices.
      */
-    List<Candidate> batchCandidates(int maxPricePaisePerMin, int vramNeededMb);
+    List<Candidate> listedForBatch();
 
-    /** Every active host listed for batch work, at any price and GPU size: {@link #batchCandidates} without limits. */
-    default List<Candidate> listedForBatch() {
-        return batchCandidates(Integer.MAX_VALUE, 0);
-    }
+    /** The same, of these hosts only. */
+    List<Candidate> listedForBatch(Collection<UUID> hostIds);
 
     /**
      * Locks the host's row for the rest of the caller's transaction, if it's still active and no other

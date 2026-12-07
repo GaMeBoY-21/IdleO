@@ -17,6 +17,8 @@ import org.springframework.validation.annotation.Validated;
  * @param rematchRetryEvery how often a session being matched again after a lost host, with no candidate yet,
  *     is tried again
  * @param rematchWait how long such a session waits for a host before it's NO_HOST_FREE (ADR 0016)
+ * @param fleetMaxAge how old the view of every host may be that quotes, availability and the ranking of a match share
+ *     (ADR 0065); 0 reads it again each time
  * @param priceBandDefaults the suggested price range for a GPU memory class, in GB, when too few other hosts have the
  *     same GPU model to suggest one (ADR 0023)
  */
@@ -28,6 +30,7 @@ record SchedulingProperties(
         @NotNull Duration offerSweepInterval,
         @NotNull Duration rematchRetryEvery,
         @NotNull Duration rematchWait,
+        @NotNull Duration fleetMaxAge,
         @NotNull Map<Integer, BandDefault> priceBandDefaults) {
 
     /** A price range, in paise a minute. */

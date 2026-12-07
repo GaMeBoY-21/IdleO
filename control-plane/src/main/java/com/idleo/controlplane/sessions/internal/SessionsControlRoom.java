@@ -1,6 +1,7 @@
 package com.idleo.controlplane.sessions.internal;
 
 import com.idleo.controlplane.ControlRoom;
+import com.idleo.controlplane.Standby;
 import com.idleo.controlplane.hosts.HostGpus;
 import com.idleo.controlplane.hosts.HostOwners;
 import java.sql.Timestamp;
@@ -40,7 +41,7 @@ class SessionsControlRoom implements ControlRoom.MarketplaceSource, ControlRoom.
     private final HostGpus gpus;
     private final HostOwners owners;
 
-    SessionsControlRoom(JdbcClient jdbc, HostGpus gpus, HostOwners owners) {
+    SessionsControlRoom(@Standby JdbcClient jdbc, HostGpus gpus, HostOwners owners) {
         this.jdbc = jdbc;
         this.gpus = gpus;
         this.owners = owners;

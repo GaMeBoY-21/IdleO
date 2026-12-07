@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.Standby;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,7 +26,7 @@ class MoneyReports {
     private final JdbcClient jdbc;
     private final LedgerExplorer explorer;
 
-    MoneyReports(JdbcClient jdbc, LedgerExplorer explorer) {
+    MoneyReports(@Standby JdbcClient jdbc, LedgerExplorer explorer) {
         this.jdbc = jdbc;
         this.explorer = explorer;
     }

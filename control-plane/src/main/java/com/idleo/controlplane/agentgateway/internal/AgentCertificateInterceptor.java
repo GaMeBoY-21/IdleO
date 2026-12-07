@@ -41,8 +41,10 @@ class AgentCertificateInterceptor implements ServerInterceptor {
 
     private final HostCertificates certificates;
     private final AgentGatewayMetrics metrics;
+    private final ConnectQueue queue;
 
-    AgentCertificateInterceptor(HostCertificates certificates, AgentGatewayMetrics metrics) {
+    AgentCertificateInterceptor(HostCertificates certificates, AgentGatewayMetrics metrics, ConnectQueue queue) {
+        this.queue = queue;
         this.certificates = certificates;
         this.metrics = metrics;
     }
@@ -55,7 +57,17 @@ class AgentCertificateInterceptor implements ServerInterceptor {
             return refuse(call, Status.UNAUTHENTICATED.withDescription(NO_CERTIFICATE), "no_certificate");
         }
         var fingerprint = fingerprint(certificate);
-        return switch (certificates.authenticate(fingerprint)) {
+        if (!queue.enter()) {
+            call.close(ConnectQueue.BUSY, new Metadata());
+            return new ServerCall.Listener<>() {};
+        }
+        CertificateCheck check;
+        try {
+            check = certificates.authenticate(fingerprint);
+        } finally {
+            queue.leave();
+        }
+        return switch (check) {
             case CertificateCheck.Invalid _ ->
                 refuse(call, Status.UNAUTHENTICATED.withDescription(INVALID_CERTIFICATE), "invalid_certificate");
             case CertificateCheck.HostSuspended _ ->

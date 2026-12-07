@@ -34,6 +34,7 @@ class PriceBandTests {
             null,
             null,
             null,
+            null,
             Map.of(8, new BandDefault(8, 14), 12, new BandDefault(12, 20), 24, new BandDefault(24, 42)));
 
     @Autowired

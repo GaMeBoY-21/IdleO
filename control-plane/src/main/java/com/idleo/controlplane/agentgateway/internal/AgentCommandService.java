@@ -113,7 +113,10 @@ class AgentCommandService implements AgentCommands {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID replace(UUID hostId, String type, OpenStreamResponse.Builder message) {
-        withdrawFor(hostId, type);
+        jdbc.sql("delete from agentgateway.agent_commands where host_id = :hostId and type = :type")
+                .param("hostId", hostId)
+                .param("type", type)
+                .update();
         return enqueue(hostId, null, type, message, null, true);
     }
 

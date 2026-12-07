@@ -1,6 +1,7 @@
 package com.idleo.controlplane.metering.internal;
 
 import com.idleo.controlplane.ControlRoom;
+import com.idleo.controlplane.Standby;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +23,7 @@ class MeteringControlRoom implements ControlRoom.HealthSource {
     private final JdbcClient jdbc;
     private final Duration reviewAfter;
 
-    MeteringControlRoom(JdbcClient jdbc, @Value("${metering.review-after}") Duration reviewAfter) {
+    MeteringControlRoom(@Standby JdbcClient jdbc, @Value("${metering.review-after}") Duration reviewAfter) {
         this.jdbc = jdbc;
         this.reviewAfter = reviewAfter;
     }

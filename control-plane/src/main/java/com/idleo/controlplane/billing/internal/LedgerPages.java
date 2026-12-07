@@ -4,6 +4,7 @@ import com.idleo.controlplane.ApiProblem;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -87,48 +88,75 @@ class LedgerPages {
      * A page of a renter's credit history: one row a ledger transaction across their free and bought credit, however
      * many lots it touched (ADR 0039), with the part that was bought credit. A transaction that moved credit between
      * lots and left the total as it was (the move into lots, V49) isn't shown.
+     *
+     * <p>Read from the newest entries back, never the whole history: a transaction's entries all have its one time, so the
+     * entries back to some time (with every one at that time) are whole transactions. If those hold fewer than a page, for
+     * what touched many lots or isn't shown, more are read.
      */
     HistoryPage renterPage(UUID ownerId, @Nullable String cursor, int limit, UnaryOperator<String> kind) {
         if (limit < 1 || limit > MAX_PAGE) {
             throw ApiProblem.invalid("limit", "must be from 1 to " + MAX_PAGE + ".");
         }
         var after = cursor == null ? null : Cursor.decode(cursor);
+        for (int entries = 4 * (limit + 1); ; entries *= 8) {
+            var read = renterRows(ownerId, after, limit, entries, kind);
+            if (read.rows().size() > limit || read.entries() < entries) {
+                return paged(read.rows(), limit);
+            }
+        }
+    }
+
+    /** Transactions from the {@code newest} entries after the cursor, and how many entries those were. */
+    private record RenterRows(List<HistoryEntry> rows, long entries) {}
+
+    private RenterRows renterRows(
+            UUID ownerId, @Nullable Cursor after, int limit, int newest, UnaryOperator<String> kind) {
         var sql = """
-                select * from (
-                    select txn_id as id, min(created_at) as created_at, min(ref_type) as ref_type,
-                           (array_agg(ref_id))[1] as ref_id,
-                           sum(case direction when 'credit' then amount_paise else -amount_paise end) as net,
-                           sum(case direction when 'credit' then amount_paise else -amount_paise end)
-                               filter (where account = 'renter_purchased') as bought
+                with newest as materialized (
+                    select txn_id, created_at, ref_type, ref_id, account,
+                           case direction when 'credit' then amount_paise else -amount_paise end as amount
                     from billing.ledger_entries
                     where owner_id = :ownerId and account in ('renter_wallet', 'renter_purchased')
-                    group by txn_id
-                    having sum(case direction when 'credit' then amount_paise else -amount_paise end) <> 0
-                ) history
-                """
-                + (after == null ? "" : "where (created_at, id) < (:afterTime, :afterId)\n")
-                + "order by created_at desc, id desc limit :limit";
-        var statement = jdbc.sql(sql).param("ownerId", ownerId).param("limit", limit + 1);
+                    %s
+                    order by created_at desc fetch first :newest rows with ties
+                ), history as (
+                    select txn_id as id, min(created_at) as created_at, min(ref_type) as ref_type,
+                           (array_agg(ref_id))[1] as ref_id, sum(amount) as net,
+                           sum(amount) filter (where account = 'renter_purchased') as bought
+                    from newest group by txn_id having sum(amount) <> 0
+                )
+                select (select count(*) from newest) as entries, page.*
+                from (select 1) one left join (select * from history %s) page on true
+                order by created_at desc nulls last, id desc limit :limit
+                """.formatted(
+                        after == null ? "" : "and created_at <= :afterTime",
+                        after == null ? "" : "where (created_at, id) < (:afterTime, :afterId)");
+        var statement =
+                jdbc.sql(sql).param("ownerId", ownerId).param("newest", newest).param("limit", limit + 1);
         if (after != null) {
             statement = statement
                     .param("afterTime", Timestamp.from(after.createdAt()))
                     .param("afterId", after.id());
         }
-        var rows = statement
-                .query((rs, n) -> {
-                    long net = rs.getLong("net");
-                    long bought = rs.getLong("bought");
-                    return new HistoryEntry(
-                            rs.getObject("id", UUID.class),
-                            Math.abs(net),
-                            net > 0 ? "credit" : "debit",
-                            kind.apply(rs.getString("ref_type")),
-                            new HistoryReference(rs.getString("ref_type"), rs.getObject("ref_id", UUID.class)),
-                            rs.getTimestamp("created_at").toInstant(),
-                            Math.abs(bought));
-                })
-                .list();
-        return paged(rows, limit);
+        var entries = new long[1];
+        var rows = new ArrayList<HistoryEntry>();
+        statement.query(rs -> {
+            entries[0] = rs.getLong("entries");
+            var id = rs.getObject("id", UUID.class);
+            if (id == null) {
+                return;
+            }
+            long net = rs.getLong("net");
+            rows.add(new HistoryEntry(
+                    id,
+                    Math.abs(net),
+                    net > 0 ? "credit" : "debit",
+                    kind.apply(rs.getString("ref_type")),
+                    new HistoryReference(rs.getString("ref_type"), rs.getObject("ref_id", UUID.class)),
+                    rs.getTimestamp("created_at").toInstant(),
+                    Math.abs(rs.getLong("bought"))));
+        });
+        return new RenterRows(rows, entries[0]);
     }
 
     private static HistoryPage paged(List<HistoryEntry> rows, int limit) {

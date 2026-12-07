@@ -9,7 +9,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Messages to agents are kept a while after they were delivered or given up on, and then deleted (ADR 0037): a
- * StartSession holds the renter's parameters and input links. One waiting to be sent is never deleted.
+ * StartSession holds the renter's parameters and input links. One waiting to be sent, or for its Ack, is never deleted;
+ * an Offer has no Ack, so it's done once it's sent.
  */
 @Configuration(proxyBeanMethods = false)
 class CommandsRetention {
@@ -20,7 +21,9 @@ class CommandsRetention {
                 "agent-commands",
                 now -> jdbc.sql("""
                                 delete from agentgateway.agent_commands
-                                where status in ('acked', 'expired', 'withdrawn') and created_at < :before
+                                where created_at < :before
+                                  and (status in ('acked', 'expired', 'withdrawn')
+                                    or (status = 'sent' and not requires_ack))
                                 """)
                         .param("before", Timestamp.from(now.minus(periods.of("agent-commands"))))
                         .update());

@@ -60,6 +60,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
     private boolean updateRequired;
     private @Nullable Instant lastSeenRecordedAt;
     private @Nullable Instant lastHeardAt;
+    private @Nullable Instant lastPointAt;
     /** Welcome has gone out: only then may anything else be sent. */
     private boolean welcomed;
 
@@ -145,12 +146,23 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                         Status.INVALID_ARGUMENT.withDescription("Invalid Hello: " + invalid.reason() + "."),
                         "invalid_hello");
             }
-            case AgentMessages.HelloResult.Valid valid ->
-                welcome(
-                        valid.hello(),
-                        request.getHello().getRunningSessionsList(),
-                        request.getHello().hasFreeDiskMb() ? request.getHello().getFreeDiskMb() : null,
-                        request.getHello().getBlocklistVersion());
+            case AgentMessages.HelloResult.Valid valid -> {
+                if (!services.queue().enter()) {
+                    close(ConnectQueue.BUSY, "busy");
+                    return;
+                }
+                try {
+                    welcome(
+                            valid.hello(),
+                            request.getHello().getRunningSessionsList(),
+                            request.getHello().hasFreeDiskMb()
+                                    ? request.getHello().getFreeDiskMb()
+                                    : null,
+                            request.getHello().getBlocklistVersion());
+                } finally {
+                    services.queue().leave();
+                }
+            }
         }
     }
 
@@ -582,20 +594,36 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 return;
             }
             services.metrics().heartbeat("recorded");
-            services.telemetry()
-                    .record(
-                            hostId,
-                            Instant.now(services.clock()),
-                            heartbeat.getGpusList().stream()
-                                    .map(gpu -> new HostTelemetry.Reading(
-                                            gpu.getUuid(), gpu.getTempC(), gpu.getUtilPct(), gpu.getVramUsedMb()))
-                                    .toList());
+            recordTelemetry(heartbeat);
         } catch (RuntimeException valkeyDown) {
             services.metrics().heartbeat("not_recorded");
         }
         recordSeenAtMostOncePerMinute();
         reportLogProgress(heartbeat);
         reportImagePulls(heartbeat);
+    }
+
+    /** A point a minute (TelemetryRing): the ring says no to one too soon, and the heartbeats in between don't ask. */
+    private void recordTelemetry(Heartbeat heartbeat) {
+        var now = Instant.now(services.clock());
+        synchronized (this) {
+            if (lastPointAt != null && now.isBefore(lastPointAt.plus(TelemetryRing.INTERVAL))) {
+                return;
+            }
+        }
+        boolean added = services.telemetry()
+                .record(
+                        hostId,
+                        now,
+                        heartbeat.getGpusList().stream()
+                                .map(gpu -> new HostTelemetry.Reading(
+                                        gpu.getUuid(), gpu.getTempC(), gpu.getUtilPct(), gpu.getVramUsedMb()))
+                                .toList());
+        if (added) {
+            synchronized (this) {
+                lastPointAt = now;
+            }
+        }
     }
 
     /** How far each attempt downloading the renter's own image has got (ADR 0042); a failure waits for the next heartbeat. */

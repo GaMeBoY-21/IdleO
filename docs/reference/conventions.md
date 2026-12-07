@@ -48,6 +48,10 @@ API errors use RFC 9457 Problem Details, and go only through the catalog (ADR 00
 
 Browsers call /v1 only from the origins in web.allowed-origins and web.admin-origins, with a bearer token and never cookies, and /admin/v1 only from web.admin-origins (the admin site, ADR 0058), which the admin chain also checks in each request's Origin, whatever CORS says (com.idleo.controlplane.WebOrigins); production refuses *, plain HTTP and localhost, and needs an admin site on the passkeys' domain (ProductionSettingsGuard).
 
+## Scale (ADR 0065)
+
+The targets, and what carries them, are in ADR 0065; the numbers in docs/reference/capacity.md. A query about one owner of a large table has its index in the same change, checked with `EXPLAIN (ANALYZE, BUFFERS)` on the load test's data. Lists page by key. What needs every listed host asks the scheduling module's `Fleet`, read once for everyone every `scheduling.fleet-max-age` (3 s; 0 in tests): an offer reads its hosts again first (`CandidateFinder.stillFree`), and "none" is only said from a view read after the question. Never wait for another caller's read inside a transaction: they may be waiting for your connection. A sweep over the fleet is one statement, never one a host. Agents connect through `ConnectQueue`, at most `agentgateway.connects-at-once` at a time, fewer than the pool's connections. Reports and the control room's figures take `@Standby JdbcClient`, read-only and a moment behind: never for money about to move, nor for what was just written.
+
 ## Module directions (ADR 0015)
 
 Module directions (ADR 0015): sessions publishes SessionRequested and SessionCancelled, and scheduling listens; scheduling reads hosts (SchedulableHosts), sessions (SessionBookings), presence (AgentPresence) and holds credit (CreditReservations), and queues agent messages through agentgateway's AgentCommands; agentgateway declares the OfferReplies port and scheduling implements it. Events are durable (Spring Modulith's JDBC registry, table modulith.event_publication, created by Flyway). Never add a dependency back from hosts, billing, sessions or agentgateway to scheduling.

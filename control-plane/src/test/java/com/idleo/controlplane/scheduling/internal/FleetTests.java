@@ -1,0 +1,140 @@
+package com.idleo.controlplane.scheduling.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.idleo.controlplane.agentgateway.AgentPresence;
+import com.idleo.controlplane.hosts.SchedulableHosts;
+import com.idleo.controlplane.sessions.SessionBookings;
+import gpu.agent.v1.Session.SessionSpec;
+import java.lang.reflect.Proxy;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+/** The shared view of the fleet (ADR 0065): read once for everyone, and never trusted for a "none" or an offer. */
+class FleetTests {
+
+    private final List<SchedulableHosts.Candidate> listed = new ArrayList<>();
+    private final Set<UUID> busy = new HashSet<>();
+    private int wholeReads;
+
+    private final CandidateFinder finder = new CandidateFinder(new Fleet(
+            new SchedulableHosts() {
+                @Override
+                public List<Candidate> listedForBatch() {
+                    wholeReads++;
+                    return List.copyOf(listed);
+                }
+
+                @Override
+                public List<Candidate> listedForBatch(Collection<UUID> hostIds) {
+                    return listed.stream()
+                            .filter(host -> hostIds.contains(host.hostId()))
+                            .toList();
+                }
+
+                @Override
+                public boolean lockForBooking(UUID hostId) {
+                    throw new UnsupportedOperationException();
+                }
+            },
+            hostIds -> new AgentPresence.Lookup(
+                    hostIds.stream().collect(Collectors.toMap(id -> id, FleetTests::idle)), true),
+            (SessionBookings) Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[] {SessionBookings.class}, (proxy, method, args) -> {
+                        assertThat(method.getName()).isEqualTo("hostsWithLiveSessions");
+                        return Set.copyOf(busy);
+                    }),
+            new SchedulingProperties(
+                    Duration.ofSeconds(10),
+                    3,
+                    Duration.ofSeconds(1),
+                    Duration.ofSeconds(5),
+                    Duration.ofMinutes(10),
+                    Duration.ofHours(1),
+                    Map.of())));
+
+    private static AgentPresence.LiveAgent idle(UUID hostId) {
+        return new AgentPresence.LiveAgent(
+                hostId, Instant.EPOCH, false, false, 100_000, List.of(50), List.of(), List.of());
+    }
+
+    private SchedulableHosts.Candidate host(int price) {
+        var host = new SchedulableHosts.Candidate(
+                UUID.randomUUID(), price, 80, "GPU-1", 8192, "RTX 4060", 0, false, 0.5, 0.5, "572.16");
+        listed.add(host);
+        return host;
+    }
+
+    private static Scoring.Candidate candidate(SchedulableHosts.Candidate host) {
+        return new Scoring.Candidate(host.hostId(), host.pricePaisePerMin(), host.gpuUuid());
+    }
+
+    private static SessionBookings.BookingRequest booking(int maxPrice) {
+        return new SessionBookings.BookingRequest(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "REQUESTED",
+                1,
+                1,
+                SessionSpec.getDefaultInstance(),
+                8000,
+                0,
+                maxPrice,
+                2000,
+                null);
+    }
+
+    @Test
+    void theFleetIsReadOnceForEveryoneWhoAsks() {
+        host(10);
+        for (int asked = 0; asked < 50; asked++) {
+            assertThat(finder.look()).hasSize(1);
+            assertThat(finder.free(20, 8000, 0, null)).hasSize(1);
+        }
+        assertThat(wholeReads).isEqualTo(1);
+    }
+
+    @Test
+    void noneIsOnlySaidOfTheFleetAsItIsNow() {
+        assertThat(finder.look()).isEmpty();
+        var arrived = host(10);
+
+        assertThat(finder.free(20, 8000, 0, null)).containsExactly(arrived);
+    }
+
+    @Test
+    void aHostThisInstanceMatchedIsFreeForNobodyElse() {
+        var first = host(10);
+        var second = host(10);
+        assertThat(finder.free(20, 8000, 0, null)).containsExactly(first, second);
+
+        finder.matched(first.hostId());
+
+        assertThat(finder.free(20, 8000, 0, null)).containsExactly(second);
+    }
+
+    @Test
+    void aHostBookedOrDearerSinceIsNotOffered() {
+        var booked = host(10);
+        var dearer = host(10);
+        var still = host(10);
+        assertThat(finder.free(20, 8000, 0, null)).hasSize(3);
+
+        busy.add(booked.hostId());
+        listed.remove(dearer);
+        listed.add(new SchedulableHosts.Candidate(
+                dearer.hostId(), 21, 80, "GPU-1", 8192, "RTX 4060", 0, false, 0.5, 0.5, "572.16"));
+
+        assertThat(finder.stillFree(booking(20), List.of(candidate(booked), candidate(dearer), candidate(still))))
+                .containsExactly(candidate(still));
+    }
+}

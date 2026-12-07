@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.concurrent.Semaphore;
 import org.springframework.stereotype.Component;
 
 /**
@@ -27,6 +28,13 @@ class AgentGatewayMetrics {
                         agents -> agents.longestSilence(Instant.now(clock)).toMillis() / 1000.0)
                 .description("The longest any open stream on this instance has gone without a heartbeat")
                 .baseUnit("seconds")
+                .register(registry);
+    }
+
+    /** Agents waiting for their turn to connect ({@link ConnectQueue}). */
+    void connectsWaiting(Semaphore places) {
+        Gauge.builder("agents.connect.waiting", places, Semaphore::getQueueLength)
+                .description("Agents waiting for their turn to connect to this instance")
                 .register(registry);
     }
 

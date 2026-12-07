@@ -9,9 +9,12 @@ import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLException;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.grpc.server.autoconfigure.GrpcServerProperties;
 import org.springframework.boot.ssl.SslBundles;
@@ -55,18 +58,30 @@ class AgentGrpcServerConfiguration {
     static final long KEEPALIVE_TIMEOUT_SECONDS = 20;
     static final long PERMIT_KEEPALIVE_TIME_SECONDS = 20;
 
+    /** Not a default candidate: only the gRPC server asks for it, and Spring's own executors stay as they are. */
+    @Bean(destroyMethod = "shutdown", defaultCandidate = false)
+    ExecutorService agentCallExecutor() {
+        return Executors.newThreadPerTaskExecutor(
+                Thread.ofVirtual().name("agent-call-", 0).factory());
+    }
+
     @Bean
     NettyGrpcServerFactory agentGrpcServerFactory(
             GrpcServerProperties properties,
             SslBundles sslBundles,
             GrpcServiceDiscoverer services,
             GrpcServiceConfigurer serviceConfigurer,
+            @Qualifier("agentCallExecutor") ExecutorService agentCallExecutor,
             ObjectProvider<ServerBuilderCustomizer<NettyServerBuilder>> customizers)
             throws SSLException {
         var tls = tlsContext(properties, sslBundles);
         var address = "*:" + Objects.requireNonNullElse(properties.getPort(), 9443);
         var builderCustomizers = new ArrayList<ServerBuilderCustomizer<NettyServerBuilder>>();
         builderCustomizers.add(AgentGrpcServerConfiguration::keepAlive);
+        // Agents' messages wait for the database and Valkey, thousands at once after an outage (ADR 0065): on gRPC's
+        // own
+        // unbounded pool each was a platform thread, and an instance ran out of memory.
+        builderCustomizers.add(builder -> builder.executor(agentCallExecutor));
         builderCustomizers.addAll(customizers.orderedStream().toList());
         var factory = new NettyGrpcServerFactory(address, builderCustomizers, null, null, null) {
             @Override

@@ -1,6 +1,7 @@
 package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.ControlRoom;
+import com.idleo.controlplane.Standby;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -11,7 +12,7 @@ class IdentityControlRoom implements ControlRoom.FunnelSource {
 
     private final JdbcClient jdbc;
 
-    IdentityControlRoom(JdbcClient jdbc) {
+    IdentityControlRoom(@Standby JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 

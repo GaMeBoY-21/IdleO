@@ -51,9 +51,12 @@ USER 10001:10001
 ENV JAVA_HOME=/opt/java/openjdk IDLEO_RELEASE=${VERSION}
 # The web API, the agents' gRPC port and the scanner's internal API.
 EXPOSE 8080 9443 8095
-# The heap is 65% of the container's limit: the rest is Netty's direct buffers, metaspace and threads. Out of memory,
-# the JVM exits and Kubernetes restarts it, instead of limping on.
-ENTRYPOINT ["/opt/java/openjdk/bin/java", "-XX:MaxRAMPercentage=65", "-XX:+ExitOnOutOfMemoryError", "-Djava.io.tmpdir=/tmp"]
+# The heap is half the container's limit, and Netty's direct buffers at most 200 MB: the rest is metaspace, code and threads
+# (measured under load, docs/reference/capacity.md). G1 by name, because in a container under 1.8 GB the JVM picks the serial
+# collector, which stops every agent's stream for its whole collection. glibc keeps two arenas of freed memory, not eight a core.
+# Out of memory, the JVM exits and Kubernetes restarts it, instead of limping on.
+ENV MALLOC_ARENA_MAX=2
+ENTRYPOINT ["/opt/java/openjdk/bin/java", "-XX:MaxRAMPercentage=50", "-XX:MaxDirectMemorySize=200m", "-XX:+UseG1GC", "-XX:+UseCompactObjectHeaders", "-XX:+ExitOnOutOfMemoryError", "-Djava.io.tmpdir=/tmp"]
 # The control plane. The chart's migration Job runs `-cp /app/control-plane.jar com.idleo.migration.DatabaseMigration`
 # instead, and an operator command `-jar /app/control-plane.jar <command>` on the ops profile.
 CMD ["-jar", "/app/control-plane.jar"]

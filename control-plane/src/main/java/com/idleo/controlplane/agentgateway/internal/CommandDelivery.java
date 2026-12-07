@@ -191,6 +191,20 @@ class CommandDelivery implements ValkeyHints.Listener {
                         .build();
     }
 
+    /** One question for the whole fleet: asking each connected host's would be thousands of transactions a sweep. */
+    private java.util.List<UUID> hostsWithSomethingDue() {
+        var now = Instant.now(clock);
+        return jdbc.sql("""
+                        select distinct host_id from agentgateway.agent_commands
+                        where (status = 'pending' or (status = 'sent' and requires_ack and sent_at < :resendBefore))
+                          and (expires_at is null or expires_at > :now)
+                        """)
+                .param("now", Timestamp.from(now))
+                .param("resendBefore", Timestamp.from(now.minus(properties.commandResendAfter())))
+                .query(UUID.class)
+                .list();
+    }
+
     /** Subscribed to this instance's hints again: delivers what was hinted while no one here could hear it. */
     @Override
     public void catchUp() {
@@ -205,9 +219,9 @@ class CommandDelivery implements ValkeyHints.Listener {
                             update agentgateway.agent_commands set status = 'expired'
                             where status = 'pending' and expires_at <= :now
                             """).param("now", Timestamp.from(Instant.now(clock))).update();
-            for (var hostId : connected.hostIds()) {
-                deliverPending(hostId);
-            }
+            hostsWithSomethingDue().stream()
+                    .filter(hostId -> connected.get(hostId) != null)
+                    .forEach(this::deliverPending);
         } catch (RuntimeException e) {
             log.warn("The command sweep failed; it runs again shortly", e);
         }

@@ -22,6 +22,9 @@ import org.springframework.validation.annotation.Validated;
  * @param commandSweepInterval how often queued commands for connected agents are swept, in case a
  *     delivery hint was lost (ADR 0015)
  * @param commandResendAfter a command needing an Ack is resent after this long without one
+ * @param connectsAtOnce how many agents may be connecting to this instance at once ({@link ConnectQueue}, ADR 0065):
+ *     fewer than its database connections
+ * @param connectWait how long another waits for its turn before it's told to try again; well under the agent's own 10 s
  */
 @ConfigurationProperties("agentgateway")
 @Validated
@@ -34,4 +37,6 @@ record AgentGatewayProperties(
         @NotNull @Pattern(regexp = SemanticVersion.PATTERN) String minimumAgentVersion,
         boolean allowDevelopmentHosts,
         @NotNull Duration commandSweepInterval,
-        @NotNull Duration commandResendAfter) {}
+        @NotNull Duration commandResendAfter,
+        @Positive int connectsAtOnce,
+        @NotNull Duration connectWait) {}

@@ -32,6 +32,7 @@ spec:
         # Another Cluster's primary, not the live database's: a restored one (ops/backup/restore.sh).
         - name: SPRING_DATASOURCE_URL
           value: {{ include "idleo.databaseUrl" (list $ .) | quote }}
+        - { name: DATABASE_STANDBY_URL, value: "" }
         {{- end }}
       resources:
         {{- toYaml .Values.migration.resources | nindent 8 }}

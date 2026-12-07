@@ -7,7 +7,6 @@ import com.idleo.controlplane.sessions.CreateSessionRequest;
 import com.idleo.controlplane.sessions.PriceCeilings;
 import com.idleo.controlplane.sessions.SessionRequests;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -76,7 +75,7 @@ class QuoteController {
                 ceilings.ceiling(request.maxPricePaisePerMin(), checked.vramNeededMb(), checked.diskNeededMb(), cuda);
         var hold = reservations.holdFor(ceiling, Paise.of(request.maxSpendPaise()));
         var available = reservations.available(user.id());
-        var fit = candidates.free(ceiling, checked.vramNeededMb(), checked.diskNeededMb(), cuda, List.of());
+        var fit = candidates.free(ceiling, checked.vramNeededMb(), checked.diskNeededMb(), cuda);
         var prices = fit.stream()
                 .mapToInt(candidate -> candidate.pricePaisePerMin())
                 .sorted()

@@ -4,8 +4,10 @@ import com.idleo.controlplane.hosts.SchedulableHosts;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,26 +25,32 @@ class SchedulableHostService implements SchedulableHosts {
     }
 
     @Override
-    public List<Candidate> batchCandidates(int maxPricePaisePerMin, int vramNeededMb) {
-        return jdbc.sql("""
-                        select * from (
-                            select distinct on (h.id) h.id, l.price_paise_per_min, h.gpu_temp_cap_c, g.gpu_uuid,
-                                   g.vram_mb, g.model, g.driver_version, h.keep_free_gb,
-                                   h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
-                                   coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
-                            from hosts.hosts h
-                            left join hosts.host_scores sc on sc.host_id = h.id
-                            join hosts.price_listings l on l.host_id = h.id and l.workload_type = 'batch'
-                            join hosts.host_gpus g on g.host_id = h.id and g.gone_at is null
-                            where h.status = 'active' and l.price_paise_per_min <= :maxPrice
-                            order by h.id, g.vram_mb desc, g.gpu_uuid
-                        ) largest
-                        where vram_mb >= :vram
-                        """)
-                .param("maxPrice", maxPricePaisePerMin)
-                .param("vram", vramNeededMb)
-                .param("now", Timestamp.from(Instant.now(clock)))
-                .query((rs, n) -> new Candidate(
+    public List<Candidate> listedForBatch() {
+        return listed("", null);
+    }
+
+    @Override
+    public List<Candidate> listedForBatch(Collection<UUID> hostIds) {
+        return hostIds.isEmpty() ? List.of() : listed("and h.id in (:ids)", hostIds);
+    }
+
+    private List<Candidate> listed(String which, @Nullable Collection<UUID> hostIds) {
+        var query = jdbc.sql("""
+                        select distinct on (h.id) h.id, l.price_paise_per_min, h.gpu_temp_cap_c, g.gpu_uuid,
+                               g.vram_mb, g.model, g.driver_version, h.keep_free_gb,
+                               h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
+                               coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
+                        from hosts.hosts h
+                        left join hosts.host_scores sc on sc.host_id = h.id
+                        join hosts.price_listings l on l.host_id = h.id and l.workload_type = 'batch'
+                        join hosts.host_gpus g on g.host_id = h.id and g.gone_at is null
+                        where h.status = 'active' %s
+                        order by h.id, g.vram_mb desc, g.gpu_uuid
+                        """.formatted(which)).param("now", Timestamp.from(Instant.now(clock)));
+        if (hostIds != null) {
+            query = query.param("ids", hostIds);
+        }
+        return query.query((rs, n) -> new Candidate(
                         rs.getObject("id", UUID.class),
                         rs.getInt("price_paise_per_min"),
                         rs.getInt("gpu_temp_cap_c"),

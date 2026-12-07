@@ -53,22 +53,22 @@ class CudaMatchingTests {
         jdbc.update("update hosts.host_gpus set driver_version = '581.57' where host_id = ?", newer.id());
 
         var ids = List.of(older.id(), newer.id());
-        var forCuda13 = finder.free(10, 1024, 0, "13.0", List.of()).stream()
+        var forCuda13 = finder.free(10, 1024, 0, "13.0").stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forCuda13).containsExactly(newer.id());
-        var forCuda12 = finder.free(10, 1024, 0, "12.4", List.of()).stream()
+        var forCuda12 = finder.free(10, 1024, 0, "12.4").stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forCuda12).containsExactlyInAnyOrderElementsOf(ids);
-        var forNone = finder.free(10, 1024, 0, null, List.of()).stream()
+        var forNone = finder.free(10, 1024, 0, null).stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forNone).as("an image that names no CUDA runs anywhere").containsExactlyInAnyOrderElementsOf(ids);
-        var forCuda14 = finder.free(10, 1024, 0, "14.0", List.of()).stream()
+        var forCuda14 = finder.free(10, 1024, 0, "14.0").stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
