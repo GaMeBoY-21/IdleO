@@ -116,3 +116,21 @@ tests:
       - eval_time: 40m
         alertname: DatabaseFailover
         exp_alerts: []
+  # A burst that waits a minute, then connections held for good.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_pgbouncer_pools_maxwait{job="database-pooler", database="controlplane", user="idleo_app", pod="a"}'
+        values: '0 4 0x8 6x20'
+      - series: 'cnpg_pgbouncer_pools_maxwait{job="database-pooler", database="pgbouncer", user="pgbouncer", pod="a"}'
+        values: '9x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: DatabasePoolerWaiting
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: DatabasePoolerWaiting
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'Requests have been waiting 6 s for a database connection at the pooler.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database

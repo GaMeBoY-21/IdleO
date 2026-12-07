@@ -5,8 +5,12 @@ import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionRefunds;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import com.idleo.controlplane.sessions.SessionCosts;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -39,35 +43,64 @@ class Costs implements SessionCosts {
     }
 
     @Override
-    public Cost of(UUID sessionId) {
+    public Map<UUID, Cost> of(Collection<UUID> sessionIds) {
+        if (sessionIds.isEmpty()) {
+            return Map.of();
+        }
         record Row(boolean lowCredit, boolean closed) {}
-        var row = jdbc.sql("""
-                        select low_credit, closed_at is not null as closed from metering.metered_sessions
-                        where session_id = :sessionId
-                        """)
-                .param("sessionId", sessionId)
-                .query((rs, n) -> new Row(rs.getBoolean("low_credit"), rs.getBoolean("closed")))
-                .optional()
-                .orElse(new Row(false, false));
-        var charged = settlements.chargedNet(sessionId).minus(refunds.refunded(sessionId));
-        return new Cost(
-                charged.value(),
-                reservations.renterCost(Paise.of(accruedPaise(sessionId))).value(),
-                row.lowCredit(),
-                row.closed());
+        var rows = new HashMap<UUID, Row>();
+        jdbc.sql("""
+                        select session_id, low_credit, closed_at is not null as closed from metering.metered_sessions
+                        where session_id in (:sessionIds)
+                        """).param("sessionIds", sessionIds).query(rs -> {
+            rows.put(
+                    rs.getObject("session_id", UUID.class),
+                    new Row(rs.getBoolean("low_credit"), rs.getBoolean("closed")));
+        });
+        var charged = settlements.chargedNet(sessionIds);
+        var refunded = refunds.refunded(sessionIds);
+        var accrued = accruedPaise(sessionIds);
+        var costs = new HashMap<UUID, Cost>();
+        for (var sessionId : sessionIds) {
+            var row = rows.getOrDefault(sessionId, new Row(false, false));
+            costs.put(
+                    sessionId,
+                    new Cost(
+                            charged.getOrDefault(sessionId, Paise.ZERO)
+                                    .minus(refunded.getOrDefault(sessionId, Paise.ZERO))
+                                    .value(),
+                            reservations
+                                    .renterCost(Paise.of(accrued.getOrDefault(sessionId, 0L)))
+                                    .value(),
+                            row.lowCredit(),
+                            row.closed()));
+        }
+        return costs;
     }
 
     /** What both witnesses saw that isn't settled yet, at each minute's attempt's price (before GST). */
     long accruedPaise(UUID sessionId) {
-        var prices = new HashMap<Integer, Integer>();
-        sessions.attempts(sessionId).forEach(attempt -> prices.put(attempt.attempt(), attempt.pricePaisePerMin()));
-        long accrued = jdbc.sql("""
-                        select agent_attempt from metering.usage_minutes
-                        where session_id = :sessionId and agent_reported and lease_alive
+        return accruedPaise(List.of(sessionId)).getOrDefault(sessionId, 0L);
+    }
+
+    private Map<UUID, Long> accruedPaise(Collection<UUID> sessionIds) {
+        record Minutes(UUID sessionId, int attempt, long count) {}
+        var unsettled = jdbc.sql("""
+                        select session_id, agent_attempt, count(*) as minutes from metering.usage_minutes
+                        where session_id in (:sessionIds) and agent_reported and lease_alive
                           and agent_attempt = lease_attempt and not billed and not waived
-                        """).param("sessionId", sessionId).query(Integer.class).list().stream()
-                .mapToLong(attempt -> prices.getOrDefault(attempt, 0))
-                .sum();
+                        group by session_id, agent_attempt
+                        """)
+                .param("sessionIds", sessionIds)
+                .query((rs, n) -> new Minutes(
+                        rs.getObject("session_id", UUID.class), rs.getInt("agent_attempt"), rs.getLong("minutes")))
+                .list();
+        var prices = sessions.prices(unsettled.stream().map(Minutes::sessionId).collect(Collectors.toSet()));
+        var accrued = new HashMap<UUID, Long>();
+        for (var minutes : unsettled) {
+            long price = prices.getOrDefault(minutes.sessionId(), Map.of()).getOrDefault(minutes.attempt(), 0);
+            accrued.merge(minutes.sessionId(), Math.multiplyExact(price, minutes.count()), Math::addExact);
+        }
         return accrued;
     }
 }

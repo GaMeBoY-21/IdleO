@@ -1,5 +1,8 @@
 package com.idleo.controlplane.hosts;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,7 +16,13 @@ public interface HostGpus {
     record Gpu(String model, int vramMb) {}
 
     /** The GPU {@code gpuUuid} of host {@code hostId}, as its agent last reported it; empty if unknown. */
-    Optional<Gpu> gpu(UUID hostId, String gpuUuid);
+    default Optional<Gpu> gpu(UUID hostId, String gpuUuid) {
+        return Optional.ofNullable(
+                reportedBy(List.of(hostId)).getOrDefault(hostId, Map.of()).get(gpuUuid));
+    }
+
+    /** Every GPU these hosts' agents have reported, by host and then the GPU's uuid. */
+    Map<UUID, Map<String, Gpu>> reportedBy(Collection<UUID> hostIds);
 
     /**
      * The host's largest reported GPU that isn't gone (ties by uuid): the one a session would run on. Empty before its

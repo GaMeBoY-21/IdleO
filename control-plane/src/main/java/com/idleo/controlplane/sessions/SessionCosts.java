@@ -1,5 +1,8 @@
 package com.idleo.controlplane.sessions;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -20,5 +23,10 @@ public interface SessionCosts {
         public static final Cost NONE = new Cost(0, 0, false, false);
     }
 
-    Cost of(UUID sessionId);
+    /** Each of these sessions', together: a list asks once, not once a session. */
+    Map<UUID, Cost> of(Collection<UUID> sessionIds);
+
+    default Cost of(UUID sessionId) {
+        return of(List.of(sessionId)).get(sessionId);
+    }
 }

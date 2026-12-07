@@ -5,6 +5,9 @@ controlPlane:
   autoscaling:
     minReplicas: 3
     maxReplicas: 3
+  settings:
+    # One request in ten is traced, as in production; development traces every one, which is work of its own.
+    MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "0.1"
 
 scanner:
   enabled: false

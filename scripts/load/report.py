@@ -33,8 +33,10 @@ def api(folder):
     def count(name):
         return int(metrics.get(name, {}).get("count", 0))
 
+    failures = {name[len("failures{status:"):-1]: int(found.get("count", 0)) for name, found in metrics.items() if name.startswith("failures{")}
+    told = ", ".join(f"{n} {'without an answer' if status == '0' else status}" for status, n in failures.items() if n)
     lines.append(
-        f"{count('http_reqs')} requests, {count('failures')} failed, {count('deliberate_429s')} deliberate 429s, "
+        f"{count('http_reqs')} requests, {count('failures')} failed{f' ({told})' if told else ''}, {count('deliberate_429s')} deliberate 429s, "
         f"{count('dropped_iterations')} never sent because the server was too slow"
     )
     return lines

@@ -13,6 +13,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
@@ -63,6 +64,12 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
                 ? "The bearer token is invalid or has expired."
                 : "Authentication is required.";
         return detail(Problem.UNAUTHENTICATED, Problem.UNAUTHENTICATED.status(), detail);
+    }
+
+    /** We couldn't check the token (the provider's keys didn't come): our failure, never "sign in again". */
+    @ExceptionHandler(AuthenticationServiceException.class)
+    ProblemDetail couldNotAuthenticate(AuthenticationServiceException exception) {
+        return unexpected(exception);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

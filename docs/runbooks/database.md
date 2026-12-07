@@ -1,6 +1,6 @@
 # The database
 
-IdleO's database is a CloudNativePG Cluster, `idleo-database` in namespace `idleo` (ADR 0047): a primary and a standby streaming from it, made by the operator in `cnpg-system` from the chart's `templates/database.yaml`. Everything that writes (the control planes, the migration Job, operator commands) reaches the primary through the Service `idleo-database-rw`, whichever instance that is. backups.md covers backups and restores.
+IdleO's database is a CloudNativePG Cluster, `idleo-database` in namespace `idleo` (ADR 0047): a primary and a standby streaming from it, made by the operator in `cnpg-system` from the chart's `templates/database.yaml`. Everything that writes reaches the primary, whichever instance that is. The control planes go through the pooler, `idleo-database-pooler` (below); their job locks, the migration Job and operator commands go through the Service `idleo-database-rw`. The admins' reports read the standby (`idleo-database-ro`). backups.md covers backups and restores.
 
 ```sh
 export KUBECONFIG=<the cluster's>     # the Mac's: private/k8s/kubeconfig
@@ -27,6 +27,19 @@ There is no superuser login over the network (`enableSuperuserAccess: false`); `
 5. The money check: `ops/backup/verify-ledger.sh --cluster idleo-database` passes.
 
 **When it doesn't fail over:** with the standby gone too (DatabaseStandbyBehind fired first), there's nothing to promote; the operator restarts the primary where it was. If neither instance can start, restore (backups.md).
+
+## The pooler
+
+PgBouncer, two pods, CloudNativePG's `Pooler` (ADR 0065, `templates/database-pooler.yaml`). Each control plane has its own connections to it, and a transaction borrows one of the few PostgreSQL has, so adding a control plane adds none to the database. It follows the primary through a failover.
+
+```sh
+kubectl -n idleo get pooler idleo-database-pooler
+kubectl -n idleo logs -l cnpg.io/poolerName=idleo-database-pooler --tail=50
+```
+
+**Nothing of a session outlives its transaction through it.** No `SET` without `LOCAL`, no session advisory lock, no temporary table, no `LISTEN`: the next transaction may be on another connection. What needs one connection for longer uses a direct one (`DatabaseConnections`), as the job locks do.
+
+**With both pods gone** the control planes aren't ready and the API answers 503; agents' streams and running sessions go on. The operator makes new ones in seconds. If it can't, set `database.pooler.bypass: true` in `deploy/clusters/<env>/idleo/values.yaml` and push: the control planes then connect to the primary themselves, 10 connections each, which the database has room for up to seven of.
 
 ## Promoting the standby by hand
 

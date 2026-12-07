@@ -2,6 +2,7 @@ package com.idleo.controlplane.notifications.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.idleo.controlplane.TestOutside;
 import java.net.URI;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -108,7 +109,7 @@ class EmailContentTests {
                 URI.create("https://host.example.invalid/"),
                 URI.create("https://admin.example.invalid/"),
                 new NotificationProperties.Email("IdleO <notifications@mail.example.invalid>", null));
-        var sender = new SmtpEmailSender(new JavaMailSenderImpl(), properties);
+        var sender = new SmtpEmailSender(new JavaMailSenderImpl(), properties, TestOutside.services());
 
         var optional =
                 sender.message(content.of("r@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION));

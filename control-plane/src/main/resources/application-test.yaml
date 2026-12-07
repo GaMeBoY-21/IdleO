@@ -155,6 +155,7 @@ events:
 
 metering:
   tick-every: 200ms
+  turn-every: 0s
   review-after: 3s
 
 # Retention rules run only when a test applies them (ADR 0037).

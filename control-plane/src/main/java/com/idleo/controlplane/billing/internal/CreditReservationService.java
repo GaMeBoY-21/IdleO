@@ -7,6 +7,9 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -197,6 +200,20 @@ class CreditReservationService implements CreditReservations {
     @Override
     public Optional<Paise> held(UUID sessionId) {
         return active(sessionId).map(ActiveHold::amount);
+    }
+
+    @Override
+    public Map<UUID, Paise> held(Collection<UUID> sessionIds) {
+        var held = new HashMap<UUID, Paise>();
+        if (!sessionIds.isEmpty()) {
+            jdbc.sql("""
+                            select session_id, amount_paise from billing.reservations
+                            where session_id in (:sessionIds) and status = 'active'
+                            """).param("sessionIds", sessionIds).query(rs -> {
+                held.put(rs.getObject("session_id", UUID.class), Paise.of(rs.getLong("amount_paise")));
+            });
+        }
+        return held;
     }
 
     Optional<ActiveHold> active(UUID sessionId) {

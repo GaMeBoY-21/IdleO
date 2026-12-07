@@ -26,7 +26,8 @@ spring:
       # Milliseconds. Fail fast, so readiness reports DOWN within seconds.
       connection-timeout: 5000
       # The server's own limits on every connection (ADR 0062): no statement past a minute, and no transaction left
-      # idle, holding its locks, past a minute. The migration Job lifts the first: a migration may take longer.
+      # idle, holding its locks, past a minute. The migration Job lifts the first: a migration may take longer. The pooler
+      # passes no options on, so the database has the same as its own defaults (V102).
       data-source-properties:
         options: "-c statement_timeout=60s -c idle_in_transaction_session_timeout=60s"
   mail:
@@ -507,9 +508,10 @@ sessions:
   finishing-sweep-interval: 5s
 
 metering:
-  # Minutes and their two witnesses (ADR 0017): each open session's minutes are
-  # decided this often.
+  # Minutes and their two witnesses (ADR 0017): this often, each session that has ended is gone over until it closes, and
+  # each running one whose last turn, by whichever instance, was turn-every ago (ADR 0065).
   tick-every: 5s
+  turn-every: 15s
   # Each running session is settled every 15 minutes, and once when it ends;
   # minutes only one witness saw this long after the end go to review.
   settlement-window: 15m
@@ -558,11 +560,15 @@ events:
 outside-services:
   pause: 15s
 
-# The admins' reports and the control room's figures read the database's standby (Standby, ADR 0065) through these connections of
-# their own: DATABASE_STANDBY_URL, the standby's address and then the primary's, which the chart sets. Unset, the database.
+# The connections beside the application's own (DatabaseConnections, ADR 0065), which the chart gives an address. The standby's:
+# the admins' reports and the control room's figures (DATABASE_STANDBY_URL, the standby and then the primary). Direct ones to the
+# primary, past the pooler: the job locks, at most as many as there are scheduled jobs' threads (DATABASE_DIRECT_URL). Unset, each is
+# the application's database.
 database:
   standby-url: ""
   standby-connections: 3
+  direct-url: ""
+  direct-connections: 8
 
 agentgateway:
   # The agent stream (ADR 0011).

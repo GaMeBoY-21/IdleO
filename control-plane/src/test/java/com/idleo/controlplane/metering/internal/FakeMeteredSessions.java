@@ -43,6 +43,15 @@ final class FakeMeteredSessions implements MeteredSessions {
         return attempts.getOrDefault(sessionId, List.of());
     }
 
+    @Override
+    public Map<UUID, Map<Integer, Integer>> prices(java.util.Collection<UUID> sessionIds) {
+        var prices = new HashMap<UUID, Map<Integer, Integer>>();
+        sessionIds.forEach(id -> attempts(id)
+                .forEach(attempt -> prices.computeIfAbsent(id, any -> new HashMap<>())
+                        .put(attempt.attempt(), attempt.pricePaisePerMin())));
+        return prices;
+    }
+
     void checkpoint(UUID sessionId, int attempt, Instant completedAt) {
         checkpoints.put(sessionId + ":" + attempt, completedAt);
     }

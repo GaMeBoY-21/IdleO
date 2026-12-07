@@ -31,6 +31,9 @@ SIGNERS = [
     ("idleo-postgresql-signed", "CloudNativePG's PostgreSQL images: signed by the postgres-containers build on main.",
      ["ghcr.io/cloudnative-pg/postgresql*"],
      r"^https://github\.com/cloudnative-pg/postgres-containers/\.github/workflows/bake_targets\.yml@refs/heads/main$", False),
+    ("idleo-pgbouncer-signed", "CloudNativePG's PgBouncer images: signed by the pgbouncer-containers build on main.",
+     ["ghcr.io/cloudnative-pg/pgbouncer*"],
+     r"^https://github\.com/cloudnative-pg/pgbouncer-containers/\.github/workflows/build\.yml@refs/heads/main$", False),
 ]
 
 HEADER = """\

@@ -18,9 +18,13 @@ on:
         type: choice
         options: [both, api, agents]
         default: both
+      pooler:
+        description: The control planes reach the database through the pooler
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scale }}-${{ inputs.only }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scale }}-${{ inputs.only }}-${{ inputs.pooler }}
   cancel-in-progress: false
 
 permissions:
@@ -54,6 +58,8 @@ jobs:
           mkdir -p private/k8s/age
           (umask 077 && printf '%s\n' "$KEY" >private/k8s/age/local.agekey)
       - name: The cluster, in production's shape
+        env:
+          LOAD_POOLER_BYPASS: ${{ inputs.pooler != true }}
         run: scripts/k8s/up.sh --load
       - name: The load test
         env:

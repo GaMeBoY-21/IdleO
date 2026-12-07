@@ -57,6 +57,7 @@ class MeteringJobs {
     private final Clock clock;
     private final Duration window;
     private final Duration reviewAfter;
+    private final Duration turnEvery;
 
     MeteringJobs(
             MeteredSessions sessions,
@@ -71,7 +72,9 @@ class MeteringJobs {
             PlatformTransactionManager transactionManager,
             Clock clock,
             @Value("${metering.settlement-window}") Duration window,
-            @Value("${metering.review-after}") Duration reviewAfter) {
+            @Value("${metering.review-after}") Duration reviewAfter,
+            @Value("${metering.turn-every}") Duration turnEvery) {
+        this.turnEvery = turnEvery;
         this.sessions = sessions;
         this.witnesses = witnesses;
         this.settlements = settlements;
@@ -146,10 +149,15 @@ class MeteringJobs {
     @Scheduled(fixedDelayString = "${metering.tick-every}")
     void tick() {
         try {
-            var open = jdbc.sql("select session_id from metering.metered_sessions where closed_at is null")
+            var due = jdbc.sql("""
+                            select session_id from metering.metered_sessions where closed_at is null
+                              and (ended_at is not null or turn_at is null or turn_at <= :due)
+                            order by turn_at nulls first
+                            """)
+                    .param("due", Timestamp.from(now().minus(turnEvery)))
                     .query(UUID.class)
                     .list();
-            for (var sessionId : open) {
+            for (var sessionId : due) {
                 transactions.executeWithoutResult(tx -> meter(sessionId));
             }
         } catch (RuntimeException e) {
@@ -166,7 +174,8 @@ class MeteringJobs {
             @Nullable Instant endedAt) {}
 
     /**
-     * One session's turn, under its row lock; skipped if another instance has it: decide its minutes, settle the
+     * One session's turn, under its row lock; skipped if another instance has it, or has just given a running one its
+     * turn ({@code metering.turn-every}, ADR 0065: each instance used to go over every session on every tick): decide its minutes, settle the
      * windows that have ended (at most {@link #WINDOWS_PER_TURN}; the rest next turn), and close it once it has ended and
      * its minutes are settled or waited for (closing settles whatever is left in one go).
      */
@@ -176,6 +185,10 @@ class MeteringJobs {
             return;
         }
         var now = now();
+        jdbc.sql("update metering.metered_sessions set turn_at = :now where session_id = :sessionId")
+                .param("now", Timestamp.from(now))
+                .param("sessionId", sessionId)
+                .update();
         witnesses.decide(sessionId, row.startedAt(), now);
         waivers.waiveLateMinutes(sessionId);
         var nextWindowAt = row.nextWindowAt();
@@ -243,9 +256,11 @@ class MeteringJobs {
                         select renter_id, max_spend_paise, started_at, settlements, next_window_at, ended_at
                         from metering.metered_sessions
                         where session_id = :sessionId and closed_at is null
+                          and (ended_at is not null or turn_at is null or turn_at <= :due)
                         for update skip locked
                         """)
                 .param("sessionId", sessionId)
+                .param("due", Timestamp.from(now().minus(turnEvery)))
                 .query((rs, n) -> new Row(
                         rs.getObject("renter_id", UUID.class),
                         rs.getLong("max_spend_paise"),

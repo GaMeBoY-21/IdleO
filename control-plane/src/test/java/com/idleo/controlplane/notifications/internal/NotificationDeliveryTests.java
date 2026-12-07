@@ -94,7 +94,9 @@ class NotificationDeliveryTests {
                 return Optional.ofNullable(hosts.get(sessionId + ":" + attempt));
             }
         };
-        SessionCosts costs = sessionId -> new SessionCosts.Cost(charged, 0, false, true);
+        SessionCosts costs = sessionIds -> sessionIds.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        id -> id, id -> new SessionCosts.Cost(charged, 0, false, true)));
         HostOwners hostOwners = new HostOwners() {
             @Override
             public boolean owns(UUID userId, UUID hostId) {

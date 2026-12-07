@@ -108,8 +108,7 @@ class SessionController {
         var rows = store.page(user.id(), cursor == null ? null : Cursors.id(cursor), active, size + 1);
         var page = rows.subList(0, Math.min(size, rows.size()));
         return new SessionList(
-                page.stream().map(this::view).toList(),
-                rows.size() > size ? Cursors.ofId(page.getLast().id()) : null);
+                views.of(page), rows.size() > size ? Cursors.ofId(page.getLast().id()) : null);
     }
 
     @GetMapping("/{id}")

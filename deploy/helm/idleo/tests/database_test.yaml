@@ -6,6 +6,7 @@ values:
   - ../values-local.yaml
 set:
   images.tag: test
+  database.pooler.bypass: false
 templates:
   - templates/database.yaml
   - templates/configmap.yaml
@@ -35,7 +36,7 @@ tests:
             name: idleo_app
             ensure: present
             login: true
-            connectionLimit: 40
+            connectionLimit: 80
             inRoles: [idleo_application, pg_monitor]
             passwordSecret: { name: idleo-database-application }
   - it: archives every WAL segment and backs up daily, 30 days kept, through the Barman Cloud plugin
@@ -64,7 +65,15 @@ tests:
     asserts:
       - equal:
           path: data.SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://idleo-database-pooler:5432/controlplane?preparedStatementCacheQueries=256&sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt"
+        template: templates/configmap.yaml
+      - equal:
+          path: data.DATABASE_DIRECT_URL
           value: "jdbc:postgresql://idleo-database-rw:5432/controlplane?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt"
+        template: templates/configmap.yaml
+      - equal:
+          path: data.DATABASE_STANDBY_URL
+          value: "jdbc:postgresql://idleo-database-ro:5432,idleo-database-rw:5432/controlplane?targetServerType=preferSecondary&connectTimeout=3&sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt"
         template: templates/configmap.yaml
       - contains:
           path: "spec.template.spec.containers[0].env"
@@ -91,7 +100,7 @@ tests:
             name: idleo_app
             ensure: present
             login: true
-            connectionLimit: 40
+            connectionLimit: 80
             inRoles: [idleo_application, pg_monitor]
             passwordSecret: { name: idleo-database-application }
       - contains:
@@ -102,3 +111,36 @@ tests:
             login: true
             connectionLimit: 5
             passwordSecret: { name: idleo-database-migration }
+  - it: is made from its backups when told which, writing its own under a new name
+    template: templates/database.yaml
+    documentSelector: { path: kind, value: Cluster }
+    set:
+      database.recovery.from: idleo-database
+      database.recovery.to: "2026-12-07T10:00:00+05:30"
+      database.backups.name: idleo-database-2
+    asserts:
+      - notExists: { path: spec.bootstrap.initdb }
+      - equal:
+          path: spec.bootstrap.recovery
+          value:
+            source: backups
+            database: controlplane
+            owner: idleo_migration
+            secret: { name: idleo-database-migration }
+            recoveryTarget: { targetTime: "2026-12-07T10:00:00+05:30" }
+      - equal: { path: "spec.externalClusters[0].plugin.parameters.serverName", value: idleo-database }
+      - equal: { path: "spec.plugins[0].parameters.serverName", value: idleo-database-2 }
+  - it: refuses to recover under the name it recovers from, which would write over those backups
+    template: templates/database.yaml
+    set:
+      database.recovery.from: idleo-database
+    asserts:
+      - failedTemplate: { errorPattern: "must be a new name when recovering" }
+  - it: goes round the pooler when told to
+    template: templates/configmap.yaml
+    set:
+      database.pooler.bypass: true
+    asserts:
+      - equal:
+          path: data.SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://idleo-database-rw:5432/controlplane?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt"

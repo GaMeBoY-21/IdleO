@@ -28,12 +28,12 @@ spec:
       {{- include "idleo.controlPlaneEnv" . | nindent 6 }}
         - name: OPERATOR
           value: {{ required "operator.operatorName is who runs it, for the audit log" .Values.operator.operatorName | quote }}
-        {{- with .Values.operator.database }}
-        # Another Cluster's primary, not the live database's: a restored one (ops/backup/restore.sh).
+        # A primary itself, never the pooler, and nothing beside it: the live database's, or a restored one's
+        # (ops/backup/restore.sh).
         - name: SPRING_DATASOURCE_URL
-          value: {{ include "idleo.databaseUrl" (list $ .) | quote }}
+          value: {{ include "idleo.databaseUrl" (list . (.Values.operator.database | default "idleo-database")) | quote }}
         - { name: DATABASE_STANDBY_URL, value: "" }
-        {{- end }}
+        - { name: DATABASE_DIRECT_URL, value: "" }
       resources:
         {{- toYaml .Values.migration.resources | nindent 8 }}
       {{- include "idleo.containerSecurity" . | nindent 6 }}

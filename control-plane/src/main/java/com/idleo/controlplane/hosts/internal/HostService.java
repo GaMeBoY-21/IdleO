@@ -53,12 +53,17 @@ class HostService implements HostOwners, HostGpus {
     }
 
     @Override
-    public Optional<Gpu> gpu(UUID hostId, String gpuUuid) {
-        return jdbc.sql("select model, vram_mb from hosts.host_gpus where host_id = :hostId and gpu_uuid = :gpuUuid")
-                .param("hostId", hostId)
-                .param("gpuUuid", gpuUuid)
-                .query((rs, n) -> new Gpu(rs.getString("model"), rs.getInt("vram_mb")))
-                .optional();
+    public Map<UUID, Map<String, Gpu>> reportedBy(Collection<UUID> hostIds) {
+        var gpus = new HashMap<UUID, Map<String, Gpu>>();
+        if (!hostIds.isEmpty()) {
+            jdbc.sql("select host_id, gpu_uuid, model, vram_mb from hosts.host_gpus where host_id in (:hostIds)")
+                    .param("hostIds", hostIds)
+                    .query(rs -> {
+                        gpus.computeIfAbsent(rs.getObject("host_id", UUID.class), id -> new HashMap<>())
+                                .put(rs.getString("gpu_uuid"), new Gpu(rs.getString("model"), rs.getInt("vram_mb")));
+                    });
+        }
+        return gpus;
     }
 
     /** The owner's host, removed or not: the ledger still points at a removed one. */

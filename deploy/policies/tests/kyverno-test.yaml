@@ -90,6 +90,7 @@ results:
   - flagger-signed
   - cloudnative-pg-signed
   - postgresql-signed
+  - pgbouncer-signed
   kind: Pod
   result: pass
 - policy: idleo-images-pinned
@@ -143,6 +144,11 @@ results:
 - policy: idleo-postgresql-signed
   resources:
   - postgresql-signed
+  kind: Pod
+  result: pass
+- policy: idleo-pgbouncer-signed
+  resources:
+  - pgbouncer-signed
   kind: Pod
   result: pass
 - policy: idleo-images-signed

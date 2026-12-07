@@ -3,6 +3,7 @@ package com.idleo.controlplane;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +36,12 @@ class EventPublicationRetry {
     /** About two hours of tries in production (30 s, doubling), long enough to outlast an outage of a dependency. */
     static final int MAX_ATTEMPTS = 8;
 
+    /**
+     * The most handed back in a turn, oldest first. A try is counted as it's handed back, and listeners run a few at a time:
+     * thousands at once, after an outage, would use up their tries waiting in line (ADR 0065).
+     */
+    static final int MOST_AT_ONCE = 500;
+
     static final Duration MAX_WAIT = Duration.ofHours(1);
 
     private static final Logger log = LoggerFactory.getLogger(EventPublicationRetry.class);
@@ -60,7 +67,9 @@ class EventPublicationRetry {
         try {
             oneAtATime.run("events:retry", () -> {
                 var now = Instant.now(clock);
-                incomplete.resubmitIncompletePublications(publication -> due(publication, now, olderThan));
+                var handedBack = new AtomicInteger();
+                incomplete.resubmitIncompletePublications(publication ->
+                        due(publication, now, olderThan) && handedBack.incrementAndGet() <= MOST_AT_ONCE);
             });
         } catch (RuntimeException e) {
             log.warn("Retrying incomplete event publications failed; trying again later", e);

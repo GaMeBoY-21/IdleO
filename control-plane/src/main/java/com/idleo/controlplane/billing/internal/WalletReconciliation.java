@@ -18,7 +18,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -67,8 +66,6 @@ class WalletReconciliation {
         this.transactions = new TransactionTemplate(transactionManager);
         this.ids = ids;
         this.snapshot = new TransactionTemplate(transactionManager);
-        // One consistent view of wallets and ledger, while postings carry on.
-        this.snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.snapshot.setReadOnly(true);
         this.clock = clock;
         this.mismatches = Counter.builder("billing.reconciliation.mismatches")
@@ -162,6 +159,9 @@ class WalletReconciliation {
 
     private Result run(String trigger, @Nullable Asked asked) {
         var result = Objects.requireNonNull(snapshot.execute(status -> {
+            // One consistent view of wallets and ledger, while postings carry on. Set for this transaction alone: the
+            // driver's own way sets the connection, which the pooler gives to someone else next.
+            jdbc.sql("set transaction isolation level repeatable read").update();
             Boolean locked = jdbc.sql("select pg_try_advisory_xact_lock(:key)")
                     .param("key", LOCK_KEY)
                     .query(Boolean.class)

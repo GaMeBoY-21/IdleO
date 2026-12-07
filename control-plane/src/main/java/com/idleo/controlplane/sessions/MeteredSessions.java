@@ -2,7 +2,9 @@ package com.idleo.controlplane.sessions;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -49,6 +51,9 @@ public interface MeteredSessions {
 
     /** The session's attempts, first first. */
     List<Attempt> attempts(UUID sessionId);
+
+    /** What each attempt of these sessions costs a minute, in paise, by session and then attempt. */
+    Map<UUID, Map<Integer, Integer>> prices(Collection<UUID> sessionIds);
 
     /**
      * When the attempt's newest complete checkpoint was written, on storage's clock: storage is listed, so one

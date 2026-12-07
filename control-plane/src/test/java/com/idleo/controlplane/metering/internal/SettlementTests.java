@@ -167,7 +167,8 @@ class SettlementTests {
                 transactionManager,
                 java.time.Clock.systemUTC(),
                 Duration.ofMinutes(15),
-                Duration.ofMinutes(5));
+                Duration.ofMinutes(5),
+                Duration.ZERO);
     }
 
     private Map<String, Object> wallet(UUID renterId) {
@@ -229,6 +230,38 @@ class SettlementTests {
         assertThat(settle(fixture, null)).isEqualTo(Paise.ZERO);
         assertThat(ledger(Settlements.txnId(fixture.sessionId(), 1))).hasSize(3);
         assertThat(wallet(fixture.renterId())).containsEntry("balance_paise", 10_000L - 20);
+    }
+
+    /** The instances share the running sessions (ADR 0065); what has ended is never left to wait for its turn. */
+    @Test
+    void aRunningSessionAnotherInstanceHasJustGoneOverWaitsButOneThatHasEndedIsSettled() throws Exception {
+        var fixture = session(10_000, 2, 100_000);
+        jdbcTemplate.update(
+                "update metering.metered_sessions set turn_at = now() + interval '1 hour' where session_id = ?",
+                fixture.sessionId());
+        minutes(fixture.sessionId(), 0, 10, true, true);
+        var jobs = jobs();
+        Runnable turn = () -> new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> jobs.meter(fixture.sessionId()));
+
+        turn.run();
+        assertThat(settledPaise(fixture)).isZero();
+
+        jdbcTemplate.update(
+                "update metering.metered_sessions set ended_at = now() where session_id = ?", fixture.sessionId());
+        // This turn or the scheduled tick's, whichever has the row.
+        for (int tries = 0; tries < 100 && settledPaise(fixture) == 0; tries++) {
+            turn.run();
+            Thread.sleep(50);
+        }
+        assertThat(settledPaise(fixture)).isEqualTo(20);
+    }
+
+    private long settledPaise(Fixture fixture) {
+        return jdbcTemplate.queryForObject(
+                "select coalesce(sum(amount_paise), 0) from metering.settlements where session_id = ?",
+                Long.class,
+                fixture.sessionId());
     }
 
     @Test

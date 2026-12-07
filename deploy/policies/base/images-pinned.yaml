@@ -89,9 +89,10 @@ data:
     ghcr.io/fluxcd/helm-controller
     ghcr.io/fluxcd/notification-controller
     ghcr.io/fluxcd/flagger
-    # CloudNativePG: the operator and PostgreSQL signed by their workflows; the backup plugin unsigned (digest only).
+    # CloudNativePG: the operator, PostgreSQL and PgBouncer signed by their workflows; the backup plugin unsigned (digest only).
     ghcr.io/cloudnative-pg/cloudnative-pg
     ghcr.io/cloudnative-pg/postgresql
+    ghcr.io/cloudnative-pg/pgbouncer
     ghcr.io/cloudnative-pg/plugin-barman-cloud
     ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar
     # cert-manager: signed with a key whose published half doesn't verify them (digest only).

@@ -3,8 +3,11 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.billing.SessionRefunds;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -80,15 +83,24 @@ class SessionRefundService implements SessionRefunds {
 
     @Override
     public Paise refunded(UUID sessionId) {
-        return Paise.of(jdbc.sql("""
-                        select coalesce(sum(amount_paise), 0) from billing.ledger_entries
-                        where ref_id = :sessionId and ref_type = :refType and account = :account
+        return refunded(List.of(sessionId)).getOrDefault(sessionId, Paise.ZERO);
+    }
+
+    @Override
+    public Map<UUID, Paise> refunded(Collection<UUID> sessionIds) {
+        var refunded = new HashMap<UUID, Paise>();
+        jdbc.sql("""
+                        select ref_id, sum(amount_paise) as amount from billing.ledger_entries
+                        where ref_id in (:sessionIds) and ref_type = :refType and account = :account
+                        group by ref_id
                         """)
-                .param("sessionId", sessionId)
+                .param("sessionIds", sessionIds)
                 .param("refType", REFUND_REF)
                 .param("account", Account.RENTER_WALLET.dbValue)
-                .query(Long.class)
-                .single());
+                .query(rs -> {
+                    refunded.put(rs.getObject("ref_id", UUID.class), Paise.of(rs.getLong("amount")));
+                });
+        return refunded;
     }
 
     private List<Net> nets(UUID sessionId) {

@@ -11,6 +11,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -388,17 +391,24 @@ class SessionStore {
     }
 
     List<Event> events(UUID sessionId) {
-        return jdbc.sql("""
-                        select from_state, to_state, reason, at from sessions.session_events
-                        where session_id = :sessionId order by at, id
-                        """)
-                .param("sessionId", sessionId)
-                .query((rs, n) -> new Event(
-                        rs.getString("from_state"),
-                        rs.getString("to_state"),
-                        rs.getString("reason"),
-                        rs.getTimestamp("at").toInstant()))
-                .list();
+        return events(List.of(sessionId)).getOrDefault(sessionId, List.of());
+    }
+
+    /** Each of these sessions' transitions, oldest first. */
+    Map<UUID, List<Event>> events(Collection<UUID> sessionIds) {
+        var events = new HashMap<UUID, List<Event>>();
+        jdbc.sql("""
+                        select session_id, from_state, to_state, reason, at from sessions.session_events
+                        where session_id in (:sessionIds) order by at, id
+                        """).param("sessionIds", sessionIds).query(rs -> {
+            events.computeIfAbsent(rs.getObject("session_id", UUID.class), id -> new ArrayList<>())
+                    .add(new Event(
+                            rs.getString("from_state"),
+                            rs.getString("to_state"),
+                            rs.getString("reason"),
+                            rs.getTimestamp("at").toInstant()));
+        });
+        return events;
     }
 
     private static Session session(ResultSet rs, int row) throws SQLException {

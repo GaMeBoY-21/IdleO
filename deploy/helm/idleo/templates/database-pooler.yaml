@@ -1,0 +1,100 @@
+{{- $db := .Values.database }}
+{{- $pooler := $db.pooler }}
+# The pooler (ADR 0065): PgBouncer, CloudNativePG's Pooler, between the control planes and the primary. A connection to
+# PostgreSQL is a process with its own memory, so there can't be one for every connection of every control plane: here each
+# control plane has its own, and a transaction borrows one of the few PostgreSQL has. That is what lets a replica be added
+# without touching the database. It follows the primary by itself (idleo-database-rw's target).
+#
+# Nothing of a session outlives its transaction through it: what needs that (the job locks) connects directly
+# (DatabaseConnections), as do the migration Job and operator commands.
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: idleo-database-pooler
+  labels:
+    {{- include "idleo.labels" (list . "database-pooler") | nindent 4 }}
+spec:
+  cluster:
+    name: idleo-database
+  type: rw
+  instances: {{ $pooler.instances }}
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      {{- toYaml $pooler.parameters | nindent 6 }}
+    # TLS or nothing, as on the database itself (ADR 0062); the password is checked against the database's own.
+    pg_hba:
+      - hostssl all all all scram-sha-256
+  deploymentStrategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      # CloudNativePG gives these pods its own name labels, so everything here selects them by cnpg.io/poolerName.
+      labels:
+        idleo.in/dns-client: "true"
+    spec:
+      priorityClassName: {{ .Values.priorityClasses.core }}
+      # Two on one node when there is one, apart when there are more.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              cnpg.io/poolerName: idleo-database-pooler
+      containers:
+        - name: pgbouncer
+          image: {{ $pooler.image }}
+          resources:
+            {{- toYaml $pooler.resources | nindent 12 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: idleo-database-pooler
+  labels:
+    {{- include "idleo.labels" (list . "database-pooler") | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      cnpg.io/poolerName: idleo-database-pooler
+---
+# Only the database's clients reach it, and the in-cluster Prometheus its meters; it reaches only the database's instances
+# and the Kubernetes API (its instance manager reads the Pooler there).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: idleo-database-pooler
+  labels:
+    {{- include "idleo.labels" (list . "database-pooler") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/poolerName: idleo-database-pooler
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              idleo.in/database-client: "true"
+      ports:
+        - { port: 5432, protocol: TCP }
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - { port: 9127, protocol: TCP }
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - { key: cnpg.io/cluster, operator: Exists }
+      ports:
+        - { port: 5432, protocol: TCP }
+    {{- include "idleo.apiServerEgress" . | nindent 4 }}

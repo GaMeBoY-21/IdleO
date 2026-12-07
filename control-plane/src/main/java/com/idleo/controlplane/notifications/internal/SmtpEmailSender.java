@@ -1,7 +1,10 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.OutsideService;
+import com.idleo.controlplane.OutsideServices;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.MailException;
@@ -18,10 +21,15 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "notifications.email.provider", havingValue = "smtp", matchIfMissing = true)
 class SmtpEmailSender implements EmailSender {
 
+    /** As many as the notices' listeners, with room for an email someone waits for. */
+    private static final int AT_ONCE = 5;
+
     private final JavaMailSenderImpl mail;
+    private final OutsideService service;
     private final NotificationProperties properties;
 
-    SmtpEmailSender(JavaMailSenderImpl mail, NotificationProperties properties) {
+    SmtpEmailSender(JavaMailSenderImpl mail, NotificationProperties properties, OutsideServices outside) {
+        this.service = outside.service("mail", AT_ONCE);
         this.mail = mail;
         this.properties = properties;
     }
@@ -29,9 +37,18 @@ class SmtpEmailSender implements EmailSender {
     @Override
     public void send(Email email) {
         try {
-            mail.send(message(email));
-        } catch (MessagingException | MailException e) {
+            var message = message(email);
+            service.call(
+                    () -> {
+                        mail.send(message);
+                        return true;
+                    },
+                    sent -> false);
+        } catch (MessagingException | MailException | IOException e) {
             throw new EmailFailedException("The mail server didn't take the email", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new EmailFailedException("interrupted while sending the email", e);
         }
     }
 

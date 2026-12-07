@@ -8,7 +8,8 @@ metadata:
 data:
   SPRING_PROFILES_ACTIVE: {{ .Values.controlPlane.profiles | quote }}
   INGRESS_PROXIES: {{ .Values.controlPlane.ingressProxies | quote }}
-  SPRING_DATASOURCE_URL: {{ include "idleo.databaseUrl" (list . "idleo-database") | quote }}
+  SPRING_DATASOURCE_URL: {{ ternary (include "idleo.databaseUrl" (list . "idleo-database")) (include "idleo.databasePoolerUrl" .) .Values.database.pooler.bypass | quote }}
+  DATABASE_DIRECT_URL: {{ include "idleo.databaseUrl" (list . "idleo-database") | quote }}
   DATABASE_STANDBY_URL: {{ include "idleo.databaseStandbyUrl" (list . "idleo-database") | quote }}
   SPRING_DATASOURCE_USERNAME: idleo_app
   # Valkey as its one user (ADR 0048); the password comes from its Secret (VALKEY_PASSWORD, idleo.controlPlaneEnv). Over

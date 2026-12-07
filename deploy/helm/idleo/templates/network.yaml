@@ -31,8 +31,8 @@ spec:
         - { port: 53, protocol: UDP }
         - { port: 53, protocol: TCP }
 ---
-# PostgreSQL on the database's instances (idleo.in/database-client): the control plane, the migration Job and operator
-# commands. A restored Cluster's instances count too (ops/backup/restore.sh runs a command against one).
+# PostgreSQL on the database's instances and its pooler (idleo.in/database-client): the control plane, the migration Job and
+# operator commands. A restored Cluster's instances count too (ops/backup/restore.sh runs a command against one).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

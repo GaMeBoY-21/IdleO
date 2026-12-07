@@ -58,3 +58,15 @@ groups:
         annotations:
           summary: The database failed over to its standby.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-failover
+
+      - alert: DatabasePoolerWaiting
+        # Transactions wait more than 2 seconds for one of PostgreSQL's connections at the pooler (ADR 0065), for 5 minutes:
+        # something holds them.
+        expr: max(cnpg_pgbouncer_pools_maxwait{job="database-pooler", database="controlplane"}) > 2
+        for: 5m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Requests have been waiting {{ $value }} s for a database connection at the pooler.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database

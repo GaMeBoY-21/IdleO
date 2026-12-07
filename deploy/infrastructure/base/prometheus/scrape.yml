@@ -1,6 +1,6 @@
 # What the in-cluster Prometheus scrapes (ADR 0046, 0047): the control plane's pods on their internal metrics port (the
 # chart's container port named metrics; the primary's and a canary's both, told apart by the app label Flagger gives
-# each), the database's instances (CloudNativePG's meters and its backup plugin's, on 9187), and Flagger's own meters,
+# each), the database's instances (CloudNativePG's meters and its backup plugin's, on 9187) and its pooler (9127), and Flagger's own meters,
 # which say how each canary went (flagger_canary_status).
 scrape_configs:
   - job_name: control-plane
@@ -34,6 +34,20 @@ scrape_configs:
         target_label: pod
       - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster]
         target_label: cluster
+  # The database's pooler (PgBouncer, ADR 0065): how many transactions wait for a connection.
+  - job_name: database-pooler
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [idleo]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_cnpg_io_poolerName, __meta_kubernetes_pod_container_port_number]
+        regex: .+;9127
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
   - job_name: flagger
     # Its meters carry the canary's own namespace label, which must win over the pod's.
     honor_labels: true

@@ -125,7 +125,7 @@ spec:
     - { name: http, port: 9090, targetPort: http }
 ---
 # Deny by default (ADR 0048). Only Flagger asks it anything; it reaches DNS, the Kubernetes API (to find the pods it
-# scrapes) and the meters' ports: the control plane's (9464) and the database's (9187) in idleo, and Flagger's. Staging
+# scrapes) and the meters' ports: the control plane's (9464), the database's (9187) and its pooler's (9127) in idleo, and Flagger's. Staging
 # and production let it reach Grafana Cloud too, for the remote write (../../remote-write).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -190,6 +190,7 @@ spec:
               - { key: cnpg.io/cluster, operator: Exists }
       ports:
         - { port: 9187, protocol: TCP }
+        - { port: 9127, protocol: TCP }
     - to:
         - namespaceSelector:
             matchLabels:

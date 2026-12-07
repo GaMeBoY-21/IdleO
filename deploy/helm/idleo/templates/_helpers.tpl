@@ -180,6 +180,11 @@ CA and its name (verify-full), so nothing in between can read or answer for it. 
 jdbc:postgresql://{{ index . 1 }}-rw:5432/{{ $root.Values.database.name }}?sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt
 {{- end }}
 
+{{/* The live database through its pooler (ADR 0065, database-pooler.yaml): the control plane's. */}}
+{{- define "idleo.databasePoolerUrl" -}}
+jdbc:postgresql://idleo-database-pooler:5432/{{ .Values.database.name }}?preparedStatementCacheQueries=256&sslmode=verify-full&sslrootcert=/etc/idleo/database-ca/ca.crt
+{{- end }}
+
 {{/* The same database's standby, for reports (ADR 0065); the primary while there's no standby. */}}
 {{- define "idleo.databaseStandbyUrl" -}}
 {{- $root := index . 0 -}}

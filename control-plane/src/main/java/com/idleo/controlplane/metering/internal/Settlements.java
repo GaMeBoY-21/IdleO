@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -251,13 +252,23 @@ class Settlements {
 
     /** What the session has been charged so far, less what lost minutes gave back. */
     Paise chargedNet(UUID sessionId) {
-        return Paise.of(
-                jdbc.sql("""
-                        select (select coalesce(sum(amount_paise), 0) from metering.settlements
-                                where session_id = :sessionId)
-                             - (select coalesce(sum(refunded_paise), 0) from metering.waivers
-                                where session_id = :sessionId)
-                        """).param("sessionId", sessionId).query(Long.class).single());
+        return chargedNet(List.of(sessionId)).getOrDefault(sessionId, Paise.ZERO);
+    }
+
+    /** The same of each of these sessions; one never charged isn't in the map. */
+    Map<UUID, Paise> chargedNet(Collection<UUID> sessionIds) {
+        var charged = new HashMap<UUID, Paise>();
+        jdbc.sql("""
+                        select session_id, sum(paise) as net from (
+                            select session_id, amount_paise as paise from metering.settlements
+                            where session_id in (:sessionIds)
+                            union all
+                            select session_id, -refunded_paise from metering.waivers where session_id in (:sessionIds)
+                        ) moved group by session_id
+                        """).param("sessionIds", sessionIds).query(rs -> {
+            charged.put(rs.getObject("session_id", UUID.class), Paise.of(rs.getLong("net")));
+        });
+        return charged;
     }
 
     /**

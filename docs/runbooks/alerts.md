@@ -50,17 +50,20 @@ Before reopening after any restore of the database: `ops/backup/verify-ledger.sh
 
 ## Database
 
-Two alerts share this section.
+Three alerts share this section.
 
 **DatabasePoolBusy means:** more than 80% of the control plane's connection pool in use for 5 minutes: requests are about to wait for a connection.
 
 **DatabaseUnreachable means:** readiness's database check has failed for a minute on an instance; it takes no traffic until the database answers.
+
+**DatabasePoolerWaiting means:** transactions have waited more than 2 seconds for one of PostgreSQL's connections at the pooler (ADR 0065), for 5 minutes. All 20 of a pooler's are in use: a slow statement, or a transaction left open while something else is waited for.
 
 **Check first:** Platform health, "Database pool" and "Readiness". On the server: `docker logs --tail 100 <postgres>`, and `select state, count(*) from pg_stat_activity group by 1` for connections stuck `idle in transaction`.
 
 **Do:**
 - Unreachable: is the container running and the disk not full? Restart PostgreSQL if it crashed; if its data is damaged, restore (docs/runbooks/backups.md) and run `ops/backup/verify-ledger.sh` before reopening.
 - Pool busy: a slow query or a burst. Find long-running queries (`select pid, now() - query_start, query from pg_stat_activity where state <> 'idle' order by 2 desc`), and end one with `pg_cancel_backend(pid)` only if it's safe. Raise the pool size only with the database's `max_connections` in mind.
+- Pooler waiting: the same queries, on the primary. More connections (`database.pooler.parameters.default_pool_size`) only help if the database's CPU is idle meanwhile (capacity.md).
 
 ## Storage unreachable
 
@@ -76,6 +79,7 @@ Two alerts share this section.
 - `razorpay`: top-ups and refunds. A payment already made is credited when its webhook or the sweep reaches us.
 - `razorpayx`: UPI checks and payouts. A payout whose fate isn't known is asked about again, never sent twice.
 - `storage-credentials`: sessions starting. Each waits, queued, and starts once credentials can be made; after 3 minutes it ends without a charge.
+- `mail`: every email. Notices are in the app at once, and their emails are tried again for about two hours (email.md).
 - `sign-in-provider`: deleting the sign-in of an erased account, which is tried again. Signing in doesn't use it.
 
 **Check first:** the service's own status page; the control plane's log for its name; `outside_calls_total` by `outcome`.
@@ -189,6 +193,17 @@ Two alerts share this section.
 **Check first:** Loki, `{service_name="control-plane"} |= "JavaScript error"`: the message, the source file and line (resolved from the build's source maps) and the route. One route or all? Since the release in the alert?
 
 **Do:** a new release: roll the web app or website back to the previous build, then fix. An old release still in someone's browser tab: it ends when they reload; nothing to do unless it's many.
+
+## Browser policy refusing
+
+**Means:** a page's security policy (`web/src/security/headers.ts`) refused something: more than 10 times in an hour on a site, or once on the admin site. The page went on without it. Either a release loads something its own policy doesn't allow, or someone got something into a page that shouldn't be there and the policy stopped it.
+
+**Check first:** Loki, `{service_name="control-plane"} |= "The security policy refused"`: the route, the directive, and what was blocked (its origin, `inline`, or `trusted-types-sink`: a plain string on its way to becoming code or markup). Did it begin with a release?
+
+**Do:**
+- With a release, the same thing on every visit: ours. Fix what loads it, or allow its origin in `headers.ts` if it belongs there.
+- Without one, or `inline` or `trusted-types-sink` on the admin site: treat it as an attempt. Find what that page shows that a person wrote (a name, a message, a note), keep it, and follow breach.md if anyone's session may have been used.
+- One visitor, an origin nobody knows: usually something on their own machine.
 
 ## Slow page
 

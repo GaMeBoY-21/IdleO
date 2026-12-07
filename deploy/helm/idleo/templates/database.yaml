@@ -34,13 +34,43 @@ spec:
       method: any
       number: 1
       dataDurability: preferred
+  # The pooler serves the same certificate (database-pooler.yaml), so it has that name too.
+  certificates:
+    serverAltDNSNames: [idleo-database-pooler]
+  # Read only as the Cluster is made: a new, empty database, or, after the old one is lost, one from its backups
+  # (docs/runbooks/backups.md "Reopening on the backups").
   bootstrap:
+    {{- if $db.recovery.from }}
+    {{- if eq $db.recovery.from $backups.name }}
+    {{- fail "database.backups.name must be a new name when recovering: under the old one, the new database would write over the backups it came from" }}
+    {{- end }}
+    recovery:
+      source: backups
+      database: {{ $db.name }}
+      owner: idleo_migration
+      secret:
+        name: {{ $db.migrationSecret }}
+      {{- with $db.recovery.to }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+    {{- else }}
     initdb:
       database: {{ $db.name }}
       # The migration user owns the database, and so every schema and table Flyway makes (ADR 0045).
       owner: idleo_migration
       secret:
         name: {{ $db.migrationSecret }}
+    {{- end }}
+  {{- if $db.recovery.from }}
+  externalClusters:
+    - name: backups
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: idleo-backups
+          serverName: {{ $db.recovery.from }}
+  {{- end }}
   # The users (ADR 0045), kept as written here: idleo_application, the role every migration grants its tables to;
   # idleo_app, the control plane's login, a member of it (and of pg_monitor, to see WAL waiting to be archived); and the
   # migration user. Their passwords come from the Secrets, and a changed Secret changes the password.
@@ -90,6 +120,9 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: idleo-backups
+        {{- if ne $backups.name "idleo-database" }}
+        serverName: {{ $backups.name }}
+        {{- end }}
   {{- end }}
 ---
 apiVersion: v1
@@ -160,7 +193,7 @@ spec:
 # Who reaches the database's instances: the control plane, the migration Job and operator commands on PostgreSQL's
 # port; the cluster's own instances and jobs (streaming and joining); the operator, on the instance manager's port;
 # and the in-cluster Prometheus, on the meters'. Every CloudNativePG Cluster here counts, a restored one too
-# (ops/backup/restore.sh).
+# (ops/backup/restore.sh). Its pooler has rules of its own, narrower (database-pooler.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -171,6 +204,7 @@ spec:
   podSelector:
     matchExpressions:
       - { key: cnpg.io/cluster, operator: Exists }
+      - { key: cnpg.io/podRole, operator: NotIn, values: [pooler] }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:

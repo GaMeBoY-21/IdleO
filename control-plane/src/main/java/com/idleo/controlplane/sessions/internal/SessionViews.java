@@ -1,5 +1,6 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.agentgateway.AgentPresence;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.hosts.HostGpus;
@@ -8,10 +9,14 @@ import com.idleo.controlplane.sessions.SessionCosts;
 import com.idleo.controlplane.sessions.Template;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -125,9 +130,36 @@ class SessionViews {
     record ImageDownload(long doneBytes, long totalBytes) {}
 
     SessionResponse of(SessionStore.Session session) {
+        return of(List.of(session)).getFirst();
+    }
+
+    /** These sessions, in their order: what each is made of is read for all of them at once (ADR 0065). */
+    List<SessionResponse> of(List<SessionStore.Session> sessions) {
+        if (sessions.isEmpty()) {
+            return List.of();
+        }
+        var ids = sessions.stream().map(SessionStore.Session::id).toList();
         var costs = this.costs.getIfAvailable();
-        var cost = costs == null ? SessionCosts.Cost.NONE : costs.of(session.id());
-        var held = reservations.held(session.id());
+        var parts = new Parts(
+                costs == null ? Map.of() : costs.of(ids),
+                reservations.held(ids),
+                store.events(ids),
+                gpus(sessions),
+                checkpoints(ids));
+        return sessions.stream().map(session -> of(session, parts)).toList();
+    }
+
+    /** What the views are made of, by session. */
+    private record Parts(
+            Map<UUID, SessionCosts.Cost> costs,
+            Map<UUID, Paise> held,
+            Map<UUID, List<SessionStore.Event>> events,
+            Map<UUID, SessionGpu> gpus,
+            Map<UUID, List<SessionCheckpoint>> checkpoints) {}
+
+    private SessionResponse of(SessionStore.Session session, Parts parts) {
+        var cost = parts.costs().getOrDefault(session.id(), SessionCosts.Cost.NONE);
+        var held = Optional.ofNullable(parts.held().get(session.id()));
         boolean ended = session.state().isFinal;
         boolean settled = settled(session, held.isPresent(), cost);
         boolean matched = session.state() != SessionState.REQUESTED && session.hostId() != null;
@@ -148,14 +180,14 @@ class SessionViews {
                 cost.accruedPaise(),
                 cost.lowCredit(),
                 settled,
-                store.events(session.id()).stream()
+                parts.events().getOrDefault(session.id(), List.of()).stream()
                         .map(event -> new EventResponse(event.toState(), event.reason(), event.at()))
                         .toList(),
                 session.createdAt(),
                 session.startedAt(),
                 ended ? session.stateChangedAt() : null,
-                gpu(session.id(), session.state() == SessionState.RUNNING),
-                checkpoints(session.id()),
+                parts.gpus().get(session.id()),
+                parts.checkpoints().getOrDefault(session.id(), List.of()),
                 params(session),
                 session.presets(),
                 inputs(session),
@@ -218,43 +250,66 @@ class SessionViews {
         return session.state().isFinal && !held && (session.startedAt() == null || cost.closed());
     }
 
-    /** Its GPU, with what presence says of it now when {@code live}: only a running session's renter sees that. */
-    private @Nullable SessionGpu gpu(UUID sessionId, boolean live) {
-        record Ran(UUID hostId, String gpuUuid) {}
-        return jdbc.sql("""
-                        select host_id, gpu_uuids[1] as gpu_uuid from sessions.attempts
-                        where session_id = :sessionId order by attempt desc limit 1
+    /**
+     * The GPU of each session's latest attempt, with what presence says of it now while the session runs: only a running
+     * session's renter sees that, and not once its host isn't live (its last heartbeat is too old).
+     */
+    private Map<UUID, SessionGpu> gpus(List<SessionStore.Session> sessions) {
+        record Ran(UUID sessionId, UUID hostId, String gpuUuid) {}
+        var ran = jdbc.sql("""
+                        select distinct on (session_id) session_id, host_id, gpu_uuids[1] as gpu_uuid
+                        from sessions.attempts where session_id in (:sessionIds) order by session_id, attempt desc
                         """)
-                .param("sessionId", sessionId)
-                .query((rs, n) -> new Ran(rs.getObject("host_id", UUID.class), rs.getString("gpu_uuid")))
-                .optional()
-                .flatMap(ran -> gpus.gpu(ran.hostId(), ran.gpuUuid()).map(gpu -> {
-                    var reading = live ? reading(ran.hostId(), ran.gpuUuid()) : null;
-                    return new SessionGpu(
-                            gpu.model(),
-                            gpu.vramMb(),
-                            reading == null ? null : reading.utilPct(),
-                            reading == null ? null : reading.tempC());
-                }))
-                .orElse(null);
-    }
-
-    /** The GPU's reading from its host's presence; null when the host isn't live (its last heartbeat is too old). */
-    private AgentPresence.@Nullable GpuReading reading(UUID hostId, String gpuUuid) {
-        var agent = presence.live(List.of(hostId)).get(hostId);
-        return agent == null ? null : agent.gpu(gpuUuid).orElse(null);
-    }
-
-    private List<SessionCheckpoint> checkpoints(UUID sessionId) {
-        return jdbc.sql("""
-                        select attempt, step, completed_at from sessions.checkpoints
-                        where session_id = :sessionId order by completed_at, attempt, step
-                        """)
-                .param("sessionId", sessionId)
-                .query((rs, n) -> new SessionCheckpoint(
-                        rs.getInt("attempt"),
-                        rs.getInt("step"),
-                        rs.getTimestamp("completed_at").toInstant()))
+                .param(
+                        "sessionIds",
+                        sessions.stream().map(SessionStore.Session::id).toList())
+                .query((rs, n) -> new Ran(
+                        rs.getObject("session_id", UUID.class),
+                        rs.getObject("host_id", UUID.class),
+                        rs.getString("gpu_uuid")))
                 .list();
+        var running = sessions.stream()
+                .filter(session -> session.state() == SessionState.RUNNING)
+                .map(SessionStore.Session::id)
+                .collect(Collectors.toSet());
+        var known = gpus.reportedBy(ran.stream().map(Ran::hostId).collect(Collectors.toSet()));
+        var working = ran.stream()
+                .filter(attempt -> running.contains(attempt.sessionId()))
+                .map(Ran::hostId)
+                .collect(Collectors.toSet());
+        var live = working.isEmpty() ? Map.<UUID, AgentPresence.LiveAgent>of() : presence.live(working);
+        var views = new HashMap<UUID, SessionGpu>();
+        for (var attempt : ran) {
+            var gpu = known.getOrDefault(attempt.hostId(), Map.of()).get(attempt.gpuUuid());
+            if (gpu != null) {
+                var agent = running.contains(attempt.sessionId()) ? live.get(attempt.hostId()) : null;
+                var reading =
+                        agent == null ? null : agent.gpu(attempt.gpuUuid()).orElse(null);
+                views.put(
+                        attempt.sessionId(),
+                        new SessionGpu(
+                                gpu.model(),
+                                gpu.vramMb(),
+                                reading == null ? null : reading.utilPct(),
+                                reading == null ? null : reading.tempC()));
+            }
+        }
+        return views;
+    }
+
+    private Map<UUID, List<SessionCheckpoint>> checkpoints(List<UUID> sessionIds) {
+        var checkpoints = new HashMap<UUID, List<SessionCheckpoint>>();
+        jdbc.sql("""
+                        select session_id, attempt, step, completed_at from sessions.checkpoints
+                        where session_id in (:sessionIds) order by completed_at, attempt, step
+                        """).param("sessionIds", sessionIds).query(rs -> {
+            checkpoints
+                    .computeIfAbsent(rs.getObject("session_id", UUID.class), id -> new ArrayList<>())
+                    .add(new SessionCheckpoint(
+                            rs.getInt("attempt"),
+                            rs.getInt("step"),
+                            rs.getTimestamp("completed_at").toInstant()));
+        });
+        return checkpoints;
     }
 }

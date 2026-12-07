@@ -1,0 +1,46 @@
+# The pooler (ADR 0065): PgBouncer a transaction at a time between the control planes and the primary, under the name its
+# certificate has, reached only by the database's clients.
+suite: the database's pooler
+values:
+  - ../values-local.yaml
+set:
+  images.tag: test
+templates:
+  - templates/database-pooler.yaml
+  - templates/database.yaml
+tests:
+  - it: lends a connection for a transaction, over TLS, to the primary
+    template: templates/database-pooler.yaml
+    documentSelector: { path: kind, value: Pooler }
+    asserts:
+      - equal: { path: spec.type, value: rw }
+      - equal: { path: spec.cluster.name, value: idleo-database }
+      - equal: { path: spec.instances, value: 2 }
+      - equal: { path: spec.pgbouncer.poolMode, value: transaction }
+      - equal: { path: spec.pgbouncer.pg_hba, value: [hostssl all all all scram-sha-256] }
+      - matchRegex: { path: "spec.template.spec.containers[0].image", pattern: "^ghcr.io/cloudnative-pg/pgbouncer:.+@sha256:[0-9a-f]{64}$" }
+  - it: is one of the names the database's certificate has
+    template: templates/database.yaml
+    documentSelector: { path: kind, value: Cluster }
+    asserts:
+      - equal: { path: spec.certificates.serverAltDNSNames, value: [idleo-database-pooler] }
+  - it: is selected by the label CloudNativePG gives it, not by ours, which it replaces
+    template: templates/database-pooler.yaml
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: { cnpg.io/poolerName: idleo-database-pooler }
+        documentSelector: { path: kind, value: NetworkPolicy }
+      - equal:
+          path: spec.selector.matchLabels
+          value: { cnpg.io/poolerName: idleo-database-pooler }
+        documentSelector: { path: kind, value: PodDisruptionBudget }
+      - equal: { path: spec.minAvailable, value: 1 }
+        documentSelector: { path: kind, value: PodDisruptionBudget }
+  - it: has none of the database's own wider rules
+    template: templates/database.yaml
+    documentSelector: { path: kind, value: NetworkPolicy }
+    asserts:
+      - contains:
+          path: spec.podSelector.matchExpressions
+          content: { key: cnpg.io/podRole, operator: NotIn, values: [pooler] }

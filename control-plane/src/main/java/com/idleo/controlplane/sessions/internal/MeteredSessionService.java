@@ -6,7 +6,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -84,6 +87,21 @@ class MeteredSessionService implements MeteredSessions {
                 .param("sessionId", sessionId)
                 .query(MeteredSessionService::attempt)
                 .list();
+    }
+
+    @Override
+    public Map<UUID, Map<Integer, Integer>> prices(Collection<UUID> sessionIds) {
+        var prices = new HashMap<UUID, Map<Integer, Integer>>();
+        if (!sessionIds.isEmpty()) {
+            jdbc.sql("""
+                            select session_id, attempt, price_paise_per_min from sessions.attempts
+                            where session_id in (:sessionIds)
+                            """).param("sessionIds", sessionIds).query(rs -> {
+                prices.computeIfAbsent(rs.getObject("session_id", UUID.class), id -> new HashMap<>())
+                        .put(rs.getInt("attempt"), rs.getInt("price_paise_per_min"));
+            });
+        }
+        return prices;
     }
 
     @Override

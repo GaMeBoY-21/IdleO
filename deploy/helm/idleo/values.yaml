@@ -5,8 +5,8 @@
 # Sizes are for one 8 GB node (ADR 0047). Memory requests, then limits, in production (no scanner, web or development
 # services):
 #   control plane 2 x 1024/1536 Mi, migration Job 384/512 Mi (only while it runs), Valkey 64/256 Mi,
-#   database 2 x (512/1024 Mi + its backup sidecar 64/256 Mi), the canary's load 8/16 Mi
-#   total, steady: requests 3296 Mi, limits 5952 Mi.
+#   database 2 x (512/1024 Mi + its backup sidecar 64/256 Mi), its pooler 2 x 32/128 Mi, the canary's load 8/16 Mi
+#   total, steady: requests 3360 Mi, limits 6208 Mi.
 # Beside the chart: Flux's four controllers (4 x 64 Mi requested), Flagger (32/128 Mi), Prometheus (128/256 Mi),
 # CloudNativePG's operator (128/384 Mi) and backup plugin (32/128 Mi): 576 Mi requested; k3s, Traefik and cert-manager
 # use about 900 Mi. So 4.7 GiB requested at rest, with about 1 GiB for the OS: 2.3 GiB spare. During a canary its one
@@ -141,13 +141,37 @@ database:
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1024Mi }
-  # Sized for that limit: shared buffers a quarter of it, and the connections ADR 0047 counts (2 control planes and a
-  # canary at Hikari's 10 each, the migration Job, operator commands and CloudNativePG's own: about 45 of these).
-  # Each user's most connections at once (ADR 0062), inside max_connections: the control plane's pods at Hikari's 10 each
-  # (two, a canary and a rolling update's third) with operator commands beside them; the migration Job uses one.
+  # Sized for that limit: shared buffers a quarter of it, and the connections connectionLimits counts.
+  # Each user's most connections at once (ADR 0062), inside max_connections: the pooler's two at 20 each, the control
+  # planes' direct ones (a few, while jobs run; 8 each at the very most) and operator commands; the migration Job uses one.
   connectionLimits:
-    app: 40
+    app: 80
     migration: 5
+  # PgBouncer between the control planes and the primary (ADR 0065, templates/database-pooler.yaml). default_pool_size is
+  # PostgreSQL's connections for each of its instances: at 300 requests a second the control planes had at most 10 in use
+  # between them, so 40 is four times that. One more control plane adds clients here, never connections there.
+  pooler:
+    # true: the control planes connect to the primary themselves, 10 connections each, and the pooler stands by. The way
+    # round it when it is the trouble (docs/runbooks/database.md "The pooler"), and how it is until the load test has
+    # compared the two on a machine of its own.
+    bypass: true
+    instances: 2
+    # CloudNativePG's PgBouncer 1.26.1, pinned.
+    image: ghcr.io/cloudnative-pg/pgbouncer:1.26.1-202611251233-trixie@sha256:9f648625e11f67f5171f1edd31648c7d02a1a4a5e1b8adf7d4a9db30dce8c22b
+    parameters:
+      default_pool_size: "20"
+      max_client_conn: "500"
+      # The driver prepares what it sends often; the pooler keeps each connection's, as many as the driver does.
+      max_prepared_statements: "256"
+      # Seconds a transaction waits for a connection before it fails: longer than the application's own wait.
+      query_wait_timeout: "10"
+      # Seconds between tries for a primary that can't be reached. By default 15, which a failover then waited out: reads
+      # failed for 38 s, and 28 with this, of which the promotion is 20.
+      server_login_retry: "1"
+      server_connect_timeout: "3"
+    resources:
+      requests: { cpu: 50m, memory: 32Mi }
+      limits: { memory: 128Mi }
   parameters:
     max_connections: "100"
     shared_buffers: 256MB
@@ -170,11 +194,20 @@ database:
   # which owns the database and so everything in it, and the application user the control plane serves as (ADR 0045).
   migrationSecret: idleo-database-migration
   applicationSecret: idleo-database-application
+  # Making the database from its backups, after both instances are lost (docs/runbooks/backups.md "Reopening on the
+  # backups"): the backups.name to recover from, and the moment to stop at (ISO 8601 with its zone; the latest when
+  # empty). Read only when there's no idleo-database yet, so it can stay set. backups.name must be new with it.
+  recovery:
+    from: ""
+    to: ""
   # Backups (ADR 0047): the Barman Cloud plugin archives every WAL segment and keeps a daily base backup, 30 days of
   # both, in S3-compatible storage (R2 in staging and production, the development MinIO here). Its keys are the Secret
   # named here, ACCESS_KEY_ID and ACCESS_SECRET_KEY.
   backups:
     enabled: true
+    # The name this database's WAL and base backups are kept under, inside the destination. Only a database made from the
+    # backups has another (recovery, below).
+    name: idleo-database
     endpoint: ""
     # s3://<bucket>/<folder>: one folder a cluster.
     destination: ""

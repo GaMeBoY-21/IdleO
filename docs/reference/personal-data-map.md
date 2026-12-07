@@ -103,7 +103,7 @@ Money records are kept for `legal.retention.money-records` (8 years, LEGAL(confi
 
 | Table | Columns (personal in bold) | Whose | Export | Why | Kept | On erasure |
 | --- | --- | --- | --- | --- | --- | --- |
-| `metering.metered_sessions` | session_id, renter_id, started_at, max_spend_paise, ended_at, closed_at, created_at, settlements, next_window_at, low_credit, stopped_for | `renter_id = :user` | — | Metering's view of a session | Money record | Kept |
+| `metering.metered_sessions` | session_id, renter_id, started_at, max_spend_paise, ended_at, closed_at, created_at, settlements, next_window_at, low_credit, stopped_for, turn_at | `renter_id = :user` | — | Metering's view of a session | Money record | Kept |
 | `metering.metered_attempts` | session_id, attempt, checked_through | `session_id in (:sessions)` | — | | Money record | Kept |
 | `metering.usage_minutes` | session_id, minute_index, minute_at, agent_reported, agent_attempt, gpu_seconds, avg_util_pct, lease_alive, lease_checked, lease_attempt, billed, waived, settlement_txn, refund_txn | `session_id in (:sessions)` | — | Each minute's two witnesses (ADR 0017), partitioned by month | Money record | Kept |
 | `metering.settlements` | txn_id, session_id, window_number, window_end, minutes, amount_paise, host_share_paise, commission_paise, settled_at | `session_id in (:sessions)` | — | Each 15-minute settlement | Money record | Kept |

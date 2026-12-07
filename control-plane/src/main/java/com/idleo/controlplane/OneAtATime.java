@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Component;
  * lock named for it, taken with {@code pg_try_advisory_lock}, so an instance that finds it held skips this turn
  * instead of waiting. The lock is held on one connection for as long as the work runs, while the work uses connections
  * of its own, so it may span many transactions and calls to other services. If the instance dies, its connection
- * closes and the lock goes with it.
+ * closes and the lock goes with it. That connection is a direct one ({@link DatabaseConnections}): through the pooler, the
+ * unlock could reach another connection than the lock, and the next turn would find it held, or held by nobody.
  *
  * <p>A job that is one transaction takes {@code pg_try_advisory_xact_lock} inside it instead (WalletReconciliation,
  * FreeCreditExpiry): the same lock, released at commit. Both are the one mechanism; there is no other.
@@ -26,7 +28,7 @@ public class OneAtATime {
     private final JdbcTemplate jdbc;
     private final MeterRegistry meters;
 
-    OneAtATime(JdbcTemplate jdbc, MeterRegistry meters) {
+    OneAtATime(@Qualifier("direct") JdbcTemplate jdbc, MeterRegistry meters) {
         this.jdbc = jdbc;
         this.meters = meters;
     }

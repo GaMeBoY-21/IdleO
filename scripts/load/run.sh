@@ -94,6 +94,10 @@ PY
       -v terms="$(notices terms)" -v privacy="$(notices privacy)" -v admin_token="$(cat "$state/fleet/admin-token")" \
       >>"$out/seed.log" 2>&1 || fail "the seed failed; see ${out#"$k8s_root"/}/seed.log"
 fi
+# The console's calls need an admin's session, which lasts 8 hours: this run's, whenever the data was made.
+psql_admin -c "update identity.admin_sessions set expires_at = now() + interval '8 hours', ends_by = now() + interval '8 hours',
+    factor_at = now(), last_used_at = now()
+  where token_hash = sha256(convert_to('$(cat "$state/fleet/admin-token")', 'UTF8'))" >/dev/null || fail "the admin's session couldn't be renewed"
 log "the database holds $(psql_admin -tA -c "select pg_size_pretty(pg_database_size('controlplane'))")"
 psql_admin -c 'create extension if not exists pg_stat_statements' -c 'select pg_stat_statements_reset()' >/dev/null ||
   fail "the database keeps no statement statistics"

@@ -33,11 +33,19 @@ Until now nothing said how many people the service must carry, and nothing measu
 
 **Agents connect in turn.** Connecting takes some twenty statements, and the fleet comes back together after an outage. `ConnectQueue` lets `agentgateway.connects-at-once` (4) through at a time on each instance, fewer than its database connections. Another waits up to 5 seconds, then is told `UNAVAILABLE`, and its agent backs off with full jitter (`agent/agent/src/backoff.rs`). An instance that stops tells its agents to reconnect at most 200 a second, over at most 20 seconds. Agents' calls run on virtual threads: on gRPC's own pool each waiting call was a platform thread.
 
-**Sweeps ask one question for the fleet, not one a host.** The command sweep asks which hosts have something due. Only a host's latest status message is kept.
+**Sweeps ask one question for the fleet, not one a host.** The command sweep asks which hosts have something due. Only a host's latest status message is kept. A page of sessions reads what it shows for all of them at once, where it was ten statements each.
+
+**The instances share the running sessions.** Metering goes over a running session every 15 seconds (`metering.turn-every`), by one instance, where every instance went over every session every 5 seconds. One that has ended is still gone over on the next tick. Who is charged for what doesn't change: minutes are decided from the same records, under the same lock.
+
+**A backlog of events comes back a little at a time.** A listener's try is counted as the event is handed back, and listeners run a few at a time. After a mail server stopped answering, thousands were handed back every 30 seconds and used up their tries in line. Now at most 500 come back in a turn.
 
 **Reports read the standby.** The money reports and the control room's figures use `@Standby`, connections of their own to the standby, or to the primary while there is none. Never for money about to move, nor for what must see what was just written.
 
-**A service outside the cluster keeps its trouble to itself.** Razorpay, RazorpayX, object storage, what mints its credentials, and the sign-in provider are each called through an `OutsideService`: at most 5 calls at once from an instance (2 for the sign-in provider), fewer than its database connections, because some are made while one is held. After five failures in a row it isn't called for 15 seconds, then one call tries it. A call refused there was never sent, and fails as one that couldn't connect, which each client already handles (for money: as unknown, and asked about again). Every call has a timeout. Email needs no such guard: its listeners run three at a time, after the commit. The image scanner calls us.
+**Connections are pooled.** A PostgreSQL connection is a process with its own memory, so the database can't have one for every connection of every control plane: at twice the targets they would want about 140, and it has room for 100. PgBouncer (CloudNativePG's `Pooler`, two pods) lends one for a transaction, 20 to a pod, so adding a replica adds none. Nothing of a session outlives its transaction through it. So the job locks (`OneAtATime`), which are the session's, use direct connections (`DatabaseConnections`); the wallet check sets its snapshot inside its own transaction; and the limits each connection asked for (ADR 0062) are the database's own defaults, since the pooler passes no options on. The migration Job and operator commands connect directly. `database.pooler.bypass` goes round it, and is on until the load test has compared the two on a machine of its own: two control planes need 20 connections, so nothing waits on it.
+
+**Our trouble never signs anyone out.** Signing a request in reads the database, before any controller. A failure there used to come out as 401, and the app signed the person out; measured while the primary was killed. `FilterFailures` answers it as the server error it is.
+
+**A service outside the cluster keeps its trouble to itself.** Razorpay, RazorpayX, object storage, what mints its credentials, the mail server and the sign-in provider are each called through an `OutsideService`: at most 5 calls at once from an instance (2 for the sign-in provider), fewer than its database connections, because some are made while one is held. After five failures in a row it isn't called for 15 seconds, then one call tries it. A call refused there was never sent, and fails as one that couldn't connect, which each client already handles (for money: as unknown, and asked about again). Every call has a timeout. The image scanner calls us.
 
 **The JVM is told what it runs in.** G1 by name (under 1.8 GB the JVM picks the serial collector, which stops every stream for a whole collection), half the container's memory for the heap, and a bound on direct buffers.
 
@@ -58,8 +66,12 @@ A second Valkey would be one more thing to fail over, to save seconds of that.
 - **Filtering hosts in SQL:** presence is in Valkey, so the database can't know who is online. Writing presence to it would be 2,000 writes a second.
 - **Monthly partitions for every table that only grows:** measured, and above.
 
+- **More connections instead of a pooler:** each costs the database several megabytes and a process, and the number grows with every replica, a canary's too.
+
 ## Consequences
 
+- Losing the database's primary costs reads about 28 seconds (20 of them the promotion), where it was 16 to 25 without a pooler (ADR 0047): the pooler's own reconnecting is the rest.
+- The pooler is one more thing that must run. Both its pods gone is the API gone, until the operator makes new ones; the runbook says how to go round it.
 - A host that comes online is offered sessions within 3 seconds, or at once to a booking nobody else can take.
 - A report may be a few seconds behind the page beside it.
 - A new query about one owner of a large table needs its index in the same change, and a new job that looks at the whole fleet asks once, not once a host.

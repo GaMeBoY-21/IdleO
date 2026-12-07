@@ -2,6 +2,8 @@ package com.idleo.controlplane.billing;
 
 import com.idleo.controlplane.Paise;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -50,6 +52,9 @@ public interface CreditReservations {
 
     /** The session's active hold, if any. */
     Optional<Paise> held(UUID sessionId);
+
+    /** The same of each of these sessions; one without a hold isn't in the map. */
+    Map<UUID, Paise> held(Collection<UUID> sessionIds);
 
     /**
      * Records what the session has used but not yet settled, as metering counted it at {@code countedAt}: every

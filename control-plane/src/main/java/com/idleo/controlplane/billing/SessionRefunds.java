@@ -2,8 +2,10 @@ package com.idleo.controlplane.billing;
 
 import com.idleo.controlplane.Paise;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -61,6 +63,9 @@ public interface SessionRefunds {
 
     /** What reports have given back of the session in all, which its renter's view takes off its charge. */
     Paise refunded(UUID sessionId);
+
+    /** The same of each of these sessions; one with no refund isn't in the map. */
+    Map<UUID, Paise> refunded(Collection<UUID> sessionIds);
 
     /**
      * Splits a refund of {@code amount}: the commission first, then the hosts' shares in proportion to what each kept,

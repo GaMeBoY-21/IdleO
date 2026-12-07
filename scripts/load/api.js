@@ -40,6 +40,10 @@ const routes = [
 ];
 const tag = (route) => route.replace(/[{}]/g, ':');
 const eachRoute = Object.fromEntries(routes.map((route) => [`http_req_duration{name:${tag(route)},scenario:peak}`, ['max>=0']]));
+// And what the failures were; 0 is no answer at all.
+const eachFailure = Object.fromEntries(
+  [0, 400, 401, 403, 404, 422, 500, 502, 503, 504].map((status) => [`failures{status:${status}}`, ['count>=0']]),
+);
 
 export const options = {
   discardResponseBodies: true,
@@ -72,6 +76,7 @@ export const options = {
     'dropped_iterations{scenario:steady}': ['count==0'],
     'dropped_iterations{scenario:peak}': ['count==0'],
     ...eachRoute,
+    ...eachFailure,
   },
 };
 
