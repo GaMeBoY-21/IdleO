@@ -1,0 +1,31 @@
+[package]
+name = "swarm"
+description = "A load client: thousands of agent streams from one process, for the load test. Never shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "idleo-swarm"
+path = "src/main.rs"
+
+[dependencies]
+agent = { path = "../agent", default-features = false }
+agent-proto = { path = "../agent-proto" }
+base64 = "0.23.1"
+clap = { version = "4.6.7", features = ["derive"] }
+prost-types = "0.14.4"
+rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring", "x509-parser"] }
+rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = "0.11.0"
+time = { version = "0.3.55", features = ["formatting"] }
+tokio = { version = "1.53.2", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = { version = "0.1.19", default-features = false }
+tonic = { version = "0.14.6", default-features = false, features = ["channel", "codegen"] }
+uuid = { version = "1.27.0", features = ["serde", "v7"] }

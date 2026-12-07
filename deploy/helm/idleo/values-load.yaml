@@ -1,0 +1,17 @@
+# The load test's cluster (scripts/load/run.sh, ADR 0065): values-local.yaml, then this, so what's measured is production's
+# shape: three control planes, the database with its standby, and production's limits on each person. Only what the test
+# doesn't use is off, to leave the machine to what it measures.
+controlPlane:
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 3
+
+scanner:
+  enabled: false
+
+web:
+  enabled: false
+
+database:
+  # The launch year's data, and the write-ahead log of loading it.
+  storage: 20Gi

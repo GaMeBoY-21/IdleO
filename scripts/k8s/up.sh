@@ -10,6 +10,8 @@
 #                                this commit (push the branch first), installs the infrastructure (cert-manager,
 #                                Flagger, Prometheus) and the release; the chart and images are this tree's, pushed to
 #                                the cluster's registry. Again after a change: what changed is released as a canary.
+#   scripts/k8s/up.sh --load     plain Helm, in production's shape for the load test (values-load.yaml: three control
+#                                planes, and only what the test uses; scripts/load/run.sh)
 #   scripts/k8s/down.sh          delete it (needed to switch between the two)
 #   scripts/k8s/status.sh        what's running, and its memory
 #   scripts/k8s/smoke.sh         the proof that it works (either way)
@@ -26,10 +28,12 @@ cd "$k8s_root"
 mkdir -p "$k8s_state/logs"
 logs="$k8s_state/logs"
 gitops=false
+load=false
 case "${1:-}" in
   --gitops) gitops=true ;;
+  --load) load=true ;;
   "") ;;
-  *) fail "usage: $0 [--gitops]" ;;
+  *) fail "usage: $0 [--gitops | --load]" ;;
 esac
 
 k8s_tools
@@ -133,7 +137,9 @@ node_can_take_pods() {
 #    couldn't parse.
 tag="$(git rev-parse --short=12 HEAD)"
 [[ -z "$(git status --porcelain)" ]] || tag="$tag-$(date +%Y%m%d%H%M%S)"
-for image in control-plane web scanner; do
+images=(control-plane web scanner)
+[[ "$load" == false ]] || images=(control-plane)
+for image in "${images[@]}"; do
   case "$image" in
     control-plane | web) context=. dockerfile="$image/Dockerfile" ;;
     scanner) context=scanner dockerfile=scanner/Dockerfile ;;
@@ -155,7 +161,9 @@ if [[ "$gitops" == false ]]; then
 
   # 5. The chart. Helm waits for the migration Job (a hook); the rollouts are waited for after.
   log "installing the idleo chart ($tag)"
-  helm upgrade --install idleo deploy/helm/idleo --namespace "$namespace" -f deploy/helm/idleo/values-local.yaml \
+  values=(-f deploy/helm/idleo/values-local.yaml)
+  [[ "$load" == false ]] || values+=(-f deploy/helm/idleo/values-load.yaml)
+  helm upgrade --install idleo deploy/helm/idleo --namespace "$namespace" "${values[@]}" \
     --set-string images.tag="$tag" --timeout 15m >>"$logs/up.log" 2>&1 ||
     fail "the chart didn't install; see private/k8s/logs/up.log and kubectl -n $namespace get pods"
   control_plane=deployment/idleo-control-plane
@@ -191,8 +199,9 @@ fi
 
 kubectl -n "$namespace" wait cluster/idleo-database --for=condition=Ready --timeout=10m >/dev/null ||
   fail "the database isn't ready; kubectl -n $namespace describe cluster idleo-database says why"
-for workload in statefulset/idleo-valkey "$control_plane" \
-  deployment/idleo-web deployment/idleo-scanner deployment/idleo-sign-in deployment/idleo-storage deployment/idleo-mail; do
+workloads=(statefulset/idleo-valkey "$control_plane" deployment/idleo-sign-in deployment/idleo-storage deployment/idleo-mail)
+[[ "$load" == true ]] || workloads+=(deployment/idleo-web deployment/idleo-scanner)
+for workload in "${workloads[@]}"; do
   kubectl -n "$namespace" rollout status "$workload" --timeout=10m >/dev/null ||
     fail "$workload isn't ready; kubectl -n $namespace describe $workload says why"
 done
