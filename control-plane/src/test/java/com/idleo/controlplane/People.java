@@ -421,6 +421,18 @@ public final class People {
                 method,
                 ts(now),
                 ts(now));
+        // Cleared, so nothing of theirs is held.
+        jdbc.update(
+                "insert into markets.sanctions_matches (id, user_id, list, entry_ref, listed_name, name_key, state,"
+                        + " found_at, decided_at, decided_by, reason)"
+                        + " values (?, ?, 'un', ?, ?, ?, 'cleared', ?, ?, 'operator', 'someone else of the same name')",
+                IDS.generate(),
+                me,
+                "ref-" + marker,
+                marker + " listed",
+                marker + " listed",
+                ts(now),
+                ts(now));
         jdbc.update(
                 "insert into payouts.forfeits (id, user_id, amount_paise, statement, created_at) values (?, ?, 1, ?, ?)",
                 IDS.generate(),
