@@ -29,6 +29,13 @@ spring:
       # idle, holding its locks, past a minute. The migration Job lifts the first: a migration may take longer.
       data-source-properties:
         options: "-c statement_timeout=60s -c idle_in_transaction_session_timeout=60s"
+  mail:
+    properties:
+      # Milliseconds. The mail library waits for ever by default, so a server that stops answering would hold the sender: 5 s to
+      # connect, 10 s for each answer and each write. What isn't sent is tried again (ADR 0026).
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   flyway:
     # Flyway owns every table. Its history table lives in its own schema;
     # V1 creates one schema per module.

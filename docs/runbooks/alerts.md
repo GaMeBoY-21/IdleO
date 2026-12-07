@@ -100,7 +100,7 @@ Two alerts share this section.
 
 ## Notices stopped
 
-**Means:** a task that sends notices on a timer (the alert's `task`) hasn't finished on any instance for 6 hours. `weekly-earnings` tells owners what their machines earned, from Monday 9 am in India; `outputs-warning` tells renters 3 days before a session's outputs are deleted. Nothing is lost yet: both carry on from where they stopped. But outputs are still deleted on time, so a renter could lose files without a warning.
+**Means:** a task that sends notices on a timer (the alert's `task`) hasn't finished on any instance for 6 hours. `weekly-earnings` tells owners what their machines earned, from Monday 9 am in India; `outputs-warning` tells renters 3 days before a session's outputs are deleted; `broadcasts` sends the notices admins schedule. Nothing is lost yet: each carries on from where they stopped. But outputs are still deleted on time, so a renter could lose files without a warning.
 
 **Check first:** Loki, `{service_name="control-plane"} |= "it carries on at the next turn"` or `|= "Warning renters about outputs"`: each failed turn logs its error. `jobs_one_at_a_time_total` with `outcome="skipped"` climbing and none `ran` means one instance holds the task's lock and is stuck.
 

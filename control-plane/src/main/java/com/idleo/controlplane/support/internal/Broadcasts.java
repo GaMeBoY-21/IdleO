@@ -5,12 +5,14 @@ import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.JobAges;
+import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.SemanticVersion;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.UserDirectory;
-import com.idleo.controlplane.notifications.AccountEmails;
+import com.idleo.controlplane.notifications.Announcement;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -20,6 +22,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -28,14 +31,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Broadcast notices (ADR 0056), the written notice (ADR 0037) for many: to every renter, every host's owner, the people
  * carrying a tag, or the owners whose agent runs a version in a range; at a time, in the app always and by email when
- * asked. A notice is claimed once when it's due, on one instance (the row's own update decides), and each person is
- * told once for it, however often a send is tried. Scheduling, cancelling and sending are each audited, sending with how
+ * asked. When it's due it goes out a batch a turn, from one instance at a time, its place kept in its row, as {@link
+ * Announcement}s, which are retried on their own; each person is told once for it, however often a send is tried. Scheduling, cancelling and sending are each audited, sending with how
  * many it reached, never who by address.
  */
 @Service
 class Broadcasts {
 
     private static final Logger log = LoggerFactory.getLogger(Broadcasts.class);
+
+    static final String TASK = "broadcasts";
+    /** People a turn: what the notices' own executor delivers before the next (about ten emails a second). */
+    static final int BATCH = 300;
 
     enum Audience {
         RENTERS,
@@ -90,7 +97,9 @@ class Broadcasts {
     private final UserDirectory users;
     private final HostOwners owners;
     private final AdminTagged tagged;
-    private final AccountEmails emails;
+    private final ApplicationEventPublisher events;
+    private final OneAtATime oneAtATime;
+    private final JobAges ages;
 
     Broadcasts(
             JdbcClient jdbc,
@@ -101,7 +110,9 @@ class Broadcasts {
             UserDirectory users,
             HostOwners owners,
             AdminTagged tagged,
-            AccountEmails emails) {
+            ApplicationEventPublisher events,
+            OneAtATime oneAtATime,
+            JobAges ages) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.ids = ids;
@@ -110,7 +121,10 @@ class Broadcasts {
         this.users = users;
         this.owners = owners;
         this.tagged = tagged;
-        this.emails = emails;
+        this.events = events;
+        this.oneAtATime = oneAtATime;
+        this.ages = ages;
+        ages.register(TASK);
     }
 
     /** What's asked for. */
@@ -207,59 +221,91 @@ class Broadcasts {
         return find(id).orElseThrow();
     }
 
-    /** Sends what's due; a notice another instance claimed first is its to send. */
+    /** Sends the next batch of what's due, on one instance at a time. */
     @Scheduled(fixedDelayString = "${support.broadcasts.send-every:30s}", initialDelayString = "PT20S")
     void sendDue() {
         try {
-            var due = jdbc.sql("select id from support.broadcasts where state = 'scheduled' and send_at <= :now")
-                    .param("now", Timestamp.from(clock.instant()))
-                    .query(UUID.class)
-                    .list();
-            due.forEach(this::send);
+            oneAtATime.run(TASK, () -> {
+                jdbc.sql("""
+                                select id from support.broadcasts
+                                where state = 'sending' or (state = 'scheduled' and send_at <= :now)
+                                order by send_at
+                                """)
+                        .param("now", Timestamp.from(clock.instant()))
+                        .query(UUID.class)
+                        .list()
+                        .forEach(this::send);
+                ages.succeeded(TASK);
+            });
         } catch (RuntimeException e) {
-            log.warn("Sending broadcast notices failed; it runs again shortly", e);
+            log.warn("Sending broadcast notices failed; it carries on at the next turn", e);
         }
     }
 
-    /** Sends one now if it's still scheduled: whether it was this call that sent it. */
+    private record Place(@Nullable UUID lastPerson) {}
+
+    /**
+     * Sends one's next {@link #BATCH} people theirs, in order of their id, and finishes it once there are no more: whether
+     * there was anything to do. Who it reaches is asked again each turn, so someone who joins the audience meanwhile may
+     * get it too, and nobody gets it twice.
+     */
     boolean send(UUID id) {
-        var claimed = jdbc.sql("""
-                        update support.broadcasts set state = 'sending' where id = :id and state = 'scheduled'
-                        returning id
-                        """).param("id", id).query(UUID.class).optional();
-        if (claimed.isEmpty()) {
-            return false;
-        }
-        var broadcast = find(id).orElseThrow();
-        var people = audience(broadcast);
-        for (var person : people) {
-            emails.announce(
-                    person,
-                    "broadcast:" + id + ":" + person,
-                    broadcast.subject(),
-                    broadcast.body(),
-                    "/notifications/",
-                    broadcast.email());
-        }
-        transactions.executeWithoutResult(status -> {
+        return Boolean.TRUE.equals(transactions.execute(status -> {
+            var place = jdbc.sql("""
+                            select last_person from support.broadcasts
+                            where id = :id and state in ('scheduled', 'sending') for update
+                            """)
+                    .param("id", id)
+                    .query((rs, n) -> new Place(rs.getObject("last_person", UUID.class)))
+                    .optional();
+            if (place.isEmpty()) {
+                return false;
+            }
+            var broadcast = find(id).orElseThrow();
+            // Compared as text, so the order is the same here and in the next turn.
+            var after = place.get().lastPerson() == null
+                    ? ""
+                    : place.get().lastPerson().toString();
+            var left = audience(broadcast).stream()
+                    .filter(person -> person.toString().compareTo(after) > 0)
+                    .sorted(java.util.Comparator.comparing(UUID::toString))
+                    .toList();
+            var now = left.subList(0, Math.min(BATCH, left.size()));
+            for (var person : now) {
+                events.publishEvent(new Announcement(
+                        person,
+                        "broadcast:" + id + ":" + person,
+                        broadcast.subject(),
+                        broadcast.body(),
+                        "/notifications/",
+                        broadcast.email()));
+            }
+            boolean done = now.size() == left.size();
+            int reached = (broadcast.reached() == null ? 0 : broadcast.reached()) + now.size();
             jdbc.sql("""
-                            update support.broadcasts set state = 'sent', reached = :reached, sent_at = :now
+                            update support.broadcasts
+                            set state = :state, reached = :reached, last_person = coalesce(:last, last_person),
+                                sent_at = :sentAt
                             where id = :id
                             """)
-                    .param("reached", people.size())
-                    .param("now", Timestamp.from(clock.instant()))
+                    .param("state", done ? "sent" : "sending")
+                    .param("reached", reached)
+                    .param("last", now.isEmpty() ? null : now.getLast(), java.sql.Types.OTHER)
+                    .param("sentAt", done ? Timestamp.from(clock.instant()) : null, java.sql.Types.TIMESTAMP)
                     .param("id", id)
                     .update();
-            audit.record(new AuditTrail.Entry(
-                    AuditTrail.Actor.system("broadcasts"),
-                    "broadcast.send",
-                    "broadcast",
-                    id.toString(),
-                    broadcast.reason(),
-                    Map.of("state", "scheduled"),
-                    Map.of("state", "sent", "reached", people.size(), "email", broadcast.email())));
-        });
-        return true;
+            if (done) {
+                audit.record(new AuditTrail.Entry(
+                        AuditTrail.Actor.system("broadcasts"),
+                        "broadcast.send",
+                        "broadcast",
+                        id.toString(),
+                        broadcast.reason(),
+                        Map.of("state", "scheduled"),
+                        Map.of("state", "sent", "reached", reached, "email", broadcast.email())));
+            }
+            return true;
+        }));
     }
 
     /** Who a notice reaches, each once. */

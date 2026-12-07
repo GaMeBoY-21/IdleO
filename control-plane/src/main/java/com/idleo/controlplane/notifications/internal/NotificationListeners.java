@@ -8,6 +8,7 @@ import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.NewDeviceSignedIn;
 import com.idleo.controlplane.images.ImageBlocked;
+import com.idleo.controlplane.notifications.Announcement;
 import com.idleo.controlplane.payouts.PayoutMethodChanged;
 import com.idleo.controlplane.payouts.PayoutSettled;
 import com.idleo.controlplane.sessions.AttemptLost;
@@ -61,6 +62,17 @@ class NotificationListeners {
                 NotificationKind.ACCOUNT_AND_DATA,
                 event.dedupeKey(),
                 new Message(event.title(), event.body(), event.link()));
+    }
+
+    /** One person's copy of a notice sent to many (ADR 0056): in the app, and by email when it says so. */
+    @NoticeListener
+    void on(Announcement event) {
+        var message = new Message(event.title(), event.body(), event.link());
+        if (event.email()) {
+            notifier.tell(event.userId(), NotificationKind.ACCOUNT_AND_DATA, event.dedupeKey(), message);
+        } else {
+            notifier.tellInApp(event.userId(), NotificationKind.ACCOUNT_AND_DATA, event.dedupeKey(), message);
+        }
     }
 
     /** A session that ran has ended and its last charge is posted: how it went, with what it cost. */

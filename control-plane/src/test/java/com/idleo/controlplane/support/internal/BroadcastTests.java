@@ -117,6 +117,45 @@ class BroadcastTests {
     }
 
     @Test
+    void aLargeAudienceIsToldABatchATurnEachPersonOnceThroughARestart() throws Exception {
+        int people = Broadcasts.BATCH + 20;
+        var version = "6.7." + (System.nanoTime() % 100_000);
+        jdbc.update("""
+                        insert into hosts.hosts (id, owner_user_id, name, status, created_at, updated_at, version, agent_version)
+                        select gen_random_uuid(), gen_random_uuid(), 'Fleet ' || n, 'active', now(), now(), 1, ?
+                        from generate_series(1, ?) n
+                        """, version, people);
+        var id = UUID.randomUUID();
+        var subject = "To many " + id;
+        jdbc.update("""
+                        insert into support.broadcasts (id, subject, body, audience, min_agent_version, max_agent_version, email,
+                                                        send_at, state, created_by, reason, created_at)
+                        values (?, ?, 'Hello.', 'agent_versions', ?, ?, false, now() + interval '1 day', 'scheduled',
+                                gen_random_uuid(), 'a test', now())
+                        """, id, subject, version, version);
+
+        assertThat(broadcasts.send(id)).isTrue();
+        assertThat(jdbc.queryForObject(
+                        "select state || ':' || reached from support.broadcasts where id = ?", String.class, id))
+                .isEqualTo("sending:" + Broadcasts.BATCH);
+        // Whichever instance takes the next turn carries on from the row.
+        assertThat(broadcasts.send(id)).isTrue();
+        assertThat(broadcasts.send(id)).isFalse();
+
+        assertThat(jdbc.queryForObject(
+                        "select state || ':' || reached from support.broadcasts where id = ?", String.class, id))
+                .isEqualTo("sent:" + people);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .until(() -> jdbc.queryForObject(
+                        "select count(*) = count(distinct user_id) and count(*) = ? from notifications.notifications"
+                                + " where title = ?",
+                        Boolean.class,
+                        people,
+                        subject));
+    }
+
+    @Test
     void aScheduledNoticeCanBeCancelledBeforeItGoes() throws Exception {
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
         var subject = "Maintenance tonight " + UUID.randomUUID();
