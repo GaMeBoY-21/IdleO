@@ -19,7 +19,8 @@ on:
 
 # A newer push to the same branch cancels this one's run: only the latest commit is worth the minutes.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run started by hand, or the night's, never cancels a push's: the deploy waits for that one (ADR 0064).
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

@@ -19,7 +19,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run started by hand, or the night's, never cancels a push's: the deploy waits for that one (ADR 0064).
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   # A newer push to a branch cancels its run; on main every commit's images are published.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
