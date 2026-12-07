@@ -32,7 +32,7 @@ const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/scrip
   (match) => match[1] ?? "",
 );
 const hashes = inline.map((body) => `sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`);
-const csp = contentSecurityPolicy(process.env, hashes);
+const csp = contentSecurityPolicy(process.env, hashes, undefined, site === "admin");
 // The Credit page has a policy of its own, with Razorpay Checkout's origins, and is the only page that loads it
 // (ADR 0039); while collecting them (IDLEO_CHECKOUT_CSP=report-only) it allows Razorpay's domains and reports what the
 // strict policy would have blocked.

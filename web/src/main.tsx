@@ -10,12 +10,16 @@ import { SignedOutCacheReset } from "@/components/shell/SignedOutCacheReset";
 import { config } from "@/config";
 import { afterFirstScreen, afterPaint } from "@/lib/after-first-screen";
 import { loadProblemWords } from "@/lib/problems";
+import { trustOnlyOurScripts } from "@/security/trusted-scripts";
 import { holdEarlyErrors } from "@/telemetry/early-errors";
 import "./styles.css";
 
 // JavaScript errors from the start, and what real visits meet, reported once the first screen has loaded, so the
 // reporting never slows the page it measures (ADR 0036).
 holdEarlyErrors();
+if (config.site === "admin") {
+  trustOnlyOurScripts();
+}
 afterFirstScreen(() => {
   void import("@/telemetry/report").then(({ startReporting }) =>
     startReporting({ api: config.apiUrl, app: config.site, release: config.release }),

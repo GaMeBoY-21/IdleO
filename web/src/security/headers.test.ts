@@ -42,6 +42,12 @@ describe("the security headers", () => {
     }
   });
 
+  it("let no plain string become code or markup on the admin site, and only there", () => {
+    const admin = contentSecurityPolicy({ VITE_AUTH: "firebase" }, [], undefined, true);
+    expect(admin).toContain("require-trusted-types-for 'script'; trusted-types default");
+    expect(production).not.toContain("trusted-types");
+  });
+
   it("connect only to the API, storage for uploads, and the build's sign-in service", () => {
     expect(directive(local, "connect-src")).toBe(
       "connect-src 'self' http://localhost:8080 http://localhost:9100 http://localhost:8099",

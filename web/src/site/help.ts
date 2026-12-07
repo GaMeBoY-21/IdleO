@@ -1,8 +1,7 @@
 /**
  * The setup app's "Show me how" pages (ADR 0033): turning virtualization on in a laptop's startup menu, by maker. The
  * setup app opens `/help/virtualization/<maker>/` for the maker the laptop's firmware names, and `other` for the rest.
- * Text and numbered steps for now. TODO(pictures): add a photo of each maker's menu once we have the laptops to take
- * them on.
+ * Numbered steps in words: every maker's menu differs by model and year, so a picture would be wrong for most.
  */
 export interface MakerHelp {
   /** The last part of the address. */

@@ -29,3 +29,17 @@ groups:
         annotations:
           summary: '{{ $labels.app }} {{ $labels.route }} on a {{ $labels.device }}: 75% of visits paint within {{ $value | humanizeDuration }}, over 2.5 s.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#slow-page
+
+      - alert: BrowserPolicyRefusing
+        # The pages' security policy refused something more than 10 times in an hour, or once on the admin site: an attack, or a
+        # release that loads something its own policy doesn't allow.
+        expr: |
+          sum by (app, directive, release) (increase(browser_policy_refused_total{job="control-plane", app!="admin"}[1h])) > 10
+          or
+          sum by (app, directive, release) (increase(browser_policy_refused_total{job="control-plane", app="admin"}[1h])) > 0
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: "The security policy refused something in the {{ $labels.app }} ({{ $labels.directive }}, release {{ $labels.release }})."
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#browser-policy-refusing

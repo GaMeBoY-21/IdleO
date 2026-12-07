@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,6 +114,29 @@ class BrowserVitalsTests {
                 .contains("/site-assets/pricing-1a2b.js:1:2048")
                 .doesNotContain("asha@example.com")
                 .doesNotContain("token=abc");
+    }
+
+    @Test
+    void whatThePagesPolicyRefusedIsCountedByDirectiveAndLoggedByOriginAlone(CapturedOutput output) throws Exception {
+        send("""
+                        {"app": "admin", "release": "2026.12.07-csp", "items": [
+                          {"type": "policy", "directive": "script-src-elem", "blocked": "https://evil.example.com",
+                           "route": "/admin/users/"},
+                          {"type": "policy", "directive": "Not A Directive", "blocked": "https://x.example.com/?who=asha",
+                           "route": "/admin/users/"}
+                        ]}
+                        """).andExpect(status().isNoContent());
+
+        for (var directive : List.of("script-src-elem", "other")) {
+            assertThat(meters.get("browser.policy.refused")
+                            .tags("app", "admin", "directive", directive, "release", "2026.12.07-csp")
+                            .counter()
+                            .count())
+                    .isEqualTo(1);
+        }
+        assertThat(output.getAll())
+                .contains("on /admin/users/: https://evil.example.com by script-src-elem")
+                .doesNotContain("who=asha");
     }
 
     @Test

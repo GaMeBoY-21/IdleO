@@ -34,6 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>A JavaScript error becomes {@code browser.errors} by {@code app}, {@code route} and {@code release}, which the
  *       browser-errors alert reads, and a log line with its message, its source file and line (named from the build's
  *       source maps when the control plane has them, {@link SourceMaps}), the route and the release.
+ *   <li>Something the page's security policy refused becomes {@code browser.policy.refused} by {@code app}, {@code
+ *       directive} and {@code release}, which its alert reads, and a log line with what was blocked: its origin alone.
  * </ul>
  *
  * A route, a release and every other tag are bounded: what isn't a plain code, or comes after the first
@@ -74,6 +76,7 @@ class BrowserVitals {
     private final JsonMapper json = JsonMapper.builder().build();
     private final Set<String> routes = ConcurrentHashMap.newKeySet();
     private final Set<String> releases = ConcurrentHashMap.newKeySet();
+    private final Set<String> directives = ConcurrentHashMap.newKeySet();
 
     BrowserVitals(MeterRegistry registry, SourceMaps sourceMaps) {
         this.registry = registry;
@@ -110,6 +113,7 @@ class BrowserVitals {
             switch (item.path("type").asString("")) {
                 case "vital" -> vital(app, route, item);
                 case "error" -> error(app, route, release, item);
+                case "policy" -> refused(app, route, release, item);
                 default -> {
                     // A kind a later page knows and this control plane doesn't: ignored.
                 }
@@ -156,6 +160,28 @@ class BrowserVitals {
                 line,
                 column,
                 original.isEmpty() ? "" : " (" + original + ")");
+    }
+
+    /** A directive of the policy's, such as {@code script-src-elem} or {@code require-trusted-types-for}. */
+    private static final Pattern DIRECTIVE = Pattern.compile("[a-z]{3,10}(-[a-z]{2,10}){0,4}");
+
+    private static final int MAX_DIRECTIVES = 25;
+
+    /** What was blocked: an origin, or the browser's word for it ({@code inline}, {@code trusted-types-sink}). */
+    private static final Pattern BLOCKED = Pattern.compile("[a-z]+://[A-Za-z0-9.:-]{1,100}|[a-z-]{1,40}");
+
+    private void refused(String app, String route, String release, JsonNode item) {
+        var directive = bounded(item.path("directive").asString(""), DIRECTIVE, directives, MAX_DIRECTIVES);
+        registry.counter("browser.policy.refused", "app", app, "directive", directive, "release", release)
+                .increment();
+        var blocked = item.path("blocked").asString("");
+        log.warn(
+                "The security policy refused something in the {} ({}) on {}: {} by {}",
+                app,
+                release,
+                route,
+                BLOCKED.matcher(blocked).matches() ? blocked : "?",
+                directive);
     }
 
     /** The value when it's a plain code among the first {@code max} seen, else {@code other}. */

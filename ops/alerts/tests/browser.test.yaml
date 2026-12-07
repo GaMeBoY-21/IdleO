@@ -47,3 +47,22 @@ tests:
             exp_annotations:
               summary: 'app /session/ on a phone: 75% of visits paint within 3.625s, over 2.5 s.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#slow-page
+
+  # A visitor or two on the app is nobody's alert; once on the admin site is.
+  - interval: 1m
+    input_series:
+      - series: 'browser_policy_refused_total{job="control-plane", instance="a", app="app", directive="script-src-elem", release="r1"}'
+        values: '0x9 3x60'
+      - series: 'browser_policy_refused_total{job="control-plane", instance="a", app="admin", directive="require-trusted-types-for", release="r1"}'
+        values: '0x19 1x50'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BrowserPolicyRefusing
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: BrowserPolicyRefusing
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest, app: admin, directive: require-trusted-types-for, release: r1}
+            exp_annotations:
+              summary: "The security policy refused something in the admin (require-trusted-types-for, release r1)."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#browser-policy-refusing

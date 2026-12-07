@@ -57,12 +57,14 @@ export function checkoutSources(env: BuildEnv, collecting = false): CheckoutSour
  * to dist/headers.json for the host, and scripts/serve.ts serves them. The Credit page's own, with Checkout's origins
  * (`checkout`), goes into its page and dist/path-headers.json (ADR 0039).
  *
- * Scripts: only our own files and the inline scripts whose hashes the build computed; never 'unsafe-inline'.
+ * Scripts: only our own files and the inline scripts whose hashes the build computed; never 'unsafe-inline'. With
+ * `trustedTypes`, the admin site's, no plain string becomes code or markup in the page either (trusted-scripts.ts).
  */
 export function contentSecurityPolicy(
   env: BuildEnv,
   scriptHashes: string[],
   checkout: CheckoutSources = NO_CHECKOUT,
+  trustedTypes = false,
 ): string {
   const origin = (url: string | undefined) => (url ? new URL(url).origin : null);
   const firebase = env.VITE_AUTH === "firebase";
@@ -98,6 +100,12 @@ export function contentSecurityPolicy(
     ["object-src", "'none'"],
     ["base-uri", "'none'"],
     ["form-action", "'self'"],
+    ...(trustedTypes
+      ? [
+          ["require-trusted-types-for", "'script'"],
+          ["trusted-types", "default"],
+        ]
+      : []),
     ...((env.IDLEO_DEPLOYMENT ?? "local") === "local" ? [] : [["upgrade-insecure-requests"]]),
   ];
   return directives.map((parts) => parts.join(" ")).join("; ");
