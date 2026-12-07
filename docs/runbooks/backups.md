@@ -46,7 +46,39 @@ It checks that every ledger transaction balances, all debits equal all credits, 
 
 **To get one table or a few rows back** (the usual case: something deleted by mistake), copy them from the restored Cluster into the live one by hand, as the migration user, then delete the restored Cluster: `kubectl -n idleo delete cluster idleo-restore-<name>`.
 
-**To reopen on the restored database** (the live one's data is lost or wrong throughout, both instances gone): the chart can't yet make `idleo-database` itself from the backups, so this is not a step to improvise. Until it can (ADR 0047, "Open question"; with the server, S5), recover what's needed from the restored Cluster as above, and if the whole database is gone, keep the restored Cluster running, stop every writer (`flux suspend kustomization idleo`, then scale `idleo-control-plane-primary` to zero), and delete nothing: the restored Cluster is the data.
+**To reopen on the restored database** (both instances and their disks gone, or the data wrong throughout): "Reopening on the backups", below.
+
+## Reopening on the backups
+
+When `idleo-database` itself is lost: both instances and their disks gone, or its data wrong throughout. `ops/backup/reopen.sh` makes it again from the backups, as the chart makes it, and checks it before anything writes. Nothing is lost but what was committed since the last archived WAL segment, at most 30 seconds' worth.
+
+Never do this while either instance still has good data: recover the rows from a restored Cluster instead ("Restoring"), or let the operator rebuild the other instance (database.md).
+
+1. **Stop Flux putting things back:** `flux suspend kustomization idleo`.
+2. **Stop every writer.** Both deployments, so nobody writes before the checks:
+
+   ```sh
+   kubectl -n idleo scale deployment idleo-control-plane idleo-control-plane-primary --replicas=0
+   ```
+
+   Agents keep their sessions running until their leases lapse, then stop them. Nobody is charged for minutes the control plane didn't see.
+3. **Is the old Cluster still there?** Gone with its node: go on. Still there with wrong data: take a base backup of it first, if it can (`kubectl cnpg backup idleo-database`), then delete it and its volumes. That can't be undone:
+
+   ```sh
+   kubectl -n idleo delete cluster idleo-database
+   kubectl -n idleo delete pvc -l cnpg.io/cluster=idleo-database
+   ```
+4. **Make it again**, under a name its backups never had, so it can't write over the ones it comes from. `--to` stops before the moment the data went wrong; without it, everything archived:
+
+   ```sh
+   OPERATOR=<handle> ops/backup/reopen.sh --as idleo-database-2 [--to 2026-12-07T10:00:00+05:30]
+   ```
+
+   It waits for the primary and its standby, erases again whoever was erased since the backup (ADR 0037), and runs the money check. If either fails, don't go on: find out why.
+5. **Put the two values in git,** so the next release keeps them: `database.recovery.from` (the old name, which it printed) and `database.backups.name` (the new one), in `deploy/clusters/<env>/idleo/values.yaml`. Push.
+6. **Reopen:** `flux resume kustomization idleo`, which brings the control planes back. Check `kubectl -n idleo get cluster idleo-database` (2 ready), that archiving works under the new name (database.md, "When WAL archiving stops"), and book a session.
+
+The old name's backups stay where they are, 30 days, like any. `ops/backup/reopen-drill.sh` rehearses all of it on the Mac's cluster, deleting that cluster's database.
 
 ## The drill
 

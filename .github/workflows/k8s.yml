@@ -67,6 +67,9 @@ jobs:
       # Rotating the database's application password, as docs/runbooks/secrets.md says.
       - name: Rotation
         run: scripts/k8s/rotation-test.sh
+      # Last, because it deletes this cluster's database: the service reopens on its backups (docs/runbooks/backups.md).
+      - name: Reopening on the backups
+        run: ops/backup/reopen-drill.sh
       - name: Memory
         if: always()
         run: scripts/k8s/status.sh || true
