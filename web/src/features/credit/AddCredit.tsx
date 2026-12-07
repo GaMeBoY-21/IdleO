@@ -199,7 +199,7 @@ function PaymentLine({ payment, available }: { payment: Payment; available: bool
       role={problem ? "alert" : "status"}
       className={cn(
         "min-h-9 text-small",
-        problem ? "text-danger" : payment.step === "added" ? "font-semibold text-success" : "text-ink-subtle",
+        problem ? "text-danger" : payment.step === "added" ? "font-semibold text-ink" : "text-ink-subtle",
       )}
     >
       {text}
