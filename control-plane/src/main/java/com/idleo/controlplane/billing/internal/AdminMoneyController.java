@@ -5,7 +5,6 @@ import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminReason;
 import com.idleo.controlplane.ApiProblem;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.Approvals;
@@ -125,10 +124,7 @@ class AdminMoneyController {
                 null,
                 null,
                 request,
-                List.of(new Approvals.ApprovalChange(
-                        "free credit for user " + request.userId(),
-                        0,
-                        Paise.of(request.paise()).value())),
+                List.of(new Approvals.ApprovalChange("free credit for user " + request.userId(), 0, request.paise())),
                 request.reason());
     }
 

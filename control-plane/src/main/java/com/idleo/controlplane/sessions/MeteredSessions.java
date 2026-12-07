@@ -1,5 +1,7 @@
 package com.idleo.controlplane.sessions;
 
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Money;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -23,7 +25,7 @@ public interface MeteredSessions {
     record Session(
             UUID sessionId,
             UUID renterId,
-            long maxSpendPaise,
+            Money maxSpend,
             @Nullable Instant startedAt,
             int attempt,
             @Nullable UUID hostId,
@@ -32,13 +34,18 @@ public interface MeteredSessions {
     /**
      * One attempt.
      *
+     * @param price what a minute of it costs the renter, in their currency, and {@code hostPrice} what it's worth to the
+     *     host, in its own (ADR 0066): the same when they share a currency
+     * @param quoteId the quote the booking locked; null when they share a currency
      * @param runningAt its first RUNNING, received by the control plane; null if it never ran
      * @param endedAt when it stopped running, as the control plane learned it; null while it runs
      */
     record Attempt(
             int attempt,
             UUID hostId,
-            int pricePaisePerMin,
+            HourlyPrice price,
+            HourlyPrice hostPrice,
+            @Nullable UUID quoteId,
             int minuteIndexBase,
             @Nullable Instant startDeliveredAt,
             @Nullable Instant runningAt,
@@ -52,8 +59,8 @@ public interface MeteredSessions {
     /** The session's attempts, first first. */
     List<Attempt> attempts(UUID sessionId);
 
-    /** What each attempt of these sessions costs a minute, in paise, by session and then attempt. */
-    Map<UUID, Map<Integer, Integer>> prices(Collection<UUID> sessionIds);
+    /** What each attempt of these sessions costs the renter, by session and then attempt. */
+    Map<UUID, Map<Integer, HourlyPrice>> prices(Collection<UUID> sessionIds);
 
     /**
      * When the attempt's newest complete checkpoint was written, on storage's clock: storage is listed, so one

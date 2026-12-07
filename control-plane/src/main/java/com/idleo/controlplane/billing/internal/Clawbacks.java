@@ -1,7 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.billing.EarningsClawedBack;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -82,6 +82,7 @@ class Clawbacks {
             long owedPaise,
             long recoveredPaise,
             long waivedPaise,
+            String currency,
             String state,
             Instant createdAt,
             @Nullable Instant settledAt,
@@ -108,7 +109,7 @@ class Clawbacks {
      * refund's transaction.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    void afterRefund(UUID txnId, UUID sessionId, UUID hostId, Paise amount) {
+    void afterRefund(UUID txnId, UUID sessionId, UUID hostId, Money amount) {
         var ownerId = owners.ownerOf(hostId).orElse(null);
         if (ownerId == null) {
             return;
@@ -124,8 +125,8 @@ class Clawbacks {
                 .param("txnId", txnId)
                 .query(Long.class)
                 .single();
-        long clawed = Math.max(0, Math.min(amount.value(), paidOut - clawedBefore));
-        long owed = cover(txnId, ownerId, hostId);
+        long clawed = Math.max(0, Math.min(amount.minorUnits(), paidOut - clawedBefore));
+        long owed = cover(txnId, ownerId, hostId, amount);
         clawed = Math.max(clawed, owed);
         if (clawed == 0) {
             return;
@@ -135,9 +136,9 @@ class Clawbacks {
         int inserted = jdbc.sql("""
                         insert into billing.clawbacks
                             (id, owner_id, host_id, session_id, cause, cause_txn_id, amount_paise, from_balance_paise,
-                             owed_paise, state, created_at, settled_at)
+                             owed_paise, currency, state, created_at, settled_at)
                         values (:id, :ownerId, :hostId, :sessionId, 'report_refund', :txnId, :amount, :fromBalance,
-                                :owed, :state, :now, :settledAt)
+                                :owed, :currency, :state, :now, :settledAt)
                         on conflict (cause_txn_id, host_id) do nothing
                         """)
                 .param("id", id)
@@ -148,6 +149,7 @@ class Clawbacks {
                 .param("amount", clawed)
                 .param("fromBalance", clawed - owed)
                 .param("owed", owed)
+                .param("currency", amount.currencyCode())
                 .param("state", owed > 0 ? "owed" : "recovered")
                 .param("now", Timestamp.from(now))
                 .param("settledAt", owed > 0 ? null : Timestamp.from(now))
@@ -177,7 +179,7 @@ class Clawbacks {
      * Brings the machine back to zero when the refund took it below: from the owner's other machines first, and for the
      * rest a receivable. Returns what's owed.
      */
-    private long cover(UUID txnId, UUID ownerId, UUID hostId) {
+    private long cover(UUID txnId, UUID ownerId, UUID hostId, Money refunded) {
         var balances = new TreeMap<UUID, Long>();
         var hosts =
                 owners.ownedBy(ownerId).stream().map(HostOwners.OwnedHost::id).toList();
@@ -194,7 +196,7 @@ class Clawbacks {
             return 0;
         }
         var entries = new ArrayList<LedgerEntry>();
-        entries.add(LedgerEntry.credit(Account.HOST_PAYABLE, hostId, Paise.of(shortfall)));
+        entries.add(LedgerEntry.credit(Account.HOST_PAYABLE, hostId, refunded.withMinorUnits(shortfall)));
         long left = shortfall;
         for (Map.Entry<UUID, Long> other : balances.entrySet()) {
             if (left == 0) {
@@ -204,11 +206,11 @@ class Clawbacks {
                 continue;
             }
             long take = Math.min(left, other.getValue());
-            entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, other.getKey(), Paise.of(take)));
+            entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, other.getKey(), refunded.withMinorUnits(take)));
             left -= take;
         }
         if (left > 0) {
-            entries.add(LedgerEntry.debit(Account.HOST_RECEIVABLE, ownerId, Paise.of(left)));
+            entries.add(LedgerEntry.debit(Account.HOST_RECEIVABLE, ownerId, refunded.withMinorUnits(left)));
         }
         ledger.post(new LedgerTransaction(
                 HostPayoutService.txn(
@@ -223,8 +225,8 @@ class Clawbacks {
 
     /** {@code amount} of what the owner owed was recovered from their earnings: the oldest clawbacks first. */
     @Transactional(propagation = Propagation.MANDATORY)
-    void recovered(UUID ownerId, Paise amount) {
-        long left = amount.value();
+    void recovered(UUID ownerId, Money amount) {
+        long left = amount.minorUnits();
         for (var clawback : owed(ownerId)) {
             if (left == 0) {
                 break;
@@ -268,8 +270,11 @@ class Clawbacks {
                 WAIVED_REF,
                 clawbackId,
                 List.of(
-                        LedgerEntry.debit(Account.CHARGEBACK_LOSSES, null, Paise.of(outstanding)),
-                        LedgerEntry.credit(Account.HOST_RECEIVABLE, clawback.ownerId(), Paise.of(outstanding)))));
+                        LedgerEntry.debit(Account.CHARGEBACK_LOSSES, null, Money.of(outstanding, clawback.currency())),
+                        LedgerEntry.credit(
+                                Account.HOST_RECEIVABLE,
+                                clawback.ownerId(),
+                                Money.of(outstanding, clawback.currency())))));
         jdbc.sql("""
                         update billing.clawbacks
                         set waived_paise = waived_paise + :amount, state = 'waived', settled_at = :now,
@@ -350,6 +355,7 @@ class Clawbacks {
                 rs.getLong("owed_paise"),
                 rs.getLong("recovered_paise"),
                 rs.getLong("waived_paise"),
+                rs.getString("currency"),
                 rs.getString("state"),
                 rs.getTimestamp("created_at").toInstant(),
                 settled == null ? null : settled.toInstant(),

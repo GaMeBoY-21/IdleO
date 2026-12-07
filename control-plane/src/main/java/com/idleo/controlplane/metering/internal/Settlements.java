@@ -1,10 +1,14 @@
 package com.idleo.controlplane.metering.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -52,8 +56,47 @@ class Settlements {
         this.jdbc = jdbc;
     }
 
-    /** The metered session, as a settlement needs it. */
-    record Metered(UUID sessionId, UUID renterId, long maxSpendPaise, int settlements) {}
+    /**
+     * The metered session, as a settlement needs it.
+     *
+     * @param paidAhead what rounding earlier charges up has already paid for, in sixtieths of a minor unit (ADR 0066)
+     */
+    record Metered(UUID sessionId, UUID renterId, Money maxSpend, int settlements, long paidAhead) {
+
+        static final String SELECT = """
+                select session_id, renter_id, max_spend_paise, currency, settlements, paid_ahead
+                from metering.metered_sessions where session_id = :sessionId""";
+
+        static Metered of(ResultSet rs, int row) throws SQLException {
+            return new Metered(
+                    rs.getObject("session_id", UUID.class),
+                    rs.getObject("renter_id", UUID.class),
+                    Money.of(rs.getLong("max_spend_paise"), rs.getString("currency")),
+                    rs.getInt("settlements"),
+                    rs.getLong("paid_ahead"));
+        }
+
+        /** What {@code sixtieths} of a minor unit of minutes cost, once what's paid ahead is taken off: rounded up. */
+        Money cost(long sixtieths) {
+            return HourlyPrice.roundUp(sixtieths - paidAhead, maxSpend.currency());
+        }
+    }
+
+    /** One host's minutes in a settlement: what they cost the renter and are worth to the host, in sixtieths. */
+    private record HostMinutes(MeteredSessions.Attempt attempt, int minutes, long cost, long worth) {
+
+        static HostMinutes one(MeteredSessions.Attempt attempt) {
+            return new HostMinutes(
+                    attempt,
+                    1,
+                    attempt.price().sixtieths(1),
+                    attempt.hostPrice().sixtieths(1));
+        }
+
+        HostMinutes plus(HostMinutes other) {
+            return new HostMinutes(other.attempt, minutes + other.minutes, cost + other.cost, worth + other.worth);
+        }
+    }
 
     /** A billable minute: the attempt that ran it decides its price and host. */
     private record Minute(int index, Instant minuteAt, int attempt) {}
@@ -69,43 +112,41 @@ class Settlements {
      * charged, zero if there was nothing to charge. The caller holds the session's row lock.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    Paise settle(Metered session, @Nullable Instant windowEnd, Instant now) {
+    Money settle(Metered session, @Nullable Instant windowEnd, Instant now) {
         var attempts = new HashMap<Integer, MeteredSessions.Attempt>();
         for (var attempt : sessions.attempts(session.sessionId())) {
             attempts.put(attempt.attempt(), attempt);
         }
         var limit = limit(session);
         var claimed = new ArrayList<Minute>();
-        var parts = new LinkedHashMap<UUID, Paise>();
-        var minutesByHost = new java.util.HashMap<UUID, Integer>();
-        var total = Paise.ZERO;
+        var parts = new LinkedHashMap<UUID, HostMinutes>();
+        long total = 0;
         for (var minute : billable(session.sessionId(), windowEnd)) {
             var attempt = attempts.get(minute.attempt());
             if (attempt == null) {
                 continue;
             }
-            var price = Paise.of(attempt.pricePaisePerMin());
+            long next = Math.addExact(total, attempt.price().sixtieths(1));
             // The limit is in what the renter pays, GST and all (ADR 0039).
-            if (reservations.renterCost(total.plus(price)).isGreaterThan(limit)) {
+            if (reservations.renterCost(session.cost(next)).isGreaterThan(limit)) {
                 break;
             }
-            total = total.plus(price);
-            parts.merge(attempt.hostId(), price, Paise::plus);
-            minutesByHost.merge(attempt.hostId(), 1, Integer::sum);
+            total = next;
+            parts.merge(attempt.hostId(), HostMinutes.one(attempt), HostMinutes::plus);
             claimed.add(minute);
         }
         if (claimed.isEmpty()) {
-            return Paise.ZERO;
+            return session.maxSpend().none();
         }
-        var charged = post(session, attempts, claimed, parts, minutesByHost, windowEnd, now, true);
+        var charged = post(session, attempts, claimed, parts, windowEnd, now, true);
         log.info(
-                "Settled session {} window {}: {} minutes, {} paise ({} to hosts, {} commission)",
+                "Settled session {} window {}: {} minutes, {} ({} to hosts, {} commission)",
                 session.sessionId(),
                 session.settlements() + 1,
                 claimed.size(),
-                charged.amount().value(),
-                charged.hostShare().value(),
-                charged.commission().value());
+                charged.amount(),
+                charged.hostShare().minorUnits(),
+                charged.commission().minorUnits());
         return charged.amount();
     }
 
@@ -126,18 +167,18 @@ class Settlements {
         var ran = java.util.Optional.ofNullable(attempts.get(attempt))
                 .orElseThrow(() -> new NotChargeable(
                         "attempt " + attempt + " of the session isn't known, so there's no price or host to charge"));
-        var price = Paise.of(ran.pricePaisePerMin());
+        var cost = session.cost(ran.price().sixtieths(1));
         var limit = limit(session);
-        if (reservations.renterCost(price).isGreaterThan(limit)) {
-            throw new NotChargeable("the minute costs " + price.value() + " paise, but the session's spending cap and"
-                    + " the renter's credit leave only " + limit.value() + " paise");
+        if (reservations.renterCost(cost).isGreaterThan(limit)) {
+            throw new NotChargeable(
+                    "the minute costs " + MoneyText.format(cost) + ", but the session's spending cap and"
+                            + " the renter's credit leave only " + MoneyText.format(limit));
         }
         post(
                 session,
                 attempts,
                 List.of(new Minute(minuteIndex, minuteAt, attempt)),
-                Map.of(ran.hostId(), price),
-                Map.of(ran.hostId(), 1),
+                Map.of(ran.hostId(), HostMinutes.one(ran)),
                 null,
                 now,
                 false);
@@ -161,8 +202,7 @@ class Settlements {
             Metered session,
             Map<Integer, MeteredSessions.Attempt> attempts,
             List<Minute> claimed,
-            Map<UUID, Paise> parts,
-            Map<UUID, Integer> minutesByHost,
+            Map<UUID, HostMinutes> parts,
             @Nullable Instant windowEnd,
             Instant now,
             boolean markBilled) {
@@ -182,91 +222,133 @@ class Settlements {
                         .update();
             }
         }
-        var total = parts.values().stream().reduce(Paise.ZERO, Paise::plus);
-        var chargedBefore = chargedNet(session.sessionId());
+        // Each host's minutes in turn, rounded up, less what rounding has paid for already.
+        long paidAhead = session.paidAhead();
+        var total = session.maxSpend().none();
+        var asked = new ArrayList<SessionCharges.Part>();
+        for (var part : parts.values()) {
+            long due = part.cost() - paidAhead;
+            var amount = HourlyPrice.roundUp(due, session.maxSpend().currency());
+            paidAhead = amount.minorUnits() * 60 - due;
+            total = total.plus(amount);
+            asked.add(new SessionCharges.Part(
+                    part.attempt().hostId(),
+                    amount,
+                    part.worth(),
+                    part.attempt().hostPrice().currency(),
+                    part.attempt().quoteId(),
+                    carried(session.sessionId(), part.attempt().hostId())));
+        }
+        var chargedBefore = chargedNet(session);
         var charged = charges.settle(new SessionCharges.Charge(
                 session.sessionId(),
                 session.renterId(),
                 txnId,
-                parts.entrySet().stream()
-                        .map(part -> new SessionCharges.Part(part.getKey(), part.getValue()))
-                        .toList(),
+                asked,
                 holdTarget(session, attempts, chargedBefore.plus(total))));
+        var margin =
+                charged.hosts().stream().map(SessionCharges.HostShare::margin).reduce(total.none(), Money::plus);
         jdbc.sql("""
                         insert into metering.settlements
                             (txn_id, session_id, window_number, window_end, minutes, amount_paise, host_share_paise,
-                             commission_paise, settled_at)
-                        values (:txnId, :sessionId, :number, :windowEnd, :minutes, :amount, :hostShare, :commission, :now)
+                             commission_paise, fx_margin_paise, currency, settled_at)
+                        values (:txnId, :sessionId, :number, :windowEnd, :minutes, :amount, :hostShare, :commission,
+                                :margin, :currency, :now)
                         """)
                 .param("txnId", txnId)
                 .param("sessionId", session.sessionId())
                 .param("number", number)
                 .param("windowEnd", windowEnd == null ? null : Timestamp.from(windowEnd))
                 .param("minutes", claimed.size())
-                .param("amount", charged.amount().value())
-                .param("hostShare", charged.hostShare().value())
-                .param("commission", charged.commission().value())
+                .param("amount", charged.amount().minorUnits())
+                .param("hostShare", charged.hostShare().minorUnits())
+                .param("commission", charged.commission().minorUnits())
+                .param("margin", margin.minorUnits())
+                .param("currency", total.currencyCode())
                 .param("now", Timestamp.from(now))
                 .update();
         for (var host : charged.hosts()) {
             jdbc.sql("""
                             insert into metering.settlement_parts
-                                (txn_id, host_id, amount_paise, host_share_paise, minutes)
-                            values (:txnId, :hostId, :amount, :share, :minutes)
+                                (txn_id, host_id, amount_paise, host_share_paise, minutes, host_earned, host_currency,
+                                 fx_margin_paise, fx_quote_id, carried)
+                            values (:txnId, :hostId, :amount, :share, :minutes, :earned, :hostCurrency, :margin,
+                                    :quoteId, :carried)
                             """)
                     .param("txnId", txnId)
                     .param("hostId", host.hostId())
-                    .param("amount", host.amount().value())
-                    .param("share", host.share().value())
-                    .param("minutes", minutesByHost.get(host.hostId()))
+                    .param("amount", host.amount().minorUnits())
+                    .param("share", host.share().minorUnits())
+                    .param("minutes", parts.get(host.hostId()).minutes())
+                    .param("earned", host.earned().minorUnits())
+                    .param("hostCurrency", host.earned().currencyCode())
+                    .param("margin", host.margin().minorUnits())
+                    .param("quoteId", host.quoteId())
+                    .param("carried", host.carried())
                     .update();
         }
-        jdbc.sql("update metering.metered_sessions set settlements = :number where session_id = :sessionId")
+        jdbc.sql("update metering.metered_sessions set settlements = :number, paid_ahead = :paidAhead"
+                        + " where session_id = :sessionId")
                 .param("number", number)
+                .param("paidAhead", paidAhead)
                 .param("sessionId", session.sessionId())
                 .update();
         return charged;
     }
 
+    /** What the host's last part of the session left below a minor unit of its share. */
+    private long carried(UUID sessionId, UUID hostId) {
+        return jdbc.sql("""
+                        select p.carried from metering.settlement_parts p
+                        join metering.settlements s on s.txn_id = p.txn_id
+                        where s.session_id = :sessionId and p.host_id = :hostId
+                        order by s.window_number desc limit 1
+                        """)
+                .param("sessionId", sessionId)
+                .param("hostId", hostId)
+                .query(Long.class)
+                .optional()
+                .orElse(0L);
+    }
+
     /** The most more this session may be charged: its cap's remainder, and what its hold and balance can pay. */
-    Paise limit(Metered session) {
-        var capLeft = Paise.of(session.maxSpendPaise()).minus(chargedNet(session.sessionId()));
+    Money limit(Metered session) {
+        var capLeft = session.maxSpend().minus(chargedNet(session));
         var payable = reservations
                 .held(session.sessionId())
-                .orElse(Paise.ZERO)
+                .orElse(capLeft.none())
                 .plus(reservations.available(session.renterId()));
-        var limit = capLeft.isGreaterThan(payable) ? payable : capLeft;
-        return limit.isNegative() ? Paise.ZERO : limit;
+        return capLeft.min(payable).orNone();
     }
 
     /** 30 minutes at the current attempt's price, but never past the spending cap. */
-    private Paise holdTarget(Metered session, Map<Integer, MeteredSessions.Attempt> attempts, Paise chargedAfter) {
+    private Money holdTarget(Metered session, Map<Integer, MeteredSessions.Attempt> attempts, Money chargedAfter) {
         var current = attempts.values().stream()
                 .max(java.util.Comparator.comparingInt(MeteredSessions.Attempt::attempt))
                 .orElseThrow();
-        var ahead = reservations.renterCost(Paise.of(current.pricePaisePerMin()).times(HOLD_MINUTES));
-        var capLeft = Paise.of(session.maxSpendPaise()).minus(chargedAfter);
-        var target = ahead.isGreaterThan(capLeft) ? capLeft : ahead;
-        return target.isNegative() ? Paise.ZERO : target;
+        var ahead = reservations.renterCost(current.price().forMinutes(HOLD_MINUTES));
+        return ahead.min(session.maxSpend().minus(chargedAfter)).orNone();
     }
 
     /** What the session has been charged so far, less what lost minutes gave back. */
-    Paise chargedNet(UUID sessionId) {
-        return chargedNet(List.of(sessionId)).getOrDefault(sessionId, Paise.ZERO);
+    Money chargedNet(Metered session) {
+        return chargedNet(List.of(session.sessionId()))
+                .getOrDefault(session.sessionId(), session.maxSpend().none());
     }
 
     /** The same of each of these sessions; one never charged isn't in the map. */
-    Map<UUID, Paise> chargedNet(Collection<UUID> sessionIds) {
-        var charged = new HashMap<UUID, Paise>();
+    Map<UUID, Money> chargedNet(Collection<UUID> sessionIds) {
+        var charged = new HashMap<UUID, Money>();
         jdbc.sql("""
-                        select session_id, sum(paise) as net from (
+                        select moved.session_id, m.currency, sum(moved.paise) as net from (
                             select session_id, amount_paise as paise from metering.settlements
                             where session_id in (:sessionIds)
                             union all
                             select session_id, -refunded_paise from metering.waivers where session_id in (:sessionIds)
-                        ) moved group by session_id
+                        ) moved join metering.metered_sessions m on m.session_id = moved.session_id
+                        group by moved.session_id, m.currency
                         """).param("sessionIds", sessionIds).query(rs -> {
-            charged.put(rs.getObject("session_id", UUID.class), Paise.of(rs.getLong("net")));
+            charged.put(rs.getObject("session_id", UUID.class), Money.of(rs.getLong("net"), rs.getString("currency")));
         });
         return charged;
     }

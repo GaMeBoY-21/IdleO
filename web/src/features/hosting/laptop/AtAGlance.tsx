@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useEarnings, type Host } from "@/api/hosting";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { Money } from "@/components/ui/Money";
@@ -7,7 +8,7 @@ import { Tile } from "@/components/ui/Tile";
 import { RelativeTime } from "@/components/ui/Time";
 import { useNow } from "@/lib/clock";
 import { gigabytes, gpuName } from "@/lib/gpu";
-import { machineState, rupeesAnHour } from "@/lib/hosting";
+import { machineState } from "@/lib/hosting";
 import { laptopPath } from "@/sites/host/paths";
 
 /**
@@ -49,9 +50,7 @@ export function AtAGlance({ machines, enabled }: { machines: Host[]; enabled: bo
                 />
               </DataCell>
               <DataCell>{gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "—"}</DataCell>
-              <DataCell numeric>
-                {host.listing ? rupeesAnHour(host.listing.batchPricePaisePerMin) : "—"}
-              </DataCell>
+              <DataCell numeric>{host.listing ? formatMoney(host.listing.pricePerHour) : "—"}</DataCell>
               <DataCell>
                 {host.online && host.onlineSince ? <RelativeTime value={host.onlineSince} /> : "Offline"}
               </DataCell>

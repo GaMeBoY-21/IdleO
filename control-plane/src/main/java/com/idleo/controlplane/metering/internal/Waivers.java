@@ -1,6 +1,8 @@
 package com.idleo.controlplane.metering.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.billing.SessionCharges;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import java.nio.charset.StandardCharsets;
@@ -37,8 +39,13 @@ class Waivers {
     private final MeteredSessions sessions;
     private final SessionCharges charges;
     private final JdbcClient jdbc;
+    private final ExchangeRates rates;
 
-    Waivers(MeteredSessions sessions, SessionCharges charges, JdbcClient jdbc) {
+    /** A settlement's part for the lost host, how many minutes it charged, and how many of those are given back. */
+    private record Charged(SessionCharges.HostShare part, int partMinutes, int minutes) {}
+
+    Waivers(MeteredSessions sessions, SessionCharges charges, JdbcClient jdbc, ExchangeRates rates) {
+        this.rates = rates;
         this.sessions = sessions;
         this.charges = charges;
         this.jdbc = jdbc;
@@ -54,13 +61,45 @@ class Waivers {
      * share of it, rounded down, and the platform the rest. Refunding the whole part gives back exactly what
      * each was credited.
      */
-    static SessionCharges.RefundPart refundPart(SessionCharges.HostShare part, Paise refund) {
+    static SessionCharges.RefundPart refundPart(
+            SessionCharges.HostShare part, Money refund, ExchangeRates.@Nullable Quote quote) {
         if (refund.isGreaterThan(part.amount())) {
             throw new IllegalArgumentException("a refund never exceeds what was charged");
         }
-        var host = Paise.of(Math.multiplyExact(refund.value(), part.share().value())
-                / part.amount().value());
-        return new SessionCharges.RefundPart(part.hostId(), host, refund.minus(host));
+        var earned = proportion(part.earned(), refund, part.amount());
+        if (quote == null) {
+            return new SessionCharges.RefundPart(part.hostId(), earned, refund.minus(earned));
+        }
+        // The host gives back its own currency, at the rate the booking locked (ADR 0066).
+        var host = quote.convert(earned, refund.currency()).min(refund);
+        if (host.isZero()) {
+            earned = earned.none();
+        }
+        var platform = refund.minus(host);
+        return new SessionCharges.RefundPart(
+                part.hostId(),
+                host,
+                platform,
+                earned,
+                proportion(part.margin(), refund, part.amount()).min(platform),
+                part.quoteId());
+    }
+
+    /** {@code whole} in the proportion {@code refund} is of {@code amount}, rounded down. */
+    private static Money proportion(Money whole, Money refund, Money amount) {
+        return amount.isZero()
+                ? whole.none()
+                : whole.withMinorUnits(
+                        Math.multiplyExact(refund.minorUnits(), whole.minorUnits()) / amount.minorUnits());
+    }
+
+    /** What {@code minutes} of a part's are refunded: all of it for all of them, else their price, to the minor unit. */
+    static Money refundOf(SessionCharges.HostShare part, int partMinutes, int minutes, HourlyPrice price) {
+        return minutes >= partMinutes
+                ? part.amount()
+                : part.amount()
+                        .withMinorUnits(Math.floorDiv(price.sixtieths(minutes) + 30, 60L))
+                        .min(part.amount());
     }
 
     /**
@@ -113,35 +152,49 @@ class Waivers {
                 .param("sessionId", sessionId)
                 .param("attempt", attempt)
                 .update();
-        var price = Paise.of(lost.pricePaisePerMin());
         var parts = new ArrayList<SessionCharges.RefundPart>();
         int refundedMinutes = 0;
         var settled = jdbc.sql("""
-                        select p.host_id, p.amount_paise, p.host_share_paise, count(*) as minutes
+                        select p.host_id, p.amount_paise, p.host_share_paise, p.minutes as part_minutes,
+                               coalesce(p.host_earned, p.host_share_paise) as host_earned,
+                               coalesce(p.host_currency, s.currency) as host_currency, p.fx_margin_paise,
+                               p.fx_quote_id, s.currency, count(*) as minutes
                         from metering.usage_minutes u
                         join metering.waivers w on w.session_id = u.session_id and w.attempt = :attempt
                         join metering.settlement_parts p on p.txn_id = u.settlement_txn and p.host_id = :hostId
+                        join metering.settlements s on s.txn_id = p.txn_id
                         where u.session_id = :sessionId and u.billed and u.waived and u.refund_txn is null and %s
-                        group by u.settlement_txn, p.host_id, p.amount_paise, p.host_share_paise
+                        group by p.txn_id, p.host_id, s.txn_id
                         """.formatted(WAIVED))
                 .param("sessionId", sessionId)
                 .param("attempt", attempt)
                 .param("hostId", lost.hostId())
-                .query((rs, n) -> new Object[] {
-                    new SessionCharges.HostShare(
-                            rs.getObject("host_id", UUID.class),
-                            Paise.of(rs.getLong("amount_paise")),
-                            Paise.of(rs.getLong("host_share_paise"))),
-                    rs.getInt("minutes")
-                })
+                .query((rs, n) -> new Charged(
+                        new SessionCharges.HostShare(
+                                rs.getObject("host_id", UUID.class),
+                                Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
+                                Money.of(rs.getLong("host_share_paise"), rs.getString("currency")),
+                                Money.of(rs.getLong("host_earned"), rs.getString("host_currency")),
+                                Money.of(rs.getLong("fx_margin_paise"), rs.getString("currency")),
+                                rs.getObject("fx_quote_id", UUID.class),
+                                0),
+                        rs.getInt("part_minutes"),
+                        rs.getInt("minutes")))
                 .list();
-        for (var row : settled) {
-            int minutes = (Integer) row[1];
-            parts.add(refundPart((SessionCharges.HostShare) row[0], price.times(minutes)));
-            refundedMinutes += minutes;
+        for (var charged : settled) {
+            var quoteId = charged.part().quoteId();
+            var refund = refundOf(charged.part(), charged.partMinutes(), charged.minutes(), lost.price());
+            if (refund.isPositive()) {
+                parts.add(refundPart(
+                        charged.part(),
+                        refund,
+                        quoteId == null ? null : rates.quote(quoteId).orElseThrow()));
+                refundedMinutes += charged.minutes();
+            }
         }
-        var host = parts.stream().map(SessionCharges.RefundPart::host).reduce(Paise.ZERO, Paise::plus);
-        var platform = parts.stream().map(SessionCharges.RefundPart::platform).reduce(Paise.ZERO, Paise::plus);
+        var none = Money.zero(lost.price().currency());
+        var host = parts.stream().map(SessionCharges.RefundPart::host).reduce(none, Money::plus);
+        var platform = parts.stream().map(SessionCharges.RefundPart::platform).reduce(none, Money::plus);
         if (refundedMinutes > 0) {
             charges.refund(sessionId, renterId, txnId, parts);
             jdbc.sql("""
@@ -161,21 +214,21 @@ class Waivers {
                             where session_id = :sessionId and attempt = :attempt
                             """)
                     .param("minutes", refundedMinutes)
-                    .param("refunded", host.plus(platform).value())
-                    .param("host", host.value())
-                    .param("platform", platform.value())
+                    .param("refunded", host.plus(platform).minorUnits())
+                    .param("host", host.minorUnits())
+                    .param("platform", platform.minorUnits())
                     .param("sessionId", sessionId)
                     .param("attempt", attempt)
                     .update();
         }
         log.info(
-                "Waived session {} attempt {}'s minutes after {}: {} minutes, {} of them settled and refunded ({} paise)",
+                "Waived session {} attempt {}'s minutes after {}: {} minutes, {} of them settled and refunded ({})",
                 sessionId,
                 attempt,
                 waivedFrom,
                 waived,
                 refundedMinutes,
-                host.plus(platform).value());
+                host.plus(platform));
     }
 
     /**

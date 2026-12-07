@@ -3,8 +3,12 @@ package com.idleo.controlplane.billing.internal;
 import static com.idleo.controlplane.billing.internal.LedgerEntry.credit;
 import static com.idleo.controlplane.billing.internal.LedgerEntry.debit;
 
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.UserDirectory;
@@ -51,6 +55,8 @@ class CreditGrants {
     private final CreditProperties limits;
     private final AuditTrail audit;
     private final LegalSettings legal;
+    private final ExchangeRates rates;
+    private final AccountProfiles profiles;
 
     CreditGrants(
             Ledger ledger,
@@ -61,7 +67,11 @@ class CreditGrants {
             Clock clock,
             CreditProperties limits,
             AuditTrail audit,
-            LegalSettings legal) {
+            LegalSettings legal,
+            ExchangeRates rates,
+            AccountProfiles profiles) {
+        this.rates = rates;
+        this.profiles = profiles;
         this.legal = legal;
         this.ledger = ledger;
         this.users = users;
@@ -76,7 +86,7 @@ class CreditGrants {
     record Grant(
             UUID id,
             UUID userId,
-            Paise amount,
+            Money amount,
             String reason,
             String grantedBy,
             String idempotencyKey,
@@ -86,10 +96,10 @@ class CreditGrants {
     record Reversal(UUID id, UUID grantId, String reason, String reversedBy, UUID txnId, Instant createdAt) {}
 
     /** A grant, and whether this call made it ({@code false}: the key had already been granted). */
-    record GrantOutcome(Grant grant, boolean created, Paise walletBalance) {}
+    record GrantOutcome(Grant grant, boolean created, Money walletBalance) {}
 
     /** A reversal, and whether this call made it ({@code false}: the grant was already reversed). */
-    record ReversalOutcome(Reversal reversal, Grant grant, boolean created, Paise walletBalance) {}
+    record ReversalOutcome(Reversal reversal, Grant grant, boolean created, Money walletBalance) {}
 
     /** The request was refused; nothing changed. */
     static final class Refused extends RuntimeException {
@@ -100,19 +110,25 @@ class CreditGrants {
         }
     }
 
+    /** The same, of {@code minorUnits} of the user's own currency (ADR 0066). */
+    GrantOutcome grant(UUID userId, long minorUnits, String reason, String idempotencyKey, AuditTrail.Actor actor) {
+        return grant(userId, profiles.of(userId).money(minorUnits), reason, idempotencyKey, actor);
+    }
+
     /**
      * Grants free credit. The same key again, for the same user and amount, changes nothing and returns
      * the original grant; for anything else it's refused.
      */
-    GrantOutcome grant(UUID userId, Paise amount, String reason, String idempotencyKey, AuditTrail.Actor actor) {
+    GrantOutcome grant(UUID userId, Money amount, String reason, String idempotencyKey, AuditTrail.Actor actor) {
         requireText(reason, "a reason");
         requireText(idempotencyKey, "an idempotency key");
         if (!amount.isPositive()) {
             throw new Refused("the amount must be above zero");
         }
-        if (amount.isGreaterThan(Paise.of(limits.maxGrantPaise()))) {
-            throw new Refused(
-                    "one grant may give at most " + limits.maxGrantPaise() + " paise; this asks for " + amount.value());
+        var most = rates.equivalent(Paise.of(limits.maxGrantPaise()), amount.currency());
+        if (amount.isGreaterThan(most)) {
+            throw new Refused("one grant may give at most " + MoneyText.format(most) + "; this asks for "
+                    + MoneyText.format(amount));
         }
         if (!users.exists(userId)) {
             throw new Refused("there is no user " + userId);
@@ -124,13 +140,15 @@ class CreditGrants {
             // Any conflict: the transaction's id comes from the key too, and two at once can meet on either first.
             int inserted = jdbc.sql("""
                             insert into billing.credit_grants
-                                (id, user_id, amount_paise, reason, granted_by, idempotency_key, txn_id, created_at)
-                            values (:id, :userId, :amount, :reason, :grantedBy, :key, :txnId, :createdAt)
+                                (id, user_id, amount_paise, currency, reason, granted_by, idempotency_key, txn_id,
+                                 created_at)
+                            values (:id, :userId, :amount, :currency, :reason, :grantedBy, :key, :txnId, :createdAt)
                             on conflict do nothing
                             """)
                     .param("id", grant.id())
                     .param("userId", userId)
-                    .param("amount", amount.value())
+                    .param("amount", amount.minorUnits())
+                    .param("currency", amount.currencyCode())
                     .param("reason", grant.reason())
                     .param("grantedBy", grant.grantedBy())
                     .param("key", idempotencyKey)
@@ -141,16 +159,17 @@ class CreditGrants {
                 var existing = findGrantByKey(idempotencyKey).orElseThrow();
                 if (!existing.userId().equals(userId) || !existing.amount().equals(amount)) {
                     throw new Refused("the key " + idempotencyKey + " was already used for grant " + existing.id()
-                            + " of " + existing.amount().value() + " paise to user " + existing.userId());
+                            + " of " + existing.amount().minorUnits() + " paise to user " + existing.userId());
                 }
                 return new GrantOutcome(
                         existing, false, ledger.lockWallet(userId).balance());
             }
             var wallet = ledger.lockWallet(userId);
             var after = wallet.balance().plus(amount);
-            if (after.isGreaterThan(Paise.of(limits.maxWalletPaise()))) {
-                throw new Refused("the grant would take the wallet to " + after.value() + " paise, above the cap of "
-                        + limits.maxWalletPaise());
+            var cap = rates.equivalent(Paise.of(limits.maxWalletPaise()), after.currency());
+            if (after.isGreaterThan(cap)) {
+                throw new Refused("the grant would take the wallet to " + MoneyText.format(after)
+                        + ", above the cap of " + MoneyText.format(cap));
             }
             var lot = ledger.openLot(
                     userId,
@@ -172,7 +191,7 @@ class CreditGrants {
                     "user",
                     userId.toString(),
                     grant.reason(),
-                    Map.of("balancePaise", wallet.balance().value()),
+                    Map.of("balancePaise", wallet.balance().minorUnits()),
                     moneyChange(grant.id(), txnId, amount, after)));
             return new GrantOutcome(grant, true, after);
         }));
@@ -218,16 +237,17 @@ class CreditGrants {
             }
             var wallet = ledger.lockWallet(grant.userId());
             if (grant.amount().isGreaterThan(wallet.available())) {
-                throw new Refused("the wallet has " + wallet.available().value() + " paise available, less than the "
-                        + grant.amount().value() + " paise grant: credit already spent or reserved can't be reversed");
+                throw new Refused("the wallet has " + wallet.available().minorUnits()
+                        + " paise available, less than the " + grant.amount().minorUnits()
+                        + " paise grant: credit already spent or reserved can't be reversed");
             }
             // Grants made before lots were moved into one lot a renter (V49), so theirs comes from that lot.
             var lot = ledger.lotOf(GRANT_REF, grant.id())
                     .or(() -> ledger.lotOf("free_lot_migration", grant.userId()))
                     .orElseThrow(() -> new Refused("grant " + grantId + " has no credit lot to take it back from"));
             if (grant.amount().isGreaterThan(lot.remaining())) {
-                throw new Refused("the grant's credit has " + lot.remaining().value() + " paise left of "
-                        + grant.amount().value() + ": credit already spent can't be reversed");
+                throw new Refused("the grant's credit has " + lot.remaining().minorUnits() + " paise left of "
+                        + grant.amount().minorUnits() + ": credit already spent can't be reversed");
             }
             ledger.post(new LedgerTransaction(
                     reversal.txnId(),
@@ -245,7 +265,7 @@ class CreditGrants {
                     reversal.reason(),
                     Map.of(
                             "balancePaise",
-                            wallet.balance().value(),
+                            wallet.balance().minorUnits(),
                             "userId",
                             grant.userId().toString()),
                     moneyChange(reversal.id(), reversal.txnId(), grant.amount().negate(), after)));
@@ -254,12 +274,12 @@ class CreditGrants {
     }
 
     /** What a grant or reversal did, for the audit log: its record, ledger transaction, amount and the new balance. */
-    private static Map<String, Object> moneyChange(UUID recordId, UUID txnId, Paise amount, Paise balance) {
+    private static Map<String, Object> moneyChange(UUID recordId, UUID txnId, Money amount, Money balance) {
         var change = new LinkedHashMap<String, Object>();
         change.put("id", recordId.toString());
         change.put("txnId", txnId.toString());
-        change.put("amountPaise", amount.value());
-        change.put("balancePaise", balance.value());
+        change.put("amountPaise", amount.minorUnits());
+        change.put("balancePaise", balance.minorUnits());
         return change;
     }
 
@@ -305,7 +325,7 @@ class CreditGrants {
         return new Grant(
                 rs.getObject("id", UUID.class),
                 rs.getObject("user_id", UUID.class),
-                Paise.of(rs.getLong("amount_paise")),
+                Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
                 rs.getString("reason"),
                 rs.getString("granted_by"),
                 rs.getString("idempotency_key"),

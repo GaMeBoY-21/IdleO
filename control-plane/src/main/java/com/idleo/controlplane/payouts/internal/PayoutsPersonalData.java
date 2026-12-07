@@ -134,7 +134,8 @@ class PayoutsPersonalData implements PersonalData {
                     Rupees.format(open.get().netPaise()) + " is on its way to your UPI ID. The account is deleted"
                             + " once it's there.",
                     open.get().netPaise()));
-        } else if (position.pendingPaise() > 0 || position.payablePaise() >= PayoutRuns.RAZORPAYX_MINIMUM.value()) {
+        } else if (position.pendingPaise() > 0
+                || position.payablePaise() >= PayoutRuns.RAZORPAYX_MINIMUM.minorUnits()) {
             // Less than RazorpayX's ₹1 can't be paid out; it stays a money record.
             var held = position.pending().stream().anyMatch(HostPayouts.PendingSession::held);
             blockers.add(new Blocker(

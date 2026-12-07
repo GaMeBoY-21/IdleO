@@ -1,6 +1,7 @@
 package com.idleo.controlplane.sessions.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.agentgateway.AgentPresence;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.hosts.HostGpus;
@@ -8,7 +9,9 @@ import com.idleo.controlplane.sessions.CreateSessionRequest;
 import com.idleo.controlplane.sessions.SessionCosts;
 import com.idleo.controlplane.sessions.Template;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -37,6 +40,8 @@ class SessionViews {
     private final TemplateCatalog catalog;
     private final AgentPresence presence;
 
+    private final ExchangeRates rates;
+
     SessionViews(
             SessionStore store,
             CreditReservations reservations,
@@ -44,7 +49,9 @@ class SessionViews {
             HostGpus gpus,
             JdbcClient jdbc,
             TemplateCatalog catalog,
-            AgentPresence presence) {
+            AgentPresence presence,
+            ExchangeRates rates) {
+        this.rates = rates;
         this.store = store;
         this.reservations = reservations;
         this.costs = costs;
@@ -91,6 +98,11 @@ class SessionViews {
      * @param inputs what it reads, by the template's input names, in the template's order
      * @param imageId the renter's own image it runs (ADR 0042); null for a template with its own
      * @param image the image it runs, pinned by digest
+     * @param currency what every amount and price here is in: minor units of the renter's currency (ADR 0066), whatever the
+     *     field is called
+     * @param pricePerHour its price an hour; {@code pricePaisePerMin} is that a minute, rounded up
+     * @param hostsIn where the renter let its host be
+     * @param conversion how the host's price became this one, when it's paid in another currency
      * @param imageDownload while PROVISIONING, how far its host has got downloading the renter's own image; null otherwise
      */
     record SessionResponse(
@@ -124,7 +136,42 @@ class SessionViews {
             Map<String, SessionInputView> inputs,
             @Nullable UUID imageId,
             String image,
-            @Nullable ImageDownload imageDownload) {}
+            @Nullable ImageDownload imageDownload,
+            String currency,
+            @Nullable Long pricePerHour,
+            long maxPricePerHour,
+
+            @Schema(allowableValues = {"anywhere", "my-country", "eu"})
+            String hostsIn,
+
+            @Nullable CurrencyConversion conversion) {}
+
+    /**
+     * How the host's price became the renter's, when the host is paid in another currency (ADR 0066): its own price an hour,
+     * and the rates the booking locked, which every charge and refund of the session converts at.
+     *
+     * @param marginPercent our margin, in the renter's price already
+     */
+    record CurrencyConversion(
+            String hostCurrency,
+            long hostPricePerHour,
+            BigDecimal marginPercent,
+            LocalDate ratesOf,
+            String ratesFrom) {}
+
+    private @Nullable CurrencyConversion conversion(SessionStore.Session session) {
+        var host = session.hostPrice();
+        if (host == null || host.currency().equals(session.maxSpend().currency()) || session.quoteId() == null) {
+            return null;
+        }
+        var quote = rates.quote(session.quoteId()).orElseThrow();
+        return new CurrencyConversion(
+                host.perHour().currencyCode(),
+                host.perHour().minorUnits(),
+                BigDecimal.valueOf(quote.marginBasisPoints(), 2),
+                java.util.Objects.requireNonNull(quote.asOf()),
+                java.util.Objects.requireNonNull(quote.source()));
+    }
 
     /** The renter's own image coming down to its host, before minute 0 (never charged). */
     record ImageDownload(long doneBytes, long totalBytes) {}
@@ -152,7 +199,7 @@ class SessionViews {
     /** What the views are made of, by session. */
     private record Parts(
             Map<UUID, SessionCosts.Cost> costs,
-            Map<UUID, Paise> held,
+            Map<UUID, Money> held,
             Map<UUID, List<SessionStore.Event>> events,
             Map<UUID, SessionGpu> gpus,
             Map<UUID, List<SessionCheckpoint>> checkpoints) {}
@@ -170,12 +217,12 @@ class SessionViews {
                 session.errorCode(),
                 session.templateId(),
                 matched ? session.hostId() : null,
-                session.pricePaisePerMin(),
-                session.maxPricePaisePerMin(),
-                session.maxSpendPaise(),
+                session.price() == null ? null : session.price().perMinuteRoundedUp(),
+                session.maxPrice().perMinuteRoundedUp(),
+                session.maxSpend().minorUnits(),
                 session.vramNeededMb(),
                 session.maxRuntimeSeconds(),
-                held.map(paise -> paise.value()).orElse(0L),
+                held.map(paise -> paise.minorUnits()).orElse(0L),
                 cost.chargedPaise(),
                 cost.accruedPaise(),
                 cost.lowCredit(),
@@ -193,7 +240,12 @@ class SessionViews {
                 inputs(session),
                 session.imageId(),
                 session.imageDigest(),
-                session.state() == SessionState.PROVISIONING && session.imageId() != null ? download(session) : null);
+                session.state() == SessionState.PROVISIONING && session.imageId() != null ? download(session) : null,
+                session.maxSpend().currencyCode(),
+                session.price() == null ? null : session.price().perHour().minorUnits(),
+                session.maxPrice().perHour().minorUnits(),
+                session.hostsIn().code(),
+                conversion(session));
     }
 
     private @Nullable ImageDownload download(SessionStore.Session session) {

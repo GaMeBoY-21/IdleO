@@ -23,7 +23,7 @@ import {
 const MIB = 1024 * 1024;
 const fineTune = data.templateList.find((t) => t.id === "qlora-finetune")!;
 
-type QuoteBody = { maxPricePaisePerMin?: number | null; maxSpendPaise: number; vramNeededMb?: number };
+type QuoteBody = { maxPricePerHour?: number | null; maxSpendPaise: number; vramNeededMb?: number };
 type UploadBody = { name: string; files: { path: string; sizeBytes: number }[] };
 
 function api(overrides: Record<string, Answer> = {}): Record<string, Answer> {

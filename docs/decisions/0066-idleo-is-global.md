@@ -1,0 +1,64 @@
+# 0066. IdleO is global
+
+- **Status:** Accepted
+- **Date:** 2026-12-07
+
+Changes ADRs 0005, 0014, 0017, 0019, 0023, 0037, 0039, 0040 and 0055.
+
+## Context
+
+IdleO was built for India: rupees, GST, Razorpay, PAN and India's time, each written into the code where it was used. The product owner decided that people anywhere should be able to rent and host. A country can only open once a company, a payment provider, tax registration and legal texts exist for it, and none of those exist outside India yet.
+
+So everything that differs by country becomes a setting behind one interface, India keeps working exactly as it did, and opening a country later is configuration.
+
+## Decision
+
+### Countries
+
+- **One registry, `Markets`,** has every ISO 3166-1 country: whether renting and hosting are open, its currency, who takes payments, who pays hosts, whose tax rules apply, its default language and its set of legal texts. It lives in the database, in the new `markets` module. India is open for both; every other country is off.
+- **Opening takes two admins, and is refused until the country is ready.** Each module says what's missing for its part (`MarketRequirement`). Closing is immediate, as stopping always is (ADR 0051).
+- **It's enforced on the server where it matters:** signing up, quoting, booking, adding credit, adding a laptop, and matching. What's running finishes and what's owed is paid.
+- **An account has a country, a currency, a language and a time zone.** The person says their country when they first accept the Terms. The country their address looks like is kept as a signal for an admin, never as proof.
+- **An account's currency is fixed by its first money.** A refund, a report or a chargeback can reach back to any of it, and has to find a wallet in the same currency.
+
+### Sanctions
+
+- **Cuba, Iran, North Korea and Syria never open.** The code and a database constraint both refuse them. A lawyer confirms the list.
+- **Everyone we pay is compared with the OFAC, UN and EU lists,** read once a day from their official files: when they give their name, and again whenever a list changes. A name matches when all its words do, whatever their order, accents and case.
+- **A match holds payouts and new laptops for an admin.** It never suspends anyone: names are shared.
+
+### Money
+
+- **`Money` is a whole number of a currency's minor units,** with ISO 4217's exponent. Arithmetic between two currencies throws. `Paise` only makes INR, for what is INR by nature: Razorpay, GST and TDS.
+- **A ledger transaction balances in each of its currencies.** One with two currencies needs a recorded conversion (`billing.fx_conversions`) through `fx_clearing`, at a locked quote's rate. `Ledger.post` checks it, and so does a trigger in the database. The ledger's checks are now 19: each currency by itself, currencies meeting only in a conversion, and every conversion at its quoted rate.
+- **A price is a whole number of minor units an hour.** It was whole paise a minute. At ₹30 an hour, a minute is 0.4 of a US cent, and rounding that up to a cent would charge an American two and a half times the price. Minutes are added up in sixtieths of a minor unit, each charge is rounded up, and what the rounding paid for comes off the next one. A host's share is carried the same way. Every price from before is a multiple of 60 paise an hour, so it charges what it always did.
+- **A host earns the same whoever rents.** The host sets a price in their own currency. A renter in another currency sees and pays it converted at the European Central Bank's daily reference rate plus our margin (2%, a setting), rounded up to the minor unit an hour. The booking locks the rate, and every charge, refund and give-back of the session uses it. The margin is its own revenue line, `fx_margin`.
+- **No rate, no conversion.** A renter is never offered a host whose price can't be converted, and rates older than a week aren't used.
+- **Limits set in rupees** (grants, top-ups, approvals) apply in other currencies at the reference rate.
+
+### Where a renter's data goes
+
+A booking can ask for hosts anywhere, only in the renter's country, or only in the EU. The scheduler reads each host's country and no renter is told it. The session does show the host's currency when it's converted, because both sides of a price have to be plain.
+
+### Names that stay
+
+Database columns and API fields are still called `…paise`. They hold minor units of the currency beside them. Renaming every one would be a contract migration of every money table and would break the released CLI and SDK, for nothing a person sees. New fields don't use the word.
+
+## What stays out
+
+- **Servers in other regions.** One control plane serves the world, and laptops anywhere dial in.
+- **Live payments and payouts,** as before (ADR 0039, ADR 0040).
+
+## Alternatives considered
+
+- **A separate deployment per country:** rejected. A renter in one country couldn't book a laptop in another, which is the point.
+- **Everything in US dollars:** rejected. People in India pay and are paid in rupees by law and by habit, and a wallet in someone else's currency moves under them.
+- **Prices in thousandths of a minor unit a minute:** rejected. It's as exact, but nobody can read it; an hour's price is what's on the screen.
+- **Converting at the rate on the day of each charge:** rejected. The renter would agree to one price and pay another.
+- **Fuzzy matching against the sanctions lists:** not yet. It finds more misspellings and far more innocent people. A lawyer may ask for it.
+
+## Consequences
+
+- A country opens without a release, once its paperwork exists (docs/runbooks/markets.md).
+- We hold a currency position: what renters paid in one currency for what hosts are owed in another. It's `fx_clearing`'s balance, and someone has to exchange it.
+- An account that moves country after it has had money needs a new account, or help from us.

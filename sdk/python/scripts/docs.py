@@ -60,7 +60,8 @@ You bring the model and the data; we provide the GPU. Each input is a folder or 
 with its paths kept), an https link the job fetches itself, or the id of an upload you made before. The names of a \
 service's inputs, presets and parameters are in the services page, or `client.templates.list()`.
 
-Money is whole paise everywhere: `max_spend_paise=200_00` is ₹200. `idleo.rupees(paise)` writes an amount for people.
+Money is whole minor units of your account's currency: `max_spend_paise=200_00` is ₹200 in India, and $200 for an \
+account in dollars. `idleo.format_money(amount, currency)` writes an amount for people.
 
 In a Jupyter notebook, `wait()`, `logs(follow=True)` and uploads show their progress as a line that updates in place; \
 anywhere else they are silent unless you pass `progress=True`.
@@ -161,7 +162,7 @@ def page() -> str:
     lines += document("client.reports", "client.reports", Reports, ["create", "get", "list", "iter"])
     lines += document("client.notifications", "client.notifications", Notifications, ["list", "iter", "mark_read"])
     lines += ["## Money", ""]
-    for name in ("rupees", "paise"):
+    for name in ("format_money", "minor_units", "rupees", "paise"):
         function = getattr(money, name)
         lines += [f"### `idleo.{name}{signature(function)}`", "", inspect.getdoc(function) or "", ""]
     lines += errors_table()

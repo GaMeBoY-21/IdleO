@@ -1,4 +1,4 @@
-import { formatPaise, formatPaiseRange } from "./money";
+import { formatMoney, formatMoneyRange } from "./money";
 import type { components } from "@/api/schema.gen";
 
 type Service = components["schemas"]["ServiceResponse"];
@@ -109,7 +109,7 @@ export function serviceTypicalCost(
   const cost = (at: number, perHour: number) => Math.max(1, Math.round((at * perHour) / 60));
   const low = cost(minutes.low, size.typicalPricePaisePerHour.min);
   const high = cost(minutes.high, size.typicalPricePaisePerHour.max);
-  return low === high ? `typically ${formatPaise(low)}` : `typically ${formatPaiseRange(low, high)}`;
+  return low === high ? `typically ${formatMoney(low)}` : `typically ${formatMoneyRange(low, high)}`;
 }
 
 /** One sentence on what a service does: its first template's description. */

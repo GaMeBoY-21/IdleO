@@ -4,7 +4,7 @@ import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { cn } from "@/lib/cn";
 import { siteLink } from "@/lib/site-links";
 import { PRICING } from "@/site/paths";
-import { formatPaiseRange } from "@/lib/money";
+import { formatMoneyRange } from "@/lib/money";
 import { classMb, GPU_CLASSES_GB } from "@/features/book/vram";
 
 type Gpu = components["schemas"]["GpuAvailability"];
@@ -45,8 +45,8 @@ export function classRows(gpus: Gpu[]): ClassRow[] {
           idle.length === 0
             ? null
             : {
-                min: Math.min(...idle.map((gpu) => gpu.pricePaisePerMin.min)),
-                max: Math.max(...idle.map((gpu) => gpu.pricePaisePerMin.max)),
+                min: Math.min(...idle.map((gpu) => gpu.pricePerHour.min)),
+                max: Math.max(...idle.map((gpu) => gpu.pricePerHour.max)),
               },
       },
     ];
@@ -104,7 +104,7 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
               </DataCell>
               <DataCell numeric>{row.free === 0 ? "None" : row.free}</DataCell>
               <DataCell numeric>
-                {row.range ? `${formatPaiseRange(row.range.min * 60, row.range.max * 60)}/h` : "—"}
+                {row.range ? `${formatMoneyRange(row.range.min, row.range.max)}/h` : "—"}
               </DataCell>
             </DataRow>
           ))}

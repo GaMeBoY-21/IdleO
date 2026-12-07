@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { components } from "@/api/schema.gen";
 import {
   COMMISSION_PERCENT,
-  MAX_PRICE,
   barPercent,
   formatCountdown,
   formatPauseEnd,
   machineState,
   pauseChoices,
   renterPays,
+  priceSteps,
+  RUPEE_STEPS,
   stepPrice,
   youKeep,
 } from "./hosting";
@@ -40,12 +41,12 @@ describe("what an owner keeps", () => {
   });
 
   it("works out an hour in paise: ₹10.80 an hour keeps ₹8.64 and pays ₹2.16 in fees", () => {
-    expect(youKeep(18)).toEqual({ perHour: 1080, keep: 864, fee: 216 });
+    expect(youKeep(1080)).toEqual({ perHour: 1080, keep: 864, fee: 216 });
   });
 
   it("rounds what the owner keeps down, and the fee takes the rest", () => {
-    expect(youKeep(1)).toEqual({ perHour: 60, keep: 48, fee: 12 });
-    for (const price of [1, 7, 13, 33, 97, 999]) {
+    expect(youKeep(60)).toEqual({ perHour: 60, keep: 48, fee: 12 });
+    for (const price of [60, 420, 780, 1_980, 7, 24, 97]) {
       const { perHour, keep, fee } = youKeep(price);
       expect(keep + fee).toBe(perHour);
       expect(Number.isInteger(keep)).toBe(true);
@@ -54,14 +55,20 @@ describe("what an owner keeps", () => {
 });
 
 describe("the price stepper", () => {
-  it("moves a paisa a minute, ₹0.60 an hour, at a time", () => {
-    expect(stepPrice(18, 1)).toBe(19);
-    expect(stepPrice(18, -1)).toBe(17);
+  it("moves a paisa a minute, ₹0.60 an hour, at a time in rupees", () => {
+    expect(stepPrice(1_080, 1, RUPEE_STEPS)).toBe(1_140);
+    expect(stepPrice(1_080, -1, RUPEE_STEPS)).toBe(1_020);
   });
 
-  it("never goes below 1 or above the most a machine may ask", () => {
-    expect(stepPrice(1, -1)).toBe(1);
-    expect(stepPrice(MAX_PRICE, 1)).toBe(MAX_PRICE);
+  it("never goes below one step or above the most a machine may ask", () => {
+    expect(stepPrice(60, -1, RUPEE_STEPS)).toBe(60);
+    expect(stepPrice(60_000, 1, RUPEE_STEPS)).toBe(60_000);
+  });
+
+  it("moves by a round figure in another currency: a cent near $0.20, a thousand near 12,000", () => {
+    expect(priceSteps("USD", 18).step).toBe(1);
+    expect(priceSteps("IDR", 250_000).step).toBe(20_000);
+    expect(priceSteps("USD", undefined).step).toBe(1);
   });
 });
 
@@ -252,14 +259,14 @@ describe("the machine page's host app line", () => {
 
 describe("what renters pay", () => {
   it("is the price while no GST is charged, and the price with GST added once it is", () => {
-    expect(renterPays(12, 0)).toBe(720);
-    expect(renterPays(12, 18)).toBe(850);
+    expect(renterPays(720, 0)).toBe(720);
+    expect(renterPays(720, 18)).toBe(850);
     // Half up, as the control plane rounds: 60 × 18% is 10.8 paise.
-    expect(renterPays(1, 18)).toBe(71);
+    expect(renterPays(60, 18)).toBe(71);
   });
 
   it("never changes what the host keeps when GST is turned on", () => {
-    for (const price of [1, 7, 12, 18, 250, 1_000]) {
+    for (const price of [60, 420, 720, 1_080, 15_000, 60_000]) {
       const before = youKeep(price);
       expect(renterPays(price, 18)).toBeGreaterThan(renterPays(price, 0));
       expect(youKeep(price)).toEqual(before);

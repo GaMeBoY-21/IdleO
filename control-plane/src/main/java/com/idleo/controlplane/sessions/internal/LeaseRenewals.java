@@ -1,6 +1,6 @@
 package com.idleo.controlplane.sessions.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.agentgateway.AgentStreams;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.sessions.MeteredSessions;
@@ -71,7 +71,7 @@ class LeaseRenewals {
             UUID sessionId,
             int attempt,
             UUID hostId,
-            int pricePaisePerMin,
+            HourlyPrice price,
             @Nullable Instant runningAt) {}
 
     /**
@@ -84,8 +84,8 @@ class LeaseRenewals {
         return reservations
                 .uncommitted(lease.sessionId())
                 .map(uncommitted -> !reservations
-                        .renterCost(Paise.of(lease.pricePaisePerMin())
-                                .times(MeteredSessions.minutesALeaseStarts(
+                        .renterCost(lease.price()
+                                .forMinutes(MeteredSessions.minutesALeaseStarts(
                                         lease.runningAt(), uncommitted.countedAt(), sentAt, leases.ttl())))
                         .isGreaterThan(uncommitted.left()))
                 .orElse(false);
@@ -99,7 +99,7 @@ class LeaseRenewals {
                 return;
             }
             var held = jdbc.sql("""
-                            select s.id, s.attempt, s.host_id, a.price_paise_per_min, a.running_at
+                            select s.id, s.attempt, s.host_id, a.price_per_hour, a.currency, a.running_at
                             from sessions.sessions s
                             join sessions.attempts a on a.session_id = s.id and a.attempt = s.attempt
                             where s.state in ('PROVISIONING', 'RUNNING') and a.start_delivered_at is not null
@@ -110,7 +110,7 @@ class LeaseRenewals {
                             rs.getObject("id", UUID.class),
                             rs.getInt("attempt"),
                             rs.getObject("host_id", UUID.class),
-                            rs.getInt("price_paise_per_min"),
+                            HourlyPrice.of(rs.getLong("price_per_hour"), rs.getString("currency")),
                             rs.getTimestamp("running_at") == null
                                     ? null
                                     : rs.getTimestamp("running_at").toInstant()))

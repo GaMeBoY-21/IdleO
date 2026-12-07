@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import { readEvents } from "@/api/stream";
 import { config } from "@/config";
 import { useNow } from "@/lib/clock";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/Time";
 import { useCan } from "./permissions";
@@ -135,7 +135,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
                   </Cell>
                   {(["today", "week", "month"] as const).map((window) => (
                     <Cell key={window} className="tabular">
-                      {formatPaise(figures.money![window][key])}
+                      {formatMoney(figures.money![window][key])}
                     </Cell>
                   ))}
                 </Row>

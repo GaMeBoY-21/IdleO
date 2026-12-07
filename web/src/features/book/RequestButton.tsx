@@ -8,7 +8,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { problemMessage } from "@/lib/problems";
 import { siteLink } from "@/lib/site-links";
 import type { QuoteState } from "./useQuote";
@@ -100,7 +100,7 @@ export function RequestButton({
           className={cn(buttonClasses("primary", true, true), "tabular")}
         >
           <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-          Add {formatPaise(more)} credit
+          Add {formatMoney(more)} credit
         </AppLink>
       ) : (
         <Button

@@ -4,7 +4,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatPaise, parseRupees, rupeeInput } from "@/lib/money";
+import { formatMoney, parseMoney, moneyInput } from "@/lib/money";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminCreditRefund } from "./api";
 import { refundProblem } from "./rules";
@@ -139,7 +139,7 @@ function RefundList() {
                         variant="quiet"
                         onClick={() => {
                           setRupees(
-                            rupeeInput(
+                            moneyInput(
                               Math.min(
                                 refund.requestedPaise ?? refund.refundablePaise,
                                 refund.refundablePaise,
@@ -175,7 +175,7 @@ function RefundList() {
         change={
           acting ? (
             <>
-              The renter can have back at most {formatPaise(acting.refund.refundablePaise)} now: bought credit
+              The renter can have back at most {formatMoney(acting.refund.refundablePaise)} now: bought credit
               not held for a session. It leaves their credit at once and goes back to the payments it came
               from, the newest first, never anywhere else; it comes back if Razorpay can&apos;t refund it.
             </>
@@ -184,7 +184,7 @@ function RefundList() {
         confirm="Refund"
         extra={<SmallField label="Amount in ₹" value={rupees} onChange={setRupees} inputMode="decimal" />}
         onConfirm={async (reason) => {
-          const paise = parseRupees(rupees);
+          const paise = parseMoney(rupees);
           const problem = refundProblem(
             paise,
             acting!.refund.refundablePaise,

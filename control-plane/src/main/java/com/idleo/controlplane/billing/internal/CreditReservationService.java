@@ -1,7 +1,8 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.billing.CreditReservations;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -31,8 +32,11 @@ class CreditReservationService implements CreditReservations {
     private final IdGenerator ids;
     private final Clock clock;
     private final Gst gst;
+    private final AccountProfiles profiles;
 
-    CreditReservationService(Ledger ledger, JdbcClient jdbc, IdGenerator ids, Clock clock, Gst gst) {
+    CreditReservationService(
+            Ledger ledger, JdbcClient jdbc, IdGenerator ids, Clock clock, Gst gst, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.gst = gst;
         this.ledger = ledger;
         this.jdbc = jdbc;
@@ -41,11 +45,11 @@ class CreditReservationService implements CreditReservations {
     }
 
     /** A session's active hold. */
-    record ActiveHold(UUID id, UUID userId, Paise amount, Paise committed) {}
+    record ActiveHold(UUID id, UUID userId, Money amount, Money committed) {}
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean reserve(UUID userId, UUID sessionId, Paise amount) {
+    public boolean reserve(UUID userId, UUID sessionId, Money amount) {
         if (!amount.isPositive()) {
             throw new IllegalArgumentException("a hold must be above zero");
         }
@@ -58,16 +62,17 @@ class CreditReservationService implements CreditReservations {
         }
         var id = ids.newId();
         jdbc.sql("""
-                        insert into billing.reservations (id, user_id, session_id, amount_paise, status, created_at)
-                        values (:id, :userId, :sessionId, :amount, 'active', :now)
+                        insert into billing.reservations (id, user_id, session_id, amount_paise, currency, status, created_at)
+                        values (:id, :userId, :sessionId, :amount, :currency, 'active', :now)
                         """)
                 .param("id", id)
                 .param("userId", userId)
                 .param("sessionId", sessionId)
-                .param("amount", amount.value())
+                .param("amount", amount.minorUnits())
+                .param("currency", amount.currencyCode())
                 .param("now", Timestamp.from(now()))
                 .update();
-        change(id, sessionId, "reserved", Paise.ZERO, amount, null);
+        change(id, sessionId, "reserved", amount.none(), amount, null);
         ledger.adjustReserved(userId, amount);
         return true;
     }
@@ -91,7 +96,13 @@ class CreditReservationService implements CreditReservations {
         if (released == 0) {
             return false;
         }
-        change(hold.get().id(), sessionId, "released", hold.get().amount(), Paise.ZERO, null);
+        change(
+                hold.get().id(),
+                sessionId,
+                "released",
+                hold.get().amount(),
+                hold.get().amount().none(),
+                null);
         ledger.adjustReserved(hold.get().userId(), hold.get().amount().negate());
         return true;
     }
@@ -101,7 +112,7 @@ class CreditReservationService implements CreditReservations {
      * does what's committed against it. Returns false, changing nothing, if this settlement already shrank it.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    boolean shrinkForSettlement(UUID sessionId, Paise charged, UUID txnId) {
+    boolean shrinkForSettlement(UUID sessionId, Money charged, UUID txnId) {
         if (jdbc.sql("select exists (select 1 from billing.reservation_changes where txn_id = :txnId)")
                 .param("txnId", txnId)
                 .query(Boolean.class)
@@ -113,9 +124,9 @@ class CreditReservationService implements CreditReservations {
             return true;
         }
         var before = hold.get().amount();
-        var after = charged.isGreaterThan(before) ? Paise.ZERO : before.minus(charged);
+        var after = charged.isGreaterThan(before) ? before.none() : before.minus(charged);
         var committed = charged.isGreaterThan(hold.get().committed())
-                ? Paise.ZERO
+                ? before.none()
                 : hold.get().committed().minus(charged);
         update(hold.get().id(), after, committed);
         change(hold.get().id(), sessionId, "settled", before, after, txnId);
@@ -128,7 +139,7 @@ class CreditReservationService implements CreditReservations {
      * renter's available balance allows. It never shrinks here.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    void topUp(UUID sessionId, Paise target) {
+    void topUp(UUID sessionId, Money target) {
         var hold = active(sessionId);
         if (hold.isEmpty() || !target.isGreaterThan(hold.get().amount())) {
             return;
@@ -147,7 +158,7 @@ class CreditReservationService implements CreditReservations {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void markCommitted(UUID sessionId, Paise committed, Instant countedAt) {
+    public void markCommitted(UUID sessionId, Money committed, Instant countedAt) {
         if (committed.isNegative()) {
             throw new IllegalArgumentException("committed use can't be negative");
         }
@@ -156,7 +167,7 @@ class CreditReservationService implements CreditReservations {
                         update billing.reservations set committed_paise = :committed, committed_as_of = :countedAt
                         where session_id = :sessionId and status = 'active'
                         """)
-                .param("committed", committed.value())
+                .param("committed", committed.minorUnits())
                 .param("countedAt", Timestamp.from(countedAt))
                 .param("sessionId", sessionId)
                 .update();
@@ -165,12 +176,12 @@ class CreditReservationService implements CreditReservations {
     @Override
     public Optional<Uncommitted> uncommitted(UUID sessionId) {
         return jdbc.sql("""
-                        select amount_paise - committed_paise as left_paise, committed_as_of from billing.reservations
+                        select amount_paise - committed_paise as left_paise, currency, committed_as_of from billing.reservations
                         where session_id = :sessionId and status = 'active'
                         """)
                 .param("sessionId", sessionId)
                 .query((rs, n) -> new Uncommitted(
-                        Paise.of(rs.getLong("left_paise")),
+                        Money.of(rs.getLong("left_paise"), rs.getString("currency")),
                         rs.getTimestamp("committed_as_of") == null
                                 ? null
                                 : rs.getTimestamp("committed_as_of").toInstant()))
@@ -178,7 +189,7 @@ class CreditReservationService implements CreditReservations {
     }
 
     @Override
-    public Paise renterCost(Paise net) {
+    public Money renterCost(Money net) {
         return gst.renterCost(net);
     }
 
@@ -188,29 +199,31 @@ class CreditReservationService implements CreditReservations {
     }
 
     @Override
-    public Paise available(UUID userId) {
-        return jdbc.sql("select balance_paise - reserved_paise from billing.wallets where user_id = :userId")
+    public Money available(UUID userId) {
+        return jdbc.sql("select balance_paise - reserved_paise as left_paise, currency from billing.wallets"
+                        + " where user_id = :userId")
                 .param("userId", userId)
-                .query(Long.class)
+                .query((rs, n) -> Money.of(rs.getLong("left_paise"), rs.getString("currency")))
                 .optional()
-                .map(Paise::of)
-                .orElse(Paise.ZERO);
+                .orElseGet(() -> profiles.of(userId).none());
     }
 
     @Override
-    public Optional<Paise> held(UUID sessionId) {
+    public Optional<Money> held(UUID sessionId) {
         return active(sessionId).map(ActiveHold::amount);
     }
 
     @Override
-    public Map<UUID, Paise> held(Collection<UUID> sessionIds) {
-        var held = new HashMap<UUID, Paise>();
+    public Map<UUID, Money> held(Collection<UUID> sessionIds) {
+        var held = new HashMap<UUID, Money>();
         if (!sessionIds.isEmpty()) {
             jdbc.sql("""
-                            select session_id, amount_paise from billing.reservations
+                            select session_id, amount_paise, currency from billing.reservations
                             where session_id in (:sessionIds) and status = 'active'
                             """).param("sessionIds", sessionIds).query(rs -> {
-                held.put(rs.getObject("session_id", UUID.class), Paise.of(rs.getLong("amount_paise")));
+                held.put(
+                        rs.getObject("session_id", UUID.class),
+                        Money.of(rs.getLong("amount_paise"), rs.getString("currency")));
             });
         }
         return held;
@@ -218,28 +231,28 @@ class CreditReservationService implements CreditReservations {
 
     Optional<ActiveHold> active(UUID sessionId) {
         return jdbc.sql("""
-                        select id, user_id, amount_paise, committed_paise from billing.reservations
+                        select id, user_id, amount_paise, committed_paise, currency from billing.reservations
                         where session_id = :sessionId and status = 'active'
                         """)
                 .param("sessionId", sessionId)
                 .query((rs, n) -> new ActiveHold(
                         rs.getObject("id", UUID.class),
                         rs.getObject("user_id", UUID.class),
-                        Paise.of(rs.getLong("amount_paise")),
-                        Paise.of(rs.getLong("committed_paise"))))
+                        Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
+                        Money.of(rs.getLong("committed_paise"), rs.getString("currency"))))
                 .optional();
     }
 
-    private void update(UUID id, Paise amount, Paise committed) {
+    private void update(UUID id, Money amount, Money committed) {
         jdbc.sql("update billing.reservations set amount_paise = :amount, committed_paise = :committed where id = :id")
-                .param("amount", amount.value())
-                .param("committed", committed.value())
+                .param("amount", amount.minorUnits())
+                .param("committed", committed.minorUnits())
                 .param("id", id)
                 .update();
     }
 
     private void change(
-            UUID reservationId, UUID sessionId, String reason, Paise before, Paise after, @Nullable UUID txnId) {
+            UUID reservationId, UUID sessionId, String reason, Money before, Money after, @Nullable UUID txnId) {
         jdbc.sql("""
                         insert into billing.reservation_changes
                             (id, reservation_id, session_id, reason, before_paise, after_paise, txn_id, created_at)
@@ -249,8 +262,8 @@ class CreditReservationService implements CreditReservations {
                 .param("reservationId", reservationId)
                 .param("sessionId", sessionId)
                 .param("reason", reason)
-                .param("before", before.value())
-                .param("after", after.value())
+                .param("before", before.minorUnits())
+                .param("after", after.minorUnits())
                 .param("txnId", txnId)
                 .param("now", Timestamp.from(now()))
                 .update();

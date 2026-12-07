@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use crate::api::SessionResponse;
 use crate::brand::BIN_NAME;
 use crate::error::{CliError, Exit, Result};
-use crate::money::format_paise;
+use crate::money::format_money;
 use crate::time::duration;
 
 /// A session id as typed.
@@ -74,13 +74,13 @@ pub fn describe(session: &SessionResponse, now: Timestamp) -> String {
         lines.push(format!("Ran for   {}", duration(seconds)));
     }
     lines.push(if session.settled {
-        format!("Cost      {}", format_paise(session.charged_paise))
+        format!("Cost      {}", format_money(session.charged_paise, &session.currency))
     } else {
         format!(
             "Cost      {} so far; {} held; at most {}",
-            format_paise(cost(session)),
-            format_paise(session.reserved_paise),
-            format_paise(session.max_spend_paise)
+            format_money(cost(session), &session.currency),
+            format_money(session.reserved_paise, &session.currency),
+            format_money(session.max_spend_paise, &session.currency)
         )
     });
     if !session.checkpoints.is_empty() {
@@ -100,7 +100,7 @@ mod tests {
         serde_json::from_value(serde_json::json!({
             "accruedPaise": 2, "attempt": 1, "chargedPaise": 4, "checkpoints": [], "createdAt": "2026-10-12T10:00:00Z",
             "events": [], "id": "01a10e8e-9c65-7789-a526-473491c82218", "inputs": {}, "lowCredit": false,
-            "maxPricePaisePerMin": 5, "maxRuntimeSeconds": 300, "maxSpendPaise": 1000, "params": {}, "presets": {},
+            "maxPricePaisePerMin": 5, "maxPricePerHour": 300, "currency": "INR", "hostsIn": "anywhere", "maxRuntimeSeconds": 300, "maxSpendPaise": 1000, "params": {}, "presets": {},
             "reservedPaise": 60, "settled": false, "state": state, "templateId": "t", "vramNeededMb": 1024, "image": "r/i@sha256:1",
         }))
         .unwrap()

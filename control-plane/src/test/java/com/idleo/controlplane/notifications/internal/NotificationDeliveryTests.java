@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.hosts.HostOwners;
@@ -41,6 +42,9 @@ import tools.jackson.databind.json.JsonMapper;
 class NotificationDeliveryTests {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired
+    private AccountProfiles profiles;
 
     @Autowired
     MockMvc mvc;
@@ -128,7 +132,7 @@ class NotificationDeliveryTests {
                 return List.copyOf(new java.util.LinkedHashSet<>(owners.values()));
             }
         };
-        listeners = new NotificationListeners(sessions, costs, hostOwners, messages, notifier);
+        listeners = new NotificationListeners(sessions, costs, hostOwners, messages, notifier, profiles);
     }
 
     private String emailOf(TestUsers.TestUser user) throws Exception {

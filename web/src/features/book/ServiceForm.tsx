@@ -1,3 +1,4 @@
+import { Conversion } from "@/components/ui/Conversion";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -107,7 +108,10 @@ export function ServiceForm({
   // Answers the form can see are wrong aren't quoted: the questions say what's needed.
   const quotable = schema.safeParse(values).success;
   const quote = useQuote(quotable ? request : null, painted);
-  const book = useRequest(request, (session) => {
+  // Booked at the rates it was quoted, or refused and quoted again (ADR 0066).
+  const conversion = quote.kind === "quoted" ? quote.quote.conversion : null;
+  const asked = conversion ? { ...request, fxQuoteId: conversion.fxQuoteId } : request;
+  const book = useRequest(asked, (session) => {
     forgetDraft(template.id);
     navigate(`/session/?id=${session.id}`);
   });
@@ -191,6 +195,7 @@ export function ServiceForm({
         typicalMinutes={typicalMinutes}
         laptop={laptop}
       />
+      {conversion && <Conversion {...conversion} />}
       {memoryNeeded(quote, vram) <= BIGGEST_MB && (
         <ModelLine template={template} values={values} uploads={uploads} />
       )}

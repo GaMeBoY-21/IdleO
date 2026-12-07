@@ -235,7 +235,9 @@ pub fn detail(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset, c
         return Some(problem_words(problem).1.to_owned());
     }
     if status.session_running {
-        return status.earning_now_paise.map(|paise| format!("Earning {} on this job so far", rupees(paise)));
+        return status
+            .earning_now_paise
+            .map(|earned| format!("Earning {} on this job so far", format_money(earned, &status.currency)));
     }
     if !status.server_reachable {
         return last_updated(status, now);
@@ -300,7 +302,9 @@ pub fn tooltip(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset, 
 /// "Earned today ₹12.40", once the control plane has said.
 #[must_use]
 pub fn earned_today(status: Option<&Status>) -> Option<String> {
-    status.and_then(|status| status.earned_today_paise).map(|paise| format!("Earned today {}", rupees(paise)))
+    status.and_then(|status| {
+        status.earned_today_paise.map(|earned| format!("Earned today {}", format_money(earned, &status.currency)))
+    })
 }
 
 /// Where an update stands, while one is under way: none when there's nothing to do. An update never interrupts a
@@ -315,29 +319,65 @@ pub fn update_line(status: Option<&Status>) -> Option<String> {
     }
 }
 
-/// Integer paise as rupees, the way the web app and the control plane write them (`api/money-format.json`): Indian
-/// grouping, two decimals, a real minus sign.
+/// How many digits after the point a currency has (ISO 4217): 2 for nearly all, 0 for yen, 3 for dinars.
 #[must_use]
-pub fn rupees(paise: i64) -> String {
-    let sign = if paise < 0 { "−" } else { "" };
-    let paise = paise.unsigned_abs();
-    let whole = (paise / 100).to_string();
-    let grouped = if whole.len() <= 3 {
-        whole
-    } else {
-        let (head, last3) = whole.split_at(whole.len() - 3);
-        let mut groups = Vec::new();
-        let mut rest = head;
-        while rest.len() > 2 {
-            let (left, right) = rest.split_at(rest.len() - 2);
-            groups.push(right);
-            rest = left;
-        }
-        groups.push(rest);
-        groups.reverse();
-        format!("{},{last3}", groups.join(","))
-    };
-    format!("{sign}₹{grouped}.{:02}", paise % 100)
+pub fn fraction_digits(currency: &str) -> usize {
+    match currency {
+        "BIF" | "CLP" | "DJF" | "GNF" | "ISK" | "JPY" | "KMF" | "KRW" | "PYG" | "RWF" | "UGX" | "UYI" | "VND"
+        | "VUV" | "XAF" | "XOF" | "XPF" => 0,
+        "BHD" | "IQD" | "JOD" | "KWD" | "LYD" | "OMR" | "TND" => 3,
+        _ => 2,
+    }
+}
+
+/// Whole minor units of a currency as people read them, the way the web app and the control plane write them
+/// (`api/money-format.json`): `₹1,23,456.78`, `$1,234.56`, `¥500`; rupees grouped the Indian way, everything else in
+/// thousands, and a currency without a sign of its own by its code.
+#[must_use]
+pub fn format_money(minor: i64, currency: &str) -> String {
+    let currency = if currency.is_empty() { "INR" } else { currency };
+    let digits = fraction_digits(currency);
+    let sign = if minor < 0 { "−" } else { "" };
+    let text = format!("{:0>width$}", minor.unsigned_abs(), width = digits + 1);
+    let (whole, fraction) = text.split_at(text.len() - digits);
+    let point = if digits == 0 { "" } else { "." };
+    format!("{sign}{}{}{point}{fraction}", symbol(currency), grouped(whole, currency == "INR"))
+}
+
+fn symbol(currency: &str) -> String {
+    match currency {
+        "INR" => "₹".to_owned(),
+        "USD" => "$".to_owned(),
+        "EUR" => "€".to_owned(),
+        "GBP" => "£".to_owned(),
+        "JPY" => "¥".to_owned(),
+        "KRW" => "₩".to_owned(),
+        "ILS" => "₪".to_owned(),
+        "PHP" => "₱".to_owned(),
+        "AUD" => "A$".to_owned(),
+        "CAD" => "CA$".to_owned(),
+        "NZD" => "NZ$".to_owned(),
+        "HKD" => "HK$".to_owned(),
+        "MXN" => "MX$".to_owned(),
+        "BRL" => "R$".to_owned(),
+        "CNY" => "CN¥".to_owned(),
+        other => format!("{other}\u{a0}"),
+    }
+}
+
+/// Digits grouped in threes, or the Indian way: three, then twos, so 1234567 is 12,34,567.
+fn grouped(digits: &str, indian: bool) -> String {
+    let mut groups = Vec::new();
+    let mut end = digits.len();
+    let mut size = 3;
+    while end > 0 {
+        let start = end.saturating_sub(size);
+        groups.push(&digits[start..end]);
+        end = start;
+        size = if indian { 2 } else { 3 };
+    }
+    groups.reverse();
+    groups.join(",")
 }
 
 /// A time as the tray shows it: "6:00 pm", in local time.
@@ -374,6 +414,7 @@ pub(crate) mod tests {
             paused_until: None,
             earned_today_paise: Some(1240),
             earning_now_paise: None,
+            currency: "INR".to_owned(),
             session_running: false,
             link_state: LinkState::Active,
             server_reachable: true,
@@ -594,10 +635,13 @@ pub(crate) mod tests {
 
     #[test]
     fn rupees_are_written_the_way_the_web_app_writes_them() {
-        assert_eq!(rupees(1240), "₹12.40");
-        assert_eq!(rupees(0), "₹0.00");
-        assert_eq!(rupees(123_456_789), "₹12,34,567.89");
-        assert_eq!(rupees(-5), "−₹0.05");
+        assert_eq!(format_money(1240, "INR"), "₹12.40");
+        assert_eq!(format_money(0, "INR"), "₹0.00");
+        assert_eq!(format_money(123_456_789, "INR"), "₹12,34,567.89");
+        assert_eq!(format_money(-5, "INR"), "−₹0.05");
+        assert_eq!(format_money(123_456, "USD"), "$1,234.56");
+        assert_eq!(format_money(500, "JPY"), "¥500");
+        assert_eq!(format_money(1240, ""), "₹12.40", "a control plane that doesn't say means rupees");
         assert_eq!(earned_today(Some(&ready())).as_deref(), Some("Earned today ₹12.40"));
         assert_eq!(earned_today(None), None);
     }

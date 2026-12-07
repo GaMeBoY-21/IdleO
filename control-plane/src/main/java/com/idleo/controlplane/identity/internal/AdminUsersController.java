@@ -49,7 +49,7 @@ class AdminUsersController {
                    (select count(*) from identity.api_keys k where k.user_id = u.id and k.revoked_at is null)
                        as api_keys,
                    (select i.note from identity.invite_codes i where i.used_by = u.id) as invite_note,
-                   u.suspension_cause
+                   u.suspension_cause, u.country, u.currency, u.sign_up_country
             """;
 
     private static final String SELECT = "select " + SELECT_COLUMNS + " from identity.users u ";
@@ -98,7 +98,8 @@ class AdminUsersController {
 
     /**
      * A user as an admin sees them: their account, when they last signed in, whether they're an admin, how many API
-     * keys they hold, and the note of the invite code that let them in.
+     * keys they hold, and the note of the invite code that let them in. {@code country} is the one they said they're in
+     * (ADR 0066), and {@code signUpCountry} the one their address looked like then: a signal, never proof.
      */
     record AdminUser(
             UUID id,
@@ -114,7 +115,10 @@ class AdminUsersController {
             @Schema(allowableValues = {"host_misconduct", "other"}) @Nullable
             String suspensionCause,
 
-            long version) {}
+            long version,
+            String country,
+            String currency,
+            @Nullable String signUpCountry) {}
 
     /**
      * Suspending: why, in words for the audit log, and the cause, which decides whether the account's payouts are held:
@@ -150,12 +154,14 @@ class AdminUsersController {
                     or u.display_name ilike '%' || cast(:query as text) || '%'
                     or u.id::text = lower(cast(:query as text))""")
             .filter("status", "u.status = cast(:status as text)")
+            .filter("country", "u.country = cast(:country as text)")
             .filter("tagged", "u.id in (:tagged)")
             .csv("id", "u.id")
             .csv("email", "u.email")
             .csv("displayName", "u.display_name")
             .csv("status", "u.status")
             .csv("createdAt", "u.created_at")
+            .csv("country", "u.country")
             .build();
 
     /**
@@ -168,6 +174,7 @@ class AdminUsersController {
     AdminUserPage search(
             @RequestParam(required = false) @Nullable String query,
             @RequestParam(required = false) @Nullable String status,
+            @RequestParam(required = false) @Nullable String country,
             @RequestParam(required = false) @Nullable String tag,
             @RequestParam(required = false) @Nullable String sort,
             @RequestParam(required = false) @Nullable String cursor,
@@ -180,6 +187,8 @@ class AdminUsersController {
                         query == null ? null : query.strip(),
                         "status",
                         status == null ? null : status.strip(),
+                        "country",
+                        country == null ? null : country.strip(),
                         "tagged",
                         tagged.subjects("user", tag)),
                 cursor,
@@ -313,6 +322,9 @@ class AdminUsersController {
                 rs.getLong("api_keys"),
                 rs.getString("invite_note"),
                 rs.getString("suspension_cause"),
-                rs.getLong("version"));
+                rs.getLong("version"),
+                rs.getString("country"),
+                rs.getString("currency"),
+                rs.getString("sign_up_country"));
     }
 }

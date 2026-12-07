@@ -176,6 +176,7 @@ fn ready() -> Status {
         paused_until: None,
         earned_today_paise: Some(1_240),
         earning_now_paise: None,
+        currency: "INR".to_owned(),
         session_running: false,
         link_state: LinkState::Active,
         server_reachable: true,

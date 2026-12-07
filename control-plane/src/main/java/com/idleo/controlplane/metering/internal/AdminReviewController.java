@@ -136,7 +136,7 @@ class AdminReviewController {
                             rs.getObject("renter_id", UUID.class),
                             attempt,
                             ran == null ? null : ran.hostId(),
-                            ran == null ? null : ran.pricePaisePerMin(),
+                            ran == null ? null : ran.price().perMinuteRoundedUp(),
                             rs.getString("reason"),
                             rs.getTimestamp("created_at").toInstant(),
                             rs.getString("resolution"),

@@ -1,12 +1,24 @@
 package com.idleo.controlplane.scheduling.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.billing.CreditReservations;
+import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.sessions.CreateSessionRequest;
 import com.idleo.controlplane.sessions.PriceCeilings;
 import com.idleo.controlplane.sessions.SessionRequests;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,20 +42,49 @@ class QuoteController {
     private final CreditReservations reservations;
     private final CandidateFinder candidates;
     private final PriceCeilings ceilings;
+    private final AccountProfiles profiles;
+    private final ExchangeRates rates;
+    private final Markets markets;
 
     QuoteController(
             SessionRequests requests,
             CreditReservations reservations,
             CandidateFinder candidates,
-            PriceCeilings ceilings) {
+            PriceCeilings ceilings,
+            AccountProfiles profiles,
+            ExchangeRates rates,
+            Markets markets) {
+        this.markets = markets;
+        this.profiles = profiles;
+        this.rates = rates;
         this.requests = requests;
         this.reservations = reservations;
         this.candidates = candidates;
         this.ceilings = ceilings;
     }
 
-    /** The lowest and highest price, in paise a minute. */
+    /** The lowest and highest price, in minor units of the renter's currency a minute, rounded up. */
     record PriceRange(int min, int max) {}
+
+    /** The lowest and highest price, in minor units of their currency an hour. */
+    record HourlyRange(long min, long max) {}
+
+    /**
+     * The rates the quote used, when a host that fits is paid in another currency than the renter pays in (ADR 0066). Booking
+     * with {@code fxQuoteId} gets these rates or is refused.
+     *
+     * @param marginPercent our margin, in the prices already
+     * @param hostPrices what those hosts ask, each in its own currency
+     */
+    record QuoteConversion(
+            UUID fxQuoteId,
+            LocalDate ratesOf,
+            String ratesFrom,
+            BigDecimal marginPercent,
+            List<HostPriceRange> hostPrices) {}
+
+    /** The lowest and highest price an hour among the hosts paid in one currency. */
+    record HostPriceRange(String currency, long min, long max) {}
 
     /**
      * What booking this request would mean.
@@ -55,6 +96,10 @@ class QuoteController {
      * @param pricePaisePerMin the prices of those hosts; null when none fits
      * @param ceilingPaisePerMin the maximum price the booking would have: the renter's, or, when left out, the
      *     highest price among the GPUs that fit now
+     * @param currency what every amount and price here is in: minor units of the renter's currency, whatever the field is
+     *     called
+     * @param pricePerHour {@code pricePaisePerMin} an hour, exactly, and {@code ceilingPerHour} the ceiling
+     * @param conversion the rates used, when a host that fits is paid in another currency
      * @param vramNeededMb the GPU memory the booking would ask for: the renter's, or what the template and the size of
      *     the renter's uploaded model need (ADR 0022)
      */
@@ -65,28 +110,71 @@ class QuoteController {
             int hostsFitNow,
             @Nullable PriceRange pricePaisePerMin,
             int ceilingPaisePerMin,
-            int vramNeededMb) {}
+            int vramNeededMb,
+            String currency,
+            @Nullable HourlyRange pricePerHour,
+            long ceilingPerHour,
+            @Nullable QuoteConversion conversion) {}
 
     @PostMapping
     QuoteResponse create(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody CreateSessionRequest request) {
         var checked = requests.check(user.id(), request, true);
         var cuda = checked.image() == null ? null : checked.image().cudaNeeded();
-        int ceiling =
-                ceilings.ceiling(request.maxPricePaisePerMin(), checked.vramNeededMb(), checked.diskNeededMb(), cuda);
-        var hold = reservations.holdFor(ceiling, Paise.of(request.maxSpendPaise()));
+        var renter = profiles.of(user.id());
+        markets.requireRenting(renter.country());
+        var terms = request.terms(renter, rates);
+        var ceiling =
+                ceilings.ceiling(request.maxPrice(renter), checked.vramNeededMb(), checked.diskNeededMb(), cuda, terms);
+        var hold = reservations.holdFor(ceiling, renter.money(request.maxSpendPaise()));
         var available = reservations.available(user.id());
-        var fit = candidates.free(ceiling, checked.vramNeededMb(), checked.diskNeededMb(), cuda);
+        var fit = candidates.free(ceiling, checked.vramNeededMb(), checked.diskNeededMb(), cuda, terms);
         var prices = fit.stream()
-                .mapToInt(candidate -> candidate.pricePaisePerMin())
+                .map(candidate -> terms.priceOf(candidate.price()))
                 .sorted()
-                .toArray();
+                .toList();
         return new QuoteResponse(
-                hold.value(),
-                available.value(),
+                hold.minorUnits(),
+                available.minorUnits(),
                 !hold.isGreaterThan(available),
                 fit.size(),
-                prices.length == 0 ? null : new PriceRange(prices[0], prices[prices.length - 1]),
-                ceiling,
-                checked.vramNeededMb());
+                prices.isEmpty()
+                        ? null
+                        : new PriceRange(
+                                prices.getFirst().perMinuteRoundedUp(),
+                                prices.getLast().perMinuteRoundedUp()),
+                ceiling.perMinuteRoundedUp(),
+                checked.vramNeededMb(),
+                renter.currencyCode(),
+                prices.isEmpty()
+                        ? null
+                        : new HourlyRange(
+                                prices.getFirst().perHour().minorUnits(),
+                                prices.getLast().perHour().minorUnits()),
+                ceiling.perHour().minorUnits(),
+                conversion(
+                        terms.quote(),
+                        fit.stream().map(SchedulableHosts.Candidate::price).toList()));
+    }
+
+    private static @Nullable QuoteConversion conversion(ExchangeRates.Quote quote, List<HourlyPrice> hosts) {
+        var byCurrency = new TreeMap<String, List<HourlyPrice>>();
+        hosts.forEach(price -> byCurrency
+                .computeIfAbsent(price.perHour().currencyCode(), code -> new ArrayList<>())
+                .add(price));
+        byCurrency.remove(quote.currency().getCurrencyCode());
+        if (byCurrency.isEmpty() || quote.id() == null) {
+            return null;
+        }
+        return new QuoteConversion(
+                quote.id(),
+                Objects.requireNonNull(quote.asOf()),
+                Objects.requireNonNull(quote.source()),
+                BigDecimal.valueOf(quote.marginBasisPoints(), 2),
+                byCurrency.entrySet().stream()
+                        .map(one -> new HostPriceRange(
+                                one.getKey(),
+                                Collections.min(one.getValue()).perHour().minorUnits(),
+                                Collections.max(one.getValue()).perHour().minorUnits()))
+                        .toList());
     }
 }

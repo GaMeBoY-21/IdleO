@@ -350,7 +350,7 @@ class OwnerPayoutsController {
         }
         var id = ids.newId();
         long amount = java.util.Objects.requireNonNull(transactions.execute(status -> {
-            var given = ledger.forfeit(id, user.id()).value();
+            var given = ledger.forfeit(id, user.id()).minorUnits();
             if (given > 0) {
                 jdbc.sql("""
                                 insert into payouts.forfeits (id, user_id, amount_paise, statement, created_at)

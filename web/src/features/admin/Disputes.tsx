@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatPaise, parseRupees } from "@/lib/money";
+import { formatMoney, parseMoney } from "@/lib/money";
 import { reasonTitle } from "@/lib/reports";
 import { formatDateTime } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
@@ -147,7 +147,7 @@ function DisputeRecord({ id }: { id: string }) {
   const [rupees, setRupees] = useState("");
   const [flagHost, setFlagHost] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: [ADMIN] });
-  const paise = parseRupees(rupees);
+  const paise = parseMoney(rupees);
   return (
     <AdminPage
       title="Report"
@@ -181,8 +181,8 @@ function DisputeRecord({ id }: { id: string }) {
               change={
                 <>
                   The amount goes to the renter&apos;s credit. It comes out of the platform&apos;s commission
-                  first ({formatPaise(found.session.commissionPaise)} kept on this session), then the
-                  host&apos;s share: at most {formatPaise(found.session.paidPaise)}, what the session cost
+                  first ({formatMoney(found.session.commissionPaise)} kept on this session), then the
+                  host&apos;s share: at most {formatMoney(found.session.paidPaise)}, what the session cost
                   less anything given back. The renter reads your reason.
                 </>
               }

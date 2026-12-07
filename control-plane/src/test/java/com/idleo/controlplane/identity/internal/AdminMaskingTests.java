@@ -255,7 +255,8 @@ class AdminMaskingTests {
                                         : path.contains("/hosts/") ? host.toString() : session.toString());
                 address = address.replace("{subject}", "user")
                         .replace("{macro}", macro.toString())
-                        .replace("{month}", "2019-03");
+                        .replace("{month}", "2019-03")
+                        .replace("{country}", "US");
                 var query = parameters.get(path);
                 var response = mvc.perform(admin.as(get(query == null ? address : address + "?" + query)))
                         .andReturn()

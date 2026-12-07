@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useHost } from "@/api/hosting";
 import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { PageTitle } from "@/components/ui/Headers";
@@ -6,7 +7,7 @@ import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui
 import { RelativeTime } from "@/components/ui/Time";
 import { ApiError } from "@/api/errors";
 import { useNow } from "@/lib/clock";
-import { appLine, machineState, rupeesAnHour } from "@/lib/hosting";
+import { appLine, machineState } from "@/lib/hosting";
 import { formatTime } from "@/lib/time";
 import { useTitle } from "@/lib/title";
 import { lazy, Suspense } from "react";
@@ -119,7 +120,7 @@ export function Machine() {
           title="Price and limits"
           detail={
             listing
-              ? `${rupeesAnHour(listing.batchPricePaisePerMin)} an hour · stops above ${listing.gpuTempCapC}°C`
+              ? `${formatMoney(listing.pricePerHour)} an hour · stops above ${listing.gpuTempCapC}°C`
               : "Not set yet"
           }
         />

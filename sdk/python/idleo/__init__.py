@@ -18,10 +18,21 @@ from idleo import errors
 from idleo.client import Client
 from idleo.errors import IdleoError
 from idleo.images import Image, ImageNotChecked
-from idleo.money import paise, rupees
+from idleo.money import format_money, minor_units, paise, rupees
 from idleo.session import Session
 
-__all__ = ["Client", "IdleoError", "Image", "ImageNotChecked", "Session", "errors", "paise", "rupees"]
+__all__ = [
+    "Client",
+    "IdleoError",
+    "Image",
+    "ImageNotChecked",
+    "Session",
+    "errors",
+    "format_money",
+    "minor_units",
+    "paise",
+    "rupees",
+]
 
 
 def __getattr__(name: str) -> Any:

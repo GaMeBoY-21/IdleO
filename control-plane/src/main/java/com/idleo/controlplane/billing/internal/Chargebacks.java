@@ -1,6 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.identity.AccountHolds;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.nio.charset.StandardCharsets;
@@ -91,16 +91,16 @@ class Chargebacks {
             String paymentId,
             @Nullable UUID topUpId,
             @Nullable UUID userId,
-            Paise amount,
+            Money amount,
             String currency,
             @Nullable String reasonCode,
             @Nullable String phase,
             String status,
             @Nullable Instant respondBy,
-            Paise deducted,
-            Paise frozen,
-            @Nullable Paise lost,
-            @Nullable Paise released,
+            Money deducted,
+            Money frozen,
+            @Nullable Money lost,
+            @Nullable Money released,
             @Nullable String outcome,
             Instant openedAt,
             Instant receivedAt,
@@ -254,7 +254,7 @@ class Chargebacks {
                                 Comparator.comparing(CreditLot::createdAt).reversed())
                         .thenComparing(CreditLot::id))
                 .toList();
-        var bought = lots.stream().map(CreditLot::remaining).reduce(Paise.ZERO, Paise::plus);
+        var bought = lots.stream().map(CreditLot::remaining).reduce(wanted.none(), Money::plus);
         var amount = min(min(wanted, bought), wallet.available());
         if (!amount.isPositive()) {
             return;
@@ -262,7 +262,7 @@ class Chargebacks {
         var draws = Ledger.drawFrom(userId, lots, amount);
         var entries = new ArrayList<LedgerEntry>(draws);
         entries.add(LedgerEntry.credit(Account.DISPUTES_FROZEN, userId, amount));
-        var tax = Paise.ZERO;
+        var tax = wanted.none();
         for (var draw : draws) {
             var lot = ledger.lot(Objects.requireNonNull(draw.lotId()));
             var riding = gst.riding(lot, draw.amount(), true);
@@ -275,15 +275,15 @@ class Chargebacks {
             entries.addAll(gst.owed(userId, tax, false));
         }
         ledger.post(new LedgerTransaction(
-                derived(FREEZE_REF, chargeback.id() + ":" + chargeback.frozen().value()),
+                derived(FREEZE_REF, chargeback.id() + ":" + chargeback.frozen().minorUnits()),
                 FREEZE_REF,
                 chargeback.id(),
                 entries));
         jdbc.sql("update billing.chargebacks set frozen_paise = frozen_paise + :amount where id = :id")
-                .param("amount", amount.value())
+                .param("amount", amount.minorUnits())
                 .param("id", chargeback.id())
                 .update();
-        log.warn("Froze {} paise of {}'s credit for dispute {}", amount.value(), userId, chargeback.disputeId());
+        log.warn("Froze {} paise of {}'s credit for dispute {}", amount.minorUnits(), userId, chargeback.disputeId());
     }
 
     /**
@@ -292,12 +292,14 @@ class Chargebacks {
      */
     private void settle(Chargeback chargeback, Dispute dispute) {
         var userId = Objects.requireNonNull(chargeback.userId());
-        var lost = Paise.of(
-                switch (dispute.status()) {
-                    case "won" -> 0;
-                    case "lost" -> dispute.amountDeducted() > 0 ? dispute.amountDeducted() : dispute.amount();
-                    default -> dispute.amountDeducted();
-                });
+        var lost = chargeback
+                .amount()
+                .withMinorUnits(
+                        switch (dispute.status()) {
+                            case "won" -> 0;
+                            case "lost" -> dispute.amountDeducted() > 0 ? dispute.amountDeducted() : dispute.amount();
+                            default -> dispute.amountDeducted();
+                        });
         var frozen = chargeback.frozen();
         var fromFrozen = min(lost, frozen);
         var shortfall = lost.minus(fromFrozen);
@@ -310,7 +312,7 @@ class Chargebacks {
         ledger.lockWallet(userId);
         var entries = new ArrayList<LedgerEntry>();
         var lostLeft = fromFrozen;
-        var tax = Paise.ZERO;
+        var tax = lost.none();
         var creditNotes = new ArrayList<LotPart>();
         for (var part : byLot) {
             var lose = min(lostLeft, part.amount());
@@ -353,8 +355,8 @@ class Chargebacks {
                         where id = :id
                         """)
                 .param("outcome", wasLost ? "lost" : "won")
-                .param("lost", lost.value())
-                .param("released", frozen.minus(fromFrozen).value())
+                .param("lost", lost.minorUnits())
+                .param("released", frozen.minus(fromFrozen).minorUnits())
                 .param("now", Timestamp.from(now()))
                 .param("id", chargeback.id())
                 .update();
@@ -383,12 +385,12 @@ class Chargebacks {
                 "Dispute {} settled {}: {} paise lost ({} beyond the frozen credit), {} paise back",
                 chargeback.disputeId(),
                 wasLost ? "lost" : "won",
-                lost.value(),
-                shortfall.value(),
-                frozen.minus(fromFrozen).value());
+                lost.minorUnits(),
+                shortfall.minorUnits(),
+                frozen.minus(fromFrozen).minorUnits());
     }
 
-    private record LotPart(UUID lotId, Paise amount) {}
+    private record LotPart(UUID lotId, Money amount) {}
 
     private List<LotPart> frozenByLot(UUID userId, UUID chargebackId) {
         return ledger.drawnBy(userId, chargebackId, List.of(FREEZE_REF)).entrySet().stream()
@@ -432,21 +434,22 @@ class Chargebacks {
             return List.of();
         }
         return jdbc.sql("""
-                        select ref_id, sum(case direction when 'debit' then amount_paise else -amount_paise end) as net
+                        select ref_id, currency, sum(case direction when 'debit' then amount_paise else -amount_paise end) as net
                         from billing.ledger_entries
                         where lot_id = :lotId and owner_id = :userId and account = 'renter_purchased'
                           and ref_type in ('session', 'session_refund')
-                        group by ref_id
+                        group by ref_id, currency
                         having sum(case direction when 'debit' then amount_paise else -amount_paise end) > 0
                         order by min(created_at)
                         """)
                 .param("lotId", lot.get().id())
                 .param("userId", chargeback.userId())
-                .query((rs, n) -> new Spent(rs.getObject("ref_id", UUID.class), Paise.of(rs.getLong("net"))))
+                .query((rs, n) -> new Spent(
+                        rs.getObject("ref_id", UUID.class), Money.of(rs.getLong("net"), rs.getString("currency"))))
                 .list();
     }
 
-    record Spent(UUID sessionId, Paise amount) {}
+    record Spent(UUID sessionId, Money amount) {}
 
     private Chargeback lock(UUID id) {
         return jdbc.sql("select * from billing.chargebacks where id = :id for update")
@@ -455,7 +458,7 @@ class Chargebacks {
                 .single();
     }
 
-    private static Paise min(Paise a, Paise b) {
+    private static Money min(Money a, Money b) {
         return a.isGreaterThan(b) ? b : a;
     }
 
@@ -474,16 +477,16 @@ class Chargebacks {
                 rs.getString("payment_id"),
                 rs.getObject("topup_id", UUID.class),
                 rs.getObject("user_id", UUID.class),
-                Paise.of(rs.getLong("amount_paise")),
+                Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
                 rs.getString("currency"),
                 rs.getString("reason_code"),
                 rs.getString("phase"),
                 rs.getString("status"),
                 respondBy == null ? null : respondBy.toInstant(),
-                Paise.of(rs.getLong("deducted_paise")),
-                Paise.of(rs.getLong("frozen_paise")),
-                lost == null ? null : Paise.of(lost),
-                released == null ? null : Paise.of(released),
+                Money.of(rs.getLong("deducted_paise"), rs.getString("currency")),
+                Money.of(rs.getLong("frozen_paise"), rs.getString("currency")),
+                lost == null ? null : Money.of(lost, rs.getString("currency")),
+                released == null ? null : Money.of(released, rs.getString("currency")),
                 rs.getString("outcome"),
                 rs.getTimestamp("opened_at").toInstant(),
                 rs.getTimestamp("received_at").toInstant(),

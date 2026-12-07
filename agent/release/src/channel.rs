@@ -211,6 +211,9 @@ pub struct Status {
     pub earned_today_paise: Option<i64>,
     /// What the running session has earned so far; none when it hasn't said yet.
     pub earning_now_paise: Option<i64>,
+    /// The ISO 4217 code of what every amount here and in `earnings` is in; empty, from an older agent, is INR.
+    #[serde(default)]
+    pub currency: String,
     /// A renter's job is running.
     pub session_running: bool,
     /// Where the host stands with IdleO.
@@ -625,6 +628,7 @@ mod tests {
             paused_until: None,
             earned_today_paise: Some(1240),
             earning_now_paise: None,
+            currency: "INR".to_owned(),
             session_running: false,
             link_state: LinkState::Active,
             server_reachable: true,

@@ -6,6 +6,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestRates;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,7 +34,10 @@ class PublicAvailabilityTests {
                     24, new SchedulingProperties.BandDefault(24, 42)));
 
     private static List<PublicAvailability.PublicClassAvailability> rows(Map<Integer, List<Integer>> prices) {
-        return PublicAvailability.rows(prices, SCHEDULING, new PublicSiteProperties(null));
+        var hourly = new java.util.HashMap<Integer, List<HourlyPrice>>();
+        prices.forEach(
+                (gb, all) -> hourly.put(gb, all.stream().map(TestRates::inr).toList()));
+        return PublicAvailability.rows(hourly, SCHEDULING, TestRates.india().quote());
     }
 
     @Test
@@ -100,13 +106,13 @@ class PublicAvailabilityTests {
         };
         var ran = new long[] {41};
         var availability = new PublicAvailability(
-                candidates, SCHEDULING, new PublicSiteProperties(10_000L), () -> ran[0]++, clock);
+                candidates, SCHEDULING, new PublicSiteProperties(10_000L), () -> ran[0]++, clock, TestRates.none());
 
-        var first = availability.get();
+        var first = availability.get(Paise.INR);
         now[0] = now[0].plusSeconds(59);
-        assertThat(availability.get()).isSameAs(first);
+        assertThat(availability.get(Paise.INR)).isSameAs(first);
         now[0] = now[0].plusSeconds(1);
-        var later = availability.get();
+        var later = availability.get(Paise.INR);
 
         assertThat(later).isNotSameAs(first);
         assertThat(later.startingCreditPaise()).isEqualTo(10_000L);
@@ -116,6 +122,6 @@ class PublicAvailabilityTests {
                 .as("counted again only after ten minutes")
                 .isEqualTo(41);
         now[0] = now[0].plus(PublicAvailability.COUNT_TTL);
-        assertThat(availability.get().sessionsRun()).isEqualTo(42);
+        assertThat(availability.get(Paise.INR).sessionsRun()).isEqualTo(42);
     }
 }

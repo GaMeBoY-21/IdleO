@@ -1,0 +1,28 @@
+# Opening a country
+
+A country is open for renting, for hosting, for both or for neither (ADR 0066). India is open for both, and every other one is off. Two admins open one in the console; nothing in code changes.
+
+## Before you open one
+
+The console lists what's missing beside the switch (**Platform → Countries → Open**), and refuses to open the country until nothing is. All of it is decided outside the code first.
+
+1. **A company that may trade there, and advice from an accountant.** Which company sells to people in that country decides the rest.
+2. **Payments.** Stripe, or another provider, in that company's name. The keys go in the environment's SOPS Secret, never in a file or a chat.
+3. **Payouts, for hosting.** Stripe Connect has to support paying people in that country. Where no provider pays, nobody can host, and the host site says so.
+4. **Tax.** Registered where the law asks for it, and the registration added in Stripe Tax.
+5. **Legal texts from a lawyer:** the Terms, the privacy notice, the host terms and the refund policy. Their versions go in `legal.texts.<set>`, and the country uses that set. A version with "draft" in it never counts.
+6. **An exchange rate.** The European Central Bank publishes about thirty currencies. A country whose own currency isn't one of them uses US dollars.
+
+## Open it
+
+1. **Set what it uses:** its payment provider, payout provider, tax rules, language and legal texts. Only a closed country's can change. The console has no form for this yet: it's `POST /admin/v1/markets/{country}/settings`, and another admin approves it.
+2. **Ask to open it,** for renting or hosting. Another admin approves; with no one else to, it waits a day.
+3. **Everyone who asked to be told** is emailed once, within about ten minutes, and their address is deleted.
+
+## Close it
+
+**Close** works at once and needs no second admin. Nobody there can sign up, add credit, book or add a laptop, and laptops there get no new sessions. What's running finishes, and what's owed is still paid.
+
+## What can never open
+
+Cuba, Iran, North Korea and Syria, which are under comprehensive sanctions. The console has no switch for them and the database refuses them. The list is `Sanctions.COUNTRIES` and the `markets_never_sanctioned` constraint; a lawyer confirms it, and changing it is a migration.

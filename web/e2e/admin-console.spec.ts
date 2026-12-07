@@ -338,6 +338,8 @@ test.describe("on a phone, for an incident", () => {
   for (const [path, heading] of [
     ["/admin/inbox/", "Inbox"],
     ["/admin/approvals/", "Approvals"],
+    ["/admin/markets/", "Countries"],
+    ["/admin/sanctions/", "Sanctions"],
     ["/admin/flags/", "Flags"],
     ["/admin/", "Control room"],
   ] as const) {

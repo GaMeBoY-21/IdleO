@@ -350,6 +350,38 @@ class NoGpuFree(IdleoError):
     title = "No GPU is free"
 
 
+class RatesChanged(IdleoError):
+    """Exchange rates changed (HTTP 409)."""
+
+    slug = "rates-changed"
+    status = 409
+    title = "Exchange rates changed"
+
+
+class CountryNotOpen(IdleoError):
+    """Not open in your country yet (HTTP 403)."""
+
+    slug = "country-not-open"
+    status = 403
+    title = "Not open in your country yet"
+
+
+class CountryChangeRefused(IdleoError):
+    """Your country can't be changed now (HTTP 409)."""
+
+    slug = "country-change-refused"
+    status = 409
+    title = "Your country can't be changed now"
+
+
+class AccountUnderReview(IdleoError):
+    """We're checking your account (HTTP 409)."""
+
+    slug = "account-under-review"
+    status = 409
+    title = "We're checking your account"
+
+
 class SessionNotCancellable(IdleoError):
     """Session can't be cancelled (HTTP 409)."""
 
@@ -850,6 +882,10 @@ __all__ = [
     "VersionStale",
     "InsufficientCredit",
     "NoGpuFree",
+    "RatesChanged",
+    "CountryNotOpen",
+    "CountryChangeRefused",
+    "AccountUnderReview",
     "SessionNotCancellable",
     "SessionNotRunning",
     "OutputsNotReady",
@@ -953,6 +989,10 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "version-stale": VersionStale,
     "insufficient-credit": InsufficientCredit,
     "no-gpu-free": NoGpuFree,
+    "rates-changed": RatesChanged,
+    "country-not-open": CountryNotOpen,
+    "country-change-refused": CountryChangeRefused,
+    "account-under-review": AccountUnderReview,
     "session-not-cancellable": SessionNotCancellable,
     "session-not-running": SessionNotRunning,
     "outputs-not-ready": OutputsNotReady,

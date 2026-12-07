@@ -71,7 +71,7 @@ class HostsPersonalData implements PersonalData {
                                 where h.owner_user_id = :user order by g.first_seen_at
                                 """, params)),
                 new Part("hosting", "prices", rows.list(jdbc, """
-                                select p.host_id, p.workload_type, p.price_paise_per_min, p.updated_at
+                                select p.host_id, p.workload_type, p.price_per_hour, p.currency, p.updated_at
                                 from hosts.price_listings p join hosts.hosts h on h.id = p.host_id
                                 where h.owner_user_id = :user
                                 """, params)),

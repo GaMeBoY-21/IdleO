@@ -3,7 +3,7 @@ import { useAskRefund } from "@/api/wallet";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { TextArea } from "@/components/ui/Inputs";
-import { formatPaise, parseRupees } from "@/lib/money";
+import { currencySign, formatMoney, parseMoney, moneyStep } from "@/lib/money";
 import { problemMessage } from "@/lib/problems";
 
 /** Asking for bought credit back (ADR 0039): a file of its own, loaded when the renter presses "Ask for a refund". */
@@ -11,12 +11,12 @@ export function AskForm({ refundablePaise, onDone }: { refundablePaise: number; 
   const ask = useAskRefund();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const amountPaise = amount === "" ? null : parseRupees(amount);
+  const amountPaise = amount === "" ? null : parseMoney(amount);
   const amountError =
     amount !== "" && (amountPaise === null || amountPaise <= 0)
       ? "An amount in rupees, or leave it empty."
       : amountPaise !== null && amountPaise > refundablePaise
-        ? `At most ${formatPaise(refundablePaise)}.`
+        ? `At most ${formatMoney(refundablePaise)}.`
         : undefined;
 
   const submit = () => {
@@ -42,14 +42,14 @@ export function AskForm({ refundablePaise, onDone }: { refundablePaise: number; 
       noValidate
     >
       <Field
-        label="How much, in ₹"
+        label={`How much, in ${currencySign()}`}
         type="number"
         inputMode="decimal"
-        step="0.01"
-        min="0.01"
+        step={moneyStep()}
+        min={moneyStep()}
         value={amount}
         error={amountError}
-        hint={`Leave it empty for all of it, ${formatPaise(refundablePaise)} now.`}
+        hint={`Leave it empty for all of it, ${formatMoney(refundablePaise)} now.`}
         onChange={(event) => setAmount(event.target.value)}
       />
       <TextArea

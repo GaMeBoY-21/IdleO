@@ -1,83 +1,94 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatEstimate, formatPaise, formatPaiseRange } from "./money";
+import { formatEstimate, formatMoney, formatMoneyRange, formatShort, moneyInput, parseMoney } from "./money";
 
-describe("formatPaise", () => {
+describe("formatMoney", () => {
   it("formats zero and small amounts with two paise digits", () => {
-    expect(formatPaise(0)).toBe("₹0.00");
-    expect(formatPaise(1)).toBe("₹0.01");
-    expect(formatPaise(6)).toBe("₹0.06");
-    expect(formatPaise(99)).toBe("₹0.99");
-    expect(formatPaise(100)).toBe("₹1.00");
+    expect(formatMoney(0)).toBe("₹0.00");
+    expect(formatMoney(1)).toBe("₹0.01");
+    expect(formatMoney(6)).toBe("₹0.06");
+    expect(formatMoney(99)).toBe("₹0.99");
+    expect(formatMoney(100)).toBe("₹1.00");
   });
 
   it("groups thousands, lakhs and crores the Indian way", () => {
-    expect(formatPaise(49_994)).toBe("₹499.94");
-    expect(formatPaise(50_000)).toBe("₹500.00");
-    expect(formatPaise(123_456)).toBe("₹1,234.56");
-    expect(formatPaise(12_345_678)).toBe("₹1,23,456.78");
-    expect(formatPaise(100_000_000)).toBe("₹10,00,000.00");
-    expect(formatPaise(1_000_000_000)).toBe("₹1,00,00,000.00");
-    expect(formatPaise(123_456_789_012)).toBe("₹1,23,45,67,890.12");
+    expect(formatMoney(49_994)).toBe("₹499.94");
+    expect(formatMoney(50_000)).toBe("₹500.00");
+    expect(formatMoney(123_456)).toBe("₹1,234.56");
+    expect(formatMoney(12_345_678)).toBe("₹1,23,456.78");
+    expect(formatMoney(100_000_000)).toBe("₹10,00,000.00");
+    expect(formatMoney(1_000_000_000)).toBe("₹1,00,00,000.00");
+    expect(formatMoney(123_456_789_012)).toBe("₹1,23,45,67,890.12");
   });
 
   it("shows a negative amount with a true minus sign", () => {
-    expect(formatPaise(-250)).toBe("−₹2.50");
-    expect(formatPaise(-12_345_678)).toBe("−₹1,23,456.78");
+    expect(formatMoney(-250)).toBe("−₹2.50");
+    expect(formatMoney(-12_345_678)).toBe("−₹1,23,456.78");
   });
 
   it("takes bigints beyond the safe integer range exactly", () => {
-    expect(formatPaise(9_007_199_254_740_993n)).toBe("₹9,00,71,99,25,47,409.93");
+    expect(formatMoney(9_007_199_254_740_993n)).toBe("₹9,00,71,99,25,47,409.93");
   });
 
   it("refuses anything that isn't a whole number of paise", () => {
-    expect(() => formatPaise(1.5)).toThrow(RangeError);
-    expect(() => formatPaise(0.1 + 0.2)).toThrow(RangeError);
-    expect(() => formatPaise(Number.NaN)).toThrow(RangeError);
-    expect(() => formatPaise(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(() => formatPaise(2 ** 53)).toThrow(RangeError);
+    expect(() => formatMoney(1.5)).toThrow(RangeError);
+    expect(() => formatMoney(0.1 + 0.2)).toThrow(RangeError);
+    expect(() => formatMoney(Number.NaN)).toThrow(RangeError);
+    expect(() => formatMoney(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => formatMoney(2 ** 53)).toThrow(RangeError);
   });
 });
 
 describe("rupees typed by the renter", () => {
-  it("are read as text, exactly, into paise", async () => {
-    const { parseRupees } = await import("./money");
-    expect(parseRupees("500")).toBe(50_000);
-    expect(parseRupees("7.2")).toBe(720);
-    expect(parseRupees(" 0.07 ")).toBe(7);
-    expect(parseRupees("1,000")).toBeNull();
-    expect(parseRupees("1.005")).toBeNull();
-    expect(parseRupees("-1")).toBeNull();
-    expect(parseRupees("")).toBeNull();
+  it("are read as text, exactly, into paise", () => {
+    expect(parseMoney("500")).toBe(50_000);
+    expect(parseMoney("7.2")).toBe(720);
+    expect(parseMoney(" 0.07 ")).toBe(7);
+    expect(parseMoney("1,000")).toBeNull();
+    expect(parseMoney("1.005")).toBeNull();
+    expect(parseMoney("-1")).toBeNull();
+    expect(parseMoney("")).toBeNull();
   });
 });
 
-describe("₹ an hour and paise a minute", () => {
-  it("round-trip exactly for every price", async () => {
-    const { paisePerMinute, rupeesPerHour } = await import("./money");
-    for (let paise = 1; paise <= 20_000; paise++) {
-      expect(paisePerMinute(rupeesPerHour(paise))).toBe(paise);
-    }
+describe("money in other currencies", () => {
+  it("has every digit its currency has, and its sign", () => {
+    expect(formatMoney(123_456_789, "USD")).toBe("$1,234,567.89");
+    expect(formatMoney(5, "JPY")).toBe("¥5");
+    expect(formatMoney(1_250, "BHD")).toBe("BHD\u00a01.250");
+    expect(formatMoney(-250, "EUR")).toBe("−€2.50");
+    expect(formatMoneyRange(18, 24, "USD")).toBe("$0.18–0.24");
   });
 
-  it("show ₹0.60 an hour as 1 paisa a minute, and snap a price between steps down", async () => {
-    const { paisePerMinute, rupeesPerHour } = await import("./money");
-    expect(rupeesPerHour(1)).toBe("0.60");
-    expect(rupeesPerHour(12)).toBe("7.20");
-    expect(paisePerMinute("7.20")).toBe(12);
-    expect(paisePerMinute("7.79")).toBe(12);
-    expect(paisePerMinute("7.80")).toBe(13);
-    expect(paisePerMinute("0.59")).toBe(0);
-    expect(paisePerMinute("seven")).toBeNull();
+  it("is typed with as many digits as it has", () => {
+    expect(parseMoney("7.20", "USD")).toBe(720);
+    expect(parseMoney("7.2", "JPY")).toBeNull();
+    expect(parseMoney("7", "JPY")).toBe(7);
+    expect(parseMoney("1.25", "BHD")).toBe(1_250);
+    expect(moneyInput(1_250, "BHD")).toBe("1.250");
+    expect(moneyInput(7, "JPY")).toBe("7");
+  });
+
+  it("is short without its minor digits when they're zero", () => {
+    expect(formatShort(50_000)).toBe("₹500");
+    expect(formatShort(1_250)).toBe("₹12.50");
+    expect(formatShort(1_00_000)).toBe("₹1,000");
+    expect(formatShort(1_000, "USD")).toBe("$10");
+    expect(formatShort(500, "JPY")).toBe("¥500");
+  });
+
+  it("keeps an estimate's cents where a unit is worth ninety rupees", () => {
+    expect(formatEstimate(18 * 45, 24 * 45, 60, "USD")).toBe("≈ $0.14–0.18");
+    expect(formatEstimate(720 * 45, 1_080 * 45, 60)).toBe("≈ ₹5–8");
   });
 });
 
-describe("formatPaiseRange", () => {
+describe("formatMoneyRange", () => {
   it("writes the rupee sign once, and one figure when the ends meet", () => {
-    expect(formatPaiseRange(720, 1_080)).toBe("₹7.20–10.80");
-    expect(formatPaiseRange(720, 720)).toBe("₹7.20");
-    expect(formatPaiseRange(99_000, 1_20_000)).toBe("₹990.00–1,200.00");
+    expect(formatMoneyRange(720, 1_080)).toBe("₹7.20–10.80");
+    expect(formatMoneyRange(720, 720)).toBe("₹7.20");
+    expect(formatMoneyRange(99_000, 1_20_000)).toBe("₹990.00–1,200.00");
   });
 });
 
@@ -101,14 +112,14 @@ describe("formatEstimate", () => {
   });
 });
 
-describe("formatPaise and the control plane's Rupees.format", () => {
+describe("formatMoney and the control plane's MoneyText", () => {
   it("write every case in api/money-format.json alike, so an email and a screen show one figure", () => {
     const { cases } = JSON.parse(
       readFileSync(new URL("../../../api/money-format.json", import.meta.url), "utf8"),
-    ) as { cases: { paise: number; text: string }[] };
+    ) as { cases: { minorUnits: number; currency: string; text: string }[] };
     expect(cases.length).toBeGreaterThan(10);
-    for (const { paise, text } of cases) {
-      expect(formatPaise(paise), `${paise} paise`).toBe(text);
+    for (const { minorUnits, currency, text } of cases) {
+      expect(formatMoney(minorUnits, currency), `${minorUnits} ${currency}`).toBe(text);
     }
   });
 });

@@ -55,7 +55,7 @@ export function CreditHistory() {
         <>
           <CreditCard wallet={wallet} wide={wide} />
           <BillingDetailsTile details={details} />
-          <AddCredit details={details} />
+          <AddCredit details={details} packs={wallet.data?.packs} />
         </>
       }
       more={<RefundTile wallet={wallet} refunds={refunds} />}

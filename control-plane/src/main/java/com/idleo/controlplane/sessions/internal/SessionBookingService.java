@@ -1,6 +1,9 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.images.CheckedImages;
+import com.idleo.controlplane.sessions.RenterTerms;
 import com.idleo.controlplane.sessions.SessionBookings;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -31,9 +34,16 @@ class SessionBookingService implements SessionBookings {
     private final SessionStarts starts;
     private final SessionHolds holds;
     private final JdbcClient jdbc;
+    private final ExchangeRates rates;
 
     SessionBookingService(
-            SessionStore store, SessionJobs jobs, SessionStarts starts, SessionHolds holds, JdbcClient jdbc) {
+            SessionStore store,
+            SessionJobs jobs,
+            SessionStarts starts,
+            SessionHolds holds,
+            JdbcClient jdbc,
+            ExchangeRates rates) {
+        this.rates = rates;
         this.store = store;
         this.jobs = jobs;
         this.starts = starts;
@@ -59,11 +69,21 @@ class SessionBookingService implements SessionBookings {
                                 spec,
                                 session.vramNeededMb(),
                                 diskNeededMb(session),
-                                session.maxPricePaisePerMin(),
-                                session.maxSpendPaise(),
+                                session.maxPrice(),
+                                session.maxSpend(),
+                                terms(session),
                                 jobs.image(session)
                                         .map(CheckedImages.Image::cudaNeeded)
                                         .orElse(null))));
+    }
+
+    /** As the booking locked them, whatever rates do meanwhile: a session matched again converts as it first did. */
+    private RenterTerms terms(SessionStore.Session session) {
+        var currency = session.maxSpend().currency();
+        var quote = session.quoteId() == null
+                ? new ExchangeRates.Quote(null, currency, 0, null, null, java.util.Map.of())
+                : rates.quote(session.quoteId()).orElseThrow();
+        return new RenterTerms(quote, session.hostsIn(), session.renterCountry());
     }
 
     private int diskNeededMb(SessionStore.Session session) {
@@ -78,13 +98,13 @@ class SessionBookingService implements SessionBookings {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean match(UUID sessionId, int expectedVersion, UUID hostId, int pricePaisePerMin) {
+    public boolean match(UUID sessionId, int expectedVersion, UUID hostId, HourlyPrice price, HourlyPrice hostPrice) {
         return store.transition(
                         sessionId,
                         SessionEvent.MATCH,
                         "matched",
                         expectedVersion,
-                        new SessionStore.HostChange.Assign(hostId, pricePaisePerMin))
+                        new SessionStore.HostChange.Assign(hostId, price, hostPrice))
                 == SessionStore.Outcome.APPLIED;
     }
 

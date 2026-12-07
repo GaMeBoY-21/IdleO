@@ -135,11 +135,11 @@ pub struct BookingArgs {
     /// A question's answer, as `question=option`.
     #[arg(long, value_name = "QUESTION=OPTION")]
     pub preset: Vec<String>,
-    /// The most to spend on this session, in rupees; the template's usual budget if left out.
-    #[arg(long, value_name = "RUPEES")]
+    /// The most to spend on this session, in your currency; the template's usual budget if left out.
+    #[arg(long, value_name = "AMOUNT")]
     pub max_spend: Option<String>,
-    /// The highest price you'll pay, in rupees an hour; the best GPU that fits is used if left out.
-    #[arg(long, value_name = "RUPEES")]
+    /// The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out.
+    #[arg(long, value_name = "AMOUNT")]
     pub max_price: Option<String>,
     /// GPU memory, like 12GB, when the template asks.
     #[arg(long, value_name = "SIZE")]

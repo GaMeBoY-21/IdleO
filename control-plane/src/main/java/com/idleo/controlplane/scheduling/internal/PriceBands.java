@@ -1,7 +1,8 @@
 package com.idleo.controlplane.scheduling.internal;
 
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.sessions.GpuClasses;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -17,19 +18,29 @@ final class PriceBands {
     static final int TRIM_FROM = 5;
 
     /** @param sampleSize the hosts the range comes from; 0 when it's the class default */
-    record Band(int lowPaisePerMin, int highPaisePerMin, int sampleSize) {}
+    record Band(HourlyPrice low, HourlyPrice high, int sampleSize) {}
 
     private PriceBands() {}
 
-    static Band of(List<Integer> peerPrices, int vramMb, SchedulingProperties properties) {
+    /** {@code peerPrices} and the range are all in {@code quote}'s currency: the host's owner's (ADR 0066). */
+    static Band of(
+            List<HourlyPrice> peerPrices, int vramMb, SchedulingProperties properties, ExchangeRates.Quote quote) {
         if (peerPrices.size() < MIN_SAMPLE) {
             var fallback = properties.priceBandDefaults().get(gpuClassGb(vramMb));
-            return new Band(fallback.lowPaisePerMin(), fallback.highPaisePerMin(), 0);
+            return new Band(
+                    asked(HourlyPrice.ofPaisePerMinute(fallback.lowPaisePerMin()), quote),
+                    asked(HourlyPrice.ofPaisePerMinute(fallback.highPaisePerMin()), quote),
+                    0);
         }
-        var prices = peerPrices.stream().mapToInt(Integer::intValue).sorted().toArray();
-        int trim = prices.length >= TRIM_FROM ? Math.max(1, prices.length / 10) : 0;
-        var kept = Arrays.copyOfRange(prices, trim, prices.length - trim);
-        return new Band(kept[0], kept[kept.length - 1], kept.length);
+        var prices = peerPrices.stream().sorted().toList();
+        int trim = prices.size() >= TRIM_FROM ? Math.max(1, prices.size() / 10) : 0;
+        var kept = prices.subList(trim, prices.size() - trim);
+        return new Band(kept.getFirst(), kept.getLast(), kept.size());
+    }
+
+    /** A price in the owner's currency, at the reference rate: what a host asks has no margin of ours in it. */
+    static HourlyPrice asked(HourlyPrice price, ExchangeRates.Quote quote) {
+        return new HourlyPrice(quote.convert(price.perHour(), quote.currency()));
     }
 
     /** The largest class at or below the GPU's memory; the smallest class below it. */

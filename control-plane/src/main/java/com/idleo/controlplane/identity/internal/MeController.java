@@ -1,6 +1,9 @@
 package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.Countries;
+import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.Matches;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
@@ -14,15 +17,21 @@ import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +40,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -52,6 +62,9 @@ class MeController {
     private final NoticeAcceptances notices;
     private final UserSides sides;
     private final SignOuts signOuts;
+    private final AccountProfileStore profiles;
+    private final Markets markets;
+    private final String countryHeader;
 
     MeController(
             UserRepository users,
@@ -61,7 +74,13 @@ class MeController {
             EmailDeliverability deliverability,
             NoticeAcceptances notices,
             UserSides sides,
-            SignOuts signOuts) {
+            SignOuts signOuts,
+            AccountProfileStore profiles,
+            @Lazy Markets markets,
+            @Value("${markets.country-header}") String countryHeader) {
+        this.profiles = profiles;
+        this.markets = markets;
+        this.countryHeader = countryHeader;
         this.signOuts = signOuts;
         this.notices = notices;
         this.sides = sides;
@@ -81,7 +100,90 @@ class MeController {
                 NoticeStanding.of(notices.standing(user.id())),
                 sides.of(user.id(), user.userStatus() == UserStatus.WAITING).stream()
                         .map(Side::code)
-                        .toList());
+                        .toList(),
+                region(user.id()));
+    }
+
+    /**
+     * Where the account is and how it reads (ADR 0066).
+     *
+     * @param said whether the person has said their country; until they have, it's India
+     * @param renting whether renting is open there now, and {@code hosting} whether hosting is
+     */
+    record AccountRegion(
+            String country,
+            boolean said,
+            String currency,
+            String language,
+            String timeZone,
+            boolean renting,
+            boolean hosting) {}
+
+    private AccountRegion region(UUID userId) {
+        var profile = profiles.of(userId);
+        var market = markets.of(profile.country());
+        return new AccountRegion(
+                profile.country(),
+                profiles.said(userId),
+                profile.currencyCode(),
+                profile.language().toLanguageTag(),
+                profile.zone().getId(),
+                market.renting(),
+                market.hosting());
+    }
+
+    /**
+     * Where the person is and how they read; what's left out stays. A country changes the account's currency, and is refused
+     * once the account has money or a machine in another.
+     */
+    record RegionRequest(
+            @Nullable @Matches("[A-Z]{2}") String country,
+
+            @Nullable @Matches("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
+            String language,
+
+            @Nullable @Size(max = 64) String timeZone) {}
+
+    /** The country the request's address looks like, when the edge says; null when it doesn't. */
+    private @Nullable String looksLike(HttpServletRequest request) {
+        var value = countryHeader.isBlank() ? null : request.getHeader(countryHeader);
+        return value != null && Countries.ALL.contains(value) ? value : null;
+    }
+
+    /**
+     * Says where the person is: 403 {@code country-not-open} where nothing is open yet, 409 {@code country-change-refused}
+     * while the account has money or a machine in its country. Only in a browser: a key can't move a person.
+     */
+    @OpenToWaitingUsers
+    @BrowserSignInOnly
+    @PutMapping("/region")
+    @ApiResponse(
+            responseCode = "200",
+            description = "The account, where it is now",
+            content = @Content(schema = @Schema(implementation = MeResponse.class)))
+    MeResponse region(
+            @AuthenticationPrincipal CurrentUser currentUser,
+            Authentication authentication,
+            HttpServletRequest http,
+            @Valid @RequestBody RegionRequest request) {
+        ZoneId zone = null;
+        if (request.timeZone() != null) {
+            try {
+                zone = ZoneId.of(request.timeZone());
+            } catch (DateTimeException unknown) {
+                throw ApiProblem.invalid("timeZone", "isn't a time zone, like Europe/Berlin.");
+            }
+        }
+        if (request.country() != null) {
+            profiles.move(currentUser.id(), request.country(), looksLike(http));
+        }
+        if (request.language() != null || zone != null) {
+            profiles.reads(
+                    currentUser.id(),
+                    request.language() == null ? null : Locale.forLanguageTag(request.language()),
+                    zone);
+        }
+        return response(load(currentUser), authentication);
     }
 
     /**
@@ -104,12 +206,13 @@ class MeController {
 
     /**
      * Accepting the versions read; {@code ageConfirmed} is "I'm at least the minimum age", required with the first
-     * acceptance and ignored after.
+     * acceptance and ignored after. {@code country} is where they are (ADR 0066), said with it: the versions are its texts'.
      */
     record AcceptNoticesRequest(
             @NotBlank @Size(max = 40) String termsVersion,
             @NotBlank @Size(max = 40) String privacyVersion,
-            boolean ageConfirmed) {}
+            boolean ageConfirmed,
+            @Nullable @Matches("[A-Z]{2}") String country) {}
 
     /**
      * The account. {@code status} is {@code waiting} (no invite code yet), {@code active} or {@code
@@ -129,7 +232,9 @@ class MeController {
             NoticeStanding notices,
 
             @ArraySchema(schema = @Schema(allowableValues = {"renting", "hosting"}))
-            List<String> unlocked) {
+            List<String> unlocked,
+
+            AccountRegion region) {
 
         static MeResponse of(
                 User user,
@@ -137,7 +242,8 @@ class MeController {
                 int unreadNotifications,
                 boolean emailUndeliverable,
                 NoticeStanding notices,
-                List<String> unlocked) {
+                List<String> unlocked,
+                AccountRegion region) {
             return new MeResponse(
                     user.id(),
                     user.email(),
@@ -149,7 +255,8 @@ class MeController {
                     unreadNotifications,
                     emailUndeliverable,
                     notices,
-                    unlocked);
+                    unlocked,
+                    region);
         }
     }
 
@@ -272,7 +379,13 @@ class MeController {
     MeResponse acceptNotices(
             @AuthenticationPrincipal CurrentUser currentUser,
             Authentication authentication,
+            HttpServletRequest http,
             @Valid @RequestBody AcceptNoticesRequest request) {
+        if (request.country() != null) {
+            profiles.move(currentUser.id(), request.country(), looksLike(http));
+        } else if (!markets.of(profiles.of(currentUser.id()).country()).open()) {
+            throw Markets.notOpen(profiles.of(currentUser.id()).country());
+        }
         switch (notices.accept(
                 currentUser.id(), request.termsVersion(), request.privacyVersion(), request.ageConfirmed())) {
             case CHANGED ->

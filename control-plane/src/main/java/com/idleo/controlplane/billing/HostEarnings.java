@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing;
 
+import com.idleo.controlplane.HourlyPrice;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -31,8 +32,15 @@ public interface HostEarnings {
     /** What each of these sessions paid the host; a session that paid it nothing yet isn't in the map. */
     Map<UUID, Earned> bySession(UUID hostId, Collection<UUID> sessionIds);
 
-    /** The host's share of an amount charged but not settled yet, split the way a settlement splits it. */
-    long shareOf(long chargedPaise);
+    /** What the host earns in, and so what every amount here is in: its owner's currency (ADR 0066). */
+    String currencyOf(UUID hostId);
+
+    /**
+     * The host's share, in its own currency, of an amount charged but not settled yet, split the way a settlement splits it.
+     *
+     * @param charged in minor units of the renter's currency, at {@code price}, which is {@code hostPrice} to the host
+     */
+    long shareOf(long charged, HourlyPrice price, HourlyPrice hostPrice);
 
     /**
      * What the host has earned today, India's calendar day, less what was given back: the same query and day as the

@@ -1,53 +1,21 @@
 package com.idleo.controlplane;
 
+import java.util.Currency;
+
 /**
- * An amount of money in integer paise (ADR 0005, ADR 0014). Never floating point, and no arithmetic
- * that silently overflows: every operation throws {@link ArithmeticException} instead. The API carries
- * plain integer paise; formatting rupees is the web app's job.
+ * India's money (ADR 0005, ADR 0066): {@link Money} in INR, whose minor unit is the paisa. For what is INR by its nature:
+ * Razorpay and RazorpayX, GST, TDS and India's statutory limits. Anything else takes its currency from the account, the
+ * listing or the row it reads.
  */
-public record Paise(long value) implements Comparable<Paise> {
+public final class Paise {
 
-    public static final Paise ZERO = new Paise(0);
+    public static final Currency INR = Currency.getInstance("INR");
 
-    public static Paise of(long value) {
-        return new Paise(value);
-    }
+    public static final Money ZERO = Money.zero(INR);
 
-    public Paise plus(Paise other) {
-        return new Paise(Math.addExact(value, other.value));
-    }
+    private Paise() {}
 
-    public Paise minus(Paise other) {
-        return new Paise(Math.subtractExact(value, other.value));
-    }
-
-    public Paise times(long factor) {
-        return new Paise(Math.multiplyExact(value, factor));
-    }
-
-    public Paise negate() {
-        return new Paise(Math.negateExact(value));
-    }
-
-    public boolean isPositive() {
-        return value > 0;
-    }
-
-    public boolean isNegative() {
-        return value < 0;
-    }
-
-    public boolean isGreaterThan(Paise other) {
-        return value > other.value;
-    }
-
-    @Override
-    public int compareTo(Paise other) {
-        return Long.compare(value, other.value);
-    }
-
-    @Override
-    public String toString() {
-        return value + " paise";
+    public static Money of(long paise) {
+        return new Money(paise, INR);
     }
 }

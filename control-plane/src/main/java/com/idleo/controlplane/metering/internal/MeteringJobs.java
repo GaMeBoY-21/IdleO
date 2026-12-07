@@ -143,14 +143,15 @@ class MeteringJobs {
         }
         jdbc.sql("""
                         insert into metering.metered_sessions
-                            (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)
-                        values (:sessionId, :renterId, :startedAt, :maxSpend, :nextWindow, :now)
+                            (session_id, renter_id, started_at, max_spend_paise, currency, next_window_at, created_at)
+                        values (:sessionId, :renterId, :startedAt, :maxSpend, :currency, :nextWindow, :now)
                         on conflict do nothing
                         """)
                 .param("sessionId", sessionId)
                 .param("renterId", session.renterId())
                 .param("startedAt", Timestamp.from(session.startedAt()))
-                .param("maxSpend", session.maxSpendPaise())
+                .param("maxSpend", session.maxSpend().minorUnits())
+                .param("currency", session.maxSpend().currencyCode())
                 .param("nextWindow", Timestamp.from(session.startedAt().plus(window)))
                 .param("now", Timestamp.from(now()))
                 .update();
@@ -286,16 +287,9 @@ class MeteringJobs {
 
     /** The session as a settlement needs it, read again, since each settlement counts. */
     private Settlements.Metered metered(UUID sessionId) {
-        return jdbc.sql("""
-                        select renter_id, max_spend_paise, settlements from metering.metered_sessions
-                        where session_id = :sessionId
-                        """)
+        return jdbc.sql(Settlements.Metered.SELECT)
                 .param("sessionId", sessionId)
-                .query((rs, n) -> new Settlements.Metered(
-                        sessionId,
-                        rs.getObject("renter_id", UUID.class),
-                        rs.getLong("max_spend_paise"),
-                        rs.getInt("settlements")))
+                .query(Settlements.Metered::of)
                 .single();
     }
 

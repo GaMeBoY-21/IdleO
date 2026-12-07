@@ -6,7 +6,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { buttonClasses } from "@/components/ui/Button";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminHost, type AdminScore, type AdminSelfTestStatus } from "./api";
 import { RECORDS } from "./recordQueries";
@@ -314,7 +314,7 @@ function HostRecord({ id }: { id: string }) {
                   "Price",
                   found.pricePaisePerMin == null
                     ? "no listing"
-                    : `${formatPaise(found.pricePaisePerMin)} a minute (${formatPaise(found.pricePaisePerMin * 60)} an hour)`,
+                    : `${formatMoney(found.pricePaisePerMin)} a minute (${formatMoney(found.pricePaisePerMin * 60)} an hour)`,
                 ],
                 ["Disk kept free", `${found.keepFreeGb} GB`],
                 ["Agent version", found.agentVersion ?? "hasn't connected yet"],

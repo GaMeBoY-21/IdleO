@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-21
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): the notices in force are the country's
 
 ## Context
 

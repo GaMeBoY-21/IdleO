@@ -11,11 +11,11 @@ import type { QuoteState } from "./useQuote";
 
 /** "≈ ₹6–8": an option's typical minutes at the price range of the GPUs that fit now; null when there's no range. */
 export function optionCost(option: PresetOption, quote: QuoteState | null): string | null {
-  const range = quote?.kind === "quoted" ? quote.quote.pricePaisePerMin : null;
+  const range = quote?.kind === "quoted" ? quote.quote.pricePerHour : null;
   if (!range || option.minutes == null) {
     return null;
   }
-  return formatEstimate(range.min * option.minutes, range.max * option.minutes);
+  return formatEstimate(range.min * option.minutes, range.max * option.minutes, 60);
 }
 
 /**

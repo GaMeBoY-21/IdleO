@@ -12,7 +12,7 @@ import { capture, expectAccessible, fakeApi, signIn, watchConsole, type Answer }
  * Zero axe violations, no console errors. The API answers from fixtures.
  */
 const OWN_IMAGE = "/book/?service=run-code&template=custom-image";
-type QuoteBody = { maxPricePaisePerMin?: number | null; maxSpendPaise: number; vramNeededMb?: number };
+type QuoteBody = { maxPricePerHour?: number | null; maxSpendPaise: number; vramNeededMb?: number };
 
 const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer> => ({
   "/v1/me": { json: data.me(), etag: '"3"' },

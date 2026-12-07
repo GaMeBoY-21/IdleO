@@ -1,5 +1,5 @@
 import type { components } from "@/api/schema.gen";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 type Host = components["schemas"]["HostResponse"];
 
@@ -15,17 +15,30 @@ type Host = components["schemas"]["HostResponse"];
  */
 export const COMMISSION_PERCENT = 20;
 
-/** The price a host may ask, in paise a minute: at least 1 (₹0.60 an hour), at most 1,000 (₹600 an hour). */
-export const MIN_PRICE = 1;
-export const MAX_PRICE = 1_000;
+/**
+ * How a host's price moves, in minor units an hour (ADR 0066): in rupees ₹0.60 at a time, a paisa a minute, up to ₹600; in
+ * another currency a step of about a twelfth of what similar laptops ask, as a round figure, up to a hundred times that.
+ */
+export type PriceSteps = { step: number; max: number };
 
-/** One step of the price: 1 paisa a minute, ₹0.60 an hour, which is why prices move in whole steps. */
-export const stepPrice = (price: number, direction: 1 | -1): number =>
-  Math.min(MAX_PRICE, Math.max(MIN_PRICE, price + direction));
+export const RUPEE_STEPS: PriceSteps = { step: 60, max: 60_000 };
 
-/** What a price pays the host in an hour, what they keep of it and the platform's fee: paise, never fractions. */
-export function youKeep(pricePaisePerMin: number): { perHour: number; keep: number; fee: number } {
-  const perHour = pricePaisePerMin * 60;
+export function priceSteps(currency: string, typicalLow: number | undefined): PriceSteps {
+  if (currency === "INR") {
+    return RUPEE_STEPS;
+  }
+  const twelfth = Math.max(1, (typicalLow ?? 12) / 12);
+  const ten = 10 ** Math.floor(Math.log10(twelfth));
+  const step = Math.max(1, ([5, 2, 1].find((round) => round * ten <= twelfth) ?? 1) * ten);
+  return { step, max: step * 1_000 };
+}
+
+/** One step up or down, never past either end. */
+export const stepPrice = (perHour: number, direction: 1 | -1, { step, max }: PriceSteps): number =>
+  Math.min(max, Math.max(step, perHour + direction * step));
+
+/** What a price pays the host in an hour, what they keep of it and the platform's fee: minor units, never fractions. */
+export function youKeep(perHour: number): { perHour: number; keep: number; fee: number } {
   const keep = Math.floor((perHour * (100 - COMMISSION_PERCENT)) / 100);
   return { perHour, keep, fee: perHour - keep };
 }
@@ -35,8 +48,7 @@ export function youKeep(pricePaisePerMin: number): { perHour: number; keep: numb
  * rounded half up to the paisa as the control plane's `Gst.taxOn` does. The host keeps a share of the price before GST
  * (youKeep), so turning GST on changes what renters pay and never what the host earns.
  */
-export function renterPays(pricePaisePerMin: number, gstPercent: number): number {
-  const perHour = pricePaisePerMin * 60;
+export function renterPays(perHour: number, gstPercent: number): number {
   return perHour + (gstPercent > 0 ? Math.floor((perHour * gstPercent + 50) / 100) : 0);
 }
 
@@ -211,7 +223,7 @@ export function machineState(host: Host, now: number): MachineState {
     return {
       kind: "running",
       label: "Running a session",
-      detail: `Running a session · earning ${formatPaise(host.currentSession.earnedSoFarPaise)} so far${
+      detail: `Running a session · earning ${formatMoney(host.currentSession.earnedSoFarPaise)} so far${
         host.paused ? " · paused after it" : ""
       }`,
       active: true,
@@ -270,9 +282,6 @@ export function barPercent(earned: number, busiest: number): number {
   return Math.max(4, Math.round((earned * 100) / busiest));
 }
 
-/** A price as the owner reads it: paise a minute as rupees an hour, "₹10.80". */
-export const rupeesAnHour = (pricePaisePerMin: number): string => formatPaise(pricePaisePerMin * 60);
-
 /** "41 min", "2 h 04 min", "1 h": minutes as a person reads them, whole, never seconds. */
 export function formatMinutes(minutes: number): string {
   if (minutes < 60) {
@@ -299,7 +308,7 @@ export function outcomeLabel(session: Pick<HostSession, "outcome" | "givenBackPa
       return "Failed";
     case "lost":
       return session.givenBackPaise > 0
-        ? `Lost, ${formatPaise(session.givenBackPaise)} given back`
+        ? `Lost, ${formatMoney(session.givenBackPaise)} given back`
         : "Lost, nothing to give back";
     default:
       return session.outcome.charAt(0).toUpperCase() + session.outcome.slice(1);

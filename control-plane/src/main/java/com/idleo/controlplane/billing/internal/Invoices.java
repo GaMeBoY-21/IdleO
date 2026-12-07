@@ -2,6 +2,7 @@ package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -111,18 +112,18 @@ class Invoices {
             UUID userId,
             @Nullable UUID topUpId,
             @Nullable UUID creditNoteFor,
-            Paise taxable,
-            Paise cgst,
-            Paise sgst,
-            Paise igst,
-            Paise total,
+            Money taxable,
+            Money cgst,
+            Money sgst,
+            Money igst,
+            Money total,
             ObjectNode document,
             Instant issuedAt) {}
 
     /** The amounts of one document. */
-    record Totals(Paise taxable, Gst.Split tax) {
+    record Totals(Money taxable, Gst.Split tax) {
 
-        Paise total() {
+        Money total() {
             return taxable.plus(tax.total());
         }
     }
@@ -167,7 +168,7 @@ class Invoices {
      * proportion as the invoice's. Never more than the invoice less earlier credit notes against it.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    Invoice creditNote(UUID invoiceId, Paise amount, String reason) {
+    Invoice creditNote(UUID invoiceId, Money amount, String reason) {
         var original = find(invoiceId).orElseThrow(() -> new IllegalArgumentException("no invoice " + invoiceId));
         if (original.kind() == Kind.CREDIT_NOTE) {
             throw new IllegalArgumentException("a credit note can't be credited");
@@ -176,19 +177,20 @@ class Invoices {
                         select coalesce(sum(total_paise), 0) from billing.invoices
                         where credit_note_for = :id and kind = 'credit_note'
                         """).param("id", invoiceId).query(Long.class).single();
-        if (!amount.isPositive() || amount.value() + credited > original.total().value()) {
+        if (!amount.isPositive()
+                || amount.minorUnits() + credited > original.total().minorUnits()) {
             throw new IllegalArgumentException("a credit note is more than zero and at most what's left of invoice "
-                    + original.number() + ": " + (original.total().value() - credited) + " paise");
+                    + original.number() + ": " + (original.total().minorUnits() - credited) + " paise");
         }
         // The same share of each tax as the whole invoice had.
         Gst.Split tax = Gst.Split.NONE;
         if (original.total().isPositive()) {
-            long cgst = Math.multiplyExact(original.cgst().value(), amount.value())
-                    / original.total().value();
-            long sgst = Math.multiplyExact(original.sgst().value(), amount.value())
-                    / original.total().value();
-            long igst = Math.multiplyExact(original.igst().value(), amount.value())
-                    / original.total().value();
+            long cgst = Math.multiplyExact(original.cgst().minorUnits(), amount.minorUnits())
+                    / original.total().minorUnits();
+            long sgst = Math.multiplyExact(original.sgst().minorUnits(), amount.minorUnits())
+                    / original.total().minorUnits();
+            long igst = Math.multiplyExact(original.igst().minorUnits(), amount.minorUnits())
+                    / original.total().minorUnits();
             tax = new Gst.Split(Paise.of(cgst), Paise.of(sgst), Paise.of(igst));
         }
         var totals = new Totals(amount.minus(tax.total()), tax);
@@ -208,7 +210,7 @@ class Invoices {
     }
 
     /** An admin's credit note, audited with its reason in the same transaction. */
-    Invoice creditNoteByAdmin(UUID invoiceId, Paise amount, String reason, AuditTrail.Actor actor) {
+    Invoice creditNoteByAdmin(UUID invoiceId, Money amount, String reason, AuditTrail.Actor actor) {
         return Objects.requireNonNull(transactions.execute(status -> {
             var note = creditNote(invoiceId, amount, reason);
             audit.record(new AuditTrail.Entry(
@@ -218,7 +220,7 @@ class Invoices {
                     invoiceId.toString(),
                     reason.strip(),
                     Map.of(),
-                    Map.of("creditNote", note.number(), "amountPaise", amount.value())));
+                    Map.of("creditNote", note.number(), "amountPaise", amount.minorUnits())));
             return note;
         }));
     }
@@ -364,11 +366,11 @@ class Invoices {
                 .param("creditNoteFor", creditNoteFor)
                 .param("periodStart", periodStart == null ? null : Timestamp.from(periodStart))
                 .param("periodEnd", periodEnd == null ? null : Timestamp.from(periodEnd))
-                .param("taxable", totals.taxable().value())
-                .param("cgst", totals.tax().cgst().value())
-                .param("sgst", totals.tax().sgst().value())
-                .param("igst", totals.tax().igst().value())
-                .param("total", totals.total().value())
+                .param("taxable", totals.taxable().minorUnits())
+                .param("cgst", totals.tax().cgst().minorUnits())
+                .param("sgst", totals.tax().sgst().minorUnits())
+                .param("igst", totals.tax().igst().minorUnits())
+                .param("total", totals.total().minorUnits())
                 .param("document", json.writeValueAsString(document))
                 .param("issuedAt", Timestamp.from(issuedAt))
                 .update();
@@ -427,19 +429,19 @@ class Invoices {
             var line = items.addObject();
             line.put("description", text);
             line.put("sac", settings.sac());
-            line.put("taxablePaise", totals.taxable().value());
+            line.put("taxablePaise", totals.taxable().minorUnits());
             line.put("gstPercent", totals.tax().total().isPositive() ? rate : 0);
-            line.put("cgstPaise", totals.tax().cgst().value());
-            line.put("sgstPaise", totals.tax().sgst().value());
-            line.put("igstPaise", totals.tax().igst().value());
-            line.put("totalPaise", totals.total().value());
+            line.put("cgstPaise", totals.tax().cgst().minorUnits());
+            line.put("sgstPaise", totals.tax().sgst().minorUnits());
+            line.put("igstPaise", totals.tax().igst().minorUnits());
+            line.put("totalPaise", totals.total().minorUnits());
         }
         var sums = root.putObject("totals");
-        sums.put("taxablePaise", totals.taxable().value());
-        sums.put("cgstPaise", totals.tax().cgst().value());
-        sums.put("sgstPaise", totals.tax().sgst().value());
-        sums.put("igstPaise", totals.tax().igst().value());
-        sums.put("totalPaise", totals.total().value());
+        sums.put("taxablePaise", totals.taxable().minorUnits());
+        sums.put("cgstPaise", totals.tax().cgst().minorUnits());
+        sums.put("sgstPaise", totals.tax().sgst().minorUnits());
+        sums.put("igstPaise", totals.tax().igst().minorUnits());
+        sums.put("totalPaise", totals.total().minorUnits());
         root.set(kind == Kind.CREDIT_NOTE ? "creditNote" : "payment", extra);
         if (creditNoteFor != null) {
             root.put("creditNoteFor", creditNoteFor.toString());

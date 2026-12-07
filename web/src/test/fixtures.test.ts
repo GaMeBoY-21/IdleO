@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as data from "../../e2e/fixtures";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 /**
  * The invented data adds up on every screen (e2e/fixtures.ts): the review found "on hold ₹0.60" beside a session
@@ -65,6 +65,8 @@ describe("the sessions on their own", () => {
       freeExpiresAt: null,
       refundingPaise: 0,
       frozenPaise: 0,
+      currency: "INR",
+      packs: [10_000, 50_000, 100_000, 200_000],
     });
   });
 
@@ -99,10 +101,10 @@ describe("the notifications", () => {
   it("name what their session cost, as the session itself says", () => {
     const { items } = inbox();
     const finished = items.find((item) => item.kind === "session-completed")!;
-    expect(finished.body).toContain(formatPaise(completed.chargedPaise));
+    expect(finished.body).toContain(formatMoney(completed.chargedPaise));
     expect(finished.link).toBe(`/session/?id=${completed.id}#outputs`);
     const didNotFinish = items.find((item) => item.kind === "session-failed")!;
-    expect(didNotFinish.body).toContain(formatPaise(failed.chargedPaise));
+    expect(didNotFinish.body).toContain(formatMoney(failed.chargedPaise));
     expect(items.find((item) => item.kind === "low-credit")!.link).toBe(`/session/?id=${running.id}`);
   });
 });

@@ -66,7 +66,11 @@ class IdentitySecurityConfiguration {
                 SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/contact"),
                 // What's paused and whether IdleO is in maintenance, for the app's banner and the website's status
                 // line (ADR 0056).
-                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/status")));
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/status"),
+                // Which countries are open, and an email address to tell when one is (ADR 0066): limited per address.
+                SignedOutCalls.Call.of(HttpMethod.GET, "/v1/public/markets"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/public/country-waitlist"),
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/public/country-waitlist/leave")));
     }
 
     /**

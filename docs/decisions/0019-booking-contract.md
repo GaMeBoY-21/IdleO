@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-08
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): a quote says its currency, and the rates it used
 
 Sources:
 - proto/README.md "Storage layout"; ADRs 0007, 0011, 0015, 0016, 0017, 0018

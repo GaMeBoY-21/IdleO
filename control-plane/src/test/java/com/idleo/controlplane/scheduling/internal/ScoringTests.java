@@ -2,6 +2,7 @@ package com.idleo.controlplane.scheduling.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.idleo.controlplane.TestRates;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +16,8 @@ class ScoringTests {
 
     private static Scoring.Scored scored(UUID host, int price, double reliability, double bandwidth, boolean cached) {
         return new Scoring.Scored(
-                new Scoring.Candidate(host, price, "GPU-1"), Scoring.score(price, 10, reliability, bandwidth, cached));
+                new Scoring.Candidate(host, TestRates.inr(price), TestRates.inr(price), "GPU-1"),
+                Scoring.score(TestRates.inr(price), TestRates.inr(10), reliability, bandwidth, cached));
     }
 
     private static UUID best(Scoring.Scored... candidates) {
@@ -51,7 +53,8 @@ class ScoringTests {
     @Test
     void aHostWithNothingMeasuredIsNotRankedBelowAnAverageOne() {
         // 0.5 is what the hosts module gives a host with no data.
-        assertThat(Scoring.score(5, 10, 0.5, 0.5, false)).isEqualTo(Scoring.score(5, 10, 0.5, 0.5, false));
+        assertThat(Scoring.score(TestRates.inr(5), TestRates.inr(10), 0.5, 0.5, false))
+                .isEqualTo(Scoring.score(TestRates.inr(5), TestRates.inr(10), 0.5, 0.5, false));
         assertThat(best(scored(A, 5, 0.5, 0.5, false), scored(B, 5, 0.45, 0.5, false)))
                 .isEqualTo(A);
     }

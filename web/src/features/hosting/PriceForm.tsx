@@ -13,22 +13,21 @@ import { gpuName } from "@/lib/gpu";
 import {
   KEEP_FREE_MAX,
   KEEP_FREE_MIN,
-  MAX_PRICE,
-  MIN_PRICE,
   TEMP_MAX,
   TEMP_MIN,
+  priceSteps,
   stepPrice,
   renterPays,
   youKeep,
 } from "@/lib/hosting";
-import { formatPaiseRange } from "@/lib/money";
+import { formatMoney, formatMoneyRange } from "@/lib/money";
 import { problemMessage } from "@/lib/problems";
+import { region } from "@/lib/region";
 
-/** What a price falls back to when there's neither a listing nor a suggested band: ₹7.20 an hour. */
-const FALLBACK_PRICE = 12;
+/** What a price falls back to when there's neither a listing nor a suggested band: ₹7.20 an hour, or a few steps. */
+const FALLBACK_STEPS = 12;
 const DEFAULT_TEMP = 85;
 const DEFAULT_KEEP_FREE = 20;
-const STEP_LABEL = "₹0.60 an hour";
 
 /**
  * The state of a price and limits form: what the person has changed, over what the machine already has, or the middle
@@ -37,12 +36,16 @@ const STEP_LABEL = "₹0.60 an hour";
  */
 export function useListingDraft(listing: Listing | null | undefined, band: UseQueryResult<PriceBand>) {
   const [edits, setEdits] = useState<{ price?: number; temp?: number; keepFree?: string }>({});
+  const steps = priceSteps(
+    band.data?.currency ?? listing?.currency ?? region().currency,
+    band.data?.lowPerHour,
+  );
   const bandMiddle = band.data
-    ? Math.round((band.data.lowPaisePerMin + band.data.highPaisePerMin) / 2)
+    ? Math.round((band.data.lowPerHour + band.data.highPerHour) / 2 / steps.step) * steps.step
     : band.isError
-      ? FALLBACK_PRICE
+      ? FALLBACK_STEPS * steps.step
       : null;
-  const price = edits.price ?? listing?.batchPricePaisePerMin ?? bandMiddle;
+  const price = edits.price ?? listing?.pricePerHour ?? bandMiddle;
   const temp = edits.temp ?? listing?.gpuTempCapC ?? DEFAULT_TEMP;
   const keepFreeText = edits.keepFree ?? String(listing?.keepFreeGb ?? DEFAULT_KEEP_FREE);
   const keepFree = /^\d{1,4}$/.test(keepFreeText) ? Number(keepFreeText) : null;
@@ -51,7 +54,9 @@ export function useListingDraft(listing: Listing | null | undefined, band: UseQu
       ? `Choose from ${KEEP_FREE_MIN} to ${KEEP_FREE_MAX} GB.`
       : undefined;
   return {
+    /** An hour's price, in minor units of the owner's currency. */
     price,
+    steps,
     temp,
     keepFreeText,
     keepFree,
@@ -78,7 +83,8 @@ export function ListingFields({
   /** Called after a field changes (a form clears its last error). */
   onChange?: () => void;
 }) {
-  const { price, temp, keepFreeText, keepFreeError } = draft;
+  const { price, steps, temp, keepFreeText, keepFreeError } = draft;
+  const stepLabel = `${formatMoney(steps.step)} an hour`;
   const tempId = useId();
   const gpu = gpuModel === undefined ? undefined : { model: gpuModel };
   const change = (next: Parameters<typeof draft.change>[0]) => {
@@ -96,10 +102,10 @@ export function ListingFields({
         <div className="flex items-center justify-between gap-4">
           <Button
             variant="ghost"
-            aria-label={`Lower the price by ${STEP_LABEL}`}
+            aria-label={`Lower the price by ${stepLabel}`}
             className="size-14 shrink-0 rounded-full p-0"
-            disabled={price === null || price <= MIN_PRICE}
-            onClick={() => price !== null && change({ price: stepPrice(price, -1) })}
+            disabled={price === null || price <= steps.step}
+            onClick={() => price !== null && change({ price: stepPrice(price, -1, steps) })}
           >
             <Minus aria-hidden="true" className="size-5" strokeWidth={2} />
           </Button>
@@ -114,17 +120,17 @@ export function ListingFields({
             ) : (
               <>
                 <span className="sr-only">Price: </span>
-                <Money paise={price * 60} />
+                <Money paise={price} />
                 <span className="sr-only"> an hour</span>
               </>
             )}
           </output>
           <Button
             variant="ghost"
-            aria-label={`Raise the price by ${STEP_LABEL}`}
+            aria-label={`Raise the price by ${stepLabel}`}
             className="size-14 shrink-0 rounded-full p-0"
-            disabled={price === null || price >= MAX_PRICE}
-            onClick={() => price !== null && change({ price: stepPrice(price, 1) })}
+            disabled={price === null || price >= steps.max}
+            onClick={() => price !== null && change({ price: stepPrice(price, 1, steps) })}
           >
             <Plus aria-hidden="true" className="size-5" strokeWidth={2} />
           </Button>
@@ -162,7 +168,7 @@ export function ListingFields({
               <>
                 Other {gpu ? gpuName(gpu.model) : "GPUs like yours"}s charge{" "}
                 <span className="tabular">
-                  {formatPaiseRange(band.data.lowPaisePerMin * 60, band.data.highPaisePerMin * 60)}
+                  {formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)}
                 </span>{" "}
                 an hour. A lower price gets picked more often.
               </>
@@ -170,7 +176,7 @@ export function ListingFields({
               <>
                 Hosts with a GPU like yours usually charge{" "}
                 <span className="tabular">
-                  {formatPaiseRange(band.data.lowPaisePerMin * 60, band.data.highPaisePerMin * 60)}
+                  {formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)}
                 </span>{" "}
                 an hour. A lower price gets picked more often.
               </>
@@ -231,9 +237,9 @@ export function ListingFields({
 
 /**
  * A machine's price and limits (docs/design/hosting/price-phone.html), shared by its own screen and the last step of
- * adding one: the price in ₹0.60 steps, what the owner keeps of it, the range others charge, the temperature it
- * stops at, the disk kept free, and that it takes one session at a time. Prices are rupees an hour on screen and paise
- * a minute in the API (1 paisa a minute is exactly ₹0.60 an hour), always whole numbers of paise.
+ * adding one: the price in steps, what the owner keeps of it, the range others charge, the temperature it
+ * stops at, the disk kept free, and that it takes one session at a time. Prices are an hour's, on screen and in
+ * the API, in whole minor units of the owner's currency (ADR 0066).
  */
 export function PriceForm({
   host,
@@ -260,7 +266,7 @@ export function PriceForm({
         if (draft.valid && price !== null && keepFree !== null) {
           save.mutate(
             {
-              batchPricePaisePerMin: price,
+              pricePerHour: price,
               gpuTempCapC: temp,
               keepFreeGb: keepFree,
             },

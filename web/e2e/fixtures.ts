@@ -1,6 +1,6 @@
 import endings from "../../api/endings.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";
-import { formatPaise } from "../src/lib/money";
+import { formatMoney } from "../src/lib/money";
 
 type Schemas = components["schemas"];
 export type Session = Schemas["SessionResponse"];
@@ -44,7 +44,19 @@ export const me = (
   emailUndeliverable: false,
   notices: NOTICES_ACCEPTED,
   unlocked,
+  region: INDIA,
 });
+
+/** Where an account is and how it reads (ADR 0066): India, as everyone here is. */
+export const INDIA = {
+  country: "IN",
+  said: true,
+  currency: "INR",
+  language: "en",
+  timeZone: "Asia/Kolkata",
+  renting: true,
+  hosting: true,
+};
 
 /** The Terms and privacy notice in force (ADR 0037), as the server reports them for someone who agreed. */
 export const NOTICES_ACCEPTED = {
@@ -59,6 +71,7 @@ export const NOTICES_ACCEPTED = {
 export const meNew = () => ({
   ...me("2026-10-07T06:30:00Z", "waiting", []),
   notices: { ...NOTICES_ACCEPTED, accepted: false, ageConfirmed: false },
+  region: { ...INDIA, said: false },
 });
 
 /** A suspended or banned account (ADR 0038): the server reports both the same way. */
@@ -188,6 +201,7 @@ export const templateList: Template[] = [
   {
     id: "qlora-finetune",
     ownImage: false,
+    currency: "INR",
     service: "fine-tune",
     name: "Fine-tune your model (LoRA)",
     description: "Bring your model and your examples; you get back a LoRA adapter for your model.",
@@ -297,6 +311,7 @@ export const templateList: Template[] = [
   {
     id: "run-python",
     ownImage: false,
+    currency: "INR",
     service: "run-code",
     name: "Run your Python project",
     description:
@@ -363,6 +378,7 @@ export const templateList: Template[] = [
   {
     id: "custom-image",
     ownImage: true,
+    currency: "INR",
     service: "run-code",
     name: "Use my own image",
     description:
@@ -418,6 +434,7 @@ export const templateList: Template[] = [
   {
     id: "echo-input",
     ownImage: false,
+    currency: "INR",
     service: "diagnostics",
     name: "Echo an input",
     description: "Reads its input and parameters back, proving the job saw them exactly.",
@@ -471,6 +488,7 @@ export const templateList: Template[] = [
   {
     id: "cuda-smoke-test",
     ownImage: false,
+    currency: "INR",
     service: "diagnostics",
     name: "CUDA smoke test",
     description: "Checks the GPU answers and CUDA works, in about 20 seconds.",
@@ -502,6 +520,7 @@ export const availability = {
       hostsOnline: 3,
       hostsIdle: 2,
       pricePaisePerMin: { min: 12, median: 14, max: 18 },
+      pricePerHour: { min: 720, median: 840, max: 1080 },
     },
     {
       gpuModel: GPU_3060.model,
@@ -509,6 +528,7 @@ export const availability = {
       hostsOnline: 2,
       hostsIdle: 1,
       pricePaisePerMin: { min: 6, median: 7, max: 8 },
+      pricePerHour: { min: 360, median: 420, max: 480 },
     },
     {
       gpuModel: GPU_4090.model,
@@ -516,10 +536,12 @@ export const availability = {
       hostsOnline: 1,
       hostsIdle: 0,
       pricePaisePerMin: { min: 30, median: 30, max: 30 },
+      pricePerHour: { min: 1800, median: 1800, max: 1800 },
     },
   ],
+  currency: "INR",
 };
-export const noAvailability = { gpus: [] };
+export const noAvailability = { gpus: [], currency: "INR" };
 
 type State =
   | "REQUESTED"
@@ -689,6 +711,11 @@ function build(spec: Spec): Built {
       hostId: started !== null && live ? "01a11300-0000-7000-8000-0000000000aa" : null,
       pricePaisePerMin: spec.state === "REQUESTED" || spec.state === "NO_HOST_FREE" ? null : price,
       maxPricePaisePerMin: maxPrice,
+      currency: "INR",
+      pricePerHour: spec.state === "REQUESTED" || spec.state === "NO_HOST_FREE" ? null : price * 60,
+      maxPricePerHour: maxPrice * 60,
+      hostsIn: "anywhere",
+      conversion: null,
       maxSpendPaise: maxSpend,
       vramNeededMb: template.minVramMb,
       maxRuntimeSeconds: template.defaultMaxRuntimeSeconds,
@@ -818,6 +845,8 @@ export function account(specs: Spec[], { grant = GRANT, createdAt = "2026-09-01T
       freeExpiresAt: null,
       refundingPaise: 0,
       frozenPaise: 0,
+      currency: "INR",
+      packs: [10_000, 50_000, 100_000, 200_000],
     },
     sessions,
     history: entries,
@@ -1123,6 +1152,13 @@ export function quote(
   }
   const holdPaise = Math.min(30 * ceiling, maxSpendPaise);
   const fitting = free.filter((gpu) => gpu.pricePaisePerMin.min <= ceiling);
+  const range =
+    fitting.length === 0
+      ? null
+      : {
+          min: Math.min(...fitting.map((gpu) => gpu.pricePerHour.min)),
+          max: Math.max(...fitting.map((gpu) => gpu.pricePerHour.max)),
+        };
   return {
     ceilingPaisePerMin: ceiling,
     vramNeededMb,
@@ -1130,23 +1166,27 @@ export function quote(
     availablePaise: wallet.availablePaise,
     enoughCredit: wallet.availablePaise >= holdPaise,
     hostsFitNow: fitting.reduce((sum, gpu) => sum + gpu.hostsIdle, 0),
-    pricePaisePerMin:
-      fitting.length === 0
-        ? null
-        : {
-            min: Math.min(...fitting.map((gpu) => gpu.pricePaisePerMin.min)),
-            max: Math.max(...fitting.map((gpu) => gpu.pricePaisePerMin.max)),
-          },
+    pricePaisePerMin: range && { min: range.min / 60, max: range.max / 60 },
+    pricePerHour: range,
+    ceilingPerHour: ceiling * 60,
+    currency: "INR",
+    conversion: null,
   };
 }
 
 /** How the fake API answers a quote's body: the quote, or no-gpu-free (409) when nothing fits and no ceiling is given. */
 export function quoteAnswer(
-  body: { maxPricePaisePerMin?: number | null; maxSpendPaise: number; vramNeededMb?: number },
+  body: { maxPricePerHour?: number | null; maxSpendPaise: number; vramNeededMb?: number },
   wallet: Wallet = asha.wallet,
   fits = availability,
 ) {
-  const answer = quote(body.maxPricePaisePerMin, body.maxSpendPaise, wallet, fits, body.vramNeededMb ?? 0);
+  const answer = quote(
+    body.maxPricePerHour == null ? null : body.maxPricePerHour / 60,
+    body.maxSpendPaise,
+    wallet,
+    fits,
+    body.vramNeededMb ?? 0,
+  );
   return answer === null ? { status: 409, problem: "no-gpu-free" } : { json: answer };
 }
 
@@ -1336,7 +1376,7 @@ export const inbox = (unread = 3): Schemas["InboxPage"] => {
       3,
       "session-completed",
       "Fine-tune a model finished",
-      `It cost ${formatPaise(completed.chargedPaise)}. Your outputs are ready to download.`,
+      `It cost ${formatMoney(completed.chargedPaise)}. Your outputs are ready to download.`,
       `/session/?id=${completed.id}#outputs`,
       40 * MINUTE,
     ),
@@ -1344,7 +1384,7 @@ export const inbox = (unread = 3): Schemas["InboxPage"] => {
       2,
       "session-failed",
       "Fine-tune a model didn't finish",
-      `${failedWhy.sentence} It cost ${formatPaise(failed.chargedPaise)}. ${failedWhy.next}`,
+      `${failedWhy.sentence} It cost ${formatMoney(failed.chargedPaise)}. ${failedWhy.next}`,
       `/session/?id=${failed.id}`,
       3 * HOUR,
     ),
@@ -1365,7 +1405,7 @@ export const newMessage = (): InboxItem => ({
   id: id(40_005),
   kind: "session-completed",
   title: "Fine-tune a model finished",
-  body: `It cost ${formatPaise(stopped.chargedPaise)}. Your outputs are ready to download.`,
+  body: `It cost ${formatMoney(stopped.chargedPaise)}. Your outputs are ready to download.`,
   link: `/session/?id=${stopped.id}#outputs`,
   createdAt: NOW.toISOString(),
   site: "app",

@@ -33,6 +33,8 @@ def report(state: str = "open", **over: object) -> dict[str, object]:
 def test_a_quote_sends_what_a_booking_would_and_books_nothing(fake, tmp_path):
     quote = {
         "holdPaise": 12000,
+        "currency": "INR",
+        "ceilingPerHour": 1200,
         "availablePaise": 5000,
         "enoughCredit": False,
         "hostsFitNow": 2,
@@ -97,7 +99,7 @@ def test_the_credits_history_stops_at_the_limit_and_the_month_is_summed(fake, tm
     }
     page = {"entries": [entry, entry], "nextCursor": "more"}
     fake.route("GET", "/v1/wallet/transactions", lambda r: httpx.Response(200, json=page))
-    usage = {"month": "2026-12", "minutes": 90, "spentPaise": 1800, "days": []}
+    usage = {"month": "2026-12", "minutes": 90, "spentPaise": 1800, "days": [], "currency": "INR"}
     fake.route("GET", "/v1/usage", lambda r: httpx.Response(200, json=usage))
     client = fake.client(tmp_path)
     assert [one.amount_paise for one in client.credit_history(limit=2)] == [50000, 50000]

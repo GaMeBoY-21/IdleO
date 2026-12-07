@@ -1,6 +1,7 @@
 package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
@@ -42,7 +43,7 @@ class PayoutRuns {
     private static final Logger log = LoggerFactory.getLogger(PayoutRuns.class);
 
     /** RazorpayX's smallest payout (https://razorpay.com/docs/api/x/payouts/create/vpa/): 100 paise. */
-    static final Paise RAZORPAYX_MINIMUM = Paise.of(100);
+    static final Money RAZORPAYX_MINIMUM = Paise.of(100);
 
     private final JdbcClient jdbc;
     private final PayoutService payouts;

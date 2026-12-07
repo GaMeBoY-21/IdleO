@@ -47,7 +47,7 @@ s.outputs.download("./out")
 - `inputs` names each of the template's inputs: a folder or file on your computer (uploaded first, paths kept, carried on if a first try was cut off), an `https://` link the job fetches itself, or the id of an upload you made before. `client.templates.list()` says what each template takes: its inputs, parameters (`params={"epochs": 2}`) and questions (`presets=`).
 - `run()` checks your arguments against the template before it uploads anything, books with an Idempotency-Key it keeps until the API answers, and returns a `Session` without waiting. `client.sessions.create()` books with links and existing uploads only.
 - `s.wait()` returns the settled session, or raises if it didn't complete: `NoGpuFree`, or `SessionNotCompleted` (which carries the session). `s.wait(check=False)` never raises for that.
-- Money is whole paise everywhere. `idleo.rupees(12_345_678)` is `"₹1,23,456.78"`.
+- Money is whole minor units of your account's currency, whatever the name says: `max_spend_paise=200_00` is ₹200 in India, and $200 for an account in dollars. `s.currency` says which, and `idleo.format_money(12_345_678, s.currency)` writes it, `"₹1,23,456.78"`.
 - In a Jupyter notebook, `wait()`, `logs(follow=True)` and uploads show a status line that updates in place. Anywhere else they are silent unless you pass `progress=True`.
 
 ## When it fails

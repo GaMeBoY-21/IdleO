@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/region";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SectionHeader } from "@/components/ui/Headers";
@@ -216,7 +217,7 @@ function TicketForm({ painted }: { painted: boolean }) {
         value={message}
         onChange={(event) => setMessage(event.target.value)}
         error={missing && message.trim() === "" ? "Write your message." : undefined}
-        hint={`${message.length.toLocaleString("en-IN")} of ${MAX_MESSAGE.toLocaleString("en-IN")} characters`}
+        hint={`${formatCount(message.length)} of ${formatCount(MAX_MESSAGE)} characters`}
       />
       <Field
         label="Where we answer"

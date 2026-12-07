@@ -1,6 +1,11 @@
 package com.idleo.controlplane.hosts.internal;
 
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.SanctionsScreening;
 import com.idleo.controlplane.hosts.HostGpus;
 import com.idleo.controlplane.hosts.HostOwners;
 import java.security.SecureRandom;
@@ -29,9 +34,22 @@ class HostService implements HostOwners, HostGpus {
     private final JdbcClient jdbc;
     private final IdGenerator ids;
     private final Clock clock;
+    private final AccountProfiles profiles;
+    private final Markets markets;
+    private final SanctionsScreening sanctions;
     private final SecureRandom random = new SecureRandom();
 
-    HostService(HostRepository hosts, JdbcClient jdbc, IdGenerator ids, Clock clock) {
+    HostService(
+            HostRepository hosts,
+            JdbcClient jdbc,
+            IdGenerator ids,
+            Clock clock,
+            AccountProfiles profiles,
+            Markets markets,
+            SanctionsScreening sanctions) {
+        this.profiles = profiles;
+        this.markets = markets;
+        this.sanctions = sanctions;
         this.hosts = hosts;
         this.jdbc = jdbc;
         this.ids = ids;
@@ -43,7 +61,17 @@ class HostService implements HostOwners, HostGpus {
     /** A GPU the host's agent reported; gone once a later Hello left it out. */
     record ReportedGpu(String model, int vramMb, boolean gone) {}
 
+    /**
+     * A new machine of the owner's: refused where hosting isn't open (ADR 0066), and while a name of theirs waits for an admin
+     * against a sanctions list.
+     */
     Host create(UUID ownerUserId, String name) {
+        markets.requireHosting(profiles.of(ownerUserId).country());
+        if (sanctions.held(ownerUserId)) {
+            throw ApiProblem.of(
+                    Problem.ACCOUNT_UNDER_REVIEW,
+                    "We're checking something about your account before you add a laptop.");
+        }
         return hosts.save(Host.newHost(ids.newId(), ownerUserId, name, Instant.now(clock)));
     }
 

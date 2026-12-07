@@ -32,7 +32,7 @@ export function LiveTile({
 }) {
   const running = session.state === "RUNNING";
   const label = stateOf("session", session.state).label;
-  const price = session.pricePaisePerMin == null ? null : <Money paise={session.pricePaisePerMin * 60} />;
+  const price = session.pricePerHour == null ? null : <Money paise={session.pricePerHour} />;
   return (
     <Tile
       tone="raised"

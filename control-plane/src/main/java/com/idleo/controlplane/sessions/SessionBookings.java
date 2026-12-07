@@ -1,5 +1,7 @@
 package com.idleo.controlplane.sessions;
 
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Money;
 import gpu.agent.v1.Session.SessionSpec;
 import java.time.Instant;
 import java.util.Collection;
@@ -18,6 +20,8 @@ public interface SessionBookings {
     /**
      * What a session needs from a host, and what the renter will pay.
      *
+     * @param maxPrice the most an hour, and {@code maxSpend} the most in all, in the renter's currency
+     * @param terms the quote the booking locked, and where its host may be (ADR 0066)
      * @param attempt the attempt being booked: 1, and one more after each lost host
      * @param spec what it runs, as the agent's Offer and StartSession carry it
      * @param diskNeededMb the free disk a host needs for its uploaded inputs and scratch disk, with a margin
@@ -33,14 +37,18 @@ public interface SessionBookings {
             SessionSpec spec,
             int vramNeededMb,
             int diskNeededMb,
-            int maxPricePaisePerMin,
-            long maxSpendPaise,
+            HourlyPrice maxPrice,
+            Money maxSpend,
+            RenterTerms terms,
             @org.jspecify.annotations.Nullable String cudaNeeded) {}
 
     Optional<BookingRequest> bookingRequest(UUID sessionId);
 
-    /** REQUESTED to MATCHED on {@code hostId} at {@code pricePaisePerMin}, if the session is still at {@code version}. */
-    boolean match(UUID sessionId, int expectedVersion, UUID hostId, int pricePaisePerMin);
+    /**
+     * REQUESTED to MATCHED on {@code hostId}, if the session is still at {@code version}: at {@code price} in the renter's
+     * currency, which is {@code hostPrice} in the host's.
+     */
+    boolean match(UUID sessionId, int expectedVersion, UUID hostId, HourlyPrice price, HourlyPrice hostPrice);
 
     /**
      * MATCHED to PROVISIONING: the host's agent accepted the offer to run the session on {@code gpuUuid}. In

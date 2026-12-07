@@ -103,7 +103,7 @@ class FreeCreditExpiry {
         // Named by the lot and what it held, so a second run the same day posts nothing, and a lot that expired only in
         // part (a hold was on it) expires the rest under a name of its own.
         var txnId = UUID.nameUUIDFromBytes(
-                (EXPIRY_REF + ":" + lotId + ":" + lot.remaining().value()).getBytes(StandardCharsets.UTF_8));
+                (EXPIRY_REF + ":" + lotId + ":" + lot.remaining().minorUnits()).getBytes(StandardCharsets.UTF_8));
         ledger.post(new LedgerTransaction(
                 txnId,
                 EXPIRY_REF,
@@ -111,6 +111,6 @@ class FreeCreditExpiry {
                 List.of(
                         LedgerEntry.debitLot(Account.RENTER_WALLET, userId, amount, lotId),
                         LedgerEntry.credit(Account.FREE_CREDIT_EXPIRED, null, amount))));
-        return amount.value();
+        return amount.minorUnits();
     }
 }

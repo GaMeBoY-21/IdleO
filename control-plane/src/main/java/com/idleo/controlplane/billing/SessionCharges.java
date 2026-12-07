@@ -1,8 +1,10 @@
 package com.idleo.controlplane.billing;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Charging a session's minutes (ADR 0017), for metering. Each settlement is one balanced ledger transaction:
@@ -12,29 +14,89 @@ import java.util.UUID;
  */
 public interface SessionCharges {
 
-    /** What one host earned in a settlement, before commission: its minutes times its price. */
-    record Part(UUID hostId, Paise amount) {}
+    /**
+     * One host's part of a settlement: what the renter is charged for its minutes, before tax, and what those minutes are
+     * worth to the host before commission, in its own currency (ADR 0066).
+     *
+     * @param amount in the renter's currency, already rounded
+     * @param worthSixtieths in sixtieths of a minor unit of {@code hostCurrency}, exact: its minutes times its price an hour
+     * @param quoteId the quote the booking locked, when the two currencies differ
+     * @param carried what the host's earlier parts of this session left below a minor unit ({@link HostShare#carried})
+     */
+    record Part(
+            UUID hostId,
+            Money amount,
+            long worthSixtieths,
+            Currency hostCurrency,
+            @Nullable UUID quoteId,
+            long carried) {
+
+        /** A part whose host earns in the renter's currency, at a whole number of minor units. */
+        public Part(UUID hostId, Money amount) {
+            this(hostId, amount, Math.multiplyExact(amount.minorUnits(), 60), amount.currency(), null, 0);
+        }
+    }
 
     /**
      * @param holdTarget what the hold is topped up to afterwards, at most: 30 minutes at the session's price,
      *     capped by what's left of its spending cap. The renter's available balance limits it further.
      */
-    record Charge(UUID sessionId, UUID renterId, UUID txnId, List<Part> parts, Paise holdTarget) {}
+    record Charge(UUID sessionId, UUID renterId, UUID txnId, List<Part> parts, Money holdTarget) {}
 
-    /** An amount split into the host's share and the platform's commission. */
-    record Split(Paise amount, Paise hostShare, Paise commission) {}
+    /** An amount split into the host's share and the platform's commission, in one currency. */
+    record Split(Money amount, Money hostShare, Money commission) {}
 
-    /** One host's part of a settlement: what it was charged for, and its share of that. */
-    record HostShare(UUID hostId, Paise amount, Paise share) {}
+    /**
+     * One host's part of a settlement as it was posted.
+     *
+     * @param share the host's share in the renter's currency, at the reference rate
+     * @param earned the same in the host's currency, which its payable was credited
+     * @param margin our margin on the conversion, out of what's left of {@code amount} after the share
+     * @param carried what's left of the host's share below a minor unit, in six-thousandths of one, for its next part
+     */
+    record HostShare(
+            UUID hostId,
+            Money amount,
+            Money share,
+            Money earned,
+            Money margin,
+            @Nullable UUID quoteId,
+            long carried) {
 
-    /** What a settlement charged, in all and for each host. */
-    record Charged(Paise amount, Paise hostShare, Paise commission, List<HostShare> hosts) {}
+        /** A part whose host earns in the renter's currency. */
+        public HostShare(UUID hostId, Money amount, Money share) {
+            this(hostId, amount, share, share, amount.none(), null, 0);
+        }
+    }
 
-    /** Settles a charge; its parts must add up to more than zero. */
+    /** What a settlement charged, in all and for each host; {@code commission} has the margin in it. */
+    record Charged(Money amount, Money hostShare, Money commission, List<HostShare> hosts) {}
+
+    /**
+     * Settles a charge. Minutes worth less than a minor unit may come to nothing this time, once an earlier charge was
+     * rounded up over them: nothing is posted, and nothing is charged.
+     */
     Charged settle(Charge charge);
 
-    /** One host's share of a refund, in the proportions of the settlement it reverses. */
-    record RefundPart(UUID hostId, Paise host, Paise platform) {}
+    /**
+     * One host's part of a refund, in the proportions of the settlement it reverses.
+     *
+     * @param host the host's part in the renter's currency, and {@code earned} the same in the host's own
+     * @param platform ours, {@code margin} of it from the conversion's margin
+     */
+    record RefundPart(
+            UUID hostId,
+            Money host,
+            Money platform,
+            Money earned,
+            Money margin,
+            @Nullable UUID quoteId) {
+
+        /** A part whose host earned in the renter's currency. */
+        public RefundPart(UUID hostId, Money host, Money platform) {
+            this(hostId, host, platform, host, platform.none(), null);
+        }
+    }
 
     /**
      * Gives charged minutes back: credits the renter's wallet, and debits each host's payable and the platform's
@@ -46,8 +108,8 @@ public interface SessionCharges {
     int commissionPercent();
 
     /** Splits {@code amount} into the host's share, rounded down, and the commission, which keeps the rest. */
-    static Split split(Paise amount, int commissionPercent) {
-        var hostShare = Paise.of(Math.multiplyExact(amount.value(), 100 - commissionPercent) / 100);
+    static Split split(Money amount, int commissionPercent) {
+        var hostShare = amount.withMinorUnits(Math.multiplyExact(amount.minorUnits(), 100 - commissionPercent) / 100);
         return new Split(amount, hostShare, amount.minus(hostShare));
     }
 }

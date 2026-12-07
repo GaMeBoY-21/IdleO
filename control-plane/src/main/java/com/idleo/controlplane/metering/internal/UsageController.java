@@ -1,5 +1,6 @@
 package com.idleo.controlplane.metering.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.identity.CurrentUser;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -26,12 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnWebApplication
 class UsageController {
 
-    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
-
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final AccountProfiles profiles;
 
-    UsageController(JdbcClient jdbc, Clock clock) {
+    UsageController(JdbcClient jdbc, Clock clock, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -39,32 +40,35 @@ class UsageController {
     record UsageDay(LocalDate date, long spentPaise, long minutes) {}
 
     /**
-     * @param month {@code 2026-11}, in India
+     * @param month {@code 2026-11}, where the renter is
+     * @param currency what the amounts are in (ADR 0066)
      * @param days the first of the month to today, oldest first
      */
-    record MonthUsage(String month, long spentPaise, long minutes, List<UsageDay> days) {}
+    record MonthUsage(String month, long spentPaise, long minutes, List<UsageDay> days, String currency) {}
 
     @GetMapping("/v1/usage")
     MonthUsage usage(@AuthenticationPrincipal CurrentUser user) {
-        var today = Instant.now(clock).atZone(IST).toLocalDate();
+        var profile = profiles.of(user.id());
+        var zone = profile.zone();
+        var today = Instant.now(clock).atZone(zone).toLocalDate();
         var month = YearMonth.from(today);
-        var from = Timestamp.from(month.atDay(1).atStartOfDay(IST).toInstant());
+        var from = Timestamp.from(month.atDay(1).atStartOfDay(zone).toInstant());
         var spent = new HashMap<LocalDate, Long>();
         var minutes = new HashMap<LocalDate, Long>();
         add(spent, minutes, 1, """
-                select (s.settled_at at time zone 'Asia/Kolkata')::date as day,
+                select (s.settled_at at time zone :zone)::date as day,
                        sum(s.amount_paise) as paise, sum(s.minutes) as minutes
                 from metering.settlements s join metering.metered_sessions m using (session_id)
                 where m.renter_id = :renter and s.settled_at >= :from
                 group by 1
-                """, user, from);
+                """, user, from, zone);
         add(spent, minutes, -1, """
-                select (w.created_at at time zone 'Asia/Kolkata')::date as day,
+                select (w.created_at at time zone :zone)::date as day,
                        sum(w.refunded_paise) as paise, sum(w.refunded_minutes) as minutes
                 from metering.waivers w join metering.metered_sessions m using (session_id)
                 where m.renter_id = :renter and w.created_at >= :from
                 group by 1
-                """, user, from);
+                """, user, from, zone);
         var days = new ArrayList<UsageDay>();
         for (var day = month.atDay(1); !day.isAfter(today); day = day.plusDays(1)) {
             days.add(new UsageDay(
@@ -74,7 +78,8 @@ class UsageController {
                 month.toString(),
                 days.stream().mapToLong(UsageDay::spentPaise).sum(),
                 days.stream().mapToLong(UsageDay::minutes).sum(),
-                days);
+                days,
+                profile.currencyCode());
     }
 
     private void add(
@@ -83,11 +88,16 @@ class UsageController {
             int sign,
             String sql,
             CurrentUser user,
-            Timestamp from) {
-        jdbc.sql(sql).param("renter", user.id()).param("from", from).query(rs -> {
-            var day = rs.getObject("day", LocalDate.class);
-            spent.merge(day, sign * rs.getLong("paise"), Long::sum);
-            minutes.merge(day, sign * rs.getLong("minutes"), Long::sum);
-        });
+            Timestamp from,
+            ZoneId zone) {
+        jdbc.sql(sql)
+                .param("renter", user.id())
+                .param("from", from)
+                .param("zone", zone.getId())
+                .query(rs -> {
+                    var day = rs.getObject("day", LocalDate.class);
+                    spent.merge(day, sign * rs.getLong("paise"), Long::sum);
+                    minutes.merge(day, sign * rs.getLong("minutes"), Long::sum);
+                });
     }
 }

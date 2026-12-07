@@ -32,7 +32,7 @@ groups:
       - alert: NoticesStopped
         # No instance has finished a task that sends notices on a timer (each turns every few minutes) for 6 hours: owners
         # aren't told what a week earned, or renters that their outputs are about to be deleted.
-        expr: min by (task) (tasks_age_seconds{job="control-plane"}) > 6 * 3600
+        expr: min by (task) (tasks_age_seconds{job="control-plane", task!~"exchange-rates|sanctions-lists"}) > 6 * 3600
         for: 10m
         labels:
           severity: page
@@ -40,6 +40,18 @@ groups:
         annotations:
           summary: 'Notices on a timer ({{ $labels.task }}) have stopped going out.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#notices-stopped
+
+      - alert: OutsideListsStale
+        # No instance has read the European Central Bank's rates, or every sanctions list that was due, for 12 hours (both are
+        # looked for every hour). The last ones stay in use: rates for a week, then only bookings within one currency.
+        expr: min by (task) (tasks_age_seconds{job="control-plane", task=~"exchange-rates|sanctions-lists"}) > 12 * 3600
+        for: 10m
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: 'We can''t read {{ $labels.task }} from outside; the last ones are still in use.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#outside-lists-stale
 
       - alert: AgentsDropped
         # More than half the connected agents went within 5 minutes, from at least 4: one home connection is the

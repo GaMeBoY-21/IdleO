@@ -141,6 +141,7 @@ class KeyRouteTests {
                         "PUT /v1/me/notifications",
                         // The Terms, and the person's own data and account (ADR 0037).
                         "POST /v1/me/notices",
+                        "PUT /v1/me/region",
                         "POST /v1/me/exports",
                         "POST /v1/me/deletion",
                         "POST /v1/me/deletion/confirm",

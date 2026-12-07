@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/region";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ScrollText } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -119,7 +120,7 @@ export function Logs({
           <span className="font-medium text-ink-subtle">
             {newest?.kind === "line"
               ? ` · ${newest.text}`
-              : ` · ${count.toLocaleString("en-IN")} ${count === 1 ? "line" : "lines"}`}
+              : ` · ${formatCount(count)} ${count === 1 ? "line" : "lines"}`}
           </span>
         </span>
         <ChevronDown

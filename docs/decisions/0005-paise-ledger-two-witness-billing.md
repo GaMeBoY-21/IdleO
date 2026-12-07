@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-04
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): amounts are in any currency, and a price is an hour's, not a minute's
 
 ## Context
 

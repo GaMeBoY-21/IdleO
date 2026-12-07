@@ -1,13 +1,16 @@
 package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.AccountLimits;
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.PersonalDataMask;
+import com.idleo.controlplane.SanctionsScreening;
 import com.idleo.controlplane.billing.HostPayouts;
 import com.idleo.controlplane.identity.AccountStandings;
 import com.idleo.controlplane.payouts.PayoutSettled;
@@ -82,6 +85,9 @@ class PayoutService {
 
     private final Flags flags;
 
+    private final SanctionsScreening sanctions;
+    private final AccountProfiles profiles;
+
     PayoutService(
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
@@ -98,7 +104,11 @@ class PayoutService {
             PayoutsMetrics metrics,
             AccountStandings standings,
             AccountLimits limits,
-            Flags flags) {
+            Flags flags,
+            SanctionsScreening sanctions,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
+        this.sanctions = sanctions;
         this.flags = flags;
         this.limits = limits;
         this.standings = standings;
@@ -155,6 +165,8 @@ class PayoutService {
         NO_METHOD("there's no UPI ID payouts may go to"),
         /** Suspended for misconduct as a host (ADR 0041): nothing is paid until the suspension is lifted. */
         ACCOUNT_HELD("their payouts are held while they're suspended"),
+        /** A name of theirs is on a sanctions list, and an admin hasn't cleared it (ADR 0066). */
+        SANCTIONS_REVIEW("a sanctions match waits to be decided"),
         ON_HOLD("their UPI ID changed too recently"),
         NO_PAN("there's no verified PAN"),
         IN_PROGRESS("a payout is already on its way"),
@@ -176,7 +188,7 @@ class PayoutService {
      * verified PAN (unless {@code legal.tds.pay-without-pan}), no other payout on its way, and at least {@code minimum}
      * payable. Nothing is sent yet.
      */
-    Outcome create(UUID userId, String kind, @Nullable UUID runId, Paise minimum) {
+    Outcome create(UUID userId, String kind, @Nullable UUID runId, Money minimum) {
         return Optional.ofNullable(transactions.execute(status -> {
                     jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
                             .param("key", "payout:" + userId)
@@ -215,10 +227,10 @@ class PayoutService {
                             .param("kind", kind)
                             .param("methodId", method.id())
                             .param("fundAccountId", method.fundAccountId())
-                            .param("gross", payout.gross().value())
-                            .param("tds", payout.tds().value())
-                            .param("fee", payout.fee().value())
-                            .param("net", payout.net().value())
+                            .param("gross", payout.gross().minorUnits())
+                            .param("tds", payout.tds().minorUnits())
+                            .param("fee", payout.fee().minorUnits())
+                            .param("net", payout.net().minorUnits())
                             .param("section", deduction[0].section())
                             .param("basisPoints", deduction[0].basisPoints())
                             .param("year", FinancialYear.of(now).name())
@@ -240,6 +252,13 @@ class PayoutService {
     private Eligibility eligibility(UUID userId, Instant now) {
         if (standings.payoutsHeld(userId) || limits.payoutsHeld(userId)) {
             return new Eligibility(NotPaid.ACCOUNT_HELD, null, null);
+        }
+        if (sanctions.held(userId)) {
+            return new Eligibility(NotPaid.SANCTIONS_REVIEW, null, null);
+        }
+        if (!profiles.of(userId).currency().equals(Paise.INR)) {
+            // RazorpayX pays UPI IDs in India, in rupees (ADR 0066).
+            return new Eligibility(NotPaid.NO_METHOD, null, null);
         }
         var method = methods.inUse(userId).orElse(null);
         if (method == null || method.fundAccountId() == null || !method.state().equals("active")) {
@@ -278,7 +297,7 @@ class PayoutService {
             @Nullable NotPaid leftOut,
             @Nullable String upiMasked) {}
 
-    Quote quote(UUID userId, Paise minimum) {
+    Quote quote(UUID userId, Money minimum) {
         var now = now();
         var eligible = eligibility(userId, now);
         var position = ledger.position(userId);
@@ -293,7 +312,7 @@ class PayoutService {
             return new Quote(0, recovered, held, 0, 0, 0, eligible.notPaid(), upi);
         }
         long gross = position.payablePaise();
-        if (gross < minimum.value() || gross <= 0) {
+        if (gross < minimum.minorUnits() || gross <= 0) {
             return new Quote(gross, recovered, held, 0, 0, 0, NotPaid.TOO_LITTLE, upi);
         }
         var deduction = tax.of(userId, Paise.of(gross), now, eligible.pan());
@@ -302,26 +321,30 @@ class PayoutService {
                 gross,
                 recovered,
                 held,
-                deduction.tds().value(),
-                fee.value(),
-                gross - deduction.tds().value() - fee.value(),
+                deduction.tds().minorUnits(),
+                fee.minorUnits(),
+                gross - deduction.tds().minorUnits() - fee.minorUnits(),
                 null,
                 upi);
     }
 
     /** The owner's part of RazorpayX's charge (only when hosts pay it), never leaving less than RazorpayX's ₹1. */
-    private Paise fee(Paise afterTax) {
+    private Money fee(Money afterTax) {
         var fees = properties.fees();
         if (fees.paidBy() != PayoutsProperties.PaidBy.HOST || fees.hostFeePaise() == 0) {
             return Paise.ZERO;
         }
-        return Paise.of(Math.max(0, Math.min(fees.hostFeePaise(), afterTax.value() - 100)));
+        return Paise.of(Math.max(0, Math.min(fees.hostFeePaise(), afterTax.minorUnits() - 100)));
     }
 
     /** Asks RazorpayX to pay a created payout; safe to call again, which is how {@link #resend} retries. */
     void send(UUID payoutId) {
         var payout = find(payoutId).orElseThrow();
         if (!payout.status().equals("created")) {
+            return;
+        }
+        if (sanctions.held(payout.userId())) {
+            // A name matched since it was made (ADR 0066): it waits, made but unsent, until an admin clears it.
             return;
         }
         if (flags.paused(Flag.PAYOUTS_SEND)) {

@@ -5,7 +5,9 @@ import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Inputs";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
-import { PRICE_STEP } from "@/lib/money";
+import { countryName } from "@/lib/countries";
+import { currencySign, moneyStep } from "@/lib/money";
+import { region } from "@/lib/region";
 import { hoursAndMinutes, type BookValues } from "./form";
 import { ParamFields } from "./ParamFields";
 import { advancedParams, asksGpuMemory } from "./steps";
@@ -18,6 +20,7 @@ export function advancedSummary(template: Template): string {
     ...(asksGpuMemory(template) ? [] : ["GPU memory"]),
     "time limit",
     "the most per hour",
+    "where it can run",
   ];
   // "Learning rate" reads "learning rate" mid-line; "LoRA rank" stays as it is.
   const inLine = (name: string) =>
@@ -90,16 +93,25 @@ export function Advanced({
               </Select>
             )}
             <Field
-              label="The most per hour, in ₹ (optional)"
+              label={`The most per hour, in ${currencySign()} (optional)`}
               type="number"
               inputMode="decimal"
-              step={PRICE_STEP}
-              min={PRICE_STEP}
+              step={moneyStep()}
+              min={moneyStep()}
               placeholder="We pick"
               hint="Leave it empty and we match the best free GPU. Set it, and only GPUs at this price or less."
               error={errors.maxPerHour?.message}
               {...form.register("maxPerHour")}
             />
+            <Select
+              label="Where it can run"
+              hint="Your files go to the laptop it runs on. Fewer GPUs fit when you narrow it."
+              {...form.register("hostsIn")}
+            >
+              <option value="anywhere">Anywhere</option>
+              <option value="my-country">Only hosts in {countryName(region().country)}</option>
+              <option value="eu">Only hosts in the EU</option>
+            </Select>
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-small font-medium">Time limit</legend>
               <div className="grid grid-cols-2 gap-2">

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-24
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): credit is in the account's currency; everything about GST and Razorpay is India's
 
 ## Context
 

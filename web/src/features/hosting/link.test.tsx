@@ -14,7 +14,8 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   band: {
-    data: undefined as { lowPaisePerMin: number; highPaisePerMin: number; sampleSize: number } | undefined,
+    data: undefined as
+      { lowPerHour: number; highPerHour: number; currency: string; sampleSize: number } | undefined,
     isError: false,
     isLoading: false,
   },
@@ -49,7 +50,7 @@ beforeEach(() => {
   mocks.link.data = pending;
   mocks.link.isError = false;
   mocks.link.error = null;
-  mocks.band.data = { lowPaisePerMin: 12, highPaisePerMin: 20, sampleSize: 0 };
+  mocks.band.data = { lowPerHour: 720, highPerHour: 1_200, currency: "INR", sampleSize: 0 };
   mocks.band.isError = false;
   mocks.approve.mutate.mockReset();
   mocks.deny.mutate.mockReset();
@@ -85,7 +86,7 @@ describe("the approval page", () => {
     await user().click(screen.getByRole("button", { name: "Approve and start earning" }));
     expect(mocks.approve.mutate).toHaveBeenCalledWith({
       name: "ASUS ROG Strix",
-      batchPricePaisePerMin: 16,
+      pricePerHour: 960,
       gpuTempCapC: 85,
       keepFreeGb: 20,
     });
@@ -100,7 +101,7 @@ describe("the approval page", () => {
     await user().type(screen.getByLabelText("Name"), "  Nikki's laptop ");
     await user().click(screen.getByRole("button", { name: "Approve and start earning" }));
     expect(mocks.approve.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Nikki's laptop", batchPricePaisePerMin: 17 }),
+      expect.objectContaining({ name: "Nikki's laptop", pricePerHour: 1_020 }),
     );
   });
 

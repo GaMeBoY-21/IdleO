@@ -49,6 +49,10 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/version-stale` | 412 | Changed since it was read | The resource changed since the ETag in If-Match was read. Read it again and retry. |
 | `/problems/insufficient-credit` | 402 | Not enough credit | The booking's hold (30 minutes at the maximum price, up to the maximum spend) is more than the available credit. |
 | `/problems/no-gpu-free` | 409 | No GPU is free | The booking left out its price ceiling, so the server uses the highest price among the GPUs that fit right now, and none fits right now. Nothing was created; try again shortly, or set a ceiling. |
+| `/problems/rates-changed` | 409 | Exchange rates changed | The booking named the exchange rates it was quoted, and they aren't the current ones any more. Nothing was created: quote it again to see the new price. |
+| `/problems/country-not-open` | 403 | Not open in your country yet | IdleO isn't open for this in the account's country yet. Leave an email address at POST /v1/public/country-waitlist to be told when it is. |
+| `/problems/country-change-refused` | 409 | Your country can't be changed now | The account holds money in its country's currency, or has a machine listed there, so it stays in that country. The detail says which. |
+| `/problems/account-under-review` | 409 | We're checking your account | Something about the account waits for a person here to look at it, and this can't be done meanwhile. Nothing is lost: it carries on once they have. |
 | `/problems/session-not-cancellable` | 409 | Session can't be cancelled | Only a session that hasn't run (REQUESTED, MATCHED or PROVISIONING) can be cancelled; stop a running one. |
 | `/problems/session-not-running` | 409 | Session isn't running | Only a RUNNING session can be stopped: cancel one that hasn't started; one that has ended can't be stopped. |
 | `/problems/outputs-not-ready` | 409 | Outputs not ready | Outputs can be downloaded once the session is COMPLETED. |

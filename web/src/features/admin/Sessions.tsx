@@ -6,7 +6,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { RECORDS } from "./recordQueries";
@@ -181,7 +181,7 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
                 </Cell>
                 <Cell>{session.hostId ? <Id value={session.hostId} page="host" /> : "—"}</Cell>
                 <Cell className="tabular">
-                  {session.pricePaisePerMin == null ? "—" : `${formatPaise(session.pricePaisePerMin)}/min`}
+                  {session.pricePaisePerMin == null ? "—" : `${formatMoney(session.pricePaisePerMin)}/min`}
                 </Cell>
                 <Cell>
                   <RelativeTime value={session.createdAt} />
@@ -247,8 +247,8 @@ function SessionRecord({ id }: { id: string }) {
                   [
                     "Price",
                     summary.pricePaisePerMin == null
-                      ? `at most ${formatPaise(summary.maxPricePaisePerMin)}/min`
-                      : `${formatPaise(summary.pricePaisePerMin)}/min`,
+                      ? `at most ${formatMoney(summary.maxPricePaisePerMin)}/min`
+                      : `${formatMoney(summary.pricePaisePerMin)}/min`,
                   ],
                   ["Spending cap", <Money key="cap" paise={summary.maxSpendPaise} />],
                   [
@@ -258,7 +258,7 @@ function SessionRecord({ id }: { id: string }) {
                       {found.settled
                         ? ""
                         : found.accruedPaise > 0
-                          ? `, and ${formatPaise(found.accruedPaise)} not settled yet`
+                          ? `, and ${formatMoney(found.accruedPaise)} not settled yet`
                           : ", so far"}
                     </span>,
                   ],
@@ -281,7 +281,7 @@ function SessionRecord({ id }: { id: string }) {
                 onOpenChange={setStopping}
                 record={found.session}
                 title="Force-stop this session?"
-                change={`Its agent stops it at once, without a checkpoint. It settles like any stopped session: the minutes it ran are charged (${formatPaise(found.chargedPaise + found.accruedPaise)} so far), and the renter is told we stopped it.`}
+                change={`Its agent stops it at once, without a checkpoint. It settles like any stopped session: the minutes it ran are charged (${formatMoney(found.chargedPaise + found.accruedPaise)} so far), and the renter is told we stopped it.`}
                 confirm="Force stop"
                 destructive
                 onConfirm={async (reason) => {
@@ -311,7 +311,7 @@ function SessionRecord({ id }: { id: string }) {
                         <Cell>
                           <Id value={attempt.hostId} page="host" />
                         </Cell>
-                        <Cell className="tabular">{formatPaise(attempt.pricePaisePerMin)}/min</Cell>
+                        <Cell className="tabular">{formatMoney(attempt.pricePaisePerMin)}/min</Cell>
                         <Cell>
                           {attempt.runningAt ? <RelativeTime value={attempt.runningAt} /> : "never ran"}
                         </Cell>

@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/region";
 import type { UploadInfo } from "@/api/queries";
 import { formatBytes } from "./bytes";
 import { formatRelative } from "./time";
@@ -12,7 +13,7 @@ export const uploadName = (upload: Pick<UploadInfo, "name" | "fileCount">) =>
  */
 export function uploadFacts(upload: UploadInfo, now: number): string {
   const size = formatBytes(upload.sizeBytes);
-  const files = upload.fileCount > 1 ? `${upload.fileCount.toLocaleString("en-IN")} files` : null;
+  const files = upload.fileCount > 1 ? `${formatCount(upload.fileCount)} files` : null;
   const when =
     upload.status === "pending"
       ? "still uploading"

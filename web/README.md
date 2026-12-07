@@ -212,7 +212,7 @@ Each development server (`pnpm dev`, `pnpm dev:host`, `pnpm dev:admin`) serves `
 | `src/api/` | The typed client, the 401 retry, the queries and their cache rules, the home's kept figures, the event stream (`stream.ts`, `session-follower.ts`, `useLiveSession.ts`) and logs |
 | `src/components/` | The shell (bars, menu) and the UI components |
 | `src/features/` | The screens: `home`, `book` (the screen generator, the upload manager, the quote), `files` (My files), `session` (live: figures, logs, checkpoints), `sessions`, `credit`, `sign-in`, and `admin` (the console, its client with the admin session held in memory, the action sheet) |
-| `src/lib/money.ts` | `formatPaise`, the only way money is shown |
+| `src/lib/money.ts` | `formatMoney`, the only way money is shown |
 | `e2e/` | Playwright: screens (`*screens.spec.ts`), layout shift, Firebase sign-in, the journeys, Lighthouse, the 10 MiB log, the gallery recordings; `fixtures.ts` is the one builder of invented data, and its figures add up (`src/test/fixtures.test.ts`) |
 | `scripts/` | The theme generator, post-build (CSP, screens, pre-render), the server, the size check, the font subset, the gallery |
 

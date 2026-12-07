@@ -31,6 +31,7 @@ def template(**over: Any) -> dict[str, Any]:
         "maxRuntimeCapSeconds": 900,
         "minVramMb": 6144,
         "ownImage": False,
+        "currency": "INR",
         "inputs": [
             {
                 "name": "model",
@@ -106,6 +107,9 @@ def session(state: str = "REQUESTED", settled: bool = False, **over: Any) -> dic
         "presets": {},
         "lowCredit": False,
         "maxPricePaisePerMin": 5,
+        "maxPricePerHour": 300,
+        "currency": "INR",
+        "hostsIn": "anywhere",
         "maxRuntimeSeconds": 300,
         "maxSpendPaise": 1000,
         "vramNeededMb": 6144,

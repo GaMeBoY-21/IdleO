@@ -36,7 +36,7 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 2. **Requesting is like a ride.** The renter says what to run and gives their data, then presses "Request a GPU". We match the best free GPU that fits, right now; they never choose a GPU or type a price. They see the price range and an estimate before they request, and pay the matched GPU's price by the minute.
 3. **Money is always exact and always visible where it matters:** credit, the price before requesting, the cost so far while a session runs, and the final charge.
    - Rupees are formatted from integer paise with Indian digit grouping (₹1,23,456.78), never through floating point.
-   - There is one formatting function in the whole app, `formatPaise` in `web/src/lib/money.ts`. It refuses anything that isn't a whole number of paise.
+   - There is one formatting function in the whole app, `formatMoney` in `web/src/lib/money.ts`. It refuses anything that isn't a whole number of minor units, and writes the account's currency unless it's given another.
    - Money is always shown in tabular figures, so digits line up and don't jitter as they change.
 4. **The app never lies about state.**
    - Live data looks live: a session that's running shows when it was last refreshed.
@@ -334,7 +334,7 @@ From 1200 px every signed-in screen is laid out for the screen, not as the phone
 - **Frame and grid** (`components/shell/Layout.tsx`): the content runs the full width of the window, no maximum and no centred column; side padding 14 px on a phone, 32 from 768 px and 40 from 1200 px; 12 columns with a 16 px gap (20 px from 1680 px), 6 columns on a tablet. A screen that fills the window (Hosting) is 100% of the height less 32 px above and 48 px below (`FIT_FRAME`, `fit-screen`).
 - **The shell** is the left sidebar (see Navigation): the wordmark, the site's destinations, and the account at the bottom, with the credit in a panel on Home and Credit. Appearance (Match my device, Light, Dark) is under Account, in Profile. A phone has the bottom tab bar instead.
 - **Rails** (`RailColumns`): a left column of 400 px (320 px for Account) of summary cards and the rest beside it, stacked on a tablet. The live session, Hosting's pages, Credit and Account use it; the left column's first card is dark.
-- **Tiles hold their space:** no more than about 35% of a card is empty at 1440 × 900. A card is as tall as its content, or two cards share a row's height; one with nothing to say isn't drawn (no free GPUs, a log with under two loss values, a host with no sessions). Figures are tabular and come only from the API; money is `formatPaise`.
+- **Tiles hold their space:** no more than about 35% of a card is empty at 1440 × 900. A card is as tall as its content, or two cards share a row's height; one with nothing to say isn't drawn (no free GPUs, a log with under two loss values, a host with no sessions). Figures are tabular and come only from the API; money is `formatMoney`.
 - **Rules that stay:** one dark primary button on a screen; touch targets of 44 px or more; no layout shift, so a skeleton is exactly its card's height; the first screen's requests are only what it needs to paint, and the cards that need more ask after the paint (`useAfterPaint`).
 
 **Home** (approved `AppHome`), a column of rows under the page padding (32 px above, 48 px below), 24 px apart:
@@ -380,7 +380,7 @@ One component for each pattern, on every site (ADR 0059). A screen that builds i
 | Confirm and sheet | `ConfirmDialog` (what will happen, the button that does it, the way out), `Sheet` | components/ui/Sheet.tsx |
 | State chip | `StatusChip`, from the one map in lib/states.ts; `Tag` for a label that isn't a state | components/ui/StatusChip.tsx |
 | Key-value list, figures | `KeyValueList` (`columns` or `split`), `StatGrid` and `StatTile` | components/ui/KeyValues.tsx |
-| Money, times, counts | `formatPaise`, lib/time.ts, `count()` and `percent()` | lib/money.ts, lib/time.ts, lib/format.ts |
+| Money, times, counts | `formatMoney`, lib/time.ts, `count()` and `percent()` | lib/money.ts, lib/time.ts, lib/format.ts |
 
 ## States and chips
 
@@ -394,7 +394,7 @@ Every state on every site comes from one map (`src/lib/states.ts`): each kind of
 
 ## Formats
 
-- Money: `formatPaise`, Indian grouping (₹1,23,456.00). Numbers in tables are right-aligned in tabular figures.
+- Money: `formatMoney`, Indian grouping (₹1,23,456.00). Numbers in tables are right-aligned in tabular figures.
 - Times: India's time; relative ("18 min ago") with the exact time on hover (`RelativeTime`).
 - Counts: `count(n, "day")` gives "1 day", "2 days", grouped the Indian way; percentages `percent(n)`, a whole number with no space.
 

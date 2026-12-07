@@ -1,5 +1,6 @@
 package com.idleo.controlplane.hosts.internal;
 
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.UserDirectory;
@@ -76,7 +77,7 @@ class HostLinks {
     /** What the owner confirmed: the name, and the listing the host starts with. */
     record Terms(
             String name,
-            int batchPricePaisePerMin,
+            HourlyPrice price,
             int gpuTempCapC,
             @Nullable Integer keepFreeGb) {}
 
@@ -219,7 +220,7 @@ class HostLinks {
             }
             var host = hosts.create(userId, terms.name());
             var keepFree = terms.keepFreeGb();
-            listings.put(userId, host.id(), terms.batchPricePaisePerMin(), terms.gpuTempCapC(), keepFree)
+            listings.put(userId, host.id(), terms.price(), terms.gpuTempCapC(), keepFree)
                     .orElseThrow();
             jdbc.sql("""
                             update hosts.host_links set approved_by = :user, approved_at = :now, host_id = :host

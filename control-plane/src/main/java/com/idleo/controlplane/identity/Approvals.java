@@ -1,7 +1,7 @@
 package com.idleo.controlplane.identity;
 
 import com.idleo.controlplane.AdminPermission;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.Instant;
@@ -180,5 +180,5 @@ public interface Approvals {
             String reason);
 
     /** Whether a refund of this much needs a second admin: above {@code identity.approvals.refund-limit}. */
-    boolean refundNeedsApproval(Paise amount);
+    boolean refundNeedsApproval(Money amount);
 }

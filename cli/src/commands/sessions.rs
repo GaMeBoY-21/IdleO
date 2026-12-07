@@ -10,7 +10,7 @@ use crate::context::Context;
 use crate::error::Result;
 use crate::follow::{Outcome, Show, fetch, follow};
 use crate::logs::LogReader;
-use crate::money::format_paise;
+use crate::money::format_money;
 use crate::sessions::{cost, describe, exit_for, parse_id, state_words, why_ended};
 use crate::table::table;
 use crate::time::ago;
@@ -43,7 +43,7 @@ pub async fn ls(ctx: &Context, args: &LsArgs) -> Result<()> {
                     session.id.to_string(),
                     state_words(&session.state),
                     session.template_id.clone(),
-                    format_paise(cost(session)),
+                    format_money(cost(session), &session.currency),
                     ago(session.created_at, now),
                 ]
             })
@@ -82,7 +82,11 @@ pub async fn watch(ctx: &Context, args: &SessionId) -> Result<()> {
 
 /// The last line of following a settled session: what it cost, and why it ended if it didn't complete.
 fn finish(ctx: &Context, session: &SessionResponse) -> Result<()> {
-    ctx.say(format!("Finished: {}. Charged {}.", state_words(&session.state), format_paise(session.charged_paise)));
+    ctx.say(format!(
+        "Finished: {}. Charged {}.",
+        state_words(&session.state),
+        format_money(session.charged_paise, &session.currency)
+    ));
     if let Some(why) = why_ended(session) {
         ctx.say(why);
     }

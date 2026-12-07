@@ -14,6 +14,8 @@ export type KeptMe = {
   unreadNotifications: number;
   /** The sides the account has unlocked (ADR 0058); missing from what an older visit kept. */
   unlocked?: string[];
+  /** Where the account is and how it reads (ADR 0066), so a first paint is in its currency. */
+  region?: components["schemas"]["AccountRegion"];
 };
 
 export const KEPT_ME_KEY = ["kept-me"] as const;
@@ -25,4 +27,5 @@ export const keptMe = (me: components["schemas"]["MeResponse"]): KeptMe => ({
   accepted: me.notices.accepted,
   unreadNotifications: me.unreadNotifications,
   unlocked: me.unlocked,
+  region: me.region,
 });

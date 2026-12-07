@@ -2,8 +2,9 @@ package com.idleo.controlplane.billing.internal;
 
 import static com.idleo.controlplane.billing.internal.LedgerEntry.credit;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ExportRows;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.Rupees;
 import com.idleo.controlplane.hosts.HostOwners;
@@ -36,13 +37,17 @@ class BillingPersonalData implements PersonalData {
 
     private final CreditRefunds refunds;
 
+    private final AccountProfiles profiles;
+
     BillingPersonalData(
             JdbcClient jdbc,
             ExportRows rows,
             HostOwners owners,
             Ledger ledger,
             TransactionTemplate transactions,
-            @org.springframework.context.annotation.Lazy CreditRefunds refunds) {
+            @org.springframework.context.annotation.Lazy CreditRefunds refunds,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.refunds = refunds;
         this.jdbc = jdbc;
         this.rows = rows;
@@ -245,7 +250,9 @@ class BillingPersonalData implements PersonalData {
             var free = ledger.spendable(userId).stream()
                     .filter(lot -> lot.kind() == CreditLot.Kind.FREE)
                     .toList();
-            var credit = free.stream().map(CreditLot::remaining).reduce(Paise.ZERO, Paise::plus);
+            var credit = free.stream()
+                    .map(CreditLot::remaining)
+                    .reduce(profiles.of(userId).none(), Money::plus);
             if (!credit.isPositive()) {
                 return;
             }

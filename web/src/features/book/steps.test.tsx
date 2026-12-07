@@ -52,10 +52,12 @@ describe("a service's screen, from its template", () => {
       "prompt_template",
     ]);
     expect(advancedSummary(fineTune)).toBe(
-      "Epochs, learning rate, LoRA rank, pack short examples together, prompt format, GPU memory, time limit, the most per hour · sensible defaults set",
+      "Epochs, learning rate, LoRA rank, pack short examples together, prompt format, GPU memory, time limit, the most per hour, where it can run · sensible defaults set",
     );
     // Run your code asks for GPU memory as a question, so Advanced doesn't.
-    expect(advancedSummary(runCode)).toBe("Time limit, the most per hour · sensible defaults set");
+    expect(advancedSummary(runCode)).toBe(
+      "Time limit, the most per hour, where it can run · sensible defaults set",
+    );
   });
 
   it("shows a preset's options with their typical time and cost, and choosing one sets its parameters", async () => {
@@ -63,7 +65,7 @@ describe("a service's screen, from its template", () => {
     const step = stepsOf(fineTune).find((s): s is Extract<Step, { kind: "preset" }> => s.kind === "preset")!;
     const price = {
       kind: "quoted" as const,
-      quote: { ...data.quote(null, 10_000)!, pricePaisePerMin: { min: 12, max: 18 } },
+      quote: { ...data.quote(null, 10_000)!, pricePerHour: { min: 720, max: 1_080 } },
     };
     render(
       <Form initial={defaultValues(fineTune)}>

@@ -114,6 +114,8 @@ struct Inner {
     reachable: bool,
     earned_today: Option<i64>,
     earning_now: Option<i64>,
+    /// What IdleO says every amount is in; empty until it has, and from one that doesn't.
+    currency: String,
     session_running: bool,
     gpu_util: Option<u32>,
     /// The busiest GPU's latest temperature, for the host's heat limit and the window.
@@ -209,6 +211,7 @@ impl Host {
             reachable: false,
             earned_today: None,
             earning_now: None,
+            currency: String::new(),
             session_running: false,
             gpu_util: None,
             gpu_temp: None,
@@ -371,6 +374,7 @@ impl Host {
             paused_until,
             earned_today_paise: inner.earned_today,
             earning_now_paise: inner.earning_now.filter(|_| inner.session_running),
+            currency: inner.currency.clone(),
             session_running: inner.session_running,
             link_state: inner.link,
             server_reachable: inner.reachable,
@@ -537,6 +541,7 @@ impl Host {
         inner.availability.set_pause(pause);
         inner.earned_today = Some(status.earned_today_paise);
         inner.earning_now = status.earning_now_paise;
+        inner.currency.clone_from(&status.currency);
         let now = OffsetDateTime::now_utc();
         inner.server_seen_at = Some(now);
         let earnings = Earnings {

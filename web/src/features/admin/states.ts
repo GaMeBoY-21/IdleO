@@ -106,6 +106,17 @@ const CONSOLE_STATES = {
     low: { label: "Low", tone: "neutral" },
   },
   /** A kill switch (ADR 0056). */
+  market: {
+    open: { label: "Open", tone: "success" },
+    closed: { label: "Off", tone: "neutral" },
+    sanctioned: { label: "Sanctioned", tone: "danger" },
+  },
+  /** A name on a sanctions list (ADR 0066). */
+  sanctions: {
+    open: { label: "To decide", tone: "warning" },
+    cleared: { label: "Someone else", tone: "neutral" },
+    confirmed: { label: "Confirmed", tone: "danger" },
+  },
   flag: {
     running: { label: "On", tone: "success" },
     paused: { label: "Paused", tone: "danger" },

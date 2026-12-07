@@ -65,10 +65,20 @@ identity:
     totp-key: dGVzdHMtb25seS1hZG1pbi10b3RwLWtleS0zMmJ5dGU=
 
 # PANs sealed under the tests' committed key (the prod profile refuses it), checked by the fake (ADR 0040).
+# No test reads the real lists: one that needs names keeps its own.
+markets:
+  sanctions:
+    ofac-url: ""
+    un-url: ""
+    eu-url: ""
+
 billing:
   # As sessions.outputs-warning below: only its own test sends these.
   weekly-earnings:
     every: 24h
+  # No test reads the bank's rates: one that needs rates keeps its own.
+  exchange-rates:
+    url: ""
   payer-hash:
     pepper: dGVzdHMtb25seS1wYXllci1wZXBwZXItMzItYnl0ZXM=
 

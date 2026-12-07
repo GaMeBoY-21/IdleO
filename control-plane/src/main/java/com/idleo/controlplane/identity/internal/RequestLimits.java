@@ -46,6 +46,7 @@ class RequestLimits implements HandlerInterceptor {
     private static final String ADMIN_SEARCH = "/admin/v1/search";
     private static final String SUPPORT_TICKETS = "/v1/support/tickets";
     private static final String SUPPORT_REPLIES = "/v1/support/tickets/{id}/messages";
+    private static final String WAITLIST = "/v1/public/country-waitlist";
     private static final Duration MINUTE = Duration.ofMinutes(1);
     private static final Duration HOUR = Duration.ofHours(1);
 
@@ -82,7 +83,8 @@ class RequestLimits implements HandlerInterceptor {
         if (request.getMethod().equals("POST") && route.equals(CLI_LOGINS)) {
             check("cli-logins:ip:" + request.getRemoteAddr(), HOUR, limits.cliLoginsPerHour(), now);
         }
-        if (request.getMethod().equals("POST") && (route.equals(SUPPORT_TICKETS) || route.equals(SUPPORT_REPLIES))) {
+        if (request.getMethod().equals("POST")
+                && (route.equals(SUPPORT_TICKETS) || route.equals(SUPPORT_REPLIES) || route.equals(WAITLIST))) {
             check("support:" + who, HOUR, limits.supportMessagesPerHour(), now);
         }
         if (request.getMethod().equals("POST") && route.equals(HOST_LINKS)) {

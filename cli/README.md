@@ -110,7 +110,7 @@ Download them: idleo outputs 01a12ffa-… --download ./out
 
 - **`--input NAME=PATH|https-URL`**, repeated for each input the template names. A folder goes up as a multi-file upload; a file as one; an `https://` link is fetched by the job inside its sandbox, never by us. With a template that takes one input, `--input PATH` alone is enough.
 - **`--param NAME=VALUE`**, typed as the template says (`epochs=3`, `fast=true`). **`--preset QUESTION=OPTION`** answers a question; any you leave out use its usual answer.
-- **`--gpu-memory 12GB`** asks for a class (8, 12, 16 or 24 GB) when the template lets you; **`--max-spend RUPEES`** is the most it may cost (the template's usual budget if left out); **`--max-price RUPEES`** is the most an hour you'll pay (the best GPU that fits, if left out); **`--max-runtime 90m`**.
+- **`--gpu-memory 12GB`** asks for a class (8, 12, 16 or 24 GB) when the template lets you; **`--max-spend AMOUNT`** is the most it may cost (the template's usual budget if left out); **`--max-price AMOUNT`** is the most an hour you'll pay (the best GPU that fits, if left out); **`--max-runtime 90m`**.
 - **`--detach`** books and prints the session's id without following it.
 - **Uploads carry on.** Each file goes up in parts straight to storage, three at a time; what storage has taken is remembered in a small file. If you press Ctrl-C, lose the connection or close the laptop, run the same command again: it prints `carrying on from where it stopped` and sends only what's missing.
 - **A dropped connection never books twice.** The booking's Idempotency-Key is kept in a file until the API answers, so running the same command again returns the session it made.

@@ -1,9 +1,14 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.billing.CreditReservations;
@@ -47,6 +52,9 @@ class SessionService {
     private final CheckedImages images;
 
     private final Flags flags;
+    private final AccountProfiles profiles;
+    private final ExchangeRates rates;
+    private final Markets markets;
 
     SessionService(
             SessionStore store,
@@ -63,7 +71,13 @@ class SessionService {
             IdGenerator ids,
             SessionLimits limits,
             CheckedImages images,
-            Flags flags) {
+            Flags flags,
+            AccountProfiles profiles,
+            ExchangeRates rates,
+            Markets markets) {
+        this.markets = markets;
+        this.profiles = profiles;
+        this.rates = rates;
         this.flags = flags;
         this.limits = limits;
         this.images = images;
@@ -96,13 +110,11 @@ class SessionService {
         var template = checked.template();
         int vram = checked.vramNeededMb();
         var maxRuntime = checked.maxRuntime();
+        var renter = profiles.of(renterId);
+        var maxPrice = request.maxPrice(renter);
+        var maxSpend = renter.money(request.maxSpendPaise());
         var hash = hash(
-                request.templateId(),
-                request.maxPricePaisePerMin(),
-                request.maxSpendPaise(),
-                vram,
-                maxRuntime,
-                checked);
+                request.templateId(), maxPrice, request.hostsIn(), request.maxSpendPaise(), vram, maxRuntime, checked);
         return Objects.requireNonNull(transactions.execute(status -> {
             var existing = store.findByKey(renterId, idempotencyKey);
             if (existing.isPresent()) {
@@ -111,19 +123,23 @@ class SessionService {
             // The kill switches (ADR 0056): a booking that can't start isn't taken either.
             flags.require(Flag.BOOKINGS_NEW);
             flags.require(Flag.SESSIONS_START);
+            markets.requireRenting(renter.country());
             limits.checkNewSession(renterId);
-            int ceiling = ceilings.ceiling(
-                    request.maxPricePaisePerMin(),
+            var terms = request.terms(renter, rates);
+            var ceiling = ceilings.ceiling(
+                    maxPrice,
                     vram,
                     checked.diskNeededMb(),
-                    checked.image() == null ? null : checked.image().cudaNeeded());
-            var hold = reservations.holdFor(ceiling, Paise.of(request.maxSpendPaise()));
+                    checked.image() == null ? null : checked.image().cudaNeeded(),
+                    terms);
+            var hold = reservations.holdFor(ceiling, maxSpend);
             var available = reservations.available(renterId);
             if (hold.isGreaterThan(available)) {
                 throw ApiProblem.of(
                         Problem.INSUFFICIENT_CREDIT,
-                        "Booking holds " + hold.value() + " paise (30 minutes at your maximum price, up to your "
-                                + "maximum spend), but only " + available.value() + " paise of credit is available.");
+                        "Booking holds " + MoneyText.format(hold) + " (30 minutes at your maximum price, up to your "
+                                + "maximum spend), but only " + MoneyText.format(available)
+                                + " of credit is available.");
             }
             var now = store.now();
             var session = new SessionStore.Session(
@@ -142,7 +158,11 @@ class SessionService {
                     vram,
                     ceiling,
                     null,
-                    request.maxSpendPaise(),
+                    null,
+                    maxSpend,
+                    terms.quote().id(),
+                    terms.hostsIn(),
+                    renter.country(),
                     Math.toIntExact(maxRuntime.toSeconds()),
                     idempotencyKey,
                     hash,
@@ -255,10 +275,19 @@ class SessionService {
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "No such session."));
     }
 
+    /** A maximum price in whole paise a minute is written as it always was, so a retry across releases still matches. */
+    private static String fingerprint(HourlyPrice price) {
+        long perHour = price.perHour().minorUnits();
+        return price.currency().equals(Paise.INR) && perHour % 60 == 0
+                ? Long.toString(perHour / 60)
+                : perHour + price.perHour().currencyCode() + "/h";
+    }
+
     /** The request's fingerprint: what it books, its resolved parameters and presets, and its inputs. */
     private static String hash(
             String templateId,
-            @org.jspecify.annotations.Nullable Integer maxPrice,
+            @org.jspecify.annotations.Nullable HourlyPrice maxPrice,
+            @org.jspecify.annotations.Nullable String hostsIn,
             long maxSpend,
             int vram,
             Duration maxRuntime,
@@ -274,7 +303,7 @@ class SessionService {
                         templateId,
                         // A ceiling left to the server is part of the request as "server", so a retry matches whatever
                         // ceiling the first attempt got.
-                        maxPrice == null ? "server" : Integer.toString(maxPrice),
+                        maxPrice == null ? "server" : fingerprint(maxPrice),
                         Long.toString(maxSpend),
                         Integer.toString(vram),
                         Long.toString(maxRuntime.toSeconds()),
@@ -286,7 +315,8 @@ class SessionService {
                                 .toString())
                 // Only a session of the renter's own image names one, so every other request's fingerprint is as it
                 // was.
-                + (checked.image() == null ? "" : "|image=" + checked.image().id());
+                + (checked.image() == null ? "" : "|image=" + checked.image().id())
+                + (hostsIn == null || hostsIn.equals("anywhere") ? "" : "|hosts=" + hostsIn);
         try {
             return HexFormat.of()
                     .formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));

@@ -2,6 +2,7 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -30,7 +31,7 @@ import org.springframework.stereotype.Component;
 class TaxDeduction {
 
     /** A payout's deduction, and the section and rate it was made under. */
-    record Deduction(Paise tds, String section, int basisPoints) {}
+    record Deduction(Money tds, String section, int basisPoints) {}
 
     /** What a payout that came back no longer counts. */
     static final List<String> RETURNED = List.of("failed", "rejected", "cancelled", "reversed");
@@ -46,11 +47,11 @@ class TaxDeduction {
     /**
      * @param pan the person's verified PAN, or null when they have none
      */
-    Deduction of(UUID userId, Paise gross, Instant at, Pans.@Nullable Pan pan) {
+    Deduction of(UUID userId, Money gross, Instant at, Pans.@Nullable Pan pan) {
         var tds = legal.tds();
         if (pan == null) {
             return new Deduction(
-                    rate(gross.value(), tds.noPanBasisPoints()), tds.noPanSection(), tds.noPanBasisPoints());
+                    rate(gross.minorUnits(), tds.noPanBasisPoints()), tds.noPanSection(), tds.noPanBasisPoints());
         }
         var year = FinancialYear.of(at);
         var before = jdbc.sql("""
@@ -65,17 +66,18 @@ class TaxDeduction {
                 .param("at", Timestamp.from(at))
                 .query((rs, n) -> new long[] {rs.getLong("gross"), rs.getLong("tds")})
                 .single();
-        long yearGross = Math.addExact(before[0], gross.value());
+        long yearGross = Math.addExact(before[0], gross.minorUnits());
         if (pan.individual() && yearGross <= tds.individualThresholdPaise()) {
             return new Deduction(Paise.ZERO, tds.section(), tds.basisPoints());
         }
-        long owed = rate(yearGross, tds.basisPoints()).value() - before[1];
+        long owed = rate(yearGross, tds.basisPoints()).minorUnits() - before[1];
         // Never more than this payout's gross, and never negative.
-        return new Deduction(Paise.of(Math.max(0, Math.min(owed, gross.value()))), tds.section(), tds.basisPoints());
+        return new Deduction(
+                Paise.of(Math.max(0, Math.min(owed, gross.minorUnits()))), tds.section(), tds.basisPoints());
     }
 
     /** {@code paise} at {@code basisPoints} (10 is 0.1%), to the nearest paisa, half up. */
-    static Paise rate(long paise, int basisPoints) {
+    static Money rate(long paise, int basisPoints) {
         return Paise.of(Math.addExact(Math.multiplyExact(paise, basisPoints), 5_000) / 10_000);
     }
 }

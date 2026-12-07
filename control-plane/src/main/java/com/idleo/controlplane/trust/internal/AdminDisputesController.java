@@ -6,7 +6,6 @@ import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.NoContactDetails;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.billing.SessionRefunds;
@@ -243,11 +242,11 @@ class AdminDisputesController {
                         ended.hostId(),
                         ended.startedAt(),
                         ended.endedAt(),
-                        paid.renterPaid().value(),
-                        paid.commission().value(),
+                        paid.renterPaid().minorUnits(),
+                        paid.commission().minorUnits(),
                         paid.hosts().stream()
                                 .map(host -> new AdminHostKept(
-                                        host.hostId(), host.amount().value()))
+                                        host.hostId(), host.amount().minorUnits()))
                                 .toList()),
                 rated == null ? null : new AdminDisputeRating(rated.stars(), rated.comment(), rated.ratedAt()),
                 ended.hostId() == null ? List.of() : flags(ended.hostId()));
@@ -318,7 +317,7 @@ class AdminDisputesController {
             @AuthenticationPrincipal CurrentUser admin,
             @PathVariable UUID id,
             @Valid @RequestBody AdminRefund request) {
-        var amount = Paise.of(request.amountPaise());
+        var amount = disputes.money(id, request.amountPaise()).orElseThrow(AdminDisputesController::notFound);
         if (approvals.refundNeedsApproval(amount)) {
             var dispute = get(id).dispute();
             return approvals.submit(
@@ -330,10 +329,11 @@ class AdminDisputesController {
                             "id",
                             id,
                             "amountPaise",
-                            amount.value(),
+                            amount.minorUnits(),
                             "flagHost",
                             Boolean.TRUE.equals(request.flagHost())),
-                    List.of(new Approvals.ApprovalChange("refund to user " + dispute.renterId(), 0, amount.value())),
+                    List.of(new Approvals.ApprovalChange(
+                            "refund to user " + dispute.renterId(), 0, amount.minorUnits())),
                     request.reason());
         }
         resolved(disputes.refund(

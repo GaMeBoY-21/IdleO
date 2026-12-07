@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-24
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): a name on a sanctions list holds a payout; everything about TDS and RazorpayX is India's
 
 ## Context
 

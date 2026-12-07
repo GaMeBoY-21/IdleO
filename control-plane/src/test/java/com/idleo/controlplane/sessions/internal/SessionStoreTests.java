@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.TestRates;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -35,14 +36,18 @@ class SessionStoreTests {
         var host = UUID.randomUUID();
 
         var outcome = inTransaction(() -> store.transition(
-                session, SessionEvent.MATCH, "matched", 0, new SessionStore.HostChange.Assign(host, 2)));
+                session,
+                SessionEvent.MATCH,
+                "matched",
+                0,
+                new SessionStore.HostChange.Assign(host, TestRates.inr(2), TestRates.inr(2))));
 
         assertThat(outcome).isEqualTo(SessionStore.Outcome.APPLIED);
         var stored = store.find(session).orElseThrow();
         assertThat(stored.state()).isEqualTo(SessionState.MATCHED);
         assertThat(stored.version()).isEqualTo(1);
         assertThat(stored.hostId()).isEqualTo(host);
-        assertThat(stored.pricePaisePerMin()).isEqualTo(2);
+        assertThat(stored.price()).isEqualTo(TestRates.inr(2));
         assertThat(store.events(session))
                 .extracting(event -> event.fromState() + ">" + event.toState() + ":" + event.reason())
                 .containsExactly("null>REQUESTED:requested", "REQUESTED>MATCHED:matched");
@@ -65,7 +70,11 @@ class SessionStoreTests {
         var session = SessionTestData.requested(store, transactionManager, UUID.randomUUID(), 2, 10_000);
 
         var outcome = inTransaction(() -> store.transition(
-                session, SessionEvent.MATCH, "matched", 7, new SessionStore.HostChange.Assign(UUID.randomUUID(), 2)));
+                session,
+                SessionEvent.MATCH,
+                "matched",
+                7,
+                new SessionStore.HostChange.Assign(UUID.randomUUID(), TestRates.inr(2), TestRates.inr(2))));
 
         assertThat(outcome).isEqualTo(SessionStore.Outcome.STALE);
         assertThat(store.find(session).orElseThrow().version()).isZero();
@@ -84,10 +93,18 @@ class SessionStoreTests {
         var first = SessionTestData.requested(store, transactionManager, UUID.randomUUID(), 2, 10_000);
         var second = SessionTestData.requested(store, transactionManager, UUID.randomUUID(), 2, 10_000);
         inTransaction(() -> store.transition(
-                first, SessionEvent.MATCH, "matched", null, new SessionStore.HostChange.Assign(host, 2)));
+                first,
+                SessionEvent.MATCH,
+                "matched",
+                null,
+                new SessionStore.HostChange.Assign(host, TestRates.inr(2), TestRates.inr(2))));
 
         assertThatThrownBy(() -> inTransaction(() -> store.transition(
-                        second, SessionEvent.MATCH, "matched", null, new SessionStore.HostChange.Assign(host, 2))))
+                        second,
+                        SessionEvent.MATCH,
+                        "matched",
+                        null,
+                        new SessionStore.HostChange.Assign(host, TestRates.inr(2), TestRates.inr(2)))))
                 .hasMessageContaining("one_live_session_per_host");
     }
 

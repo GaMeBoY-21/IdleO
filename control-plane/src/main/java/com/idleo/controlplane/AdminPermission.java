@@ -126,6 +126,15 @@ public enum AdminPermission {
     /** A notice to renters, hosts, a tag or an agent-version range, at a time, in the app and by email. */
     BROADCASTS_SEND("broadcasts.send", false),
 
+    /** Every country, what's open there and what it uses (ADR 0066). */
+    MARKETS_READ("markets.read", false),
+    /** Closing a country, at once, and asking to open one or change what it uses, which another admin approves. */
+    MARKETS_CHANGE("markets.change", true),
+    /** People whose name is on a sanctions list: their payouts wait. */
+    SANCTIONS_READ("sanctions.read", false),
+    /** Deciding that a match is someone else, or is them. */
+    SANCTIONS_DECIDE("sanctions.decide", true),
+
     /** The kill switches and maintenance mode, and who changed them (ADR 0056). */
     FLAGS_READ("flags.read", false),
     /** Pausing one at once, and asking to run one again, which another admin approves when there is one. */

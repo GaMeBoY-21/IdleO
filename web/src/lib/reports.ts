@@ -1,5 +1,5 @@
 import type { Dispute } from "@/api/trust";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 /**
  * The reasons a renter can give for a report (ADR 0028), in the server's order and with its values, and the words for
@@ -40,7 +40,7 @@ export function reportWords(dispute: Dispute): { headline: string; line: string;
   }
   const refund =
     dispute.state === "refunded" && dispute.refundPaise != null
-      ? `${formatPaise(dispute.refundPaise)} refunded`
+      ? `${formatMoney(dispute.refundPaise)} refunded`
       : null;
   return {
     headline: refund ? `Report resolved: ${refund}` : "Report resolved, no refund",

@@ -1,14 +1,20 @@
 package com.idleo.controlplane.scheduling.internal;
 
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.sessions.GpuClasses;
 import com.idleo.controlplane.sessions.SessionTotals;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Currency;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -31,8 +37,8 @@ class PublicAvailability {
     static final Duration TTL = Duration.ofSeconds(60);
     static final Duration COUNT_TTL = Duration.ofMinutes(10);
 
-    /** Paise an hour. */
-    record HourlyPriceRange(int min, int max) {}
+    /** Money an hour, in minor units of the answer's currency. */
+    record HourlyPriceRange(long min, long max) {}
 
     /**
      * One memory class.
@@ -49,6 +55,8 @@ class PublicAvailability {
 
     /**
      * @param asOf when this was worked out
+     * @param currency what every price and amount here is in: what the visitor asked for, at today's reference rate and our
+     *     margin, or INR when we have no rate for it (ADR 0066)
      * @param startingCreditPaise a new account's credit, if one has been decided
      * @param sessionsRun how many sessions have ever started on IdleO, counted at most once every ten minutes
      */
@@ -56,7 +64,8 @@ class PublicAvailability {
             Instant asOf,
             List<PublicClassAvailability> classes,
             @Nullable Long startingCreditPaise,
-            long sessionsRun) {}
+            long sessionsRun,
+            String currency) {}
 
     private record Cached(Instant at, PublicAvailabilityAnswer answer) {}
 
@@ -67,7 +76,10 @@ class PublicAvailability {
     private final PublicSiteProperties site;
     private final SessionTotals totals;
     private final Clock clock;
-    private final AtomicReference<@Nullable Cached> cached = new AtomicReference<>();
+    private final ExchangeRates rates;
+    /** By currency: only ones we have a rate for, so a visitor can't grow it. */
+    private final Map<String, Cached> cached = new ConcurrentHashMap<>();
+
     private final AtomicReference<@Nullable Counted> counted = new AtomicReference<>();
 
     PublicAvailability(
@@ -75,7 +87,9 @@ class PublicAvailability {
             SchedulingProperties scheduling,
             PublicSiteProperties site,
             SessionTotals totals,
-            Clock clock) {
+            Clock clock,
+            ExchangeRates rates) {
+        this.rates = rates;
         this.totals = totals;
         this.candidates = candidates;
         this.scheduling = scheduling;
@@ -83,32 +97,44 @@ class PublicAvailability {
         this.clock = clock;
     }
 
-    PublicAvailabilityAnswer get() {
+    /** In {@code asked}'s currency, if we have a rate for it. */
+    PublicAvailabilityAnswer get(Currency asked) {
         var now = Instant.now(clock);
-        var held = cached.get();
+        var held = cached.get(asked.getCurrencyCode());
         if (held != null && Duration.between(held.at(), now).compareTo(TTL) < 0) {
             return held.answer();
         }
-        var fresh = new Cached(now, compute(now));
-        cached.set(fresh);
+        var quote = rates.current(asked);
+        if (!quote.covers(Paise.INR)) {
+            return get(Paise.INR);
+        }
+        var fresh = new Cached(now, compute(now, quote));
+        cached.put(asked.getCurrencyCode(), fresh);
         return fresh.answer();
     }
 
-    private PublicAvailabilityAnswer compute(Instant now) {
-        var pricesByClass = new TreeMap<Integer, List<Integer>>();
+    private PublicAvailabilityAnswer compute(Instant now, ExchangeRates.Quote quote) {
+        var pricesByClass = new TreeMap<Integer, List<HourlyPrice>>();
         for (var looked : candidates.look()) {
-            if (!looked.online()) {
+            if (!looked.online() || !quote.covers(looked.candidate().price().currency())) {
                 continue;
             }
             var gb = classOf(looked.candidate().gpuVramMb());
             if (gb != null) {
                 pricesByClass
                         .computeIfAbsent(gb, ignored -> new ArrayList<>())
-                        .add(looked.candidate().pricePaisePerMin());
+                        .add(quote.forRenter(looked.candidate().price()));
             }
         }
         return new PublicAvailabilityAnswer(
-                now, rows(pricesByClass, scheduling, site), site.startingCreditPaise(), sessionsRun(now));
+                now,
+                rows(pricesByClass, scheduling, quote),
+                site.startingCreditPaise() == null
+                        ? null
+                        : quote.convert(Paise.of(site.startingCreditPaise()), quote.currency())
+                                .minorUnits(),
+                sessionsRun(now),
+                quote.currency().getCurrencyCode());
     }
 
     private long sessionsRun(Instant now) {
@@ -122,9 +148,9 @@ class PublicAvailability {
 
     /** The row for every class, whether or not any host is online: the page lists them all. */
     static List<PublicClassAvailability> rows(
-            Map<Integer, List<Integer>> onlinePricesByClass,
+            Map<Integer, List<HourlyPrice>> onlinePricesByClass,
             SchedulingProperties scheduling,
-            PublicSiteProperties site) {
+            ExchangeRates.Quote quote) {
         var rows = new ArrayList<PublicClassAvailability>();
         for (int gb : GpuClasses.GB) {
             var prices = onlinePricesByClass.getOrDefault(gb, List.of());
@@ -133,19 +159,19 @@ class PublicAvailability {
                     gb,
                     !prices.isEmpty(),
                     prices.size() < MIN_HOSTS ? null : liveRange(prices),
-                    new HourlyPriceRange(perHour(typical.lowPaisePerMin()), perHour(typical.highPaisePerMin()))));
+                    new HourlyPriceRange(
+                            perHour(quote.forRenter(HourlyPrice.ofPaisePerMinute(typical.lowPaisePerMin()))),
+                            perHour(quote.forRenter(HourlyPrice.ofPaisePerMinute(typical.highPaisePerMin()))))));
         }
         return rows;
     }
 
-    private static HourlyPriceRange liveRange(List<Integer> prices) {
-        return new HourlyPriceRange(
-                perHour(prices.stream().mapToInt(Integer::intValue).min().orElseThrow()),
-                perHour(prices.stream().mapToInt(Integer::intValue).max().orElseThrow()));
+    private static HourlyPriceRange liveRange(List<HourlyPrice> prices) {
+        return new HourlyPriceRange(perHour(Collections.min(prices)), perHour(Collections.max(prices)));
     }
 
-    private static int perHour(int paisePerMin) {
-        return paisePerMin * 60;
+    private static long perHour(HourlyPrice price) {
+        return price.perHour().minorUnits();
     }
 
     /** The largest class the card's memory covers; null below the smallest, which no session can use. */

@@ -478,7 +478,7 @@ test.describe("price and limits", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page).toHaveURL(/\/laptop\/\?id=/);
     expect(body).toEqual({
-      batchPricePaisePerMin: 20,
+      pricePerHour: 1_200,
       gpuTempCapC: 85,
 
       keepFreeGb: 20,
@@ -723,7 +723,7 @@ test.describe("linking a laptop", () => {
     await expect(page.getByRole("heading", { name: "Linked" })).toBeVisible();
     expect(body).toEqual({
       name: "ASUS ROG Strix",
-      batchPricePaisePerMin: 16,
+      pricePerHour: 960,
       gpuTempCapC: 85,
       keepFreeGb: 20,
     });
@@ -737,7 +737,7 @@ test.describe("linking a laptop", () => {
   });
 
   test("the price can be changed first, in the form a machine has", async ({ page }, info) => {
-    let body: { batchPricePaisePerMin?: number } = {};
+    let body: { pricePerHour?: number } = {};
     await open(page, at, {
       "/v1/host-links/[^/]+/approve": (_call, request) => {
         body = request.postDataJSON() as typeof body;
@@ -751,7 +751,7 @@ test.describe("linking a laptop", () => {
     await capture(page, info, "link-change");
     await page.getByRole("button", { name: "Approve and start earning" }).click();
     await expect(page.getByRole("heading", { name: "Linked" })).toBeVisible();
-    expect(body.batchPricePaisePerMin).toBe(17);
+    expect(body.pricePerHour).toBe(1_020);
   });
 
   test("'This isn't my laptop' denies it", async ({ page }, info) => {

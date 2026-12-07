@@ -65,6 +65,26 @@ tests:
               summary: 'Notices on a timer (outputs-warning) have stopped going out.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#notices-stopped
 
+  # The sanctions lists were last read at the start; a notice's task is another alert's.
+  - interval: 5m
+    input_series:
+      - series: 'tasks_age_seconds{job="control-plane", instance="cp-1", task="sanctions-lists"}'
+        values: '0+300x200'
+    alert_rule_test:
+      - eval_time: 11h
+        alertname: OutsideListsStale
+        exp_alerts: []
+      - eval_time: 14h
+        alertname: NoticesStopped
+        exp_alerts: []
+      - eval_time: 14h
+        alertname: OutsideListsStale
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest, task: sanctions-lists}
+            exp_annotations:
+              summary: 'We can''t read sanctions-lists from outside; the last ones are still in use.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#outside-lists-stale
+
   # Two instances with 10 agents between them; one loses all 6 of its own at 10m.
   - interval: 30s
     input_series:

@@ -253,6 +253,30 @@ public enum Problem {
             "No GPU is free",
             "The booking left out its price ceiling, so the server uses the highest price among the GPUs that fit "
                     + "right now, and none fits right now. Nothing was created; try again shortly, or set a ceiling."),
+    RATES_CHANGED(
+            "rates-changed",
+            HttpStatus.CONFLICT,
+            "Exchange rates changed",
+            "The booking named the exchange rates it was quoted, and they aren't the current ones any more. Nothing was "
+                    + "created: quote it again to see the new price."),
+    COUNTRY_NOT_OPEN(
+            "country-not-open",
+            HttpStatus.FORBIDDEN,
+            "Not open in your country yet",
+            "IdleO isn't open for this in the account's country yet. Leave an email address at POST "
+                    + "/v1/public/country-waitlist to be told when it is."),
+    COUNTRY_CHANGE_REFUSED(
+            "country-change-refused",
+            HttpStatus.CONFLICT,
+            "Your country can't be changed now",
+            "The account holds money in its country's currency, or has a machine listed there, so it stays in that country. "
+                    + "The detail says which."),
+    ACCOUNT_UNDER_REVIEW(
+            "account-under-review",
+            HttpStatus.CONFLICT,
+            "We're checking your account",
+            "Something about the account waits for a person here to look at it, and this can't be done meanwhile. Nothing is "
+                    + "lost: it carries on once they have."),
     SESSION_NOT_CANCELLABLE(
             "session-not-cancellable",
             HttpStatus.CONFLICT,

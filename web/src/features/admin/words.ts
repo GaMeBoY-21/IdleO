@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { readable } from "@/lib/states";
 
 /**
@@ -39,6 +39,9 @@ export const WORDS: Record<string, string> = {
   free_credit_expired: "Free credit expired",
   gateway_clearing: "Gateway clearing",
   gateway_fees: "Gateway fees",
+  fx_clearing: "Currency clearing",
+  fx_margin: "Conversion margin",
+  sales_tax: "Sales tax outside India",
   goodwill_credit: "Goodwill credit",
   gst_input_credit: "GST input credit",
   gst_on_unused_credit: "GST on unused credit",
@@ -131,7 +134,7 @@ function valueWords(field: string, value: unknown): string {
     return "none";
   }
   if (typeof value === "number" && field.endsWith("Paise")) {
-    return formatPaise(value);
+    return formatMoney(value);
   }
   if (typeof value === "boolean") {
     return value ? "yes" : "no";
@@ -162,7 +165,7 @@ const MONEY_CHANGE = /^(free credit|refund)\b/;
 /** One value of an approval's change: money in rupees where the change is money, words otherwise. */
 export function approvalValue(what: string, value: unknown): string {
   if (typeof value === "number" && MONEY_CHANGE.test(what)) {
-    return formatPaise(value);
+    return formatMoney(value);
   }
   return valueWords("", value);
 }

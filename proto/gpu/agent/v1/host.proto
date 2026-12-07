@@ -164,6 +164,10 @@ message HostStatus {
   optional string next_payout_on = 8;
   // The latest payout sent to the host, for the "payout sent" notification.
   optional PayoutSent last_payout = 9;
+  // The ISO 4217 code of the currency every amount here is in, "USD": whole
+  // minor units of it, whatever the field is called. Empty from a control
+  // plane that doesn't say, which means INR.
+  string currency = 10;
 }
 
 // One finished job, as the IdleO window's Earnings tab lists it.

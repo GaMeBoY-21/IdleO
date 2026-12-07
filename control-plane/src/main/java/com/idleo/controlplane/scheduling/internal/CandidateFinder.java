@@ -1,7 +1,9 @@
 package com.idleo.controlplane.scheduling.internal;
 
 import com.idleo.controlplane.CudaDrivers;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.hosts.SchedulableHosts;
+import com.idleo.controlplane.sessions.RenterTerms;
 import com.idleo.controlplane.sessions.SessionBookings;
 import java.util.Collection;
 import java.util.List;
@@ -54,23 +56,29 @@ class CandidateFinder {
      */
     record Found(List<Scoring.Scored> ranked, boolean presenceKnown) {}
 
-    /** What a session needs of a host; {@code cudaNeeded} null when any driver runs it. */
+    /**
+     * What a session needs of a host; {@code cudaNeeded} null when any driver runs it, {@code maxPrice} when any price does.
+     * {@code terms} turn its price into the renter's currency and keep it where they chose (ADR 0066).
+     */
     private record Needs(
-            int maxPricePaisePerMin,
+            @Nullable HourlyPrice maxPrice,
             int vramMb,
             int diskMb,
-            @Nullable String cudaNeeded) {
+            @Nullable String cudaNeeded,
+            RenterTerms terms) {
 
         static Needs of(SessionBookings.BookingRequest request) {
             return new Needs(
-                    request.maxPricePaisePerMin(),
+                    request.maxPrice(),
                     request.vramNeededMb(),
                     request.diskNeededMb(),
-                    request.cudaNeeded());
+                    request.cudaNeeded(),
+                    request.terms());
         }
 
         boolean met(SchedulableHosts.Candidate candidate) {
-            return candidate.pricePaisePerMin() <= maxPricePaisePerMin
+            return terms.allow(candidate.price(), candidate.country())
+                    && (maxPrice == null || terms.priceOf(candidate.price()).compareTo(maxPrice) <= 0)
                     && candidate.gpuVramMb() >= vramMb
                     && (cudaNeeded == null || CudaDrivers.supports(candidate.gpuDriverVersion(), cudaNeeded));
         }
@@ -102,12 +110,16 @@ class CandidateFinder {
     }
 
     /**
-     * Free hosts at or under {@code maxPricePaisePerMin} with at least {@code vramNeededMb} and {@code diskNeededMb}, whose
+     * Free hosts the renter's {@code terms} allow, at or under {@code maxPrice} (any price when null), with at least {@code vramNeededMb} and {@code diskNeededMb}, whose
      * GPU's driver runs {@code cudaNeeded} when it's set.
      */
     List<SchedulableHosts.Candidate> free(
-            int maxPricePaisePerMin, int vramNeededMb, int diskNeededMb, @Nullable String cudaNeeded) {
-        var needs = new Needs(maxPricePaisePerMin, vramNeededMb, diskNeededMb, cudaNeeded);
+            @Nullable HourlyPrice maxPrice,
+            int vramNeededMb,
+            int diskNeededMb,
+            @Nullable String cudaNeeded,
+            RenterTerms terms) {
+        var needs = new Needs(maxPrice, vramNeededMb, diskNeededMb, cudaNeeded, terms);
         return freeNow(needs, Set.of()).hosts().stream().map(Looked::candidate).toList();
     }
 
@@ -154,7 +166,7 @@ class CandidateFinder {
     List<Scoring.Candidate> stillFree(SessionBookings.BookingRequest request, List<Scoring.Candidate> candidates) {
         var ids = candidates.stream().map(Scoring.Candidate::hostId).toList();
         var free = fitting(fleet.read(ids), Needs.of(request), Set.of()).hosts().stream()
-                .collect(Collectors.toMap(looked -> looked.candidate().hostId(), CandidateFinder::offerable));
+                .collect(Collectors.toMap(looked -> looked.candidate().hostId(), looked -> offerable(request, looked)));
         return ids.stream().map(free::get).filter(Objects::nonNull).toList();
     }
 
@@ -163,9 +175,10 @@ class CandidateFinder {
         fleet.matched(hostId);
     }
 
-    private static Scoring.Candidate offerable(Looked looked) {
+    private static Scoring.Candidate offerable(SessionBookings.BookingRequest request, Looked looked) {
         var candidate = looked.candidate();
-        return new Scoring.Candidate(candidate.hostId(), candidate.pricePaisePerMin(), candidate.gpuUuid());
+        return new Scoring.Candidate(
+                candidate.hostId(), request.terms().priceOf(candidate.price()), candidate.price(), candidate.gpuUuid());
     }
 
     private static Found ranked(SessionBookings.BookingRequest request, Looks looks) {
@@ -173,10 +186,11 @@ class CandidateFinder {
         return new Found(
                 looks.hosts().stream()
                         .map(looked -> new Scoring.Scored(
-                                offerable(looked),
+                                offerable(request, looked),
                                 Scoring.score(
-                                        looked.candidate().pricePaisePerMin(),
-                                        request.maxPricePaisePerMin(),
+                                        request.terms()
+                                                .priceOf(looked.candidate().price()),
+                                        request.maxPrice(),
                                         looked.candidate().reliability(),
                                         looked.candidate().bandwidth(),
                                         looked.cachedImages().contains(digest))))

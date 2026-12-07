@@ -98,8 +98,8 @@ idleo quote <TEMPLATE> [OPTIONS]
 | `-i, --input <NAME=PATH\|URL\|ID>` | An input, as `name=PATH`, `name=https://…` or `name=ID`, a file you uploaded before (see `files`); repeat it for each input. With one input, `--input PATH` alone. |
 | `--param <NAME=VALUE>` | A parameter, as `name=value`. |
 | `--preset <QUESTION=OPTION>` | A question's answer, as `question=option`. |
-| `--max-spend <RUPEES>` | The most to spend on this session, in rupees; the template's usual budget if left out. |
-| `--max-price <RUPEES>` | The highest price you'll pay, in rupees an hour; the best GPU that fits is used if left out. |
+| `--max-spend <AMOUNT>` | The most to spend on this session, in your currency; the template's usual budget if left out. |
+| `--max-price <AMOUNT>` | The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
@@ -118,8 +118,8 @@ idleo run <TEMPLATE> [OPTIONS]
 | `-i, --input <NAME=PATH\|URL\|ID>` | An input, as `name=PATH`, `name=https://…` or `name=ID`, a file you uploaded before (see `files`); repeat it for each input. With one input, `--input PATH` alone. |
 | `--param <NAME=VALUE>` | A parameter, as `name=value`. |
 | `--preset <QUESTION=OPTION>` | A question's answer, as `question=option`. |
-| `--max-spend <RUPEES>` | The most to spend on this session, in rupees; the template's usual budget if left out. |
-| `--max-price <RUPEES>` | The highest price you'll pay, in rupees an hour; the best GPU that fits is used if left out. |
+| `--max-spend <AMOUNT>` | The most to spend on this session, in your currency; the template's usual budget if left out. |
+| `--max-price <AMOUNT>` | The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |

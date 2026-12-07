@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, UtcOffset};
 
 use crate::menu::{Action, PauseFor, paused_by_host};
-use crate::status::{self, TrayState, clock, rupees};
+use crate::status::{self, TrayState, clock, format_money};
 
 /// The window's tabs, by the names the page and `idleo:open/<tab>` use.
 pub const TABS: [&str; 5] = ["now", "schedule", "limits", "earnings", "settings"];
@@ -148,25 +148,29 @@ fn job_length(seconds: u32) -> String {
 
 fn earnings_view(status: &Status, now: OffsetDateTime, offset: UtcOffset) -> EarningsView {
     let Some(earnings) = status.earnings.as_ref() else {
-        return EarningsView { today: status.earned_today_paise.map(rupees), ..EarningsView::default() };
+        return EarningsView {
+            today: status.earned_today_paise.map(|earned| format_money(earned, &status.currency)),
+            ..EarningsView::default()
+        };
     };
+    let money = |minor: i64| format_money(minor, &status.currency);
     let Earnings { today_paise, week_paise, month_paise, recent, next_payout_on, last_payout, updated_at } = earnings;
     let stale = !status.server_reachable || now - *updated_at > time::Duration::minutes(30);
     EarningsView {
-        today: Some(rupees(*today_paise)),
-        week: week_paise.map(rupees),
-        month: month_paise.map(rupees),
+        today: Some(money(*today_paise)),
+        week: week_paise.map(money),
+        month: month_paise.map(money),
         next_payout: next_payout_on.as_deref().and_then(date_words),
         last_payout: last_payout.map(|payout| {
             let local = payout.sent_at.to_offset(offset);
-            format!("{} on {} {}", rupees(payout.amount_paise), local.day(), local.month())
+            format!("{} on {} {}", money(payout.amount_paise), local.day(), local.month())
         }),
         recent: recent
             .iter()
             .map(|job| JobView {
                 when: job_when(job.ended_at, now, offset),
                 length: job_length(job.seconds),
-                earned: rupees(job.earned_paise),
+                earned: money(job.earned_paise),
             })
             .collect(),
         last_updated: stale.then(|| format!("Last updated {}", status::ago(now - *updated_at))),

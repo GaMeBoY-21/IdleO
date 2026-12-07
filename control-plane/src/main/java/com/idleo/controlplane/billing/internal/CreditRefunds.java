@@ -1,11 +1,12 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.OneAtATime;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
-import com.idleo.controlplane.Rupees;
 import com.idleo.controlplane.billing.MoneyTickets;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.nio.charset.StandardCharsets;
@@ -71,6 +72,8 @@ class CreditRefunds {
     private final MoneyTickets tickets;
     private final AuditTrail audit;
     private final PaymentMetrics metrics;
+    private final CreditReservationService reservations;
+    private final AccountProfiles profiles;
 
     CreditRefunds(
             Ledger ledger,
@@ -84,7 +87,11 @@ class CreditRefunds {
             Invoices invoices,
             MoneyTickets tickets,
             AuditTrail audit,
-            PaymentMetrics metrics) {
+            PaymentMetrics metrics,
+            CreditReservationService reservations,
+            AccountProfiles profiles) {
+        this.reservations = reservations;
+        this.profiles = profiles;
         this.ledger = ledger;
         this.razorpay = razorpay;
         this.jdbc = jdbc;
@@ -103,8 +110,9 @@ class CreditRefunds {
             UUID id,
             UUID userId,
             String cause,
-            @Nullable Paise requested,
-            @Nullable Paise approved,
+            @Nullable Money requested,
+            @Nullable Money approved,
+            String currency,
             @Nullable String note,
             @Nullable UUID ticketId,
             @Nullable Long ticketNumber,
@@ -122,26 +130,21 @@ class CreditRefunds {
             UUID topUpId,
             String paymentId,
             UUID lotId,
-            Paise amount,
+            Money amount,
             String receipt,
             @Nullable String razorpayRefundId,
             String status,
             @Nullable String failureReason) {}
 
     /** The bought credit a renter can have back now: what's in their bought lots and not held for a session. */
-    Paise refundable(UUID userId) {
+    Money refundable(UUID userId) {
         var bought = bought(userId);
-        var available = jdbc.sql("select balance_paise - reserved_paise from billing.wallets where user_id = :userId")
-                .param("userId", userId)
-                .query(Long.class)
-                .optional()
-                .map(Paise::of)
-                .orElse(Paise.ZERO);
-        return bought.isGreaterThan(available) ? available : bought;
+        return bought.min(reservations.available(userId));
     }
 
-    private Paise bought(UUID userId) {
-        return Paise.of(jdbc.sql("""
+    private Money bought(UUID userId) {
+        return profiles.of(userId)
+                .money(jdbc.sql("""
                         select coalesce(sum(remaining_paise), 0) from billing.credit_lots
                         where user_id = :userId and kind = 'purchased'
                         """).param("userId", userId).query(Long.class).single());
@@ -151,11 +154,11 @@ class CreditRefunds {
      * The renter asks for {@code amount} (null: all they can) of their bought credit back: a money ticket opens. One
      * request at a time: under the wallet's lock, so two at once can't both find none open.
      */
-    Refund request(UUID userId, @Nullable Paise amount, @Nullable String note) {
+    Refund request(UUID userId, @Nullable Money amount, @Nullable String note) {
         return Objects.requireNonNull(transactions.execute(status -> requestLocked(userId, amount, note)));
     }
 
-    private Refund requestLocked(UUID userId, @Nullable Paise amount, @Nullable String note) {
+    private Refund requestLocked(UUID userId, @Nullable Money amount, @Nullable String note) {
         ledger.lockWallet(userId);
         if (open(userId).isPresent()) {
             throw ApiProblem.of(Problem.REFUND_ALREADY_REQUESTED, "Your last refund request is still on its way.");
@@ -167,12 +170,11 @@ class CreditRefunds {
         if (amount != null && amount.isGreaterThan(refundable)) {
             throw ApiProblem.invalid(
                     "amountPaise",
-                    "is more than the " + Rupees.format(refundable.value())
-                            + " of bought credit you can have back now.");
+                    "is more than the " + MoneyText.format(refundable) + " of bought credit you can have back now.");
         }
         var asked = amount == null
-                ? "all my unused bought credit (" + Rupees.format(refundable.value()) + " now)"
-                : Rupees.format(amount.value());
+                ? "all my unused bought credit (" + MoneyText.format(refundable) + " now)"
+                : MoneyText.format(amount);
         var ticket = tickets.open(
                 userId,
                 "Refund unused credit: " + asked + ", to where I paid from."
@@ -180,12 +182,14 @@ class CreditRefunds {
         var id = ids.newId();
         jdbc.sql("""
                         insert into billing.credit_refunds
-                            (id, user_id, cause, requested_paise, note, ticket_id, ticket_number, status, requested_at)
-                        values (:id, :userId, 'request', :amount, :note, :ticketId, :ticketNumber, 'requested', :now)
+                            (id, user_id, cause, requested_paise, currency, note, ticket_id, ticket_number, status,
+                             requested_at)
+                        values (:id, :userId, 'request', :amount, :currency, :note, :ticketId, :ticketNumber, 'requested', :now)
                         """)
                 .param("id", id)
                 .param("userId", userId)
-                .param("amount", amount == null ? null : amount.value())
+                .param("amount", amount == null ? null : amount.minorUnits())
+                .param("currency", refundable.currencyCode())
                 .param("note", note == null || note.isBlank() ? null : note.strip())
                 .param("ticketId", ticket.id())
                 .param("ticketNumber", ticket.number())
@@ -198,7 +202,7 @@ class CreditRefunds {
      * An admin approves {@code amount} of a request: at most what the renter can have back now. The credit is
      * reserved for the refund at once, and the parts are sent to Razorpay.
      */
-    Refund approve(UUID refundId, Paise amount, String reason, AuditTrail.Actor actor) {
+    Refund approve(UUID refundId, Money amount, String reason, AuditTrail.Actor actor) {
         var approved = Objects.requireNonNull(transactions.execute(status -> {
             var refund = lock(refundId);
             if (!refund.status().equals("requested")) {
@@ -212,7 +216,7 @@ class CreditRefunds {
                     refund.userId().toString(),
                     reason.strip(),
                     Map.of(),
-                    Map.of("refundId", refundId.toString(), "amountPaise", amount.value())));
+                    Map.of("refundId", refundId.toString(), "amountPaise", amount.minorUnits())));
             return find(refundId).orElseThrow();
         }));
         send();
@@ -276,11 +280,12 @@ class CreditRefunds {
             }
             var id = ids.newId();
             jdbc.sql("""
-                            insert into billing.credit_refunds (id, user_id, cause, status, requested_at)
-                            values (:id, :userId, 'deletion', 'requested', :now)
+                            insert into billing.credit_refunds (id, user_id, cause, currency, status, requested_at)
+                            values (:id, :userId, 'deletion', :currency, 'requested', :now)
                             """)
                     .param("id", id)
                     .param("userId", userId)
+                    .param("currency", amount.currencyCode())
                     .param("now", Timestamp.from(now()))
                     .update();
             move(lock(id), amount, "deletion", "account deletion: bought credit back to where it was paid from");
@@ -299,27 +304,27 @@ class CreditRefunds {
             var pending = pending(userId);
             blockers.add(new com.idleo.controlplane.PersonalData.Blocker(
                     "refund-in-progress",
-                    Rupees.format(pending.value()) + " of credit you bought is on its way back to where you paid from. "
+                    MoneyText.format(pending) + " of credit you bought is on its way back to where you paid from. "
                             + "The account is deleted once it's there.",
-                    pending.value()));
+                    pending.minorUnits()));
         } else if (lastDeletionFailed(userId) && bought(userId).isPositive()) {
             blockers.add(new com.idleo.controlplane.PersonalData.Blocker(
                     "refund-failed",
-                    "We couldn't send " + Rupees.format(bought(userId).value()) + " of credit you bought back to where "
+                    "We couldn't send " + MoneyText.format(bought(userId)) + " of credit you bought back to where "
                             + "you paid from. Write to us and we'll sort it out before the account is deleted.",
-                    bought(userId).value()));
+                    bought(userId).minorUnits()));
         }
         return blockers;
     }
 
     /** The credit leaves the renter's bought lots, newest first, for the refund; one part a payment. */
-    private void move(Refund refund, Paise amount, String by, String reason) {
+    private void move(Refund refund, Money amount, String by, String reason) {
         var userId = refund.userId();
         ledger.lockWallet(userId);
         var refundable = refundable(userId);
         if (!amount.isPositive() || amount.isGreaterThan(refundable)) {
             throw new IllegalArgumentException(
-                    "the renter can have back at most " + refundable.value() + " paise of bought credit now");
+                    "the renter can have back at most " + refundable.minorUnits() + " paise of bought credit now");
         }
         var lots = ledger.spendable(userId).stream()
                 .filter(lot -> lot.kind() == CreditLot.Kind.PURCHASED)
@@ -328,7 +333,7 @@ class CreditRefunds {
         var draws = Ledger.drawFrom(userId, lots, amount);
         var entries = new ArrayList<LedgerEntry>(draws);
         entries.add(LedgerEntry.credit(Account.REFUNDS_PENDING, userId, amount));
-        var tax = Paise.ZERO;
+        var tax = amount.none();
         for (var draw : draws) {
             var lot = ledger.lot(Objects.requireNonNull(draw.lotId()));
             var riding = gst.riding(lot, draw.amount(), true);
@@ -352,9 +357,9 @@ class CreditRefunds {
             var partId = ids.newId();
             jdbc.sql("""
                             insert into billing.refund_parts
-                                (id, refund_id, topup_id, payment_id, lot_id, amount_paise, receipt, status, created_at,
-                                 updated_at)
-                            values (:id, :refundId, :topupId::uuid, :paymentId, :lotId, :amount, :receipt, 'sending', :now,
+                                (id, refund_id, topup_id, payment_id, lot_id, amount_paise, currency, receipt, status,
+                                 created_at, updated_at)
+                            values (:id, :refundId, :topupId::uuid, :paymentId, :lotId, :amount, :currency, :receipt, 'sending', :now,
                                     :now)
                             """)
                     .param("id", partId)
@@ -362,7 +367,8 @@ class CreditRefunds {
                     .param("topupId", topUp[0])
                     .param("paymentId", topUp[1])
                     .param("lotId", lot.id())
-                    .param("amount", draw.amount().value())
+                    .param("amount", draw.amount().minorUnits())
+                    .param("currency", draw.amount().currencyCode())
                     .param("receipt", "rf_" + partId.toString().replace("-", ""))
                     .param("now", Timestamp.from(now))
                     .update();
@@ -373,7 +379,7 @@ class CreditRefunds {
                             decided_at = :now
                         where id = :id
                         """)
-                .param("amount", amount.value())
+                .param("amount", amount.minorUnits())
                 .param("by", by)
                 .param("reason", reason.strip())
                 .param("now", Timestamp.from(now))
@@ -403,7 +409,7 @@ class CreditRefunds {
             try {
                 answer = razorpay.refund(
                         part.paymentId(),
-                        part.amount().value(),
+                        part.amount().minorUnits(),
                         part.receipt(),
                         Map.of("refund_id", part.refundId().toString()));
             } catch (RazorpayClient.Refused refused) {
@@ -564,8 +570,9 @@ class CreditRefunds {
     }
 
     /** What's on its way back to the person now. */
-    Paise pending(UUID userId) {
-        return Paise.of(jdbc.sql("""
+    Money pending(UUID userId) {
+        return profiles.of(userId)
+                .money(jdbc.sql("""
                         select coalesce(sum(case direction when 'credit' then amount_paise else -amount_paise end), 0)
                         from billing.ledger_entries where account = 'refunds_pending' and owner_id = :userId
                         """).param("userId", userId).query(Long.class).single());
@@ -652,8 +659,9 @@ class CreditRefunds {
                 rs.getObject("id", UUID.class),
                 rs.getObject("user_id", UUID.class),
                 rs.getString("cause"),
-                requested == null ? null : Paise.of(requested),
-                approved == null ? null : Paise.of(approved),
+                requested == null ? null : Money.of(requested, rs.getString("currency")),
+                approved == null ? null : Money.of(approved, rs.getString("currency")),
+                rs.getString("currency"),
                 rs.getString("note"),
                 rs.getObject("ticket_id", UUID.class),
                 ticketNumber,
@@ -673,7 +681,7 @@ class CreditRefunds {
                 rs.getObject("topup_id", UUID.class),
                 rs.getString("payment_id"),
                 rs.getObject("lot_id", UUID.class),
-                Paise.of(rs.getLong("amount_paise")),
+                Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
                 rs.getString("receipt"),
                 rs.getString("razorpay_refund_id"),
                 rs.getString("status"),

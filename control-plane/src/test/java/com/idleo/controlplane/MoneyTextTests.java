@@ -7,8 +7,8 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Rupees.format writes money as the web app's formatPaise does: both read the cases in api/money-format.json. */
-class RupeesTests {
+/** MoneyText writes money as the web app's formatMoney does: both read the cases in api/money-format.json. */
+class MoneyTextTests {
 
     @Test
     void writesEveryCaseInTheSharedFile() throws Exception {
@@ -18,8 +18,10 @@ class RupeesTests {
                 .get("cases");
         assertThat(cases.size()).isGreaterThan(10);
         for (var one : cases) {
-            assertThat(Rupees.format(one.get("paise").asLong()))
-                    .as("%d paise", one.get("paise").asLong())
+            var money =
+                    Money.of(one.get("minorUnits").asLong(), one.get("currency").asString());
+            assertThat(MoneyText.format(money))
+                    .as("%s", money)
                     .isEqualTo(one.get("text").asString());
         }
     }
@@ -28,5 +30,11 @@ class RupeesTests {
     void takesTheLargestAndSmallestAmountsExactly() {
         assertThat(Rupees.format(Long.MAX_VALUE)).isEqualTo("₹92,23,37,20,36,85,47,758.07");
         assertThat(Rupees.format(Long.MIN_VALUE)).isEqualTo("−₹92,23,37,20,36,85,47,758.08");
+    }
+
+    @Test
+    void anotherLanguageWritesMoneyAsItDoes() {
+        assertThat(MoneyText.format(Money.of(-123_456, "EUR"), java.util.Locale.GERMANY))
+                .isEqualTo("−1.234,56\u00a0€");
     }
 }

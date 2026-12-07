@@ -1,5 +1,8 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.nio.charset.StandardCharsets;
@@ -42,7 +45,7 @@ class Adjustments {
     static final String REVERSAL_REF = "adjustment_reversal";
 
     /** A write-off is for small differences only: at most ₹100. Anything larger is a journal with its own reasons. */
-    static final Paise WRITE_OFF_LIMIT = Paise.of(10_000);
+    static final Money WRITE_OFF_LIMIT = Paise.of(10_000);
 
     /**
      * The accounts an adjustment may post to. A renter's credit, and the GST paid ahead on it, live in lots that only
@@ -58,6 +61,8 @@ class Adjustments {
             Account.TAX_CGST,
             Account.TAX_SGST,
             Account.TAX_IGST,
+            Account.SALES_TAX,
+            Account.FX_MARGIN,
             Account.FREE_CREDIT_EXPIRED,
             Account.CHARGEBACK_LOSSES,
             Account.TDS_PAYABLE,
@@ -87,7 +92,7 @@ class Adjustments {
         }
     }
 
-    record Leg(Account account, @Nullable UUID ownerId, Paise amount, Direction direction) {}
+    record Leg(Account account, @Nullable UUID ownerId, Money amount, Direction direction) {}
 
     /** What an admin asks for: the template, its legs, why, what it's about, and the closed month it corrects. */
     record Request(
@@ -129,6 +134,7 @@ class Adjustments {
     private final TransactionTemplate transactions;
     private final AuditTrail audit;
     private final Clock clock;
+    private final ExchangeRates rates;
 
     Adjustments(
             JdbcClient jdbc,
@@ -137,7 +143,9 @@ class Adjustments {
             Periods periods,
             PlatformTransactionManager transactionManager,
             AuditTrail audit,
-            Clock clock) {
+            Clock clock,
+            ExchangeRates rates) {
+        this.rates = rates;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.grants = grants;
@@ -165,10 +173,14 @@ class Adjustments {
         if (request.reference().isBlank() || request.reference().strip().length() > 200) {
             throw new Refused("the reference (a ticket or a reconciliation item) is 1 to 200 characters");
         }
-        var debits = Paise.ZERO;
-        var credits = Paise.ZERO;
+        var currency = legs.getFirst().amount();
+        var debits = currency.none();
+        var credits = currency.none();
         var seen = new HashSet<List<Object>>();
         for (var leg : legs) {
+            if (!leg.amount().currency().equals(currency.currency())) {
+                throw new Refused("an adjustment is in one currency; make another for the other");
+            }
             if (!leg.amount().isPositive()) {
                 throw new Refused("every leg is more than zero");
             }
@@ -189,16 +201,17 @@ class Adjustments {
             }
         }
         if (!debits.equals(credits)) {
-            throw new Refused("the legs don't balance: debits " + debits.value() + " paise, credits " + credits.value()
-                    + " paise");
+            throw new Refused("the legs don't balance: debits " + debits.minorUnits() + " paise, credits "
+                    + credits.minorUnits() + " paise");
         }
         switch (request.template()) {
             case GOODWILL_CREDIT -> shape(legs, Account.PROMOTIONS, Account.RENTER_WALLET, "promotions to a wallet");
             case FEE_CORRECTION -> shape(legs, Account.GATEWAY_FEES, Account.GATEWAY_CLEARING, "fees from clearing");
             case WRITE_OFF -> {
                 shape(legs, Account.WRITE_OFFS, Account.GATEWAY_CLEARING, "write-offs from clearing");
-                if (debits.isGreaterThan(WRITE_OFF_LIMIT)) {
-                    throw new Refused("a write-off is at most " + WRITE_OFF_LIMIT.value() + " paise; use a journal");
+                if (debits.isGreaterThan(rates.equivalent(WRITE_OFF_LIMIT, debits.currency()))) {
+                    throw new Refused(
+                            "a write-off is at most " + MoneyText.format(WRITE_OFF_LIMIT) + "; use a journal");
                 }
             }
             case REVERSAL -> throw new Refused("a reversal is asked for from the adjustment it reverses");
@@ -321,14 +334,14 @@ class Adjustments {
     /** The legs of a posted transaction, as an adjustment's. */
     List<Leg> legs(UUID txnId) {
         return jdbc.sql("""
-                        select account, owner_id, amount_paise, direction from billing.ledger_entries
+                        select account, owner_id, amount_paise, currency, direction from billing.ledger_entries
                         where txn_id = :txn order by direction desc, account, owner_id
                         """)
                 .param("txn", txnId)
                 .query((rs, n) -> new Leg(
                         Account.fromDb(rs.getString("account")),
                         rs.getObject("owner_id", UUID.class),
-                        Paise.of(rs.getLong("amount_paise")),
+                        Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
                         Direction.fromDb(rs.getString("direction"))))
                 .list();
     }

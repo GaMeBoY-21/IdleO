@@ -8,6 +8,7 @@ import { authStore } from "@/auth";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SignedOutCacheReset } from "@/components/shell/SignedOutCacheReset";
 import { config } from "@/config";
+import { InRegion } from "@/features/region/InRegion";
 import { afterFirstScreen, afterPaint } from "@/lib/after-first-screen";
 import { loadProblemWords } from "@/lib/problems";
 import { trustOnlyOurScripts } from "@/security/trusted-scripts";
@@ -40,7 +41,9 @@ const app = (
     <QueryClientProvider client={queryClient}>
       <SignedOutCacheReset />
       <ErrorBoundary>
-        <App />
+        <InRegion>
+          <App />
+        </InRegion>
       </ErrorBoundary>
     </QueryClientProvider>
   </StrictMode>

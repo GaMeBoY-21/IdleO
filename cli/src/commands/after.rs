@@ -2,12 +2,12 @@
 
 use jiff::Timestamp;
 
-use crate::api::{CreateDisputeRequest, DisputePage, DisputeResponse, RatingRequest, SessionRating};
+use crate::api::{CreateDisputeRequest, DisputePage, DisputeResponse, RatingRequest, SessionRating, WalletResponse};
 use crate::brand::BIN_NAME;
 use crate::cli::{PageArgs, RateArgs, ReportArgs};
 use crate::context::Context;
 use crate::error::{CliError, Result};
-use crate::money::format_paise;
+use crate::money::format_money;
 use crate::sessions::parse_id;
 use crate::table::table;
 use crate::time::ago;
@@ -55,6 +55,7 @@ pub async fn report(ctx: &Context, args: &ReportArgs) -> Result<()> {
 }
 
 pub async fn reports(ctx: &Context, args: &PageArgs) -> Result<()> {
+    let wallet: WalletResponse = ctx.client.get("/v1/wallet", &[]).await?;
     let page: DisputePage = ctx.client.get("/v1/disputes", &[("limit", args.limit.to_string())]).await?;
     ctx.result(&page, || {
         if page.disputes.is_empty() {
@@ -69,7 +70,7 @@ pub async fn reports(ctx: &Context, args: &PageArgs) -> Result<()> {
                     report.session_id.to_string(),
                     report.reason.replace('_', " "),
                     ago(report.created_at, now),
-                    outcome(report),
+                    outcome(report, &wallet.currency),
                 ]
             })
             .collect();
@@ -78,11 +79,11 @@ pub async fn reports(ctx: &Context, args: &PageArgs) -> Result<()> {
     Ok(())
 }
 
-fn outcome(report: &DisputeResponse) -> String {
+fn outcome(report: &DisputeResponse, currency: &str) -> String {
     let why = report.resolution_reason.as_deref().unwrap_or_default();
     match (report.state.as_str(), report.refund_paise) {
         ("open", _) => "we're looking into it".to_owned(),
-        (_, Some(refund)) => format!("{} given back. {why}", format_paise(refund)).trim_end().to_owned(),
+        (_, Some(refund)) => format!("{} given back. {why}", format_money(refund, currency)).trim_end().to_owned(),
         _ => format!("nothing given back. {why}").trim_end().to_owned(),
     }
 }

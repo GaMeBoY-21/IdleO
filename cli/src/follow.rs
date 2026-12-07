@@ -10,7 +10,7 @@ use crate::context::Context;
 use crate::error::{CliError, Exit, Result};
 use crate::events::{self, Event};
 use crate::logs::LogReader;
-use crate::money::format_paise;
+use crate::money::format_money;
 use crate::sessions::{cost, state_words};
 
 /// How often logs are read even when the stream says nothing, and how long to wait before reconnecting.
@@ -113,7 +113,11 @@ fn announce(ctx: &Context, session: &SessionResponse, last: &mut String) {
     }
     last.clone_from(&session.state);
     let gpu = session.gpu.as_ref().map(|gpu| format!(" on {}", gpu.model)).unwrap_or_default();
-    ctx.say(format!("· {}{gpu}  ({} so far)", state_words(&session.state), format_paise(cost(session))));
+    ctx.say(format!(
+        "· {}{gpu}  ({} so far)",
+        state_words(&session.state),
+        format_money(cost(session), &session.currency)
+    ));
 }
 
 async fn read_logs(ctx: &Context, logs: &mut LogReader<'_>, show: Show) -> Result<()> {

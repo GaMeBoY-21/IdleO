@@ -130,6 +130,14 @@ Three alerts share this section.
 
 **Do:** fix what the error says (most often the database). For a stuck lock, restart the instance whose log says `Scheduled job ... took`. If `outputs-warning` was down for more than 2 days, pause the deletion until it has caught up: set `RETENTION_PERIODS_OUTPUTS` a few days longer, then put it back.
 
+## Outside lists stale
+
+**Means:** something we read from outside every day (the alert's `task`) hasn't been read for 12 hours. `exchange-rates` is the European Central Bank's reference rates; `sanctions-lists` is the OFAC, UN and EU lists. Nothing breaks at once: the last ones stay in use. Rates older than a week convert nothing, so from then only bookings within one currency are taken.
+
+**Check first:** Loki, `{service_name="control-plane"} |= "couldn't be read"`: the line says which one and why. `outside_paused` is 1 for a service that keeps failing.
+
+**Do:** open the address in a browser (`billing.exchange-rates.url`, `markets.sanctions.*-url` in application.yaml). If the publisher moved the file, set the new address in the environment (`EXCHANGE_RATES_URL`, `SANCTIONS_OFAC_URL`, `SANCTIONS_UN_URL`, `SANCTIONS_EU_URL`). If it's down, wait: it's tried again every hour.
+
 ## Agents dropped
 
 **Means:** more than half the connected agents disconnected within 5 minutes, from at least 4. One home connection dropping is that host's business; half the fleet at once is ours: the control plane, its network or the load balancer.

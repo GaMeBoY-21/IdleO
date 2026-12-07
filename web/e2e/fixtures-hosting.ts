@@ -169,8 +169,9 @@ const gpu = (model: string, vramMb: number) => ({ model, vramMb, gone: false });
 const listing = (price: number, temp = 85) => ({
   batchPricePaisePerMin: price,
   gpuTempCapC: temp,
-
   keepFreeGb: 20,
+  pricePerHour: price * 60,
+  currency: "INR",
 });
 
 const base = (machine: { id: string; name: string; price: number }): Host => ({
@@ -357,8 +358,17 @@ export const selfTestLimit = {
 export const noHosts = { hosts: [] };
 
 /** Other hosts with the same GPU charge ₹9.00 to ₹12.00 an hour: 15 to 20 paise a minute (docs/design/hosting/price-phone.html). */
-export const priceBand = { lowPaisePerMin: 15, highPaisePerMin: 20, sampleSize: 4 };
-export const priceBandDefault = { lowPaisePerMin: 12, highPaisePerMin: 20, sampleSize: 0 };
+const band = (low: number, high: number, sampleSize: number) => ({
+  lowPaisePerMin: low,
+  highPaisePerMin: high,
+  lowPerHour: low * 60,
+  highPerHour: high * 60,
+  currency: "INR",
+  gstPercent: 0,
+  sampleSize,
+});
+export const priceBand = band(15, 20, 4);
+export const priceBandDefault = band(12, 20, 0);
 
 /** The Windows app's latest release, as GET /v1/agent-releases/latest serves it once one is published (ADR 0034). */
 export const latestRelease = {

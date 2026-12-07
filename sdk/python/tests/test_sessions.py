@@ -220,6 +220,15 @@ def test_me_credit_and_availability_read_the_api(fake, tmp_path):
                 "createdAt": "2026-10-14T10:00:00Z",
                 "signInMethods": [],
                 "unreadNotifications": 0,
+                "region": {
+                    "country": "IN",
+                    "said": True,
+                    "currency": "INR",
+                    "language": "en",
+                    "timeZone": "Asia/Kolkata",
+                    "renting": True,
+                    "hosting": True,
+                },
                 "emailUndeliverable": False,
                 "email": "a@example.com",
                 "notices": {
@@ -246,6 +255,8 @@ def test_me_credit_and_availability_read_the_api(fake, tmp_path):
                 "freePaise": 50000,
                 "refundingPaise": 0,
                 "frozenPaise": 0,
+                "currency": "INR",
+                "packs": [10000, 50000],
             },
         ),
     )
@@ -271,6 +282,8 @@ def test_a_read_that_fails_in_the_network_is_tried_again_twice(fake, tmp_path):
                 "freePaise": 1,
                 "refundingPaise": 0,
                 "frozenPaise": 0,
+                "currency": "INR",
+                "packs": [10000, 50000],
             },
         )
 

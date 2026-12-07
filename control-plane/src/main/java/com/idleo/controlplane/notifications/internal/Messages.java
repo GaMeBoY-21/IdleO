@@ -1,6 +1,7 @@
 package com.idleo.controlplane.notifications.internal;
 
-import com.idleo.controlplane.Rupees;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.sessions.SessionOutcomes.Outcome;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -21,16 +22,16 @@ class Messages {
         this.endings = endings;
     }
 
-    Message completed(Outcome session, long chargedPaise) {
+    Message completed(Outcome session, Money charged) {
         return new Message(
                 service(session) + " finished",
-                "It cost " + Rupees.format(chargedPaise) + ". Your outputs are ready to download.",
+                "It cost " + MoneyText.format(charged) + ". Your outputs are ready to download.",
                 sessionLink(session.sessionId()) + "#outputs");
     }
 
-    Message failed(Outcome session, long chargedPaise) {
+    Message failed(Outcome session, Money charged) {
         var why = endings.of(session.endCode() == null ? "job_failed" : session.endCode());
-        var charge = chargedPaise == 0 ? "You weren't charged." : "It cost " + Rupees.format(chargedPaise) + ".";
+        var charge = charged.isZero() ? "You weren't charged." : "It cost " + MoneyText.format(charged) + ".";
         return new Message(
                 service(session) + " didn't finish",
                 why.sentence() + " " + charge + " " + why.next(),
@@ -38,9 +39,9 @@ class Messages {
     }
 
     /** Stopped by an admin (ADR 0027): it didn't finish, and it cost only the minutes it ran. */
-    Message stoppedByUs(Outcome session, long chargedPaise) {
+    Message stoppedByUs(Outcome session, Money charged) {
         var why = endings.of("operator_stopped");
-        var charge = chargedPaise == 0 ? "You weren't charged." : "It cost " + Rupees.format(chargedPaise) + ".";
+        var charge = charged.isZero() ? "You weren't charged." : "It cost " + MoneyText.format(charged) + ".";
         return new Message(
                 service(session) + " didn't finish",
                 why.sentence() + " " + charge + " " + why.next(),
@@ -48,26 +49,25 @@ class Messages {
     }
 
     /** Stopped by the credit running out or by the renter's spending cap; {@code reason} says which. */
-    Message stopped(Outcome session, String reason, long chargedPaise) {
+    Message stopped(Outcome session, String reason, Money charged) {
         var why = endings.of(reason);
         var title = reason.equals("max_spend_reached")
                 ? "Stopped: it reached your spending cap"
                 : "Stopped: your credit ran out";
         return new Message(
                 title,
-                service(session) + ": " + why.sentence() + " It cost " + Rupees.format(chargedPaise) + ". "
-                        + why.next(),
+                service(session) + ": " + why.sentence() + " It cost " + MoneyText.format(charged) + ". " + why.next(),
                 sessionLink(session.sessionId()));
     }
 
     /** An admin answered the renter's report: what was given back, if anything, and the admin's words. */
-    Message reportAnswered(Outcome session, @Nullable Long refundPaise, String reason) {
+    Message reportAnswered(Outcome session, @Nullable Money refund, String reason) {
         var which = session.serviceName() == null
                 ? "your report on a session"
                 : "your report on a " + session.serviceName() + " session";
-        var outcome = refundPaise == null
+        var outcome = refund == null
                 ? "We looked into " + which + " and didn't give anything back."
-                : "We've given " + Rupees.format(refundPaise) + " back to your credit after " + which
+                : "We've given " + MoneyText.format(refund) + " back to your credit after " + which
                         + ". It doesn't expire.";
         return new Message("Your report was answered", outcome + " " + reason, "/account/reports/");
     }
@@ -107,24 +107,24 @@ class Messages {
     }
 
     /** A payout reached the host's UPI ID (ADR 0040). */
-    Message payoutProcessed(long netPaise, long tdsPaise) {
-        var tax = tdsPaise == 0
+    Message payoutProcessed(Money net, Money tds) {
+        var tax = tds.isZero()
                 ? ""
-                : " " + Rupees.format(tdsPaise) + " was deducted as tax at source and is paid to the government in your"
+                : " " + MoneyText.format(tds) + " was deducted as tax at source and is paid to the government in your"
                         + " PAN's name.";
         return new Message(
-                        Rupees.format(netPaise) + " is on its way to your UPI ID",
+                        MoneyText.format(net) + " is on its way to your UPI ID",
                         "This week's payout left us for your UPI ID. Most banks show it within minutes." + tax,
                         EARNINGS)
                 .onHostSite();
     }
 
     /** A payout came back: it never left, or the bank sent it back (ADR 0040). {@code why} is the plain words. */
-    Message payoutReturned(long netPaise, boolean reversed, String why) {
+    Message payoutReturned(Money net, boolean reversed, String why) {
         return new Message(
                         reversed
-                                ? "Your bank sent back a payout of " + Rupees.format(netPaise)
-                                : "A payout of " + Rupees.format(netPaise) + " didn't go through",
+                                ? "Your bank sent back a payout of " + MoneyText.format(net)
+                                : "A payout of " + MoneyText.format(net) + " didn't go through",
                         why,
                         reversed ? PAYOUT_DETAILS : EARNINGS)
                 .onHostSite();
@@ -141,35 +141,35 @@ class Messages {
     }
 
     /** Earnings already paid out were refunded to a renter after a report (ADR 0040); never names the renter. */
-    Message clawedBack(long amountPaise, long owedPaise, UUID sessionId, java.time.Instant at) {
-        var how = (owedPaise == 0
+    Message clawedBack(Money amount, Money owed, UUID sessionId, java.time.Instant at) {
+        var how = (owed.isZero()
                         ? "It was taken from your earnings that haven't been paid yet."
-                        : Rupees.format(amountPaise - owedPaise)
+                        : MoneyText.format(amount.minus(owed))
                                 + " was taken from your earnings that haven't been paid"
-                                + " yet, and " + Rupees.format(owedPaise) + " comes out of what you earn next, before"
+                                + " yet, and " + MoneyText.format(owed) + " comes out of what you earn next, before"
                                 + " your next payout.")
                 + " Nothing is taken from your bank account.";
         return new Message(
                         "Recovered: refund for session " + sessionId.toString().substring(0, 8) + " on "
                                 + RECOVERED_DAY.format(at),
                         "A renter's report about this session was decided in their favour after its earnings were paid out, so"
-                                + " your share of " + Rupees.format(amountPaise) + " was refunded to them. " + how,
+                                + " your share of " + MoneyText.format(amount) + " was refunded to them. " + how,
                         EARNINGS)
                 .onHostSite();
     }
 
     /** A top-up was paid (ADR 0039). */
-    Message topUpConfirmed(long amountPaise) {
+    Message topUpConfirmed(Money amount) {
         return new Message(
-                Rupees.format(amountPaise) + " was added to your credit",
+                MoneyText.format(amount) + " was added to your credit",
                 "Your top-up went through. Its receipt is on Credit, and credit you buy doesn't expire.",
                 "/credit/");
     }
 
     /** What an owner's machines earned from a Monday to its Sunday. */
-    Message weeklyEarnings(java.time.LocalDate weekStart, long netPaise, int machines) {
+    Message weeklyEarnings(java.time.LocalDate weekStart, Money net, int machines) {
         return new Message(
-                        "You earned " + Rupees.format(netPaise) + " last week",
+                        "You earned " + MoneyText.format(net) + " last week",
                         "That's from " + DAY.format(weekStart) + " to " + DAY.format(weekStart.plusDays(6)) + ", on "
                                 + (machines == 1 ? "one machine" : machines + " machines")
                                 + ". Earnings shows each session.",

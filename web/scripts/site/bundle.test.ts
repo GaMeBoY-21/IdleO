@@ -26,6 +26,7 @@ const files = (directory: string): string[] =>
 /** What a script of the public site may import from the app: money, the host's share, the class names, the brand. */
 const SHARED = [
   "@/lib/money",
+  "@/lib/region",
   "@/lib/hosting",
   "@/lib/cn",
   "@/brand/brand",

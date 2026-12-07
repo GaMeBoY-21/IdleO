@@ -74,16 +74,9 @@ class ReviewQueue {
             throw new IllegalArgumentException("a review decision has a reason");
         }
         return Objects.requireNonNull(transactions.execute(status -> {
-            var metered = jdbc.sql("""
-                            select renter_id, max_spend_paise, settlements from metering.metered_sessions
-                            where session_id = :sessionId for update
-                            """)
+            var metered = jdbc.sql(Settlements.Metered.SELECT + " for update")
                     .param("sessionId", sessionId)
-                    .query((rs, n) -> new Settlements.Metered(
-                            sessionId,
-                            rs.getObject("renter_id", UUID.class),
-                            rs.getLong("max_spend_paise"),
-                            rs.getInt("settlements")))
+                    .query(Settlements.Metered::of)
                     .optional()
                     .orElse(null);
             var item = jdbc.sql("""

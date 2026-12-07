@@ -139,7 +139,7 @@ class CreditGrantsTests {
 
         assertThatThrownBy(() -> grants.grant(user, Paise.of(500_001), "Too much", key(), OPERATOR))
                 .isInstanceOf(CreditGrants.Refused.class)
-                .hasMessageContaining("at most 500000 paise");
+                .hasMessageContaining("at most ₹5,000.00");
 
         for (int i = 0; i < 4; i++) {
             grants.grant(user, Paise.of(500_000), "Up to the cap", key(), OPERATOR);

@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -88,8 +90,9 @@ class SettlementTests {
             TestCredit.grant(context, renterId, credit);
         }
         sessions.put(
-                new MeteredSessions.Session(sessionId, renterId, maxSpend, startedAt, 1, hostId, true),
-                new MeteredSessions.Attempt(1, hostId, price, 0, startedAt, startedAt, null));
+                new MeteredSessions.Session(sessionId, renterId, Paise.of(maxSpend), startedAt, 1, hostId, true),
+                new MeteredSessions.Attempt(
+                        1, hostId, TestRates.inr(price), TestRates.inr(price), null, 0, startedAt, startedAt, null));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
                         + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)"
@@ -99,7 +102,7 @@ class SettlementTests {
                 Timestamp.from(startedAt),
                 maxSpend,
                 Timestamp.from(startedAt.plus(Duration.ofMinutes(15))));
-        var hold = reservations.holdFor(price, Paise.of(maxSpend));
+        var hold = reservations.holdFor(TestRates.inr(price), Paise.of(maxSpend));
         tx(() -> reservations.reserve(renterId, sessionId, hold));
         return new Fixture(sessionId, renterId, hostId);
     }
@@ -121,15 +124,13 @@ class SettlementTests {
     }
 
     private Settlements.Metered metered(Fixture fixture) {
-        int done = jdbcTemplate.queryForObject(
-                "select settlements from metering.metered_sessions where session_id = ?",
-                Integer.class,
-                fixture.sessionId());
-        var maxSpend = sessions.session(fixture.sessionId()).orElseThrow().maxSpendPaise();
-        return new Settlements.Metered(fixture.sessionId(), fixture.renterId(), maxSpend, done);
+        return jdbc.sql(Settlements.Metered.SELECT)
+                .param("sessionId", fixture.sessionId())
+                .query(Settlements.Metered::of)
+                .single();
     }
 
-    private Paise settle(Fixture fixture, Instant windowEnd) {
+    private Money settle(Fixture fixture, Instant windowEnd) {
         return new TransactionTemplate(transactionManager)
                 .execute(status -> settlements.settle(metered(fixture), windowEnd, Instant.now()));
     }
@@ -159,7 +160,7 @@ class SettlementTests {
                         new Costs(sessions, settlements, refunds, jdbc, reservations),
                         NO_MILESTONES,
                         jdbc),
-                new Waivers(sessions, charges, jdbc),
+                new Waivers(sessions, charges, jdbc, TestRates.none()),
                 reservations,
                 sessionId -> {},
                 NO_MILESTONES,

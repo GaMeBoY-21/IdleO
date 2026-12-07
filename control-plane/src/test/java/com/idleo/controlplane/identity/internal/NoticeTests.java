@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.LegalTexts;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestUsers;
 import java.util.UUID;
@@ -23,6 +24,15 @@ import tools.jackson.databind.json.JsonMapper;
 /** The Terms and privacy notice (ADR 0037): accepted once per version, with the age confirmed the first time. */
 @ControlPlaneTest
 class NoticeTests {
+
+    @Autowired
+    LegalTexts texts;
+
+    @Autowired
+    com.idleo.controlplane.AccountProfiles profiles;
+
+    @Autowired
+    com.idleo.controlplane.Markets markets;
 
     @Autowired
     MockMvc mvc;
@@ -96,7 +106,7 @@ class NoticeTests {
                 "insert into identity.users (id, status, email, email_verified, created_at, updated_at, version)"
                         + " values (?, 'active', null, true, now(), now(), 0)",
                 user);
-        var current = new NoticeAcceptances(JdbcClient.create(jdbc), ids, clock, legal);
+        var current = new NoticeAcceptances(JdbcClient.create(jdbc), ids, clock, legal, texts, profiles, markets);
         assertThat(current.accept(
                         user, legal.notices().termsVersion(), legal.notices().privacyVersion(), true))
                 .isEqualTo(NoticeAcceptances.Outcome.ACCEPTED);
@@ -105,17 +115,12 @@ class NoticeTests {
                 JdbcClient.create(jdbc),
                 ids,
                 clock,
-                new LegalSettings(
-                        legal.retention(),
-                        legal.erasure(),
-                        new LegalSettings.Notices("2027-01", legal.notices().privacyVersion(), 18),
-                        legal.support(),
-                        legal.grievance(),
-                        legal.credit(),
-                        legal.topUps(),
-                        legal.invoicing(),
-                        legal.payouts(),
-                        legal.tds()));
+                legal,
+                new LegalTexts(java.util.Map.of(
+                        "in",
+                        new LegalTexts.TextSet("2027-01", legal.notices().privacyVersion(), "2027-01", "2027-01"))),
+                profiles,
+                markets);
         assertThat(changed.standing(user).accepted()).isFalse();
         assertThat(changed.standing(user).ageConfirmed()).isTrue();
         assertThat(changed.accept(user, "2027-01", legal.notices().privacyVersion(), false))

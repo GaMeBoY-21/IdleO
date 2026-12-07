@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSearch } from "wouter";
 import { ApiError } from "@/api/errors";
 import { Money } from "@/components/ui/Money";
-import { parseRupees } from "@/lib/money";
+import { parseMoney } from "@/lib/money";
 import { formatDay } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminInvoice } from "./api";
@@ -180,7 +180,7 @@ function InvoiceSearch() {
           />
         }
         onConfirm={async (reason) => {
-          const paise = parseRupees(rupees);
+          const paise = parseMoney(rupees);
           if (paise === null || paise <= 0) {
             throw new SheetProblem("Give an amount in rupees.");
           }

@@ -1,5 +1,6 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.billing.HostEarnings;
 import com.idleo.controlplane.hosts.HostWork;
 import com.idleo.controlplane.sessions.SessionCosts;
@@ -64,7 +65,13 @@ class HostWorkService implements HostWork {
                 .list();
     }
 
-    private record Running(UUID hostId, UUID sessionId, String templateId, java.time.Instant startedAt) {}
+    private record Running(
+            UUID hostId,
+            UUID sessionId,
+            String templateId,
+            java.time.Instant startedAt,
+            HourlyPrice price,
+            HourlyPrice hostPrice) {}
 
     /**
      * A host's session counts as current once it runs, from its attempt's first RUNNING until it ends; for the few
@@ -76,7 +83,8 @@ class HostWorkService implements HostWork {
             return Map.of();
         }
         var running = jdbc.sql("""
-                        select s.host_id, s.id, s.template_id, a.running_at
+                        select s.host_id, s.id, s.template_id, a.running_at, a.price_per_hour, a.currency,
+                               a.host_price_per_hour, a.host_currency
                         from sessions.sessions s
                         join sessions.attempts a on a.session_id = s.id and a.attempt = s.attempt
                         where s.host_id in (:hostIds) and s.state in ('RUNNING', 'FINISHING')
@@ -87,7 +95,9 @@ class HostWorkService implements HostWork {
                         rs.getObject("host_id", UUID.class),
                         rs.getObject("id", UUID.class),
                         rs.getString("template_id"),
-                        rs.getTimestamp("running_at").toInstant()))
+                        rs.getTimestamp("running_at").toInstant(),
+                        java.util.Objects.requireNonNull(SessionStore.price(rs)),
+                        java.util.Objects.requireNonNull(SessionStore.hostPrice(rs))))
                 .list();
         var costs = this.costs.getIfAvailable();
         var current = new HashMap<UUID, CurrentSession>();
@@ -105,7 +115,7 @@ class HostWorkService implements HostWork {
                             service.map(com.idleo.controlplane.sessions.Service::runningLabel)
                                     .orElse("Running"),
                             session.startedAt(),
-                            settled + earnings.shareOf(accrued)));
+                            settled + earnings.shareOf(accrued, session.price(), session.hostPrice())));
         }
         return current;
     }

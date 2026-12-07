@@ -25,6 +25,10 @@ function codesInTheDatabase(): string[] {
     for (const match of text.matchAll(/\bIN\s*\(([^)]*)\)/gi)) {
       for (const value of match[1]!.matchAll(/'([^']+)'/g)) {
         const code = value[1]!;
+        // A country is named by the browser, never by a word of ours.
+        if (/^[A-Z]{2}$/.test(code)) {
+          continue;
+        }
         if (/^[A-Za-z][A-Za-z0-9_]*$/.test(code) && (code.includes("_") || code === code.toUpperCase())) {
           codes.add(code);
         }

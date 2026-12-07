@@ -1,11 +1,12 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdempotentRequests;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.OpenDuringMaintenance;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
@@ -49,7 +50,18 @@ class TopUpController {
 
     private final Flags flags;
 
-    TopUpController(TopUps topUps, IdempotentRequests idempotent, RazorpayProperties razorpay, Flags flags) {
+    private final AccountProfiles profiles;
+    private final Markets markets;
+
+    TopUpController(
+            TopUps topUps,
+            IdempotentRequests idempotent,
+            RazorpayProperties razorpay,
+            Flags flags,
+            AccountProfiles profiles,
+            Markets markets) {
+        this.markets = markets;
+        this.profiles = profiles;
         this.flags = flags;
         this.topUps = topUps;
         this.idempotent = idempotent;
@@ -87,7 +99,7 @@ class TopUpController {
     TopUpResponse view(TopUps.TopUp topUp) {
         return new TopUpResponse(
                 topUp.id(),
-                topUp.amount().value(),
+                topUp.amount().minorUnits(),
                 "INR",
                 topUp.status().dbValue(),
                 topUp.orderId(),
@@ -116,7 +128,8 @@ class TopUpController {
             @Valid @RequestBody TopUpRequest request) {
         return idempotent.execute("billing.idempotency_keys", user.id(), key, request, () -> {
             flags.require(Flag.TOPUPS);
-            var topUp = topUps.order(user.id(), Paise.of(request.amountPaise()));
+            markets.requireRenting(profiles.of(user.id()).country());
+            var topUp = topUps.order(user.id(), profiles.of(user.id()).money(request.amountPaise()));
             return ResponseEntity.created(URI.create("/v1/wallet/topups/" + topUp.id()))
                     .body(view(topUp));
         });

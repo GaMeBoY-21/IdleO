@@ -65,10 +65,12 @@ class HostController {
     }
 
     /**
-     * A host's listing (ADR 0015). A host runs one session at a time, so there's no number of them to set. {@code keepFreeGb} left out keeps what the host has (20 GB for a new host, ADR 0023).
+     * A host's listing (ADR 0015): its price is {@code pricePerHour}, in minor units of the owner's currency (ADR 0066), or
+     * {@code batchPricePaisePerMin} for an owner paid in INR, and exactly one of them. A host runs one session at a time, so there's no number of them to set. {@code keepFreeGb} left out keeps what the host has (20 GB for a new host, ADR 0023).
      */
     record ListingRequest(
-            @NotNull @Min(1) Integer batchPricePaisePerMin,
+            @Nullable @Min(1) Integer batchPricePaisePerMin,
+            @Nullable @Min(1) Long pricePerHour,
             @NotNull @Min(60) @Max(95) Integer gpuTempCapC,
 
             @Min(HostListings.Listing.MIN_KEEP_FREE_GB) @Max(HostListings.Listing.MAX_KEEP_FREE_GB) @Nullable
@@ -83,7 +85,12 @@ class HostController {
             @PathVariable UUID id,
             @Valid @RequestBody ListingRequest request) {
         views.owned(user.id(), id);
-        return listings.put(user.id(), id, request.batchPricePaisePerMin(), request.gpuTempCapC(), request.keepFreeGb())
+        return listings.put(
+                        user.id(),
+                        id,
+                        listings.priceAsked(user.id(), request.pricePerHour(), request.batchPricePaisePerMin()),
+                        request.gpuTempCapC(),
+                        request.keepFreeGb())
                 .orElseThrow(HostViews::notFound);
     }
 

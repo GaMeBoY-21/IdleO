@@ -6,32 +6,46 @@ import { Field } from "@/components/ui/Field";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
-import { formatPaise, parseRupees } from "@/lib/money";
+import { currencySign, formatMoney, formatShort, parseMoney } from "@/lib/money";
+import { region } from "@/lib/region";
 import { ApiError } from "@/api/errors";
 import { problemMessage } from "@/lib/problems";
 import { CheckoutUnavailable, checkoutAvailable } from "./checkout";
 import { usePay, type Payment } from "./usePay";
 
-/** The packs offered first, in paise; any other amount can be typed. */
-export const PACKS = [10_000, 50_000, 100_000, 200_000] as const;
-
-/** "₹500": a pack's amount, whole rupees. */
-const whole = (paise: number) => formatPaise(paise).slice(0, -".00".length);
+/** The packs offered first, until the wallet says what they are in the account's currency; any other amount can be typed. */
+const PACKS = [10_000, 50_000, 100_000, 200_000];
 
 /**
  * Add credit (ADR 0039): a pack or an amount, then Pay, which opens Razorpay's Checkout. What it says under the button
  * is always the server's word: "Adding ₹500…" until the server has the captured payment, then "₹500 added". The line
  * keeps its height whatever it says, so nothing below it moves.
  */
-export function AddCredit({ details }: { details: UseQueryResult<BillingDetails> }) {
+export function AddCredit({
+  details,
+  packs = PACKS,
+}: {
+  details: UseQueryResult<BillingDetails>;
+  /** The wallet's own, in the account's currency, once it has loaded. */
+  packs?: number[];
+}) {
   const { payment, start, reset } = usePay();
-  const [pack, setPack] = useState<number | null>(PACKS[1]);
+  const [picked, setPack] = useState<number | null | undefined>(undefined);
+  const pack = picked === undefined ? (packs[1] ?? packs[0] ?? null) : picked;
+  // GST's invoice needs a state in India; elsewhere tax is worked out from the country.
+  const inIndia = region().country === "IN";
   const [typed, setTyped] = useState("");
-  const typedPaise = typed === "" ? null : parseRupees(typed);
-  const amountPaise = pack ?? (typedPaise !== null && Number.isInteger(typedPaise / 100) ? typedPaise : null);
+  const typedPaise = typed === "" ? null : parseMoney(typed);
+  const amountPaise =
+    pack ??
+    (typedPaise !== null && typedPaise > 0 && (!inIndia || typedPaise % 100 === 0) ? typedPaise : null);
   const amountError =
-    pack === null && typed !== "" && amountPaise === null ? "Whole rupees, more than nothing." : undefined;
-  const stateSet = Boolean(details.data?.details?.stateCode);
+    pack === null && typed !== "" && amountPaise === null
+      ? inIndia
+        ? "Whole rupees, more than nothing."
+        : "Enter an amount, like 10."
+      : undefined;
+  const stateSet = !inIndia || Boolean(details.data?.details?.stateCode);
   const busy = payment.step === "ordering" || payment.step === "paying" || payment.step === "confirming";
   const available = checkoutAvailable();
 
@@ -48,7 +62,7 @@ export function AddCredit({ details }: { details: UseQueryResult<BillingDetails>
         Add credit
       </h2>
       <div role="group" aria-label="Amount" className="flex flex-wrap gap-2 tabular">
-        {PACKS.map((paise) => (
+        {packs.map((paise) => (
           <button
             key={paise}
             type="button"
@@ -57,7 +71,7 @@ export function AddCredit({ details }: { details: UseQueryResult<BillingDetails>
             className={chip(pack === paise)}
             onClick={() => choose(paise)}
           >
-            {whole(paise)}
+            {formatShort(paise)}
           </button>
         ))}
         <button
@@ -72,7 +86,7 @@ export function AddCredit({ details }: { details: UseQueryResult<BillingDetails>
       </div>
       {pack === null && (
         <Field
-          label="Amount, in ₹"
+          label={`Amount, in ${currencySign()}`}
           type="number"
           inputMode="numeric"
           step="1"
@@ -108,7 +122,7 @@ export function AddCredit({ details }: { details: UseQueryResult<BillingDetails>
           }
           onClick={() => amountPaise !== null && void start(amountPaise)}
         >
-          {amountPaise === null ? "Pay" : `Pay ${formatPaise(amountPaise)}`}
+          {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
         </Button>
       )}
       <PaymentLine payment={payment} available={available} />
@@ -183,10 +197,10 @@ function PaymentLine({ payment, available }: { payment: Payment; available: bool
         return "Finish paying in Razorpay's window.";
       case "confirming":
         return payment.slow
-          ? `Adding ${formatPaise(payment.amountPaise)}… Razorpay is taking longer than usual to confirm it. We'll keep checking; you can leave this page.`
-          : `Adding ${formatPaise(payment.amountPaise)}…`;
+          ? `Adding ${formatMoney(payment.amountPaise)}… Razorpay is taking longer than usual to confirm it. We'll keep checking; you can leave this page.`
+          : `Adding ${formatMoney(payment.amountPaise)}…`;
       case "added":
-        return `${formatPaise(payment.amountPaise)} added.`;
+        return `${formatMoney(payment.amountPaise)} added.`;
       case "failed":
         return `${payment.reason} No credit was added.`;
       case "problem":

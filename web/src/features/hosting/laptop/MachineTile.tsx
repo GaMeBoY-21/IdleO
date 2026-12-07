@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { Link } from "wouter";
 import { useTelemetry, type Host } from "@/api/hosting";
 import { Money } from "@/components/ui/Money";
@@ -5,7 +6,7 @@ import { Tile } from "@/components/ui/Tile";
 import { Elapsed, RelativeTime } from "@/components/ui/Time";
 import { useNow } from "@/lib/clock";
 import { gigabytes, gpuName } from "@/lib/gpu";
-import { machineState, rupeesAnHour } from "@/lib/hosting";
+import { machineState } from "@/lib/hosting";
 import { cn } from "@/lib/cn";
 import { laptopPath } from "@/sites/host/paths";
 import { PauseSwitch } from "../PauseSwitch";
@@ -61,7 +62,7 @@ export function MachineTile({ host, className }: { host: Host; className?: strin
           <span className="text-section break-words text-ink">{host.name}</span>
           <span className="text-small text-ink-subtle tabular">
             {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "No GPU reported yet"}
-            {host.listing && ` · ${rupeesAnHour(host.listing.batchPricePaisePerMin)}`}
+            {host.listing && ` · ${formatMoney(host.listing.pricePerHour)}`}
           </span>
         </span>
         <span className="flex flex-col gap-2">

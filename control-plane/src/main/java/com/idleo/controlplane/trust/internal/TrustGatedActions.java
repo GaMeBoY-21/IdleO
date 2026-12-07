@@ -2,7 +2,6 @@ package com.idleo.controlplane.trust.internal;
 
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.ApiProblem;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.Approvals;
 import java.util.UUID;
@@ -22,7 +21,10 @@ class TrustGatedActions {
         return Approvals.action(DISPUTE_REFUND, AdminPermission.DISPUTES_REFUND, Approvals.Cooling.MONEY, run -> {
             var outcome = disputes.refund(
                     UUID.fromString(run.params().get("id").asString()),
-                    Paise.of(run.params().get("amountPaise").asLong()),
+                    disputes.money(
+                                    UUID.fromString(run.params().get("id").asString()),
+                                    run.params().get("amountPaise").asLong())
+                            .orElseThrow(),
                     run.reason(),
                     run.params().get("flagHost").asBoolean(),
                     run.actor());

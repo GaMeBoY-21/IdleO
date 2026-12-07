@@ -1,17 +1,22 @@
 /**
  * Times as renters read them (web/DESIGN.md "Times"): relative where it's about how long ago ("started 18 min ago"),
- * with the exact time, in their own time zone and Indian English, a hover away; never seconds unless they matter.
+ * with the exact time, in the account's language and time zone (ADR 0066), a hover away; never seconds unless they matter.
  */
+import { dateFormat, region } from "./region";
 
-const dateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
-const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short" });
-const dayMonth = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
-
-const dayKey = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
+const dateTime = /* @__PURE__ */ dateFormat({ dateStyle: "medium", timeStyle: "short" });
+const time = /* @__PURE__ */ dateFormat({ timeStyle: "short" });
+const dayMonth = /* @__PURE__ */ dateFormat({ day: "numeric", month: "short" });
+const date = /* @__PURE__ */ dateFormat({ dateStyle: "medium" });
 
 /** The calendar day a moment falls on, in the reader's own time zone ("2026-10-07"): what a day's group is keyed by. */
-export const dayOf = (value: string | number) => dayKey.format(new Date(value));
+export const dayOf = (value: string | number) =>
+  new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: region().timeZone,
+  }).format(new Date(value));
 
 /** A day's heading: "Today", "Yesterday", then the date ("12 Oct"). */
 export function dayHeading(value: string, now: number): string {
@@ -22,15 +27,15 @@ export function dayHeading(value: string, now: number): string {
   if (day === dayOf(now - 24 * 60 * 60_000)) {
     return "Yesterday";
   }
-  return dayMonth.format(new Date(value));
+  return dayMonth(value);
 }
 
-export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
-export const formatTime = (value: string | number) => time.format(new Date(value));
+export const formatDateTime = (iso: string) => dateTime(iso);
+export const formatTime = (value: string | number) => time(value);
 /** A day without its year: 21 Oct. */
-export const formatDayMonth = (value: string | number) => dayMonth.format(new Date(value));
+export const formatDayMonth = (value: string | number) => dayMonth(value);
 /** A day, written out: 21 Oct 2026. */
-export const formatDay = (value: string | number) => date.format(new Date(value));
+export const formatDay = (value: string | number) => date(value);
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -58,7 +63,7 @@ export function formatRelative(iso: string, now: number): string {
   if (!ahead && span < 7 * DAY) {
     return `${Math.floor(span / DAY)} days ago`;
   }
-  return dayMonth.format(new Date(iso));
+  return dayMonth(iso);
 }
 
 /** "2 min 30 s", "41 min", "1 h 05 min": how long between two moments; seconds only while they matter. */

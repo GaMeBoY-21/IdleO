@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { Money as Paise } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatPaise, parseRupees } from "@/lib/money";
+import { formatMoney, parseMoney } from "@/lib/money";
 import type { components } from "@/api/schema.gen";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
@@ -71,7 +71,7 @@ export function legsProblem(legs: Leg[]): { debits: number; credits: number; pro
   let debits = 0;
   let credits = 0;
   for (const leg of legs) {
-    const paise = parseRupees(leg.rupees);
+    const paise = parseMoney(leg.rupees);
     if (paise === null || paise <= 0) {
       return { debits, credits, problem: "Every leg needs an amount above ₹0." };
     }
@@ -91,7 +91,7 @@ export function legsProblem(legs: Leg[]): { debits: number; credits: number; pro
     return {
       debits,
       credits,
-      problem: `The legs don't balance: debits ${formatPaise(debits)}, credits ${formatPaise(credits)}.`,
+      problem: `The legs don't balance: debits ${formatMoney(debits)}, credits ${formatMoney(credits)}.`,
     };
   }
   return { debits, credits, problem: null };
@@ -253,7 +253,7 @@ function Ask() {
                 {index > 0 ? "; " : ""}
                 {leg.direction} {word(leg.account)}
                 {leg.ownerId ? ` of ${leg.ownerId.slice(0, 8)}` : ""}{" "}
-                {formatPaise(parseRupees(leg.rupees) ?? 0)}
+                {formatMoney(parseMoney(leg.rupees) ?? 0)}
               </span>
             ))}
             . Nothing moves until it&apos;s approved.
@@ -274,7 +274,7 @@ function Ask() {
                 legs: legs.map((leg) => ({
                   account: leg.account,
                   ownerId: leg.ownerId.trim() === "" ? null : leg.ownerId.trim(),
-                  amountPaise: parseRupees(leg.rupees) ?? 0,
+                  amountPaise: parseMoney(leg.rupees) ?? 0,
                   direction: leg.direction,
                 })),
                 reason,

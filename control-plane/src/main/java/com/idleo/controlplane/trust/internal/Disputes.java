@@ -1,8 +1,9 @@
 package com.idleo.controlplane.trust.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.Paise;
-import com.idleo.controlplane.Rupees;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.billing.PayoutHolds;
 import com.idleo.controlplane.billing.SessionRefunds;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -113,6 +114,8 @@ class Disputes {
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
+    private final AccountProfiles profiles;
+
     Disputes(
             EndedSessions sessions,
             SessionRefunds refunds,
@@ -122,7 +125,9 @@ class Disputes {
             PlatformTransactionManager transactionManager,
             IdGenerator ids,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.events = events;
         this.sessions = sessions;
         this.refunds = refunds;
@@ -218,7 +223,7 @@ class Disputes {
      * Resolves the report with a refund of {@code amount}, which the renter reads with {@code reason}; {@code flagHost}
      * marks the session's host's record too.
      */
-    Resolved refund(UUID disputeId, Paise amount, String reason, boolean flagHost, AuditTrail.Actor actor) {
+    Resolved refund(UUID disputeId, Money amount, String reason, boolean flagHost, AuditTrail.Actor actor) {
         if (!amount.isPositive()) {
             throw new IllegalArgumentException("a refund is more than zero");
         }
@@ -231,7 +236,7 @@ class Disputes {
     }
 
     private Resolved resolve(
-            UUID disputeId, @Nullable Paise amount, String reason, boolean flagHost, AuditTrail.Actor actor) {
+            UUID disputeId, @Nullable Money amount, String reason, boolean flagHost, AuditTrail.Actor actor) {
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("a resolution has a reason");
         }
@@ -247,7 +252,7 @@ class Disputes {
             }
             if (!dispute.state().equals(OPEN)) {
                 boolean same = dispute.state().equals(state)
-                        && (amount == null || Objects.equals(dispute.refundPaise(), amount.value()));
+                        && (amount == null || Objects.equals(dispute.refundPaise(), amount.minorUnits()));
                 return same
                         ? new Resolved.AlreadyDone(dispute)
                         : new Resolved.Refused("This report was already resolved: " + described(dispute) + ".");
@@ -263,7 +268,7 @@ class Disputes {
                 var paid = refunds.paid(dispute.sessionId()).renterPaid();
                 if (amount.isGreaterThan(paid)) {
                     return new Resolved.Refused("A refund can be at most what the session cost, net of anything "
-                            + "given back before: " + Rupees.format(paid.value()) + ".");
+                            + "given back before: " + MoneyText.format(paid) + ".");
                 }
                 refund = refunds.refund(dispute.sessionId(), dispute.renterId(), refundTxnId(disputeId), amount);
             }
@@ -280,11 +285,11 @@ class Disputes {
                     .param("reason", reason.strip())
                     .param("by", actor.label())
                     .param("now", Timestamp.from(now))
-                    .param("refund", split == null ? null : split.amount().value())
+                    .param("refund", split == null ? null : split.amount().minorUnits())
                     .param(
                             "commission",
-                            split == null ? null : split.fromCommission().value())
-                    .param("host", split == null ? null : split.fromHostsTotal().value())
+                            split == null ? null : split.fromCommission().minorUnits())
+                    .param("host", split == null ? null : split.fromHostsTotal().minorUnits())
                     .param("txn", refund == null ? null : refund.txnId())
                     .param("id", disputeId)
                     .update();
@@ -306,7 +311,7 @@ class Disputes {
                     disputeId,
                     dispute.sessionId(),
                     dispute.renterId(),
-                    split == null ? null : split.amount().value(),
+                    split == null ? null : split.amount().minorUnits(),
                     reason.strip()));
             var resolved = find(disputeId).orElseThrow();
             var after = new LinkedHashMap<String, Object>();
@@ -315,9 +320,9 @@ class Disputes {
                 after.put("flaggedHost", Objects.requireNonNull(hostId).toString());
             }
             if (refund != null) {
-                after.put("refundPaise", split.amount().value());
-                after.put("fromCommissionPaise", split.fromCommission().value());
-                after.put("fromHostsPaise", split.fromHostsTotal().value());
+                after.put("refundPaise", split.amount().minorUnits());
+                after.put("fromCommissionPaise", split.fromCommission().minorUnits());
+                after.put("fromHostsPaise", split.fromHostsTotal().minorUnits());
                 after.put(
                         "fromHosts",
                         split.fromHosts().stream()
@@ -325,7 +330,7 @@ class Disputes {
                                         "hostId",
                                         host.hostId().toString(),
                                         "paise",
-                                        host.amount().value()))
+                                        host.amount().minorUnits()))
                                 .toList());
                 after.put("refundTxn", refund.txnId().toString());
             }
@@ -341,9 +346,20 @@ class Disputes {
         }));
     }
 
-    private static String described(Dispute dispute) {
+    /** {@code minorUnits} of the report's renter's currency; empty for no such report. */
+    Optional<Money> money(UUID disputeId, long minorUnits) {
+        return jdbc.sql("select renter_id from trust.disputes where id = :id")
+                .param("id", disputeId)
+                .query(UUID.class)
+                .optional()
+                .map(renterId -> profiles.of(renterId).money(minorUnits));
+    }
+
+    private String described(Dispute dispute) {
         return dispute.state().equals(REFUNDED)
-                ? "refunded " + Rupees.format(Objects.requireNonNull(dispute.refundPaise()))
+                ? "refunded "
+                        + MoneyText.format(
+                                profiles.of(dispute.renterId()).money(Objects.requireNonNull(dispute.refundPaise())))
                 : "without a refund";
     }
 

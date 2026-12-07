@@ -9,6 +9,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { useAfterPaint } from "@/lib/after-first-screen";
+import { setRegion } from "@/lib/region";
 import { api, data } from "./client";
 import { ApiError } from "./errors";
 import { sendToInviteStep } from "./invite-required";
@@ -60,6 +61,16 @@ export function createQueryClient(): QueryClient {
           !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failures < 2,
       },
     },
+  });
+  // Wherever the account comes from, the server or the last visit, what it says about its region is how everything is written.
+  client.getQueryCache().subscribe(({ query }) => {
+    const of = (query.queryKey as readonly unknown[])[0];
+    if (of === keys.me[0] || of === KEPT_ME_KEY[0]) {
+      const known = (query.state.data as { region?: KeptMe["region"] } | undefined)?.region;
+      if (known) {
+        setRegion(known);
+      }
+    }
   });
   // A log can hold 150,000 lines: comparing each new copy with the last, as the cache does by default, would cost
   // more than drawing it. Its lines are only ever added to, so the new copy is taken as it is.

@@ -1,7 +1,10 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.sessions.AttemptLost;
+import com.idleo.controlplane.sessions.HostsIn;
 import com.idleo.controlplane.sessions.SessionEnded;
 import com.idleo.controlplane.sessions.SessionNeverRan;
 import java.sql.ResultSet;
@@ -71,9 +74,13 @@ class SessionStore {
             String templateId,
             String imageDigest,
             int vramNeededMb,
-            int maxPricePaisePerMin,
-            @Nullable Integer pricePaisePerMin,
-            long maxSpendPaise,
+            HourlyPrice maxPrice,
+            @Nullable HourlyPrice price,
+            @Nullable HourlyPrice hostPrice,
+            Money maxSpend,
+            @Nullable UUID quoteId,
+            HostsIn hostsIn,
+            String renterCountry,
             int maxRuntimeSeconds,
             String idempotencyKey,
             String requestHash,
@@ -135,7 +142,8 @@ class SessionStore {
     sealed interface HostChange {
         record Keep() implements HostChange {}
 
-        record Assign(UUID hostId, int pricePaisePerMin) implements HostChange {}
+        /** At {@code price} in the renter's currency, {@code hostPrice} in the host's. */
+        record Assign(UUID hostId, HourlyPrice price, HourlyPrice hostPrice) implements HostChange {}
 
         record Clear() implements HostChange {}
     }
@@ -153,12 +161,13 @@ class SessionStore {
         int inserted = jdbc.sql("""
                         insert into sessions.sessions
                             (id, renter_id, host_id, type, state, attempt, template_id, image_digest, vram_needed_mb,
-                             max_price_paise_per_min, price_paise_per_min, max_spend_paise, max_runtime_seconds,
-                             idempotency_key, request_hash, state_changed_at, version, created_at, params,
-                             presets, image_id)
+                             max_price_paise_per_min, max_price_per_hour, currency, price_paise_per_min,
+                             max_spend_paise, max_runtime_seconds, idempotency_key, request_hash, state_changed_at,
+                             version, created_at, params, presets, image_id, fx_quote_id, hosts_in, renter_country)
                         values (:id, :renterId, null, :type, :state, 1, :templateId, :image, :vram,
-                                :maxPrice, null, :maxSpend, :maxRuntime, :key, :hash, :now, 0, :now,
-                                cast(:params as jsonb), cast(:presets as jsonb), :imageId)
+                                :maxPerMinute, :maxPerHour, :currency, null, :maxSpend, :maxRuntime, :key, :hash, :now,
+                                0, :now, cast(:params as jsonb), cast(:presets as jsonb), :imageId, :quoteId, :hostsIn,
+                                :renterCountry)
                         on conflict (renter_id, idempotency_key) do nothing
                         """)
                 .param("id", session.id())
@@ -168,8 +177,13 @@ class SessionStore {
                 .param("templateId", session.templateId())
                 .param("image", session.imageDigest())
                 .param("vram", session.vramNeededMb())
-                .param("maxPrice", session.maxPricePaisePerMin())
-                .param("maxSpend", session.maxSpendPaise())
+                .param("maxPerMinute", session.maxPrice().perMinuteRoundedUp())
+                .param("maxPerHour", session.maxPrice().perHour().minorUnits())
+                .param("currency", session.maxPrice().perHour().currencyCode())
+                .param("maxSpend", session.maxSpend().minorUnits())
+                .param("quoteId", session.quoteId())
+                .param("hostsIn", session.hostsIn().code())
+                .param("renterCountry", session.renterCountry())
                 .param("maxRuntime", session.maxRuntimeSeconds())
                 .param("key", session.idempotencyKey())
                 .param("hash", session.requestHash())
@@ -253,14 +267,39 @@ class SessionStore {
                             host_id = case :hostAction when 'assign' then cast(:hostId as uuid)
                                                        when 'clear' then null else host_id end,
                             price_paise_per_min = case :hostAction when 'assign' then cast(:price as integer)
-                                                                   when 'clear' then null else price_paise_per_min end
+                                                                   when 'clear' then null else price_paise_per_min end,
+                            price_per_hour = case :hostAction when 'assign' then cast(:perHour as bigint)
+                                                              when 'clear' then null else price_per_hour end,
+                            host_price_per_hour = case :hostAction when 'assign' then cast(:hostPerHour as bigint)
+                                                                   when 'clear' then null else host_price_per_hour end,
+                            host_currency = case :hostAction when 'assign' then cast(:hostCurrency as text)
+                                                             when 'clear' then null else host_currency end
                         where id = :id
                         """)
                 .param("to", to.get().name())
                 .param("now", Timestamp.from(now))
                 .param("hostAction", hostAction)
                 .param("hostId", hostChange instanceof HostChange.Assign assign ? assign.hostId() : null)
-                .param("price", hostChange instanceof HostChange.Assign assign ? assign.pricePaisePerMin() : null)
+                .param(
+                        "price",
+                        hostChange instanceof HostChange.Assign assign
+                                ? assign.price().perMinuteRoundedUp()
+                                : null)
+                .param(
+                        "perHour",
+                        hostChange instanceof HostChange.Assign assign
+                                ? assign.price().perHour().minorUnits()
+                                : null)
+                .param(
+                        "hostPerHour",
+                        hostChange instanceof HostChange.Assign assign
+                                ? assign.hostPrice().perHour().minorUnits()
+                                : null)
+                .param(
+                        "hostCurrency",
+                        hostChange instanceof HostChange.Assign assign
+                                ? assign.hostPrice().perHour().currencyCode()
+                                : null)
                 .param("id", sessionId)
                 .update();
         event(sessionId, from, to.get(), reason, now);
@@ -411,6 +450,18 @@ class SessionStore {
         return events;
     }
 
+    /** A session's or an attempt's price in the renter's currency; null before it's matched. */
+    static @Nullable HourlyPrice price(ResultSet rs) throws SQLException {
+        long perHour = rs.getLong("price_per_hour");
+        return rs.wasNull() ? null : HourlyPrice.of(perHour, rs.getString("currency"));
+    }
+
+    /** The same in the host's own; the renter's when a row from before currencies doesn't say. */
+    static @Nullable HourlyPrice hostPrice(ResultSet rs) throws SQLException {
+        long perHour = rs.getLong("host_price_per_hour");
+        return rs.wasNull() ? price(rs) : HourlyPrice.of(perHour, rs.getString("host_currency"));
+    }
+
     private static Session session(ResultSet rs, int row) throws SQLException {
         return new Session(
                 rs.getObject("id", UUID.class),
@@ -422,9 +473,13 @@ class SessionStore {
                 rs.getString("template_id"),
                 rs.getString("image_digest"),
                 rs.getInt("vram_needed_mb"),
-                rs.getInt("max_price_paise_per_min"),
-                rs.getObject("price_paise_per_min", Integer.class),
-                rs.getLong("max_spend_paise"),
+                HourlyPrice.of(rs.getLong("max_price_per_hour"), rs.getString("currency")),
+                price(rs),
+                hostPrice(rs),
+                Money.of(rs.getLong("max_spend_paise"), rs.getString("currency")),
+                rs.getObject("fx_quote_id", UUID.class),
+                HostsIn.of(rs.getString("hosts_in")),
+                rs.getString("renter_country"),
                 rs.getInt("max_runtime_seconds"),
                 rs.getString("idempotency_key"),
                 rs.getString("request_hash"),

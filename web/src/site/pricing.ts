@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 /** One GPU memory class, as GET /v1/public/availability gives it (ADR 0029). Prices are paise an hour. */
 export interface HourlyRange {
@@ -41,8 +41,8 @@ export function shown(row: ClassRow): { range: HourlyRange; kind: "live" | "typi
 
 /** "₹7.20–10.80 an hour", or "₹7.20 an hour" when the two ends are the same. */
 export function formatRange(range: HourlyRange, suffix = " an hour"): string {
-  const low = formatPaise(range.min);
-  return range.min === range.max ? `${low}${suffix}` : `${low}–${formatPaise(range.max).slice(1)}${suffix}`;
+  const low = formatMoney(range.min);
+  return range.min === range.max ? `${low}${suffix}` : `${low}–${formatMoney(range.max).slice(1)}${suffix}`;
 }
 
 export interface WorkedExample {

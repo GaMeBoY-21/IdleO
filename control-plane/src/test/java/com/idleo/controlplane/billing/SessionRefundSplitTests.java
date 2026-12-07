@@ -21,7 +21,7 @@ class SessionRefundSplitTests {
     private static SessionRefunds.Paid paid(long commission, SessionRefunds.HostPart... hosts) {
         long kept = 0;
         for (var host : hosts) {
-            kept += host.amount().value();
+            kept += host.amount().minorUnits();
         }
         return new SessionRefunds.Paid(Paise.of(commission + kept), Paise.of(commission), List.of(hosts));
     }
@@ -72,10 +72,10 @@ class SessionRefundSplitTests {
             var split =
                     SessionRefunds.split(paid(3, host(HOST_A, 7), host(HOST_B, 2), host(HOST_C, 1)), Paise.of(amount));
             assertThat(split.fromCommission().plus(split.fromHostsTotal())).isEqualTo(Paise.of(amount));
-            assertThat(split.fromCommission().value()).isLessThanOrEqualTo(3);
+            assertThat(split.fromCommission().minorUnits()).isLessThanOrEqualTo(3);
             for (var part : split.fromHosts()) {
                 long kept = part.hostId().equals(HOST_A) ? 7 : part.hostId().equals(HOST_B) ? 2 : 1;
-                assertThat(part.amount().value()).isLessThanOrEqualTo(kept);
+                assertThat(part.amount().minorUnits()).isLessThanOrEqualTo(kept);
             }
         }
     }
@@ -86,7 +86,7 @@ class SessionRefundSplitTests {
         assertThatThrownBy(() -> SessionRefunds.split(paid, Paise.of(301)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> SessionRefunds.split(paid, Paise.ZERO)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> SessionRefunds.split(SessionRefunds.Paid.NOTHING, Paise.of(1)))
+        assertThatThrownBy(() -> SessionRefunds.split(SessionRefunds.Paid.nothing(Paise.INR), Paise.of(1)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

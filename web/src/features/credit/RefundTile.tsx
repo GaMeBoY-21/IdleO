@@ -4,7 +4,7 @@ import type { Wallet } from "@/api/queries";
 import type { RefundRequests } from "@/api/wallet";
 import { Button } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { formatDay } from "@/lib/time";
 
 type Request = RefundRequests["requests"][number];
@@ -12,15 +12,15 @@ type Request = RefundRequests["requests"][number];
 /** Where a request stands, in the renter's words. */
 export function refundWords(request: Request): string {
   const asked =
-    request.requestedPaise != null ? formatPaise(request.requestedPaise) : "all your unused bought credit";
+    request.requestedPaise != null ? formatMoney(request.requestedPaise) : "all your unused bought credit";
   const ticket = request.ticketNumber != null ? ` (message #${request.ticketNumber})` : "";
   switch (request.status) {
     case "requested":
       return `You asked for ${asked} back on ${formatDay(request.requestedAt)}${ticket}. We'll answer by email.`;
     case "refunding":
-      return `${formatPaise(request.approvedPaise ?? 0)} is on its way back to where you paid from.`;
+      return `${formatMoney(request.approvedPaise ?? 0)} is on its way back to where you paid from.`;
     case "refunded":
-      return `${formatPaise(request.approvedPaise ?? 0)} went back to where you paid from${request.finishedAt ? ` on ${formatDay(request.finishedAt)}` : ""}.`;
+      return `${formatMoney(request.approvedPaise ?? 0)} went back to where you paid from${request.finishedAt ? ` on ${formatDay(request.finishedAt)}` : ""}.`;
     case "declined":
       return `We didn't refund it: ${request.decision ?? "write to us if you'd like to know why."}`;
     case "failed":
@@ -61,13 +61,13 @@ export function RefundTile({
       </h2>
       <p className="text-small text-ink-subtle">
         {refundablePaise > 0
-          ? `${formatPaise(refundablePaise)} of the credit you bought can go back to where you paid from. Free credit can't.`
+          ? `${formatMoney(refundablePaise)} of the credit you bought can go back to where you paid from. Free credit can't.`
           : "Credit you bought can go back to where you paid from, once it isn't on hold. Free credit can't."}
       </p>
       {latest && <p className="text-small">{refundWords(latest)}</p>}
       {frozenPaise > 0 && (
         <p className="text-small">
-          {formatPaise(frozenPaise)} is held while your bank looks at a payment you disputed.
+          {formatMoney(frozenPaise)} is held while your bank looks at a payment you disputed.
         </p>
       )}
       {asking ? (

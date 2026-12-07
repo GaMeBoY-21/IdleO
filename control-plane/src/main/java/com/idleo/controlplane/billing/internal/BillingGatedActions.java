@@ -1,6 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.AdminPermission;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.Approvals;
 import java.time.YearMonth;
@@ -36,7 +37,7 @@ class BillingGatedActions {
                 Approvals.Cooling.MONEY,
                 run -> grants.grant(
                         UUID.fromString(run.params().get("userId").asString()),
-                        Paise.of(run.params().get("paise").asLong()),
+                        run.params().get("paise").asLong(),
                         run.reason(),
                         run.approvalId().toString(),
                         run.actor()));
@@ -59,7 +60,10 @@ class BillingGatedActions {
                 Approvals.Cooling.MONEY,
                 run -> refunds.approve(
                         UUID.fromString(run.params().get("id").asString()),
-                        Paise.of(run.params().get("amountPaise").asLong()),
+                        refunds.find(UUID.fromString(run.params().get("id").asString()))
+                                .map(refund ->
+                                        Money.of(run.params().get("amountPaise").asLong(), refund.currency()))
+                                .orElseThrow(),
                         run.reason(),
                         run.actor()));
     }
@@ -157,7 +161,9 @@ class BillingGatedActions {
             legs.add(new Adjustments.Leg(
                     Account.fromDb(leg.get("account").asString()),
                     owner == null || owner.isNull() ? null : UUID.fromString(owner.asString()),
-                    Paise.of(leg.get("amountPaise").asLong()),
+                    Money.of(
+                            leg.get("amountPaise").asLong(),
+                            params.path("currency").asString("INR")),
                     Direction.fromDb(leg.get("direction").asString())));
         }
         var month = params.get("correctsMonth");

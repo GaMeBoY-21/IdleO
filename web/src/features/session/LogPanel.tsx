@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/region";
 import { ArrowDown, Copy, Download } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { lineTotal, linesBetween, wholeLog, type LogLine, type LogState } from "@/api/logs";
@@ -100,11 +101,7 @@ export function LogPanel({
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">{title}</div>
         <p className="text-caption text-ink-subtle" aria-live="polite">
-          {copied
-            ? `Copied ${shown.length.toLocaleString("en-IN")} lines`
-            : following && live
-              ? "Following live"
-              : ""}
+          {copied ? `Copied ${formatCount(shown.length)} lines` : following && live ? "Following live" : ""}
         </p>
         <button type="button" className={logButton} onClick={() => void copy()}>
           <Copy aria-hidden="true" className="mr-2 inline size-4" strokeWidth={1.75} />

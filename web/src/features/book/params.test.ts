@@ -95,7 +95,7 @@ describe("the form a template's parameters make", () => {
 
   it("puts each field the server refuses on the matching form field", () => {
     expect(fieldOf("params.epochs")).toBe("params.epochs");
-    expect(fieldOf("maxPricePaisePerMin")).toBe("maxPerHour");
+    expect(fieldOf("maxPricePerHour")).toBe("maxPerHour");
     expect(fieldOf("inputs.data.url")).toBe("inputs.data");
     expect(fieldOf("inputs.model")).toBe("inputs.model");
     expect(fieldOf("questions.thoroughness")).toBe("presets.thoroughness");

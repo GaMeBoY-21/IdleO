@@ -11,7 +11,7 @@ use crate::cli::{CreditArgs, CreditCommand, NotificationsArgs, TemplatesArgs, Te
 use crate::context::Context;
 use crate::error::{CliError, Result};
 use crate::gpu_class::{CLASSES_GB, class_of};
-use crate::money::{format_paise, format_per_hour};
+use crate::money::{format_money, format_per_hour};
 use crate::table::table;
 use crate::time::ago;
 
@@ -22,13 +22,14 @@ pub async fn credit(ctx: &Context, args: &CreditArgs) -> Result<()> {
             ctx.result(&wallet, || {
                 format!(
                     "Available  {}\nOn hold    {}\nTotal      {}",
-                    format_paise(wallet.available_paise),
-                    format_paise(wallet.reserved_paise),
-                    format_paise(wallet.balance_paise)
+                    format_money(wallet.available_paise, &wallet.currency),
+                    format_money(wallet.reserved_paise, &wallet.currency),
+                    format_money(wallet.balance_paise, &wallet.currency)
                 )
             });
         }
         Some(CreditCommand::History(history)) => {
+            let wallet: WalletResponse = ctx.client.get("/v1/wallet", &[]).await?;
             let page: HistoryPage =
                 ctx.client.get("/v1/wallet/transactions", &[("limit", history.limit.to_string())]).await?;
             ctx.result(&page, || {
@@ -44,7 +45,7 @@ pub async fn credit(ctx: &Context, args: &CreditArgs) -> Result<()> {
                         vec![
                             ago(entry.created_at, now),
                             entry.kind.replace('_', " "),
-                            format!("{sign}{}", format_paise(entry.amount_paise)),
+                            format!("{sign}{}", format_money(entry.amount_paise, &wallet.currency)),
                             if entry.reference.type_.starts_with("session") {
                                 entry.reference.id.to_string()
                             } else {
@@ -73,7 +74,9 @@ pub async fn templates(ctx: &Context, args: &TemplatesArgs) -> Result<()> {
                         template.id.clone(),
                         template.name.clone(),
                         template.typical_runtime_seconds.map_or_else(String::new, crate::time::duration),
-                        template.default_budget_paise.map_or_else(String::new, format_paise),
+                        template
+                            .default_budget_paise
+                            .map_or_else(String::new, |budget| format_money(budget, &template.currency)),
                     ]
                 })
                 .collect();
@@ -112,8 +115,8 @@ fn describe(template: &TemplateResponse) -> String {
     if let Some(budget) = template.default_budget_paise {
         out.push(format!(
             "Usual budget: {}  (chips: {})",
-            format_paise(budget),
-            template.budget_chips.iter().map(|p| format_paise(*p)).collect::<Vec<_>>().join(", ")
+            format_money(budget, &template.currency),
+            template.budget_chips.iter().map(|p| format_money(*p, &template.currency)).collect::<Vec<_>>().join(", ")
         ));
     }
     if !template.inputs.is_empty() {
@@ -165,12 +168,16 @@ pub async fn gpus(ctx: &Context) -> Result<()> {
                 let free: i32 = cards.iter().map(|gpu| gpu.hosts_idle).sum();
                 let online: i32 = cards.iter().map(|gpu| gpu.hosts_online).sum();
                 let price = match (
-                    cards.iter().map(|gpu| gpu.price_paise_per_min.min).min(),
-                    cards.iter().map(|gpu| gpu.price_paise_per_min.max).max(),
+                    cards.iter().map(|gpu| gpu.price_per_hour.min).min(),
+                    cards.iter().map(|gpu| gpu.price_per_hour.max).max(),
                 ) {
-                    (Some(low), Some(high)) if free > 0 && low == high => format_per_hour(i64::from(low)),
+                    (Some(low), Some(high)) if free > 0 && low == high => format_per_hour(low, &available.currency),
                     (Some(low), Some(high)) if free > 0 => {
-                        format!("{}–{}", format_per_hour(i64::from(low)), format_per_hour(i64::from(high)))
+                        format!(
+                            "{}–{}",
+                            format_per_hour(low, &available.currency),
+                            format_per_hour(high, &available.currency)
+                        )
                     }
                     _ => "—".to_owned(),
                 };
@@ -189,7 +196,9 @@ pub async fn usage(ctx: &Context) -> Result<()> {
             .days
             .iter()
             .filter(|day| day.minutes > 0 || day.spent_paise != 0)
-            .map(|day| vec![day.date.to_string(), day.minutes.to_string(), format_paise(day.spent_paise)])
+            .map(|day| {
+                vec![day.date.to_string(), day.minutes.to_string(), format_money(day.spent_paise, &month.currency)]
+            })
             .collect();
         if rows.is_empty() {
             return format!("Nothing has run in {} yet.", month.month);
@@ -199,7 +208,7 @@ pub async fn usage(ctx: &Context) -> Result<()> {
             table(&["DAY", "MINUTES", "SPENT"], &rows),
             month.month,
             month.minutes,
-            format_paise(month.spent_paise)
+            format_money(month.spent_paise, &month.currency)
         )
     });
     Ok(())

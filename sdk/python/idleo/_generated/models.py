@@ -17,8 +17,22 @@ class AcceptNoticesRequest(BaseModel):
         populate_by_name=True,
     )
     age_confirmed: Annotated[bool, Field(alias="ageConfirmed")]
+    country: str | None = None
     privacy_version: Annotated[str, Field(alias="privacyVersion", max_length=40, min_length=0)]
     terms_version: Annotated[str, Field(alias="termsVersion", max_length=40, min_length=0)]
+
+
+class AccountRegion(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: str
+    currency: str
+    hosting: bool
+    language: str
+    renting: bool
+    said: bool
+    time_zone: Annotated[str, Field(alias="timeZone")]
 
 
 class ActivateRequest(BaseModel):
@@ -58,10 +72,11 @@ class ApproveLinkRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    batch_price_paise_per_min: Annotated[int, Field(alias="batchPricePaisePerMin", ge=1)]
+    batch_price_paise_per_min: Annotated[int | None, Field(alias="batchPricePaisePerMin", ge=1)] = None
     gpu_temp_cap_c: Annotated[int | None, Field(alias="gpuTempCapC", ge=60, le=95)] = None
     keep_free_gb: Annotated[int | None, Field(alias="keepFreeGb", ge=10, le=500)] = None
     name: Annotated[str, Field(max_length=100, min_length=0)]
+    price_per_hour: Annotated[int | None, Field(alias="pricePerHour", ge=1)] = None
 
 
 class BillingDetailsRequest(BaseModel):
@@ -146,13 +161,22 @@ class CreateHostRequest(BaseModel):
     name: Annotated[str, Field(max_length=100, min_length=0)]
 
 
+class HostsIn(Enum):
+    anywhere = "anywhere"
+    my_country = "my-country"
+    eu = "eu"
+
+
 class CreateSessionRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    fx_quote_id: Annotated[UUID | None, Field(alias="fxQuoteId")] = None
+    hosts_in: Annotated[HostsIn | None, Field(alias="hostsIn")] = None
     image_id: Annotated[UUID | None, Field(alias="imageId")] = None
     inputs: dict[str, Any] | None = None
     max_price_paise_per_min: Annotated[int | None, Field(alias="maxPricePaisePerMin", ge=1)] = None
+    max_price_per_hour: Annotated[int | None, Field(alias="maxPricePerHour", ge=1)] = None
     max_runtime_seconds: Annotated[int | None, Field(alias="maxRuntimeSeconds", ge=1)] = None
     max_spend_paise: Annotated[int, Field(alias="maxSpendPaise", ge=1)]
     params: Annotated[
@@ -182,6 +206,17 @@ class CreatedApiKey(BaseModel):
     name: str
     prefix: str
     scope: Scope
+
+
+class CurrencyConversion(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    host_currency: Annotated[str, Field(alias="hostCurrency")]
+    host_price_per_hour: Annotated[int, Field(alias="hostPricePerHour")]
+    margin_percent: Annotated[float, Field(alias="marginPercent")]
+    rates_from: Annotated[str, Field(alias="ratesFrom")]
+    rates_of: Annotated[date_aliased, Field(alias="ratesOf")]
 
 
 class CurrentSession(BaseModel):
@@ -412,6 +447,15 @@ class HistoryReference(BaseModel):
     type: str
 
 
+class HostPriceRange(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: str
+    max: int
+    min: int
+
+
 class Presence(Enum):
     online = "ONLINE"
     offline = "OFFLINE"
@@ -442,6 +486,23 @@ class HostSessionPage(BaseModel):
 
 
 class HourlyPriceRange(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    max: int
+    min: int
+
+
+class HourlyPriceStats(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    max: int
+    median: int
+    min: int
+
+
+class HourlyRange(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -575,6 +636,27 @@ class InvoiceSummary(BaseModel):
     total_paise: Annotated[int, Field(alias="totalPaise")]
 
 
+class Side(Enum):
+    renting = "renting"
+    hosting = "hosting"
+
+
+class JoinWaitlistRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: Annotated[str, Field(min_length=1)]
+    email: Annotated[str, Field(max_length=254, min_length=0)]
+    side: Side
+
+
+class JoinedWaitlist(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    leave_token: Annotated[str, Field(alias="leaveToken")]
+
+
 class NodeType(Enum):
     array = "ARRAY"
     binary = "BINARY"
@@ -635,6 +717,13 @@ class KindChoice(BaseModel):
     kind: str
 
 
+class LeaveWaitlistRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    leave_token: Annotated[str, Field(alias="leaveToken", max_length=64, min_length=0)]
+
+
 class LinkResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -655,17 +744,20 @@ class Listing(BaseModel):
         populate_by_name=True,
     )
     batch_price_paise_per_min: Annotated[int, Field(alias="batchPricePaisePerMin")]
+    currency: str
     gpu_temp_cap_c: Annotated[int, Field(alias="gpuTempCapC")]
     keep_free_gb: Annotated[int, Field(alias="keepFreeGb")]
+    price_per_hour: Annotated[int, Field(alias="pricePerHour")]
 
 
 class ListingRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    batch_price_paise_per_min: Annotated[int, Field(alias="batchPricePaisePerMin", ge=1)]
+    batch_price_paise_per_min: Annotated[int | None, Field(alias="batchPricePaisePerMin", ge=1)] = None
     gpu_temp_cap_c: Annotated[int, Field(alias="gpuTempCapC", ge=60, le=95)]
     keep_free_gb: Annotated[int | None, Field(alias="keepFreeGb", ge=10, le=500)] = None
+    price_per_hour: Annotated[int | None, Field(alias="pricePerHour", ge=1)] = None
 
 
 class LogChunk(BaseModel):
@@ -929,9 +1021,12 @@ class PriceBand(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    currency: str
     gst_percent: Annotated[int, Field(alias="gstPercent")]
     high_paise_per_min: Annotated[int, Field(alias="highPaisePerMin")]
+    high_per_hour: Annotated[int, Field(alias="highPerHour")]
     low_paise_per_min: Annotated[int, Field(alias="lowPaisePerMin")]
+    low_per_hour: Annotated[int, Field(alias="lowPerHour")]
     sample_size: Annotated[int, Field(alias="sampleSize")]
 
 
@@ -1004,6 +1099,10 @@ class Type(Enum):
     field_problems_version_stale = "/problems/version-stale"
     field_problems_insufficient_credit = "/problems/insufficient-credit"
     field_problems_no_gpu_free = "/problems/no-gpu-free"
+    field_problems_rates_changed = "/problems/rates-changed"
+    field_problems_country_not_open = "/problems/country-not-open"
+    field_problems_country_change_refused = "/problems/country-change-refused"
+    field_problems_account_under_review = "/problems/account-under-review"
     field_problems_session_not_cancellable = "/problems/session-not-cancellable"
     field_problems_session_not_running = "/problems/session-not-running"
     field_problems_outputs_not_ready = "/problems/outputs-not-ready"
@@ -1093,6 +1192,24 @@ class PublicClassAvailability(BaseModel):
     typical_price_paise_per_hour: Annotated[HourlyPriceRange, Field(alias="typicalPricePaisePerHour")]
 
 
+class PublicMarket(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: str
+    currency: str
+    hosting: bool
+    language: str
+    renting: bool
+
+
+class PublicMarkets(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    countries: list[PublicMarket]
+
+
 class PublicStatus(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1101,16 +1218,31 @@ class PublicStatus(BaseModel):
     paused: list[Paused]
 
 
+class QuoteConversion(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    fx_quote_id: Annotated[UUID, Field(alias="fxQuoteId")]
+    host_prices: Annotated[list[HostPriceRange], Field(alias="hostPrices")]
+    margin_percent: Annotated[float, Field(alias="marginPercent")]
+    rates_from: Annotated[str, Field(alias="ratesFrom")]
+    rates_of: Annotated[date_aliased, Field(alias="ratesOf")]
+
+
 class QuoteResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     available_paise: Annotated[int, Field(alias="availablePaise")]
     ceiling_paise_per_min: Annotated[int, Field(alias="ceilingPaisePerMin")]
+    ceiling_per_hour: Annotated[int, Field(alias="ceilingPerHour")]
+    conversion: QuoteConversion | None = None
+    currency: str
     enough_credit: Annotated[bool, Field(alias="enoughCredit")]
     hold_paise: Annotated[int, Field(alias="holdPaise")]
     hosts_fit_now: Annotated[int, Field(alias="hostsFitNow")]
     price_paise_per_min: Annotated[PriceRange | None, Field(alias="pricePaisePerMin")] = None
+    price_per_hour: Annotated[HourlyRange | None, Field(alias="pricePerHour")] = None
     vram_needed_mb: Annotated[int, Field(alias="vramNeededMb")]
 
 
@@ -1168,6 +1300,15 @@ class RefundView(BaseModel):
     requested_paise: Annotated[int | None, Field(alias="requestedPaise")] = None
     status: str
     ticket_number: Annotated[int | None, Field(alias="ticketNumber")] = None
+
+
+class RegionRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: str | None = None
+    language: str | None = None
+    time_zone: Annotated[str | None, Field(alias="timeZone", max_length=64, min_length=0)] = None
 
 
 class ReleaseUrls(BaseModel):
@@ -1333,12 +1474,15 @@ class SessionResponse(BaseModel):
     attempt: int
     charged_paise: Annotated[int, Field(alias="chargedPaise")]
     checkpoints: list[SessionCheckpoint]
+    conversion: CurrencyConversion | None = None
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    currency: str
     ended_at: Annotated[AwareDatetime | None, Field(alias="endedAt")] = None
     error_code: Annotated[str | None, Field(alias="errorCode")] = None
     events: list[EventResponse]
     gpu: SessionGpu | None = None
     host_id: Annotated[UUID | None, Field(alias="hostId")] = None
+    hosts_in: Annotated[HostsIn, Field(alias="hostsIn")]
     id: UUID
     image: str
     image_download: Annotated[ImageDownload | None, Field(alias="imageDownload")] = None
@@ -1346,11 +1490,13 @@ class SessionResponse(BaseModel):
     inputs: dict[str, SessionInputView]
     low_credit: Annotated[bool, Field(alias="lowCredit")]
     max_price_paise_per_min: Annotated[int, Field(alias="maxPricePaisePerMin")]
+    max_price_per_hour: Annotated[int, Field(alias="maxPricePerHour")]
     max_runtime_seconds: Annotated[int, Field(alias="maxRuntimeSeconds")]
     max_spend_paise: Annotated[int, Field(alias="maxSpendPaise")]
     params: dict[str, ParamValue]
     presets: dict[str, str]
     price_paise_per_min: Annotated[int | None, Field(alias="pricePaisePerMin")] = None
+    price_per_hour: Annotated[int | None, Field(alias="pricePerHour")] = None
     reserved_paise: Annotated[int, Field(alias="reservedPaise")]
     settled: bool
     started_at: Annotated[AwareDatetime | None, Field(alias="startedAt")] = None
@@ -1755,9 +1901,11 @@ class WalletResponse(BaseModel):
     available_paise: Annotated[int, Field(alias="availablePaise")]
     balance_paise: Annotated[int, Field(alias="balancePaise")]
     bought_paise: Annotated[int, Field(alias="boughtPaise")]
+    currency: str
     free_expires_at: Annotated[AwareDatetime | None, Field(alias="freeExpiresAt")] = None
     free_paise: Annotated[int, Field(alias="freePaise")]
     frozen_paise: Annotated[int, Field(alias="frozenPaise")]
+    packs: list[int]
     refunding_paise: Annotated[int, Field(alias="refundingPaise")]
     reserved_paise: Annotated[int, Field(alias="reservedPaise")]
 
@@ -1846,6 +1994,7 @@ class GpuAvailability(BaseModel):
     hosts_idle: Annotated[int, Field(alias="hostsIdle")]
     hosts_online: Annotated[int, Field(alias="hostsOnline")]
     price_paise_per_min: Annotated[PriceStats, Field(alias="pricePaisePerMin")]
+    price_per_hour: Annotated[HourlyPriceStats, Field(alias="pricePerHour")]
     vram_mb: Annotated[int, Field(alias="vramMb")]
 
 
@@ -1943,6 +2092,7 @@ class MeResponse(BaseModel):
     email_undeliverable: Annotated[bool, Field(alias="emailUndeliverable")]
     id: UUID
     notices: NoticeStanding
+    region: AccountRegion
     sign_in_methods: Annotated[list[str], Field(alias="signInMethods")]
     status: str
     unlocked: list[UnlockedEnum]
@@ -1953,6 +2103,7 @@ class MonthUsage(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    currency: str
     days: list[UsageDay]
     minutes: int
     month: str
@@ -2023,6 +2174,7 @@ class PublicAvailabilityAnswer(BaseModel):
     )
     as_of: Annotated[AwareDatetime, Field(alias="asOf")]
     classes: list[PublicClassAvailability]
+    currency: str
     sessions_run: Annotated[int, Field(alias="sessionsRun")]
     starting_credit_paise: Annotated[int | None, Field(alias="startingCreditPaise")] = None
 
@@ -2085,6 +2237,7 @@ class TemplateResponse(BaseModel):
         populate_by_name=True,
     )
     budget_chips: Annotated[list[int], Field(alias="budgetChips")]
+    currency: str
     default_budget_paise: Annotated[int | None, Field(alias="defaultBudgetPaise")] = None
     default_max_runtime_seconds: Annotated[int, Field(alias="defaultMaxRuntimeSeconds")]
     description: str
@@ -2137,6 +2290,7 @@ class Availability(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    currency: str
     gpus: list[GpuAvailability]
 
 

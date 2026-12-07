@@ -185,7 +185,7 @@ export function fieldOf(serverField: string): string | null {
     return `presets.${question[1]!}`;
   }
   const fields: Record<string, string> = {
-    maxPricePaisePerMin: "maxPerHour",
+    maxPricePerHour: "maxPerHour",
     maxSpendPaise: "budget",
     maxRuntimeSeconds: "runtimeHours",
     vramNeededMb: "vramMb",

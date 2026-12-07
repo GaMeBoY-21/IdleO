@@ -1,7 +1,8 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.LegalSettings;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.billing.HostPayouts;
 import com.idleo.controlplane.hosts.HostOwners;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The ledger's side of paying hosts (ADR 0040). An owner's machines each have their {@code host_payable}; a session's
  * net earnings on a machine are pending until {@code legal.payouts.dispute-window} after the session's last charge, and
  * while a report holds them; the rest of a machine's balance is available. Payouts, recoveries and clawbacks keep
- * every machine's balance at zero or above (verify-ledger.sh's check).
+ * every machine's balance at zero or above (verify-ledger.sh's check). An owner's machines all earn in the owner's currency
+ * (ADR 0066), which can't change while any of it is unpaid.
  *
  * <p>The postings, each named by its cause:
  *
@@ -61,6 +63,7 @@ class HostPayoutService implements HostPayouts {
     private final Clawbacks clawbacks;
     private final LegalSettings legal;
     private final Clock clock;
+    private final AccountProfiles profiles;
 
     HostPayoutService(
             JdbcClient jdbc,
@@ -69,7 +72,9 @@ class HostPayoutService implements HostPayouts {
             PayoutHoldService holds,
             Clawbacks clawbacks,
             LegalSettings legal,
-            Clock clock) {
+            Clock clock,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.owners = owners;
@@ -110,7 +115,7 @@ class HostPayoutService implements HostPayouts {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<Started> start(UUID payoutId, UUID ownerId, Paise minimum, Function<Paise, Deductions> deductions) {
+    public Optional<Started> start(UUID payoutId, UUID ownerId, Money minimum, Function<Money, Deductions> deductions) {
         clawbacks.lockOwner(ownerId);
         var hosts = hosts(ownerId);
         var now = clock.instant();
@@ -123,10 +128,10 @@ class HostPayoutService implements HostPayouts {
         }
         var recovered = recover(payoutId, ownerId, available);
         long payable = available.values().stream().mapToLong(Long::longValue).sum();
-        if (payable < minimum.value() || payable <= 0) {
+        if (payable < minimum.minorUnits() || payable <= 0) {
             return Optional.empty();
         }
-        var gross = Paise.of(payable);
+        var gross = minimum.withMinorUnits(payable);
         var deducted = deductions.apply(gross);
         var net = gross.minus(deducted.tds()).minus(deducted.fee());
         if (net.isNegative()
@@ -136,8 +141,8 @@ class HostPayoutService implements HostPayouts {
             throw new IllegalArgumentException("a payout's deductions leave nothing to pay");
         }
         var entries = new ArrayList<LedgerEntry>();
-        available.forEach(
-                (hostId, amount) -> entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, hostId, Paise.of(amount))));
+        available.forEach((hostId, amount) ->
+                entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, hostId, gross.withMinorUnits(amount))));
         entries.add(LedgerEntry.credit(Account.PAYOUTS_IN_FLIGHT, ownerId, net));
         if (deducted.tds().isPositive()) {
             entries.add(LedgerEntry.credit(Account.TDS_PAYABLE, null, deducted.tds()));
@@ -169,29 +174,30 @@ class HostPayoutService implements HostPayouts {
      * What the owner owes, taken from what's available, machine by machine: {@code available} is left holding what's
      * still there to pay.
      */
-    private Paise recover(UUID payoutId, UUID ownerId, Map<UUID, Long> available) {
+    private Money recover(UUID payoutId, UUID ownerId, Map<UUID, Long> available) {
+        var none = profiles.of(ownerId).none();
         long owed = ownerBalance(Account.HOST_RECEIVABLE, ownerId);
         if (owed <= 0) {
-            return Paise.ZERO;
+            return none;
         }
         var entries = new ArrayList<LedgerEntry>();
         long recovered = 0;
         for (var machine : available.entrySet()) {
             long take = Math.min(owed - recovered, machine.getValue());
             if (take > 0) {
-                entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, machine.getKey(), Paise.of(take)));
+                entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, machine.getKey(), none.withMinorUnits(take)));
                 machine.setValue(machine.getValue() - take);
                 recovered += take;
             }
         }
         available.values().removeIf(amount -> amount <= 0);
         if (recovered == 0) {
-            return Paise.ZERO;
+            return none;
         }
-        entries.add(LedgerEntry.credit(Account.HOST_RECEIVABLE, ownerId, Paise.of(recovered)));
+        entries.add(LedgerEntry.credit(Account.HOST_RECEIVABLE, ownerId, none.withMinorUnits(recovered)));
         ledger.post(new LedgerTransaction(txn(RECOVERED_REF, payoutId), RECOVERED_REF, payoutId, entries));
-        clawbacks.recovered(ownerId, Paise.of(recovered));
-        return Paise.of(recovered);
+        clawbacks.recovered(ownerId, none.withMinorUnits(recovered));
+        return none.withMinorUnits(recovered);
     }
 
     /** The sessions this payout paid each machine for, so a later refund of one is known as a clawback. */
@@ -287,36 +293,38 @@ class HostPayoutService implements HostPayouts {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Paise forfeit(UUID forfeitId, UUID ownerId) {
+    public Money forfeit(UUID forfeitId, UUID ownerId) {
         clawbacks.lockOwner(ownerId);
+        var profile = profiles.of(ownerId);
         var entries = new ArrayList<LedgerEntry>();
         long total = 0;
         for (var machine : machines(hosts(ownerId), List.of())) {
             if (machine.balance() > 0) {
-                entries.add(LedgerEntry.debit(Account.HOST_PAYABLE, machine.hostId(), Paise.of(machine.balance())));
+                entries.add(
+                        LedgerEntry.debit(Account.HOST_PAYABLE, machine.hostId(), profile.money(machine.balance())));
                 total += machine.balance();
             }
         }
         if (total == 0) {
-            return Paise.ZERO;
+            return profile.none();
         }
-        entries.add(LedgerEntry.credit(Account.EARNINGS_FORFEITED, null, Paise.of(total)));
+        entries.add(LedgerEntry.credit(Account.EARNINGS_FORFEITED, null, profile.money(total)));
         ledger.post(new LedgerTransaction(txn(FORFEITED_REF, forfeitId), FORFEITED_REF, forfeitId, entries));
-        return Paise.of(total);
+        return profile.money(total);
     }
 
     /** A started payout, read back from its posting. */
-    private record StartedPosting(UUID ownerId, Paise net, Paise tds, Paise fee, Map<UUID, Paise> machines) {}
+    private record StartedPosting(UUID ownerId, Money net, Money tds, Money fee, Map<UUID, Money> machines) {}
 
     private StartedPosting started(UUID payoutId) {
         UUID ownerId = null;
-        var net = Paise.ZERO;
-        var tds = Paise.ZERO;
-        var fee = Paise.ZERO;
-        var machines = new LinkedHashMap<UUID, Paise>();
-        record Row(Account account, @Nullable UUID ownerId, long amount) {}
+        Money net = null;
+        Money tds = null;
+        Money fee = null;
+        var machines = new LinkedHashMap<UUID, Money>();
+        record Row(Account account, @Nullable UUID ownerId, Money amount) {}
         var rows = jdbc.sql("""
-                        select account, owner_id, amount_paise from billing.ledger_entries
+                        select account, owner_id, amount_paise, currency from billing.ledger_entries
                         where txn_id = :txnId and ref_type = :ref order by account, owner_id
                         """)
                 .param("txnId", txn(PAYOUT_REF, payoutId))
@@ -324,24 +332,25 @@ class HostPayoutService implements HostPayouts {
                 .query((rs, n) -> new Row(
                         Account.fromDb(rs.getString("account")),
                         rs.getObject("owner_id", UUID.class),
-                        rs.getLong("amount_paise")))
+                        Money.of(rs.getLong("amount_paise"), rs.getString("currency"))))
                 .list();
         for (var row : rows) {
             switch (row.account()) {
                 case PAYOUTS_IN_FLIGHT -> {
                     ownerId = row.ownerId();
-                    net = Paise.of(row.amount());
+                    net = row.amount();
                 }
-                case TDS_PAYABLE -> tds = Paise.of(row.amount());
-                case PLATFORM_REVENUE -> fee = Paise.of(row.amount());
-                case HOST_PAYABLE -> machines.put(row.ownerId(), Paise.of(row.amount()));
+                case TDS_PAYABLE -> tds = row.amount();
+                case PLATFORM_REVENUE -> fee = row.amount();
+                case HOST_PAYABLE -> machines.put(row.ownerId(), row.amount());
                 default -> throw new IllegalStateException("a payout never touches " + row.account());
             }
         }
-        if (ownerId == null) {
+        if (ownerId == null || net == null) {
             throw new IllegalStateException("payout " + payoutId + " was never started");
         }
-        return new StartedPosting(ownerId, net, tds, fee, machines);
+        return new StartedPosting(
+                ownerId, net, tds == null ? net.none() : tds, fee == null ? net.none() : fee, machines);
     }
 
     private boolean posted(String ref, UUID payoutId) {
@@ -457,10 +466,12 @@ class HostPayoutService implements HostPayouts {
     private long ownerBalance(Account account, UUID ownerId) {
         long net = jdbc.sql("""
                         select coalesce(sum(case direction when 'credit' then amount_paise else -amount_paise end), 0)
-                        from billing.ledger_entries where account = :account and owner_id = :owner
+                        from billing.ledger_entries
+                        where account = :account and owner_id = :owner and currency = :currency
                         """)
                 .param("account", account.dbValue)
                 .param("owner", ownerId)
+                .param("currency", profiles.of(ownerId).currencyCode())
                 .query(Long.class)
                 .single();
         return account.raisedByCredits ? net : -net;

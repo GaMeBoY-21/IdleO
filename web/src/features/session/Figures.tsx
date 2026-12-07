@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { PageTitle } from "@/components/ui/Headers";
 import type { Session } from "@/api/queries";
 import { ProgressBar } from "@/components/ui/Progress";
+import { Conversion } from "@/components/ui/Conversion";
 import { Money } from "@/components/ui/Money";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Tile, TileLabel } from "@/components/ui/Tile";
@@ -34,7 +35,7 @@ export function RunningTile({
 }) {
   const cost = costSoFar(session);
   const percent = Math.min(100, Math.floor((cost * 100) / Math.max(1, session.maxSpendPaise)));
-  const price = session.pricePaisePerMin == null ? null : <Money paise={session.pricePaisePerMin * 60} />;
+  const price = session.pricePerHour == null ? null : <Money paise={session.pricePerHour} />;
   return (
     <Tile tone="raised" className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -75,6 +76,18 @@ export function RunningTile({
           {price && <> · {price} an hour</>}
           {laptop && " · charged per started minute"}
         </p>
+        {session.conversion && (
+          <Conversion
+            {...session.conversion}
+            hostPrices={[
+              {
+                currency: session.conversion.hostCurrency,
+                min: session.conversion.hostPricePerHour,
+                max: session.conversion.hostPricePerHour,
+              },
+            ]}
+          />
+        )}
       </div>
     </Tile>
   );

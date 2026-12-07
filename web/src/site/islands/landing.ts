@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { estimateDetail, estimateFor } from "../estimate";
 import { shown, typicalRows, type ClassRow, type HourlyRange } from "../pricing";
 import type { Outcome } from "./availability";
@@ -31,7 +31,7 @@ function roll(to: number): void {
   const instant = Number.isNaN(from) || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const step = (now: number) => {
     const t = instant ? 1 : Math.min(1, (now - start) / 700);
-    month!.textContent = formatPaise(t === 1 ? to : Math.round(from + (to - from) * (1 - 2 ** (-10 * t))));
+    month!.textContent = formatMoney(t === 1 ? to : Math.round(from + (to - from) * (1 - 2 ** (-10 * t))));
     if (t < 1) {
       frame = requestAnimationFrame(step);
     }
@@ -58,7 +58,7 @@ function update(): void {
   if (result) {
     roll(result.hostPerMonth);
     detail.textContent = estimateDetail(
-      result.pricePaisePerMin,
+      result.pricePerHour,
       kind,
       gb,
       hours.value,

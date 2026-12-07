@@ -1,5 +1,5 @@
 import { brand } from "@/brand/brand";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import {
   exampleCost,
   formatRange,
@@ -80,7 +80,7 @@ function render(root: HTMLElement, outcome: Outcome): void {
     credit.textContent = [
       data.startingCreditPaise === null
         ? null
-        : `New accounts start with ${formatPaise(data.startingCreditPaise)} of credit.`,
+        : `New accounts start with ${formatMoney(data.startingCreditPaise)} of credit.`,
       sessionsSoFar(data.sessionsRun, brand.name),
     ]
       .filter(Boolean)

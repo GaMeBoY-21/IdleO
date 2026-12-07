@@ -3,6 +3,8 @@ package com.idleo.controlplane.metering.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import gpu.agent.v1.Session.UsageReport;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -59,8 +61,18 @@ class WitnessTests {
     private UUID session(@Nullable Instant endedAt) {
         var id = UUID.randomUUID();
         sessions.put(
-                new MeteredSessions.Session(id, UUID.randomUUID(), 10_000, startedAt, 1, HOST, endedAt == null),
-                new MeteredSessions.Attempt(1, HOST, 2, 0, runningAt.minusSeconds(3), runningAt, endedAt));
+                new MeteredSessions.Session(
+                        id, UUID.randomUUID(), Paise.of(10_000), startedAt, 1, HOST, endedAt == null),
+                new MeteredSessions.Attempt(
+                        1,
+                        HOST,
+                        TestRates.inr(2),
+                        TestRates.inr(2),
+                        null,
+                        0,
+                        runningAt.minusSeconds(3),
+                        runningAt,
+                        endedAt));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
                         + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)"
@@ -208,8 +220,17 @@ class WitnessTests {
     void aReportBeforeTheAttemptsFirstMinuteIsDropped() {
         var id = UUID.randomUUID();
         sessions.put(
-                new MeteredSessions.Session(id, UUID.randomUUID(), 10_000, startedAt, 2, HOST, true),
-                new MeteredSessions.Attempt(2, HOST, 2, 5, runningAt.minusSeconds(3), runningAt, null));
+                new MeteredSessions.Session(id, UUID.randomUUID(), Paise.of(10_000), startedAt, 2, HOST, true),
+                new MeteredSessions.Attempt(
+                        2,
+                        HOST,
+                        TestRates.inr(2),
+                        TestRates.inr(2),
+                        null,
+                        5,
+                        runningAt.minusSeconds(3),
+                        runningAt,
+                        null));
 
         report(id, 2, 4, 60);
 

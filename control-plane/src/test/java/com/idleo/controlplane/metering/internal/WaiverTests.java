@@ -3,7 +3,9 @@ package com.idleo.controlplane.metering.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -66,7 +68,7 @@ class WaiverTests {
     @BeforeEach
     void setUp() {
         settlements = new Settlements(sessions, charges, reservations, jdbc);
-        waivers = new Waivers(sessions, charges, jdbc);
+        waivers = new Waivers(sessions, charges, jdbc, TestRates.none());
     }
 
     private record Fixture(UUID sessionId, UUID renterId) {}
@@ -77,8 +79,9 @@ class WaiverTests {
         var sessionId = UUID.randomUUID();
         TestCredit.grant(context, renterId, 10_000);
         sessions.put(
-                new MeteredSessions.Session(sessionId, renterId, 100_000, startedAt, 1, HOST, true),
-                new MeteredSessions.Attempt(1, HOST, 2, 0, startedAt, startedAt, null));
+                new MeteredSessions.Session(sessionId, renterId, Paise.of(100_000), startedAt, 1, HOST, true),
+                new MeteredSessions.Attempt(
+                        1, HOST, TestRates.inr(2), TestRates.inr(2), null, 0, startedAt, startedAt, null));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
                         + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)"
@@ -106,14 +109,13 @@ class WaiverTests {
     }
 
     private Settlements.Metered metered(Fixture fixture) {
-        int done = jdbcTemplate.queryForObject(
-                "select settlements from metering.metered_sessions where session_id = ?",
-                Integer.class,
-                fixture.sessionId());
-        return new Settlements.Metered(fixture.sessionId(), fixture.renterId(), 100_000, done);
+        return jdbc.sql(Settlements.Metered.SELECT)
+                .param("sessionId", fixture.sessionId())
+                .query(Settlements.Metered::of)
+                .single();
     }
 
-    private Paise settle(Fixture fixture, @Nullable Instant windowEnd) {
+    private Money settle(Fixture fixture, @Nullable Instant windowEnd) {
         return new TransactionTemplate(transactionManager)
                 .execute(status -> settlements.settle(metered(fixture), windowEnd, Instant.now()));
     }
@@ -150,18 +152,18 @@ class WaiverTests {
     void aRefundReversesAPartInItsOwnProportions() {
         var part = new SessionCharges.HostShare(HOST, Paise.of(20), Paise.of(16));
 
-        assertThat(Waivers.refundPart(part, Paise.of(20)))
+        assertThat(Waivers.refundPart(part, Paise.of(20), null))
                 .as("the whole part: exactly what each was credited")
                 .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(16), Paise.of(4)));
-        assertThat(Waivers.refundPart(part, Paise.of(12)))
+        assertThat(Waivers.refundPart(part, Paise.of(12), null))
                 .as("12 of 20: the host gives back 9.6, rounded down, the platform the rest")
                 .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(9), Paise.of(3)));
-        assertThat(Waivers.refundPart(part, Paise.ZERO))
+        assertThat(Waivers.refundPart(part, Paise.ZERO, null))
                 .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.ZERO, Paise.ZERO));
         // 7 paise at 20%: the host got 5, the platform 2; refunding 2 of it takes 1 from each.
-        assertThat(Waivers.refundPart(new SessionCharges.HostShare(HOST, Paise.of(7), Paise.of(5)), Paise.of(2)))
+        assertThat(Waivers.refundPart(new SessionCharges.HostShare(HOST, Paise.of(7), Paise.of(5)), Paise.of(2), null))
                 .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(1), Paise.of(1)));
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Waivers.refundPart(part, Paise.of(21)))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Waivers.refundPart(part, Paise.of(21), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -179,7 +181,7 @@ class WaiverTests {
                 .isEmpty();
         assertThat(settle(fixture, null)).isEqualTo(Paise.of(4 * 2));
         assertThat(balance(fixture.renterId())).isEqualTo(10_000 - 8);
-        assertThat(settlements.chargedNet(fixture.sessionId())).isEqualTo(Paise.of(8));
+        assertThat(settlements.chargedNet(metered(fixture))).isEqualTo(Paise.of(8));
     }
 
     @Test
@@ -196,7 +198,7 @@ class WaiverTests {
         assertThat(ledger(refund))
                 .containsExactly("host_payable:debit:9", "platform_revenue:debit:3", "renter_wallet:credit:12");
         assertThat(balance(fixture.renterId())).isEqualTo(10_000 - 20 + 12);
-        assertThat(settlements.chargedNet(fixture.sessionId())).isEqualTo(Paise.of(8));
+        assertThat(settlements.chargedNet(metered(fixture))).isEqualTo(Paise.of(8));
         assertThat(jdbcTemplate.queryForMap(
                         "select refunded_minutes, refunded_paise, host_refund_paise, platform_refund_paise"
                                 + " from metering.waivers where session_id = ?",
@@ -226,7 +228,7 @@ class WaiverTests {
         assertThat(ledger(Waivers.txnId(fixture.sessionId(), 1)))
                 .containsExactly("host_payable:debit:4", "platform_revenue:debit:2", "renter_wallet:credit:6");
         assertThat(settle(fixture, null)).isEqualTo(Paise.ZERO);
-        assertThat(settlements.chargedNet(fixture.sessionId())).isEqualTo(Paise.of(6));
+        assertThat(settlements.chargedNet(metered(fixture))).isEqualTo(Paise.of(6));
         assertThat(balance(fixture.renterId())).isEqualTo(10_000 - 6);
     }
 
@@ -241,7 +243,7 @@ class WaiverTests {
         assertThat(ledger(Waivers.txnId(fixture.sessionId(), 1)))
                 .containsExactly("host_payable:debit:8", "platform_revenue:debit:2", "renter_wallet:credit:10");
         assertThat(balance(fixture.renterId())).isEqualTo(10_000);
-        assertThat(settlements.chargedNet(fixture.sessionId())).isEqualTo(Paise.ZERO);
+        assertThat(settlements.chargedNet(metered(fixture))).isEqualTo(Paise.ZERO);
     }
 
     @Test

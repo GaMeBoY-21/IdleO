@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { formatPaise } from "../src/lib/money";
+import { formatMoney } from "../src/lib/money";
 import {
   authorised,
   book,
@@ -76,7 +76,7 @@ test("a booked session shows live on the home screen, through to its charge", as
   await expect(page.getByRole("link", { name: /^Running now/ })).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole("link", { name: /^Book again/ })).toHaveCount(0);
   await page.reload();
-  await expect(credit).toHaveText(new RegExp(formatPaise(50_000 - charged).replace(".", "\\.")), {
+  await expect(credit).toHaveText(new RegExp(formatMoney(50_000 - charged).replace(".", "\\.")), {
     timeout: 30_000,
   });
   await page.getByRole("link", { name: "All sessions" }).click();
@@ -88,7 +88,7 @@ test("a booked session shows live on the home screen, through to its charge", as
   await expect(page).toHaveURL(new RegExp(`/session/\\?id=${session.id}`));
   await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
   await expect(page.getByText("Charged", { exact: true })).toBeVisible();
-  await expect(page.getByText(formatPaise(charged), { exact: true })).toBeVisible();
+  await expect(page.getByText(formatMoney(charged), { exact: true })).toBeVisible();
   await expectAccessible(page);
 
   // Its end reached the bell and the list, with what it cost (ADR 0026), beside the sign-in on this phone: the script
@@ -97,7 +97,7 @@ test("a booked session shows live on the home screen, through to its charge", as
   const bell = page.getByRole("link", { name: "Notifications, 2 unread" });
   await expect(bell).toBeVisible({ timeout: 30_000 });
   await bell.click();
-  const told = page.getByRole("listitem").filter({ hasText: `It cost ${formatPaise(charged)}.` });
+  const told = page.getByRole("listitem").filter({ hasText: `It cost ${formatMoney(charged)}.` });
   await expect(told).toHaveCount(1);
   await expect(told).toContainText("finished");
   await expect(told).toContainText("Unread:");
@@ -462,7 +462,7 @@ test("on a phone: a running session stopped, with its charge, and no Run again f
   await expect(page.getByRole("heading", { name: "Done" })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("Charged", { exact: true })).toBeVisible({ timeout: 90_000 });
   const settled = await getSession(request, session.id);
-  await expect(page.getByText(formatPaise(settled.chargedPaise), { exact: true })).toBeVisible();
+  await expect(page.getByText(formatMoney(settled.chargedPaise), { exact: true })).toBeVisible();
   await expectAccessible(page);
   // long-run is a test job: Book doesn't offer it, so there is no "Run again" (Run again for an offered service is
   // the fine-tune journey above).

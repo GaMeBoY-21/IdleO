@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { earnings, earningsDetail, middlePrice, priceHint } from "../calculator";
 import { shown, typicalRows, type ClassRow, type HourlyRange } from "../pricing";
 import { watchAvailability, type Outcome } from "./availability";
@@ -31,7 +31,7 @@ if (root) {
 
   const update = () => {
     const result = earnings({
-      priceRupeesPerHour: price.value,
+      pricePerHour: price.value,
       hoursFreePerDay: Number(hours.value),
       occupancyPercent: Number(occupancy.value),
     });
@@ -41,8 +41,8 @@ if (root) {
       detail.textContent = "Enter a price, 1 to 24 hours, and a share to see an estimate.";
       return;
     }
-    perDay.textContent = formatPaise(result.hostPerDay);
-    perMonth.textContent = formatPaise(result.hostPerMonth);
+    perDay.textContent = formatMoney(result.hostPerDay);
+    perMonth.textContent = formatMoney(result.hostPerMonth);
     detail.textContent = earningsDetail(result);
   };
 

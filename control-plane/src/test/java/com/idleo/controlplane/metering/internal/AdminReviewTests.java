@@ -8,7 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -99,8 +101,17 @@ class AdminReviewTests {
             TestCredit.grant(context, renterId, credit);
         }
         sessions.put(
-                new MeteredSessions.Session(sessionId, renterId, maxSpend, startedAt, 1, hostId, false),
-                new MeteredSessions.Attempt(1, hostId, price, 0, startedAt, startedAt, startedAt.plusSeconds(200)));
+                new MeteredSessions.Session(sessionId, renterId, Paise.of(maxSpend), startedAt, 1, hostId, false),
+                new MeteredSessions.Attempt(
+                        1,
+                        hostId,
+                        TestRates.inr(price),
+                        TestRates.inr(price),
+                        null,
+                        0,
+                        startedAt,
+                        startedAt,
+                        startedAt.plusSeconds(200)));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions (session_id, renter_id, started_at, max_spend_paise,"
                         + " next_window_at, ended_at, closed_at, created_at) values (?, ?, ?, ?, ?, ?, ?, now())",

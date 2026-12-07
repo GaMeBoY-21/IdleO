@@ -1,7 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.OperatorCommand;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.io.PrintStream;
 import org.springframework.context.annotation.Bean;
@@ -37,7 +37,7 @@ class CreditCommands {
             public void run(Arguments args, String operator, PrintStream out) {
                 var outcome = refusing(() -> grants.grant(
                         args.id("user"),
-                        Paise.of(args.number("paise")),
+                        args.number("paise"),
                         args.text("reason"),
                         args.text("key"),
                         AuditTrail.Actor.operator(operator)));
@@ -88,9 +88,9 @@ class CreditCommands {
         }
     }
 
-    /** Paise, with rupees beside them so an operator can spot a typo. Integer arithmetic only. */
-    static String describe(Paise amount) {
-        long paise = amount.value();
+    /** Money, with rupees beside them so an operator can spot a typo. Integer arithmetic only. */
+    static String describe(Money amount) {
+        long paise = amount.minorUnits();
         return String.format("%d paise (₹%d.%02d)", paise, paise / 100, Math.abs(paise % 100));
     }
 }

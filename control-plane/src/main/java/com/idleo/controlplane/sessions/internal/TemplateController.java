@@ -1,11 +1,17 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.RoundAmounts;
+import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.images.CheckedImages;
 import com.idleo.controlplane.sessions.Service;
 import com.idleo.controlplane.sessions.Template;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Currency;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,8 +27,12 @@ class TemplateController {
 
     private final TemplateCatalog catalog;
     private final CheckedImages images;
+    private final AccountProfiles profiles;
+    private final ExchangeRates rates;
 
-    TemplateController(TemplateCatalog catalog, CheckedImages images) {
+    TemplateController(TemplateCatalog catalog, CheckedImages images, AccountProfiles profiles, ExchangeRates rates) {
+        this.profiles = profiles;
+        this.rates = rates;
         this.catalog = catalog;
         this.images = images;
     }
@@ -62,7 +72,8 @@ class TemplateController {
      * @param typicalRuntimeSeconds about how long it usually takes; null if there's no usual
      * @param inputs what the renter brings, in the order the booking screen asks for them
      * @param questions the plain questions, asked after the inputs, in this order
-     * @param budgetChips the spending caps, in paise, the booking screen offers beside "Other amount"
+     * @param currency what the budgets are in: the renter's (ADR 0066), as round figures near the rupees they're set in
+     * @param budgetChips the spending caps, in minor units of {@code currency}, the booking screen offers beside "Other amount"
      * @param defaultBudgetPaise the chip chosen at first; null when there are no chips
      * @param vramFromInput how the GPU memory needed grows with the renter's uploaded model; null when it doesn't
      * @param youGet what the renter gets back, in a few words ("A LoRA adapter for your model"); null if it doesn't say
@@ -86,9 +97,10 @@ class TemplateController {
             @Nullable Long defaultBudgetPaise,
             TemplateViews.@Nullable VramFromInputView vramFromInput,
             @Nullable String youGet,
-            boolean ownImage) {
+            boolean ownImage,
+            String currency) {
 
-        static TemplateResponse of(Template template) {
+        static TemplateResponse of(Template template, Currency currency, ExchangeRates rates) {
             return new TemplateResponse(
                     template.id(),
                     template.service(),
@@ -110,13 +122,17 @@ class TemplateController {
                     template.questions().stream()
                             .map(question -> TemplateViews.TemplateQuestion.of(template, question))
                             .toList(),
-                    template.budgetChips(),
-                    template.defaultBudget(),
+                    RoundAmounts.of(template.budgetChips(), currency, rates),
+                    template.defaultBudget() == null
+                            ? null
+                            : RoundAmounts.of(template.defaultBudget(), currency, rates)
+                                    .minorUnits(),
                     template.vramFromInput() == null
                             ? null
                             : TemplateViews.VramFromInputView.of(template.vramFromInput()),
                     template.youGet(),
-                    template.ownImage());
+                    template.ownImage(),
+                    currency.getCurrencyCode());
         }
     }
 
@@ -124,12 +140,13 @@ class TemplateController {
     record TemplateList(List<ServiceResponse> services, List<TemplateResponse> templates) {}
 
     @GetMapping
-    TemplateList list() {
+    TemplateList list(@AuthenticationPrincipal CurrentUser user) {
+        var currency = profiles.of(user.id()).currency();
         return new TemplateList(
                 catalog.services().stream().map(ServiceResponse::of).toList(),
                 catalog.all().stream()
                         .filter(template -> images.enabled() || !template.ownImage())
-                        .map(TemplateResponse::of)
+                        .map(template -> TemplateResponse.of(template, currency, rates))
                         .toList());
     }
 }

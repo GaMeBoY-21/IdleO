@@ -302,7 +302,7 @@ class PaymentReconciliation {
                     "Razorpay has a " + payment.status() + " payment for order " + payment.orderId()
                             + ", which isn't one of our top-ups."));
         }
-        if (payment.amount() != topUp.amount().value() || !"INR".equals(payment.currency())) {
+        if (payment.amount() != topUp.amount().minorUnits() || !"INR".equals(payment.currency())) {
             return Optional.of(found(
                     Kind.AMOUNT,
                     payment.id(),
@@ -310,7 +310,7 @@ class PaymentReconciliation {
                     topUp,
                     topUp.status().dbValue(),
                     "Razorpay's payment is " + payment.amount() + " " + payment.currency() + "; the top-up is "
-                            + topUp.amount().value() + " INR."));
+                            + topUp.amount().minorUnits() + " INR."));
         }
         boolean ours = payment.id().equals(topUp.paymentId());
         switch (payment.status()) {
@@ -414,7 +414,7 @@ class PaymentReconciliation {
                     paymentId,
                     topUp.id(),
                     topUp.userId(),
-                    topUp.amount().value(),
+                    topUp.amount().minorUnits(),
                     null,
                     topUp.status().dbValue(),
                     null,
@@ -512,7 +512,7 @@ class PaymentReconciliation {
                 payment.id(),
                 topUp == null ? null : topUp.id(),
                 topUp == null ? null : topUp.userId(),
-                topUp == null ? null : topUp.amount().value(),
+                topUp == null ? null : topUp.amount().minorUnits(),
                 payment.amount(),
                 ourStatus,
                 payment.status(),

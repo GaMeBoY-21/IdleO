@@ -48,7 +48,10 @@ class HostLinkController {
 
     private final Flags flags;
 
-    HostLinkController(HostLinks links, Flags flags) {
+    private final HostListingService listings;
+
+    HostLinkController(HostLinks links, Flags flags, HostListingService listings) {
+        this.listings = listings;
         this.flags = flags;
         this.links = links;
     }
@@ -85,7 +88,8 @@ class HostLinkController {
     /** What the owner confirms: the name, and the listing the machine starts with. */
     record ApproveLinkRequest(
             @NotBlank @Size(max = 100) String name,
-            @NotNull @Min(1) Integer batchPricePaisePerMin,
+            @Nullable @Min(1) Integer batchPricePaisePerMin,
+            @Nullable @Min(1) Long pricePerHour,
             @Nullable @Min(60) @Max(95) Integer gpuTempCapC,
 
             @Nullable @Min(HostListings.Listing.MIN_KEEP_FREE_GB) @Max(HostListings.Listing.MAX_KEEP_FREE_GB)
@@ -143,7 +147,7 @@ class HostLinkController {
         flags.require(Flag.HOSTS_LINK);
         var terms = new HostLinks.Terms(
                 request.name().strip(),
-                request.batchPricePaisePerMin(),
+                listings.priceAsked(user.id(), request.pricePerHour(), request.batchPricePaisePerMin()),
                 request.gpuTempCapC() == null ? DEFAULT_TEMP_CAP_C : request.gpuTempCapC(),
                 request.keepFreeGb());
         return switch (links.approve(id, user.id(), terms)) {

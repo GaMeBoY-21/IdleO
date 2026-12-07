@@ -3,7 +3,9 @@ package com.idleo.controlplane.identity.internal;
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.AdminNoticed;
@@ -74,6 +76,8 @@ class ApprovalEngine implements Approvals {
     private final ObjectProvider<GatedAction> gated;
     private volatile @Nullable Map<String, GatedAction> actions;
 
+    private final ExchangeRates rates;
+
     ApprovalEngine(
             JdbcClient jdbc,
             TransactionTemplate transactions,
@@ -86,7 +90,9 @@ class ApprovalEngine implements Approvals {
             AdminInsiderSignals insider,
             ApplicationEventPublisher events,
             ApprovalProperties properties,
-            ObjectProvider<GatedAction> gated) {
+            ObjectProvider<GatedAction> gated,
+            ExchangeRates rates) {
+        this.rates = rates;
         this.gated = gated;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -118,8 +124,11 @@ class ApprovalEngine implements Approvals {
     }
 
     @Override
-    public boolean refundNeedsApproval(Paise amount) {
-        return amount.value() > properties.refundLimitPaise();
+    public boolean refundNeedsApproval(Money amount) {
+        // The limit is in INR; an amount with no rate to compare it by goes to another admin.
+        var quote = rates.current(amount.currency());
+        return !quote.covers(Paise.INR)
+                || amount.isGreaterThan(quote.convert(Paise.of(properties.refundLimitPaise()), amount.currency()));
     }
 
     @Override

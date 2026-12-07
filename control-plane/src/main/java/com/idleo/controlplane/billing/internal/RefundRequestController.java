@@ -1,6 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import jakarta.validation.Valid;
@@ -29,7 +29,10 @@ class RefundRequestController {
 
     private final CreditRefunds refunds;
 
-    RefundRequestController(CreditRefunds refunds) {
+    private final AccountProfiles profiles;
+
+    RefundRequestController(CreditRefunds refunds, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.refunds = refunds;
     }
 
@@ -59,8 +62,8 @@ class RefundRequestController {
         return new RefundView(
                 refund.id(),
                 refund.status(),
-                refund.requested() == null ? null : refund.requested().value(),
-                refund.approved() == null ? null : refund.approved().value(),
+                refund.requested() == null ? null : refund.requested().minorUnits(),
+                refund.approved() == null ? null : refund.approved().minorUnits(),
                 refund.ticketNumber(),
                 refund.decision(),
                 refund.requestedAt(),
@@ -72,14 +75,16 @@ class RefundRequestController {
     @OpenToHeldAccounts
     RefundView request(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody RefundRequest request) {
         return view(refunds.request(
-                user.id(), request.amountPaise() == null ? null : Paise.of(request.amountPaise()), request.note()));
+                user.id(),
+                request.amountPaise() == null ? null : profiles.of(user.id()).money(request.amountPaise()),
+                request.note()));
     }
 
     @GetMapping
     @OpenToHeldAccounts
     RefundList list(@AuthenticationPrincipal CurrentUser user) {
         return new RefundList(
-                refunds.refundable(user.id()).value(),
+                refunds.refundable(user.id()).minorUnits(),
                 refunds.ofUser(user.id()).stream()
                         .map(RefundRequestController::view)
                         .toList());

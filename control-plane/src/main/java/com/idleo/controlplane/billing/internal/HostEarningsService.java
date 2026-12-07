@@ -1,8 +1,11 @@
 package com.idleo.controlplane.billing.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.billing.HostEarnings;
 import com.idleo.controlplane.billing.SessionCharges;
+import com.idleo.controlplane.hosts.HostOwners;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -28,6 +31,8 @@ class HostEarningsService implements HostEarnings {
     private final SessionCharges charges;
     private final OwnerEarningsQueries queries;
     private final Clock clock;
+    private final HostOwners owners;
+    private final AccountProfiles profiles;
     private final CronExpression payoutCron;
     private final ZoneId payoutZone;
     private final boolean payoutsRunning;
@@ -37,6 +42,8 @@ class HostEarningsService implements HostEarnings {
             SessionCharges charges,
             OwnerEarningsQueries queries,
             Clock clock,
+            HostOwners owners,
+            AccountProfiles profiles,
             @Value("${payouts.weekly-cron}") String payoutCron,
             @Value("${payouts.zone}") String payoutZone,
             @Value("${payouts.razorpayx.key-id:}") String razorpayKeyId,
@@ -46,6 +53,8 @@ class HostEarningsService implements HostEarnings {
         this.charges = charges;
         this.queries = queries;
         this.clock = clock;
+        this.owners = owners;
+        this.profiles = profiles;
         this.payoutCron = CronExpression.parse(payoutCron);
         this.payoutZone = ZoneId.of(payoutZone);
         // The same test as the payouts module's: payouts run once a key, its secret and the account to pay from are
@@ -140,9 +149,19 @@ class HostEarningsService implements HostEarnings {
     }
 
     @Override
-    public long shareOf(long chargedPaise) {
-        return SessionCharges.split(Paise.of(chargedPaise), charges.commissionPercent())
+    public String currencyOf(UUID hostId) {
+        return owners.ownerOf(hostId)
+                .map(profiles::of)
+                .orElse(AccountProfile.INDIA)
+                .currencyCode();
+    }
+
+    @Override
+    public long shareOf(long charged, HourlyPrice price, HourlyPrice hostPrice) {
+        long worth = Math.multiplyExact(charged, hostPrice.perHour().minorUnits())
+                / price.perHour().minorUnits();
+        return SessionCharges.split(hostPrice.perHour().withMinorUnits(worth), charges.commissionPercent())
                 .hostShare()
-                .value();
+                .minorUnits();
     }
 }

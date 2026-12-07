@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 import type { components } from "@/api/schema.gen";
 import type { Session, Template } from "@/api/queries";
-import { paisePerMinute, parseRupees, rupeeInput } from "@/lib/money";
+import { parseMoney, moneyInput } from "@/lib/money";
 import { paramDefaults, paramsSchema, paramValuesFrom, toParams, type ParamFormValues } from "./params";
 import { asksGpuMemory, budgetOf, presetDefaults, presetSets } from "./steps";
 import type { InputUpload } from "@/features/upload/useUploads";
@@ -27,11 +27,13 @@ export interface BookValues {
   /** Advanced: more GPU memory than the job needs, in MB; "" takes what it needs. */
   vramMb: string;
   /**
-   * Advanced: rupees an hour; the API takes paise a minute (src/lib/money.ts). Empty, as it starts: the server picks
+   * Advanced: the most an hour, in the account's currency (src/lib/money.ts). Empty, as it starts: the server picks
    * the ceiling, the highest price among the GPUs that fit right now (ADR 0021).
    */
   maxPerHour: string;
-  /** The budget, the spending cap, in rupees: a chip's amount, or what's typed under "Other amount". */
+  /** Advanced: where its host may be, and so where the renter's data goes (ADR 0066). */
+  hostsIn: "anywhere" | "my-country" | "eu";
+  /** The budget, the spending cap, in the account's currency: a chip's amount, or what's typed under "Other amount". */
   budget: string;
   otherBudget: boolean;
   runtimeHours: string;
@@ -62,7 +64,8 @@ export function defaultValues(template: Template): BookValues {
     gpuGb: gpu?.defaultGb == null ? "" : String(gpu.defaultGb),
     vramMb: "",
     maxPerHour: "",
-    budget: rupeeInput(budgetOf(template).initial),
+    hostsIn: "anywhere",
+    budget: moneyInput(budgetOf(template).initial),
     otherBudget: false,
     ...runtimeParts(template.defaultMaxRuntimeSeconds),
     imageId: "",
@@ -100,7 +103,8 @@ export function valuesFrom(template: Template, session: Session): BookValues {
     params: paramValuesFrom(template.params, session.params),
     gpuGb: gpu ? String(Math.round(session.vramNeededMb / 1_000)) : "",
     vramMb: !gpu && session.vramNeededMb > template.minVramMb ? String(session.vramNeededMb) : "",
-    budget: rupeeInput(session.maxSpendPaise),
+    hostsIn: session.hostsIn,
+    budget: moneyInput(session.maxSpendPaise),
     otherBudget: !chips.includes(session.maxSpendPaise),
     ...runtimeParts(Math.min(session.maxRuntimeSeconds, template.maxRuntimeCapSeconds)),
     // Run again runs the same image as checked; the booking says so if it can't any more.
@@ -145,15 +149,14 @@ export function bookSchema(template: Template) {
         .string()
         .check(
           z.refine(
-            (value) => value.trim() === "" || (paisePerMinute(value) ?? 0) >= 1,
-            "Enter at least ₹0.60 an hour, in rupees, or leave it empty.",
+            (value) => value.trim() === "" || (parseMoney(value) ?? 0) >= 1,
+            "Enter an amount an hour, like 10 or 12.50, or leave it empty.",
           ),
         ),
+      hostsIn: z.enum(["anywhere", "my-country", "eu"]),
       budget: z
         .string()
-        .check(
-          z.refine((value) => (parseRupees(value) ?? 0) >= 1, "Enter a budget in rupees, at least ₹0.01."),
-        ),
+        .check(z.refine((value) => (parseMoney(value) ?? 0) >= 1, "Enter an amount, like 50 or 12.50.")),
       otherBudget: z.boolean(),
       imageId: z
         .string()
@@ -207,7 +210,7 @@ export function inputGiven(values: BookValues, uploads: Uploads, name: string): 
 }
 
 /**
- * The API's request for these values and uploads, prices exact, in paise. A quote takes the same request with only
+ * The API's request for these values and uploads, prices exact, in minor units. A quote takes the same request with only
  * the inputs ready so far, and the GPU memory the uploads still going will need; leaving "the most per hour" empty
  * leaves the ceiling to the server.
  */
@@ -230,8 +233,9 @@ export function toRequest(template: Template, values: BookValues, uploads: Uploa
     presets: values.presets,
     inputs,
     vramNeededMb: vramToAsk(template, values, uploads),
-    maxPricePaisePerMin: values.maxPerHour.trim() === "" ? null : (paisePerMinute(values.maxPerHour) ?? 1),
-    maxSpendPaise: parseRupees(values.budget) ?? 1,
+    maxPricePerHour: values.maxPerHour.trim() === "" ? null : (parseMoney(values.maxPerHour) ?? 1),
+    ...(values.hostsIn === "anywhere" ? {} : { hostsIn: values.hostsIn }),
+    maxSpendPaise: parseMoney(values.budget) ?? 1,
     maxRuntimeSeconds: runtimeSeconds(values),
     ...(template.ownImage && values.imageId !== "" ? { imageId: values.imageId } : {}),
   };

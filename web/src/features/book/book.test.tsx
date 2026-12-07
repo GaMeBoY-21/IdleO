@@ -21,6 +21,9 @@ const quote = (overrides: Partial<Quote> = {}): QuoteState => ({
     hostsFitNow: 3,
     pricePaisePerMin: { min: 15, max: 18 },
     ceilingPaisePerMin: 18,
+    pricePerHour: { min: 900, max: 1_080 },
+    ceilingPerHour: 1_080,
+    currency: "INR",
     vramNeededMb: 12_000,
     ...overrides,
   },
@@ -32,9 +35,9 @@ describe("the request", () => {
   it("leaves the price ceiling to the server unless the renter sets one", () => {
     const values = defaultValues(fineTune);
     expect(values.maxPerHour).toBe("");
-    expect(toRequest(fineTune, values, nothing).maxPricePaisePerMin).toBeNull();
-    expect(toRequest(fineTune, { ...values, maxPerHour: "7.20" }, nothing).maxPricePaisePerMin).toBe(12);
-    expect(bookSchema(fineTune).safeParse({ ...values, maxPerHour: "0.10" }).success).toBe(false);
+    expect(toRequest(fineTune, values, nothing).maxPricePerHour).toBeNull();
+    expect(toRequest(fineTune, { ...values, maxPerHour: "7.20" }, nothing).maxPricePerHour).toBe(720);
+    expect(bookSchema(fineTune).safeParse({ ...values, maxPerHour: "0.001" }).success).toBe(false);
   });
 
   it("starts at the preset's default, its parameters set, and the template's default budget chip", () => {

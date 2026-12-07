@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { estimateDetail, estimateFor } from "../estimate";
 import { GPU_CLASSES } from "../gpus";
 import { CONTACT } from "../paths";
@@ -400,11 +400,11 @@ export function Estimate({
             You&apos;d keep, in 30 days <span className={exampleTag}>Estimate</span>
           </div>
           <p className="est-figure tabular text-live" data-role="month" aria-live="polite">
-            {first ? formatPaise(first.hostPerMonth) : ""}
+            {first ? formatMoney(first.hostPerMonth) : ""}
           </p>
           <p className="max-w-lede text-small text-ink-subtle" data-role="detail">
             {first
-              ? estimateDetail(first.pricePaisePerMin, "typical", 12, 4, share)
+              ? estimateDetail(first.pricePerHour, "typical", 12, 4, share)
               : "Pick a GPU and the hours it's rented."}
           </p>
           <a href={calculator} className="mk-u self-start text-small text-ink">

@@ -9,6 +9,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.scheduling.internal.SchedulingProperties.BandDefault;
 import java.util.ArrayList;
@@ -148,16 +149,26 @@ class PriceBandTests {
                 .andExpect(jsonPath("$.type").value("/problems/host-no-gpu"));
     }
 
+    private static PriceBands.Band band(List<Integer> paisePerMinute, int vramMb) {
+        return PriceBands.of(
+                paisePerMinute.stream().map(TestRates::inr).toList(),
+                vramMb,
+                PROPERTIES,
+                TestRates.india().quote());
+    }
+
     @Test
     void fromFiveHostsTheOneHighestAndLowestPriceAreLeftOutSoOneOutlierSetsNoEdge() {
         // Three or four hosts: every price counts.
-        assertThat(PriceBands.of(List.of(10, 12, 500), 12_282, PROPERTIES)).isEqualTo(new PriceBands.Band(10, 500, 3));
-        assertThat(PriceBands.of(List.of(1, 12, 14, 16), 12_282, PROPERTIES)).isEqualTo(new PriceBands.Band(1, 16, 4));
+        assertThat(band(List.of(10, 12, 500), 12_282))
+                .isEqualTo(new PriceBands.Band(TestRates.inr(10), TestRates.inr(500), 3));
+        assertThat(band(List.of(1, 12, 14, 16), 12_282))
+                .isEqualTo(new PriceBands.Band(TestRates.inr(1), TestRates.inr(16), 4));
         // Five to nine: one outlier at either end moves nothing.
-        assertThat(PriceBands.of(List.of(1, 12, 14, 16, 500), 12_282, PROPERTIES))
-                .isEqualTo(new PriceBands.Band(12, 16, 3));
-        assertThat(PriceBands.of(List.of(500, 10, 11, 12, 13, 14, 15, 16, 2), 12_282, PROPERTIES))
-                .isEqualTo(new PriceBands.Band(10, 16, 7));
+        assertThat(band(List.of(1, 12, 14, 16, 500), 12_282))
+                .isEqualTo(new PriceBands.Band(TestRates.inr(12), TestRates.inr(16), 3));
+        assertThat(band(List.of(500, 10, 11, 12, 13, 14, 15, 16, 2), 12_282))
+                .isEqualTo(new PriceBands.Band(TestRates.inr(10), TestRates.inr(16), 7));
     }
 
     @Test
@@ -167,9 +178,9 @@ class PriceBandTests {
         prices.set(0, 1);
         prices.set(19, 500);
 
-        var band = PriceBands.of(prices, 12_282, PROPERTIES);
+        var band = band(prices, 12_282);
 
-        assertThat(band).isEqualTo(new PriceBands.Band(12, 27, 16));
+        assertThat(band).isEqualTo(new PriceBands.Band(TestRates.inr(12), TestRates.inr(27), 16));
     }
 
     @Test
@@ -179,6 +190,6 @@ class PriceBandTests {
         assertThat(PriceBands.gpuClassGb(24_564)).isEqualTo(24);
         assertThat(PriceBands.gpuClassGb(4_096)).isEqualTo(8);
         assertThat(PriceBands.gpuClassGb(49_000)).isEqualTo(24);
-        assertThat(PriceBands.of(List.of(), 8_188, PROPERTIES)).isEqualTo(new PriceBands.Band(8, 14, 0));
+        assertThat(band(List.of(), 8_188)).isEqualTo(new PriceBands.Band(TestRates.inr(8), TestRates.inr(14), 0));
     }
 }

@@ -21,7 +21,11 @@ enum Account {
             "What we owe each machine's owner for its sessions, not paid yet."),
     PLATFORM_REVENUE("platform_revenue", Type.INCOME, false, true, "Our share of every session: the take."),
     GATEWAY_CLEARING(
-            "gateway_clearing", Type.ASSET, false, false, "Money Razorpay holds for us, until it settles to the bank."),
+            "gateway_clearing",
+            Type.ASSET,
+            false,
+            false,
+            "Money a payment provider holds for us, until it settles to the bank: Razorpay's is INR."),
     PROMOTIONS("promotions", Type.EXPENSE, false, false, "What the free credit we give away costs us."),
     REFUNDS_PENDING(
             "refunds_pending",
@@ -56,13 +60,13 @@ enum Account {
             false,
             false,
             "Lost chargebacks the renter's credit didn't cover, and clawbacks an admin waived."),
-    PAYOUTS_IN_FLIGHT("payouts_in_flight", Type.LIABILITY, true, true, "Earnings on their way to an owner's UPI ID."),
+    PAYOUTS_IN_FLIGHT("payouts_in_flight", Type.LIABILITY, true, true, "Earnings on their way to an owner."),
     PAYOUTS_PAID(
             "payouts_paid",
             Type.ASSET,
             true,
             true,
-            "A contra asset: what has left our RazorpayX account for each owner, the sum of their processed payouts."),
+            "A contra asset: what has left us for each owner, the sum of their processed payouts."),
     TDS_PAYABLE(
             "tds_payable", Type.LIABILITY, false, true, "Tax deducted at source from payouts, owed to the government."),
     HOST_RECEIVABLE(
@@ -81,7 +85,21 @@ enum Account {
     GST_INPUT_CREDIT(
             "gst_input_credit", Type.ASSET, false, false, "The GST charged on Razorpay's fees, which we claim back."),
     WRITE_OFFS("write_offs", Type.EXPENSE, false, false, "Small differences written off by an approved adjustment."),
-    BANK("bank", Type.ASSET, false, false, "What Razorpay has settled into our bank account.");
+    BANK("bank", Type.ASSET, false, false, "What payment providers have settled into our bank account."),
+    FX_CLEARING(
+            "fx_clearing",
+            Type.ASSET,
+            false,
+            false,
+            "Our open position in each currency: what renters paid in one for what hosts are owed in another."),
+    FX_MARGIN(
+            "fx_margin",
+            Type.INCOME,
+            false,
+            true,
+            "Our margin on converting between a renter's and a host's currency."),
+    SALES_TAX(
+            "sales_tax", Type.LIABILITY, false, true, "VAT, GST or sales tax outside India, owed where the renter is.");
 
     /** What an account is, on the balance sheet or in the profit and loss. */
     enum Type {

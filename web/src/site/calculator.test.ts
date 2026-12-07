@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { COMMISSION_PERCENT } from "@/lib/hosting";
-import { DEFAULT_OCCUPANCY, earnings, OCCUPANCY_CHOICES, priceToPerMinute } from "./calculator";
+import { DEFAULT_OCCUPANCY, earnings, OCCUPANCY_CHOICES, priceToAsk } from "./calculator";
 
-const base = { priceRupeesPerHour: "9.00", hoursFreePerDay: 8, occupancyPercent: 20 };
+const base = { pricePerHour: "9.00", hoursFreePerDay: 8, occupancyPercent: 20 };
 
 describe("the earnings calculator", () => {
   it("is hours free × price × share rented × what the host keeps, in whole paise", () => {
     // ₹9.00 an hour is 15 paise a minute. 8 hours at 20% is 1.6 rented hours: 1.6 × ₹9.00 = ₹14.40 paid.
     // The host keeps 80% of that: ₹11.52 a day, and ₹345.60 over 30 days.
     expect(earnings(base)).toEqual({
-      pricePaisePerMin: 15,
+      pricePerHour: 900,
       paidByRentersPerDay: 1_440,
       hostPerDay: 1_152,
       feePerDay: 288,
@@ -23,7 +23,7 @@ describe("the earnings calculator", () => {
       for (const hours of [1, 5, 13, 24]) {
         for (const occupancy of OCCUPANCY_CHOICES) {
           const result = earnings({
-            priceRupeesPerHour: price,
+            pricePerHour: price,
             hoursFreePerDay: hours,
             occupancyPercent: occupancy,
           })!;
@@ -48,17 +48,17 @@ describe("the earnings calculator", () => {
   });
 
   it("rounds a price to a whole paisa a minute, and keeps it within what a host may ask", () => {
-    expect(priceToPerMinute("9.00")).toBe(15);
-    expect(priceToPerMinute("9.29")).toBe(15);
-    expect(priceToPerMinute("9.31")).toBe(16);
-    expect(priceToPerMinute("0")).toBe(1);
-    expect(priceToPerMinute("5000")).toBe(1_000);
+    expect(priceToAsk("9.00")).toBe(900);
+    expect(priceToAsk("9.29")).toBe(900);
+    expect(priceToAsk("9.31")).toBe(960);
+    expect(priceToAsk("0")).toBe(60);
+    expect(priceToAsk("5000")).toBe(60_000);
   });
 
   it("has no answer while an input isn't a usable number", () => {
-    expect(earnings({ ...base, priceRupeesPerHour: "" })).toBeNull();
-    expect(earnings({ ...base, priceRupeesPerHour: "nine" })).toBeNull();
-    expect(earnings({ ...base, priceRupeesPerHour: "9.999" })).toBeNull();
+    expect(earnings({ ...base, pricePerHour: "" })).toBeNull();
+    expect(earnings({ ...base, pricePerHour: "nine" })).toBeNull();
+    expect(earnings({ ...base, pricePerHour: "9.999" })).toBeNull();
     expect(earnings({ ...base, hoursFreePerDay: 0 })).toBeNull();
     expect(earnings({ ...base, hoursFreePerDay: 25 })).toBeNull();
     expect(earnings({ ...base, hoursFreePerDay: 2.5 })).toBeNull();

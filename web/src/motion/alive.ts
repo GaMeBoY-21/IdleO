@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 /**
  * The product panels come alive once seen (web/DESIGN.md "Marketing expression"): their bars grow and their log streams
@@ -30,7 +30,7 @@ function tick(element: HTMLElement): void {
   const target = Number(element.dataset.tick);
   const from = Math.round(target * 0.82);
   const start = performance.now();
-  const write = (paise: number) => (element.textContent = formatPaise(Math.round(paise)));
+  const write = (paise: number) => (element.textContent = formatMoney(Math.round(paise)));
   const rise = (now: number) => {
     const t = Math.min(1, (now - start) / 1600);
     write(from + (target - from) * (1 - 2 ** (-10 * t)));

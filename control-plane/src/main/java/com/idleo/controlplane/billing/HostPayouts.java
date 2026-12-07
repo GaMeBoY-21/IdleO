@@ -1,6 +1,6 @@
 package com.idleo.controlplane.billing;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -73,7 +73,7 @@ public interface HostPayouts {
     }
 
     /** What the caller deducts from a payout's gross: the tax deducted at source and the owner's part of the fee. */
-    record Deductions(Paise tds, Paise fee) {}
+    record Deductions(Money tds, Money fee) {}
 
     /**
      * A payout's money as {@link #start} moved it.
@@ -83,13 +83,13 @@ public interface HostPayouts {
      */
     record Started(
             UUID payoutId,
-            Paise recovered,
-            Paise gross,
-            Paise tds,
-            Paise fee,
+            Money recovered,
+            Money gross,
+            Money tds,
+            Money fee,
             @Nullable Instant oldestEarning) {
 
-        public Paise net() {
+        public Money net() {
             return gross.minus(tds).minus(fee);
         }
     }
@@ -101,7 +101,7 @@ public interface HostPayouts {
      * payout named {@code payoutId}: {@code deductions} is given the gross and says what to deduct. Runs only in the
      * caller's transaction. Empty when less than {@code minimum} is payable (anything recovered stays recovered).
      */
-    Optional<Started> start(UUID payoutId, UUID ownerId, Paise minimum, Function<Paise, Deductions> deductions);
+    Optional<Started> start(UUID payoutId, UUID ownerId, Money minimum, Function<Money, Deductions> deductions);
 
     /** RazorpayX processed the payout: the money left. Posting it again changes nothing. */
     void paid(UUID payoutId);
@@ -116,5 +116,5 @@ public interface HostPayouts {
      * The owner gave up what their machines earned and wasn't paid, in writing, to delete the account without a payout
      * method: it all goes to {@code earnings_forfeited}. Returns what was given up.
      */
-    Paise forfeit(UUID forfeitId, UUID ownerId);
+    Money forfeit(UUID forfeitId, UUID ownerId);
 }

@@ -19,7 +19,7 @@ use crate::error::{CliError, Exit, Result};
 use crate::files::{self, fingerprint};
 use crate::follow::{Outcome, Show, follow};
 use crate::gpu_class::parse_gpu_memory;
-use crate::money::{format_paise, format_per_hour, parse_rupees};
+use crate::money::{format_money, format_per_hour, parse_money};
 use crate::pending::PendingKeys;
 use crate::resume::ResumeStore;
 use crate::run_args::{InputValue, map_inputs, map_params, map_presets, parse_duration};
@@ -57,7 +57,7 @@ pub async fn run(ctx: &Context, stores: &Stores, args: &RunArgs) -> Result<()> {
     ctx.say(format!(
         "Booked {}. It can cost at most {}.",
         session.id,
-        format_paise(i64::try_from(request.max_spend_paise.get()).unwrap_or(i64::MAX))
+        format_money(i64::try_from(request.max_spend_paise.get()).unwrap_or(i64::MAX), &session.currency)
     ));
     if args.detach {
         ctx.result(&session, || format!("{}\nFollow it: {BIN_NAME} logs {} -f", session.id, session.id));
@@ -83,32 +83,30 @@ pub async fn quote(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result
 
 /// The hold is what's set aside to start; `cap`, the spending cap, is the most it can cost.
 fn describe_quote(quote: &QuoteResponse, cap: i64) -> String {
+    let money = |minor| format_money(minor, &quote.currency);
+    let per_hour = |minor| format_per_hour(minor, &quote.currency);
     let mut lines = vec![
-        format!(
-            "It would hold {} to start, and can cost at most {}.",
-            format_paise(quote.hold_paise),
-            format_paise(cap)
-        ),
-        match (&quote.price_paise_per_min, quote.hosts_fit_now) {
+        format!("It would hold {} to start, and can cost at most {}.", money(quote.hold_paise), money(cap)),
+        match (&quote.price_per_hour, quote.hosts_fit_now) {
             (Some(price), fit) if fit > 0 => format!(
                 "{fit} GPU{} fit now, at {}.",
                 if fit == 1 { "" } else { "s" },
                 if price.min == price.max {
-                    format_per_hour(i64::from(price.min))
+                    per_hour(price.min)
                 } else {
-                    format!("{}–{}", format_per_hour(i64::from(price.min)), format_per_hour(i64::from(price.max)))
+                    format!("{}–{}", per_hour(price.min), per_hour(price.max))
                 }
             ),
             _ => format!("No GPU that fits is free right now. `{BIN_NAME} gpus` shows what is."),
         },
     ];
     lines.push(if quote.enough_credit {
-        format!("You have {} available, which is enough.", format_paise(quote.available_paise))
+        format!("You have {} available, which is enough.", money(quote.available_paise))
     } else {
         format!(
             "You have {} available: {} short. Add credit in the web app.",
-            format_paise(quote.available_paise),
-            format_paise(quote.hold_paise - quote.available_paise)
+            money(quote.available_paise),
+            money(quote.hold_paise - quote.available_paise)
         )
     });
     lines.join("\n")
@@ -161,7 +159,10 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
         params: Some(params.into_iter().collect::<HashMap<String, ParamValue>>()),
         presets: Some(presets.into_iter().collect()),
         max_spend_paise: shape.max_spend,
-        max_price_paise_per_min: shape.max_price,
+        max_price_paise_per_min: None,
+        max_price_per_hour: shape.max_price,
+        hosts_in: None,
+        fx_quote_id: None,
         max_runtime_seconds: shape.max_runtime,
         vram_needed_mb: shape.vram_mb,
         image_id,
@@ -189,7 +190,7 @@ fn image_for(args: &BookingArgs, template: &TemplateResponse) -> Result<Option<u
 /// The numbers a booking carries, worked out from the flags and the template.
 pub struct Shape {
     max_spend: NonZeroU64,
-    max_price: Option<NonZeroU32>,
+    max_price: Option<NonZeroU64>,
     max_runtime: Option<NonZeroU32>,
     vram_mb: Option<NonZeroU32>,
 }
@@ -197,24 +198,24 @@ pub struct Shape {
 impl Shape {
     fn of(args: &BookingArgs, template: &TemplateResponse) -> Result<Self> {
         let spend = match &args.max_spend {
-            Some(text) => parse_rupees(text).map_err(CliError::usage)?,
+            Some(text) => parse_money(text, &template.currency).map_err(CliError::usage)?,
             None => template.default_budget_paise.ok_or_else(|| {
-                CliError::usage("this template has no usual budget; give one with --max-spend RUPEES")
+                CliError::usage("this template has no usual budget; give one with --max-spend AMOUNT")
             })?,
         };
         let max_spend = u64::try_from(spend)
             .ok()
             .and_then(NonZeroU64::new)
-            .ok_or_else(|| CliError::usage("--max-spend must be at least ₹0.01"))?;
-        // The most a person will pay: rupees an hour, as paise a minute (rounded down, as the web app does).
+            .ok_or_else(|| CliError::usage("--max-spend must be more than nothing"))?;
+        // The most a person will pay an hour.
         let max_price = match &args.max_price {
             Some(text) => {
-                let per_minute = parse_rupees(text).map_err(CliError::usage)? / 60;
+                let per_hour = parse_money(text, &template.currency).map_err(CliError::usage)?;
                 Some(
-                    u32::try_from(per_minute)
+                    u64::try_from(per_hour)
                         .ok()
-                        .and_then(NonZeroU32::new)
-                        .ok_or_else(|| CliError::usage("--max-price must be at least ₹0.60 an hour"))?,
+                        .and_then(NonZeroU64::new)
+                        .ok_or_else(|| CliError::usage("--max-price must be more than nothing an hour"))?,
                 )
             }
             None => None,
@@ -268,7 +269,7 @@ pub fn asked_for(
         "params": params,
         "presets": presets,
         "maxSpendPaise": shape.max_spend,
-        "maxPricePaisePerMin": shape.max_price,
+        "maxPricePerHour": shape.max_price,
         "maxRuntimeSeconds": shape.max_runtime,
         "vramNeededMb": shape.vram_mb,
     });
@@ -341,7 +342,7 @@ fn summary(session: &SessionResponse, outputs: Option<&Outputs>) -> String {
     if let Some(seconds) = ran_for(session, jiff::Timestamp::now()) {
         lines.push(format!("Ran for {}.", duration(seconds)));
     }
-    lines.push(format!("Charged {}.", format_paise(session.charged_paise)));
+    lines.push(format!("Charged {}.", format_money(session.charged_paise, &session.currency)));
     if let Some(why) = why_ended(session) {
         lines.push(why);
     }
@@ -408,6 +409,10 @@ mod tests {
             hold_paise: 12_000,
             hosts_fit_now: 2,
             price_paise_per_min: Some(crate::api::PriceRange { min: 12, max: 18 }),
+            price_per_hour: Some(crate::api::HourlyRange { min: 720, max: 1_080 }),
+            ceiling_per_hour: 1_200,
+            currency: "INR".to_owned(),
+            conversion: None,
             vram_needed_mb: 8_192,
         };
         assert_eq!(
@@ -415,7 +420,7 @@ mod tests {
             "It would hold ₹120.00 to start, and can cost at most ₹500.00.\n2 GPUs fit now, at ₹7.20/h–₹10.80/h.\nYou have ₹50.00 available: ₹70.00 short. Add credit in the web app."
         );
         quote.hosts_fit_now = 0;
-        quote.price_paise_per_min = None;
+        quote.price_per_hour = None;
         quote.enough_credit = true;
         assert!(describe_quote(&quote, 50_000).contains("No GPU that fits is free right now."));
     }

@@ -295,6 +295,23 @@ hosts:
     intermediate-private-key: ${HOSTS_CA_INTERMEDIATE_PRIVATE_KEY}
     intermediate-private-key-password: ${HOSTS_CA_INTERMEDIATE_PRIVATE_KEY_PASSWORD:}
 
+# Countries (ADR 0066, docs/runbooks/markets.md): what's open where is in the database, changed in the console. These are the
+# sanctions lists' official files, read once a day without an account (the EU's token is the one its own public feed has),
+# and how often people waiting for a country are told it opened.
+markets:
+  sanctions:
+    ofac-url: ${SANCTIONS_OFAC_URL:https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML}
+    un-url: ${SANCTIONS_UN_URL:https://scsanctions.un.org/resources/xml/en/consolidated.xml}
+    eu-url: ${SANCTIONS_EU_URL:https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw}
+    look-every: 1h
+    first-look: 2m
+    timeout: 45m
+  waitlist:
+    tell-every: 10m
+  # The header the edge sets with the country an address looks like (Cloudflare's is CF-IPCountry), for the sign-up's signal.
+  # With none, there's no signal.
+  country-header: ${MARKETS_COUNTRY_HEADER:}
+
 billing:
   # Free credit limits (ADR 0014): one grant at most ₹5,000, and no grant may
   # take a wallet above ₹20,000.
@@ -332,6 +349,15 @@ billing:
     pepper-version: ${BILLING_PAYER_PEPPER_VERSION:1}
     previous-pepper: ${BILLING_PAYER_PREVIOUS_PEPPER:}
     previous-pepper-version: ${BILLING_PAYER_PREVIOUS_PEPPER_VERSION:0}
+  # Reference exchange rates (ADR 0066): the European Central Bank's, published each working day and looked for every hour.
+  # A price in another currency is shown and charged with margin-basis-points on top (200 is 2%), its own revenue line.
+  # Rates older than stale-after convert nothing: only bookings within one currency are taken until they're read again.
+  exchange-rates:
+    url: ${EXCHANGE_RATES_URL:https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml}
+    look-every: 1h
+    margin-basis-points: 200
+    timeout: 10s
+    stale-after: 7d
   # Refund parts Razorpay hasn't accepted yet (it couldn't be reached) are sent again this often (ADR 0039).
   refunds:
     send-every: 1m
@@ -764,6 +790,14 @@ legal:
   # even an admin, shortens it but a legal order (audited). LEGAL(confirm)
   erasure:
     waiting-period: 7d
+  # Each set of legal pages, by the markets that use it (ADR 0066, LegalTexts). A version with "draft" in it isn't a lawyer's
+  # text yet: no country opens on one, and the prod profile refuses to start while an open country has one. LEGAL(confirm)
+  texts:
+    in:
+      terms-version: ${LEGAL_TEXTS_IN_TERMS:${legal.notices.terms-version}}
+      privacy-version: ${LEGAL_TEXTS_IN_PRIVACY:${legal.notices.privacy-version}}
+      host-terms-version: ${LEGAL_TEXTS_IN_HOST_TERMS:2026-12-draft}
+      refund-policy-version: ${LEGAL_TEXTS_IN_REFUND_POLICY:2026-12-draft}
   # The Terms and the privacy notice in force (their text is the lawyer's; the pages say "Being drafted." until then).
   # A person accepts both, once, before anything else; changing a version here makes the app ask everyone once more
   # on their next visit. LEGAL(confirm)

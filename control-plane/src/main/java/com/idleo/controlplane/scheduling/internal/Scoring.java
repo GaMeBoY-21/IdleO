@@ -1,5 +1,6 @@
 package com.idleo.controlplane.scheduling.internal;
 
+import com.idleo.controlplane.HourlyPrice;
 import java.util.Comparator;
 
 /**
@@ -19,15 +20,16 @@ final class Scoring {
 
     record Scored(Candidate candidate, double score) {}
 
-    record Candidate(java.util.UUID hostId, int pricePaisePerMin, String gpuUuid) {}
+    /** A host at {@code price} in the renter's currency, {@code hostPrice} in its own. */
+    record Candidate(java.util.UUID hostId, HourlyPrice price, HourlyPrice hostPrice, String gpuUuid) {}
 
     /**
-     * {@code maxPricePaisePerMin} is P_max: the renter's own maximum. {@code reliability} and {@code bandwidth} are
+     * {@code price} is what the renter would pay and {@code maxPrice} is P_max, their own maximum, in one currency. {@code reliability} and {@code bandwidth} are
      * from 0 to 1; {@code cached} is whether the template's image is already on the host.
      */
-    static double score(
-            int pricePaisePerMin, int maxPricePaisePerMin, double reliability, double bandwidth, boolean cached) {
-        double priceTerm = 1.0 - (double) pricePaisePerMin / maxPricePaisePerMin;
+    static double score(HourlyPrice price, HourlyPrice maxPrice, double reliability, double bandwidth, boolean cached) {
+        double priceTerm =
+                1.0 - (double) price.perHour().minorUnits() / maxPrice.perHour().minorUnits();
         return PRICE_WEIGHT * priceTerm
                 + RELIABILITY_WEIGHT * reliability
                 + BANDWIDTH_WEIGHT * bandwidth

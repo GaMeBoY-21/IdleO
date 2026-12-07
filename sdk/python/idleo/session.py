@@ -26,7 +26,7 @@ from idleo._generated.models import (
 from idleo._http import Transport
 from idleo._notebook import Status
 from idleo._problem import IdleoError, NetworkError, ServerError, SessionNotCompleted, WaitTimeout
-from idleo.money import rupees
+from idleo.money import format_money
 from idleo.outputs import Outputs
 from idleo.reports import Reports
 
@@ -52,7 +52,9 @@ class Session:
         self.data = data
 
     def __repr__(self) -> str:
-        return f"Session(id={self.id!r}, state={self.state!r}, charged={rupees(self.charged_paise)})"
+        return (
+            f"Session(id={self.id!r}, state={self.state!r}, charged={format_money(self.charged_paise, self.currency)})"
+        )
 
     # What most scripts ask about, named once; everything else is `data`.
 
@@ -72,8 +74,16 @@ class Session:
         return self.data.settled
 
     @property
+    def currency(self) -> str:
+        """What every amount of the session is in: your account's currency, `"INR"` in India.
+
+        An amount is whole minor units of it, whatever its name says.
+        """
+        return self.data.currency
+
+    @property
     def charged_paise(self) -> int:
-        """What has been charged, in paise; final once `settled`."""
+        """What has been charged, in minor units of `currency`; final once `settled`."""
         return self.data.charged_paise
 
     @property
@@ -83,7 +93,7 @@ class Session:
 
     @property
     def max_spend_paise(self) -> int:
-        """The most it may cost, in paise: the spending cap it was booked with."""
+        """The most it may cost, in minor units of `currency`: the spending cap it was booked with."""
         return self.data.max_spend_paise
 
     @property
@@ -171,7 +181,7 @@ class Session:
 
     def _words(self) -> str:
         gpu = f" on {self.data.gpu.model}" if self.data.gpu else ""
-        return f"{state_words(self.state)}{gpu}  ({rupees(self.cost_paise)} so far)"
+        return f"{state_words(self.state)}{gpu}  ({format_money(self.cost_paise, self.currency)} so far)"
 
     # Logs
 

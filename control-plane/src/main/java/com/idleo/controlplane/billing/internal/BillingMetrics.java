@@ -66,7 +66,7 @@ class BillingMetrics {
                             entry.account().dbValue,
                             "direction",
                             entry.direction().dbValue)
-                    .increment(entry.amount().value());
+                    .increment(entry.amount().minorUnits());
         }
     }
 }

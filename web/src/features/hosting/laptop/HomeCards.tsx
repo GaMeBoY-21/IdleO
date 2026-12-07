@@ -9,7 +9,7 @@ import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { formatMinutes, reliabilityRaisers, reliabilityWord } from "@/lib/hosting";
-import { formatPaise, formatPaiseRange } from "@/lib/money";
+import { formatMoney, formatMoneyRange } from "@/lib/money";
 import { siteLink } from "@/lib/site-links";
 import { formatDay, formatTime } from "@/lib/time";
 import { HELP_VIRTUALIZATION } from "@/site/paths";
@@ -73,7 +73,7 @@ export function EarningsHero({
           </StatTile>
           <StatTile label="Next payout" size="sm">
             {summary
-              ? `${formatDay(summary.nextPayoutAt)}${nextAmount !== null ? ` · ${formatPaise(nextAmount)}` : ""}`
+              ? `${formatDay(summary.nextPayoutAt)}${nextAmount !== null ? ` · ${formatMoney(nextAmount)}` : ""}`
               : "…"}
           </StatTile>
         </StatGrid>
@@ -136,7 +136,7 @@ export function DemandTile({
           />
           <p className="min-h-6 text-small">
             {band.data && band.data.sampleSize > 0
-              ? `Similar laptops ask ${formatPaiseRange(band.data.lowPaisePerMin * 60, band.data.highPaisePerMin * 60)} an hour.`
+              ? `Similar laptops ask ${formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)} an hour.`
               : "No similar laptops to compare a price with yet."}
           </p>
         </>

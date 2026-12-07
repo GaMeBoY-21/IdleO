@@ -2,6 +2,8 @@ package com.idleo.controlplane.scheduling.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.agentgateway.AgentPresence;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.sessions.SessionBookings;
@@ -69,13 +71,24 @@ class FleetTests {
 
     private SchedulableHosts.Candidate host(int price) {
         var host = new SchedulableHosts.Candidate(
-                UUID.randomUUID(), price, 80, "GPU-1", 8192, "RTX 4060", 0, false, 0.5, 0.5, "572.16");
+                UUID.randomUUID(),
+                TestRates.inr(price),
+                "IN",
+                80,
+                "GPU-1",
+                8192,
+                "RTX 4060",
+                0,
+                false,
+                0.5,
+                0.5,
+                "572.16");
         listed.add(host);
         return host;
     }
 
     private static Scoring.Candidate candidate(SchedulableHosts.Candidate host) {
-        return new Scoring.Candidate(host.hostId(), host.pricePaisePerMin(), host.gpuUuid());
+        return new Scoring.Candidate(host.hostId(), host.price(), host.price(), host.gpuUuid());
     }
 
     private static SessionBookings.BookingRequest booking(int maxPrice) {
@@ -88,8 +101,9 @@ class FleetTests {
                 SessionSpec.getDefaultInstance(),
                 8000,
                 0,
-                maxPrice,
-                2000,
+                TestRates.inr(maxPrice),
+                Paise.of(2000),
+                TestRates.india(),
                 null);
     }
 
@@ -98,7 +112,8 @@ class FleetTests {
         host(10);
         for (int asked = 0; asked < 50; asked++) {
             assertThat(finder.look()).hasSize(1);
-            assertThat(finder.free(20, 8000, 0, null)).hasSize(1);
+            assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+                    .hasSize(1);
         }
         assertThat(wholeReads).isEqualTo(1);
     }
@@ -108,18 +123,21 @@ class FleetTests {
         assertThat(finder.look()).isEmpty();
         var arrived = host(10);
 
-        assertThat(finder.free(20, 8000, 0, null)).containsExactly(arrived);
+        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+                .containsExactly(arrived);
     }
 
     @Test
     void aHostThisInstanceMatchedIsFreeForNobodyElse() {
         var first = host(10);
         var second = host(10);
-        assertThat(finder.free(20, 8000, 0, null)).containsExactly(first, second);
+        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+                .containsExactly(first, second);
 
         finder.matched(first.hostId());
 
-        assertThat(finder.free(20, 8000, 0, null)).containsExactly(second);
+        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+                .containsExactly(second);
     }
 
     @Test
@@ -127,12 +145,13 @@ class FleetTests {
         var booked = host(10);
         var dearer = host(10);
         var still = host(10);
-        assertThat(finder.free(20, 8000, 0, null)).hasSize(3);
+        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+                .hasSize(3);
 
         busy.add(booked.hostId());
         listed.remove(dearer);
         listed.add(new SchedulableHosts.Candidate(
-                dearer.hostId(), 21, 80, "GPU-1", 8192, "RTX 4060", 0, false, 0.5, 0.5, "572.16"));
+                dearer.hostId(), TestRates.inr(21), "IN", 80, "GPU-1", 8192, "RTX 4060", 0, false, 0.5, 0.5, "572.16"));
 
         assertThat(finder.stillFree(booking(20), List.of(candidate(booked), candidate(dearer), candidate(still))))
                 .containsExactly(candidate(still));

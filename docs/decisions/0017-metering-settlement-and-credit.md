@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-07
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): minutes are added up in sixtieths of a minor unit
 
 Sources:
 - leases never outlast credit), "Metering and billing", "The settlement transaction", the `usage_minutes` table, "Failure handling" (host loss), the REST rows for `/stop` and host earnings

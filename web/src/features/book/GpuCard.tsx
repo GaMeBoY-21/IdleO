@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "@/api/errors";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { formatEstimate, formatPaiseRange } from "@/lib/money";
+import { formatEstimate, formatMoneyRange } from "@/lib/money";
 import type { QuoteState } from "./useQuote";
 import { BIGGEST_MB, classGigabytes, SMALLEST_MB } from "./vram";
 
@@ -62,16 +62,16 @@ export function GpuCard({
       </>
     );
   } else {
-    const { hostsFitNow, pricePaisePerMin: range } = quote.quote;
+    const { hostsFitNow, pricePerHour: range } = quote.quote;
     // One short line, as its skeleton is: beside the price it has about 180 px, and a second line would move the
     // card and the button under it once the quote arrives.
     detail = `${hostsFitNow} free now`;
     if (range) {
-      const perHour = formatPaiseRange(range.min * 60, range.max * 60);
+      const perHour = formatMoneyRange(range.min, range.max);
       const estimate =
         typicalMinutes === null
           ? null
-          : formatEstimate(range.min * typicalMinutes, range.max * typicalMinutes);
+          : formatEstimate(range.min * typicalMinutes, range.max * typicalMinutes, 60);
       price = (
         <>
           <span className={laptop ? "text-card font-semibold" : "text-body font-semibold"}>

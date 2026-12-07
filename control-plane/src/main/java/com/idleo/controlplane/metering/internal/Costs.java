@@ -1,16 +1,19 @@
 package com.idleo.controlplane.metering.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionRefunds;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import com.idleo.controlplane.sessions.SessionCosts;
 import java.util.Collection;
+import java.util.Currency;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -47,43 +50,54 @@ class Costs implements SessionCosts {
         if (sessionIds.isEmpty()) {
             return Map.of();
         }
-        record Row(boolean lowCredit, boolean closed) {}
+        record Row(boolean lowCredit, boolean closed, long paidAhead) {}
         var rows = new HashMap<UUID, Row>();
         jdbc.sql("""
-                        select session_id, low_credit, closed_at is not null as closed from metering.metered_sessions
+                        select session_id, low_credit, closed_at is not null as closed, paid_ahead
+                        from metering.metered_sessions
                         where session_id in (:sessionIds)
                         """).param("sessionIds", sessionIds).query(rs -> {
             rows.put(
                     rs.getObject("session_id", UUID.class),
-                    new Row(rs.getBoolean("low_credit"), rs.getBoolean("closed")));
+                    new Row(rs.getBoolean("low_credit"), rs.getBoolean("closed"), rs.getLong("paid_ahead")));
         });
         var charged = settlements.chargedNet(sessionIds);
         var refunded = refunds.refunded(sessionIds);
-        var accrued = accruedPaise(sessionIds);
+        var accrued = accrued(sessionIds);
         var costs = new HashMap<UUID, Cost>();
         for (var sessionId : sessionIds) {
-            var row = rows.getOrDefault(sessionId, new Row(false, false));
+            var row = rows.getOrDefault(sessionId, new Row(false, false, 0));
             costs.put(
                     sessionId,
                     new Cost(
-                            charged.getOrDefault(sessionId, Paise.ZERO)
-                                    .minus(refunded.getOrDefault(sessionId, Paise.ZERO))
-                                    .value(),
-                            reservations
-                                    .renterCost(Paise.of(accrued.getOrDefault(sessionId, 0L)))
-                                    .value(),
+                            minor(charged.get(sessionId)) - minor(refunded.get(sessionId)),
+                            accrued.containsKey(sessionId)
+                                    ? reservations
+                                            .renterCost(HourlyPrice.roundUp(
+                                                    accrued.get(sessionId).sixtieths() - row.paidAhead(),
+                                                    accrued.get(sessionId).currency()))
+                                            .minorUnits()
+                                    : 0,
                             row.lowCredit(),
                             row.closed()));
         }
         return costs;
     }
 
-    /** What both witnesses saw that isn't settled yet, at each minute's attempt's price (before GST). */
-    long accruedPaise(UUID sessionId) {
-        return accruedPaise(List.of(sessionId)).getOrDefault(sessionId, 0L);
+    private static long minor(@Nullable Money money) {
+        return money == null ? 0 : money.minorUnits();
     }
 
-    private Map<UUID, Long> accruedPaise(Collection<UUID> sessionIds) {
+    /** Minutes not settled yet, at their attempts' prices, in sixtieths of a minor unit (before GST). */
+    private record Accrued(long sixtieths, Currency currency) {}
+
+    /** What both witnesses saw that isn't settled yet, in sixtieths of a minor unit, before what's paid ahead. */
+    long accruedSixtieths(UUID sessionId) {
+        var accrued = accrued(List.of(sessionId)).get(sessionId);
+        return accrued == null ? 0 : accrued.sixtieths();
+    }
+
+    private Map<UUID, Accrued> accrued(Collection<UUID> sessionIds) {
         record Minutes(UUID sessionId, int attempt, long count) {}
         var unsettled = jdbc.sql("""
                         select session_id, agent_attempt, count(*) as minutes from metering.usage_minutes
@@ -96,10 +110,15 @@ class Costs implements SessionCosts {
                         rs.getObject("session_id", UUID.class), rs.getInt("agent_attempt"), rs.getLong("minutes")))
                 .list();
         var prices = sessions.prices(unsettled.stream().map(Minutes::sessionId).collect(Collectors.toSet()));
-        var accrued = new HashMap<UUID, Long>();
+        var accrued = new HashMap<UUID, Accrued>();
         for (var minutes : unsettled) {
-            long price = prices.getOrDefault(minutes.sessionId(), Map.of()).getOrDefault(minutes.attempt(), 0);
-            accrued.merge(minutes.sessionId(), Math.multiplyExact(price, minutes.count()), Math::addExact);
+            var price = prices.getOrDefault(minutes.sessionId(), Map.of()).get(minutes.attempt());
+            if (price != null) {
+                accrued.merge(
+                        minutes.sessionId(),
+                        new Accrued(price.sixtieths(minutes.count()), price.currency()),
+                        (one, other) -> new Accrued(Math.addExact(one.sixtieths(), other.sixtieths()), one.currency()));
+            }
         }
         return accrued;
     }

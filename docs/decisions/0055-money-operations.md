@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-07
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): the ledger has 19 checks, each currency by itself
 
 ## Context
 

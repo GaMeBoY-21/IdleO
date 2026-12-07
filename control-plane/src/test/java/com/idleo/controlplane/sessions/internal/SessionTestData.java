@@ -1,5 +1,7 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestRates;
 import java.util.UUID;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,9 +30,13 @@ final class SessionTestData {
                         "cuda-smoke-test",
                         "nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:" + "1".repeat(64),
                         1024,
-                        maxPrice,
+                        TestRates.inr(maxPrice),
                         null,
-                        maxSpend,
+                        null,
+                        Paise.of(maxSpend),
+                        null,
+                        com.idleo.controlplane.sessions.HostsIn.ANYWHERE,
+                        "IN",
                         300,
                         "direct-" + id,
                         "hash",

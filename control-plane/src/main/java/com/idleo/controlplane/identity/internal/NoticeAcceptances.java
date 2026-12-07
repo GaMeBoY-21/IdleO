@@ -1,17 +1,21 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.LegalTexts;
+import com.idleo.controlplane.Markets;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
  * Which Terms and privacy notice a person has accepted (ADR 0037). The versions in force are {@code
- * legal.notices.*}; a person who hasn't accepted both is asked, by the app, before anything else.
+ * legal.texts.*}, the set their country uses; a person who hasn't accepted both is asked, by the app, before anything else.
  */
 @Service
 class NoticeAcceptances {
@@ -20,8 +24,21 @@ class NoticeAcceptances {
     private final IdGenerator ids;
     private final Clock clock;
     private final LegalSettings.Notices notices;
+    private final LegalTexts texts;
+    private final AccountProfiles profiles;
+    private final Markets markets;
 
-    NoticeAcceptances(JdbcClient jdbc, IdGenerator ids, Clock clock, LegalSettings legal) {
+    NoticeAcceptances(
+            JdbcClient jdbc,
+            IdGenerator ids,
+            Clock clock,
+            LegalSettings legal,
+            LegalTexts texts,
+            AccountProfiles profiles,
+            @Lazy Markets markets) {
+        this.texts = texts;
+        this.profiles = profiles;
+        this.markets = markets;
         this.jdbc = jdbc;
         this.ids = ids;
         this.clock = clock;
@@ -35,18 +52,29 @@ class NoticeAcceptances {
     record Standing(
             String termsVersion, String privacyVersion, boolean accepted, boolean ageConfirmed, int minimumAge) {}
 
+    /** The texts in force where the person is (ADR 0066). */
+    private LegalTexts.TextSet inForce(UUID userId) {
+        return texts.set(markets.of(profiles.of(userId).country()).legalTexts())
+                .orElseGet(() -> new LegalTexts.TextSet(
+                        notices.termsVersion(),
+                        notices.privacyVersion(),
+                        notices.termsVersion(),
+                        notices.termsVersion()));
+    }
+
     Standing standing(UUID userId) {
+        var inForce = inForce(userId);
         var accepted = jdbc.sql("""
                         select count(*) > 0 from identity.notice_acceptances
                         where user_id = :user and terms_version = :terms and privacy_version = :privacy
                         """)
                 .param("user", userId)
-                .param("terms", notices.termsVersion())
-                .param("privacy", notices.privacyVersion())
+                .param("terms", inForce.termsVersion())
+                .param("privacy", inForce.privacyVersion())
                 .query(Boolean.class)
                 .single();
         return new Standing(
-                notices.termsVersion(), notices.privacyVersion(), accepted, ageConfirmed(userId), notices.minimumAge());
+                inForce.termsVersion(), inForce.privacyVersion(), accepted, ageConfirmed(userId), notices.minimumAge());
     }
 
     enum Outcome {
@@ -59,7 +87,8 @@ class NoticeAcceptances {
 
     /** Records that the person accepted these versions; accepting them again records nothing more. */
     Outcome accept(UUID userId, String termsVersion, String privacyVersion, boolean ageConfirmed) {
-        if (!termsVersion.equals(notices.termsVersion()) || !privacyVersion.equals(notices.privacyVersion())) {
+        var inForce = inForce(userId);
+        if (!termsVersion.equals(inForce.termsVersion()) || !privacyVersion.equals(inForce.privacyVersion())) {
             return Outcome.CHANGED;
         }
         var standing = standing(userId);

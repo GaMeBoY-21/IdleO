@@ -4,8 +4,8 @@
 # same ones the control plane runs every night and an admin runs from the console (ADR 0055), in a read-only transaction.
 # They are, in order:
 #
-#   1. each transaction balances: its debits equal its credits;
-#   2. all debits equal all credits;
+#   1. each transaction balances in every currency: its debits equal its credits;
+#   2. all debits equal all credits, in every currency;
 #   3. no wallet is negative, holds less than nothing, or holds more than its balance;
 #   4. every wallet equals the sum of its renter_wallet and renter_purchased entries;
 #   5. every wallet's reserved amount equals its active holds;
@@ -21,6 +21,8 @@
 #  15. a receivable is only ever recovered or waived, never paid out, and nobody's is below zero;
 #  16. no session was charged past its spending cap, the reviewed minutes an admin charged included (ADR 0017);
 #  17. every minute marked billed had both witnesses, from the same attempt (ADR 0017);
+#  18. two currencies meet only in a recorded conversion (ADR 0066);
+#  19. every conversion is at the rate its quote locked;
 #
 #   ops/backup/verify-ledger.sh --cluster idleo-restore-<name>   a restored database in the cluster (ops/backup/restore.sh)
 #   ops/backup/verify-ledger.sh --cluster idleo-database         the cluster's live one
@@ -44,7 +46,7 @@ while (($#)); do
     --namespace) namespace="$2"; shift 2 ;;
     --user) user="$2"; shift 2 ;;
     --database) database="$2"; shift 2 ;;
-    -h | --help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "verify-ledger: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
 done

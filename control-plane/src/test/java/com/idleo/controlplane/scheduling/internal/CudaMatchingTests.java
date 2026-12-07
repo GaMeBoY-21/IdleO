@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,22 +54,22 @@ class CudaMatchingTests {
         jdbc.update("update hosts.host_gpus set driver_version = '581.57' where host_id = ?", newer.id());
 
         var ids = List.of(older.id(), newer.id());
-        var forCuda13 = finder.free(10, 1024, 0, "13.0").stream()
+        var forCuda13 = finder.free(TestRates.inr(10), 1024, 0, "13.0", TestRates.india()).stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forCuda13).containsExactly(newer.id());
-        var forCuda12 = finder.free(10, 1024, 0, "12.4").stream()
+        var forCuda12 = finder.free(TestRates.inr(10), 1024, 0, "12.4", TestRates.india()).stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forCuda12).containsExactlyInAnyOrderElementsOf(ids);
-        var forNone = finder.free(10, 1024, 0, null).stream()
+        var forNone = finder.free(TestRates.inr(10), 1024, 0, null, TestRates.india()).stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forNone).as("an image that names no CUDA runs anywhere").containsExactlyInAnyOrderElementsOf(ids);
-        var forCuda14 = finder.free(10, 1024, 0, "14.0").stream()
+        var forCuda14 = finder.free(TestRates.inr(10), 1024, 0, "14.0", TestRates.india()).stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();

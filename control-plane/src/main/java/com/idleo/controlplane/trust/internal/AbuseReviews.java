@@ -1,7 +1,7 @@
 package com.idleo.controlplane.trust.internal;
 
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.agentgateway.SessionSignals;
 import com.idleo.controlplane.billing.SessionRefunds;
 import com.idleo.controlplane.identity.AccountHolds;
@@ -470,14 +470,14 @@ class AbuseReviews implements SessionSignals {
                     .param("txn", refund == null ? null : refund.txnId())
                     .param(
                             "paise",
-                            refund == null ? null : refund.split().amount().value())
+                            refund == null ? null : refund.split().amount().minorUnits())
                     .param("id", id)
                     .update();
             var after = new LinkedHashMap<String, Object>();
             after.put("state", "cleared");
             after.put("accountReinstated", reinstated);
             if (refund != null) {
-                after.put("refundPaise", refund.split().amount().value());
+                after.put("refundPaise", refund.split().amount().minorUnits());
                 after.put("refundTxn", refund.txnId().toString());
             }
             audit.record(new AuditTrail.Entry(
@@ -543,7 +543,7 @@ class AbuseReviews implements SessionSignals {
     }
 
     /** What the renter paid for the session, net of what was given back, for the admin's page. */
-    Paise paid(UUID sessionId) {
+    Money paid(UUID sessionId) {
         return refunds.paid(sessionId).renterPaid();
     }
 }

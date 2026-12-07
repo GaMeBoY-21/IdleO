@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { earnings } from "./calculator";
 import type { HourlyRange } from "./pricing";
 
@@ -11,7 +11,7 @@ export function estimateFor(range: HourlyRange, hours: number) {
   // The middle of the range, as the whole paise a minute a host can ask.
   const perMinute = Math.round((range.min + range.max) / 120);
   return earnings({
-    priceRupeesPerHour: String((perMinute * 60) / 100),
+    pricePerHour: String((perMinute * 60) / 100),
     hoursFreePerDay: hours,
     occupancyPercent: 100,
   });
@@ -19,11 +19,11 @@ export function estimateFor(range: HourlyRange, hours: number) {
 
 /** The words under the estimate: how it was reckoned. */
 export function estimateDetail(
-  pricePaisePerMin: number,
+  pricePerHour: number,
   kind: string,
   gb: number,
   hours: number | string,
   share: number,
 ) {
-  return `At ${formatPaise(pricePaisePerMin * 60)} an hour, the middle of the ${kind} range for ${gb} GB, ${hours} h a day for 30 days, keeping ${share}%. Demand decides the hours; early on it may be low.`;
+  return `At ${formatMoney(pricePerHour)} an hour, the middle of the ${kind} range for ${gb} GB, ${hours} h a day for 30 days, keeping ${share}%. Demand decides the hours; early on it may be low.`;
 }

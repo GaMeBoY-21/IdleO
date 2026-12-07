@@ -144,15 +144,16 @@ class MoneyOperationsTests {
                 .andExpect(status().isOk()));
         // Every check, in order, each with its count. The database is every test's, and some leave shortcuts a check
         // finds (a top-up marked paid without its credit), so this test asserts only what it does itself.
-        assertThat(run.get("checks")).hasSize(17);
-        assertThat(run.get("checks").get(0).get("name").asString()).isEqualTo("each transaction balances");
+        assertThat(run.get("checks")).hasSize(19);
+        assertThat(run.get("checks").get(0).get("name").asString())
+                .isEqualTo("each transaction balances in every currency");
         assertThat(run.get("checks").get(16).get("name").asString())
                 .isEqualTo("every billed minute had both witnesses");
         assertThat(jdbc.queryForObject(
                         "select count(*) from billing.reconciliation_checks where run_id = ?::uuid",
                         Long.class,
                         run.get("id").asString()))
-                .isEqualTo(17);
+                .isEqualTo(19);
 
         var renter = TestUsers.signUp(mvc);
         grants.grant(
@@ -485,7 +486,7 @@ class MoneyOperationsTests {
                         + " mismatches) values (?, 'test', ?, 0, 0, 0)",
                 run,
                 Timestamp.from(clock.instant()));
-        for (int position = 1; position <= 17; position++) {
+        for (int position = 1; position <= 19; position++) {
             jdbc.update(
                     "insert into billing.reconciliation_checks (run_id, position, name, found) values (?, ?, ?, ?)",
                     run,

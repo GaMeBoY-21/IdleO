@@ -478,4 +478,17 @@ class TopUpTests {
         assertThat(credits(paid.paymentId())).isEqualTo(1);
         Races.ledgerHolds(jdbc);
     }
+
+    @Test
+    void dollarsAreNeverSentToRazorpayAsRupees() throws Exception {
+        var user = renter();
+        jdbc.update("update identity.users set currency = 'USD' where id = ?", user.id());
+
+        order(user, 50_000)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.type").value("/problems/payments-unavailable"));
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from billing.topups where user_id = ?", Integer.class, user.id()))
+                .isZero();
+    }
 }

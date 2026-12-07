@@ -1,5 +1,7 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.agentgateway.HostUpdateNeeded;
 import com.idleo.controlplane.billing.EarningsClawedBack;
 import com.idleo.controlplane.billing.TopUpConfirmed;
@@ -45,8 +47,16 @@ class NotificationListeners {
     private final Messages messages;
     private final Notifier notifier;
 
+    private final AccountProfiles profiles;
+
     NotificationListeners(
-            SessionOutcomes sessions, SessionCosts costs, HostOwners owners, Messages messages, Notifier notifier) {
+            SessionOutcomes sessions,
+            SessionCosts costs,
+            HostOwners owners,
+            Messages messages,
+            Notifier notifier,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.sessions = sessions;
         this.costs = costs;
         this.owners = owners;
@@ -82,7 +92,7 @@ class NotificationListeners {
         if (session == null) {
             return;
         }
-        long charged = costs.of(event.sessionId()).chargedPaise();
+        var charged = money(session.renterId(), costs.of(event.sessionId()).chargedPaise());
         var key = "session-ended:" + event.sessionId();
         switch (session.state()) {
             case "COMPLETED" -> {
@@ -128,7 +138,11 @@ class NotificationListeners {
         if ("NO_HOST_FREE".equals(session.state())) {
             notifier.tell(session.renterId(), NotificationKind.NO_HOST_FREE, key, messages.noHostFree(session));
         } else if ("FAILED".equals(session.state())) {
-            notifier.tell(session.renterId(), NotificationKind.SESSION_FAILED, key, messages.failed(session, 0));
+            notifier.tell(
+                    session.renterId(),
+                    NotificationKind.SESSION_FAILED,
+                    key,
+                    messages.failed(session, money(session.renterId(), 0)));
         }
     }
 
@@ -155,16 +169,20 @@ class NotificationListeners {
                 event.renterId(),
                 NotificationKind.REPORT_ANSWERED,
                 "report-answered:" + event.disputeId(),
-                messages.reportAnswered(session, event.refundPaise(), event.reason()));
+                messages.reportAnswered(
+                        session,
+                        event.refundPaise() == null ? null : money(session.renterId(), event.refundPaise()),
+                        event.reason()));
     }
 
     /** A payout reached the host's UPI ID, or came back: once a payout (ADR 0040). */
     @NoticeListener
     void on(PayoutSettled event) {
         var message = event.outcome().equals("processed")
-                ? messages.payoutProcessed(event.netPaise(), event.tdsPaise())
+                ? messages.payoutProcessed(
+                        money(event.userId(), event.netPaise()), money(event.userId(), event.tdsPaise()))
                 : messages.payoutReturned(
-                        event.netPaise(),
+                        money(event.userId(), event.netPaise()),
                         event.outcome().equals("reversed"),
                         java.util.Objects.requireNonNullElse(event.why(), "It's back in your earnings."));
         notifier.tell(
@@ -188,7 +206,11 @@ class NotificationListeners {
                 event.ownerId(),
                 NotificationKind.PAYOUT,
                 "clawback:" + event.clawbackId(),
-                messages.clawedBack(event.amountPaise(), event.owedPaise(), event.sessionId(), event.at()));
+                messages.clawedBack(
+                        money(event.ownerId(), event.amountPaise()),
+                        money(event.ownerId(), event.owedPaise()),
+                        event.sessionId(),
+                        event.at()));
     }
 
     /** A top-up's credit is in: once a top-up. */
@@ -198,7 +220,7 @@ class NotificationListeners {
                 event.userId(),
                 NotificationKind.TOP_UP_CONFIRMED,
                 "top-up-confirmed:" + event.topUpId(),
-                messages.topUpConfirmed(event.amountPaise()));
+                messages.topUpConfirmed(money(event.userId(), event.amountPaise())));
     }
 
     /** What an owner's machines earned last week: once a week. */
@@ -208,7 +230,7 @@ class NotificationListeners {
                 event.ownerId(),
                 NotificationKind.WEEKLY_EARNINGS,
                 "weekly-earnings:" + event.ownerId() + ":" + event.weekStart(),
-                messages.weeklyEarnings(event.weekStart(), event.netPaise(), event.machines()));
+                messages.weeklyEarnings(event.weekStart(), money(event.ownerId(), event.netPaise()), event.machines()));
     }
 
     /** A sign-in from a device the account hasn't used before, or a command line given a key: once each. */
@@ -242,6 +264,11 @@ class NotificationListeners {
                         NotificationKind.AGENT_UPDATE_NEEDED,
                         "agent-update:" + event.hostId() + ":" + event.minimumVersion(),
                         messages.updateNeeded(nameOf(ownerId, event.hostId()), event.hostId())));
+    }
+
+    /** An event's amount, in the account's currency (ADR 0066): what everything of theirs is in. */
+    private Money money(UUID userId, long minorUnits) {
+        return profiles.of(userId).money(minorUnits);
     }
 
     private String nameOf(UUID ownerId, UUID hostId) {

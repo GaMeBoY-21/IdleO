@@ -135,3 +135,10 @@ spring.ssl.bundle.pem.agent-grpc:
   truststore:
     certificate: file:../private/dev-ca/root.pem
 
+# A local stack reads no sanctions lists: they're 60 MB, and nobody real is paid from it. Set SANCTIONS_UN_URL (the smallest) to
+# try one.
+markets:
+  sanctions:
+    ofac-url: ${SANCTIONS_OFAC_URL:}
+    un-url: ${SANCTIONS_UN_URL:}
+    eu-url: ${SANCTIONS_EU_URL:}

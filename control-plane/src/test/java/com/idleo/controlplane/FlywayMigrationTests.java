@@ -39,7 +39,8 @@ class FlywayMigrationTests {
                         "images",
                         "console",
                         "queues",
-                        "flags");
+                        "flags",
+                        "markets");
     }
 
     @Test

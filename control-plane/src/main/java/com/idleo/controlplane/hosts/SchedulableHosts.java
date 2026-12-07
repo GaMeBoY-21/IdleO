@@ -1,5 +1,6 @@
 package com.idleo.controlplane.hosts;
 
+import com.idleo.controlplane.HourlyPrice;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -11,6 +12,8 @@ public interface SchedulableHosts {
      * An active host listed for batch work, and the GPU a session would run on: its largest reported GPU
      * that isn't gone (ties by uuid).
      *
+     * @param price its price an hour, in its owner's currency (ADR 0066)
+     * @param country its owner's country: for matching only, never shown to a renter
      * @param keepFreeMb the disk its owner keeps free for themselves, in MB (ADR 0023)
      * @param paused its owner paused it, and the pause hasn't ended: no new offers
      * @param reliability its host score's reliability, 0 to 1; 0.5 until it has one
@@ -19,7 +22,8 @@ public interface SchedulableHosts {
      */
     record Candidate(
             UUID hostId,
-            int pricePaisePerMin,
+            HourlyPrice price,
+            String country,
             int gpuTempCapC,
             String gpuUuid,
             int gpuVramMb,

@@ -47,6 +47,8 @@ GET /admin/v1/ledger,ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/ledger/accounts,ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/ledger/transactions/{id},ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/ledger/trial-balance,ledger.read,allow,403,403,403,allow,allow
+GET /admin/v1/markets,markets.read,allow,allow,allow,allow,allow,allow
+GET /admin/v1/markets/{country},markets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/me/sessions,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/money/liabilities,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/money/report,money.read,allow,403,403,403,allow,allow
@@ -82,6 +84,7 @@ GET /admin/v1/refunds,refunds.read,allow,403,allow,403,allow,allow
 GET /admin/v1/refunds/{id},refunds.read,allow,403,allow,403,allow,allow
 GET /admin/v1/review-minutes,review.read,allow,allow,403,allow,allow,allow
 GET /admin/v1/rollouts,fleet.read,allow,allow,allow,403,403,allow
+GET /admin/v1/sanctions-matches,sanctions.read,allow,403,403,allow,allow,allow
 GET /admin/v1/search,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/session,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/sessions,sessions.read,allow,allow,allow,allow,403,allow
@@ -145,6 +148,9 @@ POST /admin/v1/images/{id}/block,images.block,allow,allow,403,allow,403,403
 POST /admin/v1/images/{id}/unblock,images.unblock,allow,403,403,allow,403,403
 POST /admin/v1/invites,invites.create,allow,allow,403,403,403,403
 POST /admin/v1/invoices/{id}/credit-notes,invoices.credit-note,allow,403,403,403,allow,403
+POST /admin/v1/markets/{country}/close,markets.change,allow,403,403,403,403,403
+POST /admin/v1/markets/{country}/open,markets.change,allow,403,403,403,403,403
+POST /admin/v1/markets/{country}/settings,markets.change,allow,403,403,403,403,403
 POST /admin/v1/me/sessions/{id}/end,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/notes,notes.write,allow,allow,allow,allow,allow,403
 POST /admin/v1/notes/{id}/change,notes.write,allow,allow,allow,allow,allow,403
@@ -188,6 +194,8 @@ POST /admin/v1/review-minutes/{sessionId}/{minuteIndex}/charge,review.charge,all
 POST /admin/v1/review-minutes/{sessionId}/{minuteIndex}/waive,review.waive,allow,allow,403,403,allow,403
 POST /admin/v1/rollouts/{id}/pause,rollouts.pause,allow,allow,403,403,403,403
 POST /admin/v1/rollouts/{id}/widen,rollouts.widen,allow,allow,403,403,403,403
+POST /admin/v1/sanctions-matches/{id}/clear,sanctions.decide,allow,403,403,allow,403,403
+POST /admin/v1/sanctions-matches/{id}/confirm,sanctions.decide,allow,403,403,allow,403,403
 POST /admin/v1/second-factor,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/second-factor/confirm,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/session,self,allow,allow,allow,allow,allow,allow

@@ -6,8 +6,8 @@ import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminReason;
 import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.NoContactDetails;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.Approvals;
@@ -105,9 +105,9 @@ class AdminRefundsController {
                 refund.userId(),
                 refund.cause(),
                 refund.status(),
-                refund.requested() == null ? null : refund.requested().value(),
-                refund.approved() == null ? null : refund.approved().value(),
-                refunds.refundable(refund.userId()).value(),
+                refund.requested() == null ? null : refund.requested().minorUnits(),
+                refund.approved() == null ? null : refund.approved().minorUnits(),
+                refunds.refundable(refund.userId()).minorUnits(),
                 refund.note(),
                 refund.ticketNumber(),
                 refund.ticketId(),
@@ -119,7 +119,7 @@ class AdminRefundsController {
                         .map(part -> new AdminCreditRefundPart(
                                 part.id(),
                                 part.paymentId(),
-                                part.amount().value(),
+                                part.amount().minorUnits(),
                                 part.status(),
                                 part.razorpayRefundId(),
                                 part.failureReason()))
@@ -195,16 +195,16 @@ class AdminRefundsController {
             @PathVariable UUID id,
             @Valid @RequestBody ApproveCreditRefund request) {
         var refund = found(id);
-        var amount = Paise.of(request.amountPaise());
+        var amount = Money.of(request.amountPaise(), refund.currency());
         if (approvals.refundNeedsApproval(amount)) {
             return approvals.submit(
                     admin,
                     BillingGatedActions.REFUND_APPROVE,
                     "credit_refund",
                     id.toString(),
-                    Map.of("id", id, "amountPaise", amount.value()),
+                    Map.of("id", id, "amountPaise", amount.minorUnits()),
                     List.of(new Approvals.ApprovalChange(
-                            "refund to user " + refund.userId(), refund.status(), amount.value())),
+                            "refund to user " + refund.userId(), refund.status(), amount.minorUnits())),
                     request.reason());
         }
         return ResponseEntity.ok(

@@ -302,7 +302,7 @@ class AdminAbuseController {
                         .map(note -> new AbuseNoteView(note.authorId(), note.note(), note.at()))
                         .toList(),
                 behaviour,
-                reviews.paid(item.sessionId()).value(),
+                reviews.paid(item.sessionId()).minorUnits(),
                 item.refundPaise());
     }
 

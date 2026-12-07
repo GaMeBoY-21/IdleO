@@ -46,6 +46,8 @@ export const ADMIN_SCREENS = [
   { href: "/admin/verification/", label: "Verification", needs: "verifications.read" },
   { href: "/admin/clawbacks/", label: "Clawbacks", needs: "clawbacks.read" },
   { href: "/admin/tax/", label: "Tax", needs: "tax.export" },
+  { href: "/admin/markets/", label: "Countries", needs: "markets.read" },
+  { href: "/admin/sanctions/", label: "Sanctions", needs: "sanctions.read" },
   { href: "/admin/flags/", label: "Flags", needs: "flags.read" },
   { href: "/admin/invites/", label: "Invites", needs: "invites.read" },
   { href: "/admin/notices/", label: "Notices", needs: "notices.publish" },
@@ -101,7 +103,14 @@ const GROUPS: { label: string; hrefs: readonly string[] }[] = [
   { label: "Sessions", hrefs: ["/admin/sessions/", "/admin/review/", "/admin/images/"] },
   {
     label: "Trust and safety",
-    hrefs: ["/admin/disputes/", "/admin/chargebacks/", "/admin/abuse/", "/admin/appeals/", "/admin/tickets/"],
+    hrefs: [
+      "/admin/disputes/",
+      "/admin/chargebacks/",
+      "/admin/abuse/",
+      "/admin/appeals/",
+      "/admin/sanctions/",
+      "/admin/tickets/",
+    ],
   },
   {
     label: "Money",
@@ -126,7 +135,7 @@ const GROUPS: { label: string; hrefs: readonly string[] }[] = [
       "/admin/tax/",
     ],
   },
-  { label: "Platform", hrefs: ["/admin/flags/", "/admin/notices/", "/admin/audit/"] },
+  { label: "Platform", hrefs: ["/admin/markets/", "/admin/flags/", "/admin/notices/", "/admin/audit/"] },
   { label: "Settings", hrefs: ["/admin/security/"] },
 ];
 

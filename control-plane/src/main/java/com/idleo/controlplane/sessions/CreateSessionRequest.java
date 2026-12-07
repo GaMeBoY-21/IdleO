@@ -1,5 +1,12 @@
 package com.idleo.controlplane.sessions;
 
+import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Matches;
+import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Problem;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -14,7 +21,13 @@ import org.jspecify.annotations.Nullable;
  * that quotes cleanly books cleanly.
  *
  * @param maxPricePaisePerMin the most a minute the renter will pay; left out, the server uses the highest price among
- *     the GPUs that fit right now (ADR 0021), and refuses with no-gpu-free when none does
+ *     the GPUs that fit right now and refuses with no-gpu-free when none does
+ *     (ADR 0021). Paise, so only for a renter who pays in INR
+ * @param maxPricePerHour the same an hour, in minor units of the renter's currency (ADR 0066); at most one of the two
+ * @param maxSpendPaise the most it may cost, in minor units of the renter's currency
+ * @param hostsIn where its host may be: {@code anywhere} (the default), {@code my-country} or {@code eu}
+ * @param fxQuoteId the rates the renter was quoted: booking is refused with rates-changed once they aren't the current ones,
+ *     so nobody pays by a rate they didn't see; left out, the current ones
  * @param params the template's parameters by name, as GET /v1/templates describes them; a preset's values, then the
  *     defaults, fill the rest
  * @param presets the option chosen for each of the template's preset questions, by question name; left out, a
@@ -41,7 +54,66 @@ public record CreateSessionRequest(
 
         @Nullable Map<String, @Valid SessionInput> inputs,
 
-        @Nullable UUID imageId) {
+        @Nullable UUID imageId,
+        @Nullable @Min(1) Long maxPricePerHour,
+
+        @Nullable @Schema(allowableValues = {"anywhere", "my-country", "eu"}) @Matches("anywhere|my-country|eu")
+        String hostsIn,
+
+        @Nullable UUID fxQuoteId) {
+
+    /** Everything from before there were currencies and countries. */
+    public CreateSessionRequest(
+            String templateId,
+            @Nullable Integer maxPricePaisePerMin,
+            Long maxSpendPaise,
+            @Nullable Integer vramNeededMb,
+            @Nullable Integer maxRuntimeSeconds,
+            @Nullable Map<String, Object> params,
+            @Nullable Map<String, String> presets,
+            @Nullable Map<String, SessionInput> inputs,
+            @Nullable UUID imageId) {
+        this(
+                templateId,
+                maxPricePaisePerMin,
+                maxSpendPaise,
+                vramNeededMb,
+                maxRuntimeSeconds,
+                params,
+                presets,
+                inputs,
+                imageId,
+                null,
+                null,
+                null);
+    }
+
+    /** The renter's own maximum price, in their currency; null when they leave it to the server. */
+    public @Nullable HourlyPrice maxPrice(AccountProfile renter) {
+        if (maxPricePerHour != null && maxPricePaisePerMin != null) {
+            throw ApiProblem.invalid("maxPricePerHour", "give a maximum an hour or a minute, not both.");
+        }
+        if (maxPricePerHour != null) {
+            return new HourlyPrice(renter.money(maxPricePerHour));
+        }
+        if (maxPricePaisePerMin == null) {
+            return null;
+        }
+        if (!renter.currency().equals(Paise.INR)) {
+            throw ApiProblem.invalid(
+                    "maxPricePaisePerMin", "a price in paise is for a renter who pays in INR; give maxPricePerHour.");
+        }
+        return HourlyPrice.ofPaisePerMinute(maxPricePaisePerMin);
+    }
+
+    /** What the booking is priced and placed by; refused when the rates it was quoted have changed. */
+    public RenterTerms terms(AccountProfile renter, ExchangeRates rates) {
+        var quote = rates.current(renter.currency());
+        if (fxQuoteId != null && !fxQuoteId.equals(quote.id())) {
+            throw ApiProblem.of(Problem.RATES_CHANGED, "Exchange rates changed since this was quoted. Quote it again.");
+        }
+        return new RenterTerms(quote, hostsIn == null ? HostsIn.ANYWHERE : HostsIn.of(hostsIn), renter.country());
+    }
 
     /**
      * One input: exactly one of a ready upload of the renter's, or an https link the job fetches itself inside its

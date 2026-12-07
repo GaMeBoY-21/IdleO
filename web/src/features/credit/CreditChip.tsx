@@ -1,7 +1,7 @@
 import { Wallet } from "lucide-react";
 import { useWallet } from "@/api/queries";
 import { AppLink } from "@/components/ui/AppLink";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 /**
  * The renter's credit in the top bar (web/DESIGN.md "Navigation"): what they can spend, in tabular figures, a link to
@@ -9,7 +9,7 @@ import { formatPaise } from "@/lib/money";
  */
 export function CreditChip() {
   const wallet = useWallet();
-  const amount = wallet.data ? formatPaise(wallet.data.availablePaise) : null;
+  const amount = wallet.data ? formatMoney(wallet.data.availablePaise) : null;
   return (
     <AppLink
       href="/credit/"

@@ -315,23 +315,23 @@ class AdminPaymentsController {
                 chargeback.disputeId(),
                 chargeback.paymentId(),
                 chargeback.userId(),
-                chargeback.amount().value(),
+                chargeback.amount().minorUnits(),
                 chargeback.currency(),
                 chargeback.reasonCode(),
                 chargeback.phase(),
                 chargeback.status(),
                 chargeback.respondBy(),
-                chargeback.deducted().value(),
-                chargeback.frozen().value(),
-                chargeback.lost() == null ? null : chargeback.lost().value(),
-                chargeback.released() == null ? null : chargeback.released().value(),
+                chargeback.deducted().minorUnits(),
+                chargeback.frozen().minorUnits(),
+                chargeback.lost() == null ? null : chargeback.lost().minorUnits(),
+                chargeback.released() == null ? null : chargeback.released().minorUnits(),
                 chargeback.outcome(),
                 chargeback.openedAt(),
                 chargeback.settledAt(),
                 payment,
                 chargebacks.spentFrom(chargeback).stream()
                         .map(spent -> new AdminChargebackSession(
-                                spent.sessionId(), spent.amount().value()))
+                                spent.sessionId(), spent.amount().minorUnits()))
                         .toList());
     }
 
@@ -340,7 +340,7 @@ class AdminPaymentsController {
         return new AdminPayment(
                 topUp.id(),
                 topUp.userId(),
-                topUp.amount().value(),
+                topUp.amount().minorUnits(),
                 topUp.status().dbValue(),
                 topUp.orderId(),
                 topUp.paymentId(),

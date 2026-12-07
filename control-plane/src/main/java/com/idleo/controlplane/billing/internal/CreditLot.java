@@ -1,6 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -15,8 +15,8 @@ record CreditLot(
         Kind kind,
         String sourceType,
         UUID sourceId,
-        Paise amount,
-        Paise remaining,
+        Money amount,
+        Money remaining,
         @Nullable Instant expiresAt,
         Instant createdAt) {
 

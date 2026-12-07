@@ -1,5 +1,6 @@
 package com.idleo.controlplane.metering.internal;
 
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,11 +45,11 @@ final class FakeMeteredSessions implements MeteredSessions {
     }
 
     @Override
-    public Map<UUID, Map<Integer, Integer>> prices(java.util.Collection<UUID> sessionIds) {
-        var prices = new HashMap<UUID, Map<Integer, Integer>>();
+    public Map<UUID, Map<Integer, HourlyPrice>> prices(java.util.Collection<UUID> sessionIds) {
+        var prices = new HashMap<UUID, Map<Integer, HourlyPrice>>();
         sessionIds.forEach(id -> attempts(id)
-                .forEach(attempt -> prices.computeIfAbsent(id, any -> new HashMap<>())
-                        .put(attempt.attempt(), attempt.pricePaisePerMin())));
+                .forEach(attempt ->
+                        prices.computeIfAbsent(id, any -> new HashMap<>()).put(attempt.attempt(), attempt.price())));
         return prices;
     }
 

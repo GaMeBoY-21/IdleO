@@ -143,6 +143,7 @@ class InviteTests {
                         "POST /v1/me/activate",
                         // The Terms, and the person's own data (ADR 0037): theirs whether or not they have a code.
                         "POST /v1/me/notices",
+                        "PUT /v1/me/region",
                         "GET /v1/me/data",
                         "GET /v1/me/exports",
                         "POST /v1/me/exports",

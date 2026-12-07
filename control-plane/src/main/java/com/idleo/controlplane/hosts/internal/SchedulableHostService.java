@@ -1,5 +1,7 @@
 package com.idleo.controlplane.hosts.internal;
 
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -18,8 +20,10 @@ class SchedulableHostService implements SchedulableHosts {
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final Markets markets;
 
-    SchedulableHostService(JdbcClient jdbc, Clock clock) {
+    SchedulableHostService(JdbcClient jdbc, Clock clock, Markets markets) {
+        this.markets = markets;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -35,8 +39,16 @@ class SchedulableHostService implements SchedulableHosts {
     }
 
     private List<Candidate> listed(String which, @Nullable Collection<UUID> hostIds) {
+        // A country closed to hosting takes no new sessions (ADR 0066); what runs there finishes.
+        var open = markets.all().stream()
+                .filter(Markets.Market::hosting)
+                .map(Markets.Market::country)
+                .toList();
+        if (open.isEmpty()) {
+            return List.of();
+        }
         var query = jdbc.sql("""
-                        select distinct on (h.id) h.id, l.price_paise_per_min, h.gpu_temp_cap_c, g.gpu_uuid,
+                        select distinct on (h.id) h.id, h.country, l.price_per_hour, l.currency, h.gpu_temp_cap_c, g.gpu_uuid,
                                g.vram_mb, g.model, g.driver_version, h.keep_free_gb,
                                h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
                                coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
@@ -44,15 +56,18 @@ class SchedulableHostService implements SchedulableHosts {
                         left join hosts.host_scores sc on sc.host_id = h.id
                         join hosts.price_listings l on l.host_id = h.id and l.workload_type = 'batch'
                         join hosts.host_gpus g on g.host_id = h.id and g.gone_at is null
-                        where h.status = 'active' %s
+                        where h.status = 'active' and h.country in (:open) %s
                         order by h.id, g.vram_mb desc, g.gpu_uuid
-                        """.formatted(which)).param("now", Timestamp.from(Instant.now(clock)));
+                        """.formatted(which))
+                .param("now", Timestamp.from(Instant.now(clock)))
+                .param("open", open);
         if (hostIds != null) {
             query = query.param("ids", hostIds);
         }
         return query.query((rs, n) -> new Candidate(
                         rs.getObject("id", UUID.class),
-                        rs.getInt("price_paise_per_min"),
+                        HourlyPrice.of(rs.getLong("price_per_hour"), rs.getString("currency")),
+                        rs.getString("country"),
                         rs.getInt("gpu_temp_cap_c"),
                         rs.getString("gpu_uuid"),
                         rs.getInt("vram_mb"),

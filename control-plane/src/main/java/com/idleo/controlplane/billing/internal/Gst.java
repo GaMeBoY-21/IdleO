@@ -1,6 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,34 +46,39 @@ class Gst {
         return charged() ? invoicing.gstRatePercent() : 0;
     }
 
-    Paise renterCost(Paise net) {
+    Money renterCost(Money net) {
         return net.plus(taxOn(net));
     }
 
+    /** GST is India's, and INR is India's alone (ADR 0066): credit in another currency was taxed, if at all, when bought. */
+    private boolean charges(Money money) {
+        return charged() && money.currency().equals(Paise.INR) && money.isPositive();
+    }
+
     /** GST on {@code net}, rounded half up to the paisa; zero while none is charged. */
-    Paise taxOn(Paise net) {
-        if (!charged() || !net.isPositive()) {
-            return Paise.ZERO;
+    Money taxOn(Money net) {
+        if (!charges(net)) {
+            return net.none();
         }
-        return Paise.of((Math.multiplyExact(net.value(), invoicing.gstRatePercent()) + 50) / 100);
+        return net.withMinorUnits((Math.multiplyExact(net.minorUnits(), invoicing.gstRatePercent()) + 50) / 100);
     }
 
     /** The GST inside {@code gross}, a price that includes it: {@code gross} less its value before tax, rounded. */
-    Paise taxInside(Paise gross) {
-        if (!charged() || !gross.isPositive()) {
-            return Paise.ZERO;
+    Money taxInside(Money gross) {
+        if (!charges(gross)) {
+            return gross.none();
         }
         int divisor = 100 + invoicing.gstRatePercent();
-        long taxable = (Math.multiplyExact(gross.value(), 100) + divisor / 2) / divisor;
-        return gross.minus(Paise.of(taxable));
+        long taxable = (Math.multiplyExact(gross.minorUnits(), 100) + divisor / 2) / divisor;
+        return gross.minus(gross.withMinorUnits(taxable));
     }
 
     /** How GST splits for a renter: CGST and SGST for our own state, IGST for another. */
-    record Split(Paise cgst, Paise sgst, Paise igst) {
+    record Split(Money cgst, Money sgst, Money igst) {
 
         static final Split NONE = new Split(Paise.ZERO, Paise.ZERO, Paise.ZERO);
 
-        Paise total() {
+        Money total() {
             return cgst.plus(sgst).plus(igst);
         }
     }
@@ -86,19 +92,19 @@ class Gst {
                 .orElse(invoicing.stateCode());
     }
 
-    Split split(UUID userId, Paise tax) {
+    Split split(UUID userId, Money tax) {
         if (!tax.isPositive()) {
             return Split.NONE;
         }
         if (stateOf(userId).equals(invoicing.stateCode())) {
-            var cgst = Paise.of(tax.value() / 2);
+            var cgst = Paise.of(tax.minorUnits() / 2);
             return new Split(cgst, tax.minus(cgst), Paise.ZERO);
         }
         return new Split(Paise.ZERO, Paise.ZERO, tax);
     }
 
     /** The entries that make {@code tax} owed (credits) or no longer owed (debits, when {@code owed} is false). */
-    List<LedgerEntry> owed(UUID userId, Paise tax, boolean owed) {
+    List<LedgerEntry> owed(UUID userId, Money tax, boolean owed) {
         var split = split(userId, tax);
         var entries = new ArrayList<LedgerEntry>();
         for (var part : Map.of(
@@ -123,9 +129,9 @@ class Gst {
      * when the lot is emptied, so a lot spent to nothing has carried exactly its GST. Zero for free credit and outside
      * {@code per_topup}.
      */
-    Paise riding(CreditLot lot, Paise amount, boolean leaving) {
+    Money riding(CreditLot lot, Money amount, boolean leaving) {
         if (lot.kind() != CreditLot.Kind.PURCHASED || !amount.isPositive()) {
-            return Paise.ZERO;
+            return amount.none();
         }
         var balances = jdbc.sql("""
                         select coalesce(sum(amount_paise) filter (where direction = 'debit' and ref_type = 'topup'), 0),
@@ -139,9 +145,10 @@ class Gst {
         long atTopUp = balances[0];
         long outstanding = balances[1];
         if (atTopUp == 0) {
-            return Paise.ZERO;
+            return amount.none();
         }
-        long share = Math.multiplyExact(amount.value(), atTopUp) / lot.amount().value();
+        long share =
+                Math.multiplyExact(amount.minorUnits(), atTopUp) / lot.amount().minorUnits();
         if (leaving) {
             return Paise.of(lot.remaining().equals(amount) ? outstanding : Math.min(share, outstanding));
         }

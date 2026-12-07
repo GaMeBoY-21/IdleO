@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminReviewMinute } from "./api";
@@ -95,7 +95,7 @@ export function Review() {
                 </Cell>
                 <Cell>{WHY[minute.reason] ?? minute.reason}</Cell>
                 <Cell className="tabular">
-                  {minute.pricePaisePerMin == null ? "—" : formatPaise(minute.pricePaisePerMin)}
+                  {minute.pricePaisePerMin == null ? "—" : formatMoney(minute.pricePaisePerMin)}
                 </Cell>
                 <Cell>
                   <RelativeTime value={minute.queuedAt} />
@@ -157,7 +157,7 @@ export function Review() {
           }
           change={
             deciding.charge
-              ? `The renter is charged ${deciding.minute.pricePaisePerMin == null ? "its attempt's price" : formatPaise(deciding.minute.pricePaisePerMin)} for it, as a settlement of its own, and the host earns its share. Refused past the session's spending cap or the renter's credit.`
+              ? `The renter is charged ${deciding.minute.pricePaisePerMin == null ? "its attempt's price" : formatMoney(deciding.minute.pricePaisePerMin)} for it, as a settlement of its own, and the host earns its share. Refused past the session's spending cap or the renter's credit.`
               : "It's never charged, and no money moves."
           }
           confirm={deciding.charge ? "Charge the minute" : "Waive the minute"}

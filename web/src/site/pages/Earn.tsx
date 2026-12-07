@@ -1,4 +1,4 @@
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import {
   DEFAULT_OCCUPANCY,
   earnings,
@@ -82,7 +82,7 @@ export function Earn({
   const range = typical[12];
   const startPrice = range ? middlePrice(range) : "";
   const start = earnings({
-    priceRupeesPerHour: startPrice,
+    pricePerHour: startPrice,
     hoursFreePerDay: 8,
     occupancyPercent: DEFAULT_OCCUPANCY,
   });
@@ -237,13 +237,13 @@ export function Earn({
               <div>
                 <p className="text-small text-ink-subtle">You keep, a day</p>
                 <p className="tabular text-title text-live md:text-hero" data-role="per-day">
-                  {start ? formatPaise(start.hostPerDay) : ""}
+                  {start ? formatMoney(start.hostPerDay) : ""}
                 </p>
               </div>
               <div>
                 <p className="text-small text-ink-subtle">You keep, in 30 days</p>
                 <p className="tabular text-hero text-live md:text-statement" data-role="per-month">
-                  {start ? formatPaise(start.hostPerMonth) : ""}
+                  {start ? formatMoney(start.hostPerMonth) : ""}
                 </p>
               </div>
               <p className="min-h-15 text-small text-ink-subtle" data-role="detail">

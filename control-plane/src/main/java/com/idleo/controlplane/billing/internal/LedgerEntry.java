@@ -1,6 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -11,30 +11,30 @@ import org.jspecify.annotations.Nullable;
 record LedgerEntry(
         Account account,
         @Nullable UUID ownerId,
-        Paise amount,
+        Money amount,
         Direction direction,
         @Nullable UUID lotId) {
 
-    static LedgerEntry debit(Account account, @Nullable UUID ownerId, Paise amount) {
+    static LedgerEntry debit(Account account, @Nullable UUID ownerId, Money amount) {
         return new LedgerEntry(account, ownerId, amount, Direction.DEBIT, null);
     }
 
-    static LedgerEntry credit(Account account, @Nullable UUID ownerId, Paise amount) {
+    static LedgerEntry credit(Account account, @Nullable UUID ownerId, Money amount) {
         return new LedgerEntry(account, ownerId, amount, Direction.CREDIT, null);
     }
 
     /** A debit from one lot of the renter's credit. */
-    static LedgerEntry debitLot(Account account, UUID ownerId, Paise amount, UUID lotId) {
+    static LedgerEntry debitLot(Account account, UUID ownerId, Money amount, UUID lotId) {
         return new LedgerEntry(account, ownerId, amount, Direction.DEBIT, lotId);
     }
 
     /** A credit to one lot of the renter's credit. */
-    static LedgerEntry creditLot(Account account, UUID ownerId, Paise amount, UUID lotId) {
+    static LedgerEntry creditLot(Account account, UUID ownerId, Money amount, UUID lotId) {
         return new LedgerEntry(account, ownerId, amount, Direction.CREDIT, lotId);
     }
 
     /** What this entry does to its account's credit-raised balance (a renter's wallet or a lot). */
-    Paise signedForCreditAccount() {
+    Money signedForCreditAccount() {
         return direction == Direction.CREDIT ? amount : amount.negate();
     }
 }

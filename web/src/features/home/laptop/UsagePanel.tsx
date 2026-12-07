@@ -1,13 +1,14 @@
+import { dateFormat } from "@/lib/region";
 import { useUsage } from "@/api/home";
 import { Bars, BarsSkeleton } from "@/components/ui/Bars";
 import { Money } from "@/components/ui/Money";
 import { Tile } from "@/components/ui/Tile";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatMinutes } from "@/lib/hosting";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 const dayOfMonth = (date: string) => Number(date.slice(8, 10));
-const spokenDay = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "UTC" });
+const spokenDay = dateFormat({ day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
  * This month's use (ADR 0058): what the renter spent and for how many minutes, each day so far as a small bar, all the
@@ -55,7 +56,7 @@ export function UsagePanel({ enabled }: { enabled: boolean }) {
             // Every fifth day and today are named under their bar; the rest are a screen reader's only.
             label:
               dayOfMonth(day.date) % 5 === 0 || day === month.days.at(-1) ? String(dayOfMonth(day.date)) : "",
-            spoken: `${spokenDay.format(new Date(`${day.date}T00:00:00Z`))}, ${formatPaise(day.spentPaise)}`,
+            spoken: `${spokenDay(new Date(`${day.date}T00:00:00Z`))}, ${formatMoney(day.spentPaise)}`,
           }))}
         />
       ) : (

@@ -4,7 +4,8 @@ import com.idleo.controlplane.AdminList;
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.ApiProblem;
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Matches;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.Approvals;
@@ -65,7 +66,7 @@ class AdminAdjustmentsController {
     /**
      * An adjustment asked for: its template ({@code journal}, {@code goodwill_credit}, {@code fee_correction} or {@code
      * write_off}), its legs, why, its reference (a ticket or a reconciliation item) and, for a correction, the closed
-     * month (YYYY-MM) it corrects.
+     * month (YYYY-MM) it corrects. Every leg is in {@code currency}, INR when it's left out (ADR 0066).
      */
     record AdminAdjustmentRequest(
             @NotBlank @Schema(allowableValues = {"journal", "goodwill_credit", "fee_correction", "write_off"})
@@ -74,7 +75,8 @@ class AdminAdjustmentsController {
             @NotNull @Size(min = 2, max = 20) List<@Valid AdminAdjustmentLeg> legs,
             @NotBlank @Size(min = 5, max = 500) String reason,
             @NotBlank @Size(max = 200) String reference,
-            @Nullable String correctsMonth) {}
+            @Nullable String correctsMonth,
+            @Nullable @Matches("[A-Z]{3}") String currency) {}
 
     /** Asking to reverse an adjustment: why, and its reference. */
     record AdminAdjustmentReversal(
@@ -94,7 +96,8 @@ class AdminAdjustmentsController {
             String requestedBy,
             Instant createdAt,
             List<AdminAdjustmentLeg> legs,
-            long version) {}
+            long version,
+            String currency) {}
 
     record AdminAdjustmentPage(
             List<AdminAdjustment> adjustments, @Nullable String nextCursor) {}
@@ -112,6 +115,7 @@ class AdminAdjustmentsController {
         var params = new LinkedHashMap<String, Object>();
         params.put("template", request.template().dbValue());
         params.put("legs", body.legs());
+        params.put("currency", currency(body));
         params.put("reference", request.reference());
         params.put("correctsMonth", body.correctsMonth());
         return approvals.submit(
@@ -201,6 +205,7 @@ class AdminAdjustmentsController {
                 .find(id)
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no adjustment " + id + "."));
         var reversal = adjustments.reversalOf(id);
+        var legs = adjustments.legs(found.txnId());
         return new AdminAdjustment(
                 found.id(),
                 found.template().dbValue(),
@@ -213,28 +218,37 @@ class AdminAdjustmentsController {
                 found.txnId(),
                 found.requestedBy(),
                 found.createdAt(),
-                adjustments.legs(found.txnId()).stream()
+                legs.stream()
                         .map(leg -> new AdminAdjustmentLeg(
                                 leg.account().dbValue,
                                 leg.ownerId(),
-                                leg.amount().value(),
+                                leg.amount().minorUnits(),
                                 leg.direction().dbValue))
                         .toList(),
-                reversal.isPresent() ? 2 : 1);
+                reversal.isPresent() ? 2 : 1,
+                legs.isEmpty() ? "INR" : legs.getFirst().amount().currencyCode());
     }
 
-    /** Each leg as a line of the approval's diff: what it moves, and by how much in paise. */
+    /** Each leg as a line of the approval's diff: what it moves, and by how much in its minor units. */
     private static List<Approvals.ApprovalChange> changes(List<Adjustments.Leg> legs) {
         return legs.stream()
                 .map(leg -> new Approvals.ApprovalChange(
                         leg.direction().dbValue + " " + leg.account().dbValue
+                                + (leg.amount().currencyCode().equals("INR")
+                                        ? ""
+                                        : " in " + leg.amount().currencyCode())
                                 + (leg.ownerId() == null ? "" : " of " + leg.ownerId()),
                         0,
-                        leg.amount().value()))
+                        leg.amount().minorUnits()))
                 .toList();
     }
 
+    private static String currency(AdminAdjustmentRequest body) {
+        return body.currency() == null ? "INR" : body.currency();
+    }
+
     private static Adjustments.Request request(AdminAdjustmentRequest body) {
+        var currency = currency(body);
         Adjustments.Template template;
         try {
             template = Adjustments.Template.fromDb(body.template().strip());
@@ -258,7 +272,8 @@ class AdminAdjustmentsController {
                     } catch (IllegalArgumentException e) {
                         throw ApiProblem.invalid("legs", "a leg is a debit or a credit.");
                     }
-                    return new Adjustments.Leg(account, leg.ownerId(), Paise.of(leg.amountPaise()), direction);
+                    return new Adjustments.Leg(
+                            account, leg.ownerId(), Money.of(leg.amountPaise(), currency), direction);
                 })
                 .toList();
         return new Adjustments.Request(

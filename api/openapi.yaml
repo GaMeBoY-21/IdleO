@@ -2964,6 +2964,153 @@ paths:
         idToken: []
       tags:
       - adminLedger
+  /admin/v1/markets:
+    get:
+      operationId: adminMarketsList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMarkets"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMarkets
+  /admin/v1/markets/{country}:
+    get:
+      operationId: adminMarketsGet
+      parameters:
+      - in: path
+        name: country
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMarketDetail"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMarkets
+  /admin/v1/markets/{country}/close:
+    post:
+      operationId: adminMarketsClose
+      parameters:
+      - in: path
+        name: country
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketSideRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMarket"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMarkets
+  /admin/v1/markets/{country}/open:
+    post:
+      operationId: adminMarketsOpen
+      parameters:
+      - in: path
+        name: country
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketSideRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminApproval"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMarkets
+  /admin/v1/markets/{country}/settings:
+    post:
+      operationId: adminMarketsChange
+      parameters:
+      - in: path
+        name: country
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminApproval"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMarkets
   /admin/v1/me/sessions:
     get:
       operationId: adminSessionRecordsMine
@@ -5594,6 +5741,123 @@ paths:
         idToken: []
       tags:
       - adminRollouts
+  /admin/v1/sanctions-matches:
+    get:
+      operationId: adminSanctionsList
+      parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: user
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sort
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSanctionsMatchPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminSanctions
+  /admin/v1/sanctions-matches/{id}/clear:
+    post:
+      operationId: adminSanctionsClear
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSanctionsMatch"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminSanctions
+  /admin/v1/sanctions-matches/{id}/confirm:
+    post:
+      operationId: adminSanctionsConfirm
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSanctionsMatch"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminSanctions
   /admin/v1/search:
     get:
       operationId: adminSearchSearch
@@ -6665,6 +6929,11 @@ paths:
           type: string
       - in: query
         name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: country
         required: false
         schema:
           type: string
@@ -8642,6 +8911,30 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - notifications
+  /v1/me/region:
+    put:
+      operationId: meRegion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+          description: "The account, where it is now"
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - me
   /v1/me/sign-out-everywhere:
     post:
       operationId: meSignOutEverywhere
@@ -8980,6 +9273,12 @@ paths:
   /v1/public/availability:
     get:
       operationId: publicAvailabilityGet
+      parameters:
+      - in: query
+        name: currency
+        required: false
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -9015,6 +9314,71 @@ paths:
       security: []
       tags:
       - support
+  /v1/public/country-waitlist:
+    post:
+      operationId: publicMarketsJoin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinWaitlistRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinedWaitlist"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security: []
+      tags:
+      - publicMarkets
+  /v1/public/country-waitlist/leave:
+    post:
+      operationId: publicMarketsLeave
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveWaitlistRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security: []
+      tags:
+      - publicMarkets
+  /v1/public/markets:
+    get:
+      operationId: publicMarketsList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicMarkets"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security: []
+      tags:
+      - publicMarkets
   /v1/public/status:
     get:
       operationId: publicStatusStatus
@@ -10182,6 +10546,10 @@ components:
       properties:
         ageConfirmed:
           type: boolean
+        country:
+          type:
+          - string
+          - "null"
         privacyVersion:
           type: string
           maxLength: 40
@@ -10265,6 +10633,31 @@ components:
       - otherUser
       - signal
       - strength
+    AccountRegion:
+      type: object
+      properties:
+        country:
+          type: string
+        currency:
+          type: string
+        hosting:
+          type: boolean
+        language:
+          type: string
+        renting:
+          type: boolean
+        said:
+          type: boolean
+        timeZone:
+          type: string
+      required:
+      - country
+      - currency
+      - hosting
+      - language
+      - renting
+      - said
+      - timeZone
     ActivateRequest:
       type: object
       properties:
@@ -10332,6 +10725,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         id:
           type: string
           format: uuid
@@ -10366,6 +10761,7 @@ components:
       required:
       - approvalId
       - createdAt
+      - currency
       - id
       - legs
       - reason
@@ -10416,6 +10812,10 @@ components:
       type: object
       properties:
         correctsMonth:
+          type:
+          - string
+          - "null"
+        currency:
           type:
           - string
           - "null"
@@ -12907,6 +13307,83 @@ components:
           - "null"
       required:
       - macros
+    AdminMarket:
+      type: object
+      properties:
+        changedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        country:
+          type: string
+        currency:
+          type: string
+        hosting:
+          type: boolean
+        language:
+          type: string
+        legalTexts:
+          type: string
+        paymentProvider:
+          type: string
+        payoutProvider:
+          type: string
+        renting:
+          type: boolean
+        sanctioned:
+          type: boolean
+        taxRules:
+          type: string
+        version:
+          type: integer
+          format: int64
+      required:
+      - country
+      - currency
+      - hosting
+      - language
+      - legalTexts
+      - paymentProvider
+      - payoutProvider
+      - renting
+      - sanctioned
+      - taxRules
+      - version
+    AdminMarketDetail:
+      type: object
+      properties:
+        hostingNeeds:
+          type: array
+          items:
+            type: string
+        hostingWaiting:
+          type: integer
+          format: int64
+        market:
+          $ref: "#/components/schemas/AdminMarket"
+        rentingNeeds:
+          type: array
+          items:
+            type: string
+        rentingWaiting:
+          type: integer
+          format: int64
+      required:
+      - hostingNeeds
+      - hostingWaiting
+      - market
+      - rentingNeeds
+      - rentingWaiting
+    AdminMarkets:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMarket"
+      required:
+      - items
     AdminMentionable:
       type: object
       properties:
@@ -14476,6 +14953,64 @@ components:
             $ref: "#/components/schemas/AdminRollout"
       required:
       - items
+    AdminSanctionsMatch:
+      type: object
+      properties:
+        decidedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        decidedBy:
+          type:
+          - string
+          - "null"
+        entryRef:
+          type: string
+        foundAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        list:
+          type: string
+        listedName:
+          type: string
+        reason:
+          type:
+          - string
+          - "null"
+        state:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+      required:
+      - entryRef
+      - foundAt
+      - id
+      - list
+      - listedName
+      - state
+      - userId
+      - version
+    AdminSanctionsMatchPage:
+      type: object
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSanctionsMatch"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - matches
     AdminSavedView:
       type: object
       properties:
@@ -15603,9 +16138,13 @@ components:
         apiKeys:
           type: integer
           format: int64
+        country:
+          type: string
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         displayName:
           type:
           - string
@@ -15626,6 +16165,10 @@ components:
           - string
           - "null"
           format: date-time
+        signUpCountry:
+          type:
+          - string
+          - "null"
         status:
           type: string
         suspensionCause:
@@ -15641,7 +16184,9 @@ components:
       required:
       - admin
       - apiKeys
+      - country
       - createdAt
+      - currency
       - id
       - status
       - version
@@ -15834,7 +16379,9 @@ components:
       type: object
       properties:
         batchPricePaisePerMin:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int32
           minimum: 1
         gpuTempCapC:
@@ -15855,8 +16402,13 @@ components:
           type: string
           maxLength: 100
           minLength: 0
+        pricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 1
       required:
-      - batchPricePaisePerMin
       - name
     AssignRequest:
       type: object
@@ -16043,11 +16595,14 @@ components:
     Availability:
       type: object
       properties:
+        currency:
+          type: string
         gpus:
           type: array
           items:
             $ref: "#/components/schemas/GpuAvailability"
       required:
+      - currency
       - gpus
     BehaviourMinute:
       type: object
@@ -16815,6 +17370,19 @@ components:
     CreateSessionRequest:
       type: object
       properties:
+        fxQuoteId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        hostsIn:
+          type:
+          - string
+          - "null"
+          enum:
+          - anywhere
+          - my-country
+          - eu
         imageId:
           type:
           - string
@@ -16831,6 +17399,12 @@ components:
           - integer
           - "null"
           format: int32
+          minimum: 1
+        maxPricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
           minimum: 1
         maxRuntimeSeconds:
           type:
@@ -16947,6 +17521,27 @@ components:
       required:
       - amountPaise
       - reason
+    CurrencyConversion:
+      type: object
+      properties:
+        hostCurrency:
+          type: string
+        hostPricePerHour:
+          type: integer
+          format: int64
+        marginPercent:
+          type: number
+        ratesFrom:
+          type: string
+        ratesOf:
+          type: string
+          format: date
+      required:
+      - hostCurrency
+      - hostPricePerHour
+      - marginPercent
+      - ratesFrom
+      - ratesOf
     CurrentSession:
       type: object
       properties:
@@ -17485,6 +18080,8 @@ components:
           format: int32
         pricePaisePerMin:
           $ref: "#/components/schemas/PriceStats"
+        pricePerHour:
+          $ref: "#/components/schemas/HourlyPriceStats"
         vramMb:
           type: integer
           format: int32
@@ -17493,6 +18090,7 @@ components:
       - hostsIdle
       - hostsOnline
       - pricePaisePerMin
+      - pricePerHour
       - vramMb
     GpuInfo:
       type: object
@@ -17609,6 +18207,21 @@ components:
             $ref: "#/components/schemas/HostResponse"
       required:
       - hosts
+    HostPriceRange:
+      type: object
+      properties:
+        currency:
+          type: string
+        max:
+          type: integer
+          format: int64
+        min:
+          type: integer
+          format: int64
+      required:
+      - currency
+      - max
+      - min
     HostResponse:
       type: object
       properties:
@@ -17746,10 +18359,38 @@ components:
       properties:
         max:
           type: integer
-          format: int32
+          format: int64
         min:
           type: integer
-          format: int32
+          format: int64
+      required:
+      - max
+      - min
+    HourlyPriceStats:
+      type: object
+      properties:
+        max:
+          type: integer
+          format: int64
+        median:
+          type: integer
+          format: int64
+        min:
+          type: integer
+          format: int64
+      required:
+      - max
+      - median
+      - min
+    HourlyRange:
+      type: object
+      properties:
+        max:
+          type: integer
+          format: int64
+        min:
+          type: integer
+          format: int64
       required:
       - max
       - min
@@ -18150,6 +18791,33 @@ components:
       - taxablePaise
       - title
       - totalPaise
+    JoinWaitlistRequest:
+      type: object
+      properties:
+        country:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          maxLength: 254
+          minLength: 0
+        side:
+          type: string
+          enum:
+          - renting
+          - hosting
+          minLength: 1
+      required:
+      - country
+      - email
+      - side
+    JoinedWaitlist:
+      type: object
+      properties:
+        leaveToken:
+          type: string
+      required:
+      - leaveToken
     JsonNode:
       type: object
       properties:
@@ -18261,6 +18929,15 @@ components:
       - signature
       - urls
       - version
+    LeaveWaitlistRequest:
+      type: object
+      properties:
+        leaveToken:
+          type: string
+          maxLength: 64
+          minLength: 0
+      required:
+      - leaveToken
     LinkResponse:
       type: object
       properties:
@@ -18330,21 +19007,30 @@ components:
         batchPricePaisePerMin:
           type: integer
           format: int32
+        currency:
+          type: string
         gpuTempCapC:
           type: integer
           format: int32
         keepFreeGb:
           type: integer
           format: int32
+        pricePerHour:
+          type: integer
+          format: int64
       required:
       - batchPricePaisePerMin
+      - currency
       - gpuTempCapC
       - keepFreeGb
+      - pricePerHour
     ListingRequest:
       type: object
       properties:
         batchPricePaisePerMin:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int32
           minimum: 1
         gpuTempCapC:
@@ -18359,8 +19045,13 @@ components:
           format: int32
           maximum: 500
           minimum: 10
+        pricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 1
       required:
-      - batchPricePaisePerMin
       - gpuTempCapC
     LogChunk:
       type: object
@@ -18457,6 +19148,63 @@ components:
           - "null"
           maxLength: 40
           minLength: 0
+    MarketSettingsRequest:
+      type: object
+      properties:
+        language:
+          type: string
+          minLength: 1
+        legalTexts:
+          type: string
+          minLength: 1
+        paymentProvider:
+          type: string
+          enum:
+          - none
+          - razorpay
+          - stripe
+          minLength: 1
+        payoutProvider:
+          type: string
+          enum:
+          - none
+          - razorpayx
+          - stripe-connect
+          minLength: 1
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 5
+        taxRules:
+          type: string
+          enum:
+          - none
+          - india
+          - stripe-tax
+          minLength: 1
+      required:
+      - language
+      - legalTexts
+      - paymentProvider
+      - payoutProvider
+      - reason
+      - taxRules
+    MarketSideRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 5
+        side:
+          type: string
+          enum:
+          - renting
+          - hosting
+          minLength: 1
+      required:
+      - reason
+      - side
     MeResponse:
       type: object
       properties:
@@ -18478,6 +19226,8 @@ components:
           format: uuid
         notices:
           $ref: "#/components/schemas/NoticeStanding"
+        region:
+          $ref: "#/components/schemas/AccountRegion"
         signInMethods:
           type: array
           items:
@@ -18499,6 +19249,7 @@ components:
       - emailUndeliverable
       - id
       - notices
+      - region
       - signInMethods
       - status
       - unlocked
@@ -18506,6 +19257,8 @@ components:
     MonthUsage:
       type: object
       properties:
+        currency:
+          type: string
         days:
           type: array
           items:
@@ -18519,6 +19272,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - days
       - minutes
       - month
@@ -19321,22 +20075,33 @@ components:
     PriceBand:
       type: object
       properties:
+        currency:
+          type: string
         gstPercent:
           type: integer
           format: int32
         highPaisePerMin:
           type: integer
           format: int32
+        highPerHour:
+          type: integer
+          format: int64
         lowPaisePerMin:
           type: integer
           format: int32
+        lowPerHour:
+          type: integer
+          format: int64
         sampleSize:
           type: integer
           format: int32
       required:
+      - currency
       - gstPercent
       - highPaisePerMin
+      - highPerHour
       - lowPaisePerMin
+      - lowPerHour
       - sampleSize
     PriceRange:
       type: object
@@ -19453,6 +20218,10 @@ components:
           - /problems/version-stale
           - /problems/insufficient-credit
           - /problems/no-gpu-free
+          - /problems/rates-changed
+          - /problems/country-not-open
+          - /problems/country-change-refused
+          - /problems/account-under-review
           - /problems/session-not-cancellable
           - /problems/session-not-running
           - /problems/outputs-not-ready
@@ -19524,6 +20293,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicClassAvailability"
+        currency:
+          type: string
         sessionsRun:
           type: integer
           format: int64
@@ -19535,6 +20306,7 @@ components:
       required:
       - asOf
       - classes
+      - currency
       - sessionsRun
     PublicClassAvailability:
       type: object
@@ -19570,6 +20342,34 @@ components:
       - grievanceOfficer
       - responseDays
       - topics
+    PublicMarket:
+      type: object
+      properties:
+        country:
+          type: string
+        currency:
+          type: string
+        hosting:
+          type: boolean
+        language:
+          type: string
+        renting:
+          type: boolean
+      required:
+      - country
+      - currency
+      - hosting
+      - language
+      - renting
+    PublicMarkets:
+      type: object
+      properties:
+        countries:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMarket"
+      required:
+      - countries
     PublicStatus:
       type: object
       properties:
@@ -19582,6 +20382,29 @@ components:
       required:
       - maintenance
       - paused
+    QuoteConversion:
+      type: object
+      properties:
+        fxQuoteId:
+          type: string
+          format: uuid
+        hostPrices:
+          type: array
+          items:
+            $ref: "#/components/schemas/HostPriceRange"
+        marginPercent:
+          type: number
+        ratesFrom:
+          type: string
+        ratesOf:
+          type: string
+          format: date
+      required:
+      - fxQuoteId
+      - hostPrices
+      - marginPercent
+      - ratesFrom
+      - ratesOf
     QuoteResponse:
       type: object
       properties:
@@ -19591,6 +20414,15 @@ components:
         ceilingPaisePerMin:
           type: integer
           format: int32
+        ceilingPerHour:
+          type: integer
+          format: int64
+        conversion:
+          oneOf:
+          - $ref: "#/components/schemas/QuoteConversion"
+          - type: "null"
+        currency:
+          type: string
         enoughCredit:
           type: boolean
         holdPaise:
@@ -19603,12 +20435,18 @@ components:
           oneOf:
           - $ref: "#/components/schemas/PriceRange"
           - type: "null"
+        pricePerHour:
+          oneOf:
+          - $ref: "#/components/schemas/HourlyRange"
+          - type: "null"
         vramNeededMb:
           type: integer
           format: int32
       required:
       - availablePaise
       - ceilingPaisePerMin
+      - ceilingPerHour
+      - currency
       - enoughCredit
       - holdPaise
       - hostsFitNow
@@ -19739,6 +20577,23 @@ components:
       - id
       - requestedAt
       - status
+    RegionRequest:
+      type: object
+      properties:
+        country:
+          type:
+          - string
+          - "null"
+        language:
+          type:
+          - string
+          - "null"
+        timeZone:
+          type:
+          - string
+          - "null"
+          maxLength: 64
+          minLength: 0
     ReleaseUrls:
       type: object
       properties:
@@ -20201,9 +21056,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SessionCheckpoint"
+        conversion:
+          oneOf:
+          - $ref: "#/components/schemas/CurrencyConversion"
+          - type: "null"
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         endedAt:
           type:
           - string
@@ -20226,6 +21087,12 @@ components:
           - string
           - "null"
           format: uuid
+        hostsIn:
+          type: string
+          enum:
+          - anywhere
+          - my-country
+          - eu
         id:
           type: string
           format: uuid
@@ -20249,6 +21116,9 @@ components:
         maxPricePaisePerMin:
           type: integer
           format: int32
+        maxPricePerHour:
+          type: integer
+          format: int64
         maxRuntimeSeconds:
           type: integer
           format: int32
@@ -20268,6 +21138,11 @@ components:
           - integer
           - "null"
           format: int32
+        pricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
         reservedPaise:
           type: integer
           format: int64
@@ -20291,12 +21166,15 @@ components:
       - chargedPaise
       - checkpoints
       - createdAt
+      - currency
       - events
+      - hostsIn
       - id
       - image
       - inputs
       - lowCredit
       - maxPricePaisePerMin
+      - maxPricePerHour
       - maxRuntimeSeconds
       - maxSpendPaise
       - params
@@ -20768,6 +21646,8 @@ components:
           items:
             type: integer
             format: int64
+        currency:
+          type: string
         defaultBudgetPaise:
           type:
           - integer
@@ -20823,6 +21703,7 @@ components:
           - "null"
       required:
       - budgetChips
+      - currency
       - defaultMaxRuntimeSeconds
       - description
       - id
@@ -21324,6 +22205,8 @@ components:
         boughtPaise:
           type: integer
           format: int64
+        currency:
+          type: string
         freeExpiresAt:
           type:
           - string
@@ -21335,6 +22218,11 @@ components:
         frozenPaise:
           type: integer
           format: int64
+        packs:
+          type: array
+          items:
+            type: integer
+            format: int64
         refundingPaise:
           type: integer
           format: int64
@@ -21345,8 +22233,10 @@ components:
       - availablePaise
       - balancePaise
       - boughtPaise
+      - currency
       - freePaise
       - frozenPaise
+      - packs
       - refundingPaise
       - reservedPaise
     WidenRequest:

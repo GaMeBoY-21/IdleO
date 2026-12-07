@@ -59,9 +59,9 @@ class InvoiceController {
                 invoice.document().path("title").asString(),
                 invoice.topUpId(),
                 invoice.creditNoteFor(),
-                invoice.taxable().value(),
-                invoice.cgst().plus(invoice.sgst()).plus(invoice.igst()).value(),
-                invoice.total().value(),
+                invoice.taxable().minorUnits(),
+                invoice.cgst().plus(invoice.sgst()).plus(invoice.igst()).minorUnits(),
+                invoice.total().minorUnits(),
                 invoice.issuedAt());
     }
 

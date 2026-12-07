@@ -59,8 +59,12 @@ export function useRenameMe() {
 export function useAcceptNotices() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { termsVersion: string; privacyVersion: string; ageConfirmed: boolean }) =>
-      data(api.POST("/v1/me/notices", { body })),
+    mutationFn: (body: {
+      termsVersion: string;
+      privacyVersion: string;
+      ageConfirmed: boolean;
+      country?: string;
+    }) => data(api.POST("/v1/me/notices", { body })),
     onSuccess: (me) => client.setQueryData(keys.me, me),
   });
 }

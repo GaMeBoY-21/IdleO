@@ -159,7 +159,7 @@ def spend(max_spend_paise: int | None, template: TemplateResponse) -> int:
     if amount is None:
         raise UsageError(f"{template.id} has no usual budget; give one with max_spend_paise=PAISE")
     if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
-        raise UsageError("max_spend_paise is a whole number of paise, at least 1 (200_00 is ₹200)")
+        raise UsageError("max_spend_paise is a whole number of minor units, at least 1 (200_00 is ₹200)")
     return amount
 
 

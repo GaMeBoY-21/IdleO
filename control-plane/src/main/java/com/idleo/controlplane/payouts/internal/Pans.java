@@ -2,12 +2,15 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
+import com.idleo.controlplane.PayeeNames;
+import com.idleo.controlplane.SanctionsScreening;
 import com.idleo.controlplane.billing.VerifiedPans;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -27,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * anywhere but the tax export and an admin's audited look.
  */
 @Service
-class Pans implements VerifiedPans {
+class Pans implements VerifiedPans, PayeeNames {
 
     /** Five letters, four digits, a letter; the fourth letter says whose (the Income Tax Department's PAN structure). */
     static final Pattern PAN = Pattern.compile("[A-Z]{3}[PHCFATBLJ][A-Z][0-9]{4}[A-Z]");
@@ -42,7 +45,17 @@ class Pans implements VerifiedPans {
     private final Clock clock;
     private final PayoutsMetrics metrics;
 
-    Pans(JdbcClient jdbc, PanSeal seal, PanVerifier verifier, AuditTrail audit, Clock clock, PayoutsMetrics metrics) {
+    private final SanctionsScreening sanctions;
+
+    Pans(
+            JdbcClient jdbc,
+            PanSeal seal,
+            PanVerifier verifier,
+            AuditTrail audit,
+            Clock clock,
+            PayoutsMetrics metrics,
+            SanctionsScreening sanctions) {
+        this.sanctions = sanctions;
         this.jdbc = jdbc;
         this.seal = seal;
         this.verifier = verifier;
@@ -172,7 +185,22 @@ class Pans implements VerifiedPans {
                 .param("reason", reason)
                 .update();
         metrics.panChecked(state);
+        // Whoever we might pay is compared with the sanctions lists as soon as we know their name (ADR 0066).
+        sanctions.screen(userId, name);
         return find(userId).orElseThrow();
+    }
+
+    @Override
+    public List<Payee> after(@Nullable UUID after, int limit) {
+        return jdbc.sql("""
+                        select user_id, name from payouts.pans
+                        where cast(:after as uuid) is null or user_id > cast(:after as uuid)
+                        order by user_id limit :limit
+                        """)
+                .param("after", after)
+                .param("limit", limit)
+                .query((rs, n) -> new Payee(rs.getObject("user_id", UUID.class), rs.getString("name")))
+                .list();
     }
 
     /** Fills the lookup value of up to {@code batch} PANs given before it existed, or by the release before. */

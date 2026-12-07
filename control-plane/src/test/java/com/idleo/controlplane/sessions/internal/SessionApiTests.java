@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAgent;
+import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import com.idleo.controlplane.billing.CreditReservations;
@@ -197,7 +198,7 @@ class SessionApiTests {
         // 30 minutes at 10 paise is 300 paise.
         book(renter, "book-3", body(10, 20_000))
                 .andExpect(status().isPaymentRequired())
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("300 paise")));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("₹3.00")));
         assertThat(sessions(renter)).isZero();
         // A smaller maximum spend caps the hold.
         book(renter, "book-4", body(10, 299)).andExpect(status().isCreated());
@@ -242,7 +243,7 @@ class SessionApiTests {
             var session = SessionTestData.requested(store, transactionManager, renter.id(), 10, 20_000);
             if (target != SessionState.REQUESTED) {
                 new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-                    bookings.match(session, 0, UUID.randomUUID(), 10);
+                    bookings.match(session, 0, UUID.randomUUID(), TestRates.inr(10), TestRates.inr(10));
                     reservations.reserve(renter.id(), session, Paise.of(300));
                     if (target == SessionState.PROVISIONING) {
                         bookings.offerAccepted(session, TestAgent.GPU_A);

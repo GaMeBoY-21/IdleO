@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-10
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): a host's price is an hour's, in their own currency
 
 Sources:
 - docs/design/hosting/*.html, the targets for the five hosting screens

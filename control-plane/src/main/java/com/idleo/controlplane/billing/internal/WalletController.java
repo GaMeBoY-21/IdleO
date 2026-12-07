@@ -1,7 +1,11 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.ExchangeRates;
+import com.idleo.controlplane.RoundAmounts;
 import com.idleo.controlplane.identity.CurrentUser;
 import java.time.Instant;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,8 +24,15 @@ class WalletController {
 
     private final JdbcClient jdbc;
     private final LedgerPages pages;
+    private final AccountProfiles profiles;
+    private final ExchangeRates rates;
 
-    WalletController(JdbcClient jdbc, LedgerPages pages) {
+    /** The top-ups offered first, in rupees: ₹100, ₹500, ₹1,000 and ₹2,000. */
+    private static final List<Long> PACKS = List.of(10_000L, 50_000L, 100_000L, 200_000L);
+
+    WalletController(JdbcClient jdbc, LedgerPages pages, AccountProfiles profiles, ExchangeRates rates) {
+        this.profiles = profiles;
+        this.rates = rates;
         this.jdbc = jdbc;
         this.pages = pages;
     }
@@ -30,7 +41,8 @@ class WalletController {
      * The renter's credit (ADR 0039). {@code balancePaise} is {@code boughtPaise} plus {@code freePaise}; {@code
      * freeExpiresAt} is when the soonest of the free credit expires (null when none does); {@code refundingPaise} is
      * bought credit on its way back to where it was paid from, and {@code frozenPaise} credit held while a chargeback
-     * is open: neither is in the balance.
+     * is open: neither is in the balance. Everything is in minor units of {@code currency} (ADR 0066), and {@code packs} are
+     * the round amounts to offer first when adding credit.
      */
     record WalletResponse(
             long balancePaise,
@@ -40,10 +52,13 @@ class WalletController {
             long freePaise,
             @Nullable Instant freeExpiresAt,
             long refundingPaise,
-            long frozenPaise) {}
+            long frozenPaise,
+            String currency,
+            List<Long> packs) {}
 
     @GetMapping
     WalletResponse get(@AuthenticationPrincipal CurrentUser user) {
+        var currency = profiles.of(user.id()).currency();
         return jdbc.sql("""
                         select coalesce(w.balance_paise, 0) as balance, coalesce(w.reserved_paise, 0) as reserved,
                                coalesce((select sum(remaining_paise) from billing.credit_lots
@@ -74,7 +89,9 @@ class WalletController {
                             rs.getLong("free"),
                             expires == null ? null : expires.toInstant(),
                             rs.getLong("refunding"),
-                            rs.getLong("frozen"));
+                            rs.getLong("frozen"),
+                            currency.getCurrencyCode(),
+                            RoundAmounts.of(PACKS, currency, rates));
                 })
                 .single();
     }

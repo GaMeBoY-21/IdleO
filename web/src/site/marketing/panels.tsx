@@ -1,5 +1,5 @@
 import { COMMISSION_PERCENT } from "@/lib/hosting";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { exampleTag } from "../ui";
 import { order } from "./sections";
@@ -145,8 +145,8 @@ export function SessionPanel() {
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Figure name="Time" value="1:24:10" />
-        <Figure name="Spent" value={formatPaise(986)} tick={986} />
-        <Figure name="Cap" value={formatPaise(5000)} />
+        <Figure name="Spent" value={formatMoney(986)} tick={986} />
+        <Figure name="Cap" value={formatMoney(5000)} />
       </div>
       <div className="mk-mono h-18 overflow-hidden rounded-card border border-hairline bg-canvas px-4 text-caption text-ink-subtle">
         <div className="flex flex-col gap-1 py-4" data-alive="log">
@@ -203,7 +203,7 @@ export function ResultsPanel() {
       </ul>
       <div className="grid grid-cols-2 gap-2">
         <Figure name="Ran" value="1 h 26 min" />
-        <Figure name="Charged" value={formatPaise(1012)} />
+        <Figure name="Charged" value={formatMoney(1012)} />
       </div>
     </div>
   );
@@ -254,7 +254,7 @@ export function PricePanel() {
   return (
     <div
       role="img"
-      aria-label={`An example of setting a price: ${formatPaise(price)} an hour, of which the host keeps ${100 - COMMISSION_PERCENT}%, and pausing while they play`}
+      aria-label={`An example of setting a price: ${formatMoney(price)} an hour, of which the host keeps ${100 - COMMISSION_PERCENT}%, and pausing while they play`}
       className={panel}
       data-panel=""
       data-cursor="panel"
@@ -262,12 +262,12 @@ export function PricePanel() {
       <Head title="Your price" />
       <div className="flex items-end justify-between gap-4 rounded-card border border-hairline bg-surface-2 p-4">
         <span>
-          <span className="tabular block text-title">{formatPaise(price)}</span>
+          <span className="tabular block text-title">{formatMoney(price)}</span>
           <span className="text-small text-ink-subtle">an hour</span>
         </span>
         <span className="text-right">
           <span className="tabular block text-section text-live">
-            {formatPaise((price * (100 - COMMISSION_PERCENT)) / 100)}
+            {formatMoney((price * (100 - COMMISSION_PERCENT)) / 100)}
           </span>
           <span className="text-small text-ink-subtle">you keep, {100 - COMMISSION_PERCENT}%</span>
         </span>
@@ -298,7 +298,7 @@ export function EarningsPanel() {
     >
       <Head title="Earned this week" />
       <span className="tabular text-title text-live" data-tick={128460}>
-        {formatPaise(128460)}
+        {formatMoney(128460)}
       </span>
       <div className="flex h-chart items-end gap-2" data-alive="bars">
         {WEEK.map((height, index) => (

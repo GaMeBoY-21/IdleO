@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/region";
 import { breakable } from "@/lib/breakable";
 import { FileText, FileUp, Folder, FolderUp } from "lucide-react";
 import { useId, useRef, useState, type DragEvent } from "react";
@@ -28,7 +29,7 @@ export function refusal(input: TemplateInput, chosen: Chosen): string | null {
     return `${input.label} takes one file, not a folder.`;
   }
   if (chosen.files.length > MAX_FILES) {
-    return `${chosen.name} has ${chosen.files.length.toLocaleString("en-IN")} files. An upload holds up to ${MAX_FILES.toLocaleString("en-IN")}: zip the folder and upload the zip.`;
+    return `${chosen.name} has ${formatCount(chosen.files.length)} files. An upload holds up to ${formatCount(MAX_FILES)}: zip the folder and upload the zip.`;
   }
   const size = totalBytes(chosen);
   if (input.maxSizeBytes != null && size > input.maxSizeBytes) {

@@ -1,5 +1,6 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -68,7 +69,7 @@ class MeteredSessionService implements MeteredSessions {
                 .map(session -> new Session(
                         session.id(),
                         session.renterId(),
-                        session.maxSpendPaise(),
+                        session.maxSpend(),
                         session.startedAt(),
                         session.attempt(),
                         session.hostId(),
@@ -78,7 +79,8 @@ class MeteredSessionService implements MeteredSessions {
     @Override
     public List<Attempt> attempts(UUID sessionId) {
         return jdbc.sql("""
-                        select a.attempt, a.host_id, a.price_paise_per_min, a.minute_index_base, a.start_delivered_at,
+                        select a.attempt, a.host_id, a.price_per_hour, a.currency, a.host_price_per_hour, a.host_currency,
+                               a.fx_quote_id, a.minute_index_base, a.start_delivered_at,
                                a.running_at, a.ended_at
                         from sessions.attempts a
                         where a.session_id = :sessionId
@@ -90,15 +92,17 @@ class MeteredSessionService implements MeteredSessions {
     }
 
     @Override
-    public Map<UUID, Map<Integer, Integer>> prices(Collection<UUID> sessionIds) {
-        var prices = new HashMap<UUID, Map<Integer, Integer>>();
+    public Map<UUID, Map<Integer, HourlyPrice>> prices(Collection<UUID> sessionIds) {
+        var prices = new HashMap<UUID, Map<Integer, HourlyPrice>>();
         if (!sessionIds.isEmpty()) {
             jdbc.sql("""
-                            select session_id, attempt, price_paise_per_min from sessions.attempts
+                            select session_id, attempt, price_per_hour, currency from sessions.attempts
                             where session_id in (:sessionIds)
                             """).param("sessionIds", sessionIds).query(rs -> {
                 prices.computeIfAbsent(rs.getObject("session_id", UUID.class), id -> new HashMap<>())
-                        .put(rs.getInt("attempt"), rs.getInt("price_paise_per_min"));
+                        .put(
+                                rs.getInt("attempt"),
+                                HourlyPrice.of(rs.getLong("price_per_hour"), rs.getString("currency")));
             });
         }
         return prices;
@@ -113,7 +117,9 @@ class MeteredSessionService implements MeteredSessions {
         return new Attempt(
                 rs.getInt("attempt"),
                 rs.getObject("host_id", UUID.class),
-                rs.getInt("price_paise_per_min"),
+                java.util.Objects.requireNonNull(SessionStore.price(rs)),
+                java.util.Objects.requireNonNull(SessionStore.hostPrice(rs)),
+                rs.getObject("fx_quote_id", UUID.class),
                 rs.getInt("minute_index_base"),
                 instant(rs.getTimestamp("start_delivered_at")),
                 instant(rs.getTimestamp("running_at")),

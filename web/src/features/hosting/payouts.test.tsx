@@ -6,7 +6,7 @@ import { InUse, LatestCheck } from "./PayoutDetails";
 import { financialYear, PayoutRow, Summary, SummarySkeleton } from "./Payouts";
 import { PAN_SHAPE } from "@/lib/pan";
 import { BLOCKED, PAYOUT_STATUS, UPI_SHAPE } from "@/lib/payouts";
-import { formatPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 const now = new Date("2026-10-07T06:34:00Z").getTime();
 
@@ -20,12 +20,12 @@ describe("the payouts tile", () => {
   it("shows what's available and pending, the next payday, the year's tax, and what's on its way", () => {
     render(<Summary summary={data.summary} />);
     expect(screen.getByText("Available").nextSibling).toHaveTextContent(
-      formatPaise(data.summary.availablePaise),
+      formatMoney(data.summary.availablePaise),
     );
-    expect(screen.getByText("Pending").nextSibling).toHaveTextContent(formatPaise(data.summary.pendingPaise));
+    expect(screen.getByText("Pending").nextSibling).toHaveTextContent(formatMoney(data.summary.pendingPaise));
     expect(screen.getByText("Tax deducted 2026-27")).toBeInTheDocument();
     expect(screen.getByText(/is on its way to your UPI ID/)).toHaveTextContent(
-      formatPaise(data.summary.inFlightPaise),
+      formatMoney(data.summary.inFlightPaise),
     );
     expect(screen.getByText(/2 sessions pending/)).toBeInTheDocument();
     expect(screen.getByText("Held while a report about it is open")).toBeInTheDocument();

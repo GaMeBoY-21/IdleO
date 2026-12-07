@@ -83,12 +83,16 @@ class SessionStarts implements SessionCredentials {
         var commandId = ids.newId();
         int minuteIndexBase = minuteIndexBase(session);
         var resumeFrom = session.attempt() == 1 ? null : newestCompleteCheckpoint(session.id(), session.attempt());
+        var price = Objects.requireNonNull(session.price(), "an accepted session has a price");
+        var hostPrice = Objects.requireNonNull(session.hostPrice());
         jdbc.sql("""
                         insert into sessions.attempts
                             (session_id, attempt, host_id, gpu_uuids, command_id, minute_index_base,
-                             resume_from_attempt, resume_from_seq, price_paise_per_min, created_at)
+                             resume_from_attempt, resume_from_seq, price_paise_per_min, price_per_hour, currency,
+                             host_price_per_hour, host_currency, fx_quote_id, created_at)
                         values (:sessionId, :attempt, :hostId, :gpuUuids, :commandId, :base,
-                                :resumeAttempt, :resumeSeq, :price, :now)
+                                :resumeAttempt, :resumeSeq, :perMinute, :perHour, :currency, :hostPerHour, :hostCurrency,
+                                :quoteId, :now)
                         """)
                 .param("sessionId", session.id())
                 .param("attempt", session.attempt())
@@ -98,7 +102,12 @@ class SessionStarts implements SessionCredentials {
                 .param("base", minuteIndexBase)
                 .param("resumeAttempt", resumeFrom == null ? null : resumeFrom.attempt())
                 .param("resumeSeq", resumeFrom == null ? null : resumeFrom.seq())
-                .param("price", Objects.requireNonNull(session.pricePaisePerMin(), "an accepted session has a price"))
+                .param("perMinute", price.perMinuteRoundedUp())
+                .param("perHour", price.perHour().minorUnits())
+                .param("currency", price.perHour().currencyCode())
+                .param("hostPerHour", hostPrice.perHour().minorUnits())
+                .param("hostCurrency", hostPrice.perHour().currencyCode())
+                .param("quoteId", hostPrice.currency().equals(price.currency()) ? null : session.quoteId())
                 .param("now", Timestamp.from(store.now()))
                 .update();
         var start = StartSession.newBuilder()

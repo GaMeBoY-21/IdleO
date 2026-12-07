@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-06
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): the ledger balances in each currency, and `Paise` is `Money` in INR
 
 Sources:
 - ADR 0005

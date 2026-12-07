@@ -38,7 +38,7 @@ class BillingTaxExports {
         };
     }
 
-    /** Paise as the GST portal writes money: rupees, two places. */
+    /** Money as the GST portal writes money: rupees, two places. */
     private static BigDecimal rupees(long paise) {
         return BigDecimal.valueOf(paise, 2);
     }

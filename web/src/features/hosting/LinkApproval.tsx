@@ -199,7 +199,7 @@ function Approve({ link }: { link: HostLink }) {
           if (ready && draft.keepFree !== null) {
             approve.mutate({
               name: name.trim(),
-              batchPricePaisePerMin: price,
+              pricePerHour: price,
               gpuTempCapC: draft.temp,
               keepFreeGb: draft.keepFree,
             });
@@ -231,7 +231,7 @@ function Approve({ link }: { link: HostLink }) {
                   <Money paise={earn.keep} /> an hour
                 </strong>{" "}
                 <span className="text-ink-subtle">
-                  (renters pay <Money paise={price * 60} />)
+                  (renters pay <Money paise={price} />)
                 </span>
               </>
             )}

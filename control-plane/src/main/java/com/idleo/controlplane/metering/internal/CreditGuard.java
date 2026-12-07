@@ -1,6 +1,6 @@
 package com.idleo.controlplane.metering.internal;
 
-import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import com.idleo.controlplane.sessions.SessionControl;
@@ -77,22 +77,23 @@ class CreditGuard {
             return;
         }
         // What the renter pays: the price plus its GST once that's charged (ADR 0039).
-        var price = Paise.of(current.pricePaisePerMin());
-        var leaseCost = reservations.renterCost(
-                price.times(MeteredSessions.minutesALeaseStarts(current.runningAt(), now, now, sessions.leaseTtl())));
-        var committed = committed(sessionId, current, price, now);
-        var hold = reservations.held(sessionId).orElse(Paise.ZERO);
+        var price = current.price();
+        var leaseCost = reservations.renterCost(price.forMinutes(
+                MeteredSessions.minutesALeaseStarts(current.runningAt(), now, now, sessions.leaseTtl())));
+        var committed = committed(metered, current, now);
+        var hold = reservations.held(sessionId).orElse(metered.maxSpend().none());
         var available = reservations.available(metered.renterId());
-        var capLeft = Paise.of(metered.maxSpendPaise()).minus(settlements.chargedNet(sessionId));
+        var capLeft = metered.maxSpend().minus(settlements.chargedNet(metered));
         boolean capLimited = !capLeft.isGreaterThan(hold);
-        if (hold.minus(committed).compareTo(leaseCost.plus(reservations.renterCost(price))) < 0
+        if (hold.minus(committed).compareTo(leaseCost.plus(reservations.renterCost(price.forMinutes(1)))) < 0
                 && !capLimited
                 && available.isPositive()) {
             settlements.settle(metered, now, now);
-            committed = committed(sessionId, current, price, now);
-            hold = reservations.held(sessionId).orElse(Paise.ZERO);
+            metered = reread.get();
+            committed = committed(metered, current, now);
+            hold = reservations.held(sessionId).orElse(metered.maxSpend().none());
             available = reservations.available(metered.renterId());
-            capLeft = Paise.of(reread.get().maxSpendPaise()).minus(settlements.chargedNet(sessionId));
+            capLeft = metered.maxSpend().minus(settlements.chargedNet(metered));
             capLimited = !capLeft.isGreaterThan(hold);
         }
         reservations.markCommitted(sessionId, committed, now);
@@ -109,17 +110,12 @@ class CreditGuard {
                                         : "credit_exhausted")
                         .param("sessionId", sessionId)
                         .update();
-                log.info(
-                        "Stopping session {} for {}: hold {} paise, committed {} paise",
-                        sessionId,
-                        reason,
-                        hold.value(),
-                        committed.value());
+                log.info("Stopping session {} for {}: hold {}, committed {}", sessionId, reason, hold, committed);
             }
         }
         boolean low = hold.plus(available)
                         .minus(committed)
-                        .compareTo(reservations.renterCost(price.times(LOW_CREDIT_MINUTES)))
+                        .compareTo(reservations.renterCost(price.forMinutes(LOW_CREDIT_MINUTES)))
                 < 0;
         int flipped =
                 jdbc.sql("""
@@ -132,7 +128,8 @@ class CreditGuard {
     }
 
     /** Billable minutes not settled, plus the current attempt's started minutes not decided yet. */
-    private Paise committed(UUID sessionId, MeteredSessions.Attempt current, Paise price, Instant now) {
+    private Money committed(Settlements.Metered metered, MeteredSessions.Attempt current, Instant now) {
+        var sessionId = metered.sessionId();
         long started = Duration.between(current.runningAt(), now).toMinutes() + 1;
         long checkedThrough = jdbc.sql("""
                         select coalesce((select checked_through from metering.metered_attempts
@@ -143,7 +140,8 @@ class CreditGuard {
                 .query(Long.class)
                 .single();
         long undecided = Math.max(0, started - (checkedThrough + 1));
-        return reservations.renterCost(Paise.of(costs.accruedPaise(sessionId)).plus(price.times(undecided)));
+        return reservations.renterCost(
+                metered.cost(costs.accruedSixtieths(sessionId) + current.price().sixtieths(undecided)));
     }
 
     private boolean stoppedFor(UUID sessionId) {

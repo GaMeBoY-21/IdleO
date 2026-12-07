@@ -4,7 +4,6 @@ import com.google.protobuf.Duration;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.agentgateway.AgentCommands;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.hosts.SchedulableHosts;
@@ -233,10 +232,11 @@ class SessionMatcher {
         if (!hosts.lockForBooking(candidate.hostId())) {
             throw new Rollback(Attempt.NEXT);
         }
-        if (!sessions.match(request.sessionId(), request.version(), candidate.hostId(), candidate.pricePaisePerMin())) {
+        if (!sessions.match(
+                request.sessionId(), request.version(), candidate.hostId(), candidate.price(), candidate.hostPrice())) {
             throw new Rollback(Attempt.SESSION_MOVED);
         }
-        var hold = reservations.holdFor(candidate.pricePaisePerMin(), Paise.of(request.maxSpendPaise()));
+        var hold = reservations.holdFor(candidate.price(), request.maxSpend());
         if (!reservations.reserve(request.renterId(), request.sessionId(), hold)) {
             throw new Rollback(Attempt.NO_CREDIT);
         }
@@ -261,11 +261,11 @@ class SessionMatcher {
                 offer.expiresAt(),
                 false);
         log.info(
-                "Session {} matched to host {} at {} paise a minute, holding {} paise (offer {} of {})",
+                "Session {} matched to host {} at {} an hour, holding {} (offer {} of {})",
                 request.sessionId(),
                 candidate.hostId(),
-                candidate.pricePaisePerMin(),
-                hold.value(),
+                candidate.price().perHour(),
+                hold,
                 offer.attemptNumber(),
                 properties.maxOffers());
     }

@@ -26,7 +26,7 @@ s.outputs.download("./out")
 
 You bring the model and the data; we provide the GPU. Each input is a folder or file on your computer (uploaded first, with its paths kept), an https link the job fetches itself, or the id of an upload you made before. The names of a service's inputs, presets and parameters are in the services page, or `client.templates.list()`.
 
-Money is whole paise everywhere: `max_spend_paise=200_00` is ₹200. `idleo.rupees(paise)` writes an amount for people.
+Money is whole minor units of your account's currency: `max_spend_paise=200_00` is ₹200 in India, and $200 for an account in dollars. `idleo.format_money(amount, currency)` writes an amount for people.
 
 In a Jupyter notebook, `wait()`, `logs(follow=True)` and uploads show their progress as a line that updates in place; anywhere else they are silent unless you pass `progress=True`.
 
@@ -160,7 +160,7 @@ True once nothing will change any more: the charge is final.
 
 ### `session.charged_paise`
 
-What has been charged, in paise; final once `settled`.
+What has been charged, in minor units of `currency`; final once `settled`.
 
 ### `session.cost_paise`
 
@@ -168,7 +168,7 @@ What it has cost so far: what's been charged, and what has run since but isn't s
 
 ### `session.max_spend_paise`
 
-The most it may cost, in paise: the spending cap it was booked with.
+The most it may cost, in minor units of `currency`: the spending cap it was booked with.
 
 ### `session.error_code`
 
@@ -356,13 +356,21 @@ Marks a message as read, and with `and_older` every one before it too. Returns h
 
 ## Money
 
+### `idleo.format_money(minor_units: int, currency: str = INR) -> str`
+
+`₹1,23,456.78`, `$1,234.56` or `¥500` for whole minor units of a currency; a minus sign for a negative amount.
+
+### `idleo.minor_units(text: str, currency: str = INR) -> int`
+
+An amount a person types, exactly: in INR `500`, `12.5` and `₹1,200.05` are 50000, 1250 and 120005.
+
 ### `idleo.rupees(paise: int) -> str`
 
-`₹1,23,456.78` for 12,345,678 paise, with Indian digit grouping; a minus sign for a negative amount.
+`₹1,23,456.78` for 12,345,678 paise: `format_money()` in INR.
 
 ### `idleo.paise(text: str) -> int`
 
-Rupees a person types, to paise, exactly: `500`, `12.5` and `₹1,200.05` are 50000, 1250 and 120005.
+Rupees a person types, to paise, exactly: `minor_units()` in INR.
 
 ## Exceptions
 
@@ -413,6 +421,10 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `VersionStale` | `version-stale` | 412 | 1 |
 | `InsufficientCredit` | `insufficient-credit` | 402 | 3 |
 | `NoGpuFree` | `no-gpu-free` | 409 | 4 |
+| `RatesChanged` | `rates-changed` | 409 | 1 |
+| `CountryNotOpen` | `country-not-open` | 403 | 1 |
+| `CountryChangeRefused` | `country-change-refused` | 409 | 1 |
+| `AccountUnderReview` | `account-under-review` | 409 | 1 |
 | `SessionNotCancellable` | `session-not-cancellable` | 409 | 1 |
 | `SessionNotRunning` | `session-not-running` | 409 | 1 |
 | `OutputsNotReady` | `outputs-not-ready` | 409 | 1 |
