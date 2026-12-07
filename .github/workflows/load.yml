@@ -7,6 +7,8 @@ name: load
 on:
   schedule:
     - cron: "37 20 * * 2"
+    # Once, the night of 7 December 2026: the same build with the pooler and without it (ADR 0065). Gone once that's decided.
+    - cron: "7 20 7 12 *"
   workflow_dispatch:
     inputs:
       scale:
@@ -19,12 +21,13 @@ on:
         options: [both, api, agents]
         default: both
       pooler:
-        description: The control planes reach the database through the pooler
-        type: boolean
-        default: false
+        description: Reach the database through the pooler (chart is as production does)
+        type: choice
+        options: [chart, "on", "off"]
+        default: chart
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scale }}-${{ inputs.only }}-${{ inputs.pooler }}
+  group: ${{ github.workflow }}-${{ github.event.schedule }}-${{ github.ref }}-${{ inputs.scale }}-${{ inputs.only }}-${{ inputs.pooler }}
   cancel-in-progress: false
 
 permissions:
@@ -32,9 +35,13 @@ permissions:
 
 jobs:
   load:
-    name: load test
+    name: load test (pooler ${{ matrix.pooler }})
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        pooler: ${{ fromJSON(github.event.schedule == '7 20 7 12 *' && '["on", "off"]' || format('["{0}"]', inputs.pooler || 'chart')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +66,7 @@ jobs:
           (umask 077 && printf '%s\n' "$KEY" >private/k8s/age/local.agekey)
       - name: The cluster, in production's shape
         env:
-          LOAD_POOLER_BYPASS: ${{ inputs.pooler != true }}
+          LOAD_POOLER: ${{ matrix.pooler }}
         run: scripts/k8s/up.sh --load
       - name: The load test
         env:
@@ -86,7 +93,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: load
+          name: load-${{ matrix.pooler }}
           path: |
             private/load/2*/
             private/k8s/logs/
@@ -94,7 +101,7 @@ jobs:
       # To Grafana Cloud: a red run or a silent one is a ticket (ADR 0050). The weekly run and one like it by hand: another
       # scale is a question, not the suite.
       - name: Report
-        if: always() && (github.event_name == 'schedule' || (inputs.scale == '0.2' && inputs.only == 'both'))
+        if: always() && matrix.pooler == 'chart' && (github.event_name == 'schedule' || (inputs.scale == '0.2' && inputs.only == 'both'))
         uses: ./.github/actions/report-suite
         with:
           suite: load

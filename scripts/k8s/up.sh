@@ -162,7 +162,14 @@ if [[ "$gitops" == false ]]; then
   # 5. The chart. Helm waits for the migration Job (a hook); the rollouts are waited for after.
   log "installing the idleo chart ($tag)"
   values=(-f deploy/helm/idleo/values-local.yaml)
-  [[ "$load" == false ]] || values+=(-f deploy/helm/idleo/values-load.yaml --set "database.pooler.bypass=${LOAD_POOLER_BYPASS:-true}")
+  if [[ "$load" == true ]]; then
+    values+=(-f deploy/helm/idleo/values-load.yaml)
+    # LOAD_POOLER=on or off, to compare them; otherwise as the chart, and so production, has it.
+    case "${LOAD_POOLER:-chart}" in
+      on) values+=(--set database.pooler.bypass=false) ;;
+      off) values+=(--set database.pooler.bypass=true) ;;
+    esac
+  fi
   helm upgrade --install idleo deploy/helm/idleo --namespace "$namespace" "${values[@]}" \
     --set-string images.tag="$tag" --timeout 15m >>"$logs/up.log" 2>&1 ||
     fail "the chart didn't install; see private/k8s/logs/up.log and kubectl -n $namespace get pods"
