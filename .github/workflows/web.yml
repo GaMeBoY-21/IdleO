@@ -6,7 +6,7 @@ name: web
 on:
   push:
     branches: [main]
-    paths: ["web/**", "api/**", ".github/workflows/web.yml", "scripts/checks/web.sh", "scripts/e2e/agent-online.sh"]
+    paths: ["web/**", "api/**", "control-plane/src/main/resources/db/migration/**", ".github/workflows/web.yml", "scripts/checks/web.sh", "scripts/e2e/agent-online.sh"]
   # The browser run, nightly, so a quiet day still reports its result (ADR 0050).
   schedule:
     - cron: "47 18 * * *"

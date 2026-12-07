@@ -19,7 +19,8 @@ function codesInTheDatabase(): string[] {
   const folder = inRepo("control-plane/src/main/resources/db/migration");
   const codes = new Set<string>();
   for (const file of readdirSync(folder)) {
-    const text = readFileSync(resolve(folder, file), "utf8");
+    // A DELETE's list says which rows go, and allows nothing.
+    const text = readFileSync(resolve(folder, file), "utf8").replace(/^DELETE FROM [^;]*;/gim, "");
     // Each list a rule allows: IN ( ... ), then the quoted values inside it.
     for (const match of text.matchAll(/\bIN\s*\(([^)]*)\)/gi)) {
       for (const value of match[1]!.matchAll(/'([^']+)'/g)) {

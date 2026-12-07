@@ -265,6 +265,8 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
     data: { batchPricePaisePerMin: 1, gpuTempCapC: 85, keepFreeGb: 10 },
   });
   expect(saved.status()).toBe(200);
+  // Hosts are ranked as they were up to 3 seconds ago (ADR 0065): once a quote has the new price, so has the next match.
+  await expect.poll(async () => (await quote(request)).pricePaisePerMin?.min).toBe(1);
   const booked = await request.post(`${API}/v1/sessions`, {
     headers: { ...(await authorised(request)), "Idempotency-Key": `${user}-hosting-journey` },
     data: { templateId: "charged-run", maxSpendPaise: 10_000 },

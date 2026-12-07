@@ -55,6 +55,8 @@ suites_for_path() {
     cli/src/error.rs) echo cli sdk e2e ;;
     cli/*) echo cli e2e ;;
     scanner/*) echo scanner e2e ;;
+    # The console's words are checked against the codes the migrations allow (web/src/features/admin/finish.test.tsx).
+    control-plane/src/main/resources/db/migration/*) echo control-plane web e2e ;;
     control-plane/*) echo control-plane e2e ;;
     # A change to the agent protocol reaches both ends.
     proto/*) echo proto agent control-plane e2e ;;
