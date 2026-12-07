@@ -25,6 +25,9 @@ async function openCredit(page: Page) {
   await expect(page.getByRole("heading", { name: "Credit", level: 1 })).toBeVisible();
 }
 
+/** The card at the top of Credit: what can be spent, and on one line how much of it is on hold, bought and free. */
+const yourCredit = (page: Page) => page.getByRole("region", { name: "Your credit" });
+
 /** Pays the chosen pack in the fake Checkout with `button` ("Pay with test UPI", "Fail the payment"). */
 async function pay(page: Page, amount: string, button: string) {
   await page.getByRole("button", { name: amount, exact: true }).click();
@@ -38,7 +41,9 @@ const results: Record<string, unknown> = {};
 
 test("adds ₹500 by test UPI, said only once the server has it, with its receipt", async ({ page }) => {
   await openCredit(page);
-  await expect(page.getByRole("button", { name: "Pay ₹500.00" })).toBeDisabled();
+  // Nothing to pay with until there's a state for the receipt: the button leads to it.
+  await page.getByRole("button", { name: "Choose your state to pay" }).click();
+  await expect(page.getByLabel("Your state")).toBeFocused();
   await page.getByLabel("Your state").selectOption("29");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
@@ -47,7 +52,7 @@ test("adds ₹500 by test UPI, said only once the server has it, with its receip
   await pay(page, "₹500", "Pay with test UPI");
   await expect(page.getByText("₹500.00 added.")).toBeVisible({ timeout: 30_000 });
   results.secondsToCredit = (Date.now() - pressed) / 1000;
-  await expect(page.getByText("Bought", { exact: true }).locator("..")).toContainText("₹500.00");
+  await expect(yourCredit(page)).toContainText("₹500.00 bought");
   await expectAccessible(page);
 
   const receipt = page.getByRole("button", { name: /^Download receipt / });
@@ -62,7 +67,7 @@ test("a payment that fails says why and adds nothing", async ({ page }) => {
   await openCredit(page);
   await pay(page, "₹100", "Fail the payment");
   await expect(page.getByRole("alert")).toContainText("No credit was added.", { timeout: 15_000 });
-  await expect(page.getByText("Bought", { exact: true }).locator("..")).toContainText("₹500.00");
+  await expect(yourCredit(page)).toContainText("₹500.00 bought");
 });
 
 test("a confirmation Razorpay is slow with says so, keeps checking, and adds it once it's in", async ({
@@ -84,7 +89,7 @@ test("a confirmation Razorpay is slow with says so, keeps checking, and adds it 
   await pay(page, "₹100", "Pay with test UPI");
   await expect(page.getByText(/taking longer than usual to confirm it/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("₹100.00 added.")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Bought", { exact: true }).locator("..")).toContainText("₹600.00");
+  await expect(yourCredit(page)).toContainText("₹600.00 bought");
 });
 
 test("asks for ₹200 of the bought credit back", async ({ page }) => {
