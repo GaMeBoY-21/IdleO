@@ -116,11 +116,22 @@ export function AddCredit({ details }: { details: UseQueryResult<BillingDetails>
   );
 }
 
-/** Billing details' state field, above: scrolled to and focused, so the renter can pay once it's chosen. */
+/**
+ * Billing details' state field, above: scrolled to and focused, so the renter can pay once it's chosen. Its form is a file of
+ * its own (BillingDetailsTile), so a quick press can come before the field: then as soon as it's drawn.
+ */
 function focusState() {
-  const field = document.getElementById("billing-details")?.closest("section")?.querySelector("select");
-  field?.scrollIntoView({ block: "center" });
-  field?.focus();
+  const section = document.getElementById("billing-details")?.closest("section");
+  const focus = () => {
+    const field = section?.querySelector("select");
+    field?.scrollIntoView({ block: "center" });
+    field?.focus();
+    return !!field;
+  };
+  if (section && !focus()) {
+    const drawn = new MutationObserver(() => focus() && drawn.disconnect());
+    drawn.observe(section, { childList: true, subtree: true });
+  }
 }
 
 function chip(selected: boolean) {
