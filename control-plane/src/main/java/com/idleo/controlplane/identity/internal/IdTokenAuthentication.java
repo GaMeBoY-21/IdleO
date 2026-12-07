@@ -3,9 +3,11 @@ package com.idleo.controlplane.identity.internal;
 import com.idleo.controlplane.IdTokenClock;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationManagerResolver;
 import org.springframework.security.authentication.ProviderManager;
@@ -15,6 +17,7 @@ import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * One decoder per trusted issuer, each with its own audience check. Spring's {@code
@@ -48,12 +51,22 @@ class IdTokenAuthentication {
     private static AuthenticationManager manager(
             IdentityProperties.Issuer issuer, SignInAuthenticationConverter converter, Clock clock) {
         JwtDecoder decoder = new SupplierJwtDecoder(() -> {
-            var nimbus = NimbusJwtDecoder.withIssuerLocation(issuer.issuerUri()).build();
+            var nimbus = NimbusJwtDecoder.withIssuerLocation(issuer.issuerUri())
+                    .restOperations(keys())
+                    .build();
             nimbus.setJwtValidator(IdTokenValidators.forIssuer(issuer.issuerUri(), issuer.audience(), clock));
             return nimbus;
         });
         var provider = new JwtAuthenticationProvider(decoder);
         provider.setJwtAuthenticationConverter(converter);
         return new ProviderManager(provider);
+    }
+
+    /** Fetches the provider's public keys, on a request's own thread when they're due: never waiting long for them. */
+    private static RestTemplate keys() {
+        var requests = new SimpleClientHttpRequestFactory();
+        requests.setConnectTimeout(Duration.ofSeconds(2));
+        requests.setReadTimeout(Duration.ofSeconds(5));
+        return new RestTemplate(requests);
     }
 }

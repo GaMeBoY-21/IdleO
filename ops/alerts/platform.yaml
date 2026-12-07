@@ -95,6 +95,30 @@ groups:
           summary: The control plane can't reach file storage; uploads, outputs and logs are failing.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#storage-unreachable
 
+      - alert: OutsideServicePaused
+        # Calls to a service outside the cluster held back because it keeps failing (OutsideService, ADR 0065), on every
+        # instance that calls it, for 10 minutes. Object storage has its own alert above.
+        expr: min by (service) (outside_paused{job="control-plane", service!="storage"}) == 1
+        for: 10m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $labels.service }} has been failing for 10 minutes; what needs it is refused or waits.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#outside-service-paused
+
+      - alert: AgentsWaitingToConnect
+        # Agents queueing to connect for 10 minutes without a break (ConnectQueue, ADR 0065): after an outage it clears in
+        # a minute or two.
+        expr: sum(agents_connect_waiting{job="control-plane"}) > 0
+        for: 10m
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: '{{ $value }} agents have been waiting their turn to connect for 10 minutes.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#agents-waiting-to-connect
+
       - alert: CertificateExpiring
         # The agents' CA (root or intermediate) or a server certificate the control plane serves expires within 14
         # days.

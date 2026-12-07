@@ -175,3 +175,7 @@ queues:
 trust:
   enforcement:
     sweep-every: 1h
+
+# Tests fail these services on purpose, many times in a row, and then use them at once.
+outside-services:
+  pause: 0s

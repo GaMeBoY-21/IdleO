@@ -1,5 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.OutsideService;
+import com.idleo.controlplane.OutsideServices;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -35,11 +37,16 @@ class RazorpayClient {
     /** The most a list call returns at once (the documentation's maximum). */
     static final int PAGE = 100;
 
+    /** Fewer than the database connections: some calls are made while one is held. */
+    private static final int AT_ONCE = 5;
+
     private final RazorpayProperties properties;
     private final HttpClient http;
+    private final OutsideService service;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    RazorpayClient(RazorpayProperties properties) {
+    RazorpayClient(RazorpayProperties properties, OutsideServices outside) {
+        this.service = outside.service("razorpay", AT_ONCE);
         this.properties = properties;
         this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
     }
@@ -314,7 +321,9 @@ class RazorpayClient {
         }
         HttpResponse<String> response;
         try {
-            response = http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = service.call(
+                    () -> http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)),
+                    answer -> answer.statusCode() >= 500);
         } catch (IOException e) {
             throw new Unreachable("Razorpay couldn't be reached: " + e.getMessage(), e);
         } catch (InterruptedException e) {

@@ -210,3 +210,39 @@ tests:
             exp_annotations:
               summary: 'The release of idleo-control-plane in production failed its canary and was rolled back.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#canary-failed
+
+  # One instance holding back is its own trouble; both, for 10 minutes, is the service's.
+  - interval: 1m
+    input_series:
+      - series: 'outside_paused{job="control-plane", instance="a", service="razorpay"}'
+        values: '0 1x30'
+      - series: 'outside_paused{job="control-plane", instance="b", service="razorpay"}'
+        values: '0x5 1x25'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: OutsideServicePaused
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: OutsideServicePaused
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, service: razorpay}
+            exp_annotations:
+              summary: 'razorpay has been failing for 10 minutes; what needs it is refused or waits.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#outside-service-paused
+
+  # The fleet coming back after an outage, gone in 3 minutes, then a queue that doesn't clear.
+  - interval: 1m
+    input_series:
+      - series: 'agents_connect_waiting{job="control-plane", instance="a"}'
+        values: '0 400 200 50 0x10 30x20'
+    alert_rule_test:
+      - eval_time: 13m
+        alertname: AgentsWaitingToConnect
+        exp_alerts: []
+      - eval_time: 26m
+        alertname: AgentsWaitingToConnect
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: '30 agents have been waiting their turn to connect for 10 minutes.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#agents-waiting-to-connect

@@ -1,5 +1,7 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.OutsideService;
+import com.idleo.controlplane.OutsideServices;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -44,11 +46,16 @@ class RazorpayXClient {
     /** What the host's bank statement says (at most 30 letters, digits and spaces). */
     static final String NARRATION = "IdleO earnings";
 
+    /** Fewer than the database connections: some calls are made while one is held. */
+    private static final int AT_ONCE = 5;
+
     private final RazorpayXProperties properties;
     private final HttpClient http;
+    private final OutsideService service;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    RazorpayXClient(RazorpayXProperties properties) {
+    RazorpayXClient(RazorpayXProperties properties, OutsideServices outside) {
+        this.service = outside.service("razorpayx", AT_ONCE);
         this.properties = properties;
         this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
     }
@@ -259,7 +266,9 @@ class RazorpayXClient {
         }
         HttpResponse<String> response;
         try {
-            response = http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = service.call(
+                    () -> http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)),
+                    answer -> answer.statusCode() >= 500);
         } catch (IOException e) {
             throw new Unreachable("RazorpayX couldn't be reached: " + e.getMessage(), e);
         } catch (InterruptedException e) {

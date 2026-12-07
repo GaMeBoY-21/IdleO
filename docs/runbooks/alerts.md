@@ -70,6 +70,26 @@ Two alerts share this section.
 
 **Do:** an R2 outage: nothing to do but wait, and say so to renters if it lasts. Our side: the storage key (`SESSIONS_STORAGE_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`) rotated or revoked, or the bucket renamed (docs/runbooks/object-storage.md). Once it answers, the alert resolves within two minutes.
 
+## Outside service paused
+
+**Means:** a service outside the cluster (the alert's `service`) failed five calls in a row on every instance, and has gone on failing for 10 minutes. Calls to it are held back for 15 seconds at a time, then tried by one call, so its trouble stays its own (ADR 0065). What stops:
+- `razorpay`: top-ups and refunds. A payment already made is credited when its webhook or the sweep reaches us.
+- `razorpayx`: UPI checks and payouts. A payout whose fate isn't known is asked about again, never sent twice.
+- `storage-credentials`: sessions starting. Each waits, queued, and starts once credentials can be made; after 3 minutes it ends without a charge.
+- `sign-in-provider`: deleting the sign-in of an erased account, which is tried again. Signing in doesn't use it.
+
+**Check first:** the service's own status page; the control plane's log for its name; `outside_calls_total` by `outcome`.
+
+**Do:** their outage: nothing but wait, and pause top-ups or payouts (stop-the-bleeding.md) if people are being misled. Ours: a key rotated or revoked (secrets.md), or an egress rule (network-rules.md). It resolves by itself with the first call that succeeds.
+
+## Agents waiting to connect
+
+**Means:** agents have been queueing to connect for 10 minutes without a break (`agents_connect_waiting`). Each instance connects 4 at a time, so that the fleet coming back after an outage doesn't take the API's database connections (ADR 0065). That clears in a minute or two. Not clearing means connecting is slow, or agents are dropping as fast as they connect.
+
+**Check first:** `agents_connected` (climbing, or going up and down); `agents_streams_closed_total` by `reason`; the database's load and slowest statements (capacity.md).
+
+**Do:** climbing: wait. Up and down: the reason says why (`busy` is this queue's own limit, `replaced` is two agents with one identity). A slow database: capacity.md.
+
 ## Certificates
 
 **Means:** the agents' CA (root or intermediate, `hosts_ca_certificate_expiry_seconds`) or a certificate the control plane serves (`ssl_chain_expiry_seconds`, the agents' gRPC port) expires within 14 days. Once one expires, no agent can connect or enrol.
@@ -252,7 +272,7 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 ## Long suite missing
 
-**Means:** a long suite hasn't reported a result inside its interval plus a margin. The nightly ones (30 hours: `FailoverSuiteMissing`, `K8sSuiteMissing`, `GitopsSuiteMissing`, `SecuritySuiteMissing`, `E2eSuiteMissing`, `WebBrowserSuiteMissing`) run every night (ADR 0044); the weekly ones (8 days: `HostileSuiteMissing`, `ConsoleScreensSuiteMissing`) once a week. The workflow didn't run (Actions disabled, a billing stop, a scheduling outage), kept being cancelled or running out of time, or couldn't send its result (its `GRAFANA_CLOUD_OTLP_*` secrets).
+**Means:** a long suite hasn't reported a result inside its interval plus a margin. The nightly ones (30 hours: `FailoverSuiteMissing`, `K8sSuiteMissing`, `GitopsSuiteMissing`, `SecuritySuiteMissing`, `E2eSuiteMissing`, `WebBrowserSuiteMissing`) run every night (ADR 0044); the weekly ones (8 days: `HostileSuiteMissing`, `ConsoleScreensSuiteMissing`, `LoadSuiteMissing`) once a week. The workflow didn't run (Actions disabled, a billing stop, a scheduling outage), kept being cancelled or running out of time, or couldn't send its result (its `GRAFANA_CLOUD_OTLP_*` secrets).
 
 **Check first:** the workflow's recent runs on GitHub, and their "Report" step.
 

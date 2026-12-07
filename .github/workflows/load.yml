@@ -1,0 +1,97 @@
+name: load
+
+# The load test (ADR 0065, docs/reference/capacity.md): the server in production's shape on a runner's k3d, a launch year's
+# data, agents' streams and the API's mix of calls, against the budgets. A runner has 4 cores for the server, its database and
+# the generators together, so this holds a share of the targets, to notice a change that makes the service slower; the whole
+# targets need a larger machine (docs/runbooks/capacity.md). Weekly, and by hand at any scale.
+on:
+  schedule:
+    - cron: "37 2 * * 3"
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: What share of the targets (1 is all of them)
+        default: "0.2"
+        required: true
+      only:
+        description: Both, or only the API or the agents
+        type: choice
+        options: [both, api, agents]
+        default: both
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scale }}-${{ inputs.only }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: load test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v4.3.1
+      - name: Install k3d v5.9.0 and sops v3.13.3
+        run: |
+          curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d" | sha256sum -c -
+          curl -fsSLo sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  sops" | sha256sum -c -
+          sudo install -m 0755 k3d sops /usr/local/bin/ && rm k3d sops
+      # The local cluster's age key, which its committed Secrets (development's stand-ins) are encrypted for (ADR 0046).
+      - name: The local age key
+        env:
+          KEY: ${{ secrets.SOPS_AGE_KEY_LOCAL }}
+        run: |
+          [[ -n "$KEY" ]] || { echo "the repository secret SOPS_AGE_KEY_LOCAL is missing (docs/runbooks/deploying.md)"; exit 1; }
+          mkdir -p private/k8s/age
+          (umask 077 && printf '%s\n' "$KEY" >private/k8s/age/local.agekey)
+      - name: The cluster, in production's shape
+        run: scripts/k8s/up.sh --load
+      - name: The load test
+        env:
+          SCALE: ${{ inputs.scale || '0.2' }}
+          ONLY: ${{ inputs.only || 'both' }}
+          # A whole year's data, whatever the share of the load.
+          LOAD_LEDGER: "5000000"
+          LOAD_MINUTES: "3000000"
+          LOAD_CONNECT_RATE: "50"
+        run: |
+          set -o pipefail
+          status=0
+          scripts/load/run.sh --scale "$SCALE" --only "$ONLY" 2>&1 | tee "$RUNNER_TEMP/load.txt" || status=$?
+          { echo "$SCALE of the targets"; echo '```'; sed -n '/^The API/,$p' "$RUNNER_TEMP/load.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: What the cluster said
+        if: failure()
+        run: |
+          export KUBECONFIG=private/k8s/kubeconfig
+          kubectl get pods -A -o wide || true
+          kubectl -n idleo get events --sort-by=.lastTimestamp | tail -40 || true
+          for pod in $(kubectl -n idleo get pods -o name | grep control-plane); do echo "== $pod"; kubectl -n idleo logs "$pod" --tail=60 || true; done
+      # Never the fleet's keys or anyone's token (private/load/fleet), development's though they are.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load
+          path: |
+            private/load/2*/
+            private/k8s/logs/
+          retention-days: 30
+      # To Grafana Cloud: a red run or a silent one is a ticket (ADR 0050). The weekly run and one like it by hand: another
+      # scale is a question, not the suite.
+      - name: Report
+        if: always() && (github.event_name == 'schedule' || (inputs.scale == '0.2' && inputs.only == 'both'))
+        uses: ./.github/actions/report-suite
+        with:
+          suite: load
+          status: ${{ job.status }}
+          endpoint: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
+          authorization: ${{ secrets.GRAFANA_CLOUD_OTLP_AUTHORIZATION }}

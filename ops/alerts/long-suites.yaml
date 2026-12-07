@@ -2,7 +2,7 @@
 # and nobody would notice. .github/actions/report-suite reports each one's result to Grafana Cloud as
 # idleo_suite_passed{suite} (1 or 0). Failing: the last result was red. Missing: no result inside the suite's interval,
 # for the nightly ones (the end-to-end test, the web app's browser run, the cluster's proof, the canary test, the attacks on
-# the cluster, the failover test: ADR 0044) 30 hours, for the weekly ones (the hostile tests, the budgets) a week plus a day,
+# the cluster, the failover test: ADR 0044) 30 hours, for the weekly ones (the hostile tests, the budgets, the load test) a week plus a day,
 # and the nightly scan's are in security.yaml. Something to fix, never a wake-up: all go to the daily digest. scripts/checks/ops.sh checks that every suite here has its workflow's reporter and its schedule.
 groups:
   - name: long-suites
@@ -214,4 +214,20 @@ groups:
           env: ci
         annotations:
           summary: The fast suites on ubuntu-latest haven't reported for 8 days.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
+      - alert: LoadSuiteFailing
+        expr: last_over_time(idleo_suite_passed{suite="load"}[8d]) == 0
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The load test missed a budget, or didn't finish, on its schedule.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-failing
+      - alert: LoadSuiteMissing
+        expr: absent_over_time(idleo_suite_passed{suite="load"}[8d])
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The load test hasn't reported for 8 days.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing

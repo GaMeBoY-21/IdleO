@@ -1,5 +1,7 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.OutsideService;
+import com.idleo.controlplane.OutsideServices;
 import com.idleo.controlplane.identity.SignInAccounts;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -66,6 +68,7 @@ class ProviderAccounts implements SignInAccounts {
             URI apiUrl) {}
 
     private final JdbcClient jdbc;
+    private final OutsideService service;
     private final Settings settings;
     private final Clock clock;
     private final JsonMapper json;
@@ -73,7 +76,8 @@ class ProviderAccounts implements SignInAccounts {
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final List<ProviderAccount> recorded = new CopyOnWriteArrayList<>();
 
-    ProviderAccounts(JdbcClient jdbc, Settings settings, Clock clock, JsonMapper json) {
+    ProviderAccounts(JdbcClient jdbc, Settings settings, Clock clock, JsonMapper json, OutsideServices outside) {
+        this.service = outside.service("sign-in-provider", 2);
         this.jdbc = jdbc;
         this.settings = settings;
         this.clock = clock;
@@ -98,15 +102,14 @@ class ProviderAccounts implements SignInAccounts {
         var project = account.issuer().substring(GOOGLE_ISSUER.length());
         try {
             var token = accessToken();
-            var response = http.send(
+            var response = send(
                     HttpRequest.newBuilder(settings.apiUrl().resolve("/v1/projects/" + project + "/accounts:delete"))
                             .timeout(Duration.ofSeconds(30))
                             .header("Authorization", "Bearer " + token)
                             .header("Content-Type", "application/json")
                             .POST(HttpRequest.BodyPublishers.ofString(
                                     json.writeValueAsString(java.util.Map.of("localId", account.subject()))))
-                            .build(),
-                    HttpResponse.BodyHandlers.ofString());
+                            .build());
             if (response.statusCode() == 200 || response.body().contains("USER_NOT_FOUND")) {
                 return;
             }
@@ -122,6 +125,11 @@ class ProviderAccounts implements SignInAccounts {
     /** The development calls, for tests. */
     List<ProviderAccount> recorded() {
         return List.copyOf(recorded);
+    }
+
+    private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
+        return service.call(
+                () -> http.send(request, HttpResponse.BodyHandlers.ofString()), answer -> answer.statusCode() >= 500);
     }
 
     private String accessToken() throws IOException, InterruptedException {
@@ -141,16 +149,13 @@ class ProviderAccounts implements SignInAccounts {
         } catch (JOSEException e) {
             throw new IllegalStateException("the service account's key can't sign", e);
         }
-        var response = http.send(
-                HttpRequest.newBuilder(URI.create(key.tokenUri()))
-                        .timeout(Duration.ofSeconds(30))
-                        .header("Content-Type", "application/x-www-form-urlencoded")
-                        .POST(HttpRequest.BodyPublishers.ofString("grant_type="
-                                + URLEncoder.encode(
-                                        "urn:ietf:params:oauth:grant-type:jwt-bearer", StandardCharsets.UTF_8)
-                                + "&assertion=" + assertion.serialize()))
-                        .build(),
-                HttpResponse.BodyHandlers.ofString());
+        var response = send(HttpRequest.newBuilder(URI.create(key.tokenUri()))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("grant_type="
+                        + URLEncoder.encode("urn:ietf:params:oauth:grant-type:jwt-bearer", StandardCharsets.UTF_8)
+                        + "&assertion=" + assertion.serialize()))
+                .build());
         if (response.statusCode() != 200) {
             throw new IllegalStateException("the provider gave no access token: " + response.statusCode());
         }

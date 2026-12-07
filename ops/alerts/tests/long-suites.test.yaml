@@ -311,3 +311,38 @@ tests:
             exp_annotations:
               summary: The console's screens haven't reported for 8 days.
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
+  - interval: 7d
+    input_series:
+      - series: 'idleo_suite_passed{suite="load"}'
+        values: '1 0 1'
+    alert_rule_test:
+      - eval_time: 1d
+        alertname: LoadSuiteFailing
+        exp_alerts: []
+      - eval_time: 8d
+        alertname: LoadSuiteFailing
+        exp_alerts:
+          - exp_labels: {env: ci, severity: digest, suite: load}
+            exp_annotations:
+              summary: The load test missed a budget, or didn't finish, on its schedule.
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-failing
+      - eval_time: 15d
+        alertname: LoadSuiteFailing
+        exp_alerts: []
+  - interval: 1d
+    input_series:
+      - series: 'idleo_suite_passed{suite="load"}'
+        values: '1x2'
+      - series: 'idleo_suite_passed{suite="another"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 9d
+        alertname: LoadSuiteMissing
+        exp_alerts: []
+      - eval_time: 11d
+        alertname: LoadSuiteMissing
+        exp_alerts:
+          - exp_labels: {env: ci, severity: digest, suite: load}
+            exp_annotations:
+              summary: The load test hasn't reported for 8 days.
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing

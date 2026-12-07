@@ -3,6 +3,7 @@ package com.idleo.controlplane.identity.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.idleo.controlplane.TestOutside;
 import com.idleo.controlplane.identity.SignInAccounts.ProviderAccount;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jwt.SignedJWT;
@@ -107,7 +108,8 @@ class ProviderAccountsTests {
                         credentials,
                         URI.create("http://127.0.0.1:" + google.getAddress().getPort())),
                 Clock.systemUTC(),
-                JSON);
+                JSON,
+                TestOutside.services());
     }
 
     @Test

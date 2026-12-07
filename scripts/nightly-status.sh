@@ -12,7 +12,7 @@ bad=0
 rows=(
   "e2e.yml schedule 30" "web.yml schedule 30" "k8s.yml schedule 30" "gitops.yml schedule 30"
   "security.yml schedule 30" "failover.yml schedule 30" "scan.yml schedule 30" "races.yml schedule 30" "api-scans.yml schedule 30"
-  "hostile.yml schedule 192" "budgets.yml schedule 192" "next-runner.yml schedule 192" "agent.yml schedule 192" "cli.yml schedule 192"
+  "hostile.yml schedule 192" "budgets.yml schedule 192" "load.yml schedule 192" "next-runner.yml schedule 192" "agent.yml schedule 192" "cli.yml schedule 192"
   "control-plane.yml push 100000" "codeql.yml push 100000" "gitleaks.yml push 100000" "deploy.yml push 100000" "proto.yml push 100000"
   "scanner.yml push 100000" "sdk.yml push 100000"
 )

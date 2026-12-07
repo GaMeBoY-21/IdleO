@@ -553,6 +553,11 @@ events:
   listeners-at-once: 4
   notices-at-once: 3
 
+# Services outside the cluster (OutsideService, ADR 0065): one that failed five times in a row isn't called for this long, then
+# tried by one call.
+outside-services:
+  pause: 15s
+
 # The admins' reports and the control room's figures read the database's standby (Standby, ADR 0065) through these connections of
 # their own: DATABASE_STANDBY_URL, the standby's address and then the primary's, which the chart sets. Unset, the database.
 database:
