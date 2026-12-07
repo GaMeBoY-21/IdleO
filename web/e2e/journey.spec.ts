@@ -91,20 +91,25 @@ test("a booked session shows live on the home screen, through to its charge", as
   await expect(page.getByText(formatPaise(charged), { exact: true })).toBeVisible();
   await expectAccessible(page);
 
-  // Its end reached the bell and the list, with what it cost (ADR 0026): one unread; opening it reads it.
+  // Its end reached the bell and the list, with what it cost (ADR 0026), beside the sign-in on this phone: the script
+  // signed the same person in first, from another device.
   await page.goto("/");
-  const bell = page.getByRole("link", { name: "Notifications, 1 unread" });
+  const bell = page.getByRole("link", { name: "Notifications, 2 unread" });
   await expect(bell).toBeVisible({ timeout: 30_000 });
   await bell.click();
   const told = page.getByRole("listitem").filter({ hasText: `It cost ${formatPaise(charged)}.` });
   await expect(told).toHaveCount(1);
   await expect(told).toContainText("finished");
   await expect(told).toContainText("Unread:");
-  await expect(page.getByText("1 unread")).toBeVisible();
+  const signedIn = page.getByRole("listitem").filter({ hasText: "New sign-in to your account" });
+  await expect(signedIn).toHaveCount(1);
+  await expect(signedIn).toContainText("Unread:");
+  await expect(page.getByText("2 unread")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Mark all read" }).click();
   await expect(page.getByText("All read", { exact: true })).toBeVisible();
   await expect(told).not.toContainText("Unread:");
+  await expect(signedIn).not.toContainText("Unread:");
   await page.reload();
   await expect(page.getByText("All read", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Notifications", exact: true })).toBeVisible();

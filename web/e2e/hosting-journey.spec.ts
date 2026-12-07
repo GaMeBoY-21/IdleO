@@ -291,7 +291,7 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   await expect(page.getByText("₹0.02").first()).toBeVisible();
   await expect(page.getByText(/in total ·/)).toContainText("₹0.02");
   // The host's home (ADR 0058): the next payout beside the week, and the way to every earning.
-  await expect(page.getByText("Next payout", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Next payout", { exact: true })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("link", { name: /^Earnings, all laptops/ }).click();
   await expect(page.getByRole("main")).toContainText("Journey laptop");
