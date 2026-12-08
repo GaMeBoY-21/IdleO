@@ -7,8 +7,10 @@ name: load
 on:
   schedule:
     - cron: "37 20 * * 2"
-    # Once, the night of 7 December 2026: the same build with the pooler and without it (ADR 0065). Gone once that's decided.
+    # Once: the same build with the pooler and without it (ADR 0065). GitHub started nothing on the night of 7 December, so the
+    # 8th too, earlier, since it starts these hours late. Both gone once that's decided.
     - cron: "7 20 7 12 *"
+    - cron: "7 16 8 12 *"
   workflow_dispatch:
     inputs:
       scale:
@@ -41,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pooler: ${{ fromJSON(github.event.schedule == '7 20 7 12 *' && '["on", "off"]' || format('["{0}"]', inputs.pooler || 'chart')) }}
+        pooler: ${{ fromJSON(endsWith(github.event.schedule, ' 12 *') && '["on", "off"]' || format('["{0}"]', inputs.pooler || 'chart')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
