@@ -1,0 +1,292 @@
+package com.idleo.controlplane.stripe;
+
+import com.idleo.controlplane.StripeApi;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * A stateful fake of the parts of Stripe's API we call (ADR 0066), for the tests: Checkout Sessions, their payments with
+ * the tax Stripe Tax adds, refunds and disputes, with the fields its documentation lists. As Stripe does, it answers a POST
+ * sent again under the same Idempotency-Key as it did the first time, until {@link #forgetKeys}. A test pays a session and
+ * builds the signed event Stripe would send.
+ */
+public final class FakeStripe implements AutoCloseable {
+
+    public static final String SECRET_KEY = "sk_test_idleofake";
+    public static final String WEBHOOK_SECRET = "whsec_fake_payments";
+    public static final String CONNECT_WEBHOOK_SECRET = "whsec_fake_connect";
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final HttpServer server;
+    private final Map<String, ObjectNode> sessions = new ConcurrentHashMap<>();
+    private final Map<String, ObjectNode> refunds = new ConcurrentHashMap<>();
+    private final Map<String, String> answered = new ConcurrentHashMap<>();
+    private final AtomicLong sequence = new AtomicLong();
+
+    /** Every form posted, in order, with its path under {@code path}. */
+    public final List<Map<String, String>> posted = new CopyOnWriteArrayList<>();
+
+    /** Stripe's clock, for what it stamps and signs; a test shares the control plane's. */
+    public volatile Clock clock = Clock.systemUTC();
+
+    public FakeStripe() {
+        try {
+            server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        server.createContext("/", this::handle);
+        server.start();
+    }
+
+    public String url() {
+        return "http://localhost:" + server.getAddress().getPort();
+    }
+
+    @Override
+    public void close() {
+        server.stop(0);
+    }
+
+    /** Stripe may forget an idempotency key after a day. */
+    public void forgetKeys() {
+        answered.clear();
+    }
+
+    /** The person pays the session on Stripe's page, which added {@code tax}; returns the payment's id. */
+    public String pay(String sessionId, long tax) {
+        var session = sessions.get(sessionId);
+        var paymentId = id("pi_test_");
+        long total = session.get("amount_subtotal").asLong() + tax;
+        session.put("amount_total", total);
+        session.putObject("total_details")
+                .put("amount_discount", 0)
+                .put("amount_shipping", 0)
+                .put("amount_tax", tax);
+        session.put("status", "complete").put("payment_status", "paid");
+        var buyer = session.putObject("customer_details");
+        buyer.put("name", "Grace Example").put("email", "grace@example.com");
+        buyer.putObject("address")
+                .put("line1", "1 Example Street")
+                .put("city", "Albany")
+                .put("state", "NY")
+                .put("postal_code", "12207")
+                .put("country", "US");
+        buyer.putArray("tax_ids").addObject().put("type", "us_ein").put("value", "12-3456789");
+        var intent = session.putObject("payment_intent");
+        intent.put("id", paymentId).put("object", "payment_intent").put("status", "succeeded");
+        intent.put("created", now());
+        var charge = intent.putObject("latest_charge");
+        charge.put("id", id("ch_test_")).put("created", now()).put("amount_refunded", 0);
+        charge.putObject("payment_method_details")
+                .put("type", "card")
+                .putObject("card")
+                .put("brand", "visa")
+                .put("last4", "4242");
+        return paymentId;
+    }
+
+    /** A dispute on a payment, as its events carry it; {@code taken} once its funds have been withdrawn. */
+    public ObjectNode dispute(String disputeId, String paymentId, String status, boolean taken) {
+        var session = session(paymentId);
+        var dispute = JSON.createObjectNode();
+        dispute.put("id", disputeId).put("object", "dispute").put("payment_intent", paymentId);
+        dispute.put("charge", "ch_test").put("created", now());
+        dispute.put("amount", session.get("amount_total").asLong());
+        dispute.put("currency", session.get("currency").asString());
+        dispute.put("reason", "fraudulent").put("status", status);
+        dispute.putObject("evidence_details").put("due_by", now() + 604_800);
+        var moved = dispute.putArray("balance_transactions");
+        if (taken) {
+            moved.addObject().put("amount", -session.get("amount_total").asLong());
+        }
+        return dispute;
+    }
+
+    public ObjectNode sessionObject(String sessionId) {
+        // An event carries ids where the API was asked to expand them.
+        var session = sessions.get(sessionId).deepCopy();
+        if (session.path("payment_intent").isObject()) {
+            session.put(
+                    "payment_intent", session.path("payment_intent").path("id").asString());
+        }
+        return session;
+    }
+
+    /** An event's body. */
+    public String event(String type, ObjectNode object) {
+        var event = JSON.createObjectNode();
+        event.put("id", id("evt_test_"))
+                .put("object", "event")
+                .put("type", type)
+                .put("created", now());
+        event.putObject("data").set("object", object);
+        return event.toString();
+    }
+
+    /** The {@code Stripe-Signature} of a body sent {@code secondsAgo}. */
+    public String signature(String body, String secret, long secondsAgo) {
+        var time = String.valueOf(now() - secondsAgo);
+        return "t=" + time + ",v1=" + StripeApi.sign(body.getBytes(StandardCharsets.UTF_8), time, secret) + ",v0=old";
+    }
+
+    private ObjectNode session(String paymentId) {
+        return sessions.values().stream().filter(paidBy(paymentId)).findFirst().orElseThrow();
+    }
+
+    private static Predicate<ObjectNode> paidBy(String paymentId) {
+        return session -> session.path("payment_intent").path("id").asString("").equals(paymentId);
+    }
+
+    private void handle(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            var path = exchange.getRequestURI().getPath();
+            boolean post = exchange.getRequestMethod().equals("POST");
+            var raw = post
+                    ? new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)
+                    : exchange.getRequestURI().getRawQuery();
+            var asked = form(raw);
+            if (!("Bearer " + SECRET_KEY).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                answer(exchange, 401, error("api_key", "Invalid API Key provided"));
+                return;
+            }
+            if (!post) {
+                var found = read(path, asked);
+                answer(exchange, found == null ? 404 : 200, found == null ? error("resource_missing", path) : found);
+                return;
+            }
+            var key = exchange.getRequestHeaders().getFirst("Idempotency-Key");
+            var earlier = answered.get(key);
+            if (earlier != null) {
+                answer(exchange, 200, earlier);
+                return;
+            }
+            var record = new LinkedHashMap<>(asked);
+            record.put("path", path);
+            posted.add(record);
+            var made = make(path, asked);
+            answered.put(key, made);
+            answer(exchange, 200, made);
+        }
+    }
+
+    private String read(String path, Map<String, String> asked) {
+        if (path.startsWith("/v1/checkout/sessions/")) {
+            var session = sessions.get(path.substring(path.lastIndexOf('/') + 1));
+            return session == null ? null : session.toString();
+        }
+        if (path.equals("/v1/checkout/sessions")) {
+            var payment = asked.get("payment_intent");
+            return list(sessions, payment == null ? made(asked) : paidBy(payment));
+        }
+        if (path.equals("/v1/refunds")) {
+            var payment = asked.get("payment_intent");
+            return list(
+                    refunds,
+                    payment == null
+                            ? made(asked)
+                            : refund ->
+                                    refund.path("payment_intent").asString("").equals(payment));
+        }
+        return null;
+    }
+
+    private static Predicate<ObjectNode> made(Map<String, String> asked) {
+        return object -> object.path("created").asLong() >= Long.parseLong(asked.get("created[gte]"))
+                && object.path("created").asLong() < Long.parseLong(asked.get("created[lt]"));
+    }
+
+    private static String list(Map<String, ObjectNode> all, Predicate<ObjectNode> wanted) {
+        var page = JSON.createObjectNode().put("object", "list").put("has_more", false);
+        var data = page.putArray("data");
+        all.values().stream().filter(wanted).forEach(data::add);
+        return page.toString();
+    }
+
+    private String make(String path, Map<String, String> asked) {
+        var made = JSON.createObjectNode();
+        if (path.equals("/v1/checkout/sessions")) {
+            long amount = Long.parseLong(asked.get("line_items[0][price_data][unit_amount]"));
+            made.put("id", id("cs_test_")).put("object", "checkout.session").put("created", now());
+            made.put("amount_subtotal", amount).put("amount_total", amount);
+            made.put("currency", asked.get("line_items[0][price_data][currency]"));
+            made.put("client_reference_id", asked.get("client_reference_id"));
+            made.put("status", "open").put("payment_status", "unpaid").putNull("payment_intent");
+            made.putNull("customer_details");
+            made.put(
+                    "url", "https://checkout.stripe.com/c/pay/" + made.get("id").asString());
+            sessions.put(made.get("id").asString(), made);
+            return made.toString();
+        }
+        if (path.equals("/v1/refunds")) {
+            var session = session(asked.get("payment_intent"));
+            long amount = Long.parseLong(asked.get("amount"));
+            made.put("id", id("re_test_")).put("object", "refund").put("created", now());
+            made.put("amount", amount).put("currency", session.get("currency").asString());
+            made.put("payment_intent", asked.get("payment_intent")).put("status", "succeeded");
+            made.putObject("metadata").put("receipt", asked.get("metadata[receipt]"));
+            var charge = (ObjectNode) session.path("payment_intent").path("latest_charge");
+            charge.put("amount_refunded", charge.get("amount_refunded").asLong() + amount);
+            refunds.put(made.get("id").asString(), made);
+            return made.toString();
+        }
+        throw new IllegalStateException("the fake Stripe doesn't make " + path);
+    }
+
+    private long now() {
+        return clock.instant().getEpochSecond();
+    }
+
+    private String id(String prefix) {
+        return prefix + String.format("%012d", sequence.incrementAndGet());
+    }
+
+    private static String error(String code, String message) {
+        var answer = JSON.createObjectNode();
+        answer.putObject("error")
+                .put("type", "invalid_request_error")
+                .put("code", code)
+                .put("message", message);
+        return answer.toString();
+    }
+
+    private static Map<String, String> form(String raw) {
+        var values = new LinkedHashMap<String, String>();
+        if (raw == null || raw.isEmpty()) {
+            return values;
+        }
+        for (var pair : raw.split("&")) {
+            var parts = pair.split("=", 2);
+            values.put(
+                    URLDecoder.decode(parts[0], StandardCharsets.UTF_8),
+                    URLDecoder.decode(parts[1], StandardCharsets.UTF_8));
+        }
+        return values;
+    }
+
+    private static void answer(HttpExchange exchange, int status, String body) throws IOException {
+        var bytes = body.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, bytes.length);
+        exchange.getResponseBody().write(bytes);
+    }
+}

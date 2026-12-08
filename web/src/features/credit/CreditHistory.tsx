@@ -20,6 +20,7 @@ import { Documents } from "./Documents";
 import { RefundTile } from "./RefundTile";
 import { creditKind } from "./kinds";
 import { useWide } from "@/lib/media";
+import { region } from "@/lib/region";
 import { useTitle } from "@/lib/title";
 
 const ROW = "flex h-11 items-center gap-4 border-b border-hairline";
@@ -43,7 +44,8 @@ export function CreditHistory() {
   const wide = useWide();
   const Frame = wide ? Rail : Narrow;
   // Sent here from a booking that needed more credit ("Add ₹5.40 credit"): the way back, which finds it as it was left.
-  const next = new URLSearchParams(useSearch()).get("next");
+  const query = new URLSearchParams(useSearch());
+  const next = query.get("next");
   const back = next !== null && next.startsWith("/book/") ? next : null;
 
   return (
@@ -54,8 +56,9 @@ export function CreditHistory() {
       summary={
         <>
           <CreditCard wallet={wallet} wide={wide} />
-          <BillingDetailsTile details={details} />
-          <AddCredit details={details} packs={wallet.data?.packs} />
+          {/* GST's: outside India, the provider asks for the address and tax number as the person pays (ADR 0066). */}
+          {region().country === "IN" && <BillingDetailsTile details={details} />}
+          <AddCredit details={details} packs={wallet.data?.packs} returned={query.get("topup")} />
         </>
       }
       more={<RefundTile wallet={wallet} refunds={refunds} />}

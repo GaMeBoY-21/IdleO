@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,14 +36,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Razorpay against our ledger, a day at a time (ADR 0039): the day's payments and refunds are listed from Razorpay's API
- * and compared one by one with our top-ups and refund parts, and so are ours from that day that Razorpay didn't list.
- * Each disagreement is an item for the admin console, kept once by its kind and Razorpay's id, so running the same day
+ * Each payment provider against our ledger, a day at a time (ADR 0039): its payments and refunds are listed from its API
+ * and compared one by one with our top-ups and refund parts, and so are ours from that day that it didn't list.
+ * Each disagreement is an item for the admin console, kept once by its kind and the provider's id, so running the same day
  * again adds nothing; an item a later run finds right is {@code fixed}, and an admin may accept one with a reason.
  *
  * <p>Two disagreements are also put right here, by the same paths a webhook takes, and still listed so someone asks why
  * the webhook didn't: a captured payment whose top-up wasn't credited is credited ({@link TopUps#credit}, which checks
- * it as it checks every payment), and a refund Razorpay has finished that we hadn't heard of is settled. Nothing else
+ * it as it checks every payment), and a refund the provider has finished that we hadn't heard of is settled. Nothing else
  * moves money: a payment authorised but not captured is never credited.
  *
  * <p>{@code billing.payments.reconciliation.open} is the open items, which must be 0; {@code
@@ -55,8 +56,7 @@ class PaymentReconciliation {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentReconciliation.class);
 
-    private final RazorpayClient razorpay;
-    private final RazorpayProperties settings;
+    private final PaymentProviders providers;
     private final TopUps topUps;
     private final CreditRefunds refunds;
     private final JdbcClient jdbc;
@@ -68,8 +68,7 @@ class PaymentReconciliation {
     private final AtomicLong lastSuccessEpochSeconds = new AtomicLong();
 
     PaymentReconciliation(
-            RazorpayClient razorpay,
-            RazorpayProperties settings,
+            PaymentProviders providers,
             TopUps topUps,
             CreditRefunds refunds,
             JdbcClient jdbc,
@@ -78,8 +77,7 @@ class PaymentReconciliation {
             AuditTrail audit,
             Clock clock,
             MeterRegistry registry) {
-        this.razorpay = razorpay;
-        this.settings = settings;
+        this.providers = providers;
         this.topUps = topUps;
         this.refunds = refunds;
         this.jdbc = jdbc;
@@ -88,7 +86,8 @@ class PaymentReconciliation {
         this.audit = audit;
         this.clock = clock;
         Gauge.builder("billing.payments.reconciliation.open", open, AtomicLong::get)
-                .description("Disagreements between Razorpay and our ledger that nobody has closed; must be 0")
+                .description(
+                        "Disagreements between the payment providers and our ledger that nobody has closed; must be 0")
                 .register(registry);
         Gauge.builder("billing.payments.reconciliation.last_success", lastSuccessEpochSeconds, AtomicLong::get)
                 .description("When the last payment reconciliation finished, in Unix seconds")
@@ -96,13 +95,13 @@ class PaymentReconciliation {
     }
 
     enum Kind {
-        /** Razorpay has a payment or refund that isn't one of ours. */
+        /** The provider has a payment or refund that isn't one of ours. */
         MISSING_OURS,
-        /** We have one Razorpay doesn't. */
+        /** We have one the provider doesn't. */
         MISSING_THEIRS,
         AMOUNT,
         STATUS,
-        /** Razorpay captured a payment that no top-up was credited for. */
+        /** The provider captured a payment that no top-up was credited for. */
         CAPTURED_NOT_CREDITED,
         /** A payment authorised and not captured: auto-capture should have captured it. Never credited. */
         AUTHORIZED_NOT_CAPTURED;
@@ -112,7 +111,7 @@ class PaymentReconciliation {
         }
     }
 
-    /** One disagreement, about Razorpay's {@code subject} (a payment or refund id). */
+    /** One disagreement, about the provider's {@code subject} (a payment or refund id). */
     record Found(
             Kind kind,
             String subject,
@@ -123,7 +122,8 @@ class PaymentReconciliation {
             @Nullable Long theirPaise,
             @Nullable String ourStatus,
             @Nullable String theirStatus,
-            String detail) {}
+            String detail,
+            String currency) {}
 
     record Run(
             UUID id,
@@ -146,6 +146,7 @@ class PaymentReconciliation {
             @Nullable UUID userId,
             @Nullable Long ourPaise,
             @Nullable Long theirPaise,
+            String currency,
             @Nullable String ourStatus,
             @Nullable String theirStatus,
             String detail,
@@ -160,7 +161,7 @@ class PaymentReconciliation {
     /** Yesterday in India, once a day; one instance runs it, whichever claims the day first. */
     @Scheduled(cron = "${billing.payment-reconciliation.cron}", zone = "Asia/Kolkata")
     void nightly() {
-        if (!settings.enabled()) {
+        if (providers.enabled().isEmpty()) {
             return;
         }
         var day = LocalDate.ofInstant(clock.instant(), INDIA).minusDays(1);
@@ -176,8 +177,8 @@ class PaymentReconciliation {
      * transaction.
      */
     Run run(@Nullable LocalDate asked, AuditTrail.Actor actor, String reason) {
-        if (!settings.enabled()) {
-            throw new IllegalArgumentException("Razorpay isn't configured on this server");
+        if (providers.enabled().isEmpty()) {
+            throw new IllegalArgumentException("no payment provider is configured on this server");
         }
         var today = LocalDate.ofInstant(clock.instant(), INDIA);
         var day = asked == null ? today : asked;
@@ -214,63 +215,53 @@ class PaymentReconciliation {
         });
         var from = day.atStartOfDay(INDIA).toInstant();
         var to = day.plusDays(1).atStartOfDay(INDIA).toInstant();
-        List<RazorpayClient.Payment> payments;
-        List<RazorpayClient.Refund> theirRefunds;
         var found = new ArrayList<Found>();
         var examined = new HashSet<String>();
-        try {
-            payments = razorpay.payments(from, to);
-            theirRefunds = razorpay.refunds(from, to);
-            for (var payment : payments) {
-                examined.add(payment.id());
-                comparePayment(payment).ifPresent(found::add);
+        int payments = 0;
+        int refundsSeen = 0;
+        var failures = new ArrayList<String>();
+        for (var provider : providers.enabled()) {
+            try {
+                var compared = compare(provider, from, to);
+                found.addAll(compared.found());
+                examined.addAll(compared.examined());
+                payments += compared.payments();
+                refundsSeen += compared.refunds();
+            } catch (PaymentProvider.Refused | PaymentProvider.Unreachable failure) {
+                // The others are still compared: one provider's bad night hides nothing of another's.
+                log.error(
+                        "Payment reconciliation for {} couldn't finish with {}: {}",
+                        day,
+                        provider.title(),
+                        failure.getMessage());
+                failures.add(provider.title() + ": " + failure.getMessage());
             }
-            var listed = payments.stream().map(RazorpayClient.Payment::id).collect(java.util.stream.Collectors.toSet());
-            for (var ours : paidBetween(from, to)) {
-                if (!listed.contains(ours.paymentId())) {
-                    examined.add(Objects.requireNonNull(ours.paymentId()));
-                    checkOurs(ours).ifPresent(found::add);
-                }
-            }
-            for (var refund : theirRefunds) {
-                examined.add(refund.id());
-                compareRefund(refund).ifPresent(found::add);
-            }
-            var listedRefunds =
-                    theirRefunds.stream().map(RazorpayClient.Refund::id).collect(java.util.stream.Collectors.toSet());
-            for (var part : partsBetween(from, to)) {
-                var refundId = Objects.requireNonNull(part.razorpayRefundId());
-                if (!listedRefunds.contains(refundId)) {
-                    examined.add(refundId);
-                    checkOurPart(part).ifPresent(found::add);
-                }
-            }
-        } catch (RazorpayClient.Refused | RazorpayClient.Unreachable failure) {
-            log.error("Payment reconciliation for {} couldn't finish: {}", day, failure.getMessage());
+        }
+        int stillOpen = Objects.requireNonNull(transactions.execute(status -> keep(runId, found, examined)));
+        open.set(stillOpen);
+        if (!failures.isEmpty()) {
             jdbc.sql("""
                             update billing.payment_reconciliation_runs set failure = :failure, finished_at = :now
                             where id = :id
                             """)
-                    .param("failure", "Razorpay: " + failure.getMessage())
+                    .param("failure", String.join("; ", failures))
                     .param("now", Timestamp.from(now()))
                     .param("id", runId)
                     .update();
             return find(runId).orElseThrow();
         }
-        int stillOpen = Objects.requireNonNull(transactions.execute(status -> keep(runId, found, examined)));
         jdbc.sql("""
                         update billing.payment_reconciliation_runs
                         set payments = :payments, refunds = :refunds, found = :found, open = :open, finished_at = :now
                         where id = :id
                         """)
-                .param("payments", payments.size())
-                .param("refunds", theirRefunds.size())
+                .param("payments", payments)
+                .param("refunds", refundsSeen)
                 .param("found", found.size())
                 .param("open", stillOpen)
                 .param("now", Timestamp.from(now()))
                 .param("id", runId)
                 .update();
-        open.set(stillOpen);
         lastSuccessEpochSeconds.set(clock.instant().getEpochSecond());
         for (var mismatch : found) {
             log.error(
@@ -284,8 +275,43 @@ class PaymentReconciliation {
         return find(runId).orElseThrow();
     }
 
-    /** One of Razorpay's payments against the top-up of its order. */
-    private Optional<Found> comparePayment(RazorpayClient.Payment payment) {
+    private record Compared(List<Found> found, HashSet<String> examined, int payments, int refunds) {}
+
+    /** One provider's payments and refunds in the window, against ours. */
+    private Compared compare(PaymentProvider provider, Instant from, Instant to) {
+        var found = new ArrayList<Found>();
+        var examined = new HashSet<String>();
+        var payments = provider.payments(from, to);
+        var theirRefunds = provider.refunds(from, to);
+        for (var payment : payments) {
+            examined.add(payment.id());
+            comparePayment(provider, payment).ifPresent(found::add);
+        }
+        var listed = payments.stream().map(PaymentProvider.Payment::id).collect(Collectors.toSet());
+        for (var ours : paidBetween(provider, from, to)) {
+            if (!listed.contains(ours.paymentId())) {
+                examined.add(Objects.requireNonNull(ours.paymentId()));
+                checkOurs(provider, ours).ifPresent(found::add);
+            }
+        }
+        for (var refund : theirRefunds) {
+            examined.add(refund.id());
+            compareRefund(provider, refund).ifPresent(found::add);
+        }
+        var listedRefunds =
+                theirRefunds.stream().map(PaymentProvider.Refund::id).collect(Collectors.toSet());
+        for (var part : partsBetween(provider, from, to)) {
+            var refundId = Objects.requireNonNull(part.providerRefundId());
+            if (!listedRefunds.contains(refundId)) {
+                examined.add(refundId);
+                checkOurPart(provider, part).ifPresent(found::add);
+            }
+        }
+        return new Compared(found, examined, payments.size(), theirRefunds.size());
+    }
+
+    /** One of the provider's payments against the top-up of its order. */
+    private Optional<Found> comparePayment(PaymentProvider provider, PaymentProvider.Payment payment) {
         var topUp = payment.orderId() == null
                 ? null
                 : topUps.byOrder(payment.orderId()).orElse(null);
@@ -299,18 +325,20 @@ class PaymentReconciliation {
                     payment,
                     null,
                     null,
-                    "Razorpay has a " + payment.status() + " payment for order " + payment.orderId()
+                    provider.title() + " has a " + payment.status() + " payment for order " + payment.orderId()
                             + ", which isn't one of our top-ups."));
         }
-        if (payment.amount() != topUp.amount().minorUnits() || !"INR".equals(payment.currency())) {
+        if (payment.credit() != topUp.amount().minorUnits()
+                || !topUp.amount().currencyCode().equals(payment.currency())) {
             return Optional.of(found(
                     Kind.AMOUNT,
                     payment.id(),
                     payment,
                     topUp,
                     topUp.status().dbValue(),
-                    "Razorpay's payment is " + payment.amount() + " " + payment.currency() + "; the top-up is "
-                            + topUp.amount().minorUnits() + " INR."));
+                    provider.title() + "'s payment is " + payment.credit() + " " + payment.currency()
+                            + " before tax; the top-up is " + topUp.amount().minorUnits() + " "
+                            + topUp.amount().currencyCode() + "."));
         }
         boolean ours = payment.id().equals(topUp.paymentId());
         switch (payment.status()) {
@@ -321,12 +349,12 @@ class PaymentReconciliation {
                         payment,
                         topUp,
                         topUp.status().dbValue(),
-                        "Authorised and not captured: check auto-capture in Razorpay's dashboard. Nothing is"
-                                + " credited for it."));
+                        "Authorised and not captured: check auto-capture in " + provider.title()
+                                + "'s dashboard. Nothing is" + " credited for it."));
             }
             case "captured", "refunded" -> {
                 if (ours) {
-                    return refundedMismatch(payment, topUp);
+                    return refundedMismatch(provider, payment, topUp);
                 }
                 if (topUp.status() == TopUps.Status.PAID) {
                     return Optional.of(found(
@@ -336,7 +364,7 @@ class PaymentReconciliation {
                             topUp,
                             topUp.status().dbValue(),
                             "A second captured payment on an order already paid by " + topUp.paymentId()
-                                    + ": refund it from Razorpay's dashboard."));
+                                    + ": refund it from " + provider.title() + "'s dashboard."));
                 }
                 var outcome = credit(topUp, payment);
                 return Optional.of(found(
@@ -359,7 +387,7 @@ class PaymentReconciliation {
                             payment,
                             topUp,
                             topUp.status().dbValue(),
-                            "Razorpay says the payment failed; we credited it."));
+                            provider.title() + " says the payment failed; we credited it."));
                 }
                 return Optional.empty();
             }
@@ -369,7 +397,7 @@ class PaymentReconciliation {
         }
     }
 
-    private TopUps.Outcome credit(TopUps.TopUp topUp, RazorpayClient.Payment payment) {
+    private TopUps.Outcome credit(TopUps.TopUp topUp, PaymentProvider.Payment payment) {
         try {
             return topUps.credit(topUp, payment, "reconciliation");
         } catch (ApiProblem refused) {
@@ -377,11 +405,12 @@ class PaymentReconciliation {
         }
     }
 
-    /** What Razorpay has refunded of a payment against the refund parts it accepted from us. */
-    private Optional<Found> refundedMismatch(RazorpayClient.Payment payment, TopUps.TopUp topUp) {
+    /** What the provider has refunded of a payment against the refund parts it accepted from us. */
+    private Optional<Found> refundedMismatch(
+            PaymentProvider provider, PaymentProvider.Payment payment, TopUps.TopUp topUp) {
         long ours =
                 jdbc.sql("""
-                        select coalesce(sum(amount_paise), 0) from billing.refund_parts
+                        select coalesce(sum(amount_paise + tax_minor), 0) from billing.refund_parts
                         where payment_id = :paymentId and status in ('pending', 'processed')
                         """).param("paymentId", payment.id()).query(Long.class).single();
         if (ours == payment.amountRefunded()) {
@@ -397,17 +426,19 @@ class PaymentReconciliation {
                 payment.amountRefunded(),
                 topUp.status().dbValue(),
                 payment.status(),
-                "Razorpay has refunded " + payment.amountRefunded()
-                        + " paise of the payment; our refunds of it come to " + ours + " paise."));
+                provider.title() + " has refunded " + payment.amountRefunded()
+                        + " of the payment; our refunds of it come to " + ours + " (minor units of "
+                        + payment.currency() + ").",
+                payment.currency()));
     }
 
-    /** A top-up we credited that Razorpay didn't list for its day: asked for by id. */
-    private Optional<Found> checkOurs(TopUps.TopUp topUp) {
+    /** A top-up we credited that the provider didn't list for its day: asked for by id. */
+    private Optional<Found> checkOurs(PaymentProvider provider, TopUps.TopUp topUp) {
         var paymentId = Objects.requireNonNull(topUp.paymentId());
-        RazorpayClient.Payment payment;
+        PaymentProvider.Payment payment;
         try {
-            payment = razorpay.fetchPayment(paymentId);
-        } catch (RazorpayClient.Refused refused) {
+            payment = provider.fetchPayment(paymentId);
+        } catch (PaymentProvider.Refused refused) {
             return Optional.of(new Found(
                     Kind.MISSING_THEIRS,
                     paymentId,
@@ -418,14 +449,16 @@ class PaymentReconciliation {
                     null,
                     topUp.status().dbValue(),
                     null,
-                    "We credited this payment; Razorpay doesn't know it (" + refused.getMessage() + ")."));
+                    "We credited this payment; " + provider.title() + " doesn't know it (" + refused.getMessage()
+                            + ").",
+                    topUp.amount().currencyCode()));
         }
         // Created on another day, so not in the day's list: compared as one of theirs.
-        return comparePayment(payment);
+        return comparePayment(provider, payment);
     }
 
-    /** One of Razorpay's refunds against our part with its id or receipt. */
-    private Optional<Found> compareRefund(RazorpayClient.Refund refund) {
+    /** One of the provider's refunds against our part with its id or receipt. */
+    private Optional<Found> compareRefund(PaymentProvider provider, PaymentProvider.Refund refund) {
         var part = jdbc.sql("""
                         select p.*, r.user_id from billing.refund_parts p
                         join billing.credit_refunds r on r.id = p.refund_id
@@ -446,16 +479,17 @@ class PaymentReconciliation {
                     refund.amount(),
                     null,
                     refund.status(),
-                    "Razorpay has a refund of payment " + refund.paymentId() + " that we didn't make."));
+                    provider.title() + " has a refund of payment " + refund.paymentId() + " that we didn't make.",
+                    refund.currency()));
         }
         var ours = part.get();
-        if (ours.amount() != refund.amount() || !"INR".equals(refund.currency())) {
+        if (ours.amount() != refund.amount() || !ours.currency().equals(refund.currency())) {
             return Optional.of(refundFound(
                     Kind.AMOUNT,
                     refund,
                     ours,
-                    "Razorpay refunded " + refund.amount() + " " + refund.currency() + "; we asked for " + ours.amount()
-                            + " INR."));
+                    provider.title() + " refunded " + refund.amount() + " " + refund.currency() + "; we asked for "
+                            + ours.amount() + " " + ours.currency() + "."));
         }
         boolean theirsFinal =
                 refund.status().equals("processed") || refund.status().equals("failed");
@@ -470,17 +504,18 @@ class PaymentReconciliation {
                     refund,
                     ours,
                     wasOpen
-                            ? "Razorpay's refund is " + refund.status() + " and we hadn't heard: settled it now."
-                                    + " Check why the webhook didn't arrive."
-                            : "Razorpay's refund is " + refund.status() + "; ours is " + ours.status() + "."));
+                            ? provider.title() + "'s refund is " + refund.status()
+                                    + " and we hadn't heard: settled it now." + " Check why the webhook didn't arrive."
+                            : provider.title() + "'s refund is " + refund.status() + "; ours is " + ours.status()
+                                    + "."));
         }
         return Optional.empty();
     }
 
-    /** A part Razorpay accepted that wasn't in the day's list: looked for among its payment's refunds. */
-    private Optional<Found> checkOurPart(OurPart part) {
-        var refundId = Objects.requireNonNull(part.razorpayRefundId());
-        var theirs = razorpay.refundsOf(part.paymentId()).stream()
+    /** A part the provider accepted that wasn't in the day's list: looked for among its payment's refunds. */
+    private Optional<Found> checkOurPart(PaymentProvider provider, OurPart part) {
+        var refundId = Objects.requireNonNull(part.providerRefundId());
+        var theirs = provider.refundsOf(part.paymentId()).stream()
                 .filter(refund -> refund.id().equals(refundId))
                 .findFirst();
         if (theirs.isEmpty()) {
@@ -494,15 +529,16 @@ class PaymentReconciliation {
                     null,
                     part.status(),
                     null,
-                    "We have this refund of payment " + part.paymentId() + "; Razorpay doesn't."));
+                    "We have this refund of payment " + part.paymentId() + "; " + provider.title() + " doesn't.",
+                    part.currency()));
         }
-        return compareRefund(theirs.get());
+        return compareRefund(provider, theirs.get());
     }
 
     private Found found(
             Kind kind,
             String subject,
-            RazorpayClient.Payment payment,
+            PaymentProvider.Payment payment,
             TopUps.@Nullable TopUp topUp,
             @Nullable String ourStatus,
             String detail) {
@@ -513,13 +549,14 @@ class PaymentReconciliation {
                 topUp == null ? null : topUp.id(),
                 topUp == null ? null : topUp.userId(),
                 topUp == null ? null : topUp.amount().minorUnits(),
-                payment.amount(),
+                payment.credit(),
                 ourStatus,
                 payment.status(),
-                detail);
+                detail,
+                payment.currency());
     }
 
-    private static Found refundFound(Kind kind, RazorpayClient.Refund refund, OurPart ours, String detail) {
+    private static Found refundFound(Kind kind, PaymentProvider.Refund refund, OurPart ours, String detail) {
         return new Found(
                 kind,
                 refund.id(),
@@ -530,7 +567,8 @@ class PaymentReconciliation {
                 refund.amount(),
                 ours.status(),
                 refund.status(),
-                detail);
+                detail,
+                refund.currency());
     }
 
     /**
@@ -546,9 +584,9 @@ class PaymentReconciliation {
             jdbc.sql("""
                             insert into billing.payment_mismatches
                                 (id, kind, subject, payment_id, topup_id, user_id, our_paise, their_paise, our_status,
-                                 their_status, detail, state, first_run_id, last_run_id, found_at, last_found_at)
+                                 their_status, detail, currency, state, first_run_id, last_run_id, found_at, last_found_at)
                             values (:id, :kind, :subject, :paymentId, :topUpId, :userId, :ours, :theirs, :ourStatus,
-                                    :theirStatus, :detail, 'open', :runId, :runId, :now, :now)
+                                    :theirStatus, :detail, :currency, 'open', :runId, :runId, :now, :now)
                             on conflict (kind, subject) do update
                             set our_paise = excluded.our_paise, their_paise = excluded.their_paise,
                                 our_status = excluded.our_status, their_status = excluded.their_status,
@@ -573,6 +611,7 @@ class PaymentReconciliation {
                     .param("theirs", item.theirPaise())
                     .param("ourStatus", item.ourStatus())
                     .param("theirStatus", item.theirStatus())
+                    .param("currency", item.currency())
                     .param(
                             "detail",
                             item.detail().length() > 500 ? item.detail().substring(0, 500) : item.detail())
@@ -645,11 +684,13 @@ class PaymentReconciliation {
     }
 
     /** Our top-ups credited in the window. */
-    private List<TopUps.TopUp> paidBetween(Instant from, Instant to) {
+    private List<TopUps.TopUp> paidBetween(PaymentProvider provider, Instant from, Instant to) {
         return jdbc.sql("""
-                        select * from billing.topups where status = 'paid' and paid_at >= :from and paid_at < :to
+                        select * from billing.topups
+                        where provider = :provider and status = 'paid' and paid_at >= :from and paid_at < :to
                         order by paid_at
                         """)
+                .param("provider", provider.by().code())
                 .param("from", Timestamp.from(from))
                 .param("to", Timestamp.from(to))
                 .query(TopUps::topUp)
@@ -662,17 +703,20 @@ class PaymentReconciliation {
             UUID topUpId,
             UUID userId,
             long amount,
+            String currency,
             String status,
-            @Nullable String razorpayRefundId) {}
+            @Nullable String providerRefundId) {}
 
-    /** Our refund parts Razorpay accepted in the window. */
-    private List<OurPart> partsBetween(Instant from, Instant to) {
+    /** Our refund parts the provider accepted in the window. */
+    private List<OurPart> partsBetween(PaymentProvider provider, Instant from, Instant to) {
         return jdbc.sql("""
                         select p.*, r.user_id from billing.refund_parts p
                         join billing.credit_refunds r on r.id = p.refund_id
+                        join billing.topups t on t.id = p.topup_id and t.provider = :provider
                         where p.razorpay_refund_id is not null and p.created_at >= :from and p.created_at < :to
                         order by p.created_at
                         """)
+                .param("provider", provider.by().code())
                 .param("from", Timestamp.from(from))
                 .param("to", Timestamp.from(to))
                 .query(PaymentReconciliation::part)
@@ -717,6 +761,7 @@ class PaymentReconciliation {
             .csv("userId", "user_id")
             .csv("ourPaise", "our_paise")
             .csv("theirPaise", "their_paise")
+            .csv("currency", "currency")
             .csv("detail", "detail")
             .csv("state", "state")
             .csv("foundAt", "found_at")
@@ -739,7 +784,8 @@ class PaymentReconciliation {
                 rs.getString("payment_id"),
                 rs.getObject("topup_id", UUID.class),
                 rs.getObject("user_id", UUID.class),
-                rs.getLong("amount_paise"),
+                rs.getLong("amount_paise") + rs.getLong("tax_minor"),
+                rs.getString("currency"),
                 rs.getString("status"),
                 rs.getString("razorpay_refund_id"));
     }
@@ -770,6 +816,7 @@ class PaymentReconciliation {
                 rs.getObject("user_id", UUID.class),
                 (Long) rs.getObject("our_paise"),
                 (Long) rs.getObject("their_paise"),
+                rs.getString("currency"),
                 rs.getString("our_status"),
                 rs.getString("their_status"),
                 rs.getString("detail"),

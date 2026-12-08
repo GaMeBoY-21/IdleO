@@ -2,27 +2,21 @@ package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.LogText;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.util.HexFormat;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
+import org.springframework.stereotype.Service;
 
 /**
- * What a signed Razorpay event does (ADR 0039; the events are https://razorpay.com/docs/webhooks/payments/, …/orders/,
- * …/refunds/ and …/disputes/). Events may come more than once and out of order, so each is handled once by its event
- * id, and each handler is safe to repeat on its own: a payment is credited once whoever brings it, a failure never
- * undoes a capture, and a refund or a dispute only ever moves to a later state. The event's payload is read for
- * Razorpay's ids and states only, and never stored: it carries the payer's email and phone.
+ * What a payment provider's webhooks do (ADR 0039, ADR 0066), whoever sent them, once their signature has been checked:
+ * each event is handled once, by the provider's own event id, and then recorded. Handling one is safe to repeat: the credit
+ * posts once by its payment's id, refunds and disputes move forward only, and an event that couldn't be handled isn't
+ * recorded, so the provider's retry does it.
  */
-@Component
+@Service
 class PaymentEvents {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentEvents.class);
@@ -30,27 +24,18 @@ class PaymentEvents {
     private final TopUps topUps;
     private final CreditRefunds refunds;
     private final Chargebacks chargebacks;
-    private final RazorpayClient razorpay;
     private final JdbcClient jdbc;
     private final Clock clock;
-    private final JsonMapper json = JsonMapper.builder().build();
 
-    PaymentEvents(
-            TopUps topUps,
-            CreditRefunds refunds,
-            Chargebacks chargebacks,
-            RazorpayClient razorpay,
-            JdbcClient jdbc,
-            Clock clock) {
+    PaymentEvents(TopUps topUps, CreditRefunds refunds, Chargebacks chargebacks, JdbcClient jdbc, Clock clock) {
+        this.topUps = topUps;
         this.refunds = refunds;
         this.chargebacks = chargebacks;
-        this.topUps = topUps;
-        this.razorpay = razorpay;
         this.jdbc = jdbc;
         this.clock = clock;
     }
 
-    /** The body isn't a Razorpay event. */
+    /** The body isn't one of the provider's events. */
     static final class Unreadable extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
@@ -59,93 +44,77 @@ class PaymentEvents {
         }
     }
 
-    /** Handles one signed event; {@code eventId} is {@code x-razorpay-event-id}. */
-    void handle(@Nullable String eventId, byte[] body) {
-        JsonNode root;
-        try {
-            root = json.readTree(body);
-        } catch (RuntimeException e) {
-            throw new Unreadable("not JSON");
-        }
-        var event = root.path("event").asString("");
-        if (!"event".equals(root.path("entity").asString("")) || event.isEmpty()) {
-            throw new Unreadable("not an event");
-        }
-        var id = eventId == null || eventId.isBlank() ? "body:" + sha256(body) : eventId.strip();
-        if (seen(id)) {
-            log.info("Razorpay event {} ({}) was handled already", LogText.of(id), LogText.of(event));
+    /** An event, and the provider's ids it names. */
+    record Event(
+            String id,
+            String type,
+            @Nullable String paymentId,
+            @Nullable String orderId,
+            @Nullable String refundId,
+            @Nullable String disputeId) {}
+
+    /** Handles the event unless it was already, then records it. */
+    void once(Event event, Runnable handling) {
+        if (seen(event.id())) {
+            log.info("Payment event {} ({}) was handled already", LogText.of(event.id()), LogText.of(event.type()));
             return;
         }
-        var payload = root.path("payload");
-        var payment = payload.path("payment").path("entity");
-        switch (event) {
-            case "payment.captured", "order.paid" -> captured(payment);
-            case "payment.failed" -> failed(payment);
-            case "refund.processed", "refund.failed" ->
-                refunded(payload.path("refund").path("entity"));
-            case "payment.dispute.created",
-                    "payment.dispute.under_review",
-                    "payment.dispute.action_required",
-                    "payment.dispute.won",
-                    "payment.dispute.lost",
-                    "payment.dispute.closed" ->
-                chargebacks.fromWebhook(payload.path("dispute").path("entity"));
-            default -> log.info("Razorpay event {} ({}) needs nothing from us", LogText.of(id), LogText.of(event));
-        }
-        record(id, event, payload);
+        handling.run();
+        record(event);
     }
 
-    /** A capture, from either event: the payment is fetched from Razorpay's API and checked as Checkout's would be. */
-    private void captured(JsonNode paymentNode) {
-        if (!paymentNode.isObject()) {
-            throw new Unreadable("a payment event without its payment");
-        }
-        var fromEvent = razorpay.payment(paymentNode);
+    /**
+     * A capture: {@code fromEvent} says which payment, and what's credited is the payment as the provider's API has it now,
+     * checked as one brought by the browser is.
+     */
+    void captured(PaymentProvider provider, PaymentProvider.Payment fromEvent) {
         var orderId = fromEvent.orderId();
         var topUp = orderId == null ? null : topUps.byOrder(orderId).orElse(null);
-        if (topUp == null) {
-            // Not one of ours (a payment on Razorpay's own page, say): the reconciliation lists it as missing here.
-            log.warn("Razorpay payment {} is for order {}, which isn't a top-up", fromEvent.id(), orderId);
+        if (topUp == null || topUp.provider() != provider.by()) {
+            // Not one of ours (a payment on the provider's own page, say): the reconciliation lists it as missing here.
+            log.warn("{} payment {} is for order {}, which isn't a top-up", provider.title(), fromEvent.id(), orderId);
             return;
         }
-        RazorpayClient.Payment fetched;
+        PaymentProvider.Payment fetched;
         try {
-            fetched = razorpay.fetchPayment(fromEvent.id());
-        } catch (RazorpayClient.Refused e) {
-            log.error("Razorpay doesn't know payment {}, which its own event named", fromEvent.id());
+            fetched = provider.fetchPayment(fromEvent.id());
+        } catch (PaymentProvider.Refused e) {
+            log.error("{} doesn't know payment {}, which its own event named", provider.title(), fromEvent.id());
             return;
         }
-        // A fetch carries no card entity unless asked; the event's has the network and last four digits.
-        var payment = fetched.cardLast4() == null && fromEvent.cardLast4() != null
-                ? new RazorpayClient.Payment(
-                        fetched.id(),
-                        fetched.amount(),
-                        fetched.currency(),
-                        fetched.status(),
-                        fetched.orderId(),
-                        fetched.method(),
-                        fetched.captured(),
-                        fetched.amountRefunded(),
-                        fromEvent.cardNetwork(),
-                        fromEvent.cardLast4(),
-                        fetched.vpa(),
-                        fetched.errorCode(),
-                        fetched.errorDescription(),
-                        fetched.createdAt())
-                : fetched;
         try {
-            topUps.credit(topUp, payment, "webhook");
+            topUps.credit(topUp, withCard(fetched, fromEvent), "webhook");
         } catch (ApiProblem refused) {
-            // Logged and counted as a mismatch where it was found; the event is still handled, so Razorpay stops.
-            log.error("Razorpay payment {} wasn't credited: {}", payment.id(), refused.getMessage());
+            // Logged and counted as a mismatch where it was found; the event is still handled, so the provider stops.
+            log.error("{} payment {} wasn't credited: {}", provider.title(), fetched.id(), refused.getMessage());
         }
     }
 
-    private void failed(JsonNode paymentNode) {
-        if (!paymentNode.isObject()) {
-            throw new Unreadable("a payment event without its payment");
+    /** Razorpay's fetch carries no card entity unless asked; its event has the network and last four digits. */
+    private static PaymentProvider.Payment withCard(
+            PaymentProvider.Payment fetched, PaymentProvider.Payment fromEvent) {
+        if (fetched.cardLast4() != null || fromEvent.cardLast4() == null) {
+            return fetched;
         }
-        var payment = razorpay.payment(paymentNode);
+        return new PaymentProvider.Payment(
+                fetched.id(),
+                fetched.amount(),
+                fetched.tax(),
+                fetched.currency(),
+                fetched.status(),
+                fetched.orderId(),
+                fetched.method(),
+                fetched.captured(),
+                fetched.amountRefunded(),
+                fromEvent.cardNetwork(),
+                fromEvent.cardLast4(),
+                fetched.vpa(),
+                fetched.errorDescription(),
+                fetched.buyer(),
+                fetched.createdAt());
+    }
+
+    void failed(PaymentProvider.Payment payment) {
         if (payment.orderId() == null) {
             return;
         }
@@ -153,13 +122,13 @@ class PaymentEvents {
                 .ifPresent(topUp -> topUps.failed(topUp, payment.id(), payment.method(), payment.errorDescription()));
     }
 
-    /** A refund's outcome: the refund entity's own status decides, so an event out of order changes nothing final. */
-    private void refunded(JsonNode refundNode) {
-        if (!refundNode.isObject()) {
-            throw new Unreadable("a refund event without its refund");
-        }
-        var refund = razorpay.refund(refundNode);
+    /** A refund's outcome: the refund's own status decides, so an event out of order changes nothing final. */
+    void refunded(PaymentProvider.Refund refund) {
         refunds.fromWebhook(refund.id(), refund.receipt(), refund.status());
+    }
+
+    void disputed(PaymentProvider.Dispute dispute) {
+        chargebacks.fromWebhook(dispute);
     }
 
     private boolean seen(String eventId) {
@@ -169,42 +138,20 @@ class PaymentEvents {
                 .single();
     }
 
-    private void record(String eventId, String event, JsonNode payload) {
+    private void record(Event event) {
         jdbc.sql("""
                         insert into billing.payment_events
                             (event_id, event, payment_id, order_id, refund_id, dispute_id, received_at)
                         values (:eventId, :event, :paymentId, :orderId, :refundId, :disputeId, :now)
                         on conflict (event_id) do nothing
                         """)
-                .param("eventId", eventId)
-                .param("event", event)
-                .param("paymentId", id(payload.path("payment").path("entity")))
-                .param("orderId", orderOf(payload))
-                .param("refundId", id(payload.path("refund").path("entity")))
-                .param("disputeId", id(payload.path("dispute").path("entity")))
+                .param("eventId", event.id())
+                .param("event", event.type())
+                .param("paymentId", event.paymentId())
+                .param("orderId", event.orderId())
+                .param("refundId", event.refundId())
+                .param("disputeId", event.disputeId())
                 .param("now", Timestamp.from(clock.instant()))
                 .update();
-    }
-
-    private static @Nullable String orderOf(JsonNode payload) {
-        var order = id(payload.path("order").path("entity"));
-        if (order != null) {
-            return order;
-        }
-        var fromPayment = payload.path("payment").path("entity").path("order_id");
-        return fromPayment.isString() ? fromPayment.asString() : null;
-    }
-
-    private static @Nullable String id(JsonNode entity) {
-        var id = entity.path("id");
-        return id.isString() ? id.asString() : null;
-    }
-
-    private static String sha256(byte[] body) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

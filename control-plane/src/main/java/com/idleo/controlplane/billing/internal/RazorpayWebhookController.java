@@ -28,11 +28,11 @@ class RazorpayWebhookController {
     private static final Logger log = LoggerFactory.getLogger(RazorpayWebhookController.class);
 
     private final RazorpayProperties settings;
-    private final PaymentEvents events;
+    private final RazorpayEvents events;
     private final PaymentMetrics metrics;
     private final Clock clock;
 
-    RazorpayWebhookController(RazorpayProperties settings, PaymentEvents events, PaymentMetrics metrics, Clock clock) {
+    RazorpayWebhookController(RazorpayProperties settings, RazorpayEvents events, PaymentMetrics metrics, Clock clock) {
         this.settings = settings;
         this.events = events;
         this.metrics = metrics;

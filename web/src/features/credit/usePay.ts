@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/errors";
 import {
   TOP_UP_POLL_MS,
+  checkTopUp,
   confirmTopUp,
   fetchTopUp,
   orderTopUp,
@@ -30,10 +31,11 @@ export type Payment =
 
 /**
  * Pay for credit: order a top-up, open Razorpay's Checkout, hand its answer to the server, and ask the server where the
- * top-up stands every 2 s until it's paid or failed. The key of one press of Pay is kept until it's answered, so a
+ * top-up stands every 2 s until it's paid or failed. Where the provider has the person pay on its own page (ADR 0066), the
+ * browser goes there, and `returned`, the top-up's id in the address it comes back to, picks it up. The key of one press of Pay is kept until it's answered, so a
  * retry after a lost answer orders nothing twice.
  */
-export function usePay() {
+export function usePay(returned: string | null = null) {
   const client = useQueryClient();
   const [payment, setPayment] = useState<Payment>({ step: "idle" });
   const pending = useRef<{ amountPaise: number; key: string } | null>(null);
@@ -69,7 +71,8 @@ export function usePay() {
           setPayment({ step: "failed", amountPaise: topUp.amountPaise, reason: confirmation.refused });
           return;
         }
-        current = confirmation.answer?.status === "paid" ? confirmation.answer : current;
+        const answer = confirmation.answer;
+        current = answer?.status === "paid" || (answer?.status === "failed" && !current) ? answer : current;
         if (current?.status === "paid") {
           await refreshAfterTopUp(client);
           setPayment({ step: "added", amountPaise: topUp.amountPaise });
@@ -118,6 +121,10 @@ export function usePay() {
       }
       pending.current = null;
       setPayment({ step: "paying", amountPaise });
+      if (topUp.checkoutUrl) {
+        window.location.assign(topUp.checkoutUrl);
+        return;
+      }
       let answer;
       try {
         answer = await pay({
@@ -150,6 +157,21 @@ export function usePay() {
     },
     [follow],
   );
+
+  // Back from the provider's page: paid, failed, or left without paying, which is where they started.
+  useEffect(() => {
+    if (returned === null) {
+      return;
+    }
+    void checkTopUp(returned).then(
+      async (topUp) => {
+        if (topUp.status === "paid" || topUp.status === "failed") {
+          await follow(topUp, Promise.resolve(topUp));
+        }
+      },
+      (error: unknown) => setPayment({ step: "problem", error }),
+    );
+  }, [returned, follow]);
 
   const reset = useCallback(() => setPayment({ step: "idle" }), []);
   return { payment, start, reset };

@@ -2,6 +2,7 @@ package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.MarketRequirement;
 import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.Money;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -9,10 +10,10 @@ import org.springframework.stereotype.Component;
 @Component
 class PaymentRequirement implements MarketRequirement {
 
-    private final RazorpayProperties razorpay;
+    private final PaymentProviders providers;
 
-    PaymentRequirement(RazorpayProperties razorpay) {
-        this.razorpay = razorpay;
+    PaymentRequirement(PaymentProviders providers) {
+        this.providers = providers;
     }
 
     @Override
@@ -20,13 +21,13 @@ class PaymentRequirement implements MarketRequirement {
         if (hosting) {
             return Optional.empty();
         }
-        return switch (market.paymentProvider()) {
-            case NONE -> Optional.empty();
-            case RAZORPAY ->
-                !market.country().equals("IN")
-                        ? Optional.of("Razorpay takes payments in India only.")
-                        : razorpay.enabled() ? Optional.empty() : Optional.of("Razorpay's keys aren't set.");
-            case STRIPE -> Optional.of("Payments through Stripe aren't built yet.");
-        };
+        var provider = providers.find(market.paymentProvider()).orElse(null);
+        if (provider == null) {
+            return Optional.empty();
+        }
+        if (!provider.takes(Money.zero(market.currency()))) {
+            return Optional.of(provider.title() + " doesn't take " + market.currency() + " payments.");
+        }
+        return provider.enabled() ? Optional.empty() : Optional.of(provider.title() + "'s keys aren't set.");
     }
 }

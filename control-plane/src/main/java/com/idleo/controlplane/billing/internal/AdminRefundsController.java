@@ -121,7 +121,7 @@ class AdminRefundsController {
                                 part.paymentId(),
                                 part.amount().minorUnits(),
                                 part.status(),
-                                part.razorpayRefundId(),
+                                part.providerRefundId(),
                                 part.failureReason()))
                         .toList(),
                 refund.version());

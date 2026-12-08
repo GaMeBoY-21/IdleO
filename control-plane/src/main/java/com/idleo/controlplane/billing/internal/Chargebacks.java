@@ -1,6 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AccountHolds;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +25,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Chargebacks (ADR 0039): Razorpay's {@code payment.dispute.*} webhooks (https://razorpay.com/docs/webhooks/disputes/).
@@ -92,6 +92,7 @@ class Chargebacks {
             @Nullable UUID topUpId,
             @Nullable UUID userId,
             Money amount,
+            Money tax,
             String currency,
             @Nullable String reasonCode,
             @Nullable String phase,
@@ -106,57 +107,8 @@ class Chargebacks {
             Instant receivedAt,
             @Nullable Instant settledAt) {}
 
-    /** The dispute entity of a {@code payment.dispute.*} event, with only its documented fields. */
-    record Dispute(
-            String id,
-            String paymentId,
-            long amount,
-            String currency,
-            long amountDeducted,
-            @Nullable String reasonCode,
-            @Nullable String phase,
-            String status,
-            @Nullable Instant respondBy,
-            Instant createdAt) {
-
-        static Dispute of(JsonNode entity) {
-            return new Dispute(
-                    required(entity, "id"),
-                    required(entity, "payment_id"),
-                    entity.path("amount").asLong(),
-                    required(entity, "currency"),
-                    entity.path("amount_deducted").asLong(0),
-                    optional(entity, "reason_code"),
-                    optional(entity, "phase"),
-                    required(entity, "status"),
-                    entity.path("respond_by").isNumber()
-                            ? Instant.ofEpochSecond(entity.path("respond_by").asLong())
-                            : null,
-                    entity.path("created_at").isNumber()
-                            ? Instant.ofEpochSecond(entity.path("created_at").asLong())
-                            : Instant.EPOCH);
-        }
-
-        private static String required(JsonNode node, String field) {
-            var value = optional(node, field);
-            if (value == null) {
-                throw new PaymentEvents.Unreadable("a dispute without its " + field);
-            }
-            return value;
-        }
-
-        private static @Nullable String optional(JsonNode node, String field) {
-            var value = node.path(field);
-            return value.isString() && !value.asString().isEmpty() ? value.asString() : null;
-        }
-    }
-
-    /** One {@code payment.dispute.*} event's dispute: recorded, frozen and, once final, settled, in one transaction. */
-    void fromWebhook(JsonNode disputeEntity) {
-        if (!disputeEntity.isObject()) {
-            throw new PaymentEvents.Unreadable("a dispute event without its dispute");
-        }
-        var dispute = Dispute.of(disputeEntity);
+    /** One event's dispute: recorded, frozen and, once final, settled, in one transaction. */
+    void fromWebhook(PaymentProvider.Dispute dispute) {
         if (dispute.amount() <= 0) {
             throw new PaymentEvents.Unreadable("a dispute of nothing");
         }
@@ -197,26 +149,32 @@ class Chargebacks {
     }
 
     /** The chargeback's row, made the first time we hear of the dispute. */
-    private UUID record(Dispute dispute) {
-        var topUp = jdbc.sql("select id, user_id from billing.topups where payment_id = :paymentId")
+    private UUID record(PaymentProvider.Dispute dispute) {
+        var topUp = jdbc.sql("select * from billing.topups where payment_id = :paymentId")
                 .param("paymentId", dispute.paymentId())
-                .query((rs, n) -> new UUID[] {rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class)})
+                .query(TopUps::topUp)
                 .optional();
+        // The tax the provider added (ADR 0066) is in what's disputed, and was never the renter's credit.
+        long tax = topUp.filter(one -> one.tax().isPositive())
+                .map(one -> Math.multiplyExact(one.tax().minorUnits(), dispute.amount())
+                        / one.amount().plus(one.tax()).minorUnits())
+                .orElse(0L);
         var now = Timestamp.from(now());
         int made = jdbc.sql("""
                         insert into billing.chargebacks
-                            (id, dispute_id, payment_id, topup_id, user_id, amount_paise, currency, reason_code, phase,
+                            (id, dispute_id, payment_id, topup_id, user_id, amount_paise, tax_minor, currency, reason_code, phase,
                              status, respond_by, deducted_paise, frozen_paise, opened_at, received_at, updated_at)
-                        values (:id, :disputeId, :paymentId, :topUpId, :userId, :amount, :currency, :reasonCode, :phase,
+                        values (:id, :disputeId, :paymentId, :topUpId, :userId, :amount, :tax, :currency, :reasonCode, :phase,
                                 :status, :respondBy, :deducted, 0, :openedAt, :now, :now)
                         on conflict (dispute_id) do nothing
                         """)
                 .param("id", ids.newId())
                 .param("disputeId", dispute.id())
                 .param("paymentId", dispute.paymentId())
-                .param("topUpId", topUp.map(row -> row[0]).orElse(null))
-                .param("userId", topUp.map(row -> row[1]).orElse(null))
+                .param("topUpId", topUp.map(TopUps.TopUp::id).orElse(null))
+                .param("userId", topUp.map(TopUps.TopUp::userId).orElse(null))
                 .param("amount", dispute.amount())
+                .param("tax", tax)
                 .param("currency", dispute.currency())
                 .param("reasonCode", dispute.reasonCode())
                 .param("phase", dispute.phase())
@@ -238,7 +196,7 @@ class Chargebacks {
     /** Freezes what more of the disputed amount the renter's bought credit can cover now. */
     private void freeze(Chargeback chargeback) {
         var userId = Objects.requireNonNull(chargeback.userId());
-        var wanted = chargeback.amount().minus(chargeback.frozen());
+        var wanted = chargeback.amount().minus(chargeback.tax()).minus(chargeback.frozen());
         if (!wanted.isPositive()) {
             return;
         }
@@ -290,7 +248,7 @@ class Chargebacks {
      * The dispute is final: the loss leaves the frozen credit, the disputed payment's lot first, and past it is our loss;
      * the rest goes back to its lots, with the GST it carried. A loss suspends the account pending review.
      */
-    private void settle(Chargeback chargeback, Dispute dispute) {
+    private void settle(Chargeback chargeback, PaymentProvider.Dispute dispute) {
         var userId = Objects.requireNonNull(chargeback.userId());
         var lost = chargeback
                 .amount()
@@ -301,8 +259,11 @@ class Chargebacks {
                             default -> dispute.amountDeducted();
                         });
         var frozen = chargeback.frozen();
-        var fromFrozen = min(lost, frozen);
-        var shortfall = lost.minus(fromFrozen);
+        var lostTax = lost.withMinorUnits(Math.multiplyExact(chargeback.tax().minorUnits(), lost.minorUnits())
+                / chargeback.amount().minorUnits());
+        var lostCredit = lost.minus(lostTax);
+        var fromFrozen = min(lostCredit, frozen);
+        var shortfall = lostCredit.minus(fromFrozen);
         var own = chargeback.topUpId() == null
                 ? null
                 : ledger.lotOf(TopUps.TOPUP_REF, chargeback.topUpId()).orElse(null);
@@ -340,6 +301,9 @@ class Chargebacks {
         if (shortfall.isPositive()) {
             entries.add(LedgerEntry.debit(Account.CHARGEBACK_LOSSES, null, shortfall));
         }
+        if (lostTax.isPositive()) {
+            entries.add(LedgerEntry.debit(Account.SALES_TAX, null, lostTax));
+        }
         if (lost.isPositive()) {
             entries.add(LedgerEntry.credit(Account.GATEWAY_CLEARING, null, lost));
         }
@@ -360,6 +324,15 @@ class Chargebacks {
                 .param("now", Timestamp.from(now()))
                 .param("id", chargeback.id())
                 .update();
+        if (!lost.currency().equals(Paise.INR)) {
+            // Outside India (ADR 0066) the payment itself is taken back, with its tax: one note against its invoice.
+            creditNotes.clear();
+            if (lost.isPositive() && chargeback.topUpId() != null) {
+                invoices.ofTopUp(chargeback.topUpId())
+                        .ifPresent(invoice ->
+                                invoices.creditNote(invoice.id(), lost, lostTax, "payment taken back by a chargeback"));
+            }
+        }
         for (var part : creditNotes) {
             var lot = ledger.lot(part.lotId());
             invoices.ofTopUp(lot.sourceId())
@@ -478,6 +451,7 @@ class Chargebacks {
                 rs.getObject("topup_id", UUID.class),
                 rs.getObject("user_id", UUID.class),
                 Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
+                Money.of(rs.getLong("tax_minor"), rs.getString("currency")),
                 rs.getString("currency"),
                 rs.getString("reason_code"),
                 rs.getString("phase"),

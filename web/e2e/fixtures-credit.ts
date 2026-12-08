@@ -62,6 +62,8 @@ export const topUp = (status: "pending" | "paid" | "failed", amountPaise = TOPUP
   amountPaise,
   currency: "INR",
   orderId: "order_Fk000000000101",
+  provider: "razorpay",
+  tax: 0,
   keyId: "rzp_test_idleofake00001",
   status,
   createdAt: NOW.toISOString(),

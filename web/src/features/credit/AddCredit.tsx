@@ -17,19 +17,22 @@ import { usePay, type Payment } from "./usePay";
 const PACKS = [10_000, 50_000, 100_000, 200_000];
 
 /**
- * Add credit (ADR 0039): a pack or an amount, then Pay, which opens Razorpay's Checkout. What it says under the button
+ * Add credit (ADR 0039): a pack or an amount, then Pay, which opens Razorpay's Checkout, or Stripe's page outside India. What it says under the button
  * is always the server's word: "Adding ₹500…" until the server has the captured payment, then "₹500 added". The line
  * keeps its height whatever it says, so nothing below it moves.
  */
 export function AddCredit({
   details,
   packs = PACKS,
+  returned = null,
 }: {
   details: UseQueryResult<BillingDetails>;
   /** The wallet's own, in the account's currency, once it has loaded. */
   packs?: number[];
+  /** The top-up whose payment the person is back from, on the provider's own page (ADR 0066). */
+  returned?: string | null;
 }) {
-  const { payment, start, reset } = usePay();
+  const { payment, start, reset } = usePay(returned);
   const [picked, setPack] = useState<number | null | undefined>(undefined);
   const pack = picked === undefined ? (packs[1] ?? packs[0] ?? null) : picked;
   // GST's invoice needs a state in India; elsewhere tax is worked out from the country.
@@ -47,7 +50,8 @@ export function AddCredit({
       : undefined;
   const stateSet = !inIndia || Boolean(details.data?.details?.stateCode);
   const busy = payment.step === "ordering" || payment.step === "paying" || payment.step === "confirming";
-  const available = checkoutAvailable();
+  // Outside India the provider has its own page, so there's no script for this build to name.
+  const available = !inIndia || checkoutAvailable();
 
   const choose = (paise: number | null) => {
     setPack(paise);
@@ -94,14 +98,20 @@ export function AddCredit({
           value={typed}
           disabled={busy}
           error={amountError}
-          hint="Whole rupees."
+          hint={inIndia ? "Whole rupees." : undefined}
           onChange={(event) => {
             setTyped(event.target.value);
             reset();
           }}
         />
       )}
-      <InvoiceLine details={details} />
+      {inIndia ? (
+        <InvoiceLine details={details} />
+      ) : (
+        <p className="min-h-4.5 text-caption text-ink-subtle">
+          Any tax due where you live is added as you pay. Your receipt goes to the address you give there.
+        </p>
+      )}
       {details.data && !stateSet ? (
         // Not a dead button: without a state there's no invoice, so it takes the renter to the one field it needs.
         <Button block large variant="secondary" onClick={focusState}>
@@ -125,7 +135,7 @@ export function AddCredit({
           {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
         </Button>
       )}
-      <PaymentLine payment={payment} available={available} />
+      <PaymentLine payment={payment} available={available} inIndia={inIndia} />
     </Tile>
   );
 }
@@ -184,20 +194,31 @@ function InvoiceLine({ details }: { details: UseQueryResult<BillingDetails> }) {
 }
 
 /** Where the payment stands, in the server's words; two lines tall always. */
-function PaymentLine({ payment, available }: { payment: Payment; available: boolean }) {
+function PaymentLine({
+  payment,
+  available,
+  inIndia,
+}: {
+  payment: Payment;
+  available: boolean;
+  inIndia: boolean;
+}) {
   const text = (() => {
     switch (payment.step) {
       case "idle":
+        if (!inIndia) {
+          return "Paid on Stripe's own page. We never see your card details.";
+        }
         return available
           ? "Paid through Razorpay by UPI, card or net banking. We never see your card or UPI details."
           : "Payments aren't set up on this server.";
       case "ordering":
         return "Starting the payment…";
       case "paying":
-        return "Finish paying in Razorpay's window.";
+        return inIndia ? "Finish paying in Razorpay's window." : "Opening Stripe's page…";
       case "confirming":
         return payment.slow
-          ? `Adding ${formatMoney(payment.amountPaise)}… Razorpay is taking longer than usual to confirm it. We'll keep checking; you can leave this page.`
+          ? `Adding ${formatMoney(payment.amountPaise)}… ${inIndia ? "Razorpay" : "Stripe"} is taking longer than usual to confirm it. We'll keep checking; you can leave this page.`
           : `Adding ${formatMoney(payment.amountPaise)}…`;
       case "added":
         return `${formatMoney(payment.amountPaise)} added.`;

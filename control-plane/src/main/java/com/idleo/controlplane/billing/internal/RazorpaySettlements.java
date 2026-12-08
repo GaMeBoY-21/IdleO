@@ -126,7 +126,7 @@ class RazorpaySettlements {
         }
         try {
             fetch(LocalDate.ofInstant(clock.instant(), Periods.INDIA).minusDays(1));
-        } catch (RazorpayClient.Unreachable e) {
+        } catch (PaymentProvider.Unreachable e) {
             // The next night, or an admin's fetch, tries again: nothing is half kept.
             log.warn("Razorpay's settlements couldn't be fetched: {}", e.getMessage());
         }
@@ -356,7 +356,7 @@ class RazorpaySettlements {
         var before = now.minus(missingAfter);
         var missing = jdbc.sql("""
                         select t.payment_id, t.amount_paise from billing.topups t
-                        where t.status = 'paid' and t.payment_id is not null
+                        where t.provider = 'razorpay' and t.status = 'paid' and t.payment_id is not null
                           and t.paid_at < :before and t.paid_at >= :since
                           and not exists (select 1 from billing.settlement_items i
                                           where i.type = 'payment' and i.entity_id = t.payment_id)

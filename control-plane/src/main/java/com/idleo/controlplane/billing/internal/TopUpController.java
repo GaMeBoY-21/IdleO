@@ -76,7 +76,9 @@ class TopUpController {
             @NotBlank @Size(max = 128) String razorpaySignature) {}
 
     /**
-     * A top-up and what Checkout needs to take its payment: Razorpay's key id (the public half) and the order. {@code
+     * A top-up and what's needed to pay it (ADR 0066), by its {@code provider}: for {@code razorpay}, its key id (the public
+     * half) and the order, for Checkout on our own page; for {@code stripe}, {@code checkoutUrl}, the page to pay on, until
+     * it's paid. {@code tax} is what the provider added to the credit, in the same currency. {@code
      * status} is {@code pending}, {@code paid}, {@code failed} (with {@code failureReason}, Razorpay's own words) or
      * {@code abandoned}; {@code method}, and for a card its network and last four digits, once Razorpay says.
      */
@@ -85,8 +87,11 @@ class TopUpController {
             long amountPaise,
             String currency,
             String status,
+            String provider,
+            long tax,
             String orderId,
             String keyId,
+            @Nullable String checkoutUrl,
             @Nullable String method,
             @Nullable String cardNetwork,
             @Nullable String cardLast4,
@@ -100,10 +105,13 @@ class TopUpController {
         return new TopUpResponse(
                 topUp.id(),
                 topUp.amount().minorUnits(),
-                "INR",
+                topUp.amount().currencyCode(),
                 topUp.status().dbValue(),
+                topUp.provider().code(),
+                topUp.tax().minorUnits(),
                 topUp.orderId(),
-                razorpay.keyId() == null ? "" : razorpay.keyId(),
+                topUp.provider() != Markets.PaymentBy.RAZORPAY || razorpay.keyId() == null ? "" : razorpay.keyId(),
+                topUp.checkoutUrl(),
                 topUp.method(),
                 topUp.cardNetwork(),
                 topUp.cardLast4(),
@@ -150,6 +158,17 @@ class TopUpController {
             throw ApiProblem.of(Problem.PAYMENT_NOT_VERIFIED, "The payment is for another order than this top-up's.");
         }
         topUps.confirm(topUp, request.razorpayPaymentId(), request.razorpaySignature());
+        return view(own(user, id));
+    }
+
+    /**
+     * The person is back from the provider's own page: asks the provider whether they paid, rather than wait for its
+     * webhook. The answer is the top-up as it stands after.
+     */
+    @OpenDuringMaintenance
+    @PostMapping("/{id}/check")
+    TopUpResponse check(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
+        topUps.check(own(user, id));
         return view(own(user, id));
     }
 

@@ -8,10 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers.TestUser;
+import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.razorpay.FakeRazorpay;
 import java.time.Duration;
 import java.util.UUID;
@@ -149,6 +151,30 @@ class RefundTests {
                         Integer.class,
                         user.id().toString()))
                 .isOne();
+    }
+
+    /** Only one credit note a top-up used to be allowed, so the second refund was sent and never booked. */
+    @Test
+    void onePaymentRefundedInTwoPartsIsBookedBothTimesWithANoteForEach() throws Exception {
+        var user = renter();
+        var payment = buy(user, 30_000);
+        for (long paise : new long[] {10_000, 20_000}) {
+            var request = ask(user, "{\"amountPaise\":" + paise + "}");
+            var refund = refunds.approve(
+                    UUID.fromString(request.path("id").asString()),
+                    Paise.of(paise),
+                    "renter asked, credit unused",
+                    AuditTrail.Actor.system("test"));
+            assertThat(refund.status()).isEqualTo("refunded");
+        }
+        assertThat(RAZORPAY.refundsOf(payment)).hasSize(2);
+        assertThat(bought(user.id())).isZero();
+        assertThat(account("refunds_pending", user.id())).isZero();
+        assertThat(jdbc.queryForObject(
+                        "select sum(total_paise) from billing.invoices where user_id = ? and kind = 'credit_note'",
+                        Long.class,
+                        user.id()))
+                .isEqualTo(30_000);
     }
 
     @Test

@@ -1,10 +1,14 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.Rupees;
@@ -19,8 +23,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Currency;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,8 +58,12 @@ class TopUps {
 
     private static final Logger log = LoggerFactory.getLogger(TopUps.class);
 
-    private final RazorpayClient razorpay;
-    private final RazorpayProperties settings;
+    private final PaymentProviders providers;
+    private final Markets markets;
+    private final AccountProfiles profiles;
+    private final ExchangeRates rates;
+    private final Taxes taxes;
+    private final RazorpayProperties razorpay;
     private final Ledger ledger;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
@@ -66,16 +74,18 @@ class TopUps {
     private final LegalSettings legal;
     private final PaymentMetrics metrics;
     private final Duration abandonAfter;
-    private final Gst gst;
     private final Invoices invoices;
-    private final BillingDetails billingDetails;
     private final VerifiedPans pans;
     private final ApplicationEventPublisher events;
 
     TopUps(
             PayerHashes payers,
-            RazorpayClient razorpay,
-            RazorpayProperties settings,
+            PaymentProviders providers,
+            Markets markets,
+            AccountProfiles profiles,
+            ExchangeRates rates,
+            Taxes taxes,
+            RazorpayProperties razorpay,
             Ledger ledger,
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
@@ -85,19 +95,19 @@ class TopUps {
             LegalSettings legal,
             PaymentMetrics metrics,
             @Value("${billing.top-ups.abandon-after}") Duration abandonAfter,
-            Gst gst,
             Invoices invoices,
-            BillingDetails billingDetails,
             VerifiedPans pans,
             ApplicationEventPublisher events) {
         this.events = events;
         this.pans = pans;
-        this.billingDetails = billingDetails;
-        this.gst = gst;
         this.invoices = invoices;
         this.payers = payers;
+        this.providers = providers;
+        this.markets = markets;
+        this.profiles = profiles;
+        this.rates = rates;
+        this.taxes = taxes;
         this.razorpay = razorpay;
-        this.settings = settings;
         this.ledger = ledger;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -128,8 +138,11 @@ class TopUps {
             UUID id,
             UUID userId,
             Money amount,
+            Money tax,
+            Markets.PaymentBy provider,
             String receipt,
             String orderId,
+            @Nullable String checkoutUrl,
             Status status,
             @Nullable String paymentId,
             @Nullable String method,
@@ -158,37 +171,45 @@ class TopUps {
      * ours, and Razorpay refuses the same receipt twice), then our row, pending.
      */
     TopUp order(UUID userId, Money amount) {
-        if (!settings.enabled()) {
-            throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Payments aren't set up on this server.");
-        }
-        if (!amount.currency().equals(Paise.INR)) {
-            // Razorpay is India's (ADR 0066): never an amount in another currency sent to it as rupees.
+        var provider = providers
+                .find(markets.of(profiles.of(userId).country()).paymentProvider())
+                .orElse(null);
+        if (provider == null || !provider.takes(amount)) {
             throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Adding credit isn't set up for your country yet.");
         }
-        billingDetails.required(userId);
+        if (!provider.enabled()) {
+            throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Payments aren't set up on this server.");
+        }
+        var tax = taxes.of(userId, amount);
+        tax.requireDetails(userId);
         checkLimits(userId, amount);
         var id = ids.newId();
         var receipt = "tu_" + id.toString().replace("-", "");
-        RazorpayClient.Order order;
+        PaymentProvider.Order order;
         try {
-            order = razorpay.createOrder(amount.minorUnits(), receipt, Map.of("topup_id", id.toString()));
-        } catch (RazorpayClient.Refused | RazorpayClient.Unreachable e) {
-            log.warn("Razorpay didn't create the order for top-up {}: {}", id, e.getMessage());
-            throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Razorpay couldn't start the payment. Try again soon.");
+            order = provider.order(id, amount, receipt, tax.addedByProvider());
+        } catch (PaymentProvider.Refused | PaymentProvider.Unreachable e) {
+            log.warn("{} didn't start the payment for top-up {}: {}", provider.title(), id, e.getMessage());
+            throw ApiProblem.of(
+                    Problem.PAYMENTS_UNAVAILABLE, provider.title() + " couldn't start the payment. Try again soon.");
         }
-        if (order.amount() != amount.minorUnits() || !"INR".equals(order.currency())) {
-            throw new IllegalStateException(
-                    "Razorpay's order " + order.id() + " isn't for " + amount.minorUnits() + " INR");
+        if (order.amount() != amount.minorUnits() || !amount.currencyCode().equals(order.currency())) {
+            throw new IllegalStateException(provider.title() + "'s order " + order.id() + " isn't for " + amount);
         }
         var now = now();
         jdbc.sql("""
                         insert into billing.topups
-                            (id, user_id, amount_paise, currency, receipt, order_id, status, created_at, updated_at)
-                        values (:id, :userId, :amount, 'INR', :receipt, :orderId, 'pending', :now, :now)
+                            (id, user_id, amount_paise, currency, provider, receipt, order_id, checkout_url, status,
+                             created_at, updated_at)
+                        values (:id, :userId, :amount, :currency, :provider, :receipt, :orderId, :checkoutUrl, 'pending',
+                                :now, :now)
                         """)
                 .param("id", id)
                 .param("userId", userId)
                 .param("amount", amount.minorUnits())
+                .param("currency", amount.currencyCode())
+                .param("provider", provider.by().code())
+                .param("checkoutUrl", order.checkoutUrl())
                 .param("receipt", receipt)
                 .param("orderId", order.id())
                 .param("now", Timestamp.from(now))
@@ -201,13 +222,17 @@ class TopUps {
         var limits = legal.topUps();
         var created = users.createdAt(userId).orElse(Instant.EPOCH);
         boolean young = created.isAfter(clock.instant().minus(limits.newAccountAge()));
-        long max = young ? limits.newAccountMaxPaise() : limits.maxPaise();
-        long perDay = young ? limits.newAccountPerDayPaise() : limits.perDayPaise();
-        if (amount.minorUnits() < limits.minPaise()) {
-            throw outside("The smallest top-up is " + Rupees.format(limits.minPaise()) + ".");
+        // Set in rupees; worth the same in the wallet's own currency (ADR 0066).
+        var currency = amount.currency();
+        long min = limit(limits.minPaise(), currency);
+        long max = limit(young ? limits.newAccountMaxPaise() : limits.maxPaise(), currency);
+        long perDay = limit(young ? limits.newAccountPerDayPaise() : limits.perDayPaise(), currency);
+        long mostBought = limit(limits.maxBoughtBalancePaise(), currency);
+        if (amount.minorUnits() < min) {
+            throw outside("The smallest top-up is " + words(currency, min) + ".");
         }
         if (amount.minorUnits() > max) {
-            throw outside("The largest top-up is " + Rupees.format(max)
+            throw outside("The largest top-up is " + words(currency, max)
                     + (young
                             ? " while an account is less than "
                                     + limits.newAccountAge().toDays() + " days old."
@@ -222,20 +247,20 @@ class TopUps {
                 .query(Long.class)
                 .single();
         if (today + amount.minorUnits() > perDay) {
-            throw outside("Top-ups are at most " + Rupees.format(perDay) + " in a day; you can add "
-                    + Rupees.format(Math.max(0, perDay - today)) + " more today.");
+            throw outside("Top-ups are at most " + words(currency, perDay) + " in a day; you can add "
+                    + words(currency, Math.max(0, perDay - today)) + " more today.");
         }
         long bought = jdbc.sql("""
                         select coalesce(sum(remaining_paise), 0) from billing.credit_lots
                         where user_id = :userId and kind = 'purchased'
                         """).param("userId", userId).query(Long.class).single();
-        if (bought + amount.minorUnits() > limits.maxBoughtBalancePaise()) {
-            throw outside("You can hold at most " + Rupees.format(limits.maxBoughtBalancePaise())
+        if (bought + amount.minorUnits() > mostBought) {
+            throw outside("You can hold at most " + words(currency, mostBought)
                     + " of bought credit; you can add "
-                    + Rupees.format(Math.max(0, limits.maxBoughtBalancePaise() - bought))
+                    + words(currency, Math.max(0, mostBought - bought))
                     + " now.");
         }
-        // A renter buying a lot gives a verified PAN first (ADR 0040, legal.payouts.renter-pan-above-paise).
+        // In India, a renter buying a lot gives a verified PAN first (ADR 0040, legal.payouts.renter-pan-above-paise).
         long thisYear = jdbc.sql("""
                         select coalesce(sum(amount_paise), 0) from billing.topups
                         where user_id = :userId and status = 'paid' and paid_at >= :since
@@ -244,7 +269,9 @@ class TopUps {
                 .param("since", Timestamp.from(FinancialYear.of(clock.instant()).start()))
                 .query(Long.class)
                 .single();
-        if (thisYear + amount.minorUnits() > legal.payouts().renterPanAbovePaise() && !pans.verified(userId)) {
+        if (currency.equals(Paise.INR)
+                && thisYear + amount.minorUnits() > legal.payouts().renterPanAbovePaise()
+                && !pans.verified(userId)) {
             throw ApiProblem.of(
                     Problem.PAN_REQUIRED,
                     "Top-ups past " + Rupees.format(legal.payouts().renterPanAbovePaise())
@@ -267,6 +294,14 @@ class TopUps {
         }
     }
 
+    private long limit(long paise, Currency currency) {
+        return rates.equivalent(Paise.of(paise), currency).minorUnits();
+    }
+
+    private static String words(Currency currency, long minorUnits) {
+        return MoneyText.format(Money.of(minorUnits, currency));
+    }
+
     private static ApiProblem outside(String detail) {
         return ApiProblem.of(Problem.TOP_UP_OUT_OF_LIMITS, detail);
     }
@@ -279,8 +314,9 @@ class TopUps {
         if (topUp.status() == Status.PAID) {
             return Outcome.ALREADY_CREDITED;
         }
-        if (!RazorpaySignatures.paymentSignatureValid(
-                topUp.orderId(), paymentId, signature, Objects.requireNonNull(settings.keySecret()))) {
+        if (topUp.provider() != Markets.PaymentBy.RAZORPAY
+                || !RazorpaySignatures.paymentSignatureValid(
+                        topUp.orderId(), paymentId, signature, Objects.requireNonNull(razorpay.keySecret()))) {
             metrics.signatureFailed("checkout");
             throw ApiProblem.of(
                     Problem.PAYMENT_NOT_VERIFIED, "The payment's signature isn't Razorpay's for this top-up.");
@@ -289,39 +325,66 @@ class TopUps {
     }
 
     /**
+     * The person is back from the provider's own page: asks the provider for the order's payment. Nothing they bring is
+     * trusted, and the provider's webhook does the same without them.
+     */
+    void check(TopUp topUp) {
+        if (topUp.status() == Status.PAID) {
+            return;
+        }
+        var provider = providers.of(topUp.provider());
+        PaymentProvider.Payment payment;
+        try {
+            payment = provider.paymentOf(topUp.orderId());
+        } catch (PaymentProvider.Refused | PaymentProvider.Unreachable e) {
+            log.warn("{} couldn't say how top-up {} stands: {}", provider.title(), topUp.id(), e.getMessage());
+            return;
+        }
+        if (payment != null) {
+            credit(topUp, payment, "checkout");
+        }
+    }
+
+    /**
      * The one way a top-up is credited: the payment fetched from Razorpay, then, under the top-up's row lock, checked
      * and posted in one transaction. A payment that isn't this top-up's, or not for its amount in INR, is refused and
      * credits nothing.
      */
     Outcome credit(TopUp topUp, String paymentId, String by) {
-        RazorpayClient.Payment payment;
+        var provider = providers.of(topUp.provider());
+        PaymentProvider.Payment payment;
         try {
-            payment = razorpay.fetchPayment(paymentId);
-        } catch (RazorpayClient.Refused e) {
-            throw ApiProblem.of(Problem.PAYMENT_NOT_VERIFIED, "Razorpay doesn't know payment " + paymentId + ".");
-        } catch (RazorpayClient.Unreachable e) {
-            throw ApiProblem.of(Problem.PAYMENTS_UNAVAILABLE, "Razorpay can't be reached to check the payment.");
+            payment = provider.fetchPayment(paymentId);
+        } catch (PaymentProvider.Refused e) {
+            throw ApiProblem.of(
+                    Problem.PAYMENT_NOT_VERIFIED, provider.title() + " doesn't know payment " + paymentId + ".");
+        } catch (PaymentProvider.Unreachable e) {
+            throw ApiProblem.of(
+                    Problem.PAYMENTS_UNAVAILABLE, provider.title() + " can't be reached to check the payment.");
         }
         return credit(topUp, payment, by);
     }
 
     /** The same, for a payment already fetched (the reconciliation lists them). */
-    Outcome credit(TopUp topUp, RazorpayClient.Payment payment, String by) {
+    Outcome credit(TopUp topUp, PaymentProvider.Payment payment, String by) {
         if (!topUp.orderId().equals(payment.orderId())
-                || payment.amount() != topUp.amount().minorUnits()
-                || !"INR".equals(payment.currency())) {
+                || payment.credit() != topUp.amount().minorUnits()
+                || payment.tax() < 0
+                || !topUp.amount().currencyCode().equals(payment.currency())) {
             log.error(
-                    "Payment {} isn't top-up {}'s: order {}, {} {} (expected order {}, {} INR)",
+                    "Payment {} isn't top-up {}'s: order {}, {} {} with {} tax (expected order {}, {} before tax)",
                     payment.id(),
                     topUp.id(),
                     payment.orderId(),
                     payment.amount(),
                     payment.currency(),
+                    payment.tax(),
                     topUp.orderId(),
-                    topUp.amount().minorUnits());
+                    topUp.amount());
             metrics.mismatched();
             throw ApiProblem.of(
-                    Problem.PAYMENT_NOT_VERIFIED, "Razorpay's payment isn't for this top-up's order and amount.");
+                    Problem.PAYMENT_NOT_VERIFIED,
+                    providers.of(topUp.provider()).title() + "'s payment isn't for this top-up's order and amount.");
         }
         if ("failed".equals(payment.status())) {
             failed(topUp, payment.id(), payment.method(), payment.errorDescription());
@@ -339,27 +402,23 @@ class TopUps {
             var lot = ledger.openLot(
                     locked.userId(), CreditLot.Kind.PURCHASED, TOPUP_REF, locked.id(), locked.amount(), null);
             var txnId = txnId(payment.id());
+            var added = locked.amount().withMinorUnits(payment.tax());
             var entries = new java.util.ArrayList<LedgerEntry>(List.of(
-                    LedgerEntry.debit(Account.GATEWAY_CLEARING, null, locked.amount()),
+                    LedgerEntry.debit(
+                            Account.GATEWAY_CLEARING, null, locked.amount().plus(added)),
                     LedgerEntry.creditLot(Account.RENTER_PURCHASED, locked.userId(), locked.amount(), lot.id())));
-            // per_topup (ADR 0039): the top-up's tax invoice makes the GST inside what was paid owed now, against the
-            // lot it bought, whose credit carries it as it's spent.
-            var tax = gst.perTopUp()
-                    ? gst.taxInside(locked.amount())
-                    : locked.amount().none();
-            if (tax.isPositive()) {
-                entries.add(new LedgerEntry(Account.GST_ON_UNUSED_CREDIT, null, tax, Direction.DEBIT, lot.id()));
-                entries.addAll(gst.owed(locked.userId(), tax, true));
-            }
+            entries.addAll(
+                    taxes.of(locked.userId(), locked.amount()).bought(locked.userId(), lot, locked.amount(), added));
             ledger.post(new LedgerTransaction(txnId, TOPUP_REF, locked.id(), entries));
             jdbc.sql("""
                             update billing.topups
                             set status = 'paid', payment_id = :paymentId, method = :method, card_network = :network,
-                                card_last4 = :last4, failure_reason = null, credited_by = :by, txn_id = :txnId,
+                                card_last4 = :last4, tax_minor = :tax, checkout_url = null, failure_reason = null, credited_by = :by, txn_id = :txnId,
                                 paid_at = :now, updated_at = :now
                             where id = :id
                             """)
                     .param("paymentId", payment.id())
+                    .param("tax", payment.tax())
                     .param("method", payment.method())
                     .param("network", payment.cardNetwork())
                     .param("last4", payment.cardLast4())
@@ -369,18 +428,14 @@ class TopUps {
                     .param("id", locked.id())
                     .update();
             payers.keep(locked.id(), locked.userId(), payment.vpa());
-            invoices.forTopUp(find(locked.id()).orElseThrow());
+            invoices.forTopUp(find(locked.id()).orElseThrow(), payment.buyer());
             events.publishEvent(new TopUpConfirmed(
                     locked.id(), locked.userId(), locked.amount().minorUnits()));
             metrics.paid(payment.method(), Duration.between(payment.createdAt(), clock.instant()));
             return true;
         }));
         if (credited) {
-            log.info(
-                    "Top-up {} credited ({} paise, by {})",
-                    topUp.id(),
-                    topUp.amount().minorUnits(),
-                    by);
+            log.info("Top-up {} credited ({}, by {})", topUp.id(), topUp.amount(), by);
         }
         return credited ? Outcome.CREDITED : Outcome.ALREADY_CREDITED;
     }
@@ -498,8 +553,11 @@ class TopUps {
                 rs.getObject("id", UUID.class),
                 rs.getObject("user_id", UUID.class),
                 Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
+                Money.of(rs.getLong("tax_minor"), rs.getString("currency")),
+                Markets.of(Markets.PaymentBy.class, rs.getString("provider")),
                 rs.getString("receipt"),
                 rs.getString("order_id"),
+                rs.getString("checkout_url"),
                 Status.fromDb(rs.getString("status")),
                 rs.getString("payment_id"),
                 rs.getString("method"),

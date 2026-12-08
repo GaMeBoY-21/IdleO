@@ -1,7 +1,10 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.OutsideService;
 import com.idleo.controlplane.OutsideServices;
+import com.idleo.controlplane.Paise;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -16,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -32,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 @EnableConfigurationProperties({RazorpayProperties.class, PayerHashProperties.class})
-class RazorpayClient {
+class RazorpayClient implements PaymentProvider {
 
     /** The most a list call returns at once (the documentation's maximum). */
     static final int PAGE = 100;
@@ -51,87 +55,67 @@ class RazorpayClient {
         this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
     }
 
-    /** An order (https://razorpay.com/docs/api/orders/create/). */
-    record Order(
-            String id,
-            long amount,
-            String currency,
-            @Nullable String receipt,
-            String status) {}
-
-    /**
-     * A payment (https://razorpay.com/docs/api/payments/fetch-with-id/): {@code card} is there only when Razorpay
-     * includes the card entity (a webhook does), and then only its network and last four digits are kept.
-     */
-    record Payment(
-            String id,
-            long amount,
-            String currency,
-            String status,
-            @Nullable String orderId,
-            @Nullable String method,
-            boolean captured,
-            long amountRefunded,
-            @Nullable String cardNetwork,
-            @Nullable String cardLast4,
-            @Nullable String vpa,
-            @Nullable String errorCode,
-            @Nullable String errorDescription,
-            Instant createdAt) {}
-
-    /** A refund (https://razorpay.com/docs/api/refunds/create-normal/): pending, processed or failed. */
-    record Refund(
-            String id,
-            String paymentId,
-            long amount,
-            String currency,
-            String status,
-            @Nullable String receipt) {}
-
-    /** Razorpay answered with an error. */
-    static final class Refused extends RuntimeException {
-        private static final long serialVersionUID = 1L;
-
-        final int status;
-        final @Nullable String code;
-
-        Refused(int status, @Nullable String code, String description) {
-            super(description);
-            this.status = status;
-            this.code = code;
-        }
+    @Override
+    public Markets.PaymentBy by() {
+        return Markets.PaymentBy.RAZORPAY;
     }
 
-    /** Razorpay couldn't be reached, or answered with something that isn't its API's. */
-    static final class Unreachable extends RuntimeException {
-        private static final long serialVersionUID = 1L;
-
-        Unreachable(String message, @Nullable Throwable cause) {
-            super(message, cause);
-        }
+    @Override
+    public String title() {
+        return "Razorpay";
     }
 
-    Order createOrder(long amountPaise, String receipt, Map<String, String> notes) {
+    @Override
+    public boolean enabled() {
+        return properties.enabled();
+    }
+
+    /** Razorpay is India's (ADR 0066): never an amount in another currency sent to it as rupees. */
+    @Override
+    public boolean takes(Money money) {
+        return money.currency().equals(Paise.INR);
+    }
+
+    /** An order (https://razorpay.com/docs/api/orders/create/), paid in Checkout on our own page. */
+    @Override
+    public Order order(UUID topUpId, Money credit, String receipt, boolean addTax) {
+        if (addTax) {
+            throw new IllegalArgumentException("Razorpay works out no tax");
+        }
+        return createOrder(rupees(credit), receipt, Map.of("topup_id", topUpId.toString()));
+    }
+
+    private long rupees(Money money) {
+        if (!takes(money)) {
+            throw new IllegalArgumentException("Razorpay takes INR only, not " + money.currencyCode());
+        }
+        return money.minorUnits();
+    }
+
+    /** Checkout hands the payment to our page, which confirms it with its signature: there's nothing to look up. */
+    @Override
+    public @Nullable Payment paymentOf(String orderId) {
+        return null;
+    }
+
+    private Order createOrder(long amountPaise, String receipt, Map<String, String> notes) {
         var body = new LinkedHashMap<String, Object>();
         body.put("amount", amountPaise);
         body.put("currency", "INR");
         body.put("receipt", receipt);
         body.put("notes", notes);
         var node = call("POST", "/v1/orders", body);
-        return new Order(
-                text(node, "id"),
-                node.path("amount").asLong(),
-                text(node, "currency"),
-                optional(node, "receipt"),
-                text(node, "status"));
+        return new Order(text(node, "id"), node.path("amount").asLong(), text(node, "currency"), null);
     }
 
-    Payment fetchPayment(String paymentId) {
+    @Override
+    public Payment fetchPayment(String paymentId) {
         return payment(call("GET", "/v1/payments/" + encode(paymentId), null));
     }
 
     /** Every payment created from {@code from} to {@code to}, a page of 100 at a time. */
-    List<Payment> payments(Instant from, Instant to) {
+    @Override
+    public List<Payment> payments(Instant from, Instant to) {
         var all = new ArrayList<Payment>();
         for (int skip = 0; ; skip += PAGE) {
             var page = call(
@@ -222,7 +206,8 @@ class RazorpayClient {
     }
 
     /** Every refund created from {@code from} to {@code to}, a page of 100 at a time. */
-    List<Refund> refunds(Instant from, Instant to) {
+    @Override
+    public List<Refund> refunds(Instant from, Instant to) {
         var all = new ArrayList<Refund>();
         for (int skip = 0; ; skip += PAGE) {
             var page = call(
@@ -239,18 +224,19 @@ class RazorpayClient {
     }
 
     /**
-     * Refunds {@code amountPaise} of a payment, at the normal speed, always to where it was paid from. {@code receipt}
+     * Refunds {@code amount} of a payment, at the normal speed, always to where it was paid from. {@code receipt}
      * is ours (letters, digits and underscores, at least 10 of them) and goes as the request's idempotency key too, in
      * {@code X-Refund-Idempotency}: the same receipt with the same body, which the caller makes from the same part every
      * time, refunds nothing twice however often it's sent, so a request whose answer was lost can be sent again.
      * Razorpay answers 409 while a request with the key is still being worked on: send it again later, as it was.
      */
-    Refund refund(String paymentId, long amountPaise, String receipt, Map<String, String> notes) {
+    @Override
+    public Refund refund(String paymentId, Money amount, String receipt, UUID refundId) {
         var body = new LinkedHashMap<String, Object>();
-        body.put("amount", amountPaise);
+        body.put("amount", rupees(amount));
         body.put("speed", "normal");
         body.put("receipt", receipt);
-        body.put("notes", notes);
+        body.put("notes", Map.of("refund_id", refundId.toString()));
         return refund(call(
                 "POST",
                 "/v1/payments/" + encode(paymentId) + "/refund",
@@ -259,7 +245,8 @@ class RazorpayClient {
     }
 
     /** The refunds of one payment (https://razorpay.com/docs/api/refunds/fetch-multiple-refund-payment/). */
-    List<Refund> refundsOf(String paymentId) {
+    @Override
+    public List<Refund> refundsOf(String paymentId) {
         var all = new ArrayList<Refund>();
         call("GET", "/v1/payments/" + encode(paymentId) + "/refunds?count=" + PAGE, null)
                 .path("items")
@@ -267,12 +254,17 @@ class RazorpayClient {
         return all;
     }
 
+    /**
+     * A payment (https://razorpay.com/docs/api/payments/fetch-with-id/): {@code card} is there only when Razorpay
+     * includes the card entity (a webhook does). GST is inside our price, so Razorpay adds no tax.
+     */
     Payment payment(JsonNode node) {
         var card = node.path("card");
         var created = node.path("created_at");
         return new Payment(
                 text(node, "id"),
                 node.path("amount").asLong(),
+                0,
                 text(node, "currency"),
                 text(node, "status"),
                 optional(node, "order_id"),
@@ -282,8 +274,8 @@ class RazorpayClient {
                 card.isObject() ? optional(card, "network") : null,
                 card.isObject() ? optional(card, "last4") : null,
                 optional(node, "vpa"),
-                optional(node, "error_code"),
                 optional(node, "error_description"),
+                null,
                 created.isNumber() ? Instant.ofEpochSecond(created.asLong()) : Instant.EPOCH);
     }
 

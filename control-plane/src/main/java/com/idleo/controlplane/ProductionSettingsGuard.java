@@ -65,6 +65,8 @@ import org.springframework.util.unit.DataSize;
  *       machine (ADR 0051);
  *   <li>Razorpay's test keys, an API other than Razorpay's (the fake), live keys without a webhook secret or without
  *       the GSTIN, legal name and address invoices carry, or TCS on (ADR 0039); and live keys anywhere but prod;
+ *   <li>any Stripe key, as only its test mode is built (ADR 0066), an API other than Stripe's, or a {@code
+ *       billing.web-app-url} that is plain HTTP or on this machine; and Stripe's live keys in every profile;
  *   <li>RazorpayX's test keys, an API other than Razorpay's, keys without a webhook secret or account number, live keys
  *       before the CA has confirmed the TDS settings ({@code legal.tds.confirmed}), no PAN key or the tests' one, or the
  *       fake PAN check (ADR 0040); and RazorpayX's live keys anywhere but prod;
@@ -141,6 +143,11 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
         var environment = beanFactory.getBean(Environment.class);
+        // Stripe is test mode only until its live mode is built and reviewed (ADR 0066): no profile may hold a live
+        // key.
+        if (stripeKey(Binder.get(environment)).matches("(sk|rk)_live_.*")) {
+            throw new IllegalStateException("Refusing to start with Stripe's live keys: only its test mode is built");
+        }
         if (!environment.matchesProfiles("prod")) {
             // Live keys take real money: only production may hold them (ADR 0039).
             if (Binder.get(environment)
@@ -394,6 +401,10 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         return problems;
     }
 
+    private static String stripeKey(Binder binder) {
+        return binder.bind("stripe.secret-key", String.class).orElse("").strip();
+    }
+
     /**
      * Money in (ADR 0039): production may run without Razorpay (payments off), but with a key only live keys, Razorpay's
      * own API, a webhook secret, and a GSTIN, legal name and address to put on the invoices; and never TCS, which
@@ -401,6 +412,17 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
      */
     static List<String> paymentProblems(Binder binder) {
         var problems = new ArrayList<String>();
+        var stripeUrl = binder.bind("stripe.api-url", String.class).orElse("https://api.stripe.com");
+        if (!stripeUrl.strip().replaceAll("/+$", "").equals("https://api.stripe.com")) {
+            problems.add("stripe.api-url " + stripeUrl + " isn't Stripe's");
+        }
+        if (!stripeKey(binder).isEmpty()) {
+            problems.add("stripe.secret-key is a test key, and production takes no pretend money");
+        }
+        var paidBackTo = binder.bind("billing.web-app-url", String.class).orElse("");
+        if (!paidBackTo.isEmpty() && isDevelopmentIssuer(paidBackTo)) {
+            problems.add("billing.web-app-url " + paidBackTo + " is plain HTTP or on this machine");
+        }
         var apiUrl = binder.bind("billing.razorpay.api-url", String.class).orElse("https://api.razorpay.com");
         if (!apiUrl.strip().replaceAll("/+$", "").equals("https://api.razorpay.com")) {
             problems.add("billing.razorpay.api-url " + apiUrl + " isn't Razorpay's");

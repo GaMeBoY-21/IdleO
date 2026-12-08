@@ -84,7 +84,7 @@ export function useAskRefund() {
   });
 }
 
-/** Orders a top-up: Razorpay's order, which Checkout then pays. The key belongs to this press of Pay. */
+/** Orders a top-up: Razorpay's order, which Checkout then pays, or the provider's own page to pay on (ADR 0066). The key belongs to this press of Pay. */
 export function orderTopUp(amountPaise: number, idempotencyKey: string): Promise<TopUp> {
   return data(
     api.POST("/v1/wallet/topups", {
@@ -109,6 +109,11 @@ export function confirmTopUp(
       },
     }),
   );
+}
+
+/** Back from the provider's own page (ADR 0066): the server asks the provider whether the person paid. */
+export function checkTopUp(id: string): Promise<TopUp> {
+  return data(api.POST("/v1/wallet/topups/{id}/check", { params: { path: { id } } }));
 }
 
 export function fetchTopUp(id: string): Promise<TopUp> {

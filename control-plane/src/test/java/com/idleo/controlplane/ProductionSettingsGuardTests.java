@@ -443,6 +443,22 @@ class ProductionSettingsGuardTests {
     }
 
     @Test
+    void stripeIsTestModeOnlySoNoProfileTakesALiveKeyAndProdTakesNone() {
+        prod("identity.issuers[0].issuer-uri=" + GOOGLE, "stripe.secret-key=rk_live_fake")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("only its test mode is built"));
+        prod("identity.issuers[0].issuer-uri=" + GOOGLE, "stripe.secret-key=sk_test_fake")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("stripe.secret-key is a test key"));
+        prod("identity.issuers[0].issuer-uri=" + GOOGLE, "stripe.api-url=http://localhost:8095")
+                .run(context -> assertThat(context).hasFailed().getFailure().hasMessageContaining("stripe.api-url"));
+    }
+
+    @Test
     void prodTakesPaymentsOnlyWithLiveKeysRazorpaysApiAWebhookSecretAndWhatInvoicesNeed() {
         var live = new String[] {
             "identity.issuers[0].issuer-uri=" + GOOGLE,

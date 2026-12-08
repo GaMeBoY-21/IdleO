@@ -74,9 +74,11 @@ class MaintenanceModeTests {
                         "POST /v1/email-events/resend",
                         "POST /v1/me/sign-out-everywhere",
                         "POST /v1/payments/razorpay/webhook",
+                        "POST /v1/payments/stripe/webhook",
                         "POST /v1/payouts/razorpayx/webhook",
                         "POST /v1/sessions/{id}/cancel",
                         "POST /v1/sessions/{id}/stop",
+                        "POST /v1/wallet/topups/{id}/check",
                         "POST /v1/wallet/topups/{id}/confirm");
     }
 

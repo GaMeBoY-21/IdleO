@@ -1713,6 +1713,7 @@ class TopUpResponse(BaseModel):
     amount_paise: Annotated[int, Field(alias="amountPaise")]
     card_last4: Annotated[str | None, Field(alias="cardLast4")] = None
     card_network: Annotated[str | None, Field(alias="cardNetwork")] = None
+    checkout_url: Annotated[str | None, Field(alias="checkoutUrl")] = None
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
     currency: str
     failure_reason: Annotated[str | None, Field(alias="failureReason")] = None
@@ -1721,7 +1722,9 @@ class TopUpResponse(BaseModel):
     method: str | None = None
     order_id: Annotated[str, Field(alias="orderId")]
     paid_at: Annotated[AwareDatetime | None, Field(alias="paidAt")] = None
+    provider: str
     status: str
+    tax: int
 
 
 class Topic(BaseModel):

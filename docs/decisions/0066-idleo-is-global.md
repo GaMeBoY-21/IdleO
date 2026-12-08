@@ -36,6 +36,18 @@ So everything that differs by country becomes a setting behind one interface, In
 - **No rate, no conversion.** A renter is never offered a host whose price can't be converted, and rates older than a week aren't used.
 - **Limits set in rupees** (grants, top-ups, approvals) apply in other currencies at the reference rate.
 
+### Payments
+
+- **One `PaymentProvider` interface, chosen by the market.** Top-ups, refunds, chargebacks, webhooks and the nightly reconciliation speak only to it. India keeps Razorpay as it was. Everywhere else is Stripe, until the company and its accountant choose; another provider is one more implementation and its webhook.
+- **With Stripe, people pay on Stripe's own page** (a Checkout Session), so no card detail passes through us. Coming back only asks the server to ask Stripe; credit still needs a payment Stripe's API says is paid, for this order, amount and currency.
+- **Stripe is in test mode only.** Every profile refuses a live key, and production refuses any.
+
+### Tax on credit
+
+- **One `TaxRules` interface, chosen by the market.** India's GST is as it was. Elsewhere Stripe Tax works the tax out from the address and tax number given on its page, and adds it to the credit.
+- **That tax is never credit.** It goes straight to `sales_tax`, goes back with a refund in proportion, and isn't frozen by a chargeback. Spending the credit isn't taxed again.
+- **A document outside India** is in its own currency with one named tax, and names the buyer as they told Stripe. It's a tax invoice where we're registered (`legal.tax.registrations`), and a receipt elsewhere.
+
 ### Where a renter's data goes
 
 A booking can ask for hosts anywhere, only in the renter's country, or only in the EU. The scheduler reads each host's country and no renter is told it. The session does show the host's currency when it's converted, because both sides of a price have to be plain.

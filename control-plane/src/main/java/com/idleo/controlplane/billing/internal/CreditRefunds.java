@@ -3,6 +3,7 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.OneAtATime;
@@ -61,7 +62,7 @@ class CreditRefunds {
     private static final Logger log = LoggerFactory.getLogger(CreditRefunds.class);
 
     private final Ledger ledger;
-    private final RazorpayClient razorpay;
+    private final PaymentProviders providers;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final IdGenerator ids;
@@ -77,7 +78,7 @@ class CreditRefunds {
 
     CreditRefunds(
             Ledger ledger,
-            RazorpayClient razorpay,
+            PaymentProviders providers,
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
             IdGenerator ids,
@@ -93,7 +94,7 @@ class CreditRefunds {
         this.reservations = reservations;
         this.profiles = profiles;
         this.ledger = ledger;
-        this.razorpay = razorpay;
+        this.providers = providers;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.ids = ids;
@@ -131,8 +132,10 @@ class CreditRefunds {
             String paymentId,
             UUID lotId,
             Money amount,
+            Money tax,
+            Markets.PaymentBy provider,
             String receipt,
-            @Nullable String razorpayRefundId,
+            @Nullable String providerRefundId,
             String status,
             @Nullable String failureReason) {}
 
@@ -350,22 +353,23 @@ class CreditRefunds {
         var now = now();
         for (var draw : draws) {
             var lot = ledger.lot(Objects.requireNonNull(draw.lotId()));
-            var topUp = jdbc.sql("select id, payment_id from billing.topups where id = :id")
+            var topUp = jdbc.sql("select * from billing.topups where id = :id")
                     .param("id", lot.sourceId())
-                    .query((rs, n) -> new String[] {rs.getString("id"), rs.getString("payment_id")})
+                    .query(TopUps::topUp)
                     .single();
             var partId = ids.newId();
             jdbc.sql("""
                             insert into billing.refund_parts
-                                (id, refund_id, topup_id, payment_id, lot_id, amount_paise, currency, receipt, status,
-                                 created_at, updated_at)
-                            values (:id, :refundId, :topupId::uuid, :paymentId, :lotId, :amount, :currency, :receipt, 'sending', :now,
-                                    :now)
+                                (id, refund_id, topup_id, payment_id, lot_id, amount_paise, tax_minor, currency, receipt,
+                                 status, created_at, updated_at)
+                            values (:id, :refundId, :topupId, :paymentId, :lotId, :amount, :tax, :currency, :receipt,
+                                    'sending', :now, :now)
                             """)
                     .param("id", partId)
                     .param("refundId", refund.id())
-                    .param("topupId", topUp[0])
-                    .param("paymentId", topUp[1])
+                    .param("topupId", topUp.id())
+                    .param("paymentId", topUp.paymentId())
+                    .param("tax", taxWith(topUp, draw.amount()).minorUnits())
                     .param("lotId", lot.id())
                     .param("amount", draw.amount().minorUnits())
                     .param("currency", draw.amount().currencyCode())
@@ -388,12 +392,40 @@ class CreditRefunds {
     }
 
     /**
-     * Sends every part Razorpay hasn't accepted yet: after an approval, and every minute for any that couldn't be sent
-     * (Razorpay unreachable, or still working on it). Each is sent the same way every time, its receipt as the idempotency
+     * The tax the provider added (ADR 0066) that goes back with {@code credit} of a top-up: its share, and all that's left
+     * of it with the last of the credit. Never more than was added, less what went back before.
+     */
+    private Money taxWith(TopUps.TopUp topUp, Money credit) {
+        if (!topUp.tax().isPositive()) {
+            return credit.none();
+        }
+        var before = jdbc.sql("""
+                        select coalesce(sum(amount_paise), 0), coalesce(sum(tax_minor), 0) from billing.refund_parts
+                        where topup_id = :id and status <> 'failed'
+                        """)
+                .param("id", topUp.id())
+                .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)})
+                .single();
+        long left = topUp.tax().minorUnits() - before[1];
+        if (before[0] + credit.minorUnits() >= topUp.amount().minorUnits()) {
+            return credit.withMinorUnits(left);
+        }
+        return credit.withMinorUnits(Math.min(
+                left,
+                Math.multiplyExact(topUp.tax().minorUnits(), credit.minorUnits())
+                        / topUp.amount().minorUnits()));
+    }
+
+    /** A part and who took its payment. */
+    private static final String PARTS =
+            "select p.*, t.provider from billing.refund_parts p join billing.topups t on t.id = p.topup_id ";
+
+    /**
+     * Sends every part its provider hasn't accepted yet: after an approval, and every minute for any that couldn't be sent
+     * (out of reach, or still working on it). Each is sent the same way every time, its receipt as the idempotency
      * key, so a part whose answer was lost is answered with the refund already made, never refunded again; a 409 means
-     * Razorpay is still working on that key, and the part stays as it is until the next turn.
-     * One instance at a time (ADR 0047): Razorpay takes no idempotency key for a refund, so two instances sending the
-     * same part at once could refund it twice. An instance that finds another sending leaves the parts to it.
+     * the provider is still working on that key, and the part stays as it is until the next turn.
+     * One instance at a time (ADR 0047), so two never send the same part at once. An instance that finds another sending leaves the parts to it.
      */
     @Scheduled(fixedDelayString = "${billing.refunds.send-every}")
     void send() {
@@ -401,45 +433,51 @@ class CreditRefunds {
     }
 
     private void sendParts() {
-        var sending = jdbc.sql("select * from billing.refund_parts where status = 'sending' order by created_at")
+        var sending = jdbc.sql(PARTS + "where p.status = 'sending' order by p.created_at")
                 .query(CreditRefunds::part)
                 .list();
         for (var part : sending) {
-            RazorpayClient.Refund answer;
+            var provider = providers.of(part.provider());
+            PaymentProvider.Refund answer;
             try {
-                answer = razorpay.refund(
-                        part.paymentId(),
-                        part.amount().minorUnits(),
-                        part.receipt(),
-                        Map.of("refund_id", part.refundId().toString()));
-            } catch (RazorpayClient.Refused refused) {
-                if (refused.status == 409) {
+                answer = provider.refund(
+                        part.paymentId(), part.amount().plus(part.tax()), part.receipt(), part.refundId());
+            } catch (PaymentProvider.Refused refused) {
+                if (refused.inProgress()) {
                     // The body is the same for the key every time, so this is the request still in progress.
-                    log.info("Razorpay is still working on refund part {}; it's sent again next turn", part.id());
+                    log.info(
+                            "{} is still working on refund part {}; it's sent again next turn",
+                            provider.title(),
+                            part.id());
                     continue;
                 }
                 var earlier = existing(part);
                 if (earlier.isEmpty()) {
-                    log.error("Razorpay refused refund part {}: {}", part.id(), refused.getMessage());
+                    log.error("{} refused refund part {}: {}", provider.title(), part.id(), refused.getMessage());
                     failed(part.id(), null, refused.getMessage());
                     continue;
                 }
                 answer = earlier.get();
-            } catch (RazorpayClient.Unreachable unreachable) {
+            } catch (PaymentProvider.Unreachable unreachable) {
                 log.warn("Refund part {} couldn't be sent: {}; trying again", part.id(), unreachable.getMessage());
                 continue;
             }
-            settle(part.id(), answer);
+            try {
+                settle(part.id(), answer);
+            } catch (RuntimeException e) {
+                // It stays as it is, for the next turn and the reconciliation: it never holds up the others.
+                log.error("Refund part {} was sent and couldn't be booked", part.id(), e);
+            }
         }
     }
 
     /**
-     * The refund Razorpay already made for a part, by its receipt: when a send is refused for anything but a request in
+     * The refund the provider already made for a part, by its receipt: when a send is refused for anything but a request in
      * progress (the payment already refunded that far, say), the part may still have gone through.
      */
-    private Optional<RazorpayClient.Refund> existing(Part part) {
+    private Optional<PaymentProvider.Refund> existing(Part part) {
         try {
-            return razorpay.refundsOf(part.paymentId()).stream()
+            return providers.of(part.provider()).refundsOf(part.paymentId()).stream()
                     .filter(refund -> part.receipt().equals(refund.receipt()))
                     .findFirst();
         } catch (RuntimeException e) {
@@ -447,11 +485,11 @@ class CreditRefunds {
         }
     }
 
-    /** Razorpay said where a part's refund stands: processed, pending (wait for its webhook) or failed. */
-    void settle(UUID partId, RazorpayClient.Refund refund) {
+    /** The provider said where a part's refund stands: processed, pending (wait for its webhook) or failed. */
+    void settle(UUID partId, PaymentProvider.Refund refund) {
         switch (refund.status()) {
             case "processed" -> processed(partId, refund.id());
-            case "failed" -> failed(partId, refund.id(), "Razorpay couldn't refund this payment");
+            case "failed" -> failed(partId, refund.id(), "The payment couldn't be refunded");
             default ->
                 jdbc.sql("""
                             update billing.refund_parts
@@ -465,60 +503,60 @@ class CreditRefunds {
         }
     }
 
-    /** A {@code refund.processed} or {@code refund.failed} webhook, by Razorpay's refund id or our receipt. */
-    void fromWebhook(String razorpayRefundId, @Nullable String receipt, String status) {
-        var part = jdbc.sql("""
-                        select * from billing.refund_parts where razorpay_refund_id = :refundId or receipt = :receipt
-                        """)
-                .param("refundId", razorpayRefundId)
+    /** What a webhook says of a refund, by the provider's refund id or our receipt. */
+    void fromWebhook(String providerRefundId, @Nullable String receipt, String status) {
+        var part = jdbc.sql(PARTS + "where p.razorpay_refund_id = :refundId or p.receipt = :receipt")
+                .param("refundId", providerRefundId)
                 .param("receipt", receipt == null ? "" : receipt)
                 .query(CreditRefunds::part)
                 .optional();
         if (part.isEmpty()) {
-            log.warn("Razorpay refund {} isn't one of ours", razorpayRefundId);
+            log.warn("Refund {} isn't one of ours", providerRefundId);
             return;
         }
         switch (status) {
-            case "processed" -> processed(part.get().id(), razorpayRefundId);
-            case "failed" -> failed(part.get().id(), razorpayRefundId, "Razorpay couldn't refund this payment");
+            case "processed" -> processed(part.get().id(), providerRefundId);
+            case "failed" -> failed(part.get().id(), providerRefundId, "The payment couldn't be refunded");
             default -> {}
         }
     }
 
     /** The part is back with the person: out of {@code refunds_pending}, and a credit note against its top-up. */
-    private void processed(UUID partId, String razorpayRefundId) {
+    private void processed(UUID partId, String providerRefundId) {
         transactions.executeWithoutResult(status -> {
             var part = lockPart(partId);
             if (part.status().equals("processed") || part.status().equals("failed")) {
                 return;
             }
             var refund = find(part.refundId()).orElseThrow();
-            ledger.post(new LedgerTransaction(
-                    derived(PROCESSED_REF, partId.toString()),
-                    PROCESSED_REF,
-                    partId,
-                    List.of(
-                            LedgerEntry.debit(Account.REFUNDS_PENDING, refund.userId(), part.amount()),
-                            LedgerEntry.credit(Account.GATEWAY_CLEARING, null, part.amount()))));
+            var back = part.amount().plus(part.tax());
+            var entries = new ArrayList<LedgerEntry>(List.of(
+                    LedgerEntry.debit(Account.REFUNDS_PENDING, refund.userId(), part.amount()),
+                    LedgerEntry.credit(Account.GATEWAY_CLEARING, null, back)));
+            if (part.tax().isPositive()) {
+                entries.add(LedgerEntry.debit(Account.SALES_TAX, null, part.tax()));
+            }
+            ledger.post(
+                    new LedgerTransaction(derived(PROCESSED_REF, partId.toString()), PROCESSED_REF, partId, entries));
             jdbc.sql("""
                             update billing.refund_parts
                             set status = 'processed', razorpay_refund_id = :refundId, updated_at = :now
                             where id = :id
                             """)
-                    .param("refundId", razorpayRefundId)
+                    .param("refundId", providerRefundId)
                     .param("now", Timestamp.from(now()))
                     .param("id", partId)
                     .update();
             invoices.ofTopUp(part.topUpId())
                     .ifPresent(invoice -> invoices.creditNote(
-                            invoice.id(), part.amount(), "credit refunded to where it was paid from"));
+                            invoice.id(), back, part.tax(), "credit refunded to where it was paid from"));
             finish(refund.id());
             metrics.refunded();
         });
     }
 
     /** The part couldn't be refunded: its credit, and the GST it carried, come back to the lot it left. */
-    private void failed(UUID partId, @Nullable String razorpayRefundId, String reason) {
+    private void failed(UUID partId, @Nullable String providerRefundId, String reason) {
         transactions.executeWithoutResult(status -> {
             var part = lockPart(partId);
             if (part.status().equals("processed") || part.status().equals("failed")) {
@@ -542,7 +580,7 @@ class CreditRefunds {
                                 failure_reason = :reason, updated_at = :now
                             where id = :id
                             """)
-                    .param("refundId", razorpayRefundId)
+                    .param("refundId", providerRefundId)
                     .param("reason", reason)
                     .param("now", Timestamp.from(now()))
                     .param("id", partId)
@@ -624,7 +662,7 @@ class CreditRefunds {
     }
 
     List<Part> parts(UUID refundId) {
-        return jdbc.sql("select * from billing.refund_parts where refund_id = :id order by created_at, id")
+        return jdbc.sql(PARTS + "where p.refund_id = :id order by p.created_at, p.id")
                 .param("id", refundId)
                 .query(CreditRefunds::part)
                 .list();
@@ -639,7 +677,7 @@ class CreditRefunds {
     }
 
     private Part lockPart(UUID id) {
-        return jdbc.sql("select * from billing.refund_parts where id = :id for update")
+        return jdbc.sql(PARTS + "where p.id = :id for update of p")
                 .param("id", id)
                 .query(CreditRefunds::part)
                 .single();
@@ -682,6 +720,8 @@ class CreditRefunds {
                 rs.getString("payment_id"),
                 rs.getObject("lot_id", UUID.class),
                 Money.of(rs.getLong("amount_paise"), rs.getString("currency")),
+                Money.of(rs.getLong("tax_minor"), rs.getString("currency")),
+                Markets.of(Markets.PaymentBy.class, rs.getString("provider")),
                 rs.getString("receipt"),
                 rs.getString("razorpay_refund_id"),
                 rs.getString("status"),

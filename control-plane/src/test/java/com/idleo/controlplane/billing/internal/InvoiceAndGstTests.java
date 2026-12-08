@@ -8,9 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Paise;
@@ -88,6 +90,12 @@ class InvoiceAndGstTests {
     @Autowired
     InvoicePdf pdf;
 
+    @Autowired
+    AccountProfiles profiles;
+
+    @Autowired
+    Markets markets;
+
     private final JsonMapper json = JsonMapper.builder().build();
 
     @AfterEach
@@ -120,7 +128,18 @@ class InvoiceAndGstTests {
     }
 
     private Invoices invoices(Gst gst) {
-        return new Invoices(jdbc, ids, oneAtATime, clock, gst, audit, transactionManager);
+        var india = new IndiaTaxRules(gst, new BillingDetails(jdbc, clock, gst));
+        return new Invoices(
+                jdbc,
+                ids,
+                oneAtATime,
+                clock,
+                gst,
+                new Taxes(List.of(india), profiles, markets),
+                india,
+                profiles,
+                audit,
+                transactionManager);
     }
 
     private TestUser renterIn(String state) throws Exception {
@@ -327,7 +346,7 @@ class InvoiceAndGstTests {
             var calls = new ArrayList<Callable<String>>();
             for (var each : topUps) {
                 calls.add(() -> new TransactionTemplate(transactionManager)
-                        .execute(status -> invoices.forTopUp(each).number()));
+                        .execute(status -> invoices.forTopUp(each, null).number()));
             }
             for (var result : pool.invokeAll(calls)) {
                 numbers.add(result.get());
@@ -344,7 +363,8 @@ class InvoiceAndGstTests {
         }
         assertThat(sequences).hasSize(before.size() + 24);
         // The same top-up again gets its one document back, under the same number.
-        var again = new TransactionTemplate(transactionManager).execute(status -> invoices.forTopUp(topUps.getFirst()));
+        var again = new TransactionTemplate(transactionManager)
+                .execute(status -> invoices.forTopUp(topUps.getFirst(), null));
         assertThat(numbers).contains(again.number());
     }
 
@@ -363,7 +383,7 @@ class InvoiceAndGstTests {
         var invoices = invoices(new Gst(with("", LegalSettings.InvoiceMode.PER_TOPUP), jdbc));
         var user = renterIn("29");
         var receipt = new TransactionTemplate(transactionManager)
-                .execute(status -> invoices.forTopUp(topUp(user.id(), 50_000)));
+                .execute(status -> invoices.forTopUp(topUp(user.id(), 50_000), null));
 
         assertThat(receipt.kind()).isEqualTo(Invoices.Kind.RECEIPT);
         assertThat(receipt.document().path("notice").asString()).isEqualTo(Invoices.NOT_A_TAX_INVOICE);
@@ -377,7 +397,7 @@ class InvoiceAndGstTests {
         var invoices = invoices(new Gst(with(KARNATAKA_GSTIN, LegalSettings.InvoiceMode.PER_TOPUP), jdbc));
         var elsewhere = renterIn("27");
         var invoice = new TransactionTemplate(transactionManager)
-                .execute(status -> invoices.forTopUp(topUp(elsewhere.id(), 50_000)));
+                .execute(status -> invoices.forTopUp(topUp(elsewhere.id(), 50_000), null));
 
         assertThat(invoice.kind()).isEqualTo(Invoices.Kind.TAX_INVOICE);
         assertThat(invoice.taxable()).isEqualTo(Paise.of(42_373));
@@ -395,7 +415,7 @@ class InvoiceAndGstTests {
         var service = new SessionChargeService(ledger, reservations, 20, legal, clock, gst, TestRates.none());
         var renter = renterIn("29");
         var receipt = new TransactionTemplate(transactionManager)
-                .execute(status -> invoices.forTopUp(topUp(renter.id(), 20_000)));
+                .execute(status -> invoices.forTopUp(topUp(renter.id(), 20_000), null));
         assertThat(receipt.kind()).isEqualTo(Invoices.Kind.RECEIPT);
         assertThat(receipt.document().has("notice")).isFalse();
 
@@ -439,7 +459,7 @@ class InvoiceAndGstTests {
         var invoices = invoices(new Gst(with(KARNATAKA_GSTIN, LegalSettings.InvoiceMode.PER_TOPUP), jdbc));
         var renter = renterIn("29");
         var tx = new TransactionTemplate(transactionManager);
-        var invoice = tx.execute(status -> invoices.forTopUp(topUp(renter.id(), 50_000)));
+        var invoice = tx.execute(status -> invoices.forTopUp(topUp(renter.id(), 50_000), null));
 
         var note = tx.execute(status -> invoices.creditNote(invoice.id(), Paise.of(25_000), "refund of unused credit"));
         assertThat(note.kind()).isEqualTo(Invoices.Kind.CREDIT_NOTE);
@@ -526,7 +546,7 @@ class InvoiceAndGstTests {
         var invoices = invoices(new Gst(with(KARNATAKA_GSTIN, LegalSettings.InvoiceMode.PER_TOPUP), jdbc));
         var renter = renterIn("27");
         var invoice = new TransactionTemplate(transactionManager)
-                .execute(status -> invoices.forTopUp(topUp(renter.id(), 12_345)));
+                .execute(status -> invoices.forTopUp(topUp(renter.id(), 12_345), null));
 
         var first = pdf.render(invoice.document());
         var second = pdf.render(invoice.document());

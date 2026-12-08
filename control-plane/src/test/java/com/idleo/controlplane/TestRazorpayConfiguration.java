@@ -2,6 +2,7 @@ package com.idleo.controlplane;
 
 import com.idleo.controlplane.razorpay.FakeRazorpay;
 import com.idleo.controlplane.razorpay.FakeRazorpayX;
+import com.idleo.controlplane.stripe.FakeStripe;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
@@ -19,9 +20,16 @@ public class TestRazorpayConfiguration {
     /** The fake RazorpayX (ADR 0040), for payouts, with its own keys, webhook secret and account. */
     public static final FakeRazorpayX RAZORPAYX = new FakeRazorpayX(0);
 
+    /** The fake Stripe (ADR 0066), for the countries it's used in. */
+    public static final FakeStripe STRIPE = new FakeStripe();
+
     @Bean
     DynamicPropertyRegistrar razorpayProperties() {
         return registry -> {
+            registry.add("stripe.api-url", STRIPE::url);
+            registry.add("stripe.secret-key", () -> FakeStripe.SECRET_KEY);
+            registry.add("stripe.webhook-secret", () -> FakeStripe.WEBHOOK_SECRET);
+            registry.add("stripe.connect-webhook-secret", () -> FakeStripe.CONNECT_WEBHOOK_SECRET);
             registry.add("billing.razorpay.api-url", RAZORPAY::url);
             registry.add("billing.razorpay.key-id", () -> FakeRazorpay.KEY_ID);
             registry.add("billing.razorpay.key-secret", () -> FakeRazorpay.KEY_SECRET);

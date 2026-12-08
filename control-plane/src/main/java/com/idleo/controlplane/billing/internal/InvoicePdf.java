@@ -1,11 +1,13 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PdfStyle;
-import com.idleo.controlplane.Rupees;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,16 +24,18 @@ import tools.jackson.databind.JsonNode;
  * An invoice, receipt or credit note as a PDF (ADR 0039), made on the server from the document as it was issued, with
  * PDFBox (pinned in the pom) and the web app's own face, Inter, embedded from the jar ({@link PdfStyle}): a
  * white page, dark text, colour only for accents. Nothing is fetched while it renders, and the same document always makes
- * the same pages. Amounts are rupees with two decimals ({@link Rupees}).
+ * the same pages. Amounts are in the document's currency ({@link MoneyText}), and days in the buyer's time zone.
  */
 @Component
 class InvoicePdf {
 
     private static final float MARGIN = 48;
-    private static final DateTimeFormatter DAY =
-            DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH).withZone(Invoices.INDIA);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     byte[] render(JsonNode document) {
+        // A document from before there were other countries (ADR 0066) names neither: it's India's.
+        var currency = document.path("currency").asString("INR");
+        var day = DAY.withZone(ZoneId.of(document.path("timeZone").asString(Invoices.INDIA.getId())));
         try (var pdf = new PDDocument();
                 var out = new ByteArrayOutputStream()) {
             var regular = PdfStyle.font(pdf, "Inter-Regular.ttf");
@@ -48,20 +52,20 @@ class InvoicePdf {
             info.setModificationDate(issued);
             try (var page1 = new PDPageContentStream(pdf, page)) {
                 var y = PdfStyle.letterhead(page1, bold, page.getMediaBox().getHeight() - MARGIN, MARGIN);
-                var writer = new Writer(page1, y);
+                var writer = new Writer(page1, y, currency);
                 writer.line(bold, 18, text(document, "title"));
                 if (document.hasNonNull("notice")) {
                     writer.line(bold, 11, text(document, "notice"));
                 }
                 writer.gap(6);
                 writer.line(regular, 10, "Number " + text(document, "number"));
-                writer.line(regular, 10, "Issued " + DAY.format(Instant.parse(text(document, "issuedAt"))));
+                writer.line(regular, 10, "Issued " + day.format(Instant.parse(text(document, "issuedAt"))));
                 if (document.hasNonNull("periodStart")) {
                     writer.line(
                             regular,
                             10,
-                            "For " + DAY.format(Instant.parse(text(document, "periodStart"))) + " to "
-                                    + DAY.format(Instant.parse(text(document, "periodEnd"))
+                            "For " + day.format(Instant.parse(text(document, "periodStart"))) + " to "
+                                    + day.format(Instant.parse(text(document, "periodEnd"))
                                             .minusSeconds(1)));
                 }
                 if (document.path("creditNote").hasNonNull("against")) {
@@ -79,18 +83,36 @@ class InvoicePdf {
                 if (seller.hasNonNull("gstin")) {
                     writer.line(regular, 10, "GSTIN " + text(seller, "gstin"));
                 }
-                writer.line(regular, 10, "State " + text(seller, "stateCode") + " " + text(seller, "state"));
+                if (seller.hasNonNull("taxId")) {
+                    writer.line(regular, 10, text(document, "taxName") + " number " + text(seller, "taxId"));
+                }
+                if (seller.hasNonNull("stateCode")) {
+                    writer.line(regular, 10, "State " + text(seller, "stateCode") + " " + text(seller, "state"));
+                }
                 writer.gap(8);
                 var buyer = document.path("buyer");
                 writer.label(bold, 11, "To");
                 if (buyer.hasNonNull("businessName")) {
                     writer.line(regular, 10, text(buyer, "businessName"));
                 }
+                if (buyer.hasNonNull("name")) {
+                    writer.line(regular, 10, text(buyer, "name"));
+                }
+                for (var part : (text(buyer, "address") + "\n" + text(buyer, "country")).split("\n")) {
+                    if (!part.isBlank()) {
+                        writer.line(regular, 10, part.strip());
+                    }
+                }
+                if (buyer.hasNonNull("taxId")) {
+                    writer.line(regular, 10, "Tax number " + text(buyer, "taxId"));
+                }
                 writer.line(regular, 10, "IdleO account " + text(buyer, "accountId"));
                 if (buyer.hasNonNull("gstin")) {
                     writer.line(regular, 10, "GSTIN " + text(buyer, "gstin"));
                 }
-                writer.line(regular, 10, "Place of supply " + text(document, "placeOfSupply"));
+                if (document.hasNonNull("placeOfSupply")) {
+                    writer.line(regular, 10, "Place of supply " + text(document, "placeOfSupply"));
+                }
                 writer.gap(12);
                 for (var line : document.path("lines")) {
                     writer.line(bold, 10, text(line, "description"));
@@ -120,6 +142,12 @@ class InvoicePdf {
                             "IGST at " + rate + "%",
                             totals.path("igstPaise").asLong());
                 }
+                if (totals.hasNonNull("salesTax")) {
+                    writer.amount(
+                            regular,
+                            text(document, "taxName"),
+                            totals.path("salesTax").asLong());
+                }
                 writer.amount(bold, "Total", totals.path("totalPaise").asLong());
                 writer.gap(10);
                 var payment = document.path("payment");
@@ -128,6 +156,13 @@ class InvoicePdf {
                             regular,
                             9,
                             "Paid through Razorpay, payment " + text(payment, "razorpayPaymentId")
+                                    + (payment.hasNonNull("method") ? " (" + text(payment, "method") + ")" : ""));
+                }
+                if (payment.hasNonNull("stripePaymentId")) {
+                    writer.line(
+                            regular,
+                            9,
+                            "Paid through Stripe, payment " + text(payment, "stripePaymentId")
                                     + (payment.hasNonNull("method") ? " (" + text(payment, "method") + ")" : ""));
                 }
                 if (document.path("creditNote").hasNonNull("reason")) {
@@ -159,9 +194,11 @@ class InvoicePdf {
     /** Writes lines down the page, and amounts right-aligned. */
     private static final class Writer {
         private final PDPageContentStream stream;
+        private final String currency;
         private float y;
 
-        Writer(PDPageContentStream stream, float y) {
+        Writer(PDPageContentStream stream, float y, String currency) {
+            this.currency = currency;
             this.stream = stream;
             this.y = y;
         }
@@ -178,7 +215,7 @@ class InvoicePdf {
         }
 
         void line(PDType0Font font, float size, String text) throws IOException {
-            for (var piece : wrap(font, size, text, PDRectangle.A4.getWidth() - 2 * MARGIN)) {
+            for (var piece : wrap(font, size, PdfStyle.printable(font, text), PDRectangle.A4.getWidth() - 2 * MARGIN)) {
                 y -= size * 1.45f;
                 stream.beginText();
                 stream.setFont(font, size);
@@ -188,9 +225,9 @@ class InvoicePdf {
             }
         }
 
-        void amount(PDType0Font font, String label, long paise) throws IOException {
+        void amount(PDType0Font font, String label, long minorUnits) throws IOException {
             y -= 15;
-            var money = Rupees.format(paise);
+            var money = PdfStyle.printable(font, MoneyText.format(Money.of(minorUnits, currency)));
             stream.beginText();
             stream.setFont(font, 10);
             stream.newLineAtOffset(MARGIN, y);

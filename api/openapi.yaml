@@ -9019,6 +9019,21 @@ paths:
       security: []
       tags:
       - razorpayWebhook
+  /v1/payments/stripe/webhook:
+    post:
+      operationId: stripeWebhookReceive
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security: []
+      tags:
+      - stripeWebhook
   /v1/payout-details:
     get:
       operationId: payoutDetailsGet
@@ -10281,6 +10296,31 @@ paths:
   /v1/wallet/topups/{id}:
     get:
       operationId: topUpGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopUpResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - topUp
+  /v1/wallet/topups/{id}/check:
+    post:
+      operationId: topUpCheck
       parameters:
       - in: path
         name: id
@@ -21830,6 +21870,10 @@ components:
           type:
           - string
           - "null"
+        checkoutUrl:
+          type:
+          - string
+          - "null"
         createdAt:
           type: string
           format: date-time
@@ -21855,8 +21899,13 @@ components:
           - string
           - "null"
           format: date-time
+        provider:
+          type: string
         status:
           type: string
+        tax:
+          type: integer
+          format: int64
       required:
       - amountPaise
       - createdAt
@@ -21864,7 +21913,9 @@ components:
       - id
       - keyId
       - orderId
+      - provider
       - status
+      - tax
     Topic:
       type: object
       properties:

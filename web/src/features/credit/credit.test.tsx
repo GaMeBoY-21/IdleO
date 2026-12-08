@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
 import type { BillingDetails, Invoice, RefundRequests, TopUp } from "@/api/wallet";
+import { region, setRegion } from "@/lib/region";
 import { queryResult, wallet } from "@/test/fixtures";
 import { AddCredit } from "./AddCredit";
 import { BillingDetailsTile } from "./BillingDetailsTile";
@@ -15,6 +16,7 @@ import { SLOW_AFTER_MS } from "./usePay";
 const api = vi.hoisted(() => ({
   orderTopUp: vi.fn(),
   confirmTopUp: vi.fn(),
+  checkTopUp: vi.fn(),
   fetchTopUp: vi.fn(),
   refreshAfterTopUp: vi.fn(() => Promise.resolve()),
   downloadInvoice: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock("@/api/wallet", async (original) => ({
   ...(await original<typeof import("@/api/wallet")>()),
   orderTopUp: api.orderTopUp,
   confirmTopUp: api.confirmTopUp,
+  checkTopUp: api.checkTopUp,
   fetchTopUp: api.fetchTopUp,
   refreshAfterTopUp: api.refreshAfterTopUp,
   downloadInvoice: api.downloadInvoice,
@@ -59,6 +62,8 @@ const topUp = (status: string, amountPaise = 50_000): TopUp => ({
   id: "01a12ffa-0000-7000-8000-0000000000a1",
   amountPaise,
   currency: "INR",
+  provider: "razorpay",
+  tax: 0,
   orderId: "order_Fk000000000001",
   keyId: "rzp_test_idleofake00001",
   status,
@@ -85,6 +90,7 @@ beforeEach(() => {
   for (const mock of [
     api.orderTopUp,
     api.confirmTopUp,
+    api.checkTopUp,
     api.fetchTopUp,
     checkout.pay,
     api.ask.mutate,
@@ -176,6 +182,24 @@ describe("adding credit", () => {
       await vi.advanceTimersByTimeAsync(2_500);
     });
     expect(screen.getByText("₹500.00 added.")).toBeInTheDocument();
+  });
+
+  it("outside India, asks for no state, and back from Stripe's page says what the server says", async () => {
+    const india = region();
+    setRegion({ ...india, country: "US", currency: "USD" });
+    try {
+      api.checkTopUp.mockResolvedValue({ ...topUp("paid", 1_000), currency: "USD", provider: "stripe" });
+      renderWith(
+        <AddCredit details={queryResult({ data: withoutState })} packs={[500, 1_000]} returned="a-top-up" />,
+      );
+      expect(screen.getByRole("button", { name: "Pay $10.00" })).toBeInTheDocument();
+      expect(screen.queryByText(/Choose your state/)).not.toBeInTheDocument();
+      expect(await screen.findByText("$10.00 added.")).toBeInTheDocument();
+      expect(api.checkTopUp).toHaveBeenCalledWith("a-top-up");
+      expect(checkout.pay).not.toHaveBeenCalled();
+    } finally {
+      setRegion(india);
+    }
   });
 
   it("says why a payment failed, in Razorpay's words, and adds nothing", async () => {

@@ -312,6 +312,17 @@ markets:
   # With none, there's no signal.
   country-header: ${MARKETS_COUNTRY_HEADER:}
 
+# Stripe (ADR 0066, docs/runbooks/payments.md), for countries whose payments or payouts go through it: keys from the
+# environment only, never in a file. Without a secret key it's off, and no country that needs it can open. Test mode only:
+# a live key is refused in every profile. tax-code is what Stripe Tax taxes credit as; blank is the account's default.
+stripe:
+  api-url: ${STRIPE_API_URL:https://api.stripe.com}
+  secret-key: ${STRIPE_SECRET_KEY:}
+  webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  connect-webhook-secret: ${STRIPE_CONNECT_WEBHOOK_SECRET:}
+  tax-code: ${STRIPE_TAX_CODE:}
+  timeout: 15s
+
 billing:
   # Free credit limits (ADR 0014): one grant at most ₹5,000, and no grant may
   # take a wallet above ₹20,000.
@@ -342,6 +353,8 @@ billing:
     previous-webhook-secret: ${RAZORPAY_PREVIOUS_WEBHOOK_SECRET:}
     previous-webhook-secret-until: ${RAZORPAY_PREVIOUS_WEBHOOK_SECRET_UNTIL:}
     timeout: 10s
+  # The renter app, where a provider's own payment page sends the person back to (ADR 0066).
+  web-app-url: ${NOTIFICATIONS_WEB_APP_URL:http://localhost:3000}
   # The pepper for payers' keyed hashes (docs/runbooks/payer-upi-pepper.md), from a SOPS Secret only. Without one, no hash
   # is kept and the same-payer signal is off.
   payer-hash:
@@ -358,11 +371,11 @@ billing:
     margin-basis-points: 200
     timeout: 10s
     stale-after: 7d
-  # Refund parts Razorpay hasn't accepted yet (it couldn't be reached) are sent again this often (ADR 0039).
+  # Refund parts a provider hasn't accepted yet (it couldn't be reached) are sent again this often (ADR 0039).
   refunds:
     send-every: 1m
-  # Razorpay against the ledger (ADR 0039, PaymentReconciliation): yesterday's payments and refunds, at 03:15 in India,
-  # after Razorpay's day has closed; every instance reads the open count once a minute for its gauge.
+  # Each payment provider against the ledger (ADR 0039, PaymentReconciliation): yesterday's payments and refunds, at 03:15
+  # in India, after Razorpay's day has closed; every instance reads the open count once a minute for its gauge.
   payment-reconciliation:
     cron: "0 15 3 * * *"
     count-every: 1m

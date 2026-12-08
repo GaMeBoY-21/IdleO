@@ -54,6 +54,24 @@ public final class PdfStyle {
     }
 
     /**
+     * The text with a question mark for each character the face doesn't have: a name written in a script Inter lacks
+     * still makes its document, and the document's own record keeps the name as it was given.
+     */
+    public static String printable(PDType0Font font, String text) {
+        var out = new StringBuilder(text.length());
+        text.codePoints().forEach(point -> {
+            var character = Character.toString(point);
+            try {
+                font.encode(character);
+                out.append(character);
+            } catch (IOException | IllegalArgumentException missing) {
+                out.append(Character.isSpaceChar(point) ? " " : "?");
+            }
+        });
+        return out.toString();
+    }
+
+    /**
      * The letterhead at the top of a page: the wordmark, its i's dot lit (web/DESIGN.md "Brand"), and a hairline across
      * the page under it. Leaves the text colour at the ink, and returns the height to carry on writing from.
      */

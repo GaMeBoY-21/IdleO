@@ -190,7 +190,7 @@ class AdminSettlementsController {
                     fetched.day().toString(), fetched.settlements(), fetched.items(), fetched.open());
         } catch (RazorpaySettlements.Refused e) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, e.getMessage());
-        } catch (RazorpayClient.Unreachable e) {
+        } catch (PaymentProvider.Unreachable e) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, "Razorpay couldn't be reached; try again in a minute.");
         }
     }

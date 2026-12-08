@@ -1,8 +1,10 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -17,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +62,9 @@ class Invoices {
     private final OneAtATime oneAtATime;
     private final Clock clock;
     private final Gst gst;
+    private final Taxes taxes;
+    private final IndiaTaxRules india;
+    private final AccountProfiles profiles;
     private final AuditTrail audit;
     private final TransactionTemplate transactions;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -69,6 +75,9 @@ class Invoices {
             OneAtATime oneAtATime,
             Clock clock,
             Gst gst,
+            Taxes taxes,
+            IndiaTaxRules india,
+            AccountProfiles profiles,
             AuditTrail audit,
             PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
@@ -76,6 +85,9 @@ class Invoices {
         this.oneAtATime = oneAtATime;
         this.clock = clock;
         this.gst = gst;
+        this.taxes = taxes;
+        this.india = india;
+        this.profiles = profiles;
         this.audit = audit;
         this.transactions = new TransactionTemplate(transactionManager);
     }
@@ -116,15 +128,24 @@ class Invoices {
             Money cgst,
             Money sgst,
             Money igst,
+            Money salesTax,
             Money total,
             ObjectNode document,
             Instant issuedAt) {}
 
-    /** The amounts of one document. */
-    record Totals(Money taxable, Gst.Split tax) {
+    /** The amounts of one document: India's GST in its parts, or one tax elsewhere (ADR 0066), never both. */
+    record Totals(Money taxable, Gst.Split gst, Money salesTax) {
+
+        static Totals india(Money taxable, Gst.Split gst) {
+            return new Totals(taxable, gst, taxable.none());
+        }
+
+        static Totals elsewhere(Money taxable, Money salesTax) {
+            return new Totals(taxable, Gst.Split.NONE, salesTax);
+        }
 
         Money total() {
-            return taxable.plus(tax.total());
+            return taxable.currency().equals(Paise.INR) ? taxable.plus(gst.total()) : taxable.plus(salesTax);
         }
     }
 
@@ -138,29 +159,31 @@ class Invoices {
 
     /** The document for a top-up just credited, in the caller's transaction: once a top-up. */
     @Transactional(propagation = Propagation.MANDATORY)
-    Invoice forTopUp(TopUps.TopUp topUp) {
-        var settings = gst.settings();
-        boolean taxInvoice = settings.mode() == LegalSettings.InvoiceMode.PER_TOPUP && settings.registered();
-        var kind = taxInvoice ? Kind.TAX_INVOICE : Kind.RECEIPT;
+    Invoice forTopUp(TopUps.TopUp topUp, PaymentProvider.@Nullable Buyer buyer) {
+        var rules = taxes.of(topUp.userId(), topUp.amount());
+        var made = rules.document(topUp, buyer);
         var existing = jdbc.sql("select id from billing.invoices where topup_id = :topUpId and kind = :kind")
                 .param("topUpId", topUp.id())
-                .param("kind", kind.dbValue)
+                .param("kind", made.kind().dbValue)
                 .query(UUID.class)
                 .optional();
         if (existing.isPresent()) {
             return find(existing.get()).orElseThrow();
         }
-        var tax = taxInvoice ? gst.split(topUp.userId(), gst.taxInside(topUp.amount())) : Gst.Split.NONE;
-        var totals = new Totals(topUp.amount().minus(tax.total()), tax);
-        var line = taxInvoice
-                ? "IdleO credit, prepaid, for GPU compute on IdleO only"
-                : settings.mode() == LegalSettings.InvoiceMode.MONTHLY_USAGE && settings.registered()
-                        ? "IdleO credit, prepaid; GST is invoiced each month on the credit used"
-                        : "IdleO credit, prepaid, for GPU compute on IdleO only";
         var payment = json.createObjectNode();
-        payment.put("razorpayPaymentId", topUp.paymentId());
+        payment.put(topUp.provider().code() + "PaymentId", topUp.paymentId());
         payment.put("method", topUp.method());
-        return issue(kind, topUp.userId(), topUp.id(), null, null, null, totals, List.of(line), payment);
+        return issue(
+                made.kind(),
+                topUp.userId(),
+                topUp.id(),
+                null,
+                null,
+                null,
+                made.totals(),
+                List.of(made.line()),
+                payment,
+                document -> rules.parties(document, topUp.userId(), buyer));
     }
 
     /**
@@ -169,6 +192,12 @@ class Invoices {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     Invoice creditNote(UUID invoiceId, Money amount, String reason) {
+        return creditNote(invoiceId, amount, null, reason);
+    }
+
+    /** The same, where {@code salesTax} of the amount is the tax that went back with it (ADR 0066). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Invoice creditNote(UUID invoiceId, Money amount, @Nullable Money salesTax, String reason) {
         var original = find(invoiceId).orElseThrow(() -> new IllegalArgumentException("no invoice " + invoiceId));
         if (original.kind() == Kind.CREDIT_NOTE) {
             throw new IllegalArgumentException("a credit note can't be credited");
@@ -180,7 +209,17 @@ class Invoices {
         if (!amount.isPositive()
                 || amount.minorUnits() + credited > original.total().minorUnits()) {
             throw new IllegalArgumentException("a credit note is more than zero and at most what's left of invoice "
-                    + original.number() + ": " + (original.total().minorUnits() - credited) + " paise");
+                    + original.number() + ": "
+                    + MoneyText.format(
+                            original.total().withMinorUnits(original.total().minorUnits() - credited)));
+        }
+        if (!amount.currency().equals(Paise.INR)) {
+            var tax = salesTax != null
+                    ? salesTax
+                    : amount.withMinorUnits(
+                            Math.multiplyExact(original.salesTax().minorUnits(), amount.minorUnits())
+                                    / original.total().minorUnits());
+            return creditNote(original, Totals.elsewhere(amount.minus(tax), tax), reason);
         }
         // The same share of each tax as the whole invoice had.
         Gst.Split tax = Gst.Split.NONE;
@@ -193,7 +232,11 @@ class Invoices {
                     / original.total().minorUnits();
             tax = new Gst.Split(Paise.of(cgst), Paise.of(sgst), Paise.of(igst));
         }
-        var totals = new Totals(amount.minus(tax.total()), tax);
+        return creditNote(original, Totals.india(amount.minus(tax.total()), tax), reason);
+    }
+
+    /** It names the same seller and buyer as the document it's against, as they were then. */
+    private Invoice creditNote(Invoice original, Totals totals, String reason) {
         var note = json.createObjectNode();
         note.put("against", original.number());
         note.put("reason", reason.strip());
@@ -206,7 +249,16 @@ class Invoices {
                 null,
                 totals,
                 List.of("Credit against " + original.number() + ": " + reason.strip()),
-                note);
+                note,
+                document -> {
+                    if (totals.taxable().currency().equals(Paise.INR)) {
+                        india.parties(document, original.userId(), null);
+                        return;
+                    }
+                    for (var field : List.of("seller", "buyer", "taxName")) {
+                        document.set(field, original.document().path(field));
+                    }
+                });
     }
 
     /** An admin's credit note, audited with its reason in the same transaction. */
@@ -259,10 +311,10 @@ class Invoices {
                                coalesce(sum(case o.direction when 'credit' then o.amount_paise else -o.amount_paise end)
                                         filter (where o.account = 'tax_igst'), 0) as igst
                         from (select distinct txn_id, owner_id from billing.ledger_entries
-                              where ref_type in ('session', 'session_refund')
+                              where ref_type in ('session', 'session_refund') and currency = 'INR'
                                 and account in ('renter_wallet', 'renter_purchased')
                                 and created_at >= :start and created_at < :end) r
-                        join billing.ledger_entries o on o.txn_id = r.txn_id
+                        join billing.ledger_entries o on o.txn_id = r.txn_id and o.currency = 'INR'
                         group by r.owner_id
                         """)
                 .param("start", Timestamp.from(start))
@@ -282,7 +334,7 @@ class Invoices {
             if (taxable <= 0) {
                 continue;
             }
-            var totals = new Totals(
+            var totals = Totals.india(
                     Paise.of(taxable),
                     new Gst.Split(Paise.of((long) row[2]), Paise.of((long) row[3]), Paise.of((long) row[4])));
             var made = transactions.execute(status -> {
@@ -310,7 +362,8 @@ class Invoices {
                                 + month.getMonth()
                                         .getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
                                 + " " + month.getYear()),
-                        json.createObjectNode());
+                        json.createObjectNode(),
+                        document -> india.parties(document, userId, null));
                 return true;
             });
             if (Boolean.TRUE.equals(made)) {
@@ -330,7 +383,8 @@ class Invoices {
             @Nullable Instant periodEnd,
             Totals totals,
             List<String> lines,
-            ObjectNode extra) {
+            ObjectNode extra,
+            Consumer<ObjectNode> parties) {
         var issuedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         var year = financialYear(issuedAt);
         jdbc.sql("insert into billing.invoice_counters (financial_year, last_number) values (:year, 0)"
@@ -345,15 +399,15 @@ class Invoices {
         var number = settings.numberPrefix() + year.substring(2, 4) + year.substring(5, 7) + "-"
                 + String.format("%06d", sequence);
         var id = ids.newId();
-        var document =
-                document(kind, number, issuedAt, userId, periodStart, periodEnd, totals, lines, extra, creditNoteFor);
+        var document = document(
+                kind, number, issuedAt, userId, periodStart, periodEnd, totals, lines, extra, creditNoteFor, parties);
         jdbc.sql("""
                         insert into billing.invoices
                             (id, number, financial_year, sequence, kind, user_id, topup_id, credit_note_for,
-                             period_start, period_end, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise,
-                             document, issued_at)
+                             period_start, period_end, taxable_paise, cgst_paise, sgst_paise, igst_paise,
+                             sales_tax_minor, total_paise, currency, document, issued_at)
                         values (:id, :number, :year, :sequence, :kind, :userId, :topUpId, :creditNoteFor,
-                                :periodStart, :periodEnd, :taxable, :cgst, :sgst, :igst, :total,
+                                :periodStart, :periodEnd, :taxable, :cgst, :sgst, :igst, :salesTax, :total, :currency,
                                 cast(:document as jsonb), :issuedAt)
                         """)
                 .param("id", id)
@@ -367,9 +421,11 @@ class Invoices {
                 .param("periodStart", periodStart == null ? null : Timestamp.from(periodStart))
                 .param("periodEnd", periodEnd == null ? null : Timestamp.from(periodEnd))
                 .param("taxable", totals.taxable().minorUnits())
-                .param("cgst", totals.tax().cgst().minorUnits())
-                .param("sgst", totals.tax().sgst().minorUnits())
-                .param("igst", totals.tax().igst().minorUnits())
+                .param("cgst", totals.gst().cgst().minorUnits())
+                .param("sgst", totals.gst().sgst().minorUnits())
+                .param("igst", totals.gst().igst().minorUnits())
+                .param("salesTax", totals.salesTax().minorUnits())
+                .param("currency", totals.taxable().currencyCode())
                 .param("total", totals.total().minorUnits())
                 .param("document", json.writeValueAsString(document))
                 .param("issuedAt", Timestamp.from(issuedAt))
@@ -392,33 +448,20 @@ class Invoices {
             Totals totals,
             List<String> lines,
             ObjectNode extra,
-            @Nullable UUID creditNoteFor) {
+            @Nullable UUID creditNoteFor,
+            Consumer<ObjectNode> parties) {
         var settings = gst.settings();
         var root = json.createObjectNode();
         root.put("kind", kind.dbValue);
-        root.put("title", settings.registered() ? kind.title : (kind == Kind.CREDIT_NOTE ? "Credit note" : "Receipt"));
+        boolean india = totals.taxable().currency().equals(Paise.INR);
+        root.put(
+                "title",
+                !india || settings.registered() ? kind.title : (kind == Kind.CREDIT_NOTE ? "Credit note" : "Receipt"));
+        root.put("currency", totals.taxable().currencyCode());
+        root.put("timeZone", profiles.of(userId).zone().getId());
         root.put("number", number);
         root.put("issuedAt", issuedAt.toString());
-        if (!settings.registered()) {
-            root.put("notice", NOT_A_TAX_INVOICE);
-        }
-        var seller = root.putObject("seller");
-        seller.put("name", settings.legalName().isBlank() ? "IdleO" : settings.legalName());
-        seller.put("address", settings.address());
-        seller.put("gstin", settings.registered() ? settings.gstin() : null);
-        seller.put("stateCode", settings.stateCode());
-        seller.put("state", GstStates.name(settings.stateCode()).orElse(""));
-        var details = details(userId);
-        var buyer = root.putObject("buyer");
-        buyer.put("accountId", userId.toString());
-        buyer.put(
-                "businessName",
-                details.map(BillingDetails.Details::businessName).orElse(null));
-        buyer.put("gstin", details.map(BillingDetails.Details::gstin).orElse(null));
-        var place = gst.stateOf(userId);
-        buyer.put("stateCode", place);
-        buyer.put("state", GstStates.name(place).orElse(""));
-        root.put("placeOfSupply", place + " " + GstStates.name(place).orElse(""));
+        parties.accept(root);
         if (periodStart != null && periodEnd != null) {
             root.put("periodStart", periodStart.toString());
             root.put("periodEnd", periodEnd.toString());
@@ -428,19 +471,27 @@ class Invoices {
         for (var text : lines) {
             var line = items.addObject();
             line.put("description", text);
-            line.put("sac", settings.sac());
             line.put("taxablePaise", totals.taxable().minorUnits());
-            line.put("gstPercent", totals.tax().total().isPositive() ? rate : 0);
-            line.put("cgstPaise", totals.tax().cgst().minorUnits());
-            line.put("sgstPaise", totals.tax().sgst().minorUnits());
-            line.put("igstPaise", totals.tax().igst().minorUnits());
             line.put("totalPaise", totals.total().minorUnits());
+            if (!india) {
+                line.put("salesTax", totals.salesTax().minorUnits());
+                continue;
+            }
+            line.put("sac", settings.sac());
+            line.put("gstPercent", totals.gst().total().isPositive() ? rate : 0);
+            line.put("cgstPaise", totals.gst().cgst().minorUnits());
+            line.put("sgstPaise", totals.gst().sgst().minorUnits());
+            line.put("igstPaise", totals.gst().igst().minorUnits());
         }
         var sums = root.putObject("totals");
         sums.put("taxablePaise", totals.taxable().minorUnits());
-        sums.put("cgstPaise", totals.tax().cgst().minorUnits());
-        sums.put("sgstPaise", totals.tax().sgst().minorUnits());
-        sums.put("igstPaise", totals.tax().igst().minorUnits());
+        if (india) {
+            sums.put("cgstPaise", totals.gst().cgst().minorUnits());
+            sums.put("sgstPaise", totals.gst().sgst().minorUnits());
+            sums.put("igstPaise", totals.gst().igst().minorUnits());
+        } else {
+            sums.put("salesTax", totals.salesTax().minorUnits());
+        }
         sums.put("totalPaise", totals.total().minorUnits());
         root.set(kind == Kind.CREDIT_NOTE ? "creditNote" : "payment", extra);
         if (creditNoteFor != null) {
@@ -448,14 +499,6 @@ class Invoices {
         }
         root.put("closedLoop", "IdleO credit is spent only on IdleO; it can't be withdrawn as cash or transferred.");
         return root;
-    }
-
-    private Optional<BillingDetails.Details> details(UUID userId) {
-        return jdbc.sql("select state_code, gstin, business_name from billing.billing_details where user_id = :userId")
-                .param("userId", userId)
-                .query((rs, n) -> new BillingDetails.Details(
-                        rs.getString("state_code"), rs.getString("gstin"), rs.getString("business_name")))
-                .optional();
     }
 
     /** The tax invoice or receipt issued for a top-up, which its credit notes go against. */
@@ -487,6 +530,7 @@ class Invoices {
     }
 
     private Invoice invoice(java.sql.ResultSet rs) throws java.sql.SQLException {
+        var currency = rs.getString("currency");
         return new Invoice(
                 rs.getObject("id", UUID.class),
                 rs.getString("number"),
@@ -494,11 +538,12 @@ class Invoices {
                 rs.getObject("user_id", UUID.class),
                 rs.getObject("topup_id", UUID.class),
                 rs.getObject("credit_note_for", UUID.class),
-                Paise.of(rs.getLong("taxable_paise")),
-                Paise.of(rs.getLong("cgst_paise")),
-                Paise.of(rs.getLong("sgst_paise")),
-                Paise.of(rs.getLong("igst_paise")),
-                Paise.of(rs.getLong("total_paise")),
+                Money.of(rs.getLong("taxable_paise"), currency),
+                Money.of(rs.getLong("cgst_paise"), currency),
+                Money.of(rs.getLong("sgst_paise"), currency),
+                Money.of(rs.getLong("igst_paise"), currency),
+                Money.of(rs.getLong("sales_tax_minor"), currency),
+                Money.of(rs.getLong("total_paise"), currency),
                 (ObjectNode) json.readTree(rs.getString("document")),
                 rs.getTimestamp("issued_at").toInstant());
     }

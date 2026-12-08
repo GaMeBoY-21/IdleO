@@ -82,6 +82,19 @@ policy. Webhooks needn't reach your Mac: the credit arrives through the server's
 as a test-mode webhook with the events above and its secret in `RAZORPAY_WEBHOOK_SECRET`. A payment then shows
 `credited_by = webhook` or `checkout`, whichever came first; the other changes nothing.
 
+## Stripe, outside India
+
+Stripe takes payments in the countries whose market says so (ADR 0066). It's built for **test mode only**: every profile refuses a live key, and production refuses any key.
+
+1. In Stripe's dashboard, test mode, make a restricted key with write access to Checkout Sessions and Refunds, and read access to Payment Intents, Charges and Disputes: `STRIPE_SECRET_KEY`.
+2. Turn on Stripe Tax and add the registrations you have. Choose a product tax code with your accountant: `STRIPE_TAX_CODE`, or the account's default if it's left out. Put our own numbers in `legal.tax.registrations`, by country code (`gb`) or `eu` for the One Stop Shop: an invoice there is then a tax invoice.
+3. Add a webhook endpoint at `https://api.idleo.in/v1/payments/stripe/webhook`, in the API version `StripeApi.VERSION` names, for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed` and `charge.dispute.*`. Its signing secret is `STRIPE_WEBHOOK_SECRET`.
+4. Set the country's payment provider to `stripe` and its tax rules to `stripe-tax` (docs/runbooks/markets.md).
+
+To rotate the webhook secret, roll it in Stripe's dashboard with an overlap: Stripe signs with both until the old one expires, so change `STRIPE_WEBHOOK_SECRET` within that time.
+
+What Stripe pays into our bank isn't compared with the ledger yet, as Razorpay's settlements are (ADR 0055). That has to be built before Stripe's live mode.
+
 ## Rotating the webhook secret
 
 1. Set the new secret in the dashboard.
