@@ -4,12 +4,12 @@ import com.idleo.controlplane.ApiProblem;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -36,12 +36,12 @@ class LedgerExplorer {
                         select distinct currency from billing.ledger_entries
                         where cast(:owner as uuid) is null or owner_id = cast(:owner as uuid)
                         """).param("owner", owner).query(String.class).list();
-        return found.isEmpty()
-                ? List.of(RUPEES)
-                : found.stream()
-                        .sorted(Comparator.comparing((String each) -> !each.equals(RUPEES))
-                                .thenComparing(Comparator.naturalOrder()))
-                        .toList();
+        // Our own books are always in rupees too, before the first entry is.
+        var rupees = owner == null || found.isEmpty() || found.contains(RUPEES);
+        return Stream.concat(
+                        rupees ? Stream.of(RUPEES) : Stream.empty(),
+                        found.stream().filter(each -> !each.equals(RUPEES)).sorted())
+                .toList();
     }
 
     /** The currency to total in: the one asked for, else the first there is. */
