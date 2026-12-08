@@ -5,6 +5,7 @@ import com.idleo.controlplane.AdminPages;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.NoContactDetails;
 import com.idleo.controlplane.Paise;
@@ -76,6 +77,8 @@ class OwnerPayoutsController {
 
     private final AccountProfiles profiles;
     private final ConnectedAccounts accounts;
+    private final PayoutProviders providers;
+    private final Markets markets;
 
     OwnerPayoutsController(
             HostPayouts ledger,
@@ -93,7 +96,11 @@ class OwnerPayoutsController {
             IdGenerator ids,
             Clock clock,
             AccountProfiles profiles,
-            ConnectedAccounts accounts) {
+            ConnectedAccounts accounts,
+            PayoutProviders providers,
+            Markets markets) {
+        this.providers = providers;
+        this.markets = markets;
         this.profiles = profiles;
         this.accounts = accounts;
         this.ledger = ledger;
@@ -133,8 +140,8 @@ class OwnerPayoutsController {
      * @param paidPaise reached the UPI ID, in all
      * @param nextPayoutAt their next payday, Monday at 10:00 where they are
      * @param minimumPaise the least a weekly payout pays
-     * @param blockedBy why the next payout can't be made: no-pan, pan-in-review, no-upi, upi-in-review, upi-suspect,
-     *     on-hold; outside India (ADR 0066) no-account, started, in_review or needs_more; null when it can
+     * @param blockedBy why the next payout can't be made: payouts-off (whoever pays hosts there isn't set up on this
+     *     server), no-pan, pan-in-review, no-upi, upi-in-review, upi-suspect, on-hold; outside India (ADR 0066) no-account, started, in_review or needs_more; null when it can
      * @param holdUntil when a hold after a change of UPI ID ends
      * @param financialYear this year, {@code 2026-27}
      * @param yearGrossPaise paid out this financial year before tax
@@ -235,8 +242,12 @@ class OwnerPayoutsController {
     }
 
     private @Nullable String blockedBy(UUID userId, PayoutMethods.@Nullable Method inUse, Instant now) {
+        var profile = profiles.of(userId);
+        if (!providers.enabled(markets.of(profile.country()).payoutProvider())) {
+            return "payouts-off";
+        }
         var pan = pans.find(userId).orElse(null);
-        if (!profiles.of(userId).inIndia()) {
+        if (!profile.inIndia()) {
             return inUse != null && inUse.payable(now)
                     ? null
                     : accounts.of(userId)

@@ -20,6 +20,7 @@ export function payoutStatus(status: string) {
 
 /** Why the next payout can't be made, and the link that fixes it. */
 export const BLOCKED: Record<string, string> = {
+  "payouts-off": "Payouts aren't switched on yet. What you earn is kept for you until they are.",
   "no-pan": "Add your PAN and a UPI ID to be paid.",
   "pan-in-review": "We're checking your PAN. You'll be paid once it's verified.",
   "no-upi": "Add a UPI ID to be paid.",
@@ -35,6 +36,14 @@ export const BLOCKED: Record<string, string> = {
 
 export function blockedWords(blockedBy: string | null | undefined): string | null {
   return blockedBy ? (BLOCKED[blockedBy] ?? "You can't be paid yet: check Payout details.") : null;
+}
+
+/** The next payout's day, as `day` writes it; no day is promised while payouts are off. */
+export function nextPayoutDay(
+  summary: { blockedBy?: string | null; nextPayoutAt: string },
+  day: (at: string) => string,
+): string {
+  return summary.blockedBy === "payouts-off" ? "Not yet" : day(summary.nextPayoutAt);
 }
 
 /** "name@bank": RazorpayX's rule for a UPI ID, letters, digits, dots and hyphens with one @, 3 to 100 long. */

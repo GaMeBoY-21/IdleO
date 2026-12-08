@@ -2,6 +2,7 @@ import { Landmark } from "lucide-react";
 import { usePayoutSummary } from "@/api/payouts";
 import { AppLink } from "@/components/ui/AppLink";
 import { formatMoney } from "@/lib/money";
+import { nextPayoutDay } from "@/lib/payouts";
 import { formatDayMonth } from "@/lib/time";
 import { HOST_PATHS } from "@/sites/host/paths";
 
@@ -12,7 +13,7 @@ import { HOST_PATHS } from "@/sites/host/paths";
 export function NextPayoutChip() {
   const summary = usePayoutSummary().data;
   const text = summary
-    ? `${formatDayMonth(summary.nextPayoutAt)}${summary.payablePaise > 0 ? ` · ${formatMoney(summary.payablePaise)}` : ""}`
+    ? `${nextPayoutDay(summary, formatDayMonth)}${summary.payablePaise > 0 ? ` · ${formatMoney(summary.payablePaise)}` : ""}`
     : "";
   return (
     <AppLink

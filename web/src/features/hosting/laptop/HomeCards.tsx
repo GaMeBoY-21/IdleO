@@ -10,6 +10,7 @@ import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { formatMinutes, reliabilityRaisers, reliabilityWord } from "@/lib/hosting";
 import { formatMoney, formatMoneyRange } from "@/lib/money";
+import { nextPayoutDay } from "@/lib/payouts";
 import { siteLink } from "@/lib/site-links";
 import { formatDay, formatTime } from "@/lib/time";
 import { HELP_VIRTUALIZATION } from "@/site/paths";
@@ -73,7 +74,7 @@ export function EarningsHero({
           </StatTile>
           <StatTile label="Next payout" size="sm">
             {summary
-              ? `${formatDay(summary.nextPayoutAt)}${nextAmount !== null ? ` · ${formatMoney(nextAmount)}` : ""}`
+              ? `${nextPayoutDay(summary, formatDay)}${nextAmount !== null ? ` · ${formatMoney(nextAmount)}` : ""}`
               : "…"}
           </StatTile>
         </StatGrid>

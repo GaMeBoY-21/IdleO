@@ -231,10 +231,7 @@ class PayoutDetailsController {
                 UpiView.of(inUse),
                 UpiView.of(methods.inReview(user.id()).orElse(null)),
                 UpiView.of(newer),
-                providers
-                        .find(market.payoutProvider())
-                        .map(PayoutProvider::enabled)
-                        .orElse(false),
+                providers.enabled(market.payoutProvider()),
                 properties.nameMatchThreshold(),
                 properties.checksPerDay(),
                 properties.changeHold().toHours());

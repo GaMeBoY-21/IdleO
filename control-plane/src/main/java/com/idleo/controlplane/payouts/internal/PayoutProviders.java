@@ -27,6 +27,11 @@ class PayoutProviders {
         return find(by).orElseThrow(() -> new IllegalStateException("no payout provider " + by.code()));
     }
 
+    /** Whether payouts through it are on here: it's built in, and its keys are set. */
+    boolean enabled(Markets.PayoutBy by) {
+        return find(by).map(PayoutProvider::enabled).orElse(false);
+    }
+
     /** Those whose keys are set here, RazorpayX first. */
     List<PayoutProvider> enabled() {
         return providers.values().stream().filter(PayoutProvider::enabled).toList();

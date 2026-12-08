@@ -17,7 +17,7 @@ import { ErrorState, EmptyState, InShape } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/cn";
-import { blockedWords, payoutStatus } from "@/lib/payouts";
+import { blockedWords, nextPayoutDay, payoutStatus } from "@/lib/payouts";
 import { region } from "@/lib/region";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { HOST_PATHS } from "@/sites/host/paths";
@@ -66,7 +66,7 @@ export function Summary({ summary }: { summary: PayoutSummary }) {
         <StatTile label={<>Pending</>}>
           <Money paise={summary.pendingPaise} />
         </StatTile>
-        <StatTile label={<>Next payout</>}>{formatDay(summary.nextPayoutAt)}</StatTile>
+        <StatTile label={<>Next payout</>}>{nextPayoutDay(summary, formatDay)}</StatTile>
         {region().country === "IN" ? (
           <StatTile label={<>Tax deducted {summary.financialYear}</>}>
             <Money paise={summary.yearTdsPaise} />
