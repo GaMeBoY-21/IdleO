@@ -152,7 +152,7 @@ The session's id.
 
 ### `session.state`
 
-Where it is: REQUESTED, RUNNING, COMPLETED, FAILED, CANCELLED, NO_HOST_FREE and the states between.
+Where it is: `REQUESTED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `NO_HOST_FREE`, or between them.
 
 ### `session.settled`
 

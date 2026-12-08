@@ -1784,6 +1784,12 @@ PY
   "$idleo" status "$sdk_session" | grep -q "completed" || fail "the CLI doesn't see the SDK's session as completed"
   note "python sdk: Client() signed in with the CLI's stored key; fine-tune-simulated run with a model folder, examples and the thoroughness preset, uploaded, booked, $(printf '%s' "$sdk_out" | json_get .toRunningSeconds) s from run() to running, logs followed live, waited to the end; charged ${sdk_charged} paise (the API's, equal); adapter $(printf '%s' "$sdk_out" | json_get .adapterBytes) bytes downloaded, equal to the outputs list's; problems raised as exceptions (not-found, unauthenticated, a usage error): PASS"
 
+  # Every command there is, as a person and as a script would use it (scripts/e2e/every-command.py).
+  local every
+  every="$(python3 "$root/scripts/e2e/every-command.py" "$idleo" "$session" 2>"$work/every.err")" ||
+    fail "the CLI's commands: $(cat "$work/every.err")"
+  note "cli commands: all $every of them, each with its help, its words, its --json, its errors and exit codes: PASS"
+
   # keys: this computer's key is listed; a second is made by device approval and revoked; the first signs out.
   "$idleo" keys | grep -q "CLI on e2e-laptop" || fail "idleo keys doesn't list this computer's key"
   "$idleo" keys create --name e2e-extra >"$work/extra.out" 2>&1 &

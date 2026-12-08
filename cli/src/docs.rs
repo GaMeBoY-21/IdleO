@@ -170,6 +170,13 @@ mod tests {
     }
 
     #[test]
+    fn every_argument_says_what_it_is() {
+        let reference = markdown();
+        let silent: Vec<&str> = reference.lines().filter(|line| line.ends_with("| . |")).collect();
+        assert!(silent.is_empty(), "no words for {silent:?}");
+    }
+
+    #[test]
     fn a_hidden_command_is_left_out() {
         let reference = markdown();
         assert!(!reference.contains(&format!("`{BIN_NAME} docs`")));

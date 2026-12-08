@@ -8,7 +8,8 @@ pub fn ago(moment: Timestamp, now: Timestamp) -> String {
     let seconds = now.duration_since(moment).as_secs();
     match seconds {
         ..45 => "just now".to_owned(),
-        45..3_600 => format!("{} min ago", (seconds + 30) / 60),
+        // Whole minutes, as the web app counts them: never "60 min ago".
+        45..3_600 => format!("{} min ago", (seconds / 60).max(1)),
         3_600..86_400 => format!("{} h ago", seconds / 3_600),
         86_400..2_592_000 => format!("{} d ago", seconds / 86_400),
         _ => moment.strftime("%Y-%m-%d").to_string(),
@@ -43,7 +44,9 @@ mod tests {
     fn a_moment_is_told_in_its_largest_unit() {
         let now = at("12:00:00");
         assert_eq!(ago(at("11:59:50"), now), "just now");
+        assert_eq!(ago(at("11:59:10"), now), "1 min ago");
         assert_eq!(ago(at("11:55:00"), now), "5 min ago");
+        assert_eq!(ago(at("11:00:05"), now), "59 min ago");
         assert_eq!(ago(at("09:00:00"), now), "3 h ago");
         assert_eq!(ago(on("2026-10-09", "12:00:00"), now), "3 d ago");
         assert_eq!(ago(on("2026-08-01", "12:00:00"), now), "2026-08-01");

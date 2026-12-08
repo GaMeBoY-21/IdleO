@@ -74,7 +74,7 @@ idleo templates show <ID>
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The template's id, from `templates`. |
 
 ## `idleo gpus`
 
@@ -161,7 +161,7 @@ idleo logs <ID> [OPTIONS]
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The session's id. |
 | `-f, --follow` | Keep following until the session has ended. |
 
 ## `idleo watch`
@@ -186,7 +186,7 @@ idleo stop <ID> [OPTIONS]
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The session's id. |
 | `--no-checkpoint` | Stop at once, without saving a last checkpoint. |
 
 ## `idleo cancel`
@@ -211,7 +211,7 @@ idleo outputs <ID> [OPTIONS]
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The session's id. |
 | `--download <DIR>` | Download the outputs into this folder; a partly downloaded file carries on. |
 
 ## `idleo rate`
@@ -276,7 +276,7 @@ idleo files show <ID>
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The file's id, from `files`. |
 
 ### `idleo files delete`
 
@@ -288,7 +288,7 @@ idleo files delete <ID>
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The file's id, from `files`. |
 
 ## `idleo usage`
 
@@ -341,7 +341,7 @@ idleo keys revoke <ID>
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The key's id, from `keys`. |
 
 ## `idleo images`
 
@@ -376,7 +376,7 @@ idleo images show <ID> [OPTIONS]
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The image's id, from `images`. |
 | `--wait` | Wait until its check is done. |
 
 ### `idleo images vulnerabilities`
@@ -389,7 +389,7 @@ idleo images vulnerabilities <ID> [OPTIONS]
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The image's id, from `images`. |
 | `--limit <LIMIT>` | How many to list; `--json` has them all. Default: 50. |
 
 ### `idleo images remove`
@@ -402,7 +402,7 @@ idleo images remove <ID>
 
 | Argument | What it does |
 | --- | --- |
-| `<ID>` | . |
+| `<ID>` | The image's id, from `images`. |
 
 ## Exit codes
 

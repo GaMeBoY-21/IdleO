@@ -65,7 +65,7 @@ class Session:
 
     @property
     def state(self) -> str:
-        """Where it is: REQUESTED, RUNNING, COMPLETED, FAILED, CANCELLED, NO_HOST_FREE and the states between."""
+        """Where it is: `REQUESTED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `NO_HOST_FREE`, or between them."""
         return self.data.state
 
     @property

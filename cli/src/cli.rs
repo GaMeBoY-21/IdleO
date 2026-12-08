@@ -117,7 +117,10 @@ pub struct TemplatesArgs {
 #[derive(Debug, Subcommand)]
 pub enum TemplatesCommand {
     /// One template: its inputs, questions and parameters.
-    Show { id: String },
+    Show {
+        /// The template's id, from `templates`.
+        id: String,
+    },
 }
 
 /// What to book: the same for `run` and `quote`.
@@ -232,9 +235,15 @@ pub struct FilesArgs {
 #[derive(Debug, Subcommand)]
 pub enum FilesCommand {
     /// One upload, and every file in it.
-    Show { id: String },
+    Show {
+        /// The file's id, from `files`.
+        id: String,
+    },
     /// Delete an upload. Sessions that already used it keep their outputs.
-    Delete { id: String },
+    Delete {
+        /// The file's id, from `files`.
+        id: String,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -268,6 +277,7 @@ pub struct SessionId {
 
 #[derive(Debug, Args)]
 pub struct LogsArgs {
+    /// The session's id.
     pub id: String,
     /// Keep following until the session has ended.
     #[arg(long, short = 'f')]
@@ -276,6 +286,7 @@ pub struct LogsArgs {
 
 #[derive(Debug, Args)]
 pub struct StopArgs {
+    /// The session's id.
     pub id: String,
     /// Stop at once, without saving a last checkpoint.
     #[arg(long)]
@@ -284,6 +295,7 @@ pub struct StopArgs {
 
 #[derive(Debug, Args)]
 pub struct OutputsArgs {
+    /// The session's id.
     pub id: String,
     /// Download the outputs into this folder; a partly downloaded file carries on.
     #[arg(long, value_name = "DIR")]
@@ -305,7 +317,10 @@ pub enum KeysCommand {
         name: String,
     },
     /// Revoke a key by its id.
-    Revoke { id: String },
+    Revoke {
+        /// The key's id, from `keys`.
+        id: String,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -332,6 +347,7 @@ pub enum ImagesCommand {
     },
     /// One image: its check, what it found, and its warnings.
     Show {
+        /// The image's id, from `images`.
         id: String,
         /// Wait until its check is done.
         #[arg(long)]
@@ -339,13 +355,17 @@ pub enum ImagesCommand {
     },
     /// The known vulnerabilities its check found, most severe first.
     Vulnerabilities {
+        /// The image's id, from `images`.
         id: String,
         /// How many to list; `--json` has them all.
         #[arg(long, default_value_t = 50)]
         limit: usize,
     },
     /// Remove an image, and its registry token unless another of your images uses it.
-    Remove { id: String },
+    Remove {
+        /// The image's id, from `images`.
+        id: String,
+    },
 }
 
 #[cfg(test)]
