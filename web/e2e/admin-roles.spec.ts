@@ -395,8 +395,10 @@ test("Finance, at the start of next month: reconciliation, a payout batch and th
     .getByRole("row")
     .filter({ hasText: "weekly" })
     .getByRole("link", { name: "Review and release" });
+  // From another screen, so the list is read afresh: loading the page again would end their session.
   await expect(async () => {
-    await page.reload();
+    await go(page, "Control room");
+    await go(page, "Payouts");
     await expect(week.first()).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 120_000 });
   await week.first().click();

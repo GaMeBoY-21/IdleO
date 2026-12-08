@@ -96,6 +96,7 @@ jobs:
           path: |
             private/e2e/*.log
             logs/*.log
+            web/test-results/**/error-context.md
           if-no-files-found: warn
           retention-days: 7
 
