@@ -1,5 +1,7 @@
 /* The setup window (ADR 0033, ADR 0061): 720 × 520 on the shared design (agent/brand/assets/ui.css), in Windows' own light or dark. */
-.shell { height: 100%; padding: 24px 32px 28px; display: flex; flex-direction: column; gap: 16px; }
+/* The note about diagnostics goes under the screen, never over its buttons. */
+body { display: flex; flex-direction: column; }
+.shell { flex: 1; min-height: 0; padding: 24px 32px 28px; display: flex; flex-direction: column; gap: 16px; }
 .shell::before { content: "idleo"; font-weight: 600; font-size: 22px; line-height: 1; letter-spacing: -0.6px; color: var(--accent); }
 .ribbon { align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -26,7 +28,7 @@
 .machine { font-size: 28px; font-weight: 600; letter-spacing: -0.6px; }
 .path { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; font-weight: 400; word-break: break-all; }
 .note { background: var(--fill-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
-.saved { position: fixed; left: 32px; right: 32px; bottom: 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.saved { margin: 0 32px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .saved[hidden] { display: none; }
 .dev { position: fixed; top: 12px; right: 16px; font-size: 12px; color: var(--muted); }
 .overlay { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; }

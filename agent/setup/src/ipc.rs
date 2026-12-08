@@ -170,7 +170,7 @@ impl Problem {
             Self::VirtualizationOff | Self::OnBattery => "Check again",
             Self::NotEnoughDisk => "Open Storage settings",
             Self::AntivirusBlocked | Self::CantReachIdleo => "Try again",
-            Self::WindowsSMode | Self::ArmLaptop | Self::NoRtxGpu | Self::SomethingDidntPass => "OK",
+            Self::WindowsSMode | Self::ArmLaptop | Self::NoRtxGpu | Self::SomethingDidntPass => "Close",
         }
     }
 

@@ -81,7 +81,7 @@
       return parts;
     },
     fix: function (s) {
-      var final = s.button === "OK";
+      var final = s.button === "Close";
       var action = s.problem === "cant_reach_idleo" || s.problem === "antivirus_blocked" ? "try_again" : "fix";
       var tone = final || s.problem === "cant_reach_idleo" || s.problem === "something_didnt_pass" ? "red" : "amber";
       var below = [];
@@ -164,7 +164,8 @@
       saved.hidden = true;
       var nodes = render(screen);
       if (demo) nodes.unshift(el("span", { class: "ribbon", text: "Demo · nothing is installed" }));
-      app.replaceChildren.apply(app, nodes);
+      // A part a screen doesn't have is null, which the browser would write out as a word.
+      app.replaceChildren.apply(app, nodes.filter(Boolean));
       var first = app.querySelector("button");
       if (first) {
         first.setAttribute("aria-describedby", "title text");

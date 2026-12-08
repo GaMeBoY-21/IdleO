@@ -841,7 +841,7 @@ async fn an_arm_laptop_and_windows_in_s_mode_are_told_so_plainly_and_nothing_is_
         let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
         assert_eq!(ending, Ending::Undo, "{problem:?}");
         assert_eq!(fixes(&screens), [problem]);
-        assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { button, rechecking: false, .. } if button == "OK")));
+        assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { button, rechecking: false, .. } if button == "Close")));
         assert_eq!(undo(&system, None).problems, Vec::<String>::new());
         nothing_left(&system);
         let reasons: Vec<String> = system.events.borrow().iter().filter_map(|e| e.reason.clone()).collect();
