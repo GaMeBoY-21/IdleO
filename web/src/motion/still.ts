@@ -66,20 +66,31 @@ export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => voi
     page.width = Math.round(width * ratio);
     page.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // The home page's is drawn over the planet the page itself paints (`.jr-hero-art`, site.css): the same place and size.
+    const disc = calm ? null : host.parentElement?.querySelector<HTMLElement>("[data-planet]");
+    // Rent's and Earn's, where their live one is (src/motion/field.ts): beside the headline, or above it on a phone.
     const wide = width / height > 1.15;
-    const radius = height * (calm ? 0.62 : wide ? 0.46 : 0.4);
-    const cx = calm ? width / 2 : wide ? width * 0.72 : width / 2;
-    const cy = height * (calm ? 0.8 : wide ? 0.5 : 0.6);
+    const radius = disc
+      ? disc.offsetWidth / 2
+      : calm
+        ? height * 0.62
+        : wide
+          ? height * 0.44
+          : Math.min(height * 0.22, width * 0.44);
+    const cx = disc ? disc.offsetLeft : width * (calm || !wide ? 0.5 : 0.75);
+    const cy = disc ? disc.offsetTop : height * (calm ? 0.8 : wide ? 0.5 : 0.3);
     const at = (x: number, y: number): [number, number] => [cx + x * radius, cy - y * radius];
     const next = random(calm ? 11 : 3);
 
-    // The air along the edge.
-    const air = context.createRadialGradient(cx, cy, radius * 0.9, cx, cy, radius * 1.07);
-    air.addColorStop(0, rgba(night["ink-muted"], 0));
-    air.addColorStop(0.58, rgba(night["ink-muted"], calm ? 0.12 : 0.18));
-    air.addColorStop(1, rgba(night["ink-muted"], 0));
-    context.fillStyle = air;
-    context.fillRect(cx - radius * 1.1, cy - radius * 1.1, radius * 2.2, radius * 2.2);
+    // The air along the edge, where the page hasn't painted it.
+    if (!disc) {
+      const air = context.createRadialGradient(cx, cy, radius * 0.9, cx, cy, radius * 1.1);
+      air.addColorStop(0, rgba(night["ink-muted"], 0));
+      air.addColorStop(0.5, rgba(night["ink-muted"], 0.14));
+      air.addColorStop(1, rgba(night["ink-muted"], 0));
+      context.fillStyle = air;
+      context.fillRect(cx - radius * 1.1, cy - radius * 1.1, radius * 2.2, radius * 2.2);
+    }
 
     context.globalCompositeOperation = "lighter";
     for (const [index, light] of seen.entries()) {

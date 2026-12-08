@@ -32,7 +32,7 @@ export function startField(host: HTMLElement, options: FieldOptions): { stop: ()
   const globe = buildGlobe(options.lite, renderer.getPixelRatio());
   scene.add(globe.group);
 
-  // Layout: beside the headline on a wide screen, behind it and lower on a narrow one, where it rises like a horizon.
+  // Layout: beside the headline on a wide screen, above it on a narrow one: never behind the words.
   let scale = 1;
   function layout(): void {
     const width = Math.max(1, host.clientWidth);
@@ -42,14 +42,14 @@ export function startField(host: HTMLElement, options: FieldOptions): { stop: ()
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const wide = camera.aspect > 1.15;
     // The share of the height its diameter takes; past 1, its edges leave the frame.
-    const share = calm ? 1.25 : wide ? 0.94 : 0.8;
+    const share = calm ? 1.25 : wide ? 0.88 : Math.min(0.44, 0.88 * camera.aspect);
     const distance = RADIUS / Math.sin(Math.atan(share * tan));
     camera.position.set(0, 0, distance - RADIUS);
     camera.setViewOffset(
       width,
       height,
-      calm ? 0 : wide ? -width * 0.22 : 0,
-      calm ? -height * 0.3 : wide ? 0 : -height * 0.12,
+      calm ? 0 : wide ? -width * 0.25 : 0,
+      calm ? -height * 0.3 : wide ? 0 : height * 0.2,
       width,
       height,
     );
@@ -115,10 +115,13 @@ export function startField(host: HTMLElement, options: FieldOptions): { stop: ()
   });
   seen.observe(host);
   document.addEventListener("visibilitychange", update);
+  // The browser took the GPU away (a tab long in the background): the still frame, which needs none.
+  canvas.addEventListener("webglcontextlost", options.onSlow, { once: true });
   requestAnimationFrame(() => host.setAttribute("data-ready", ""));
 
   return {
     stop() {
+      canvas.removeEventListener("webglcontextlost", options.onSlow);
       running = false;
       cancelAnimationFrame(frame);
       seen.disconnect();

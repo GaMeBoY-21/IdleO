@@ -147,6 +147,7 @@ ${others}    <meta property="og:site_name" content="${escape(brand.name)}" />
     <link rel="preload" href="/fonts/inter-400-700.woff2" as="font" type="font/woff2" crossorigin />
 ${page.marketing ? '    <link rel="preload" href="/fonts/inter-display-600.woff2" as="font" type="font/woff2" crossorigin />\n' : ""}
     <script>${themeBoot}</script>
+    <style>${CROSS_FADE}</style>
     <link rel="stylesheet" href="/${stylesheet}" />
 ${preloads.map((file) => `    <link rel="modulepreload" href="/${file}" />`).join("\n")}
   </head>
@@ -157,6 +158,12 @@ ${table}${loaded.map((one) => `    <script type="module" src="/${one.entry}"></s
 </html>
 `;
 }
+
+/**
+ * Moving between the website's pages: the page cross-fades and the header stays (View Transitions). In the page, not the style
+ * sheet: asked for its styles before the sheet has come, a browser finds no rule, drops the fade and logs an error.
+ */
+const CROSS_FADE = "@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}";
 
 const context = siteContext(env.VITE_API_URL, appUrl, hostUrl);
 

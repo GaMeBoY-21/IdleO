@@ -257,15 +257,8 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: 100svh;
-    padding-block: var(--spacing-40) var(--spacing-10);
-    @variant md {
-      padding-block: var(--spacing-32) var(--spacing-12);
-    }
-  }
-  .mk-hero-short {
-    min-height: 88svh;
-    --field: 0.45;
+    min-height: 94svh;
+    padding-block: var(--spacing-32) var(--spacing-10);
   }
   /* The art behind a night band: a glow of volt until the light field, or its still frame (the motion build's canvas,
      styled in src/motion/motion.css), fades in over it. */
@@ -500,19 +493,12 @@ nav[aria-label="Docs"] [aria-current="page"] {
   background: var(--volt);
   color: var(--on-volt);
 }
-/* The headlines past the app's sizes, on a wide screen: a section's, and the page's own. */
+/* A section's headline, past the app's sizes on a wide screen. */
 .mk-h2 {
   @variant xl {
     font-size: var(--text-statement);
     line-height: var(--text-statement--line-height);
     letter-spacing: var(--text-statement--letter-spacing);
-  }
-}
-.mk-h1 {
-  @variant xl {
-    font-size: var(--text-poster);
-    line-height: var(--text-poster--line-height);
-    letter-spacing: var(--text-poster--letter-spacing);
   }
 }
 @keyframes mk-rise {
@@ -540,7 +526,9 @@ nav[aria-label="Docs"] [aria-current="page"] {
   /* The journey is night whatever the theme: the stage is its own night canvas. */
   .jr-stage {
     position: fixed;
-    inset: 0;
+    /* As tall as a phone's screen gets, so its address bar coming and going never resizes the scene. */
+    inset: 0 0 auto;
+    height: 100lvh;
     z-index: 0;
     pointer-events: none;
     background: var(--canvas);
@@ -565,7 +553,8 @@ nav[aria-label="Docs"] [aria-current="page"] {
   html[data-journey="on"] .jr-stage::before {
     visibility: hidden;
   }
-  .jr-stage > canvas {
+  .jr-stage > canvas,
+  .jr-still > canvas {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -599,6 +588,39 @@ nav[aria-label="Docs"] [aria-current="page"] {
   .jr-still {
     position: absolute;
     inset: 0;
+  }
+  /* The planet, painted with the page, before any script: dark, hazy at its edge, its right side catching the sun. The scene
+     (src/motion/globe.ts) and its still frame draw the lights in the same place and at the same size. */
+  .jr-planet {
+    position: absolute;
+    top: 49%;
+    inset-inline-start: 49%;
+    width: min(84svh, 44vw);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% -50%;
+    background: radial-gradient(circle at 36% 54%, var(--surface-1) 58%, var(--hairline-strong) 72%);
+    transition: opacity 1.6s var(--ease-marketing);
+  }
+  .jr-planet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    opacity: 0.22;
+    box-shadow:
+      1vmin -0.4vmin 6vmin var(--ink-muted),
+      inset -1vmin 0.4vmin 3vmin var(--ink-muted);
+  }
+  html[data-journey="on"] .jr-planet {
+    opacity: 0;
+  }
+  /* The planet first, then the words, landing beside it: painted from the first frame, they only settle into place later. */
+  .jr-hero .mk-rise > span {
+    animation-delay: calc(360ms + var(--i, 0) * 110ms);
+  }
+  .jr-hero .mk-enter {
+    animation-delay: calc(620ms + var(--i, 0) * 90ms);
   }
   .jr-hero-copy {
     grid-column: 1 / span 6;
@@ -706,10 +728,6 @@ nav[aria-label="Docs"] [aria-current="page"] {
     background: linear-gradient(115deg, var(--paper), transparent 35%);
     opacity: 0.04;
   }
-  .jr-layer-list {
-    display: flex;
-    flex-direction: column;
-  }
   .jr-layer-list li {
     display: flex;
     gap: var(--spacing-4);
@@ -718,6 +736,8 @@ nav[aria-label="Docs"] [aria-current="page"] {
   }
   /* The layers on a solid panel, readable over the field; the one in view in full ink, the rest quieter but still AA. */
   .jr-layer-list {
+    display: flex;
+    flex-direction: column;
     padding-inline: var(--spacing-4);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-panel);
@@ -876,6 +896,11 @@ nav[aria-label="Docs"] [aria-current="page"] {
     .jr-hero-art {
       inset: 9svh 0 46% 0;
     }
+    .jr-planet {
+      top: 50%;
+      inset-inline-start: 50%;
+      width: min(40lvh, 90vw);
+    }
     .jr-hero-copy {
       grid-column: 1;
       max-width: none;
@@ -963,14 +988,4 @@ nav[aria-label="Docs"] [aria-current="page"] {
 }
 .mk-cta:hover {
   box-shadow: 0 0 40px -8px var(--volt);
-}
-
-/* Moving between the home page, Rent and Earn: the page cross-fades and the header stays (View Transitions). */
-@view-transition {
-  navigation: auto;
-}
-@media (prefers-reduced-motion: reduce) {
-  @view-transition {
-    navigation: none;
-  }
 }

@@ -1,8 +1,6 @@
-import { brand } from "@/brand/brand";
 import type { SiteContext } from "../context";
 import { RENTER_QUESTIONS, renterPath } from "../marketing/content";
 import { OpenCountries } from "../marketing/countries";
-import { SessionPanel } from "../marketing/panels";
 import { Actions, Faq, FinalCall, Hero, PriceCards, Sandbox, Story } from "../marketing/sections";
 import { DOCS, GPUS } from "../paths";
 import { largeButton, secondaryButton } from "../ui";
@@ -18,44 +16,33 @@ export function Rent({ context }: { context: SiteContext }) {
     <div className="mk">
       <Hero
         id="rent-title"
-        short
-        kicker="For renters"
+        kicker="For renters, by invite"
         lines={["Rent a GPU,", "by the minute."]}
-        lede="Fine-tune a model, run your code or your own image on an RTX GPU someone isn't using. You pay for the minutes it ran, never more than the cap you set."
+        lede="Your model or your code, on an RTX GPU nobody's using."
         actions={
           <Actions
             primary={{ href: context.links.getStarted, label: "Rent a GPU" }}
             secondary={{ href: "#prices", label: "See the prices" }}
           />
         }
-        note={`${brand.name} is invite-only while it's in its pilot.`}
-        aside={<SessionPanel />}
       />
-      <Story
-        id="steps"
-        eyebrow="Renting"
-        title="How it works"
-        lede="Four steps from your laptop to someone's idle RTX and back."
-        paths={[renterPath(context.services)]}
-      />
+      <Story id="steps" title="How it works" paths={[renterPath(context.services)]} />
       <PriceCards
         id="prices"
         apiUrl={context.apiUrl}
         typical={context.typical}
-        title="The GPUs, and what they cost right now"
+        title="What it costs right now"
       />
       <Sandbox
         id="sandbox"
-        eyebrow="The sandbox"
         title="Sealed, layer by layer."
-        lede="Your job runs inside five layers, kept apart from the host's own files and home network."
-        note="A host owns the laptop. Don't send truly secret data to community hosts."
+        note="A host owns the laptop: don't send truly secret data."
       />
       <OpenCountries side="renting" apiUrl={context.apiUrl} />
       <Faq id="questions" questions={RENTER_QUESTIONS} />
       <FinalCall
         id="final"
-        title="Bring your model. We'll find the GPU."
+        title="Bring your model."
         actions={
           <div className="flex flex-wrap justify-center gap-2">
             <a href={DOCS} className={`${secondaryButton} ${largeButton}`}>

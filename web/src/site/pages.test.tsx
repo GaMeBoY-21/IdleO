@@ -122,7 +122,7 @@ describe("the public pages", () => {
     expect(earn).toContain("Hosting opens after our safety tests");
     expect(earn).not.toMatch(/\bwork runs in a sandbox\b|Safe by design/);
     const landing = text(all.find(({ page }) => page.path === "/")!.html);
-    expect(landing).toContain("What you can run");
+    expect(landing).toContain("Hosting opens after our safety tests");
     expect(landing).not.toContain("What you can run today");
   });
 

@@ -63,10 +63,10 @@ export function BookingPanel() {
       <div className="flex flex-col gap-2" data-focus="choose">
         {(
           [
-            ["1", "Fine-tune a model", "Your model and examples", true],
-            ["2", "Run your code", "Your folder, our GPU", false],
+            ["1", "Fine-tune a model", true],
+            ["2", "Run your code", false],
           ] as const
-        ).map(([n, name, hint, chosen]) => (
+        ).map(([n, name, chosen]) => (
           <div
             key={n}
             className={cn(
@@ -77,10 +77,7 @@ export function BookingPanel() {
             <span className="mk-mono flex size-9 items-center justify-center rounded-control border border-hairline bg-surface-4 text-caption text-ink-muted">
               {n}
             </span>
-            <span className="flex flex-1 flex-col">
-              <span className="text-card">{name}</span>
-              <span className="text-small text-ink-subtle">{hint}</span>
-            </span>
+            <span className="flex-1 text-card">{name}</span>
             {chosen && <span className="mk-dot" />}
           </div>
         ))}
@@ -117,8 +114,6 @@ export function BookingPanel() {
 /** The loss curve on the session screen, as a share of its height; the last bar is the one still to come. */
 const CURVE = [96, 82, 70, 61, 55, 50, 46, 43, 41, 39, 38, 37, 36] as const;
 const LOG = [
-  ["step 1800", "loss 0.421"],
-  ["step 1820", "loss 0.417"],
   ["step 1840", "loss 0.412"],
   ["step 1860", "loss 0.409"],
   ["checkpoint", "saved"],
@@ -177,7 +172,7 @@ export function ResultsPanel() {
   return (
     <div
       role="img"
-      aria-label="An example of a finished session: three output files to download and what it was charged"
+      aria-label="An example of a finished session: two output files to download and what it was charged"
       className={panel}
       data-panel=""
       data-cursor="panel"
@@ -188,7 +183,6 @@ export function ResultsPanel() {
         {(
           [
             ["adapter_model.safetensors", "48.2 MB"],
-            ["training_log.csv", "212 KB"],
             ["result.json", "1 KB"],
           ] as const
         ).map(([name, size], index) => (
@@ -275,7 +269,7 @@ export function PricePanel() {
           <span className="tabular block text-title" data-money={price}>
             {formatMoney(price)}
           </span>
-          <span className="text-small text-ink-subtle">an hour, charged by the minute</span>
+          <span className="text-small text-ink-subtle">an hour</span>
         </span>
         <span className="text-end">
           <span
@@ -293,7 +287,6 @@ export function PricePanel() {
           <span className="size-4 rounded-full bg-on-volt" />
         </span>
       </div>
-      <p className="text-caption text-ink-tertiary">Change it any time. Renters see it before they ask.</p>
     </div>
   );
 }

@@ -9,32 +9,17 @@ import {
 } from "../calculator";
 import type { HourlyRange } from "../pricing";
 import { GPU_CLASSES } from "../gpus";
-import { HOST_QUESTIONS as FAQ } from "../host-questions";
-import { HOST_PATH, HOST_SHARE } from "../marketing/content";
+import { HOST_PATH, HOST_QUESTIONS_SHORT, HOST_SHARE } from "../marketing/content";
 import { CurrencyChoice, OpenCountries } from "../marketing/countries";
-import { EarningsPanel } from "../marketing/panels";
 import { Actions, Faq, FinalCall, Hero, Sandbox, SectionHead, Story } from "../marketing/sections";
 import { DOCS, type EntryLinks } from "../paths";
-import { column, largeButton, link, primaryButton, secondaryButton } from "../ui";
-
-/** What hosting will have when it opens (ADR 0029), beside the sandbox's layers, which are still being finished and tested
- * on real laptops: the host stays in charge. */
-const SAFETY = [
-  {
-    title: "Take it back any time",
-    text: "You'll pause when you want your machine, for a few hours or until you resume, and remove it whenever you like.",
-  },
-  {
-    title: "A 2-minute stop",
-    text: "Work will run on a short lease, renewed every 30 seconds. If your machine and our servers lose touch, it will stop within two minutes.",
-  },
-] as const;
+import { column, exampleTag, largeButton, link, primaryButton, secondaryButton } from "../ui";
 
 const REQUIREMENTS = [
   "Windows 10 or 11",
   "An NVIDIA RTX graphics card",
-  "Plugged in, with an internet connection that stays on",
-  "Some free disk: you choose how much to keep for yourself",
+  "Power, and internet that stays on",
+  "Some free disk",
 ] as const;
 
 const field =
@@ -91,10 +76,9 @@ export function Earn({
     <div className="mk">
       <Hero
         id="earn-title"
-        short
         kicker="For hosts"
         lines={["Earn with", "your GPU."]}
-        lede={`If you have a gaming laptop or desktop with an NVIDIA RTX card, you can rent it out by the minute while you aren't using it. You set the price and keep ${HOST_SHARE}% of what renters pay. Payouts start with the paid pilot; until then earnings are counted but not paid out.`}
+        lede={`Rent it out while you're away. You set the price and keep ${HOST_SHARE}%.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <a href={links.startHosting} className={`${primaryButton} ${largeButton}`} data-magnetic="">
@@ -103,46 +87,20 @@ export function Earn({
             <WindowsDownload apiUrl={apiUrl} />
           </div>
         }
-        note="Hosting opens after our safety tests on real Windows laptops."
-        aside={<EarningsPanel />}
+        note="Hosting opens after our safety tests. Payouts start with the paid pilot."
       />
-      <Story
-        id="how"
-        eyebrow="Hosting"
-        title="How it works"
-        lede="Four steps from a laptop that sits idle to one that earns."
-        paths={[HOST_PATH]}
-      />
+      <Story id="how" title="How it works" paths={[HOST_PATH]} />
       <Sandbox
         id="safety"
-        eyebrow="Safety"
         title="How hosting will keep you safe"
-        lede="Hosting opens after our safety tests on real Windows laptops. These are the protections it will have: five layers between a renter's job and your laptop."
         note={
-          <>
-            Renters never see who you are, and you never see who rented your machine.{" "}
-            <a href={`${DOCS}hosting/`} className={link}>
-              The host guide
-            </a>
-          </>
+          <a href={`${DOCS}hosting/`} className={link}>
+            Read the host guide
+          </a>
         }
       />
-      <section className={`${column} pb-24 md:pb-32`} aria-labelledby="always">
-        <h2 id="always" className="sr-only">
-          What stays yours
-        </h2>
-        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" data-reveal="stagger">
-          {SAFETY.map((item) => (
-            <li key={item.title} className="mk-panel flex flex-col gap-2 p-6" data-cursor="panel">
-              <h3 className="text-card">{item.title}</h3>
-              <p className="text-body text-ink-subtle">{item.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
       <section className={`${column} pb-24 md:pb-32`} aria-labelledby="requirements">
-        <SectionHead id="requirements" eyebrow="Before you start" title="What you need" />
+        <SectionHead id="requirements" title="What you need" />
         <ul className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-reveal="stagger">
           {REQUIREMENTS.map((item, index) => (
             <li key={item} className="mk-panel flex min-h-40 flex-col justify-between gap-6 p-6">
@@ -162,15 +120,11 @@ export function Earn({
         data-typical={JSON.stringify(typical)}
       >
         <div className="flex flex-col gap-4">
-          <p className="text-eyebrow text-ink-subtle mk-mono" data-reveal="">
-            Estimate
-          </p>
           <h2 id="calculator" className="mk-h2 max-w-form text-title text-ink md:text-hero" data-lines="">
             What could it earn?
           </h2>
-          <p className="max-w-lede text-lede text-ink-subtle" data-reveal="">
-            Hours free a day × your price × the share of those hours that get rented × {HOST_SHARE}%. Change
-            any of them.
+          <p className="text-small text-ink-subtle">
+            <span className={exampleTag}>Estimate</span>
           </p>
           <CurrencyChoice typical={typical} />
         </div>
@@ -207,7 +161,7 @@ export function Earn({
               </p>
             </div>
             <label className="block text-small font-medium">
-              Hours a day your machine is free to rent
+              Hours a day your laptop is free to rent
               <input
                 id="calc-hours"
                 type="number"
@@ -258,10 +212,10 @@ export function Earn({
       </section>
 
       <OpenCountries side="hosting" apiUrl={apiUrl} />
-      <Faq id="faq" questions={FAQ} />
+      <Faq id="faq" questions={HOST_QUESTIONS_SHORT} />
       <FinalCall
         id="final"
-        title="Put your laptop's idle hours to work."
+        title="Let it earn its keep."
         actions={<Actions primary={{ href: links.startHosting, label: "Start hosting" }} />}
       />
     </div>

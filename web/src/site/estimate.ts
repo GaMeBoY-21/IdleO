@@ -19,9 +19,8 @@ export function estimateFor(range: HourlyRange, hours: number) {
 export function estimateDetail(
   pricePerHour: number,
   kind: string,
-  gb: number,
   hours: number | string,
   share: number | string | undefined,
 ) {
-  return `At ${formatMoney(pricePerHour)} an hour, the middle of the ${kind} range for ${gb} GB, ${hours} h a day for 30 days, keeping ${share}%. Demand decides the hours; early on it may be low.`;
+  return `At a ${kind} ${formatMoney(pricePerHour)} an hour, ${hours} h a day, keeping ${share}%. Early on, demand may be low.`;
 }

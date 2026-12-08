@@ -39,6 +39,8 @@ export interface JourneyOptions {
   lite: boolean;
   /** The device can't hold about 30 frames a second: the caller shows the still frame instead. */
   onSlow: () => void;
+  /** The browser took the GPU away, as a phone does from a tab left in the background: the caller starts again. */
+  onLost: () => void;
 }
 
 /** One stop's shot. `frame` is where the subject sits on the screen, in -1…1 from the centre. */
@@ -211,7 +213,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
   renderer.setPixelRatio(Math.min(devicePixelRatio, options.lite ? 1.5 : 2));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.setClearColor(new Color(night.canvas), 0);
+  renderer.setClearColor(new Color(night.canvas), 1);
   const canvas = renderer.domElement;
   canvas.setAttribute("aria-hidden", "true");
   stage.appendChild(canvas);
@@ -363,7 +365,10 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
   const laptopState: LaptopState = { open: 0, wake: 0, apart: 0, focus: -1 };
 
   // The shots, and where on the page each is reached.
-  const wide = () => innerWidth / innerHeight > 1.05 && innerWidth >= 768;
+  // Everything is measured by the stage, never the window: a phone's window changes height as its address bar comes and
+  // goes, and the stage, as tall as it gets, doesn't.
+  const size = { width: Math.max(1, stage.clientWidth), height: Math.max(1, stage.clientHeight) };
+  const wide = () => size.width / size.height > 1.05 && size.width >= 768;
   const fit = (aspect: number, share: number) => {
     // The camera distance at which India (about 28 by 30) fills `share` of the screen's height, or of a column's width.
     const tan = Math.tan((camera.fov * Math.PI) / 360);
@@ -374,12 +379,12 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
   /** The camera's distance from the Earth's centre at which it fills `share` of the height, or of a column's width. */
   const whole = (aspect: number, share: number) => {
     const tan = Math.tan((camera.fov * Math.PI) / 360);
-    const filled = Math.min(share, (wide() ? 0.5 : 0.9) * aspect);
+    const filled = Math.min(share, (wide() ? 0.44 : 0.9) * aspect);
     return RADIUS / Math.sin(Math.atan(filled * tan));
   };
   function framed(name: string, step: number, steps: number): Shot {
     const w = wide();
-    const aspect = innerWidth / innerHeight;
+    const aspect = size.width / size.height;
     const base: Shot = {
       world: 0,
       target: CENTRE.clone(),
@@ -401,7 +406,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       target: EARTH.clone(),
       distance: whole(aspect, w ? 0.84 : 0.4),
       tilt: 0.12,
-      frame: w ? [0.5, 0.02] : [0, 0.33],
+      frame: w ? [0.47, 0.02] : [0, 0.33],
     };
     const laptopAt = LAPTOP.clone().add(new Vector3(0, 0.02, 0.012));
     // A narrow screen sees the close shots from further back, so the laptop and its layers fit across it.
@@ -513,7 +518,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     const art = wide() ? undefined : windows.get(name);
     if (art) {
       const box = art.getBoundingClientRect();
-      chosen.frame = [0, 1 - (2 * (box.top + box.height / 2)) / innerHeight];
+      chosen.frame = [0, 1 - (2 * (box.top + box.height / 2)) / size.height];
     }
     return chosen;
   }
@@ -532,18 +537,18 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
         windows.set(name, art);
       }
       if (phone && anchors.length > 0) {
-        anchors.push({ at: Math.max(0, top - innerHeight), name, step: 0, steps, enter: true });
+        anchors.push({ at: Math.max(0, top - size.height), name, step: 0, steps, enter: true });
       }
       // On a phone a stop's steps play while its window is on the screen, and end before the next stop's window rises.
       const span = Math.max(
         1,
         phone
-          ? Math.min(innerHeight * 0.6, section.offsetHeight - innerHeight - 20)
-          : section.offsetHeight - innerHeight,
+          ? Math.min(size.height * 0.6, section.offsetHeight - size.height - 20)
+          : section.offsetHeight - size.height,
       );
       for (let step = 0; step < steps; step++) {
         anchors.push({
-          at: top + (steps > 1 ? (span * step) / (steps - 1) : 0) - (phone ? 0 : innerHeight * 0.15),
+          at: top + (steps > 1 ? (span * step) / (steps - 1) : 0) - (phone ? 0 : size.height * 0.15),
           name,
           step,
           steps,
@@ -644,8 +649,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     camera.far = distance * 40 + 80;
     camera.lookAt(target);
     // Put the subject where the stop frames it: the view shifts by the difference, in pixels.
-    const width = stage.clientWidth;
-    const height = stage.clientHeight;
+    const { width, height } = size;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
     const at = screenPoint(camera, target);
@@ -744,14 +748,28 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
   addEventListener("pointermove", onMove, { passive: true });
 
   function resize(): void {
-    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
-    camera.aspect = stage.clientWidth / stage.clientHeight;
+    const width = Math.max(1, stage.clientWidth);
+    const height = Math.max(1, stage.clientHeight);
+    // Setting a canvas's size empties it: only when it changed, and drawn again at once, so no frame is ever blank.
+    const changed = width !== size.width || height !== size.height || camera.aspect === 1;
+    size.width = width;
+    size.height = height;
+    if (changed) {
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+    }
     uniforms.uMax.value = 5 * renderer.getPixelRatio();
     measure();
+    if (changed && clock > 0) {
+      place(0);
+      renderer.render(scene, camera);
+    }
   }
   resize();
   const watch = new ResizeObserver(resize);
   watch.observe(document.body);
+  watch.observe(stage);
+  canvas.addEventListener("webglcontextlost", options.onLost);
 
   let running = true;
   let frame = 0;
@@ -817,6 +835,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       cancelAnimationFrame(frame);
       watch.disconnect();
       removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("webglcontextlost", options.onLost);
       globe.dispose();
       renderer.dispose();
       canvas.remove();

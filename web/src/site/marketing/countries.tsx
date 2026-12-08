@@ -48,10 +48,6 @@ export function OpenCountries({ side, apiUrl }: { side: "renting" | "hosting"; a
           <p className="text-body text-ink-muted" data-role="open">
             Open now: India.
           </p>
-          <p className="text-small text-ink-subtle">
-            Other countries open one at a time, once we can take payments
-            {side === "hosting" ? ", pay hosts" : ""} and meet the law there.
-          </p>
         </div>
         <form className="invisible flex flex-col gap-4 md:col-span-5">
           <label className="block text-small font-medium">
@@ -73,7 +69,7 @@ export function OpenCountries({ side, apiUrl }: { side: "renting" | "hosting"; a
             Tell me when it opens
           </button>
           <p className="min-h-touch text-small text-ink-subtle" data-role="said" aria-live="polite">
-            One email, the day it opens, and nothing else. Then we delete your address.
+            One email, the day it opens. Then we delete your address.
           </p>
         </form>
       </div>

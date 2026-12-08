@@ -70,7 +70,7 @@ export function Pricing({ context }: { context: SiteContext }) {
           {[
             [
               "By the minute",
-              "A GPU is charged per minute. A minute that has started counts as a whole one. A minute is charged only when both the GPU's own machine and our servers saw it run.",
+              "A GPU is charged per minute. A minute that has started counts as a whole one. A minute is charged only when both the host's laptop and our servers saw it run.",
             ],
             [
               "A hold of 30 minutes",

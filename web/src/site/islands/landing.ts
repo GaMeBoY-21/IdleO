@@ -60,7 +60,7 @@ function update(): void {
   if (result) {
     roll(result.hostPerMonth);
     const { share } = estimate.dataset;
-    const reckoned = estimateDetail(result.pricePerHour, kind, gb, hours.value, share);
+    const reckoned = estimateDetail(result.pricePerHour, kind, hours.value, share);
     detail.textContent = say(reckoned);
   }
 }

@@ -32,7 +32,11 @@ export function watchAvailability(api: string, onChange: (outcome: Outcome) => v
   choice.addEventListener("change", () => {
     chosen = choice.value;
     void load();
-    localStorage.setItem(KEY, chosen);
+    try {
+      localStorage.setItem(KEY, chosen);
+    } catch {
+      // Storage is off: theirs for this visit.
+    }
   });
 
   async function load(): Promise<void> {
@@ -59,6 +63,8 @@ export function watchAvailability(api: string, onChange: (outcome: Outcome) => v
       examples(last);
       onChange({ kind: "loaded", data: last });
     } catch {
+      // The figures are still in the currency they were, and the menu says so.
+      choice.value = region().currency;
       onChange(last ? { kind: "stale", data: last } : { kind: "failed" });
     }
     timer = setTimeout(() => {

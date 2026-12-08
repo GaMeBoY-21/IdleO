@@ -82,18 +82,38 @@ function journey(stage: HTMLElement, options: MotionOptions): void {
     fallback();
     return;
   }
-  import("./journey")
-    .then(({ startJourney }) => {
-      const run = startJourney(stage, {
-        lite: options.tier === "lite",
-        onSlow: () => {
-          run.stop();
+  let starts = 0;
+  const begin = async () => {
+    const { startJourney } = await import("./journey");
+    starts += 1;
+    const run = startJourney(stage, {
+      lite: options.tier === "lite",
+      onSlow: () => {
+        run.stop();
+        fallback();
+      },
+      // Once more each time it's back in view, where the scroll is; a GPU that keeps going away gets the still frame.
+      onLost: () => {
+        run.stop();
+        if (starts > 3) {
           fallback();
-        },
-      });
-      root.dataset.journey = "on";
-    })
-    .catch(fallback);
+        } else {
+          whenSeen(() => void begin().catch(fallback));
+        }
+      },
+    });
+    root.dataset.journey = "on";
+  };
+  begin().catch(fallback);
+}
+
+/** Now, if the tab is in view, or as soon as it is. */
+function whenSeen(run: () => void): void {
+  if (!document.hidden) {
+    run();
+    return;
+  }
+  document.addEventListener("visibilitychange", () => whenSeen(run), { once: true });
 }
 
 /** One night band's art: drawn when it comes near the screen, so a band far down the page costs nothing until then. */

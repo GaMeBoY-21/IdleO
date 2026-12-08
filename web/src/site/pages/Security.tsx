@@ -54,7 +54,7 @@ export function Security() {
         <h2 className={sectionTitle}>The rules</h2>
         <ul className={list}>
           <li>
-            Test only with accounts and machines that are yours. Never reach into another person&apos;s
+            Test only with accounts and laptops that are yours. Never reach into another person&apos;s
             account, session, files or money; if you do by accident, stop there and tell us.
           </li>
           <li>

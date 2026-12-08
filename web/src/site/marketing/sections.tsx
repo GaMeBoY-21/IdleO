@@ -4,7 +4,7 @@ import { estimateDetail, estimateFor } from "../estimate";
 import { GPU_CLASSES } from "../gpus";
 import { CONTACT } from "../paths";
 import { typicalPrice, type HourlyRange } from "../pricing";
-import { column, exampleTag, label, link, primaryButton, secondaryButton } from "../ui";
+import { column, exampleTag, link, primaryButton, secondaryButton } from "../ui";
 import { CurrencyChoice } from "./countries";
 
 /**
@@ -37,25 +37,20 @@ export function Actions({ primary, secondary }: { primary: Action; secondary?: A
   );
 }
 
-/** A section's eyebrow and headline: the headline reveals line by line with motion. */
+/** A section's headline, which reveals line by line with motion, and at most one short line under it. */
 export function SectionHead({
   id,
-  eyebrow,
   title,
   lede,
   className = "",
 }: {
   id: string;
-  eyebrow: string;
   title: string;
   lede?: ReactNode;
   className?: string;
 }) {
   return (
     <div className={`flex flex-col gap-4 ${className}`}>
-      <p className={`${label} mk-mono`} data-reveal="">
-        {eyebrow}
-      </p>
       <h2 id={id} className="mk-h2 max-w-form text-title text-ink md:text-hero" data-lines="">
         {title}
       </h2>
@@ -68,7 +63,7 @@ export function SectionHead({
   );
 }
 
-/** The opening: a night band over the light field, the headline huge and painted first. */
+/** The opening of Rent and Earn: a night band with the planet beside the headline, huge and painted first. */
 export function Hero({
   id,
   kicker,
@@ -76,63 +71,42 @@ export function Hero({
   lede,
   actions,
   note,
-  aside,
-  short = false,
 }: {
   id: string;
   kicker: string;
   lines: string[];
   lede: ReactNode;
   actions: ReactNode;
-  note: ReactNode;
-  /** A product panel beside the words (Rent and Earn); the home page has the field alone. */
-  aside?: ReactNode;
-  short?: boolean;
+  note?: ReactNode;
 }) {
   return (
-    <section
-      className={`mk-night mk-hero ${short ? "mk-hero-short" : ""}`}
-      data-scheme="night"
-      data-hero=""
-      aria-labelledby={id}
-    >
-      <div className="mk-art" data-field={aside ? "calm" : "hero"} aria-hidden="true" />
-      <div
-        className={`${column} grid grid-cols-1 items-end gap-x-6 gap-y-12 xl:grid-cols-12`}
-        data-hero-content=""
-      >
-        <div className={`flex flex-col gap-6 ${aside ? "xl:col-span-6" : "xl:col-span-12"}`}>
-          <span
-            className="mk-mono mk-enter inline-flex items-center gap-2 self-start rounded-full border border-hairline-strong bg-surface-1 px-4 py-1 text-caption text-ink-muted"
-            style={order(0)}
-          >
-            <span className="mk-dot" />
-            {kicker}
-          </span>
-          <h1 id={id} className={`text-hero md:text-statement ${aside ? "" : "mk-h1"}`}>
-            {lines.map((line, index) => (
-              <span key={line} className="mk-rise">
-                <span style={order(index)}>{line}</span>
-              </span>
-            ))}
-          </h1>
-          <p className="mk-enter max-w-lede text-lede text-ink-muted" style={order(1)}>
-            {lede}
-          </p>
-          <div className="mk-enter" style={order(2)}>
-            {actions}
-          </div>
-          <div className="mk-enter text-small text-ink-subtle" style={order(3)}>
-            {note}
-          </div>
+    <section className="mk-night mk-hero" data-scheme="night" data-hero="" aria-labelledby={id}>
+      <div className="mk-art" data-field="hero" aria-hidden="true" />
+      <div className={`${column} flex flex-col gap-6`} data-hero-content="">
+        <span
+          className="mk-mono mk-enter inline-flex items-center gap-2 self-start rounded-full border border-hairline-strong bg-surface-1 px-4 py-1 text-caption text-ink-muted"
+          style={order(0)}
+        >
+          <span className="mk-dot" />
+          {kicker}
+        </span>
+        <h1 id={id} className="jr-h1">
+          {lines.map((line, index) => (
+            <span key={line} className="mk-rise">
+              <span style={order(index)}>{line}</span>
+            </span>
+          ))}
+        </h1>
+        <p className="mk-enter max-w-lede text-lede text-ink-muted" style={order(1)}>
+          {lede}
+        </p>
+        <div className="mk-enter" style={order(2)}>
+          {actions}
         </div>
-        {aside && (
-          <div
-            className="mk-enter w-full max-w-card justify-self-end xl:col-span-5 xl:col-start-8"
-            style={order(2)}
-          >
-            {aside}
-          </div>
+        {note && (
+          <p className="mk-enter text-small text-ink-subtle" style={order(3)}>
+            {note}
+          </p>
         )}
       </div>
       <FieldNote className={`${column} mt-12 text-caption text-ink-tertiary`} />
@@ -142,41 +116,28 @@ export function Hero({
 
 export interface StoryStep {
   title: string;
-  text: ReactNode;
+  /** A few words more, when the panel beside it doesn't say it. */
+  text?: ReactNode;
   /** Which of the path's panels this step lights. */
   panel: number;
 }
 
 export interface StoryPath {
   id: string;
-  eyebrow: string;
-  title: string;
   steps: StoryStep[];
   panels: ReactNode[];
 }
 
 /**
- * Two paths told by scrolling: each step beside the product panel it lights. As HTML, every step and panel shows; with
+ * A path told by scrolling: each step beside the product panel it lights. As HTML, every step and panel shows; with
  * motion on a wide screen the section pins and scrolling walks through the steps, the panels sliding, scaling and lighting
  * up in step (src/motion/feel.ts).
  */
-export function Story({
-  id,
-  eyebrow,
-  title,
-  lede,
-  paths,
-}: {
-  id: string;
-  eyebrow: string;
-  title: string;
-  lede?: ReactNode;
-  paths: StoryPath[];
-}) {
+export function Story({ id, title, paths }: { id: string; title: string; paths: StoryPath[] }) {
   return (
     <section className="mk-story" data-story="" aria-labelledby={id}>
       <div className={`${column} pt-24 md:pt-32`}>
-        <SectionHead id={id} eyebrow={eyebrow} title={title} lede={lede} />
+        <SectionHead id={id} title={title} />
       </div>
       <div className="mk-story-sticky">
         <div className="mk-progress" aria-hidden="true">
@@ -189,9 +150,7 @@ export function Story({
             className={`mk-path ${column} grid grid-cols-1 gap-x-6 gap-y-10 py-16 md:grid-cols-12 md:py-24`}
           >
             <div className="flex flex-col md:col-span-5">
-              <p className={`${label} mk-mono`}>{path.eyebrow}</p>
-              <h3 className="mt-2 text-title md:text-hero">{path.title}</h3>
-              <ol className="mt-8 flex flex-col">
+              <ol className="flex flex-col">
                 {path.steps.map((step, index) => (
                   <li
                     key={step.title}
@@ -204,8 +163,8 @@ export function Story({
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <div className="flex flex-col gap-2">
-                      <h4 className="text-card">{step.title}</h4>
-                      <div className="text-body text-ink-subtle">{step.text}</div>
+                      <h3 className="text-card">{step.title}</h3>
+                      {step.text && <div className="text-body text-ink-subtle">{step.text}</div>}
                     </div>
                   </li>
                 ))}
@@ -221,31 +180,32 @@ export function Story({
   );
 }
 
-const LAYERS = [
+/** What's between a renter's job and the laptop it runs on, from the laptop outward, in a few words each. */
+export const LAYERS = [
   {
     kind: "laptop",
     name: "Laptop",
-    text: "The host's own Windows machine. A job never touches its files, folders or accounts.",
+    text: "Its files and accounts stay out of reach.",
   },
   {
     kind: "space",
     name: "Sealed Linux space",
-    text: "A separate Linux system just for jobs, kept apart from Windows.",
+    text: "Kept apart from the host's Windows.",
   },
   {
     kind: "container",
     name: "Container",
-    text: "The job runs as a plain user, with every extra power dropped and its system read-only.",
+    text: "A plain user, with no extra powers.",
   },
   {
     kind: "firewall",
     name: "Firewall",
-    text: "The internet, yes. The host's router, printer and other devices, never.",
+    text: "The internet, yes. The home network, never.",
   },
   {
     kind: "disk",
     name: "Encrypted scratch disk",
-    text: "A fresh disk for every job, with a key that exists only while it runs.",
+    text: "A fresh one for every job.",
   },
 ] as const;
 
@@ -253,26 +213,14 @@ const LAYERS = [
  * The sandbox as an exploded view: the five layers apart, each named in plain words. With motion the section pins and the
  * layers part in 3D as you scroll, then close back together.
  */
-export function Sandbox({
-  id,
-  eyebrow,
-  title,
-  lede,
-  note,
-}: {
-  id: string;
-  eyebrow: string;
-  title: string;
-  lede?: ReactNode;
-  note: ReactNode;
-}) {
+export function Sandbox({ id, title, note }: { id: string; title: string; note: ReactNode }) {
   return (
     <section className="mk-sandbox" data-sandbox="" aria-labelledby={id}>
       <div
         className={`mk-sandbox-sticky ${column} grid grid-cols-1 items-center gap-x-6 gap-y-10 py-24 md:grid-cols-12 md:py-32`}
       >
         <div className="flex flex-col gap-8 md:col-span-5">
-          <SectionHead id={id} eyebrow={eyebrow} title={title} lede={lede} />
+          <SectionHead id={id} title={title} />
           <ol className="flex flex-col">
             {[...LAYERS].reverse().map((layer, index) => (
               <li
@@ -333,13 +281,7 @@ export function PriceCards({
       data-live-prices=""
       data-api={apiUrl ?? ""}
     >
-      <div className="grid grid-cols-1 items-end gap-x-6 gap-y-6 md:grid-cols-12">
-        <SectionHead id={id} eyebrow="Pricing" title={title} className="md:col-span-7" />
-        <p className="max-w-lede text-lede text-ink-subtle md:col-span-5" data-reveal="">
-          An hour&apos;s price, charged by the minute, in your own money. You see the range before you ask,
-          and set a cap it never passes.
-        </p>
-      </div>
+      <SectionHead id={id} title={title} lede="An hour's price, charged by the minute." />
       <ul className="pr-rows mt-16" data-reveal="stagger">
         {GPU_CLASSES.map((gpu) => (
           <li key={gpu.gb} className="pr-row" data-class-row={gpu.gb} data-cursor="panel">
@@ -347,7 +289,7 @@ export function PriceCards({
               {gpu.gb}
               <small> GB</small>
             </span>
-            <span className="pr-cards text-small text-ink-subtle">{gpu.cards.slice(0, 3).join(", ")}</span>
+            <span className="pr-cards text-small text-ink-subtle">{gpu.cards[0]}</span>
             <span className="pr-price tabular" data-role="price">
               {typicalPrice(typical, gpu.gb)}
             </span>
@@ -360,7 +302,7 @@ export function PriceCards({
       </ul>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <p className="text-small text-ink-subtle" data-role="status" aria-live="polite">
-          Typical prices, from our price table. Live prices take their place when enough hosts are online.
+          Typical prices, from our price table.
         </p>
         <CurrencyChoice typical={typical} />
       </div>
@@ -400,7 +342,7 @@ export function Estimate({
     >
       <div className="grid grid-cols-1 gap-x-6 gap-y-12 md:grid-cols-12">
         <div className="flex flex-col gap-6 md:col-span-7">
-          <SectionHead id={id} eyebrow="For hosts" title="What could your laptop earn?" />
+          <SectionHead id={id} title="What could your laptop earn?" />
           <div className="flex items-center gap-2 text-small text-ink-subtle" data-reveal="">
             You&apos;d keep, in 30 days <span className={exampleTag}>Estimate</span>
           </div>
@@ -409,11 +351,11 @@ export function Estimate({
           </p>
           <p className="max-w-lede text-small text-ink-subtle" data-role="detail">
             {first
-              ? estimateDetail(first.pricePerHour, "typical", 12, 4, share)
+              ? estimateDetail(first.pricePerHour, "typical", 4, share)
               : "Pick a GPU and the hours it's rented."}
           </p>
           <a href={calculator} className="mk-u self-start text-small text-ink">
-            Change the price and the share rented
+            Work it out in full
           </a>
         </div>
         <div className="mk-panel flex flex-col gap-8 self-end p-6 md:col-span-5 md:p-8" data-cursor="panel">
@@ -529,18 +471,11 @@ export function Developers({ id, docs }: { id: string; docs: string }) {
     <section className={`${column} dev py-20 md:py-28`} aria-labelledby={id}>
       <div className="grid grid-cols-1 items-center gap-x-6 gap-y-12 md:grid-cols-12">
         <div className="flex flex-col gap-8 md:order-last md:col-span-4">
-          <SectionHead
-            id={id}
-            eyebrow="Developers"
-            title="From your terminal, or a notebook."
-            lede="The command line and the Python SDK sign in through the web app, upload what a job needs, follow it live and bring back its outputs."
-          />
+          <SectionHead id={id} title="Or from your terminal." lede="A command line and a Python SDK." />
           <div className="flex flex-col gap-2" data-reveal="">
-            <p className="text-small text-ink-subtle">
-              The command line, built from the project&apos;s repository for now:
-            </p>
+            <p className="text-small text-ink-subtle">Built from our repository, for now:</p>
             <div className="mk-panel flex items-center justify-between gap-4 py-2 pe-2 ps-4">
-              <code id="cli-install" className="mk-mono truncate text-small text-ink">
+              <code id="cli-install" className="mk-mono text-small text-ink">
                 cd cli &amp;&amp; cargo install --path .
               </code>
               <button
@@ -612,14 +547,10 @@ export function Faq({ id, questions }: { id: string; questions: readonly Questio
     <section className={`mk-faq ${column} py-20 md:py-28`} aria-labelledby={id}>
       <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-12">
         <div className="faq-aside md:col-span-5">
-          <SectionHead id={id} eyebrow="Questions" title="Asked, and answered." />
-          <div className="mk-panel mt-10 flex flex-col gap-2 p-6" data-reveal="">
-            <span className="text-card">Something else?</span>
-            <span className="text-small text-ink-subtle">Write to us, and a person answers.</span>
-            <a href={CONTACT} className="mk-u self-start text-small text-ink">
-              Contact us
-            </a>
-          </div>
+          <SectionHead id={id} title="Questions" />
+          <a href={CONTACT} className="mk-u mt-6 inline-block text-body text-ink" data-reveal="">
+            Ask us something else
+          </a>
         </div>
         <div className="border-t border-hairline md:col-span-7" data-reveal="stagger">
           {questions.map((item) => (
@@ -679,11 +610,11 @@ export function FinalCall({
 export function FieldNote({ className }: { className: string }) {
   return (
     <p className={className}>
-      The points of light are an illustration, not live laptops, spread as the world&apos;s people live (
+      The lights are an illustration, not live laptops. Places:{" "}
       <a className={link} href="https://www.geonames.org/">
         GeoNames
       </a>
-      , CC BY 4.0).
+      , CC BY 4.0.
     </p>
   );
 }

@@ -7,7 +7,7 @@ import {
   Group,
   LineSegments,
   Mesh,
-  MeshBasicMaterial,
+  NormalBlending,
   Points,
   ShaderMaterial,
   SphereGeometry,
@@ -19,9 +19,10 @@ import { random } from "./india";
 import { AXIS, direction, RADIUS, WORLD_CITIES, worldLights } from "./world";
 
 /**
- * Earth at night in three.js (web/DESIGN.md "Marketing expression"): the world's lights, a thin rim of air, and jobs crossing
- * from a renter's city to a laptop that wakes in volt, on whichever side faces the camera. The home page's journey starts
- * and ends on it, and the Rent and Earn pages' fields are it alone.
+ * Earth at night in three.js (web/DESIGN.md "Marketing expression"): the world's lights, the air glowing softly past its edge, the
+ * line between day and night, and jobs crossing from a renter's city to a laptop that wakes in volt, on whichever side faces
+ * the camera. Its first move is nightfall: the line draws back across it, and the cities come on behind it. The home page's
+ * journey starts and ends on it, and the Rent and Earn pages' fields are it alone.
  */
 export interface Globe {
   group: Group;
@@ -37,6 +38,11 @@ export interface Globe {
 const ARCS = 40;
 const SEGMENTS = 48;
 const FLIGHT = 1.7;
+/** How far past the ground the air's glow reaches, as a share of the Earth's radius. */
+const AIR = 1.16;
+/** Nightfall, in seconds, and where the sun starts and ends: round from the right to behind the Earth's right edge. */
+const NIGHTFALL = 5.5;
+const SUN = [1.15, 2.3] as const;
 
 export function buildGlobe(lite: boolean, pixel: number): Globe {
   const night = themes.dark;
@@ -65,6 +71,7 @@ export function buildGlobe(lite: boolean, pixel: number): Globe {
     uIdle: { value: new Color(night["ink-subtle"]) },
     uWarm: { value: new Color(night.ink) },
     uVolt: { value: new Color(night.volt) },
+    uSun: { value: new Vector3(1, 0, 0) },
   };
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
@@ -81,7 +88,7 @@ export function buildGlobe(lite: boolean, pixel: number): Globe {
       uniforms,
       vertexShader: /* glsl */ `
         attribute float aHeat; attribute float aSeed; attribute float aWake;
-        uniform float uTime; uniform float uPixel; uniform float uScale; uniform float uGain;
+        uniform float uTime; uniform float uPixel; uniform float uScale; uniform float uGain; uniform vec3 uSun;
         varying float vLight; varying float vWake; varying float vHeat; varying float vCore;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
@@ -92,7 +99,9 @@ export function buildGlobe(lite: boolean, pixel: number): Globe {
           vWake = age >= 0.0 ? exp(-age / 5.0) : 0.0;
           float twinkle = 0.85 + 0.15 * sin(uTime * (0.4 + aSeed) + aSeed * 40.0);
           vHeat = aHeat;
-          vLight = (0.3 + aHeat * 0.5) * twinkle * facing * uGain;
+          // A city's lights come on at dusk, each a little before or after the next.
+          float dark = 1.0 - smoothstep(-0.16, 0.02, dot(up, uSun) + (aSeed - 0.5) * 0.08);
+          vLight = (0.3 + aHeat * 0.55) * twinkle * facing * dark * uGain;
           vec4 mv = viewMatrix * world;
           gl_Position = projectionMatrix * mv;
           float size = clamp(0.32 * uScale / -mv.z, 1.2 * uPixel, 5.0 * uPixel) * (0.7 + aHeat * 0.6);
@@ -115,38 +124,76 @@ export function buildGlobe(lite: boolean, pixel: number): Globe {
     }),
   );
 
-  // The Earth itself, seen only by what it hides: the far side's arcs.
+  const sky = {
+    uGain: uniforms.uGain,
+    uSun: uniforms.uSun,
+    uAir: { value: new Color(night["ink-muted"]) },
+    uGround: { value: new Color(night["surface-1"]) },
+  };
+  const SURFACE = /* glsl */ `
+    varying vec3 vNormal; varying vec3 vView;
+    void main() {
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      vNormal = mat3(modelMatrix) * position;
+      vView = cameraPosition - world.xyz;
+      gl_Position = projectionMatrix * viewMatrix * world;
+    }`;
+  // A grain finer than a screen's own steps, so a glow this dark and this wide has no bands in it.
+  const GRAIN = /* glsl */ `
+    float grain() { return (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; }`;
+  // The Earth itself, barely lit: day past the line, its haze thickening to the edge. It also hides the far side's arcs.
   const body = new Mesh(
-    new SphereGeometry(RADIUS * 0.995, 64, 48),
-    new MeshBasicMaterial({ colorWrite: false }),
+    new SphereGeometry(RADIUS * 0.995, 96, 64),
+    new ShaderMaterial({
+      transparent: true,
+      premultipliedAlpha: true,
+      blending: NormalBlending,
+      uniforms: sky,
+      vertexShader: SURFACE,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uAir; uniform vec3 uGround; uniform vec3 uSun; uniform float uGain;
+        varying vec3 vNormal; varying vec3 vView;
+        ${GRAIN}
+        void main() {
+          vec3 n = normalize(vNormal);
+          float sun = dot(n, uSun);
+          float day = smoothstep(-0.1, 0.75, sun);
+          float dusk = exp(-pow(sun / 0.14, 2.0));
+          float haze = pow(1.0 - max(0.0, dot(n, normalize(vView))), 4.0);
+          float light = day * 0.2 + dusk * 0.035 + haze * (0.1 + 0.7 * smoothstep(-0.35, 0.6, sun));
+          float shown = min(1.0, uGain);
+          gl_FragColor = vec4((uGround + uAir * light + grain()) * shown, shown);
+        }`,
+    }),
   );
   body.renderOrder = -10;
-  // The air, lit along the edge.
+  // The air: brightest at the ground, gone by its top, and far brighter where the sun is behind it.
   const air = new Mesh(
-    new SphereGeometry(RADIUS * 1.045, 64, 48),
+    new SphereGeometry(RADIUS * AIR, 96, 64),
     new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: BackSide,
       blending: AdditiveBlending,
-      uniforms: { uGain: uniforms.uGain, uAir: { value: new Color(night["ink-muted"]) } },
-      vertexShader: /* glsl */ `
-        varying vec3 vNormal; varying vec3 vView;
-        void main() {
-          vec4 world = modelMatrix * vec4(position, 1.0);
-          vNormal = normalize(mat3(modelMatrix) * position);
-          vView = normalize(cameraPosition - world.xyz);
-          gl_Position = projectionMatrix * viewMatrix * world;
-        }`,
+      uniforms: sky,
+      vertexShader: SURFACE,
       fragmentShader: /* glsl */ `
-        uniform vec3 uAir; uniform float uGain; varying vec3 vNormal; varying vec3 vView;
+        uniform vec3 uAir; uniform vec3 uSun; uniform float uGain; varying vec3 vNormal; varying vec3 vView;
+        ${GRAIN}
         void main() {
-          float edge = max(0.0, -dot(normalize(vNormal), normalize(vView)));
-          float a = pow(clamp(edge / 0.3, 0.0, 1.0), 2.5) * 0.4 * uGain;
+          vec3 n = normalize(vNormal);
+          vec3 v = normalize(vView);
+          float through = max(0.0, -dot(n, v));
+          // How high above the ground this line of sight passes: 0 at the ground, 1 at the air's top.
+          float high = (${AIR} * sqrt(max(0.0, 1.0 - through * through)) - 1.0) / ${(AIR - 1).toFixed(3)};
+          float sun = smoothstep(-0.55, 0.85, dot(normalize(n + v * through), uSun));
+          float glow = exp(-max(0.0, high) * 5.5) * (1.0 - smoothstep(0.55, 1.0, high));
+          float a = max(0.0, glow * (0.09 + 0.62 * sun * sun) + grain()) * uGain;
           gl_FragColor = vec4(uAir * a, a);
         }`,
     }),
   );
+  air.renderOrder = -11;
 
   const arcPositions = new Float32Array(ARCS * SEGMENTS * 2 * 3);
   const arcT = new Float32Array(ARCS * SEGMENTS * 2);
@@ -241,6 +288,9 @@ export function buildGlobe(lite: boolean, pixel: number): Globe {
       uniforms.uTime.value = clock;
       uniforms.uGain.value = shown * gain;
       uniforms.uScale.value = scale;
+      const fallen = Math.min(1, clock / NIGHTFALL);
+      const sun = SUN[0] + (SUN[1] - SUN[0]) * (1 - (1 - fallen) ** 3);
+      uniforms.uSun.value.set(Math.sin(sun), 0.3, Math.cos(sun)).normalize();
       eye
         .copy(camera.position)
         .sub(group.position)
