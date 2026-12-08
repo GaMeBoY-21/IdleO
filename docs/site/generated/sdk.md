@@ -436,6 +436,7 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `UploadPartsInvalid` | `upload-parts-invalid` | 400 | 1 |
 | `UploadInUse` | `upload-in-use` | 409 | 1 |
 | `UploadQuotaExceeded` | `upload-quota-exceeded` | 409 | 1 |
+| `StorageFull` | `storage-full` | 409 | 1 |
 | `TooManyNewSessions` | `too-many-new-sessions` | 429 | 6 |
 | `TooManySessions` | `too-many-sessions` | 409 | 1 |
 | `TooManyStreams` | `too-many-streams` | 429 | 1 |

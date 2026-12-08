@@ -1132,6 +1132,7 @@ class Type(Enum):
     field_problems_upload_parts_invalid = "/problems/upload-parts-invalid"
     field_problems_upload_in_use = "/problems/upload-in-use"
     field_problems_upload_quota_exceeded = "/problems/upload-quota-exceeded"
+    field_problems_storage_full = "/problems/storage-full"
     field_problems_too_many_new_sessions = "/problems/too-many-new-sessions"
     field_problems_too_many_sessions = "/problems/too-many-sessions"
     field_problems_too_many_streams = "/problems/too-many-streams"

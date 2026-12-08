@@ -20588,6 +20588,7 @@ components:
           - /problems/upload-parts-invalid
           - /problems/upload-in-use
           - /problems/upload-quota-exceeded
+          - /problems/storage-full
           - /problems/too-many-new-sessions
           - /problems/too-many-sessions
           - /problems/too-many-streams

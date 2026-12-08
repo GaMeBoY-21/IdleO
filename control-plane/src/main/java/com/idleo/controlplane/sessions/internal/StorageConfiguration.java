@@ -82,13 +82,20 @@ class StorageConfiguration {
     }
 
     @Bean(destroyMethod = "close")
-    S3Client sessionS3(StorageProperties properties, @Qualifier("objectStorage") OutsideService objectStorage) {
+    S3Client sessionS3(
+            StorageProperties properties,
+            @Qualifier("objectStorage") OutsideService objectStorage,
+            StorageFreeTier freeTier) {
+        var limits = limits();
+        if (freeTier.on()) {
+            limits = limits.copy(it -> it.addExecutionInterceptor(freeTier));
+        }
         return S3Client.builder()
                 .endpointOverride(properties.endpoint())
                 .region(Region.of(properties.region()))
                 .credentialsProvider(credentials(properties))
                 .serviceConfiguration(pathStyle())
-                .overrideConfiguration(limits())
+                .overrideConfiguration(limits)
                 .httpClient(http(objectStorage))
                 .build();
     }

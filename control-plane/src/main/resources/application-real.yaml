@@ -1,0 +1,117 @@
+# A local stack on the real services (./start.sh --real, docs/runbooks/real-services.md), added after the local profile:
+# Firebase, Razorpay's and RazorpayX's test modes, Resend, Cloudflare R2 and Grafana Cloud. Every key comes from
+# control-plane/.env through start.sh, which names whatever is missing before anything starts. Nothing here falls back to a
+# fake. The limits keep each service inside its free plan; the prod profile refuses this profile and them
+# (ProductionSettingsGuard).
+
+# The sign-in issuer is IDENTITY_ISSUERS_0_*, in place of the development sign-in server's.
+identity:
+  # The only admin approves their own gated action after a minute, not an hour, so a payout can be tried in one sitting.
+  approvals:
+    cooling-money: 1m
+  provider-admin:
+    credentials: ${IDENTITY_PROVIDER_ADMIN_CREDENTIALS:}
+
+spring:
+  mail:
+    host: smtp.resend.com
+    port: 587
+    username: resend
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+
+notifications:
+  email:
+    # Resend's test sender, until there's a domain: it delivers only to the address the Resend account was made with.
+    from: ${NOTIFICATIONS_EMAIL_FROM:IdleO <onboarding@resend.dev>}
+    free-tier:
+      # Resend's free plan takes 100 a day, counted from midnight UTC.
+      per-day: 95
+      only-to: ${NOTIFICATIONS_EMAIL_ONLY_TO}
+
+# Cloudflare R2. The bucket's name is fixed, because scripts/real/bucket.py makes everything in it go after 7 days.
+# Sizes are in decimal bytes: Spring's GB is a GiB.
+sessions:
+  storage:
+    provider: r2
+    endpoint: https://${SESSIONS_STORAGE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+    bucket: idleo-local
+    region: auto
+    access-key-id: ${SESSIONS_STORAGE_ACCESS_KEY_ID}
+    secret-access-key: ${SESSIONS_STORAGE_SECRET_ACCESS_KEY}
+    r2:
+      api-base-url: https://api.cloudflare.com/client/v4
+      account-id: ${SESSIONS_STORAGE_R2_ACCOUNT_ID}
+      api-token: ${SESSIONS_STORAGE_R2_API_TOKEN}
+      parent-access-key-id: ${SESSIONS_STORAGE_ACCESS_KEY_ID}
+    # The free plan is 10 GB, and a million writes and lists a month.
+    free-tier:
+      max-stored: 8000000000B
+      warn-stored: 7000000000B
+      class-a-per-day: 25000
+  uploads:
+    max-upload-size: 1000000000B
+    quota: 2000000000B
+    # A day before the bucket's own rule, so My files never lists a file that's gone.
+    ready-ttl: 6d
+  outputs-warning:
+    before: 1d
+
+retention:
+  periods:
+    checkpoints: 2d
+    outputs: 6d
+
+# The Windows app's releases stay in this machine's MinIO, with the database's backups.
+hosts:
+  releases:
+    endpoint: http://${LOCAL_STORAGE_HOST:localhost}:${LOCAL_STORAGE_PORT:9100}
+    access-key-id: local-storage-root
+    secret-access-key: local-only-not-a-secret
+
+# An admin checks each PAN, as in production until a provider is chosen. ₹1 is RazorpayX's least payout.
+payouts:
+  minimum-paise: 100
+  pan:
+    verifier: manual
+legal:
+  payouts:
+    dispute-window: 2m
+
+# Grafana Cloud, under a name of its own, so production's alerts and dashboards never read a laptop.
+management:
+  opentelemetry:
+    resource-attributes:
+      service.name: control-plane-local
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT}/v1/traces
+          headers:
+            Authorization: ${OTLP_AUTHORIZATION}
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT}/v1/logs
+          headers:
+            Authorization: ${OTLP_AUTHORIZATION}
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: ${OTLP_ENDPOINT}/v1/metrics
+        headers:
+          Authorization: ${OTLP_AUTHORIZATION}
+  tracing:
+    export:
+      otlp:
+        enabled: true
+    sampling:
+      probability: 0.1
+  logging:
+    export:
+      otlp:
+        enabled: true

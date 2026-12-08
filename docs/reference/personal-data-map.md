@@ -100,6 +100,8 @@ One schema per module. Backups hold the same data for 30 days (see "Backups").
 | `sessions.session_inputs` | session_id, **name**, upload_id, **url** | `session_id in (:sessions)` | sessions: inputs | What a session took as input (ADR 0022) | With the session | Deleted |
 | `sessions.uploads` | id, user_id, **name**, size_bytes, part_size_bytes, status, idempotency_key, request_hash, created_at, completed_at, expires_at, version, file_count, last_used_at | `user_id = :user` | files: uploads | My files | `rule: uploads` (30 days after a session last used it; unfinished, a day) | Deleted, with its objects |
 | `sessions.appeal_uploads` | upload_id, user_id, created_at | `user_id = :user` | — | Which of a person's uploads are for an appeal (ADR 0053): the one kind a suspended account may make, at most 3 in 30 days | With its upload | Deleted, with the upload |
+| `sessions.storage_operations` | day, class_a | — | — | What a local stack has used of a real bucket's free plan; empty in production | Always | Kept (no personal data) |
+| `sessions.storage_listings` | only_one, other_bytes, listed_at | — | — | The same: the bucket's last listing | Always | Kept (no personal data) |
 | `sessions.upload_files` | upload_id, **path**, stored_path, size_bytes, object_key, multipart_id, completed_at | `upload_id in (:uploads)` | files: uploads | Each file of an upload | With the upload | Deleted |
 
 ### metering, billing (money records)
@@ -211,6 +213,7 @@ A host's PAN, where their payouts go and the payouts themselves (ADR 0040). The 
 | `notifications.notifications` | id, user_id, kind, dedupe_key, **title**, **body**, link, site, created_at, in_app, read_at, email_wanted, email_claimed_at, email_sent_at | `user_id = :user` | messages: messages | The in-app list and each email (ADR 0026) | `rule: notifications` | Deleted, after the last email is sent |
 | `notifications.preferences` | user_id, kind, email, in_app, updated_at | `user_id = :user` | messages: choices | What the person chose to be told | The account's life | Deleted |
 | `notifications.email_suppressions` | **address_hash**, reason, event_id, created_at | `address_hash = :address_hash` | — | Addresses that bounced or complained, as SHA-256 only | Until cleared by hand (email.md) | Deleted for the person's address |
+| `notifications.email_days` | day, emails | — | — | How many emails a local stack has sent today on a free plan; empty in production | Always | Kept (no personal data) |
 
 ### queues
 

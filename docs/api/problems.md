@@ -64,6 +64,7 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/upload-parts-invalid` | 400 | Upload parts don't make the file | A part is missing or its ETag doesn't match what storage holds, or the finished file isn't the size the upload declared; a wrong size fails the upload. |
 | `/problems/upload-in-use` | 409 | Upload in use | A session that hasn't ended uses this upload as an input; delete it once the session ends. |
 | `/problems/upload-quota-exceeded` | 409 | Upload quota reached | Pending and ready uploads together would be more than the per-renter quota; delete some first. |
+| `/problems/storage-full` | 409 | Storage is full | Our file storage takes no new upload or session just now, whoever asks; the detail says when it will. Only a development stack on a free storage plan answers this. |
 | `/problems/too-many-new-sessions` | 429 | Too many new sessions | More sessions booked in the last hour than the limit: 10, or 2 for an account less than a day old. Retry-After says when the next one may be booked. |
 | `/problems/too-many-sessions` | 409 | Too many sessions at once | A person may have at most 3 sessions that haven't ended. Wait for one to finish, or stop one. |
 | `/problems/too-many-streams` | 429 | Too many open streams | This renter already has the most event streams open at once; close one first. |

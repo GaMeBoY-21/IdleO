@@ -470,6 +470,14 @@ class UploadQuotaExceeded(IdleoError):
     title = "Upload quota reached"
 
 
+class StorageFull(IdleoError):
+    """Storage is full (HTTP 409)."""
+
+    slug = "storage-full"
+    status = 409
+    title = "Storage is full"
+
+
 class TooManyNewSessions(IdleoError):
     """Too many new sessions (HTTP 429)."""
 
@@ -897,6 +905,7 @@ __all__ = [
     "UploadPartsInvalid",
     "UploadInUse",
     "UploadQuotaExceeded",
+    "StorageFull",
     "TooManyNewSessions",
     "TooManySessions",
     "TooManyStreams",
@@ -1004,6 +1013,7 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "upload-parts-invalid": UploadPartsInvalid,
     "upload-in-use": UploadInUse,
     "upload-quota-exceeded": UploadQuotaExceeded,
+    "storage-full": StorageFull,
     "too-many-new-sessions": TooManyNewSessions,
     "too-many-sessions": TooManySessions,
     "too-many-streams": TooManyStreams,

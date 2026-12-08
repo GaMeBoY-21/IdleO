@@ -57,6 +57,7 @@
   { "slug": "upload-parts-invalid", "status": 400, "title": "Upload parts don't make the file" },
   { "slug": "upload-in-use", "status": 409, "title": "Upload in use" },
   { "slug": "upload-quota-exceeded", "status": 409, "title": "Upload quota reached" },
+  { "slug": "storage-full", "status": 409, "title": "Storage is full" },
   { "slug": "too-many-new-sessions", "status": 429, "title": "Too many new sessions" },
   { "slug": "too-many-sessions", "status": 409, "title": "Too many sessions at once" },
   { "slug": "too-many-streams", "status": 429, "title": "Too many open streams" },

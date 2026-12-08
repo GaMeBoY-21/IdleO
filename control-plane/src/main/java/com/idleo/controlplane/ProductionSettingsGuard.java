@@ -76,7 +76,10 @@ import org.springframework.util.unit.DataSize;
  *       ingress's own addresses: Tomcat's default believes X-Forwarded-For from every private address, so anything
  *       inside the network could pick the address a request is counted under (ADR 0045);
  *   <li>{@code web.faults.server-error-percent} above 0, which fails that share of API calls on purpose, for the
- *       proof that a broken canary is rolled back (ServerErrorFaults, ADR 0046).
+ *       proof that a broken canary is rolled back (ServerErrorFaults, ADR 0046);
+ *   <li>the {@code real} profile, a local stack on the real services' free plans, or either of its limits ({@link
+ *       #FREE_TIER_LIMITS}); and, anywhere but prod, a real bucket or Resend without its limit
+ *       (docs/runbooks/real-services.md).
  * </ul>
  *
  * <p>It runs before any other bean is created, so nothing starts with such a setting, not even briefly.
@@ -140,6 +143,13 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             "images.scanner.token",
             "images.registry-token.key");
 
+    /** A development stack's limits on a real service's free plan, each with the setting that names the service's host. */
+    static final Map<String, String> FREE_TIER_LIMITS = new TreeMap<>(Map.of(
+            "sessions.storage.free-tier.max-stored", "sessions.storage.endpoint",
+            "notifications.email.free-tier.per-day", "spring.mail.host"));
+
+    private static final List<String> FREE_PLAN_HOSTS = List.of("r2.cloudflarestorage.com", "resend.com");
+
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
         var environment = beanFactory.getBean(Environment.class);
@@ -166,6 +176,16 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
                 throw new IllegalStateException(
                         "Refusing to start with RazorpayX's live keys outside the prod profile");
             }
+            // A development stack on a real service costs money past its free plan: never without the limit that keeps
+            // it inside.
+            FREE_TIER_LIMITS.forEach((limit, host) -> {
+                var service = Binder.get(environment).bind(host, String.class).orElse("");
+                if (FREE_PLAN_HOSTS.stream().anyMatch(service.toLowerCase(Locale.ROOT)::contains)
+                        && !Binder.get(environment).bind(limit, String.class).isBound()) {
+                    throw new IllegalStateException("Refusing to start with a real " + host + " and no " + limit
+                            + " outside the prod profile: start it with ./start.sh --real");
+                }
+            });
             return;
         }
         var problems = problems(environment);
@@ -387,6 +407,14 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
                         .isBlank()) {
             problems.add("server.forward-headers-strategy is " + forwardedHeaders
                     + " without server.tomcat.remoteip.internal-proxies, the ingress's addresses");
+        }
+        if (environment.matchesProfiles("real")) {
+            problems.add("the real profile is on, which is a local stack's");
+        }
+        for (var limit : FREE_TIER_LIMITS.keySet()) {
+            if (binder.bind(limit, String.class).isBound()) {
+                problems.add(limit + " is set, a development stack's limit");
+            }
         }
         var faults =
                 binder.bind("web.faults.server-error-percent", Integer.class).orElse(0);

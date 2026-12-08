@@ -40,6 +40,7 @@ class UploadParts {
     private final UploadFileStore files;
     private final UploadService uploads;
     private final SessionStorage storage;
+    private final StorageFreeTier freeTier;
     private final UploadProperties properties;
     private final TransactionTemplate transactions;
 
@@ -48,12 +49,14 @@ class UploadParts {
             UploadFileStore files,
             UploadService uploads,
             SessionStorage storage,
+            StorageFreeTier freeTier,
             UploadProperties properties,
             PlatformTransactionManager transactionManager) {
         this.store = store;
         this.files = files;
         this.uploads = uploads;
         this.storage = storage;
+        this.freeTier = freeTier;
         this.properties = properties;
         this.transactions = new TransactionTemplate(transactionManager);
     }
@@ -80,6 +83,8 @@ class UploadParts {
                     || new HashSet<>(partNumbers).size() != partNumbers.size()) {
                 throw ApiProblem.invalid("partNumbers", "must be different part numbers from 1 to " + count + ".");
             }
+            // Each link is a write the client makes, counted before it has the link.
+            freeTier.spend(partNumbers.size());
             var multipartId = file.multipartId();
             if (multipartId == null) {
                 multipartId = storage.openMultipart(file.objectKey());

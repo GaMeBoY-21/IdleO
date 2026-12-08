@@ -41,22 +41,29 @@ class SessionRequestChecks implements SessionRequests {
     private final UploadFileStore files;
     private final SessionStorage storage;
     private final CheckedImages images;
+    private final StorageFreeTier freeTier;
 
     SessionRequestChecks(
             TemplateCatalog catalog,
             UploadStore uploads,
             UploadFileStore files,
             SessionStorage storage,
-            CheckedImages images) {
+            CheckedImages images,
+            StorageFreeTier freeTier) {
         this.catalog = catalog;
         this.uploads = uploads;
         this.files = files;
         this.storage = storage;
         this.images = images;
+        this.freeTier = freeTier;
     }
 
     @Override
     public Checked check(UUID renterId, CreateSessionRequest request, boolean inputMayWait) {
+        if (!inputMayWait) {
+            // A job writes its checkpoints, outputs and logs to storage.
+            freeTier.requireRoom(0);
+        }
         var template = catalog.find(request.templateId())
                 .orElseThrow(
                         () -> ApiProblem.invalid("templateId", "There is no template " + request.templateId() + "."));

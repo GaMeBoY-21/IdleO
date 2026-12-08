@@ -337,6 +337,12 @@ public enum Problem {
             HttpStatus.CONFLICT,
             "Upload quota reached",
             "Pending and ready uploads together would be more than the per-renter quota; delete some first."),
+    STORAGE_FULL(
+            "storage-full",
+            HttpStatus.CONFLICT,
+            "Storage is full",
+            "Our file storage takes no new upload or session just now, whoever asks; the detail says when it will. Only "
+                    + "a development stack on a free storage plan answers this."),
     TOO_MANY_NEW_SESSIONS(
             "too-many-new-sessions",
             HttpStatus.TOO_MANY_REQUESTS,

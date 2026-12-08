@@ -44,6 +44,7 @@ class UploadService {
     private final UploadStore store;
     private final UploadFileStore files;
     private final SessionStorage storage;
+    private final StorageFreeTier freeTier;
     private final UploadProperties properties;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
@@ -54,6 +55,7 @@ class UploadService {
             UploadStore store,
             UploadFileStore files,
             SessionStorage storage,
+            StorageFreeTier freeTier,
             UploadProperties properties,
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
@@ -62,6 +64,7 @@ class UploadService {
         this.store = store;
         this.files = files;
         this.storage = storage;
+        this.freeTier = freeTier;
         this.properties = properties;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -119,6 +122,7 @@ class UploadService {
                                 + " bytes of pending and ready uploads; the most is "
                                 + properties.quota().toBytes() + ". Delete some in My files first.");
             }
+            freeTier.requireRoom(total);
             var id = ids.newId();
             var now = now();
             var upload = new UploadStore.Upload(

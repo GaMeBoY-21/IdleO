@@ -78,6 +78,8 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "upload-in-use": "A session that hasn't ended uses this upload. You can delete it once the session ends.",
   "upload-quota-exceeded":
     "Your uploads are using all their space. Delete ones you no longer need in My files, then try again.",
+  "storage-full":
+    "Test storage is full, so no new files or sessions just now. Files are cleared after 7 days; delete some in My files to make room.",
   "too-many-new-sessions":
     "You've booked the most sessions allowed in an hour. Try again a little later; nothing was charged.",
   "too-many-sessions":
