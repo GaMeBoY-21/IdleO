@@ -1,3 +1,4 @@
+import { painted } from "../painted";
 import { likelyCountry } from "@/lib/countries";
 import { formatMoney } from "@/lib/money";
 import { region, setRegion } from "@/lib/region";
@@ -71,7 +72,7 @@ export function watchAvailability(api: string, onChange: (outcome: Outcome) => v
   }
 
   // After the first paint, so the page never waits on it.
-  requestAnimationFrame(() => setTimeout(() => void load(), 0));
+  void painted.then(load);
 }
 
 /**

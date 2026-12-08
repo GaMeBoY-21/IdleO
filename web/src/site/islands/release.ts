@@ -3,6 +3,7 @@
  * when there's a release shows "Download for Windows" with "v0.2.0 · 9.8 MB" in place of "coming soon". No release,
  * or the API can't be reached: the page stays as built. Plain script: nothing of the app is loaded here.
  */
+import { painted } from "../painted";
 import { say } from "virtual:words";
 import { releaseLine } from "@/lib/hosting";
 
@@ -35,5 +36,5 @@ export function showRelease(root: HTMLElement): void {
     }
   };
   // After the first paint, so the page never waits on it.
-  requestAnimationFrame(() => setTimeout(() => void load(), 0));
+  void painted.then(load);
 }

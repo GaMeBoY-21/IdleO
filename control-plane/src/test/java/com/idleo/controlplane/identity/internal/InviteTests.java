@@ -107,6 +107,9 @@ class InviteTests {
                         .content("{\"displayName\":\"Asha\"}"))
                 .andExpect(status().isOk());
 
+        // What the sign-up asks before the code: refused, the app would take them off it, to the invite step.
+        mvc.perform(get("/v1/public/markets").header("Authorization", bearer)).andExpect(status().isOk());
+
         for (var path : new String[] {"/v1/sessions", "/v1/hosts", "/v1/uploads", "/v1/templates", "/v1/wallet"}) {
             mvc.perform(get(path).header("Authorization", bearer))
                     .andExpect(status().isForbidden())
@@ -144,6 +147,10 @@ class InviteTests {
                         // The Terms, and the person's own data (ADR 0037): theirs whether or not they have a code.
                         "POST /v1/me/notices",
                         "PUT /v1/me/region",
+                        // Their country is asked with the Terms, before the code (ADR 0066).
+                        "GET /v1/public/markets",
+                        "POST /v1/public/country-waitlist",
+                        "POST /v1/public/country-waitlist/leave",
                         "GET /v1/me/data",
                         "GET /v1/me/exports",
                         "POST /v1/me/exports",

@@ -78,8 +78,9 @@ insert into hosts.host_certificates (serial, host_id, fingerprint_sha256, not_be
 select serial, id, decode(fingerprint, 'hex'), now() - interval '1 hour', now() + interval '60 days', now() from fleet;
 insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, driver_version, first_seen_at, last_reported_at)
 select id, gpu, model, vram_mb, '577.00', now(), now() from fleet;
-insert into hosts.price_listings (host_id, workload_type, price_paise_per_min, created_at, updated_at)
-select id, 'batch', price, now(), now() from fleet;
+-- The hour's price is written here: the trigger that works it out is off, like every other, while this seeds.
+insert into hosts.price_listings (host_id, workload_type, price_paise_per_min, price_per_hour, created_at, updated_at)
+select id, 'batch', price, price * 60, now(), now() from fleet;
 insert into hosts.host_scores (host_id, reliability, bandwidth, session_score, self_test_score, penalty, sessions_finished,
                                sessions_lost, self_tests_passed, self_tests_failed, reports_upheld, flags, computed_at)
 select id, 0.5 + (n % 50) / 100.0, 0.3 + (n % 70) / 100.0, 0.8, 0.9, 0, 20, 1, 5, 0, 0, 0, now() from fleet;

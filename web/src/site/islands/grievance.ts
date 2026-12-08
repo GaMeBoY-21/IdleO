@@ -1,3 +1,4 @@
+import { painted } from "../painted";
 import { say } from "virtual:words";
 /**
  * The grievance officer's block on Contact and Privacy (ADR 0037): asks GET /v1/public/contact once the page has
@@ -30,23 +31,19 @@ export function showGrievance(root: HTMLElement): void {
   const set = (role: string, text: string) => {
     root.querySelector<HTMLElement>(`[data-role="${role}"]`)!.textContent = say(text);
   };
-  requestAnimationFrame(() =>
-    setTimeout(
-      () =>
-        void contact(api).then((details) => {
-          if (!details) {
-            set("name", "We couldn't load the officer's details.");
-            set("email", "Write to us with the form on the Contact page.");
-            return;
-          }
-          set("name", details.grievanceOfficer.name);
-          set("email", details.grievanceOfficer.email);
-          set("address", details.grievanceOfficer.postalAddress);
-          set("days", `We answer a grievance within ${details.responseDays} days.`);
-        }),
-      0,
-    ),
-  );
+  void painted
+    .then(() => contact(api))
+    .then((details) => {
+      if (!details) {
+        set("name", "We couldn't load the officer's details.");
+        set("email", "Write to us with the form on the Contact page.");
+        return;
+      }
+      set("name", details.grievanceOfficer.name);
+      set("email", details.grievanceOfficer.email);
+      set("address", details.grievanceOfficer.postalAddress);
+      set("days", `We answer a grievance within ${details.responseDays} days.`);
+    });
 }
 
 const block = document.querySelector<HTMLElement>("[data-grievance]");

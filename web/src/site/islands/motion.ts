@@ -1,3 +1,5 @@
+import { painted } from "../painted";
+
 /**
  * Loads the marketing pages' motion (web/DESIGN.md "Marketing expression"), a build of its own (src/motion/,
  * vite.motion.config.ts) whose entry scripts/build-site.ts names in the body's `data-motion`, once the page has loaded,
@@ -13,19 +15,6 @@ const begin = () => {
   script.src = url!;
   document.head.append(script);
 };
-/** The browser's largest paint; straight away where it doesn't report one, and within three seconds where it never does
- * (a page opened in a background tab). */
-const painted = new Promise<void>((resolve) => {
-  if (!PerformanceObserver.supportedEntryTypes.includes("largest-contentful-paint")) {
-    resolve();
-    return;
-  }
-  setTimeout(resolve, 3000);
-  new PerformanceObserver((_, observer) => {
-    observer.disconnect();
-    resolve();
-  }).observe({ type: "largest-contentful-paint", buffered: true });
-});
 const loaded = new Promise<void>((resolve) =>
   document.readyState === "complete" ? resolve() : addEventListener("load", () => resolve(), { once: true }),
 );

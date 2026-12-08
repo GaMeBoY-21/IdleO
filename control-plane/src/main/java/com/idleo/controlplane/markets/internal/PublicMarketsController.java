@@ -3,6 +3,8 @@ package com.idleo.controlplane.markets.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Matches;
+import com.idleo.controlplane.identity.OpenToHeldAccounts;
+import com.idleo.controlplane.identity.OpenToWaitingUsers;
 import com.idleo.controlplane.identity.Side;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -22,7 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Which countries are open (ADR 0066), for the website and the sign-up, and the list of people to tell when another is. No
- * sign-in, limited per address like every signed-out call.
+ * sign-in, limited per address like every signed-out call; and open to someone who has signed in and has no invite code yet,
+ * who is asked for their country before they can agree to anything.
  */
 @RestController
 class PublicMarketsController {
@@ -46,6 +49,8 @@ class PublicMarketsController {
 
     record PublicMarkets(List<PublicMarket> countries) {}
 
+    @OpenToWaitingUsers
+    @OpenToHeldAccounts
     @GetMapping("/v1/public/markets")
     ResponseEntity<PublicMarkets> list() {
         return ResponseEntity.ok()
@@ -73,6 +78,8 @@ class PublicMarketsController {
     record JoinedWaitlist(String leaveToken) {}
 
     /** Keeps an email address to tell when the country opens, and for nothing else. */
+    @OpenToWaitingUsers
+    @OpenToHeldAccounts
     @PostMapping("/v1/public/country-waitlist")
     @ResponseStatus(HttpStatus.CREATED)
     JoinedWaitlist join(@Valid @RequestBody JoinWaitlistRequest request) {
@@ -88,6 +95,8 @@ class PublicMarketsController {
     record LeaveWaitlistRequest(@NotBlank @Size(max = 64) String leaveToken) {}
 
     /** Deletes the address; the same answer whether we had it or not. */
+    @OpenToWaitingUsers
+    @OpenToHeldAccounts
     @PostMapping("/v1/public/country-waitlist/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void leave(@Valid @RequestBody LeaveWaitlistRequest request) {
