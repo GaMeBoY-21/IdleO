@@ -30,4 +30,11 @@ class AccountEmailService implements AccountEmails {
     public void sendOnce(String to, AccountProfile reader, UUID messageId, String title, String body, String link) {
         sender.send(content.direct(to, new Message(title, body, link).to(reader, words), messageId, reader));
     }
+
+    @Override
+    public void sendOnceToHost(
+            String to, AccountProfile reader, UUID messageId, String title, String body, String link) {
+        var message = new Message(title, body, link).onHostSite();
+        sender.send(content.direct(to, message.to(reader, words), messageId, reader));
+    }
 }

@@ -175,12 +175,14 @@ class NotificationListeners {
                         event.reason()));
     }
 
-    /** A payout reached the host's UPI ID, or came back: once a payout (ADR 0040). */
+    /** A payout left for the host, or came back: once a payout (ADR 0040). */
     @NoticeListener
     void on(PayoutSettled event) {
         var message = event.outcome().equals("processed")
                 ? messages.payoutProcessed(
-                        money(event.userId(), event.netPaise()), money(event.userId(), event.tdsPaise()))
+                        money(event.userId(), event.netPaise()),
+                        money(event.userId(), event.tdsPaise()),
+                        profiles.of(event.userId()).inIndia())
                 : messages.payoutReturned(
                         money(event.userId(), event.netPaise()),
                         event.outcome().equals("reversed"),

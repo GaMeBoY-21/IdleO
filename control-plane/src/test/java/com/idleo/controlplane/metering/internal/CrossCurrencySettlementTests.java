@@ -1,6 +1,7 @@
 package com.idleo.controlplane.metering.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ControlPlaneTest;
@@ -21,6 +22,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,7 +71,7 @@ class CrossCurrencySettlementTests {
 
     private final FakeMeteredSessions sessions = new FakeMeteredSessions();
     private final Instant startedAt =
-            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(200));
+            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(700));
     private Settlements settlements;
 
     @BeforeEach
@@ -78,22 +80,38 @@ class CrossCurrencySettlementTests {
         settlements = new Settlements(sessions, charges, reservations, jdbc);
     }
 
+    /** Rates are never taken back, so the usual ones are published again: the next test books at those. */
+    @AfterEach
+    void usualRates() {
+        if (usualRatesAfterwards) {
+            TestExchangeRates.change(context, "95");
+        }
+    }
+
+    private boolean usualRatesAfterwards;
+
     private record Fixture(UUID sessionId, UUID renterId, UUID hostId, HourlyPrice price) {}
 
     /** A renter paying in {@code currency} on a host in India at ₹19.80 an hour, 33 paise a minute. */
     private Fixture session(String currency, HourlyPrice hostPrice) throws Exception {
+        return session(currency, hostPrice, 100_000);
+    }
+
+    /** With {@code paise} of credit, or its worth in the renter's currency, half of it their cap. */
+    private Fixture session(String currency, HourlyPrice hostPrice, long paise) throws Exception {
         var renterId = TestUsers.signUp(mvc).id();
         jdbcTemplate.update("update identity.users set currency = ? where id = ?", currency, renterId);
         var renter = profiles.of(renterId);
-        TestCredit.grant(
-                context,
-                renterId,
-                rates.equivalent(Money.of(100_000, "INR"), renter.currency()).minorUnits());
+        // As many grants as it takes: one is at most ₹5,000.
+        for (long left = paise; left > 0; left -= 500_000) {
+            var grant = rates.equivalent(Money.of(Math.min(left, 500_000), "INR"), renter.currency());
+            TestCredit.grant(context, renterId, grant.minorUnits());
+        }
         var quote = rates.current(renter.currency());
         var price = quote.forRenter(hostPrice);
         var sessionId = UUID.randomUUID();
         var hostId = UUID.randomUUID();
-        var maxSpend = rates.equivalent(Money.of(50_000, "INR"), renter.currency());
+        var maxSpend = rates.equivalent(Money.of(paise / 2, "INR"), renter.currency());
         sessions.put(
                 new MeteredSessions.Session(sessionId, renterId, maxSpend, startedAt, 1, hostId, true),
                 new MeteredSessions.Attempt(
@@ -217,6 +235,58 @@ class CrossCurrencySettlementTests {
                 .isBetween(2 * 1_584L - 120, 2 * 1_584L);
         assertThat(nets.getOrDefault("platform_revenue " + currency, 0L)).isNotNegative();
         checksHold(fixture);
+    }
+
+    /**
+     * The edges of every money path: the smallest price there is and all that the largest wallet can pay for, a single minute and a long
+     * session, between currencies with no, two and three decimals. The renter never pays less than nothing or more than the
+     * price, the host never earns more than its share, and a refund of the smallest unit, then of all the rest, after the
+     * rates have changed, leaves nobody holding anything of it.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "INR, INR, 60, 1", "INR, INR, 60, 61", "INR, INR, 90000, 600",
+        "JPY, INR, 60, 1", "JPY, INR, 1980, 61", "JPY, INR, 90000, 600",
+        "BHD, INR, 60, 1", "BHD, INR, 1980, 61", "BHD, INR, 90000, 600",
+        "USD, JPY, 1, 1", "USD, JPY, 37, 61", "USD, JPY, 1400, 600",
+        "JPY, BHD, 1, 1", "JPY, BHD, 89, 61", "JPY, BHD, 3300, 600",
+        "BHD, USD, 1, 1", "BHD, USD, 23, 61", "BHD, USD, 880, 600",
+    })
+    void holdsAtItsEdgesInEveryKindOfCurrency(String renters, String hosts, long perHour, int minutes)
+            throws Exception {
+        var hostPrice = HourlyPrice.of(perHour, hosts);
+        var fixture = session(renters, hostPrice, 1_900_000);
+        minutes(fixture.sessionId(), minutes);
+
+        var charged = settle(fixture, null);
+
+        assertThat(charged).isEqualTo(fixture.price().forMinutes(minutes));
+        assertThat(charged.isPositive()).isTrue();
+        var nets = nets(fixture);
+        assertThat(nets.get("renter " + renters)).isEqualTo(-charged.minorUnits());
+        assertThat(nets.getOrDefault("host_payable " + hosts, 0L))
+                .as("the host's share of its own price, never more")
+                .isBetween(0L, perHour * minutes * 80 / 6_000);
+        checksHold(fixture);
+
+        // The rates move a tenth between the booking and the refund: what's given back is at the booking's.
+        TestExchangeRates.change(context, "104.5");
+        usualRatesAfterwards = true;
+        var one = Money.of(1, renters);
+        tx(() -> refunds.refund(fixture.sessionId(), fixture.renterId(), UUID.randomUUID(), one));
+        checksHold(fixture);
+        var rest = charged.minus(one);
+        if (rest.isPositive()) {
+            tx(() -> refunds.refund(fixture.sessionId(), fixture.renterId(), UUID.randomUUID(), rest));
+        }
+        assertThat(refunds.paid(fixture.sessionId()).renterPaid()).isEqualTo(charged.none());
+        assertThat(nets(fixture)).doesNotContainKeys("renter " + renters);
+        assertThat(nets(fixture).getOrDefault("host_payable " + hosts, 0L)).isNotNegative();
+        checksHold(fixture);
+        assertThatThrownBy(
+                        () -> tx(() -> refunds.refund(fixture.sessionId(), fixture.renterId(), UUID.randomUUID(), one)))
+                .as("nothing is left to give back")
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

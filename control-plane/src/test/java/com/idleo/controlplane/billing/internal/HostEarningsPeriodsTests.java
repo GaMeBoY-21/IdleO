@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.AccountProfile;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +47,36 @@ class HostEarningsPeriodsTests {
         var periods =
                 HostEarningsService.Periods.of(Instant.parse("2025-10-12T20:00:00Z"), AccountProfile.INDIA.zone());
         assertThat(inIst(periods.weekStart()).toString()).startsWith("2025-10-13T00:00");
+    }
+
+    /** The week Europe's clocks go back is an hour longer, and the one they go forward an hour shorter: none is counted twice. */
+    @Test
+    void aWeekWithAClockChangeStillRunsFromMidnightToMidnight() {
+        var berlin = ZoneId.of("Europe/Berlin");
+        var longer = HostEarningsService.Periods.of(
+                Instant.parse("2026-10-25T23:30:00Z").minusSeconds(7200), berlin);
+        assertThat(longer.weekStart()).isEqualTo("2026-10-18T22:00:00Z");
+        assertThat(longer.weekEnd()).isEqualTo("2026-10-25T23:00:00Z");
+        var after = HostEarningsService.Periods.of(Instant.parse("2026-10-25T23:00:00Z"), berlin);
+        assertThat(after.weekStart()).isEqualTo(longer.weekEnd());
+        var shorter = HostEarningsService.Periods.of(Instant.parse("2026-03-29T12:00:00Z"), berlin);
+        assertThat(shorter.weekStart()).isEqualTo("2026-03-22T23:00:00Z");
+        assertThat(shorter.weekEnd()).isEqualTo("2026-03-29T22:00:00Z");
+        var month = HostEarningsService.Periods.of(Instant.parse("2026-10-31T22:59:00Z"), berlin);
+        assertThat(month.monthStart()).isEqualTo("2026-09-30T22:00:00Z");
+        assertThat(month.monthEnd()).isEqualTo("2026-10-31T23:00:00Z");
+    }
+
+    /** A session from before midnight to after it is two days' where its host is, whatever day its renter is in. */
+    @Test
+    void midnightIsTheHostsOwn() {
+        var before = Instant.parse("2026-10-11T21:59:30Z");
+        var berlin = ZoneId.of("Europe/Berlin");
+        assertThat(HostEarningsService.Periods.of(before, berlin).weekEnd())
+                .isEqualTo(HostEarningsService.Periods.of(before.plusSeconds(60), berlin)
+                        .weekStart());
+        assertThat(HostEarningsService.Periods.of(before, ZoneId.of("America/New_York")))
+                .isEqualTo(HostEarningsService.Periods.of(before.plusSeconds(60), ZoneId.of("America/New_York")));
     }
 
     @Test

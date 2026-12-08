@@ -14,7 +14,7 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/invite-required` | 403 | Invite code required | Access is by invitation. Until the account is activated with an invite code, only reading and changing the account itself and activating it are allowed. |
 | `/problems/invite-invalid` | 400 | Invite code not accepted | The code isn't one that can be used: it's wrong, already used or expired. The response never says which. |
 | `/problems/side-not-unlocked` | 403 | Not open for this account yet | Renting and hosting are each unlocked by an invite code while access is by invitation (ADR 0058). The detail says which side this needs; another code unlocks it. Reading, stopping, pausing, removing and downloading are never refused for it. |
-| `/problems/terms-not-accepted` | 403 | Accept the Terms first | Booking, uploading and adding or pricing a machine need the current Terms and privacy notice accepted, which only a person signed in in a browser can do. The detail says where. Reading, stopping, pausing, removing and downloading are never refused for it. |
+| `/problems/terms-not-accepted` | 403 | Accept the Terms first | Booking, uploading and adding or pricing a laptop need the current Terms and privacy notice accepted, which only a person signed in in a browser can do. The detail says where. Reading, stopping, pausing, removing and downloading are never refused for it. |
 | `/problems/notices-changed` | 409 | The Terms or privacy notice changed | The versions accepted aren't the ones in force any more. Read GET /v1/me's `notices` and accept those. |
 | `/problems/age-not-confirmed` | 422 | Age not confirmed | An account is only for people of the minimum age in `notices.minimumAge`; confirm it with the first acceptance. |
 | `/problems/fresh-sign-in-required` | 403 | Sign in again first | This needs a sign-in in the last 10 minutes, in a browser. Sign out, sign in again, and retry. |
@@ -26,14 +26,14 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/no-deletion-pending` | 409 | No deletion to cancel | The account isn't waiting to be deleted, or its erasure has already begun. |
 | `/problems/message-looks-automated` | 422 | That looked automated | The message was sent faster than a person writes, or a field people don't see was filled. Wait a moment, then send it again. |
 | `/problems/too-many-attempts` | 429 | Too many attempts | Too many invite codes were tried in the last hour. Wait, then try again. |
-| `/problems/browser-sign-in-required` | 403 | Sign in with a browser for this | API keys can't manage keys, approve a CLI sign-in, add, remove or price a machine, issue its enrolment code or change notification choices. Do it in the web app, signed in. |
+| `/problems/browser-sign-in-required` | 403 | Sign in with a browser for this | API keys can't manage keys, approve a CLI sign-in, add, remove or price a laptop, issue its enrolment code or change notification choices. Do it in the web app, signed in. |
 | `/problems/api-key-read-only` | 403 | This key can only read | A read key can only make GET requests (and revoke itself). Use a full key to change anything. |
 | `/problems/access-denied` | 403 | Access denied | The caller may not do this. |
 | `/problems/not-found` | 404 | Not found | There's nothing at this address, or it belongs to someone else. |
 | `/problems/method-not-allowed` | 405 | Method not allowed | This address doesn't take that HTTP method. |
 | `/problems/not-acceptable` | 406 | Not acceptable | The response can't be given in any media type the request's Accept header allows. |
 | `/problems/unsupported-media-type` | 415 | Unsupported media type | The body's Content-Type isn't one this address takes; send application/json. |
-| `/problems/notification-locked` | 422 | That notification can't be turned off | Messages about money and safety are always on, by email and in the app: stopped for credit or the spending cap, a host lost, a machine offline, payouts and top-ups, and a new device signing in. |
+| `/problems/notification-locked` | 422 | That notification can't be turned off | Messages about money and safety are always on, by email and in the app: stopped for credit or the spending cap, a host lost, a laptop offline, payouts and top-ups, and a new device signing in. |
 | `/problems/too-many-api-keys` | 409 | Too many API keys | A person can have at most 20 keys that aren't revoked. Revoke one you no longer use first. |
 | `/problems/authorization-pending` | 400 | Waiting for approval | The CLI sign-in or host link hasn't been approved in the web app yet. Keep polling at the interval it gave (RFC 8628's authorization_pending). |
 | `/problems/host-link-denied` | 400 | Link denied | The person who opened the link said it isn't their laptop, so it was denied. The agent should stop polling; link again from the app on the laptop if it was a mistake. |
@@ -51,7 +51,7 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/no-gpu-free` | 409 | No GPU is free | The booking left out its price ceiling, so the server uses the highest price among the GPUs that fit right now, and none fits right now. Nothing was created; try again shortly, or set a ceiling. |
 | `/problems/rates-changed` | 409 | Exchange rates changed | The booking named the exchange rates it was quoted, and they aren't the current ones any more. Nothing was created: quote it again to see the new price. |
 | `/problems/country-not-open` | 403 | Not open in your country yet | IdleO isn't open for this in the account's country yet. Leave an email address at POST /v1/public/country-waitlist to be told when it is. |
-| `/problems/country-change-refused` | 409 | Your country can't be changed now | The account holds money in its country's currency, or has a machine listed there, so it stays in that country. The detail says which. |
+| `/problems/country-change-refused` | 409 | Your country can't be changed now | The account holds money in its country's currency, or has a laptop listed there, so it stays in that country. The detail says which. |
 | `/problems/account-under-review` | 409 | We're checking your account | Something about the account waits for a person here to look at it, and this can't be done meanwhile. Nothing is lost: it carries on once they have. |
 | `/problems/session-not-cancellable` | 409 | Session can't be cancelled | Only a session that hasn't run (REQUESTED, MATCHED or PROVISIONING) can be cancelled; stop a running one. |
 | `/problems/session-not-running` | 409 | Session isn't running | Only a RUNNING session can be stopped: cancel one that hasn't started; one that has ended can't be stopped. |
@@ -86,11 +86,11 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/upi-check-not-usable` | 409 | That check can't be used | Only the latest check of an active UPI ID, made in the last hour, can become where payouts go. Check the UPI ID again. |
 | `/problems/payout-in-progress` | 409 | A payout is on its way | A payout to your UPI ID hasn't finished yet. Wait for it to arrive or come back first. |
 | `/problems/host-busy` | 409 | The host is running a session | A host can't be removed while it has a session that hasn't ended. Pause it so it takes no new work, and remove it when the session is over. |
-| `/problems/host-removed` | 410 | The host was removed | This host was removed and never comes back; add the machine again to rent it out. |
+| `/problems/host-removed` | 410 | The host was removed | This host was removed and never comes back; add the laptop again to rent it out. |
 | `/problems/host-no-gpu` | 409 | The host hasn't reported a GPU | A price can only be suggested once the host's agent has connected and reported its GPU. |
-| `/problems/host-offline` | 409 | The host isn't connected | This machine isn't connected right now. Open IdleO on it, then try again. |
-| `/problems/self-test-running` | 409 | A self-test is already running | This machine is already running a self-test. Wait for it to finish. |
-| `/problems/self-test-limit` | 429 | Too many self-tests today | This machine has run its self-test 6 times in the last 24 hours. Try again later. |
+| `/problems/host-offline` | 409 | The host isn't connected | This laptop isn't connected right now. Open IdleO on it, then try again. |
+| `/problems/self-test-running` | 409 | A self-test is already running | This laptop is already running a self-test. Wait for it to finish. |
+| `/problems/self-test-limit` | 429 | Too many self-tests today | This laptop has run its self-test 6 times in the last 24 hours. Try again later. |
 | `/problems/pause-too-long` | 400 | The pause is too long | A pause with an end must end within 7 days from now. Pause until you resume it for longer. |
 | `/problems/no-agent-release` | 404 | No release yet | The Windows app hasn't been released yet, so there's nothing to download. Try again later. |
 | `/problems/install-events-full` | 422 | Too many events for this install | One install can send at most 200 events in all. Nothing from this request was kept. |

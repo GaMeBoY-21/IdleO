@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -142,11 +143,11 @@ class InvoicePdf {
                         || totals.path("sgstPaise").asLong() > 0) {
                     writer.amount(
                             regular,
-                            "CGST at " + rate / 2.0 + "%",
+                            "CGST at " + half(rate) + "%",
                             totals.path("cgstPaise").asLong());
                     writer.amount(
                             regular,
-                            "SGST at " + rate / 2.0 + "%",
+                            "SGST at " + half(rate) + "%",
                             totals.path("sgstPaise").asLong());
                 }
                 if (totals.path("igstPaise").asLong() > 0) {
@@ -168,15 +169,13 @@ class InvoicePdf {
                     writer.line(
                             regular,
                             9,
-                            "Paid through Razorpay, payment " + text(payment, "razorpayPaymentId")
-                                    + (payment.hasNonNull("method") ? " (" + text(payment, "method") + ")" : ""));
+                            "Paid through Razorpay, payment " + text(payment, "razorpayPaymentId") + method(payment));
                 }
                 if (payment.hasNonNull("stripePaymentId")) {
                     writer.line(
                             regular,
                             9,
-                            "Paid through Stripe, payment " + text(payment, "stripePaymentId")
-                                    + (payment.hasNonNull("method") ? " (" + text(payment, "method") + ")" : ""));
+                            "Paid through Stripe, payment " + text(payment, "stripePaymentId") + method(payment));
                 }
                 if (document.path("creditNote").hasNonNull("reason")) {
                     writer.line(regular, 9, "Reason: " + text(document.path("creditNote"), "reason"));
@@ -197,6 +196,25 @@ class InvoicePdf {
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Half a whole rate, for CGST and SGST: "9" of 18, "2.5" of 5. */
+    private static String half(int rate) {
+        return rate % 2 == 0 ? String.valueOf(rate / 2) : rate / 2 + ".5";
+    }
+
+    /** How it was paid, in words: the payment partners give codes. */
+    private static final Map<String, String> METHODS = Map.of(
+            "upi", "UPI",
+            "card", "card",
+            "netbanking", "net banking",
+            "wallet", "wallet",
+            "emi", "EMI",
+            "paylater", "pay later");
+
+    private static String method(JsonNode payment) {
+        var code = text(payment, "method");
+        return code.isBlank() ? "" : ", by " + METHODS.getOrDefault(code, code.replace('_', ' '));
     }
 
     private static String text(JsonNode node, String field) {

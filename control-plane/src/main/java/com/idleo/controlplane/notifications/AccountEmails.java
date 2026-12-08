@@ -26,4 +26,7 @@ public interface AccountEmails {
      * @throws RuntimeException when the mail server refused it; the caller tries again later
      */
     void sendOnce(String to, AccountProfile reader, UUID messageId, String title, String body, String link);
+
+    /** The same, leading to a path on the host site (ADR 0058). */
+    void sendOnceToHost(String to, AccountProfile reader, UUID messageId, String title, String body, String link);
 }

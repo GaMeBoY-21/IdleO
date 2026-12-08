@@ -24,9 +24,9 @@ import org.springframework.web.util.HtmlUtils;
 class EmailContent {
 
     /** The page with each {@code {{name}}} replaced by its value, escaped, in one pass: a value is never searched again. */
-    private static String fill(Map<String, String> values) {
+    private static String fill(String html, Map<String, String> values) {
         return PLACEHOLDER
-                .matcher(HTML)
+                .matcher(html)
                 .replaceAll(found -> Matcher.quoteReplacement(HtmlUtils.htmlEscape(values.get(found.group(1)))));
     }
 
@@ -68,7 +68,7 @@ class EmailContent {
             <tr><td bgcolor="#08090A" style="background-color:#08090A;border-radius:12px 12px 0 0;padding:16px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" aria-label="idleo"><tr><td valign="bottom" aria-hidden="true" style="padding:0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1;font-weight:600;color:#F7F8F8;text-align:center;"><div style="width:7px;height:7px;margin:0 auto -3px;background-color:#C8FF3D;border-radius:4px;font-size:0;line-height:0;">&nbsp;</div>&#305;</td><td valign="bottom" aria-hidden="true" style="padding:0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1;font-weight:600;letter-spacing:-0.6px;color:#F7F8F8;">dleo</td></tr></table></td></tr>
             <tr><td class="panel pad" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #E4E5E7;border-top:0;border-radius:0 0 12px 12px;padding:32px;">
             <h1 class="ink" style="margin:0 0 12px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-0.4px;color:#0B0C0E;">{{title}}</h1>
-            <p class="ink-2" style="margin:0 0 24px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#3C4149;">{{body}}</p>
+            <p class="ink-2" style="margin:0 0 24px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#3C4149;white-space:pre-line;">{{body}}</p>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#C8FF3D" style="background-color:#C8FF3D;border-radius:8px;"><a href="{{link}}" style="display:inline-block;padding:12px 20px;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#08090A;text-decoration:none;">{{open}}</a></td></tr></table>
             <p class="ink-3" style="margin:16px 0 0 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5F646D;word-break:break-all;">{{link}}</p>
             </td></tr>
@@ -76,6 +76,10 @@ class EmailContent {
             <a href="{{account}}" class="ink-3" style="color:#5F646D;">{{change}}</a></p></td></tr>
             </table></td></tr></table></body></html>
             """;
+
+    /** Without the way to change what we send: its reader may have no account, or not any more. */
+    private static final String HTML_ONCE =
+            HTML.replace("<br>\n<a href=\"{{account}}\" class=\"ink-3\" style=\"color:#5F646D;\">{{change}}</a>", "");
 
     private static final Set<String> RIGHT_TO_LEFT = Set.of("ar", "he", "fa", "ur");
 
@@ -93,26 +97,28 @@ class EmailContent {
         var why = kind.locked()
                 ? "You get this because it's about your money or your safety, so it's always sent."
                 : "You get this because emails about \"" + kind.title() + "\" are switched on.";
-        return email(to, message, notificationId, why, !kind.locked(), reader);
+        return email(to, message, notificationId, why, true, !kind.locked(), reader);
     }
 
     /**
-     * An email kept nowhere (ADR 0037): a link that is itself a secret, or the last word to an account that's gone.
-     * {@code messageId} names it however often it's tried.
+     * An email kept nowhere (ADR 0037): a link that is itself a secret, the last word to an account that's gone, or a word to
+     * someone who never had one and asked to hear when their country opens (ADR 0066). {@code messageId} names it however
+     * often it's tried.
      */
     EmailSender.Email direct(String to, Message message, UUID messageId, AccountProfile reader) {
         return email(
-                to,
-                message,
-                messageId,
-                "You get this because of something you asked us to do with your account.",
-                false,
-                reader);
+                to, message, messageId, "You get this because of something you asked us to do.", false, false, reader);
     }
 
     /** The message is in its reader's language already; what's around it is put in it here. */
     private EmailSender.Email email(
-            String to, Message message, UUID id, String whyInEnglish, boolean unsubscribe, AccountProfile reader) {
+            String to,
+            Message message,
+            UUID id,
+            String whyInEnglish,
+            boolean hasAccount,
+            boolean unsubscribe,
+            AccountProfile reader) {
         var language = reader.language();
         var why = words.in(language, whyInEnglish);
         var open = words.in(language, "Open it");
@@ -120,28 +126,30 @@ class EmailContent {
         var link = properties.absolute(message);
         var account = properties.absolute("/account/");
         var text = message.title() + "\n\n" + message.body() + "\n\n" + open + ": " + link + "\n\n--\n" + why + "\n"
-                + change + ": " + account + "\n";
-        var html = fill(Map.of(
-                "title",
-                message.title(),
-                "preheader",
-                preheader(message.body()),
-                "body",
-                message.body(),
-                "link",
-                link,
-                "why",
-                why,
-                "account",
-                account,
-                "open",
-                open,
-                "change",
-                change,
-                "language",
-                language.toLanguageTag(),
-                "direction",
-                RIGHT_TO_LEFT.contains(language.getLanguage()) ? "rtl" : "ltr"));
+                + (hasAccount ? change + ": " + account + "\n" : "");
+        var html = fill(
+                hasAccount ? HTML : HTML_ONCE,
+                Map.of(
+                        "title",
+                        message.title(),
+                        "preheader",
+                        preheader(message.body()),
+                        "body",
+                        message.body(),
+                        "link",
+                        link,
+                        "why",
+                        why,
+                        "account",
+                        account,
+                        "open",
+                        open,
+                        "change",
+                        change,
+                        "language",
+                        language.toLanguageTag(),
+                        "direction",
+                        RIGHT_TO_LEFT.contains(language.getLanguage()) ? "rtl" : "ltr"));
         return new EmailSender.Email(
                 to,
                 message.title(),

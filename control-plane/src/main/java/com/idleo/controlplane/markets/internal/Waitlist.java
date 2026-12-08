@@ -113,18 +113,17 @@ class Waitlist {
                 var market = markets.of(one.country());
                 var country = Countries.name(one.country(), market.language());
                 try {
-                    emails.sendOnce(
-                            one.email(),
-                            new AccountProfile(
-                                    one.country(), market.currency(), market.language(), AccountProfile.INDIA.zone()),
-                            one.id(),
-                            "IdleO is open in " + country,
-                            one.side().equals(Side.RENTING.code())
-                                    ? "You asked us to tell you when you can rent a GPU in " + country
-                                            + ". You can now. We've deleted your address from this list."
-                                    : "You asked us to tell you when you can earn from your laptop in " + country
-                                            + ". You can now. We've deleted your address from this list.",
-                            "/");
+                    var reader = new AccountProfile(
+                            one.country(), market.currency(), market.language(), AccountProfile.INDIA.zone());
+                    var title = "IdleO is open in " + country;
+                    var ending = " in " + country + ". You can now. We've deleted your address from this list.";
+                    if (one.side().equals(Side.RENTING.code())) {
+                        var body = "You asked us to tell you when you can rent a GPU" + ending;
+                        emails.sendOnce(one.email(), reader, one.id(), title, body, "/");
+                    } else {
+                        var body = "You asked us to tell you when you can earn from your laptop" + ending;
+                        emails.sendOnceToHost(one.email(), reader, one.id(), title, body, "/");
+                    }
                 } catch (RuntimeException refused) {
                     log.warn("Someone waiting for {} couldn't be told; trying again later", one.country());
                     continue;

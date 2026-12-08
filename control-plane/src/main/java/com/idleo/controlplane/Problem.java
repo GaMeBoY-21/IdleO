@@ -64,7 +64,7 @@ public enum Problem {
             "terms-not-accepted",
             HttpStatus.FORBIDDEN,
             "Accept the Terms first",
-            "Booking, uploading and adding or pricing a machine need the current Terms and privacy notice accepted, "
+            "Booking, uploading and adding or pricing a laptop need the current Terms and privacy notice accepted, "
                     + "which only a person signed in in a browser can do. The detail says where. Reading, stopping, "
                     + "pausing, removing and downloading are never refused for it."),
     NOTICES_CHANGED(
@@ -128,7 +128,7 @@ public enum Problem {
             "browser-sign-in-required",
             HttpStatus.FORBIDDEN,
             "Sign in with a browser for this",
-            "API keys can't manage keys, approve a CLI sign-in, add, remove or price a machine, issue its enrolment "
+            "API keys can't manage keys, approve a CLI sign-in, add, remove or price a laptop, issue its enrolment "
                     + "code or change notification choices. Do it in the web app, signed in."),
     API_KEY_READ_ONLY(
             "api-key-read-only",
@@ -162,7 +162,7 @@ public enum Problem {
             HttpStatus.UNPROCESSABLE_CONTENT,
             "That notification can't be turned off",
             "Messages about money and safety are always on, by email and in the app: stopped for credit or the "
-                    + "spending cap, a host lost, a machine offline, payouts and top-ups, and a new device signing in."),
+                    + "spending cap, a host lost, a laptop offline, payouts and top-ups, and a new device signing in."),
 
     TOO_MANY_API_KEYS(
             "too-many-api-keys",
@@ -269,7 +269,7 @@ public enum Problem {
             "country-change-refused",
             HttpStatus.CONFLICT,
             "Your country can't be changed now",
-            "The account holds money in its country's currency, or has a machine listed there, so it stays in that country. "
+            "The account holds money in its country's currency, or has a laptop listed there, so it stays in that country. "
                     + "The detail says which."),
     ACCOUNT_UNDER_REVIEW(
             "account-under-review",
@@ -473,7 +473,7 @@ public enum Problem {
             "host-removed",
             HttpStatus.GONE,
             "The host was removed",
-            "This host was removed and never comes back; add the machine again to rent it out."),
+            "This host was removed and never comes back; add the laptop again to rent it out."),
     HOST_NO_GPU(
             "host-no-gpu",
             HttpStatus.CONFLICT,
@@ -483,17 +483,17 @@ public enum Problem {
             "host-offline",
             HttpStatus.CONFLICT,
             "The host isn't connected",
-            "This machine isn't connected right now. Open IdleO on it, then try again."),
+            "This laptop isn't connected right now. Open IdleO on it, then try again."),
     SELF_TEST_RUNNING(
             "self-test-running",
             HttpStatus.CONFLICT,
             "A self-test is already running",
-            "This machine is already running a self-test. Wait for it to finish."),
+            "This laptop is already running a self-test. Wait for it to finish."),
     SELF_TEST_LIMIT(
             "self-test-limit",
             HttpStatus.TOO_MANY_REQUESTS,
             "Too many self-tests today",
-            "This machine has run its self-test 6 times in the last 24 hours. Try again later."),
+            "This laptop has run its self-test 6 times in the last 24 hours. Try again later."),
     PAUSE_TOO_LONG(
             "pause-too-long",
             HttpStatus.BAD_REQUEST,

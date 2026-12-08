@@ -19,14 +19,14 @@ enum NotificationKind {
     NO_HOST_FREE("no-host-free", "No GPU free", null, false),
     HOST_LOST("host-lost", "Host lost", "A lost host changes your charges.", false),
     OUTPUTS_EXPIRING("outputs-expiring", "Outputs expiring soon", null, true),
-    MACHINE_OFFLINE("machine-offline", "Machine offline", "It affects a renter and your earnings.", true),
+    MACHINE_OFFLINE("machine-offline", "Laptop offline", "It affects a renter and your earnings.", true),
     AGENT_UPDATE_NEEDED("agent-update-needed", "Host update needed", null, true),
     WEEKLY_EARNINGS("weekly-earnings", "Weekly earnings", null, true),
     PAYOUT("payout", "Payout sent or failed", "Payouts are your money.", true),
     REPORT_ANSWERED("report-answered", "Report answered", "It's about money you were charged.", true),
     TOP_UP_CONFIRMED("top-up-confirmed", "Top-up confirmed", "Top-ups are your money.", true),
     NEW_DEVICE_SIGN_IN("new-device-sign-in", "New device sign-in", "It protects your account.", true),
-    IMAGE_BLOCKED("image-blocked", "Your image blocked", "It's about what may run on other people's machines.", true),
+    IMAGE_BLOCKED("image-blocked", "Your image blocked", "It's about what may run on other people's laptops.", true),
     ACCOUNT_AND_DATA("account-and-data", "Your account and data", "It's about your account and your data.", true);
 
     private final String slug;

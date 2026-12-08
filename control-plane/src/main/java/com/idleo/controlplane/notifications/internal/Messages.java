@@ -101,14 +101,22 @@ class Messages {
     Message machineOffline(String machineName, UUID hostId) {
         return new Message(
                         machineName + " went offline during a session",
-                        "It was running a session when it lost its connection, so the session moved to another machine."
+                        "It was running a session when it lost its connection, so the session moved to another laptop."
                                 + " Check that it's on and connected; it takes new work again once it is.",
                         "/laptop/?id=" + hostId)
                 .onHostSite();
     }
 
-    /** A payout reached the host's UPI ID (ADR 0040). */
-    Message payoutProcessed(Money net, Money tds) {
+    /** A payout left for the host (ADR 0040): to their UPI ID in India, and to their bank anywhere else (ADR 0066). */
+    Message payoutProcessed(Money net, Money tds, boolean india) {
+        if (!india) {
+            return new Message(
+                            MoneyText.format(net) + " is on its way to your bank",
+                            "This week's payout left us for the bank account you gave our payment partner. Most banks"
+                                    + " show it within a few working days.",
+                            EARNINGS)
+                    .onHostSite();
+        }
         var tax = tds.isZero()
                 ? ""
                 : " " + MoneyText.format(tds) + " was deducted as tax at source and is paid to the government in your"
@@ -172,7 +180,7 @@ class Messages {
         return new Message(
                         "You earned " + MoneyText.format(net) + " last week",
                         "That's from " + DAY.format(weekStart) + " to " + DAY.format(weekStart.plusDays(6)) + ", on "
-                                + (machines == 1 ? "one machine" : machines + " machines")
+                                + (machines == 1 ? "one laptop" : machines + " laptops")
                                 + ". Earnings shows each session.",
                         EARNINGS)
                 .onHostSite();
@@ -207,7 +215,7 @@ class Messages {
         return new Message(
                         machineName + " needs an update",
                         "Its IdleO app is too old to take new work, and it couldn't update itself. Download IdleO again and"
-                                + " run it on that machine; it stays linked to your account.",
+                                + " run it on that laptop; it stays linked to your account.",
                         "/laptop/?id=" + hostId)
                 .onHostSite();
     }
