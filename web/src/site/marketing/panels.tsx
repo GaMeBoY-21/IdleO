@@ -275,7 +275,7 @@ export function PricePanel() {
           <span className="tabular block text-title" data-money={price}>
             {formatMoney(price)}
           </span>
-          <span className="text-small text-ink-subtle">an hour</span>
+          <span className="text-small text-ink-subtle">an hour, charged by the minute</span>
         </span>
         <span className="text-end">
           <span

@@ -81,7 +81,9 @@ test.describe("what loads", () => {
     const scripts = requests.filter((path) => path.endsWith(".js"));
     expect(scripts.length).toBeGreaterThan(0);
     expect(
-      scripts.every((path) => /^\/site-assets\/(vitals|theme|report|early-errors|privacy)[-.]/.test(path)),
+      scripts.every((path) =>
+        /^\/site-assets\/(vitals|theme|painted|report|early-errors|privacy)[-.]/.test(path),
+      ),
     ).toBe(true);
     expect(requests.filter((path) => path.startsWith("/assets/"))).toEqual([]);
     // The footer's status line (ADR 0056), once the page has loaded: nothing about the visitor.
@@ -128,7 +130,7 @@ test.describe("what loads", () => {
     expect(requests.filter((path) => path.startsWith("/v1/"))).toEqual(["/v1/public/status"]);
   });
 
-  test("pricing loads its own two small scripts and its call, nothing of the app", async ({ page }) => {
+  test("pricing loads its own small scripts and their calls, nothing of the app", async ({ page }) => {
     await fakeApi(page, { "/v1/public/availability": { json: availability() } });
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
@@ -141,6 +143,7 @@ test.describe("what loads", () => {
     await expect.poll(() => requests.filter((path) => path === "/v1/public/status").length).toBe(1);
     expect(requests.filter((path) => path.startsWith("/v1/")).sort()).toEqual([
       "/v1/public/availability",
+      "/v1/public/markets",
       "/v1/public/status",
     ]);
   });
@@ -240,7 +243,7 @@ test.describe("pricing", () => {
     await page.goto("/pricing/");
     await expect(page.getByText(/, as of \d/)).toBeVisible();
     await page.clock.runFor(61_000);
-    await expect(page.getByText(/Couldn't refresh\. Showing prices from \d/)).toBeVisible();
+    await expect(page.getByText(/Couldn't refresh\. Prices from \d/)).toBeVisible();
     await expect(page.locator('[data-class-row="12"]').getByText("₹7.20–10.80 an hour")).toBeVisible();
   });
 
@@ -376,7 +379,7 @@ test.describe("contact", () => {
     });
     await page.goto("/contact/");
     await expect(page.getByText("Grievance Officer (development placeholder)")).toBeVisible();
-    await expect(page.getByText("We answer a grievance within 30 days.")).toBeVisible();
+    await expect(page.getByText("We answer a grievance within 28 days.")).toBeVisible();
     await page.getByLabel("What it's about").selectOption("account");
     await page.getByLabel("Your message").fill("Please change my email address.");
     await page.getByLabel("Your email, for our answer").fill("asha@example.com");

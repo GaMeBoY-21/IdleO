@@ -72,7 +72,7 @@ function render(root: HTMLElement, outcome: Outcome): void {
   show(
     part(root, "status"),
     outcome.kind === "stale"
-      ? `Couldn't refresh. Showing prices from ${asOf}; we'll try again in a minute.`
+      ? `Couldn't refresh. Prices from ${asOf}; trying again in a minute.`
       : `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${asOf}.`,
   );
   // One line whose height the page already holds: what a new account starts with, and how many sessions have run.

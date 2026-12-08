@@ -21,8 +21,8 @@ export function Pricing({ context }: { context: SiteContext }) {
       <section className={`${column} ${band}`}>
         <h1 className={`${heading} max-w-prose`}>Pricing</h1>
         <p className={`${muted} mt-4 max-w-prose md:text-card`}>
-          You pay for the minutes your session runs, at the price of the GPU it was given. These are the
-          prices right now, by the GPU memory your job needs.
+          Prices are an hour&apos;s, charged by the minute: you pay for the minutes your session runs, at the
+          price of the GPU it was given. These are the prices right now, by the GPU memory your job needs.
         </p>
       </section>
 

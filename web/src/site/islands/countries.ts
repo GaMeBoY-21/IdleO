@@ -1,5 +1,6 @@
 import { say } from "virtual:words";
 import { likelyCountry } from "@/lib/countries";
+import { painted } from "../painted";
 
 /**
  * Where IdleO is open (ADR 0066): asks GET /v1/public/markets once the page has painted, says which countries are, takes them off
@@ -32,27 +33,26 @@ export function showCountries(): void {
       .then((kept) => {
         const outcome = kept
           ? `We'll email you when it opens in ${name}.`
-          : "That didn't work. Check your email, then try again.";
+          : "That didn't work. Check your email and try again.";
         said!.textContent = say(outcome);
       });
   };
-  setTimeout(() => {
-    call("/v1/public/markets")
-      .then((response) => response.json())
-      .then(({ countries }: { countries: { country: string; renting: boolean; hosting: boolean }[] }) => {
-        const names = countries.flatMap((market) => {
-          const option = market[side] && country.querySelector(`[value=${market.country}]`);
-          if (!option) {
-            return [];
-          }
-          option.remove();
-          return [option.textContent];
-        });
-        open!.textContent = say(`Open now: ${names.join(", ") || "nowhere yet"}.`);
-        country.value = likelyCountry();
-        form.classList.remove("invisible");
-      })
-      // India, as the page was built, and no form: nothing here that can't be done.
-      .catch(() => {});
-  });
+  painted
+    .then(() => call("/v1/public/markets"))
+    .then((response) => response.json())
+    .then(({ countries }: { countries: { country: string; renting: boolean; hosting: boolean }[] }) => {
+      const names = countries.flatMap((market) => {
+        const option = market[side] && country.querySelector(`[value=${market.country}]`);
+        if (!option) {
+          return [];
+        }
+        option.remove();
+        return [option.textContent];
+      });
+      open!.textContent = say(`Open now: ${names.join(", ") || "nowhere yet"}.`);
+      country.value = likelyCountry();
+      form.classList.remove("invisible");
+    })
+    // India, as the page was built, and no form: nothing here that can't be done.
+    .catch(() => {});
 }

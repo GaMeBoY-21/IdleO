@@ -97,7 +97,7 @@ export function ListingFields({
     <>
       <Tile as="section" aria-labelledby="price-title" className="flex flex-col gap-4">
         <h2 id="price-title" className="text-small font-semibold text-ink-subtle">
-          Your price per hour
+          Your price per hour, charged by the minute
         </h2>
         <div className="flex items-center justify-between gap-4">
           <Button

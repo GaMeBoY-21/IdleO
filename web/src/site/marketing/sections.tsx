@@ -336,7 +336,8 @@ export function PriceCards({
       <div className="grid grid-cols-1 items-end gap-x-6 gap-y-6 md:grid-cols-12">
         <SectionHead id={id} eyebrow="Pricing" title={title} className="md:col-span-7" />
         <p className="max-w-lede text-lede text-ink-subtle md:col-span-5" data-reveal="">
-          By the minute, in your own money. You see the range before you ask, and set a cap it never passes.
+          An hour&apos;s price, charged by the minute, in your own money. You see the range before you ask,
+          and set a cap it never passes.
         </p>
       </div>
       <ul className="pr-rows mt-16" data-reveal="stagger">

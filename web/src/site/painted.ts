@@ -6,10 +6,6 @@
  */
 export const painted = new Promise<void>((resolve) => {
   const type = "largest-contentful-paint";
-  if (PerformanceObserver.supportedEntryTypes.includes(type)) {
-    new PerformanceObserver(() => resolve()).observe({ type, buffered: true });
-    setTimeout(resolve, 3000);
-  } else {
-    resolve();
-  }
+  new PerformanceObserver(() => resolve()).observe({ type, buffered: true });
+  setTimeout(resolve, PerformanceObserver.supportedEntryTypes.includes(type) ? 3000 : 0);
 });

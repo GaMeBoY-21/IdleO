@@ -3,6 +3,7 @@ import { languages } from "virtual:words";
 import { useMarkets, useSaveRegion } from "@/api/markets";
 import type { components } from "@/api/schema.gen";
 import { Button } from "@/components/ui/Button";
+import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { countryName } from "@/lib/countries";
 import { problemMessage } from "@/lib/problems";
 import { ROW } from "./NameRow";
@@ -16,11 +17,28 @@ const zones = (now: string): string[] => [...new Set([now, ...Intl.supportedValu
 const languageName = (code: string): string =>
   new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
 
+type Region = components["schemas"]["AccountRegion"];
+
+/** The row, in place from the first paint: its words come with the account, and move nothing. */
+export function RegionRow({ region }: { region: Region | undefined }) {
+  return region ? (
+    <KnownRegion region={region} />
+  ) : (
+    <div className={ROW}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-small font-medium text-ink-subtle">Country and time</p>
+        <SkeletonLine size="body" width="w-2/3" />
+      </div>
+      <Skeleton className="h-control pointer-coarse:h-touch w-16" />
+    </div>
+  );
+}
+
 /**
  * Where the account is and how it reads (ADR 0066): its country, which decides its currency, and its time zone; and its language,
  * once there's more than English. The server refuses a country once the account has had money, and says why.
  */
-export function RegionRow({ region }: { region: components["schemas"]["AccountRegion"] }) {
+function KnownRegion({ region }: { region: Region }) {
   const [editing, setEditing] = useState(false);
   const save = useSaveRegion();
   const markets = useMarkets(editing);

@@ -26,11 +26,10 @@ const api = line?.dataset.api;
 if (line && api) {
   void painted
     .then(() => fetch(`${api}/v1/public/status`, { signal: AbortSignal.timeout(10_000) }))
-    .then((response) => (response.ok ? (response.json() as Promise<PublicStatus>) : null))
+    .then((response) => response.json() as Promise<PublicStatus>)
     .then((status) => {
-      if (status) {
-        line.textContent = say(statusLine(status, line.dataset.fine ?? ""));
-      }
+      line.textContent = say(statusLine(status, line.dataset.fine ?? ""));
     })
+    // An error's answer has no parts to name, so it ends here too, and the line says nothing.
     .catch(() => undefined);
 }

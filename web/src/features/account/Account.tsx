@@ -76,7 +76,7 @@ export function Account() {
                   </Link>
                 }
               />
-              {me.data && <RegionRow region={me.data.region} />}
+              <RegionRow region={me.data?.region ?? kept?.region} />
               {(!me.data || methods !== "") && (
                 <Fact label="Signed in with" value={me.data ? methods : undefined} />
               )}
@@ -111,7 +111,7 @@ export function Account() {
               role="status"
               aria-label="Loading your account"
             >
-              {[0, 1, 2].map((key) => (
+              {[0, 1, 2, 3].map((key) => (
                 <div key={key} className={ROW}>
                   <div className="flex flex-1 flex-col gap-1">
                     <SkeletonLine size="caption" width="w-16" />

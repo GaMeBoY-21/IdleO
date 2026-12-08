@@ -34,7 +34,7 @@ The Windows app is still being finished: until it is, the Add a machine page say
 
 ## Your price and limits
 
-- The price is whole paise a minute, so it moves ₹0.60 an hour at a time. The page shows the range other hosts with the same GPU ask, or the usual range for a GPU like yours while there are too few of them to show one.
+- You set the price of an hour, and a renter is charged by the minute. In rupees it moves ₹0.60 an hour at a time. The page shows the range other hosts with the same GPU ask, or the usual range for a GPU like yours while there are too few of them to show one.
 - You keep 80% of what a session is charged, and we keep 20%.
 - You can set the temperature the machine pauses above (60 to 95 °C) and how much disk to keep free.
 - A machine runs one session at a time.
