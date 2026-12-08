@@ -40,6 +40,8 @@ public final class FakeStripe implements AutoCloseable {
     private final Map<String, ObjectNode> refunds = new ConcurrentHashMap<>();
     private final Map<String, ObjectNode> accounts = new ConcurrentHashMap<>();
     private final Map<String, ObjectNode> transfers = new ConcurrentHashMap<>();
+    private final Map<String, ObjectNode> payouts = new ConcurrentHashMap<>();
+    private final Map<String, List<ObjectNode>> carried = new ConcurrentHashMap<>();
     private final Map<String, String> answered = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
 
@@ -170,6 +172,112 @@ public final class FakeStripe implements AutoCloseable {
         return "t=" + time + ",v1=" + StripeApi.sign(body.getBytes(StandardCharsets.UTF_8), time, secret) + ",v0=old";
     }
 
+    /**
+     * A payout to our bank, on its way, in {@code currency}: what it carries is added by the calls below, which keep its amount
+     * what they come to, and {@link #arrive} says how it ended.
+     */
+    public String settle(String currency) {
+        var payout = JSON.createObjectNode();
+        payout.put("id", id("po_test_")).put("object", "payout").put("created", now());
+        payout.put("arrival_date", now()).put("amount", 0).put("currency", currency);
+        payout.put("automatic", true).put("status", "in_transit").put("reconciliation_status", "in_progress");
+        payout.putNull("trace_id");
+        payouts.put(payout.get("id").asString(), payout);
+        carried.put(payout.get("id").asString(), new CopyOnWriteArrayList<>());
+        return payout.get("id").asString();
+    }
+
+    public void arrive(String payoutId, String status) {
+        var payout = payouts.get(payoutId);
+        payout.put("status", status).put("reconciliation_status", "completed");
+        payout.putObject("trace_id").put("status", "supported").put("value", "TRACE" + payoutId.substring(8));
+        var own = transaction(payoutId, "payout", -payout.get("amount").asLong(), 0);
+        own.set("source", payout.deepCopy());
+        if (carried.get(payoutId).stream()
+                .noneMatch(each -> each.get("type").asString().equals("payout"))) {
+            carried.get(payoutId).add(own);
+        }
+    }
+
+    /** Made by hand in Stripe's dashboard: Stripe can't say what it carried. */
+    public void byHand(String payoutId, long amount) {
+        payouts.get(payoutId)
+                .put("automatic", false)
+                .put("status", "paid")
+                .put("amount", amount)
+                .put("reconciliation_status", "not_applicable");
+    }
+
+    /** A payment, {@code amount} of it in the payout's currency, less Stripe's fee. */
+    public void carryPayment(String payoutId, String paymentId, long amount, long fee) {
+        var session = session(paymentId);
+        var charge = JSON.createObjectNode().put("object", "charge").put("payment_intent", paymentId);
+        charge.put("id", "ch_" + paymentId)
+                .put("amount", session.get("amount_total").asLong())
+                .put("currency", session.get("currency").asString());
+        add(payoutId, transaction(payoutId, "charge", amount, fee), charge);
+    }
+
+    /** Every refund of a payment so far, each {@code amount} in the payout's currency. */
+    public void carryRefunds(String payoutId, String paymentId, long amount) {
+        refunds.values().stream()
+                .filter(refund -> refund.path("payment_intent").asString("").equals(paymentId))
+                .forEach(refund -> add(payoutId, transaction(payoutId, "refund", -amount, 0), refund.deepCopy()));
+    }
+
+    /** A dispute's funds, taken ({@code amount} below zero) or given back, with Stripe's fee for it. */
+    public void carryDispute(String payoutId, ObjectNode dispute, long amount, long fee) {
+        add(payoutId, transaction(payoutId, "adjustment", amount, fee), dispute);
+    }
+
+    /** The transfer made for one of our payouts to a host. */
+    public void carryTransfer(String payoutId, String ourPayoutId) {
+        var transfer = transfersFor(ourPayoutId).getFirst().deepCopy();
+        add(payoutId, transaction(payoutId, "transfer", -transfer.get("amount").asLong(), 0), transfer);
+    }
+
+    /** A charge of Stripe's own. */
+    public void carryFee(String payoutId, long amount) {
+        add(payoutId, transaction(payoutId, "stripe_fee", -amount, 0), null);
+    }
+
+    /** An earlier payout our bank sent back. */
+    public void carryReturned(String payoutId, String returnedId) {
+        var returned = payouts.get(returnedId);
+        add(
+                payoutId,
+                transaction(payoutId, "payout_failure", returned.get("amount").asLong(), 0),
+                returned.deepCopy());
+    }
+
+    private ObjectNode transaction(String payoutId, String type, long amount, long fee) {
+        var transaction = JSON.createObjectNode();
+        transaction
+                .put("id", id("txn_test_"))
+                .put("object", "balance_transaction")
+                .put("type", type);
+        transaction.put("amount", amount).put("fee", fee).put("net", amount - fee);
+        transaction.put("currency", payouts.get(payoutId).get("currency").asString());
+        transaction
+                .putArray("fee_details")
+                .addObject()
+                .put("type", "stripe_fee")
+                .put("amount", fee);
+        return transaction;
+    }
+
+    private void add(String payoutId, ObjectNode transaction, ObjectNode source) {
+        if (source == null) {
+            transaction.putNull("source");
+        } else {
+            transaction.set("source", source);
+        }
+        var payout = payouts.get(payoutId);
+        payout.put(
+                "amount", payout.get("amount").asLong() + transaction.get("net").asLong());
+        carried.get(payoutId).add(transaction);
+    }
+
     private ObjectNode session(String paymentId) {
         return sessions.values().stream().filter(paidBy(paymentId)).findFirst().orElseThrow();
     }
@@ -218,6 +326,15 @@ public final class FakeStripe implements AutoCloseable {
         if (path.equals("/v1/checkout/sessions")) {
             var payment = asked.get("payment_intent");
             return list(sessions, payment == null ? made(asked) : paidBy(payment));
+        }
+        if (path.equals("/v1/payouts")) {
+            return list(payouts, made(asked));
+        }
+        if (path.equals("/v1/balance_transactions")) {
+            var found = new LinkedHashMap<String, ObjectNode>();
+            carried.get(asked.get("payout"))
+                    .forEach(each -> found.put(each.get("id").asString(), each));
+            return list(found, each -> true);
         }
         if (path.startsWith("/v1/accounts/")) {
             var account = accounts.get(path.substring(path.lastIndexOf('/') + 1));

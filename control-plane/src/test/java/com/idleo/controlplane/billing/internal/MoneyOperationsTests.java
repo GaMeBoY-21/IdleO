@@ -144,7 +144,7 @@ class MoneyOperationsTests {
                 .andExpect(status().isOk()));
         // Every check, in order, each with its count. The database is every test's, and some leave shortcuts a check
         // finds (a top-up marked paid without its credit), so this test asserts only what it does itself.
-        assertThat(run.get("checks")).hasSize(19);
+        assertThat(run.get("checks")).hasSize(21);
         assertThat(run.get("checks").get(0).get("name").asString())
                 .isEqualTo("each transaction balances in every currency");
         assertThat(run.get("checks").get(16).get("name").asString())
@@ -153,7 +153,7 @@ class MoneyOperationsTests {
                         "select count(*) from billing.reconciliation_checks where run_id = ?::uuid",
                         Long.class,
                         run.get("id").asString()))
-                .isEqualTo(19);
+                .isEqualTo(21);
 
         var renter = TestUsers.signUp(mvc);
         grants.grant(

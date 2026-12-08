@@ -34,14 +34,19 @@ class SettlementWorkQueue implements WorkQueue {
         return jdbc.sql("select * from billing.settlement_items where state = 'open'")
                 .query((rs, n) -> {
                     var id = rs.getString("id");
-                    long theirs = rs.getLong("credit_paise") - rs.getLong("debit_paise");
+                    // In the currency ours is in, when the provider converted it.
+                    var own = rs.getString("source_currency");
+                    long theirs = own == null
+                            ? Math.abs(rs.getLong("credit_paise") - rs.getLong("debit_paise"))
+                            : rs.getLong("source_minor");
                     var ours = rs.getObject("our_paise", Long.class);
                     return new Item(
                             id,
                             null,
                             null,
                             null,
-                            "Settlement " + rs.getString("type") + " " + rs.getString("entity_id") + ": "
+                            (rs.getString("provider").equals("stripe") ? "Stripe" : "Razorpay") + " settlement "
+                                    + rs.getString("type") + " " + rs.getString("entity_id") + ": "
                                     + rs.getString("match").replace('_', ' '),
                             "/admin/settlements/?item=" + id,
                             "settlement",
@@ -51,8 +56,7 @@ class SettlementWorkQueue implements WorkQueue {
                             null,
                             null,
                             Math.abs((ours == null ? 0 : ours) - theirs),
-                            // Razorpay settles rupees only.
-                            "INR",
+                            own == null ? rs.getString("currency") : own,
                             false);
                 })
                 .list();

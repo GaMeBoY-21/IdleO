@@ -86,7 +86,7 @@ class BillingMonthCloseChecks {
 
     /** Every item the month's settlements carried, and every payment missing from them, matches or is resolved. */
     @Bean
-    MonthCloseCheck settlementsReconciled(RazorpaySettlements settlements) {
+    MonthCloseCheck settlementsReconciled(BankSettlements settlements) {
         return new MonthCloseCheck() {
             @Override
             public int order() {

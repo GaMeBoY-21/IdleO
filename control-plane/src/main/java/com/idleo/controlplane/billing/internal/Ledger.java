@@ -270,12 +270,13 @@ class Ledger {
         for (var conversion : transaction.conversions()) {
             jdbc.sql("""
                             insert into billing.fx_conversions
-                                (txn_id, quote_id, credited_currency, credited_minor, debited_currency, debited_minor,
+                                (txn_id, quote_id, settlement_id, credited_currency, credited_minor, debited_currency, debited_minor,
                                  created_at)
-                            values (:txnId, :quoteId, :creditedCurrency, :credited, :debitedCurrency, :debited, :now)
+                            values (:txnId, :quoteId, :settlementId, :creditedCurrency, :credited, :debitedCurrency, :debited, :now)
                             """)
                     .param("txnId", transaction.txnId())
                     .param("quoteId", conversion.quoteId())
+                    .param("settlementId", conversion.settlementId())
                     .param("creditedCurrency", conversion.credited().currencyCode())
                     .param("credited", conversion.credited().minorUnits())
                     .param("debitedCurrency", conversion.debited().currencyCode())

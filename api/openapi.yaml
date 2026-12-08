@@ -6489,6 +6489,11 @@ paths:
         schema:
           type: string
       - in: query
+        name: provider
+        required: false
+        schema:
+          type: string
+      - in: query
         name: sort
         required: false
         schema:
@@ -6563,7 +6568,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminRazorpaySettlement"
+                $ref: "#/components/schemas/AdminProviderSettlement"
           description: OK
         default:
           content:
@@ -14661,6 +14666,62 @@ components:
       required:
       - changes
       - days
+    AdminProviderSettlement:
+      type: object
+      properties:
+        amountPaise:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        feesPaise:
+          type: integer
+          format: int64
+        id:
+          type: string
+        provider:
+          type: string
+          enum:
+          - razorpay
+          - stripe
+        returnedTxnId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        settledAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+        status:
+          type: string
+        taxPaise:
+          type: integer
+          format: int64
+        transfersPaise:
+          type: integer
+          format: int64
+        txnId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        utr:
+          type:
+          - string
+          - "null"
+      required:
+      - amountPaise
+      - currency
+      - feesPaise
+      - id
+      - provider
+      - settledAt
+      - state
+      - status
+      - taxPaise
+      - transfersPaise
     AdminQueueCounts:
       type: object
       properties:
@@ -14820,44 +14881,6 @@ components:
             $ref: "#/components/schemas/AdminRating"
       required:
       - ratings
-    AdminRazorpaySettlement:
-      type: object
-      properties:
-        amountPaise:
-          type: integer
-          format: int64
-        feesPaise:
-          type: integer
-          format: int64
-        id:
-          type: string
-        settledAt:
-          type: string
-          format: date-time
-        state:
-          type: string
-        status:
-          type: string
-        taxPaise:
-          type: integer
-          format: int64
-        txnId:
-          type:
-          - string
-          - "null"
-          format: uuid
-        utr:
-          type:
-          - string
-          - "null"
-      required:
-      - amountPaise
-      - feesPaise
-      - id
-      - settledAt
-      - state
-      - status
-      - taxPaise
     AdminReason:
       type: object
       properties:
@@ -15834,6 +15857,8 @@ components:
         creditPaise:
           type: integer
           format: int64
+        currency:
+          type: string
         debitPaise:
           type: integer
           format: int64
@@ -15850,11 +15875,18 @@ components:
           format: uuid
         match:
           type: string
+        ourCurrency:
+          type: string
         ourPaise:
           type:
           - integer
           - "null"
           format: int64
+        provider:
+          type: string
+          enum:
+          - razorpay
+          - stripe
         reason:
           type:
           - string
@@ -15888,12 +15920,15 @@ components:
           format: int64
       required:
       - creditPaise
+      - currency
       - debitPaise
       - entityId
       - feePaise
       - foundAt
       - id
       - match
+      - ourCurrency
+      - provider
       - state
       - taxPaise
       - type
@@ -15921,7 +15956,7 @@ components:
         settlements:
           type: array
           items:
-            $ref: "#/components/schemas/AdminRazorpaySettlement"
+            $ref: "#/components/schemas/AdminProviderSettlement"
       required:
       - settlements
     AdminSettlementResolve:

@@ -80,9 +80,12 @@ class BillingTaxExports {
 
     /** A currency's two totals in the pack's manifest: the rupee's plainly, another's named. */
     private static void total(Map<String, Long> totals, String currency, long debits, long credits) {
-        var of = currency.equals(LedgerExplorer.RUPEES) ? "" : " " + currency;
-        totals.put("debits" + of, debits);
-        totals.put("credits" + of, credits);
+        totals.put(named("debits", currency), debits);
+        totals.put(named("credits", currency), credits);
+    }
+
+    private static String named(String total, String currency) {
+        return currency.equals(LedgerExplorer.RUPEES) ? total : total + " " + currency;
     }
 
     private static final String DOCUMENTS = "'tax_invoice', 'receipt'";
@@ -528,7 +531,8 @@ class BillingTaxExports {
     /** The month's settlements and every item that didn't match, with how it was resolved. */
     @Bean
     TaxExport settlementReconciliationFile(JdbcClient jdbc) {
-        return new PackFile("settlement-reconciliation", "Razorpay's settlements of the month, and what didn't match") {
+        return new PackFile(
+                "settlement-reconciliation", "What each payment provider settled in the month, and what didn't match") {
             @Override
             public void write(YearMonth month, OutputStream out) throws IOException {
                 var range = range(month);
@@ -547,9 +551,13 @@ class BillingTaxExports {
                                 "match",
                                 "item_state",
                                 "resolution",
-                                "reason"));
+                                "reason",
+                                "provider",
+                                "currency",
+                                "to_hosts_paise"));
                 var rows = jdbc.sql("""
                                 select s.id, s.settled_at, s.utr, s.amount_paise, s.fees_paise, s.tax_paise, s.state,
+                                       s.provider, s.currency, s.transfers_minor,
                                        i.entity_id, i.type, i.match, i.state as item_state, i.resolution, i.reason
                                 from billing.settlements s
                                 left join billing.settlement_items i on i.settlement_id = s.id and i.match <> 'matched'
@@ -571,7 +579,10 @@ class BillingTaxExports {
                                 rs.getString("match"),
                                 rs.getString("item_state"),
                                 rs.getString("resolution"),
-                                rs.getString("reason")))
+                                rs.getString("reason"),
+                                rs.getString("provider"),
+                                rs.getString("currency"),
+                                rs.getLong("transfers_minor")))
                         .list();
                 for (var row : rows) {
                     BillingTaxExports.write(out, row);
@@ -581,16 +592,17 @@ class BillingTaxExports {
             @Override
             public Map<String, Long> totals(YearMonth month) {
                 var range = range(month);
-                return jdbc.sql("""
-                                select coalesce(sum(amount_paise), 0) as settled, coalesce(sum(fees_paise), 0) as fees,
-                                       coalesce(sum(tax_paise), 0) as tax
+                var totals = new LinkedHashMap<String, Long>(Map.of("settled", 0L, "fees", 0L, "tax", 0L));
+                jdbc.sql("""
+                                select currency, sum(amount_paise) as settled, sum(fees_paise) as fees, sum(tax_paise) as tax
                                 from billing.settlements where settled_at >= :from and settled_at < :to
-                                """)
-                        .param("from", range[0])
-                        .param("to", range[1])
-                        .query((rs, n) -> Map.of(
-                                "settled", rs.getLong("settled"), "fees", rs.getLong("fees"), "tax", rs.getLong("tax")))
-                        .single();
+                                group by currency order by currency
+                                """).param("from", range[0]).param("to", range[1]).query(rs -> {
+                    for (var name : new String[] {"settled", "fees", "tax"}) {
+                        totals.put(named(name, rs.getString("currency")), rs.getLong(name));
+                    }
+                });
+                return totals;
             }
         };
     }

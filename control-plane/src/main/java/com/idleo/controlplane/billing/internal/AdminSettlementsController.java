@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -31,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Razorpay's settlements for the console (ADR 0055): each settlement and whether it matches, the items it carried and
+ * The payment providers' settlements for the console (ADR 0055, ADR 0066): each settlement and whether it matches, the items it carried and
  * how each matches the ledger, fetching a day now, and resolving an item that doesn't match.
  */
 @RestController
@@ -39,12 +40,12 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnWebApplication
 class AdminSettlementsController {
 
-    private final RazorpaySettlements settlements;
+    private final BankSettlements settlements;
     private final AuditTrail audit;
     private final JdbcClient jdbc;
     private final Clock clock;
 
-    AdminSettlementsController(RazorpaySettlements settlements, AuditTrail audit, JdbcClient jdbc, Clock clock) {
+    AdminSettlementsController(BankSettlements settlements, AuditTrail audit, JdbcClient jdbc, Clock clock) {
         this.settlements = settlements;
         this.audit = audit;
         this.jdbc = jdbc;
@@ -52,31 +53,46 @@ class AdminSettlementsController {
     }
 
     /**
-     * A settlement: what it moved to the bank, Razorpay's fees and their tax, its UTR, whether it matches ({@code
-     * matched}, {@code partly} or {@code unmatched}), and the ledger transaction that posted it once processed.
+     * A settlement: whose it is, what it moved to the bank, what went to hosts on the way, the provider's fees and their tax,
+     * the bank's reference, whether it matches ({@code matched}, {@code partly} or {@code unmatched}), the ledger transaction
+     * that booked it once processed, and the one that took it back if the bank sent it back.
      */
-    record AdminRazorpaySettlement(
+    record AdminProviderSettlement(
             String id,
+
+            @Schema(allowableValues = {"razorpay", "stripe"})
+            String provider,
+
+            String currency,
             long amountPaise,
+            long transfersPaise,
             long feesPaise,
             long taxPaise,
             String status,
             @Nullable String utr,
             Instant settledAt,
             String state,
-            @Nullable UUID txnId) {}
+            @Nullable UUID txnId,
+            @Nullable UUID returnedTxnId) {}
 
     record AdminSettlementPage(
-            List<AdminRazorpaySettlement> settlements,
+            List<AdminProviderSettlement> settlements,
             @Nullable String nextCursor) {}
 
     /**
-     * One item a settlement carried, or a payment of ours no settlement carried: what Razorpay says, what we have, how
-     * they match, and how it was resolved.
+     * One item a settlement carried, or a payment or payout of ours no settlement carried: what the provider says, in the
+     * settlement's currency, what we have, how they match, and how it was resolved.
+     *
+     * @param ourCurrency what {@code ourPaise} is in: what it was paid in, before the provider converted it
      */
     record AdminSettlementItem(
             UUID id,
             @Nullable String settlementId,
+
+            @Schema(allowableValues = {"razorpay", "stripe"})
+            String provider,
+
+            String currency,
             String entityId,
             String type,
             long creditPaise,
@@ -84,6 +100,7 @@ class AdminSettlementsController {
             long feePaise,
             long taxPaise,
             @Nullable Long ourPaise,
+            String ourCurrency,
             String match,
             String state,
             @Nullable String resolution,
@@ -97,7 +114,7 @@ class AdminSettlementsController {
     record AdminSettlementItemPage(
             List<AdminSettlementItem> items, @Nullable String nextCursor) {}
 
-    /** Fetching a day (YYYY-MM-DD in India; today when not given) now, with why. */
+    /** Fetching a day (YYYY-MM-DD; today when not given) now, with why. */
     record AdminSettlementFetch(
             @Nullable String day,
             @NotBlank @Size(min = 5, max = 500) String reason) {}
@@ -120,17 +137,22 @@ class AdminSettlementsController {
     @GetMapping("/settlements")
     AdminSettlementPage list(
             @RequestParam(required = false) @Nullable String state,
+            @RequestParam(required = false) @Nullable String provider,
             @RequestParam(required = false) @Nullable String sort,
             @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(required = false) @Nullable Integer limit) {
-        var page =
-                LIST.page(jdbc, AdminListing.Asked.of(sort, "state", state), cursor, limit, (rs, n) -> settlement(rs));
+        var page = LIST.page(
+                jdbc,
+                AdminListing.Asked.of(sort, "state", state, "provider", provider),
+                cursor,
+                limit,
+                (rs, n) -> settlement(rs));
         return new AdminSettlementPage(page.rows(), page.nextCursor());
     }
 
     @RequiresPermission(AdminPermission.RECON_READ)
     @GetMapping("/settlements/{id}")
-    AdminRazorpaySettlement one(@PathVariable String id) {
+    AdminProviderSettlement one(@PathVariable String id) {
         return jdbc.sql("select * from billing.settlements where id = :id")
                 .param("id", id)
                 .query((rs, n) -> settlement(rs))
@@ -188,10 +210,8 @@ class AdminSettlementsController {
                     request.reason());
             return new AdminSettlementFetched(
                     fetched.day().toString(), fetched.settlements(), fetched.items(), fetched.open());
-        } catch (RazorpaySettlements.Refused e) {
+        } catch (BankSettlements.Refused e) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, e.getMessage());
-        } catch (PaymentProvider.Unreachable e) {
-            throw ApiProblem.of(Problem.ACTION_REFUSED, "Razorpay couldn't be reached; try again in a minute.");
         }
     }
 
@@ -213,7 +233,7 @@ class AdminSettlementsController {
                 }
                 default -> throw ApiProblem.invalid("resolution", "is known_difference or adjustment.");
             }
-        } catch (RazorpaySettlements.Refused e) {
+        } catch (BankSettlements.Refused e) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, e.getMessage());
         }
         return item(id);
@@ -228,8 +248,12 @@ class AdminSettlementsController {
             .sort("amount", AdminListing.Type.NUMBER, "amount_paise")
             .sortedBy("settledAt", true)
             .filter("state", "state = cast(:state as text)")
+            .filter("provider", "provider = cast(:provider as text)")
             .csv("id", "id")
+            .csv("provider", "provider")
+            .csv("currency", "currency")
             .csv("amountPaise", "amount_paise")
+            .csv("transfersPaise", "transfers_minor")
             .csv("feesPaise", "fees_paise")
             .csv("taxPaise", "tax_paise")
             .csv("status", "status")
@@ -250,6 +274,8 @@ class AdminSettlementsController {
             .filter("match", "match = cast(:match as text)")
             .csv("id", "id")
             .csv("settlementId", "settlement_id")
+            .csv("provider", "provider")
+            .csv("currency", "currency")
             .csv("entityId", "entity_id")
             .csv("type", "type")
             .csv("creditPaise", "credit_paise")
@@ -257,6 +283,7 @@ class AdminSettlementsController {
             .csv("feePaise", "fee_paise")
             .csv("taxPaise", "tax_paise")
             .csv("ourPaise", "our_paise")
+            .csv("ourCurrency", "coalesce(source_currency, currency)")
             .csv("match", "match")
             .csv("state", "state")
             .csv("resolution", "resolution")
@@ -264,17 +291,21 @@ class AdminSettlementsController {
             .csv("reason", "reason")
             .build();
 
-    private static AdminRazorpaySettlement settlement(java.sql.ResultSet rs) throws java.sql.SQLException {
-        return new AdminRazorpaySettlement(
+    private static AdminProviderSettlement settlement(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new AdminProviderSettlement(
                 rs.getString("id"),
+                rs.getString("provider"),
+                rs.getString("currency"),
                 rs.getLong("amount_paise"),
+                rs.getLong("transfers_minor"),
                 rs.getLong("fees_paise"),
                 rs.getLong("tax_paise"),
                 rs.getString("status"),
                 rs.getString("utr"),
                 rs.getTimestamp("settled_at").toInstant(),
                 rs.getString("state"),
-                rs.getObject("txn_id", UUID.class));
+                rs.getObject("txn_id", UUID.class),
+                rs.getObject("returned_txn_id", UUID.class));
     }
 
     private static AdminSettlementItem item(java.sql.ResultSet rs) throws java.sql.SQLException {
@@ -282,6 +313,8 @@ class AdminSettlementsController {
         return new AdminSettlementItem(
                 rs.getObject("id", UUID.class),
                 rs.getString("settlement_id"),
+                rs.getString("provider"),
+                rs.getString("currency"),
                 rs.getString("entity_id"),
                 rs.getString("type"),
                 rs.getLong("credit_paise"),
@@ -289,6 +322,7 @@ class AdminSettlementsController {
                 rs.getLong("fee_paise"),
                 rs.getLong("tax_paise"),
                 rs.getObject("our_paise", Long.class),
+                Objects.requireNonNullElse(rs.getString("source_currency"), rs.getString("currency")),
                 rs.getString("match"),
                 rs.getString("state"),
                 rs.getString("resolution"),

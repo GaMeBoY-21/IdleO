@@ -12,6 +12,7 @@ import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TaxIdentity;
+import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
@@ -173,6 +174,26 @@ class StripePayoutTests {
         assertThat(STRIPE.transfersFor(payout.id().toString())).hasSize(1);
         assertThat(Payees.balance(jdbc, "payouts_paid", owner.id())).isEqualTo(800);
         assertThat(Payees.balance(jdbc, "host_payable", owner.id())).isZero();
+
+        // It left the balance Stripe settles to our bank: matched there with the ledger's entry that paid the host.
+        var settlement = STRIPE.settle("eur");
+        STRIPE.carryTransfer(settlement, payout.id().toString());
+        STRIPE.arrive(settlement, "paid");
+        var admin = TestAdmins.signIn(mvc, jdbc, clock, Payees.LIFETIME);
+        mvc.perform(admin.as(post("/admin/v1/settlements/fetch"))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"matching the transfer\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(admin.as(get("/admin/v1/settlements/" + settlement)))
+                .andExpect(jsonPath("$.provider").value("stripe"))
+                .andExpect(jsonPath("$.state").value("matched"))
+                .andExpect(jsonPath("$.amountPaise").value(-800))
+                .andExpect(jsonPath("$.transfersPaise").value(800));
+        mvc.perform(admin.as(get("/admin/v1/settlement-items").param("settlement", settlement)))
+                .andExpect(jsonPath("$.items[0].type").value("transfer"))
+                .andExpect(jsonPath("$.items[0].ourPaise").value(800))
+                .andExpect(jsonPath("$.items[0].ourCurrency").value("EUR"));
 
         told(account, false, FakeStripe.CONNECT_WEBHOOK_SECRET).andExpect(status().isOk());
         mvc.perform(get("/v1/payouts/summary").header("Authorization", owner.bearer(clock)))

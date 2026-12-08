@@ -208,9 +208,10 @@ class LedgerExplorer {
             Map.entry("user", "select user_id from billing.credit_lots where id = :id"));
 
     Source source(UUID txnId, String refType, UUID refId) {
-        if (refType.equals(RazorpaySettlements.SETTLEMENT_REF)) {
-            // A settlement's page is by Razorpay's id.
-            var settlement = jdbc.sql("select id from billing.settlements where txn_id = :txn")
+        if (refType.equals(BankSettlements.SETTLEMENT_REF) || refType.equals(BankSettlements.RETURNED_REF)) {
+            // A settlement's page is by its provider's id.
+            var settlement = jdbc.sql(
+                            "select id from billing.settlements where txn_id = :txn or returned_txn_id = :txn")
                     .param("txn", txnId)
                     .query(String.class)
                     .optional();

@@ -389,9 +389,9 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 ## Settlement items stale
 
-**Means:** items of Razorpay's settlements (ADR 0055) have disagreed with the ledger for more than 3 days without anyone resolving them: a payment or refund we have no record of (`missing_ours`), a payment of ours no settlement carried (`missing_theirs`), a different amount (`amount`), or a fee above the rate we expect (`unexpected_fee`).
+**Means:** items of Razorpay's or Stripe's settlements (ADR 0055, ADR 0066) have disagreed with the ledger for more than 3 days without anyone resolving them: a payment or refund we have no record of (`missing_ours`), a payment of ours no settlement carried (`missing_theirs`), a different amount (`amount`), or a fee above the rate we expect (`unexpected_fee`).
 
-**Check first:** the admin console's Settlements: each open item with Razorpay's figures and ours. They're in the Inbox too, as `settlement`.
+**Check first:** the admin console's Settlements: each open item with the provider's figures and ours. They're in the Inbox too, as `settlement`.
 
 **Do:** docs/runbooks/settlement-mismatch.md says what each kind needs and how to resolve it: an approved adjustment that names the item, or a known difference with a reason.
 

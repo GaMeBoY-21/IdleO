@@ -81,7 +81,7 @@ enum Account {
             false,
             true,
             "Earnings an owner gave up in writing when deleting the account without a payout method."),
-    GATEWAY_FEES("gateway_fees", Type.EXPENSE, false, false, "Razorpay's fees on what it settles to us."),
+    GATEWAY_FEES("gateway_fees", Type.EXPENSE, false, false, "What payment providers keep of what they settle to us."),
     GST_INPUT_CREDIT(
             "gst_input_credit", Type.ASSET, false, false, "The GST charged on Razorpay's fees, which we claim back."),
     WRITE_OFFS("write_offs", Type.EXPENSE, false, false, "Small differences written off by an approved adjustment."),

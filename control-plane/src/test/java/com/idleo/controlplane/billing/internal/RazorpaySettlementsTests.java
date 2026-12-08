@@ -47,7 +47,7 @@ class RazorpaySettlementsTests {
     MutableClock clock;
 
     @Autowired
-    RazorpaySettlements settlements;
+    BankSettlements settlements;
 
     @Autowired
     Adjustments adjustments;

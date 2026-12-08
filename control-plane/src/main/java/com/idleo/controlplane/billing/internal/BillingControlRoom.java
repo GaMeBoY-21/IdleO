@@ -89,7 +89,7 @@ class BillingControlRoom implements ControlRoom.MoneySource, ControlRoom.FunnelS
 
     /**
      * What the latest wallet reconciliation found wrong, an unbalanced ledger included (zero before the first run); and
-     * Razorpay's settlements whose items don't all agree with the ledger yet.
+     * the settlements whose items don't all agree with the ledger yet.
      */
     @Override
     public List<ControlRoom.Check> checks(Instant now) {

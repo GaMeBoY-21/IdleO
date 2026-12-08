@@ -3,7 +3,6 @@ package com.idleo.controlplane.billing.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,7 +11,6 @@ import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.StripeApi;
 import com.idleo.controlplane.TestRazorpayConfiguration;
-import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import com.idleo.controlplane.billing.TaxExport;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -69,38 +67,20 @@ class StripeTopUpTests {
     void openTheUs() {
         TestExchangeRates.keep(context);
         STRIPE.clock = clock;
-        jdbc.update("update markets.markets set renting = true, legal_texts = 'in', payment_provider = 'stripe',"
-                + " tax_rules = 'stripe-tax' where country = 'US'");
+        StripeBuyers.open(jdbc);
     }
 
     @AfterEach
     void closeTheUs() {
-        jdbc.update("update markets.markets set renting = false, legal_texts = 'none', payment_provider = 'none',"
-                + " tax_rules = 'none' where country = 'US'");
+        StripeBuyers.close(jdbc);
     }
 
     private TestUser american() throws Exception {
-        var renter = TestUsers.signUp(mvc);
-        jdbc.update("update identity.users set created_at = created_at - interval '30 days' where id = ?", renter.id());
-        mvc.perform(put("/v1/me/region")
-                        .header("Authorization", renter.bearer())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"country\":\"US\",\"timeZone\":\"America/New_York\"}"))
-                .andExpect(status().isOk());
-        return renter;
+        return StripeBuyers.american(mvc, jdbc);
     }
 
-    /** $10.00 of credit, ordered. */
     private JsonNode order(TestUser renter) throws Exception {
-        return JSON.readTree(mvc.perform(post("/v1/wallet/topups")
-                        .header("Authorization", renter.bearer())
-                        .header("Idempotency-Key", UUID.randomUUID().toString())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amountPaise\":1000}"))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
+        return StripeBuyers.order(mvc, renter);
     }
 
     private ResultActions send(String body, String signature) throws Exception {
@@ -111,16 +91,11 @@ class StripeTopUpTests {
     }
 
     private void send(String type, ObjectNode object) throws Exception {
-        var body = STRIPE.event(type, object);
-        send(body, STRIPE.signature(body, FakeStripe.WEBHOOK_SECRET, 0)).andExpect(status().isOk());
+        StripeBuyers.send(mvc, type, object);
     }
 
-    /** Pays the order with $0.80 of tax, and Stripe says so; returns the payment's id. */
     private String paid(JsonNode topUp) throws Exception {
-        var session = topUp.get("orderId").asString();
-        var payment = STRIPE.pay(session, 80);
-        send("checkout.session.completed", STRIPE.sessionObject(session));
-        return payment;
+        return StripeBuyers.paid(mvc, topUp);
     }
 
     /** What each account holds from the transactions that touched this renter: credits less debits, in cents. */

@@ -18,17 +18,27 @@ type Item = components["schemas"]["AdminSettlementItem"];
 /** What each kind of settlement disagreement means (docs/runbooks/settlement-mismatch.md). */
 export const SETTLEMENT_MATCH_WORDS: Record<string, string> = {
   matched: "Matches",
-  missing_ours: "Razorpay settled it; we have no record",
-  missing_theirs: "We credited it; no settlement carried it",
+  missing_ours: "They settled it; we have no record",
+  missing_theirs: "We booked it; no settlement carried it",
   amount: "A different amount",
   unexpected_fee: "A fee above our rate",
 };
 
-const SETTLEMENT_COLUMNS = ["Settled", "Settlement", "To the bank", "Fees", "GST on fees", "State"];
-const ITEM_COLUMNS = ["Found", "Item", "Razorpay's", "Ours", "Fee", "What disagrees", ""];
+const PROVIDERS: Record<string, string> = { razorpay: "Razorpay", stripe: "Stripe" };
+
+const SETTLEMENT_COLUMNS = [
+  "Settled",
+  "Settlement",
+  "To the bank",
+  "To hosts",
+  "Fees",
+  "Tax on fees",
+  "State",
+];
+const ITEM_COLUMNS = ["Found", "Item", "Theirs", "Ours", "Fee", "What disagrees", ""];
 
 /**
- * Settlements (ADR 0055): what Razorpay settled to our bank, each settlement matched, partly or unmatched against the
+ * Settlements (ADR 0055): what Razorpay and Stripe settled to our bank, each settlement matched, partly or unmatched against the
  * ledger, and each item that disagrees, resolved by an approved adjustment that names it or as a known difference.
  */
 export function Settlements() {
@@ -47,14 +57,21 @@ export function Settlements() {
 function SettlementList() {
   const client = useQueryClient();
   const view = useListView();
+  const [provider, setProvider] = useState("");
   const [fetching, setFetching] = useState(false);
   const [day, setDay] = useState("");
   const settlements = useInfiniteQuery({
-    queryKey: [ADMIN, "settlements", view],
+    queryKey: [ADMIN, "settlements", provider, view],
     queryFn: ({ pageParam }) =>
       adminData(
         adminApi.GET("/admin/v1/settlements", {
-          params: { query: { ...view, ...(pageParam ? { cursor: pageParam } : {}) } },
+          params: {
+            query: {
+              ...(provider ? { provider } : {}),
+              ...view,
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
         }),
       ),
     initialPageParam: "",
@@ -69,14 +86,26 @@ function SettlementList() {
         </ActionButton>
       }
     >
-      <ListBar list="settlements" tags={false} />
+      <div className="flex">
+        <SmallSelect
+          label="Whose"
+          value={provider}
+          onChange={setProvider}
+          options={[
+            ["", "Both"],
+            ["razorpay", "Razorpay"],
+            ["stripe", "Stripe"],
+          ]}
+        />
+      </div>
+      <ListBar list="settlements" tags={false} extra={provider ? { provider } : {}} />
       <PagedView
         query={settlements}
         what="the settlements"
         items={(page) => page.settlements}
         empty={
           <Empty title="No settlements yet">
-            Razorpay&apos;s settlements are fetched every night at 04:30 in India; fetch a day now to see one
+            Razorpay&apos;s and Stripe&apos;s settlements are fetched every night; fetch a day now to see one
             sooner.
           </Empty>
         }
@@ -102,18 +131,26 @@ function SettlementList() {
                     settlement.id
                   )}
                   <span className="block text-caption text-ink-subtle">
-                    {settlement.status}
-                    {settlement.utr ? `, UTR ${settlement.utr}` : ""}
+                    {PROVIDERS[settlement.provider]}, {settlement.status}
+                    {settlement.utr ? `, reference ${settlement.utr}` : ""}
+                    {settlement.returnedTxnId ? ", sent back by the bank" : ""}
                   </span>
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={settlement.amountPaise} currency="INR" />
+                  <Paise paise={settlement.amountPaise} currency={settlement.currency} />
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={settlement.feesPaise} currency="INR" />
+                  {settlement.transfersPaise === 0 ? (
+                    "—"
+                  ) : (
+                    <Paise paise={settlement.transfersPaise} currency={settlement.currency} />
+                  )}
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={settlement.taxPaise} currency="INR" />
+                  <Paise paise={settlement.feesPaise} currency={settlement.currency} />
+                </Cell>
+                <Cell className="tabular">
+                  <Paise paise={settlement.taxPaise} currency={settlement.currency} />
                 </Cell>
                 <Cell>
                   <StatusChip size="sm" domain="settlement" state={settlement.state} />
@@ -127,7 +164,7 @@ function SettlementList() {
         open={fetching}
         onOpenChange={setFetching}
         title="Fetch a day's settlements now?"
-        change="Razorpay's settlements of the day and every item they carried, matched with the ledger, as the nightly run does. Fetching a day again adds nothing twice."
+        change="Each payment provider's settlements of the day and every item they carried, matched with the ledger, as the nightly run does. Fetching a day again adds nothing twice."
         confirm="Fetch"
         extra={<SmallField label="Day (YYYY-MM-DD, empty for today)" value={day} onChange={setDay} />}
         onConfirm={async (reason) => {
@@ -203,17 +240,17 @@ function Items() {
                 <Cell>
                   {item.type} {item.entityId}
                   <span className="block text-caption text-ink-subtle">
-                    {item.settlementId ?? "in no settlement"}
+                    {PROVIDERS[item.provider]}, {item.settlementId ?? "in no settlement"}
                   </span>
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={item.creditPaise - item.debitPaise} currency="INR" />
+                  <Paise paise={item.creditPaise - item.debitPaise} currency={item.currency} />
                 </Cell>
                 <Cell className="tabular">
-                  {item.ourPaise != null ? <Paise paise={item.ourPaise} currency="INR" /> : "—"}
+                  {item.ourPaise != null ? <Paise paise={item.ourPaise} currency={item.ourCurrency} /> : "—"}
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={item.feePaise + item.taxPaise} currency="INR" />
+                  <Paise paise={item.feePaise + item.taxPaise} currency={item.currency} />
                 </Cell>
                 <Cell>
                   {SETTLEMENT_MATCH_WORDS[item.match] ?? item.match}

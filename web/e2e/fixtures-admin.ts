@@ -1768,7 +1768,10 @@ export const settlements = {
   settlements: [
     {
       id: "setl_Pq2",
+      provider: "razorpay",
+      currency: "INR",
       amountPaise: 38_584,
+      transfersPaise: 0,
       feesPaise: 1_200,
       taxPaise: 216,
       status: "processed",
@@ -1779,7 +1782,10 @@ export const settlements = {
     },
     {
       id: "setl_Pq1",
+      provider: "razorpay",
+      currency: "INR",
       amountPaise: 78_112,
+      transfersPaise: 0,
       feesPaise: 1_600,
       taxPaise: 288,
       status: "processed",
@@ -1804,6 +1810,9 @@ export const settlementItems = {
       feePaise: 1_200,
       taxPaise: 216,
       ourPaise: 40_000,
+      ourCurrency: "INR",
+      provider: "razorpay",
+      currency: "INR",
       match: "unexpected_fee",
       state: "open",
       resolution: null,
