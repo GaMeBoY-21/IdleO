@@ -189,11 +189,12 @@ class HostStatusSender {
         if (standing.isEmpty()) {
             return;
         }
+        var earned = earnings.earnedLately(hostId);
         var message = HostStatus.newBuilder()
                 .setState(state(standing.get().state()))
-                .setEarnedTodayPaise(earnings.earnedToday(hostId))
-                .setEarnedWeekPaise(earnings.earnedThisWeek(hostId))
-                .setEarnedMonthPaise(earnings.earnedThisMonth(hostId))
+                .setEarnedTodayPaise(earned.today())
+                .setEarnedWeekPaise(earned.week())
+                .setEarnedMonthPaise(earned.month())
                 .setCurrency(earnings.currencyOf(hostId));
         // The last few jobs: how long each ran and what it paid the host, nothing of the renter's.
         var finished = work.recent(hostId, RECENT_JOBS);

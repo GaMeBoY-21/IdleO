@@ -110,4 +110,6 @@ select pg_temp.id('load-notice', n), pg_temp.id('load-user', n % :renters), 'ses
        'It cost ₹3.60.', '/sessions/', now() - (n % 90) * interval '1 day', true, now(), false
 from generate_series(0, :renters * 40 - 1) n on conflict do nothing;
 set session_replication_role = default;
-analyze;
+-- A year's data has been vacuumed all along: without it no read is answered from an index alone, and the database starts on
+-- seven gigabytes in the middle of the measurement.
+vacuum analyze;

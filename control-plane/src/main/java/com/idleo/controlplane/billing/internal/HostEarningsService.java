@@ -16,7 +16,6 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,12 +63,16 @@ class HostEarningsService implements HostEarnings {
     }
 
     @Override
-    public long earnedToday(UUID hostId) {
+    public Lately earnedLately(UUID hostId) {
         var zone = zoneOf(hostId);
-        var today = Instant.now(clock).atZone(zone).toLocalDate();
-        return queries.between(
-                List.of(hostId),
+        var now = Instant.now(clock);
+        var today = now.atZone(zone).toLocalDate();
+        var periods = Periods.of(now, zone);
+        return queries.lately(
+                hostId,
                 today.atStartOfDay(zone).toInstant(),
+                periods.weekStart(),
+                periods.monthStart(),
                 today.plusDays(1).atStartOfDay(zone).toInstant());
     }
 
@@ -92,18 +95,6 @@ class HostEarningsService implements HostEarnings {
                     month.atStartOfDay(zone).toInstant(),
                     month.plusMonths(1).atStartOfDay(zone).toInstant());
         }
-    }
-
-    @Override
-    public long earnedThisWeek(UUID hostId) {
-        var periods = Periods.of(Instant.now(clock), zoneOf(hostId));
-        return queries.between(List.of(hostId), periods.weekStart(), periods.weekEnd());
-    }
-
-    @Override
-    public long earnedThisMonth(UUID hostId) {
-        var periods = Periods.of(Instant.now(clock), zoneOf(hostId));
-        return queries.between(List.of(hostId), periods.monthStart(), periods.monthEnd());
     }
 
     @Override

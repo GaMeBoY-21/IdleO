@@ -82,7 +82,7 @@ class AccessRules implements HandlerInterceptor {
         if (route != null
                 && route.hasMethodAnnotation(RequiresAcceptedTerms.class)
                 && token.getPrincipal() instanceof CurrentUser user
-                && !notices.standing(user.id()).accepted()) {
+                && !notices.accepted(user.id())) {
             throw new ClientAccessDeniedException(Problem.TERMS_NOT_ACCEPTED, termsMessage());
         }
         // Which side of the account the call is on (ADR 0058): asked of the database only for a call that's marked.

@@ -100,7 +100,7 @@ class TemplateController {
             boolean ownImage,
             String currency) {
 
-        static TemplateResponse of(Template template, Currency currency, ExchangeRates rates) {
+        static TemplateResponse of(Template template, Currency currency, RoundAmounts amounts) {
             return new TemplateResponse(
                     template.id(),
                     template.service(),
@@ -122,11 +122,8 @@ class TemplateController {
                     template.questions().stream()
                             .map(question -> TemplateViews.TemplateQuestion.of(template, question))
                             .toList(),
-                    RoundAmounts.of(template.budgetChips(), currency, rates),
-                    template.defaultBudget() == null
-                            ? null
-                            : RoundAmounts.of(template.defaultBudget(), currency, rates)
-                                    .minorUnits(),
+                    amounts.of(template.budgetChips()),
+                    template.defaultBudget() == null ? null : amounts.of(template.defaultBudget()),
                     template.vramFromInput() == null
                             ? null
                             : TemplateViews.VramFromInputView.of(template.vramFromInput()),
@@ -142,11 +139,12 @@ class TemplateController {
     @GetMapping
     TemplateList list(@AuthenticationPrincipal CurrentUser user) {
         var currency = profiles.of(user.id()).currency();
+        var amounts = RoundAmounts.in(currency, rates);
         return new TemplateList(
                 catalog.services().stream().map(ServiceResponse::of).toList(),
                 catalog.all().stream()
                         .filter(template -> images.enabled() || !template.ownImage())
-                        .map(template -> TemplateResponse.of(template, currency, rates))
+                        .map(template -> TemplateResponse.of(template, currency, amounts))
                         .toList());
     }
 }

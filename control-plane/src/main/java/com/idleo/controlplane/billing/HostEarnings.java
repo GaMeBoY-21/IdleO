@@ -42,17 +42,11 @@ public interface HostEarnings {
      */
     long shareOf(long charged, HourlyPrice price, HourlyPrice hostPrice);
 
-    /**
-     * What the host has earned today, India's calendar day, less what was given back: the same query and day as the
-     * owner's Earnings, for the host's tray (ADR 0034).
-     */
-    long earnedToday(UUID hostId);
+    /** What the host has earned today, this week from Monday and this month, less what was given back. */
+    record Lately(long today, long week, long month) {}
 
-    /** What the host has earned this week, Monday to now in India's calendar, less what was given back. */
-    long earnedThisWeek(UUID hostId);
-
-    /** What the host has earned this month, in India's calendar, less what was given back. */
-    long earnedThisMonth(UUID hostId);
+    /** In its owner's calendar (ADR 0066), from the same entries as their Earnings, for the host's tray (ADR 0034). */
+    Lately earnedLately(UUID hostId);
 
     /**
      * A payout that took the host's earnings: when it was made up and how much of the host's earnings it took, before any

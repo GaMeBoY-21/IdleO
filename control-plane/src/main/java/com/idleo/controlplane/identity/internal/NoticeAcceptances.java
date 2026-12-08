@@ -64,7 +64,21 @@ class NoticeAcceptances {
 
     Standing standing(UUID userId) {
         var inForce = inForce(userId);
-        var accepted = jdbc.sql("""
+        return new Standing(
+                inForce.termsVersion(),
+                inForce.privacyVersion(),
+                accepted(userId, inForce),
+                ageConfirmed(userId),
+                notices.minimumAge());
+    }
+
+    /** Whether they accepted both texts in force, which every call that needs it asks. */
+    boolean accepted(UUID userId) {
+        return accepted(userId, inForce(userId));
+    }
+
+    private boolean accepted(UUID userId, LegalTexts.TextSet inForce) {
+        return jdbc.sql("""
                         select count(*) > 0 from identity.notice_acceptances
                         where user_id = :user and terms_version = :terms and privacy_version = :privacy
                         """)
@@ -73,8 +87,6 @@ class NoticeAcceptances {
                 .param("privacy", inForce.privacyVersion())
                 .query(Boolean.class)
                 .single();
-        return new Standing(
-                inForce.termsVersion(), inForce.privacyVersion(), accepted, ageConfirmed(userId), notices.minimumAge());
     }
 
     enum Outcome {

@@ -2,6 +2,7 @@ package com.idleo.controlplane;
 
 import java.util.Currency;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Amounts offered to choose from, such as a top-up's packs and a job's budgets (ADR 0066): they're set in rupees, and offered
@@ -9,23 +10,34 @@ import java.util.List;
  */
 public final class RoundAmounts {
 
-    private RoundAmounts() {}
+    private final Currency currency;
+    /** Null when they stay as they're set: in rupees, or with no rate. */
+    private final ExchangeRates.@Nullable Quote quote;
 
-    /** {@code paise} in {@code currency}, round; rupees stay as they're set, and so does everything with no rate. */
-    public static Money of(long paise, Currency currency, ExchangeRates rates) {
-        var rupees = Paise.of(paise);
+    private RoundAmounts(Currency currency, ExchangeRates.@Nullable Quote quote) {
+        this.currency = currency;
+        this.quote = quote;
+    }
+
+    /** Amounts offered in {@code currency}: the rates are asked for once, however many there are, and never for rupees. */
+    public static RoundAmounts in(Currency currency, ExchangeRates rates) {
+        if (currency.equals(Paise.INR)) {
+            return new RoundAmounts(currency, null);
+        }
         var quote = rates.current(currency);
-        return currency.equals(Paise.INR) || !quote.covers(Paise.INR)
-                ? rupees.withMinorUnits(paise)
-                : Money.of(round(quote.convert(rupees, currency).minorUnits()), currency);
+        return new RoundAmounts(currency, quote.covers(Paise.INR) ? quote : null);
+    }
+
+    /** {@code paise} in the currency, round; rupees stay as they're set, and so does everything with no rate. */
+    public long of(long paise) {
+        return quote == null
+                ? paise
+                : round(quote.convert(Paise.of(paise), currency).minorUnits());
     }
 
     /** The same of each, with two that round alike offered once. */
-    public static List<Long> of(List<Long> paise, Currency currency, ExchangeRates rates) {
-        return paise.stream()
-                .map(amount -> of(amount, currency, rates).minorUnits())
-                .distinct()
-                .toList();
+    public List<Long> of(List<Long> paise) {
+        return paise.stream().map(this::of).distinct().toList();
     }
 
     /** The nearest of 1, 2, 5, 10, 20, 50, …, by how many times it's off rather than by how much. */

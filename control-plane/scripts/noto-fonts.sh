@@ -6,9 +6,9 @@
 #   - Japanese: kana, and the kanji of JIS X 0208 and 0213's first three levels in their Japanese forms;
 #   - Korean: every Hangul syllable.
 # The sources are the google/fonts repository at a pinned commit (SIL Open Font License 1.1, copied beside them). Inter's are cut by
-# web/scripts/subset-font.sh. Needs Python's fonttools (pip install fonttools). Run it only to change them: the output is committed.
+# invoice-fonts.sh. Needs Python's fonttools (pip install fonttools). Run it only to change them: the output is committed.
 #
-#   scripts/fonts/pdf-fonts.sh [folder of already downloaded sources]
+#   control-plane/scripts/noto-fonts.sh [folder of already downloaded sources]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 commit=a4c0b21f839d7ac65a7d8b49eb81bddd110774a3

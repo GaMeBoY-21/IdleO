@@ -91,7 +91,7 @@ class WalletController {
                             rs.getLong("refunding"),
                             rs.getLong("frozen"),
                             currency.getCurrencyCode(),
-                            RoundAmounts.of(PACKS, currency, rates));
+                            RoundAmounts.in(currency, rates).of(PACKS));
                 })
                 .single();
     }

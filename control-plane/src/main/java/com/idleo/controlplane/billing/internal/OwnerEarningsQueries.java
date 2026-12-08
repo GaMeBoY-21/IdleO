@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.billing.HostEarnings;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,6 +61,26 @@ class OwnerEarningsQueries {
                 .param("from", Timestamp.from(from))
                 .param("to", Timestamp.from(to))
                 .query(Long.class)
+                .single();
+    }
+
+    /** The net one host earned from each of these moments up to, not including, {@code to}, in one read. */
+    HostEarnings.Lately lately(UUID hostId, Instant day, Instant week, Instant month, Instant to) {
+        var since = "coalesce(sum(case direction when 'credit' then amount_paise else -amount_paise end)"
+                + " filter (where created_at >= :%1$s), 0) as %1$s";
+        return jdbc.sql(
+                        "select " + since.formatted("day") + ", " + since.formatted("week") + ", "
+                                + since.formatted("month") + " from billing.ledger_entries where account = :account"
+                                + " and owner_id = :hostId and ref_type in (:refs) and created_at >= :from and created_at < :to")
+                .param("account", Account.HOST_PAYABLE.dbValue)
+                .param("refs", HostPayoutService.EARNING_REFS)
+                .param("hostId", hostId)
+                .param("day", Timestamp.from(day))
+                .param("week", Timestamp.from(week))
+                .param("month", Timestamp.from(month))
+                .param("from", Timestamp.from(week.isBefore(month) ? week : month))
+                .param("to", Timestamp.from(to))
+                .query((rs, n) -> new HostEarnings.Lately(rs.getLong("day"), rs.getLong("week"), rs.getLong("month")))
                 .single();
     }
 

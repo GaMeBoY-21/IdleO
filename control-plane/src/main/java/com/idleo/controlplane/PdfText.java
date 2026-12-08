@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Text in a PDF, in any script an account can use (ADR 0066). What Inter has is set in Inter; the rest in Google's Noto Sans for its
- * script, from the jar ({@code scripts/fonts/pdf-fonts.sh}), a document embedding only the letters it uses. Devanagari's
+ * script, from the jar ({@code control-plane/scripts/noto-fonts.sh}), a document embedding only the letters it uses. Devanagari's
  * conjuncts, Arabic's joined letters and the rest are shaped by the JDK's own text layout (HarfBuzz), and Arabic and Hebrew run
  * right to left. Beside the glyphs goes the text as it was written, so it's copied, searched and read aloud as that.
  *
