@@ -3,6 +3,7 @@
 *
 !api
 !templates
+!locales
 !control-plane/src/main/resources/application.yaml
 !docs/site
 !web/package.json

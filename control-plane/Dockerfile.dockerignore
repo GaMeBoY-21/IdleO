@@ -4,5 +4,6 @@
 !control-plane/src/main
 !proto/gpu
 !templates/catalog.yaml
+!locales
 !api/endings.json
 !api/cuda-drivers.json

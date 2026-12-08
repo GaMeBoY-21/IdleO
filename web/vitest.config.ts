@@ -12,6 +12,9 @@ const src = (path = "") => fileURLToPath(new URL(path ? `./src/${path}` : "./src
  */
 const SITE_TESTS = ["src/test/prerender.test.tsx", "src/test/site-frame.test.tsx"];
 
+// A browser in India, as the browser suites' is (playwright.config.ts): a runner in UTC tests the same times.
+process.env.TZ = "Asia/Kolkata";
+
 export default defineConfig({
   plugins: [words({ found: [] }), react()],
   test: {
