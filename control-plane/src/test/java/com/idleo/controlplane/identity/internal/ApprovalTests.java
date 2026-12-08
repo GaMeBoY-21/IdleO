@@ -338,7 +338,7 @@ class ApprovalTests {
 
         assertThat(refused.getStatus()).isEqualTo(409);
         assertThat(body(refused).get("detail").asString())
-                .isEqualTo("It wasn't paid: there's no UPI ID payouts may go to.");
+                .isEqualTo("It wasn't paid: there's nowhere their payouts may go yet.");
     }
 
     @Test
