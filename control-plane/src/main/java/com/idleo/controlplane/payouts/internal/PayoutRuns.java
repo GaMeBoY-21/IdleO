@@ -1,5 +1,6 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
@@ -42,12 +43,13 @@ class PayoutRuns {
 
     private static final Logger log = LoggerFactory.getLogger(PayoutRuns.class);
 
-    /** RazorpayX's smallest payout (https://razorpay.com/docs/api/x/payouts/create/vpa/): 100 paise. */
-    static final Money RAZORPAYX_MINIMUM = Paise.of(100);
+    /** The smallest payout, RazorpayX's (https://razorpay.com/docs/api/x/payouts/create/vpa/): 100 paise. */
+    static final Money LEAST = Paise.of(100);
 
     private final JdbcClient jdbc;
     private final PayoutService payouts;
-    private final RazorpayXClient razorpayx;
+    private final PayoutProviders providers;
+    private final ExchangeRates rates;
     private final PayoutsProperties properties;
     private final IdGenerator ids;
     private final Clock clock;
@@ -59,7 +61,8 @@ class PayoutRuns {
     PayoutRuns(
             JdbcClient jdbc,
             PayoutService payouts,
-            RazorpayXClient razorpayx,
+            PayoutProviders providers,
+            ExchangeRates rates,
             PayoutsProperties properties,
             IdGenerator ids,
             Clock clock,
@@ -71,7 +74,8 @@ class PayoutRuns {
         this.weeklyCron = CronExpression.parse(weeklyCron);
         this.jdbc = jdbc;
         this.payouts = payouts;
-        this.razorpayx = razorpayx;
+        this.providers = providers;
+        this.rates = rates;
         this.properties = properties;
         this.ids = ids;
         this.clock = clock;
@@ -128,7 +132,7 @@ class PayoutRuns {
 
     @Scheduled(cron = "${payouts.weekly-cron}", zone = "${payouts.zone}")
     void weekly() {
-        if (!razorpayx.enabled()) {
+        if (providers.enabled().isEmpty()) {
             return;
         }
         var payday = clock.instant().atZone(zone).toLocalDate();
@@ -182,7 +186,8 @@ class PayoutRuns {
                 insert(run.id(), userId, quote);
                 if (quote.leftOut() == null) {
                     included++;
-                    total += quote.netPaise();
+                    // One figure for the batch, in rupees, whatever each host is paid in (ADR 0066).
+                    total += rates.equivalent(quote.net(), Paise.INR).minorUnits();
                 }
             }
             jdbc.sql("""
@@ -293,6 +298,7 @@ class PayoutRuns {
                 && preview.tdsPaise() == now.tdsPaise()
                 && preview.feePaise() == now.feePaise()
                 && preview.netPaise() == now.netPaise()
+                && preview.currency().equals(now.currency())
                 && preview.recoveredPaise() == now.recoveredPaise()
                 && java.util.Objects.equals(preview.leftOut(), now.leftOut());
     }
@@ -309,8 +315,8 @@ class PayoutRuns {
         jdbc.sql("""
                         insert into payouts.batch_items
                             (run_id, user_id, gross_paise, recovered_paise, held_paise, tds_paise, fee_paise, net_paise,
-                             upi_masked, left_out)
-                        values (:run, :user, :gross, :recovered, :held, :tds, :fee, :net, :upi, :leftOut)
+                             upi_masked, left_out, currency)
+                        values (:run, :user, :gross, :recovered, :held, :tds, :fee, :net, :upi, :leftOut, :currency)
                         """)
                 .param("run", runId)
                 .param("user", userId)
@@ -321,6 +327,7 @@ class PayoutRuns {
                 .param("fee", quote.feePaise())
                 .param("net", quote.netPaise())
                 .param("upi", quote.upiMasked())
+                .param("currency", quote.currency())
                 .param(
                         "leftOut",
                         quote.leftOut() == null ? null : quote.leftOut().name().toLowerCase(java.util.Locale.ROOT))
@@ -349,7 +356,8 @@ class PayoutRuns {
                                     leftOut == null
                                             ? null
                                             : PayoutService.NotPaid.valueOf(leftOut.toUpperCase(java.util.Locale.ROOT)),
-                                    rs.getString("upi_masked")),
+                                    rs.getString("upi_masked"),
+                                    rs.getString("currency")),
                             rs.getObject("payout_id", UUID.class));
                 })
                 .list();
@@ -357,7 +365,7 @@ class PayoutRuns {
 
     /** Pays one person at once (an admin's retry after a failure), above RazorpayX's minimum. */
     PayoutService.Outcome payNow(UUID userId, String kind, String reason, AuditTrail.Actor actor) {
-        var outcome = payouts.create(userId, kind, null, RAZORPAYX_MINIMUM);
+        var outcome = payouts.create(userId, kind, null, LEAST);
         if (outcome.payout() != null) {
             payouts.send(outcome.payout().id());
         }
@@ -384,7 +392,7 @@ class PayoutRuns {
 
     /** A deletion's final payout: at once, outside the weekly run (ADR 0040). */
     PayoutService.Outcome payFinal(UUID userId) {
-        var outcome = payouts.create(userId, "final", null, RAZORPAYX_MINIMUM);
+        var outcome = payouts.create(userId, "final", null, LEAST);
         if (outcome.payout() != null) {
             payouts.send(outcome.payout().id());
         }

@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as data from "../../../e2e/fixtures-payouts";
+import { ConnectTile } from "./ConnectTile";
 import { InUse, LatestCheck } from "./PayoutDetails";
 import { financialYear, PayoutRow, Summary, SummarySkeleton } from "./Payouts";
 import { PAN_SHAPE } from "@/lib/pan";
@@ -48,6 +50,29 @@ describe("the payouts tile", () => {
   it("has a skeleton announced as loading", () => {
     render(<SummarySkeleton />);
     expect(screen.getByRole("status", { name: "Loading your payouts" })).toBeInTheDocument();
+  });
+});
+
+describe("where a host outside India is paid", () => {
+  it("asks who they are, offers Stripe's page, and says how their account stands", () => {
+    const client = new QueryClient();
+    const details = {
+      ...data.detailsNew,
+      provider: "stripe-connect",
+      account: "needs_more",
+      payee: { name: "Jürgen Müller", taxType: "vat", taxLast4: "6789" },
+      taxNumbers: [{ type: "vat", label: "VAT number", example: "DE123456789" }],
+    };
+    render(
+      <QueryClientProvider client={client}>
+        <ConnectTile details={details} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Stripe needs something more from you");
+    expect(screen.getByLabelText("Your full name, or your business's")).toHaveValue("Jürgen Müller");
+    expect(screen.getByLabelText("VAT number, if you're a registered business")).toHaveValue("");
+    expect(screen.getByText(/ends in 6789/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Give it to Stripe" })).toBeEnabled();
   });
 });
 

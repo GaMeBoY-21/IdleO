@@ -190,3 +190,21 @@ reconciliations. The two reconciliation tiles and the signature tile must be 0; 
 4. `PAYOUTS_PAN_KEY` in the secret store, with its backup.
 5. The live variables in production, the real test-mode check done once more live with ₹1 to an IdleO person's UPI ID,
    and the first Monday watched in the console.
+
+## Stripe Connect, outside India
+
+Hosts in the countries whose market says so are paid through Stripe Connect (ADR 0066), in **test mode only**.
+
+**Check first that Stripe lets our company do this.** A platform in the US, the UK, the EEA, Canada or Switzerland can pay people in any of those places. A company in another country, India included, can't pay across borders this way ([Stripe's rules](https://docs.stripe.com/connect/cross-border-payouts)). `StripeConnect.pays` has the same list.
+
+1. Turn on Connect in Stripe's dashboard, fill in the platform profile, and turn on onboarding for the country.
+2. Give the restricted key (docs/runbooks/payments.md) write access to Accounts, Account Links and Transfers.
+3. Add a webhook endpoint for **connected accounts** at `https://api.idleo.in/v1/payouts/stripe/webhook`, for `account.updated`. Its signing secret is `STRIPE_CONNECT_WEBHOOK_SECRET`, apart from the payments endpoint's.
+4. Set the country's payout provider to `stripe-connect` (docs/runbooks/markets.md).
+
+What can go wrong:
+
+- **A host says they can't be paid.** Payout details says how their account stands. `needs_more` means Stripe is waiting for something from them: only they can give it, on Stripe's pages.
+- **Our Stripe balance is too low.** The payout stays `created` and is sent again. Stripe answers the same request the same way for a day, so it goes the day after the balance is topped up.
+- **A transfer was reversed in Stripe's dashboard.** The night's reconciliation finds it and puts the money back in the host's earnings.
+- **A host is left out of a batch because there's no exchange rate.** The smallest payout is set in rupees. Check the rates (`OutsideListsStale`); the next batch has them.

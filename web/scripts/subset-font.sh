@@ -42,6 +42,18 @@ display="U+0020-002F,U+0030-003F,U+0041-005A,U+0061-007A,U+00A0,U+2013-2014,U+20
 cut inter.ttf "opsz=32 wght=600" inter-display-600.woff2 "$display" "kern"
 cut jbmono.ttf "wght=400" jetbrains-mono-400.woff2 "$unicodes" "$features,liga,calt" # the logs keep the font's own ligatures
 
+# The control plane's PDFs (PdfStyle): Inter at 400 and 700 as plain TrueType, with the letters names and addresses in Europe
+# are written in and every currency sign (ADR 0066). A PDF embeds only the letters it uses.
+printed="$unicodes,U+0100-024F,U+0300-036F,U+0370-03FF,U+0400-045F,U+0490-0491,U+1E00-1EFF,U+201E-2020,U+2030,U+2039-203A,U+20A0-20C0"
+pdf_fonts=../control-plane/src/main/resources/fonts
+for face in "400 Regular" "700 Bold"; do
+  read -r weight style <<<"$face"
+  python3 -m fontTools.varLib.instancer "$work/inter.ttf" opsz=14 "wght=$weight" --update-name-table -o "$work/instance.ttf" -q
+  python3 -m fontTools.subset "$work/instance.ttf" --unicodes="$printed" --layout-features="$features" \
+    --output-file="$pdf_fonts/Inter-$style.ttf"
+done
+cp "$work/OFL-Inter.txt" "$pdf_fonts/LICENSE-Inter.txt"
+
 cp "$work/OFL-Inter.txt" public/fonts/LICENSE-Inter.txt
 cp "$work/OFL-JetBrainsMono.txt" public/fonts/LICENSE-JetBrainsMono.txt
 ls -l public/fonts

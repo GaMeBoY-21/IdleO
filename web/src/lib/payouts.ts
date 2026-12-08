@@ -25,6 +25,11 @@ export const BLOCKED: Record<string, string> = {
   "no-upi": "Add a UPI ID to be paid.",
   "upi-in-review": "We're checking the name on your UPI ID. You'll be paid once it's approved.",
   "upi-suspect": "A payout came back from your bank. Check your UPI ID again to be paid.",
+  // Outside India (ADR 0066), how the host's account at Stripe stands.
+  "no-account": "Say where you're paid, and Stripe sets it up with you.",
+  started: "Finish setting up with Stripe to be paid.",
+  in_review: "Stripe is checking your details. You'll be paid once it's done.",
+  needs_more: "Stripe needs something more from you before it can pay you.",
   "on-hold": "Your UPI ID changed recently, so payouts wait 48 hours.",
 };
 

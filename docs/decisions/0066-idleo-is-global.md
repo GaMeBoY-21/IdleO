@@ -42,6 +42,15 @@ So everything that differs by country becomes a setting behind one interface, In
 - **With Stripe, people pay on Stripe's own page** (a Checkout Session), so no card detail passes through us. Coming back only asks the server to ask Stripe; credit still needs a payment Stripe's API says is paid, for this order, amount and currency.
 - **Stripe is in test mode only.** Every profile refuses a live key, and production refuses any.
 
+### Payouts
+
+- **One `PayoutProvider` interface, chosen by the market.** India keeps RazorpayX, the PAN and the UPI ID as they were. Elsewhere it's Stripe Connect, in test mode only, with Express accounts.
+- **Stripe checks who a host is, on its own pages.** We keep the name the host gives us, which we screen, and the id of their Stripe account. Identity papers and bank details never reach us.
+- **An account is payable only when Stripe's API says so.** Its webhook, or the host coming back, only has us ask.
+- **A payout outside India is a transfer to the host's Stripe account,** in their currency, with nothing kept back for tax. Stripe pays their bank.
+- **Where no provider pays, nobody can list a laptop,** and the host site says so.
+- **A tax number is a country, a type and a number** (`TaxIdentity`): a PAN is one kind, beside VAT numbers, EINs, ABNs and others. Each is checked against its country's shape, sealed, and shown by its last four characters. Outside India it's a business's to give, and optional. We never ask for a person's social security number: Stripe does.
+
 ### Tax on credit
 
 - **One `TaxRules` interface, chosen by the market.** India's GST is as it was. Elsewhere Stripe Tax works the tax out from the address and tax number given on its page, and adds it to the credit.

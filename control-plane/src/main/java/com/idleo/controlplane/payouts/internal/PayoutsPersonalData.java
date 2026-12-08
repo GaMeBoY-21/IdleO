@@ -1,8 +1,9 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ExportRows;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PersonalData;
-import com.idleo.controlplane.Rupees;
 import com.idleo.controlplane.billing.HostPayouts;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -32,6 +33,7 @@ class PayoutsPersonalData implements PersonalData {
     private final PayoutMethods methods;
     private final PayoutService payouts;
     private final PayoutRuns runs;
+    private final AccountProfiles profiles;
     private final Clock clock;
 
     PayoutsPersonalData(
@@ -41,7 +43,9 @@ class PayoutsPersonalData implements PersonalData {
             PayoutMethods methods,
             PayoutService payouts,
             PayoutRuns runs,
+            AccountProfiles profiles,
             Clock clock) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.rows = rows;
         this.ledger = ledger;
@@ -80,16 +84,16 @@ class PayoutsPersonalData implements PersonalData {
                         "pan",
                         rows.one(
                                 jdbc,
-                                "select pan_last4, name, holder, state, submitted_at, decided_at, reason"
+                                "select country, tax_type, pan_last4, name, holder, state, submitted_at, decided_at, reason"
                                         + " from payouts.pans where user_id = :user",
                                 params)),
                 new Part("hosting", "payoutMethods", rows.list(jdbc, """
-                                select vpa, state, registered_name, name_match_score, checked_at, confirmed_at,
+                                select provider, vpa, account_status, state, registered_name, name_match_score, checked_at, confirmed_at,
                                        hold_until, ended_at, failure, reason
                                 from payouts.methods where user_id = :user order by checked_at
                                 """, params)),
                 new Part("hosting", "payouts", rows.list(jdbc, """
-                                select id, kind, gross_paise, tds_paise, fee_paise, net_paise, tds_section,
+                                select id, kind, gross_paise, tds_paise, fee_paise, net_paise, currency, tds_section,
                                        financial_year, status, utr, status_description, created_at, processed_at,
                                        ended_at
                                 from payouts.payouts where user_id = :user order by created_at
@@ -99,12 +103,16 @@ class PayoutsPersonalData implements PersonalData {
                         "earningsGivenUp",
                         rows.list(
                                 jdbc,
-                                "select amount_paise, statement, created_at from payouts.forfeits"
+                                "select amount_paise, currency, statement, created_at from payouts.forfeits"
                                         + " where user_id = :user order by created_at",
                                 params)));
     }
 
-    /** No UPI ID payouts may go to: a machine's earnings can't reach them before the account goes. */
+    private String words(UUID userId, long minorUnits) {
+        return MoneyText.format(profiles.of(userId).money(minorUnits));
+    }
+
+    /** Nowhere payouts may go: a machine's earnings can't reach them before the account goes. */
     private boolean noMethod(UUID userId) {
         var inUse = methods.inUse(userId);
         return (inUse.isEmpty() || !inUse.get().state().equals("active"))
@@ -118,8 +126,8 @@ class PayoutsPersonalData implements PersonalData {
         if (position.unpaidPaise() > 0 && noMethod(userId)) {
             blockers.add(new Blocker(
                     "payout-method-needed",
-                    "Your machines have earned " + Rupees.format(position.unpaidPaise())
-                            + " that hasn't been paid out. Add a UPI ID in Hosting, Payout details, so we can pay it"
+                    "Your machines have earned " + words(userId, position.unpaidPaise())
+                            + " that hasn't been paid out. Say where in Hosting, Payout details, so we can pay it"
                             + " before the account goes, or give it up in writing there.",
                     position.unpaidPaise()));
             return blockers;
@@ -131,23 +139,21 @@ class PayoutsPersonalData implements PersonalData {
         if (open.isPresent()) {
             blockers.add(new Blocker(
                     "final-payout-in-progress",
-                    Rupees.format(open.get().netPaise()) + " is on its way to your UPI ID. The account is deleted"
+                    MoneyText.format(open.get().net()) + " is on its way to you. The account is deleted"
                             + " once it's there.",
                     open.get().netPaise()));
-        } else if (position.pendingPaise() > 0
-                || position.payablePaise() >= PayoutRuns.RAZORPAYX_MINIMUM.minorUnits()) {
-            // Less than RazorpayX's ₹1 can't be paid out; it stays a money record.
+        } else if (position.pendingPaise() > 0 || position.payablePaise() >= PayoutRuns.LEAST.minorUnits()) {
+            // Less than a hundred minor units (₹1) can't be paid out; it stays a money record.
             var held = position.pending().stream().anyMatch(HostPayouts.PendingSession::held);
             blockers.add(new Blocker(
                     position.pendingPaise() > 0 ? "earnings-pending" : "final-payout-waiting",
                     position.pendingPaise() > 0
-                            ? Rupees.format(position.pendingPaise())
+                            ? words(userId, position.pendingPaise())
                                     + (held
                                             ? " waits for a report about one of your sessions to be answered."
                                             : " becomes available after its dispute window, and is paid then.")
-                            : Rupees.format(position.unpaidPaise())
-                                    + " is waiting to be paid to your UPI ID. If a payout came back, check your UPI ID"
-                                    + " in Payout details.",
+                            : words(userId, position.unpaidPaise())
+                                    + " is waiting to be paid to you. If a payout came back, check Payout details.",
                     position.unpaidPaise()));
         }
         return blockers;
@@ -160,7 +166,7 @@ class PayoutsPersonalData implements PersonalData {
         if (position.availablePaise() > 0) {
             waits.add(new Wait(
                     "final-payout",
-                    Rupees.format(position.availablePaise()) + " your machines earned is paid to your UPI ID when the"
+                    words(userId, position.availablePaise()) + " your machines earned is paid to you when the"
                             + " waiting period ends, before the account is deleted.",
                     position.availablePaise(),
                     null));
@@ -174,7 +180,7 @@ class PayoutsPersonalData implements PersonalData {
             boolean held = position.pending().stream().anyMatch(HostPayouts.PendingSession::held);
             waits.add(new Wait(
                     "earnings-pending",
-                    Rupees.format(position.pendingPaise())
+                    words(userId, position.pendingPaise())
                             + (held
                                     ? " waits for a report about one of your sessions to be answered, then is paid;"
                                     : " is still in its dispute window and is paid once it's available;")

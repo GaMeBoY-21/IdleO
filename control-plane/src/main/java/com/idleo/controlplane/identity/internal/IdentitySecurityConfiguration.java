@@ -58,6 +58,9 @@ class IdentitySecurityConfiguration {
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/payments/stripe/webhook"),
                 // RazorpayX's webhooks (ADR 0040): X-Razorpay-Signature under its own secret is its proof.
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/payouts/razorpayx/webhook"),
+                // Stripe's about hosts' connected accounts (ADR 0066): Stripe-Signature under its own secret is its
+                // proof.
+                SignedOutCalls.Call.of(HttpMethod.POST, "/v1/payouts/stripe/webhook"),
                 // What real visits meet, sent by the pages with navigator.sendBeacon, which carries no token (ADR
                 // 0036).
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/vitals"),

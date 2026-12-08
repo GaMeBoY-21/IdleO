@@ -13,11 +13,15 @@ import { RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
 import { formatMinutes } from "@/lib/hosting";
 import { useWide } from "@/lib/media";
+import { region } from "@/lib/region";
 import { useTitle } from "@/lib/title";
 import { WeeksBars } from "./WeekBars";
 import { HOST_PATHS } from "@/sites/host/paths";
 
-const PAYOUT_NOTE = "Paid to your UPI ID every Monday, 7 days after each session.";
+const payoutNote = () =>
+  region().country === "IN"
+    ? "Paid to your UPI ID every Monday, 7 days after each session."
+    : "Paid out every Monday, 7 days after each session.";
 
 const ROW = "flex min-h-18 items-center gap-2 py-4";
 
@@ -132,7 +136,7 @@ function Totals({ owner, heading = false }: { owner: OwnerEarnings; heading?: bo
         </Figure>
         <Figure label="Hours rented">{formatMinutes(owner.minutesRentedThisWeek)}</Figure>
       </StatGrid>
-      <p className="max-w-prose text-small text-ink-subtle">{PAYOUT_NOTE}</p>
+      <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
       {owner.machines.length > 1 && (
         <ul aria-label="Each machine" className="flex flex-col divide-y divide-hairline-strong">
           {owner.machines.map((machine) => (
@@ -208,7 +212,7 @@ function TotalsSkeleton() {
         <div className="skeleton h-18 rounded-control" />
         <div className="skeleton h-18 rounded-control" />
       </div>
-      <p className="max-w-prose text-small text-ink-subtle">{PAYOUT_NOTE}</p>
+      <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
     </Tile>
   );
 }
@@ -242,7 +246,7 @@ function EarningsSkeleton() {
           <div className="skeleton h-18 rounded-control" />
           <div className="skeleton h-18 rounded-control" />
         </div>
-        <p className="max-w-prose text-small text-ink-subtle">{PAYOUT_NOTE}</p>
+        <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
       </Tile>
       <Tile as="div" className="flex flex-col divide-y divide-hairline px-4 py-0">
         {[0, 1, 2, 3].map((key) => (

@@ -18,6 +18,7 @@ import { Tile } from "@/components/ui/Tile";
 import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { blockedWords, payoutStatus } from "@/lib/payouts";
+import { region } from "@/lib/region";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { HOST_PATHS } from "@/sites/host/paths";
 
@@ -66,9 +67,15 @@ export function Summary({ summary }: { summary: PayoutSummary }) {
           <Money paise={summary.pendingPaise} />
         </StatTile>
         <StatTile label={<>Next payout</>}>{formatDay(summary.nextPayoutAt)}</StatTile>
-        <StatTile label={<>Tax deducted {summary.financialYear}</>}>
-          <Money paise={summary.yearTdsPaise} />
-        </StatTile>
+        {region().country === "IN" ? (
+          <StatTile label={<>Tax deducted {summary.financialYear}</>}>
+            <Money paise={summary.yearTdsPaise} />
+          </StatTile>
+        ) : (
+          <StatTile label={<>Paid so far</>}>
+            <Money paise={summary.paidPaise} />
+          </StatTile>
+        )}
       </StatGrid>
       {/* Four lines kept for what's said here, whichever it is and however it wraps on a phone, so nothing below moves. */}
       <div className="flex min-h-20 flex-col gap-1 text-small">
@@ -81,7 +88,8 @@ export function Summary({ summary }: { summary: PayoutSummary }) {
           </p>
         ) : summary.inFlightPaise > 0 ? (
           <p>
-            <Money paise={summary.inFlightPaise} /> is on its way to your UPI ID.
+            <Money paise={summary.inFlightPaise} /> is on its way to{" "}
+            {region().country === "IN" ? "your UPI ID" : "you"}.
           </p>
         ) : (
           <p className="text-ink-subtle">

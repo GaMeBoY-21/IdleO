@@ -9,10 +9,10 @@ import org.springframework.stereotype.Component;
 @Component
 class PayoutRequirement implements MarketRequirement {
 
-    private final RazorpayXProperties razorpayx;
+    private final PayoutProviders providers;
 
-    PayoutRequirement(RazorpayXProperties razorpayx) {
-        this.razorpayx = razorpayx;
+    PayoutRequirement(PayoutProviders providers) {
+        this.providers = providers;
     }
 
     @Override
@@ -20,13 +20,13 @@ class PayoutRequirement implements MarketRequirement {
         if (!hosting) {
             return Optional.empty();
         }
-        return switch (market.payoutProvider()) {
-            case NONE -> Optional.empty();
-            case RAZORPAYX ->
-                !market.country().equals("IN")
-                        ? Optional.of("RazorpayX pays hosts in India only.")
-                        : razorpayx.enabled() ? Optional.empty() : Optional.of("RazorpayX's keys aren't set.");
-            case STRIPE_CONNECT -> Optional.of("Payouts through Stripe Connect aren't built yet.");
-        };
+        var provider = providers.find(market.payoutProvider()).orElse(null);
+        if (provider == null) {
+            return Optional.empty();
+        }
+        if (!provider.pays(market)) {
+            return Optional.of(provider.title() + " doesn't pay hosts there.");
+        }
+        return provider.enabled() ? Optional.empty() : Optional.of(provider.title() + "'s keys aren't set.");
     }
 }

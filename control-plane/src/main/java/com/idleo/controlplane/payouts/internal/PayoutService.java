@@ -2,11 +2,13 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.AccountLimits;
 import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.PersonalDataMask;
@@ -70,7 +72,9 @@ class PayoutService {
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final HostPayouts ledger;
-    private final RazorpayXClient razorpayx;
+    private final PayoutProviders providers;
+    private final Markets markets;
+    private final ExchangeRates rates;
     private final PayoutMethods methods;
     private final Pans pans;
     private final TaxDeduction tax;
@@ -92,7 +96,9 @@ class PayoutService {
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
             HostPayouts ledger,
-            RazorpayXClient razorpayx,
+            PayoutProviders providers,
+            Markets markets,
+            ExchangeRates rates,
             PayoutMethods methods,
             Pans pans,
             TaxDeduction tax,
@@ -115,7 +121,9 @@ class PayoutService {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.ledger = ledger;
-        this.razorpayx = razorpayx;
+        this.providers = providers;
+        this.markets = markets;
+        this.rates = rates;
         this.methods = methods;
         this.pans = pans;
         this.tax = tax;
@@ -134,6 +142,8 @@ class PayoutService {
             String kind,
             UUID methodId,
             String fundAccountId,
+            Markets.PayoutBy provider,
+            String currency,
             long grossPaise,
             long tdsPaise,
             long feePaise,
@@ -158,19 +168,25 @@ class PayoutService {
         boolean open() {
             return OPEN.contains(status);
         }
+
+        Money net() {
+            return Money.of(netPaise, currency);
+        }
     }
 
     /** Why a person can't be paid now, for the run's log and the admin's retry. */
     enum NotPaid {
-        NO_METHOD("there's no UPI ID payouts may go to"),
+        NO_METHOD("there's nowhere their payouts may go yet"),
         /** Suspended for misconduct as a host (ADR 0041): nothing is paid until the suspension is lifted. */
         ACCOUNT_HELD("their payouts are held while they're suspended"),
         /** A name of theirs is on a sanctions list, and an admin hasn't cleared it (ADR 0066). */
         SANCTIONS_REVIEW("a sanctions match waits to be decided"),
         ON_HOLD("their UPI ID changed too recently"),
-        NO_PAN("there's no verified PAN"),
+        NO_PAN("we don't know who they are yet: no verified PAN, or no name outside India"),
         IN_PROGRESS("a payout is already on its way"),
-        TOO_LITTLE("less than ₹1 is available");
+        /** The smallest payout is set in rupees: without a rate it can't be worked out in their currency (ADR 0066). */
+        NO_RATE("there's no exchange rate for their currency just now"),
+        TOO_LITTLE("less than the smallest payout is available");
 
         /** Why, as the admin reads it. */
         final String words;
@@ -186,9 +202,13 @@ class PayoutService {
     /**
      * Moves what the person can be paid into a new payout, if they can be paid: a UPI ID payouts may go to now, a
      * verified PAN (unless {@code legal.tds.pay-without-pan}), no other payout on its way, and at least {@code minimum}
-     * payable. Nothing is sent yet.
+     * payable, given in rupees and worth the same in the person's currency. Nothing is sent yet.
      */
-    Outcome create(UUID userId, String kind, @Nullable UUID runId, Money minimum) {
+    Outcome create(UUID userId, String kind, @Nullable UUID runId, Money leastInRupees) {
+        var minimum = least(userId, leastInRupees).orElse(null);
+        if (minimum == null) {
+            return new Outcome(null, NotPaid.NO_RATE);
+        }
         return Optional.ofNullable(transactions.execute(status -> {
                     jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
                             .param("key", "payout:" + userId)
@@ -215,11 +235,11 @@ class PayoutService {
                     jdbc.sql("""
                                     insert into payouts.payouts
                                         (id, user_id, run_id, kind, method_id, fund_account_id, gross_paise, tds_paise,
-                                         fee_paise, net_paise, tds_section, tds_basis_points, financial_year, status,
-                                         earned_since, created_at, updated_at)
+                                         fee_paise, net_paise, currency, provider, tds_section, tds_basis_points,
+                                         financial_year, status, earned_since, created_at, updated_at)
                                     values (:id, :userId, :runId, :kind, :methodId, :fundAccountId, :gross, :tds,
-                                            :fee, :net, :section, :basisPoints, :year, 'created', :earnedSince, :now,
-                                            :now)
+                                            :fee, :net, :currency, :provider, :section, :basisPoints, :year, 'created',
+                                            :earnedSince, :now, :now)
                                     """)
                             .param("id", id)
                             .param("userId", userId)
@@ -231,6 +251,8 @@ class PayoutService {
                             .param("tds", payout.tds().minorUnits())
                             .param("fee", payout.fee().minorUnits())
                             .param("net", payout.net().minorUnits())
+                            .param("currency", payout.net().currencyCode())
+                            .param("provider", method.provider().code())
                             .param("section", deduction[0].section())
                             .param("basisPoints", deduction[0].basisPoints())
                             .param("year", FinancialYear.of(now).name())
@@ -256,19 +278,21 @@ class PayoutService {
         if (sanctions.held(userId)) {
             return new Eligibility(NotPaid.SANCTIONS_REVIEW, null, null);
         }
-        if (!profiles.of(userId).currency().equals(Paise.INR)) {
-            // RazorpayX pays UPI IDs in India, in rupees (ADR 0066).
-            return new Eligibility(NotPaid.NO_METHOD, null, null);
-        }
+        var profile = profiles.of(userId);
         var method = methods.inUse(userId).orElse(null);
-        if (method == null || method.fundAccountId() == null || !method.state().equals("active")) {
+        // Rupees go only through RazorpayX, and nothing else does (ADR 0066), whatever the market has said since.
+        if (method == null
+                || (method.provider() == Markets.PayoutBy.RAZORPAYX)
+                        != profile.currency().equals(Paise.INR)
+                || method.fundAccountId() == null
+                || !method.state().equals("active")) {
             return new Eligibility(NotPaid.NO_METHOD, method, null);
         }
         if (!method.payable(now)) {
             return new Eligibility(NotPaid.ON_HOLD, method, null);
         }
         var pan = pans.find(userId).filter(Pans.Pan::verified).orElse(null);
-        if (pan == null && !legal.tds().payWithoutPan()) {
+        if (pan == null && (!profile.inIndia() || !legal.tds().payWithoutPan())) {
             return new Eligibility(NotPaid.NO_PAN, method, null);
         }
         if (open(userId).isPresent()) {
@@ -295,9 +319,31 @@ class PayoutService {
             long feePaise,
             long netPaise,
             @Nullable NotPaid leftOut,
-            @Nullable String upiMasked) {}
+            @Nullable String upiMasked,
+            String currency) {
 
-    Quote quote(UUID userId, Money minimum) {
+        Money net() {
+            return Money.of(netPaise, currency);
+        }
+    }
+
+    /**
+     * A limit set in rupees, in the person's own currency; at least a hundred minor units, which every provider takes. None
+     * without a rate: that person waits, and nobody else does.
+     */
+    Optional<Money> least(UUID userId, Money rupees) {
+        try {
+            var worth = rates.equivalent(rupees, profiles.of(userId).currency());
+            return Optional.of(worth.withMinorUnits(Math.max(100, worth.minorUnits())));
+        } catch (IllegalStateException noRate) {
+            log.warn("There's no rate for {}'s currency: their payout waits", userId);
+            return Optional.empty();
+        }
+    }
+
+    Quote quote(UUID userId, Money leastInRupees) {
+        var currency = profiles.of(userId).currency();
+        var minimum = least(userId, leastInRupees).orElse(null);
         var now = now();
         var eligible = eligibility(userId, now);
         var position = ledger.position(userId);
@@ -309,14 +355,18 @@ class PayoutService {
         var vpa = eligible.method() == null ? null : eligible.method().vpa();
         var upi = vpa == null ? null : PersonalDataMask.upi(vpa);
         if (eligible.notPaid() != null) {
-            return new Quote(0, recovered, held, 0, 0, 0, eligible.notPaid(), upi);
+            return new Quote(0, recovered, held, 0, 0, 0, eligible.notPaid(), upi, currency.getCurrencyCode());
+        }
+        if (minimum == null) {
+            return new Quote(0, recovered, held, 0, 0, 0, NotPaid.NO_RATE, upi, currency.getCurrencyCode());
         }
         long gross = position.payablePaise();
         if (gross < minimum.minorUnits() || gross <= 0) {
-            return new Quote(gross, recovered, held, 0, 0, 0, NotPaid.TOO_LITTLE, upi);
+            return new Quote(gross, recovered, held, 0, 0, 0, NotPaid.TOO_LITTLE, upi, currency.getCurrencyCode());
         }
-        var deduction = tax.of(userId, Paise.of(gross), now, eligible.pan());
-        var fee = fee(Paise.of(gross).minus(deduction.tds()));
+        var before = Money.of(gross, currency);
+        var deduction = tax.of(userId, before, now, eligible.pan());
+        var fee = fee(before.minus(deduction.tds()));
         return new Quote(
                 gross,
                 recovered,
@@ -325,19 +375,22 @@ class PayoutService {
                 fee.minorUnits(),
                 gross - deduction.tds().minorUnits() - fee.minorUnits(),
                 null,
-                upi);
+                upi,
+                currency.getCurrencyCode());
     }
 
     /** The owner's part of RazorpayX's charge (only when hosts pay it), never leaving less than RazorpayX's ₹1. */
     private Money fee(Money afterTax) {
         var fees = properties.fees();
-        if (fees.paidBy() != PayoutsProperties.PaidBy.HOST || fees.hostFeePaise() == 0) {
-            return Paise.ZERO;
+        if (!afterTax.currency().equals(Paise.INR)
+                || fees.paidBy() != PayoutsProperties.PaidBy.HOST
+                || fees.hostFeePaise() == 0) {
+            return afterTax.none();
         }
         return Paise.of(Math.max(0, Math.min(fees.hostFeePaise(), afterTax.minorUnits() - 100)));
     }
 
-    /** Asks RazorpayX to pay a created payout; safe to call again, which is how {@link #resend} retries. */
+    /** Asks the provider to pay a created payout; safe to call again, which is how {@link #resend} retries. */
     void send(UUID payoutId) {
         var payout = find(payoutId).orElseThrow();
         if (!payout.status().equals("created")) {
@@ -356,15 +409,16 @@ class PayoutService {
             log.debug("Payout {} is being sent already", payoutId);
             return;
         }
-        RazorpayXClient.Payout answer;
+        var provider = providers.of(payout.provider());
+        PayoutProvider.Payout answer;
         try {
-            answer = razorpayx.createPayout(payoutId.toString(), payout.fundAccountId(), payout.netPaise());
-        } catch (RazorpayXClient.Unreachable unreachable) {
-            log.warn("Payout {} couldn't be sent to RazorpayX yet: {}", payoutId, unreachable.getMessage());
+            answer = provider.createPayout(payoutId.toString(), payout.fundAccountId(), payout.net());
+        } catch (PayoutProvider.Unreachable unreachable) {
+            log.warn("Payout {} couldn't be sent to {} yet: {}", payoutId, provider.title(), unreachable.getMessage());
             attempted(payoutId, unreachable.getMessage());
             return;
-        } catch (RazorpayXClient.Refused refused) {
-            log.warn("RazorpayX refused payout {}: {} {}", payoutId, refused.code, refused.getMessage());
+        } catch (PayoutProvider.Refused refused) {
+            log.warn("{} refused payout {}: {} {}", provider.title(), payoutId, refused.code, refused.getMessage());
             attempted(payoutId, refused.getMessage());
             transactions.executeWithoutResult(status -> cameBack(
                     lock(payoutId),
@@ -372,7 +426,7 @@ class PayoutService {
                     refused.reason,
                     "business",
                     refused.getMessage(),
-                    "RazorpayX didn't accept the payout: " + refused.getMessage()));
+                    provider.title() + " didn't accept the payout: " + refused.getMessage()));
             return;
         }
         transactions.executeWithoutResult(status -> {
@@ -418,8 +472,8 @@ class PayoutService {
                 .update();
     }
 
-    /** RazorpayX's word on a payout, by its id: from a webhook or a fetch. Unknown ids change nothing. */
-    void applyRazorpayX(RazorpayXClient.Payout answer) {
+    /** The provider's word on a payout, by its id: from a webhook or a fetch. Unknown ids change nothing. */
+    void applyProviders(PayoutProvider.Payout answer) {
         transactions.executeWithoutResult(status -> {
             var id = jdbc.sql("select id from payouts.payouts where razorpayx_id = :rx")
                     .param("rx", answer.id())
@@ -452,7 +506,7 @@ class PayoutService {
      * Moves a payout to what RazorpayX says, forward only, once per status; the caller holds its row lock. A payout that
      * came back stays back; a processed one may still be reversed.
      */
-    void apply(Payout payout, RazorpayXClient.Payout answer) {
+    void apply(Payout payout, PayoutProvider.Payout answer) {
         var to = answer.status();
         var from = payout.status();
         if (CAME_BACK.contains(from) || from.equals("reversed")) {
@@ -497,7 +551,9 @@ class PayoutService {
             case "reversed" -> {
                 ledger.returned(payout.id());
                 update(payout.id(), "reversed", answer, "ended_at");
-                methods.suspect(payout.methodId());
+                if (payout.provider() == Markets.PayoutBy.RAZORPAYX) {
+                    methods.suspect(payout.methodId());
+                }
                 metrics.status("reversed");
                 events.publishEvent(new PayoutSettled(
                         payout.id(),
@@ -505,8 +561,8 @@ class PayoutService {
                         "reversed",
                         payout.netPaise(),
                         payout.tdsPaise(),
-                        "Your bank sent the payment back. It's in your earnings again: check your UPI ID in Payout"
-                                + " details before the next payout."));
+                        "The payment was sent back. It's in your earnings again: check Payout details before the next"
+                                + " payout."));
             }
             default -> {
                 var rank = RANK.get(to);
@@ -550,7 +606,7 @@ class PayoutService {
                 new PayoutSettled(payout.id(), payout.userId(), "failed", payout.netPaise(), payout.tdsPaise(), why));
     }
 
-    private void update(UUID id, String status, RazorpayXClient.Payout answer, @Nullable String stamp) {
+    private void update(UUID id, String status, PayoutProvider.Payout answer, @Nullable String stamp) {
         var now = Timestamp.from(now());
         jdbc.sql("""
                         update payouts.payouts
@@ -578,7 +634,7 @@ class PayoutService {
     /** Payouts RazorpayX never accepted (out of reach), sent again with the same idempotency key. */
     @Scheduled(fixedDelayString = "${payouts.send-every}", initialDelayString = "${payouts.send-every}")
     void resend() {
-        if (!razorpayx.enabled()) {
+        if (providers.enabled().isEmpty()) {
             return;
         }
         var cutoff = clock.instant().minus(properties.sendEvery());
@@ -598,24 +654,25 @@ class PayoutService {
      */
     @Scheduled(fixedDelayString = "${payouts.poll-every}", initialDelayString = "${payouts.poll-every}")
     void poll() {
-        if (!razorpayx.enabled()) {
+        if (providers.enabled().isEmpty()) {
             return;
         }
         var cutoff = clock.instant().minus(properties.pollAfter());
         var stale = jdbc.sql("""
-                        select razorpayx_id from payouts.payouts
+                        select * from payouts.payouts
                         where razorpayx_id is not null and updated_at < :cutoff
                           and status in ('queued', 'pending', 'processing')
                         order by updated_at limit 100
                         """)
                 .param("cutoff", Timestamp.from(cutoff))
-                .query(String.class)
+                .query(PayoutService::payout)
                 .list();
-        for (var razorpayxId : stale) {
+        for (var payout : stale) {
+            var provider = providers.of(payout.provider());
             try {
-                applyRazorpayX(razorpayx.fetchPayout(razorpayxId));
-            } catch (RazorpayXClient.Refused | RazorpayXClient.Unreachable e) {
-                log.info("Couldn't fetch payout {} from RazorpayX: {}", razorpayxId, e.getMessage());
+                applyProviders(provider.fetchPayout(Objects.requireNonNull(payout.razorpayxId())));
+            } catch (PayoutProvider.Refused | PayoutProvider.Unreachable e) {
+                log.info("Couldn't fetch payout {} from {}: {}", payout.id(), provider.title(), e.getMessage());
             }
         }
     }
@@ -662,6 +719,8 @@ class PayoutService {
                 rs.getString("kind"),
                 rs.getObject("method_id", UUID.class),
                 rs.getString("fund_account_id"),
+                Markets.of(Markets.PayoutBy.class, rs.getString("provider")),
+                rs.getString("currency"),
                 rs.getLong("gross_paise"),
                 rs.getLong("tds_paise"),
                 rs.getLong("fee_paise"),

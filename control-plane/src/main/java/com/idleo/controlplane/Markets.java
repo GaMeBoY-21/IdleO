@@ -92,7 +92,14 @@ public interface Markets {
 
     /** Refuses with country-not-open when people in {@code country} may not host. */
     default void requireHosting(String country) {
-        if (!of(country).hosting()) {
+        var market = of(country);
+        if (!market.hosting()) {
+            if (market.payoutProvider() == PayoutBy.NONE) {
+                throw ApiProblem.of(
+                        Problem.COUNTRY_NOT_OPEN,
+                        "Nobody we work with can pay hosts in " + Countries.name(country, Locale.ENGLISH)
+                                + " yet, so a laptop there can't be listed.");
+            }
             throw notOpen(country);
         }
     }

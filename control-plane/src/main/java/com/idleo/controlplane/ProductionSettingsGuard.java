@@ -233,6 +233,10 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         if (isDevelopmentIssuer(emailLinks)) {
             problems.add("notifications.web-app-url " + emailLinks + " is plain HTTP or on this machine");
         }
+        var paidHosts = binder.bind("payouts.host-site-url", String.class).orElse("");
+        if (!paidHosts.isEmpty() && isDevelopmentIssuer(paidHosts)) {
+            problems.add("payouts.host-site-url " + paidHosts + " is plain HTTP or on this machine");
+        }
         var hostLinks = binder.bind("notifications.host-site-url", String.class).orElse("");
         if (isDevelopmentIssuer(hostLinks)) {
             problems.add("notifications.host-site-url " + hostLinks + " is plain HTTP or on this machine");

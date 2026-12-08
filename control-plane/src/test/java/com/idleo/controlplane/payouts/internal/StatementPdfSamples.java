@@ -2,6 +2,7 @@ package com.idleo.controlplane.payouts.internal;
 
 import static org.mockito.Mockito.mock;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.FinancialYear;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +25,7 @@ class StatementPdfSamples {
     void writesAStatement() throws Exception {
         var folder = Path.of(System.getProperty("idleo.pdfs.out"));
         Files.createDirectories(folder);
-        var statements = new Statements(mock(JdbcClient.class), mock(Pans.class));
+        var statements = new Statements(mock(JdbcClient.class), mock(Pans.class), mock(AccountProfiles.class));
         var lines = List.of(
                 new Statements.Line(
                         UUID.randomUUID(),
@@ -46,8 +47,8 @@ class StatementPdfSamples {
                         "194O",
                         0,
                         18_513));
-        var statement =
-                new Statements.Statement(new FinancialYear(2026), "123F", "Asha Rao", lines, 39_940, 399, 0, 39_541);
+        var statement = new Statements.Statement(
+                new FinancialYear(2026), "INR", "123F", "Asha Rao", lines, 39_940, 399, 0, 39_541);
         picture(folder.resolve("payout-statement.pdf"), statements.pdf(statement));
     }
 

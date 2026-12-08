@@ -97,14 +97,14 @@ class PayoutEvents {
             throw new Unreadable("a payout event without its payout");
         }
         var fromEvent = razorpayx.payout(node);
-        RazorpayXClient.Payout fetched;
+        PayoutProvider.Payout fetched;
         try {
             fetched = razorpayx.fetchPayout(fromEvent.id());
-        } catch (RazorpayXClient.Refused refused) {
+        } catch (PayoutProvider.Refused refused) {
             log.error("RazorpayX doesn't know payout {}, which its own event named", fromEvent.id());
             return;
         }
-        payouts.applyRazorpayX(fetched);
+        payouts.applyProviders(fetched);
     }
 
     private boolean seen(String eventId) {

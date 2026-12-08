@@ -32,6 +32,8 @@ class TaxDeductionTests {
     private static Pans.Pan pan(UUID userId, String holder) {
         return new Pans.Pan(
                 userId,
+                "IN",
+                "pan",
                 "234F",
                 "Asha Rao",
                 holder,

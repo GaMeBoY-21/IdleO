@@ -330,7 +330,7 @@ class AdminPayoutsController {
         static AdminPanReview of(Pans.Pan pan) {
             return new AdminPanReview(
                     pan.userId(),
-                    pan.last4(),
+                    java.util.Objects.requireNonNull(pan.last4()),
                     pan.name(),
                     pan.holder(),
                     pan.state(),

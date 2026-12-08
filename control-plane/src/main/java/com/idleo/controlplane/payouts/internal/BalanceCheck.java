@@ -100,7 +100,7 @@ class BalanceCheck {
             if (balance == null) {
                 failure = "RazorpayX didn't list the account RAZORPAYX_ACCOUNT_NUMBER names";
             }
-        } catch (RazorpayXClient.Refused | RazorpayXClient.Unreachable e) {
+        } catch (PayoutProvider.Refused | PayoutProvider.Unreachable e) {
             failure = "RazorpayX couldn't be read: " + e.getMessage();
         }
         boolean isShort = balance == null || balance < due;

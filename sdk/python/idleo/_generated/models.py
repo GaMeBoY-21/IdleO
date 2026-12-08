@@ -882,6 +882,13 @@ class NotificationItem(BaseModel):
     title: str
 
 
+class Onboarding(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    url: str
+
+
 class Output(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -959,6 +966,15 @@ class Paused(BaseModel):
     flag: str
     message: str
     until: AwareDatetime | None = None
+
+
+class PayeeView(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    name: str
+    tax_last4: Annotated[str | None, Field(alias="taxLast4")] = None
+    tax_type: Annotated[str | None, Field(alias="taxType")] = None
 
 
 class PayoutView(BaseModel):
@@ -1523,6 +1539,15 @@ class StartLinkRequest(BaseModel):
     os: Annotated[str, Field(max_length=40, min_length=0)]
 
 
+class StartOnboarding(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    name: Annotated[str, Field(max_length=85, min_length=0)]
+    tax_number: Annotated[str | None, Field(alias="taxNumber", max_length=40, min_length=0)] = None
+    tax_type: Annotated[str | None, Field(alias="taxType", max_length=12, min_length=0)] = None
+
+
 class StartedCliLogin(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1608,6 +1633,15 @@ class SupportTickets(BaseModel):
         populate_by_name=True,
     )
     tickets: list[SupportTicket]
+
+
+class TaxNumberKind(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    example: str
+    label: str
+    type: str
 
 
 class Kind(Enum):
@@ -2124,6 +2158,7 @@ class PayoutDetails(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    account: str | None = None
     change_hold_hours: Annotated[int, Field(alias="changeHoldHours")]
     checks_per_day: Annotated[int, Field(alias="checksPerDay")]
     in_review: Annotated[UpiView | None, Field(alias="inReview")] = None
@@ -2131,7 +2166,10 @@ class PayoutDetails(BaseModel):
     latest_check: Annotated[UpiView | None, Field(alias="latestCheck")] = None
     name_match_threshold: Annotated[int, Field(alias="nameMatchThreshold")]
     pan: PanView | None = None
+    payee: PayeeView | None = None
     payouts_available: Annotated[bool, Field(alias="payoutsAvailable")]
+    provider: str
+    tax_numbers: Annotated[list[TaxNumberKind], Field(alias="taxNumbers")]
 
 
 class PayoutPage(BaseModel):

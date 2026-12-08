@@ -38,6 +38,8 @@ public final class FakeStripe implements AutoCloseable {
     private final HttpServer server;
     private final Map<String, ObjectNode> sessions = new ConcurrentHashMap<>();
     private final Map<String, ObjectNode> refunds = new ConcurrentHashMap<>();
+    private final Map<String, ObjectNode> accounts = new ConcurrentHashMap<>();
+    private final Map<String, ObjectNode> transfers = new ConcurrentHashMap<>();
     private final Map<String, String> answered = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
 
@@ -103,6 +105,25 @@ public final class FakeStripe implements AutoCloseable {
                 .put("brand", "visa")
                 .put("last4", "4242");
         return paymentId;
+    }
+
+    /** The host finishes Stripe's pages and Stripe is satisfied: the account can be paid; or it wants more, and can't be. */
+    public ObjectNode verify(String accountId, boolean satisfied) {
+        var account = accounts.get(accountId);
+        account.put("details_submitted", true).put("payouts_enabled", satisfied);
+        account.putObject("capabilities").put("transfers", satisfied ? "active" : "inactive");
+        var due = account.putObject("requirements").putArray("currently_due");
+        if (!satisfied) {
+            due.add("individual.verification.document");
+        }
+        return account;
+    }
+
+    /** The transfers made for one of our payouts. */
+    public List<ObjectNode> transfersFor(String payoutId) {
+        return transfers.values().stream()
+                .filter(transfer -> transfer.path("transfer_group").asString("").equals(payoutId))
+                .toList();
     }
 
     /** A dispute on a payment, as its events carry it; {@code taken} once its funds have been withdrawn. */
@@ -198,6 +219,23 @@ public final class FakeStripe implements AutoCloseable {
             var payment = asked.get("payment_intent");
             return list(sessions, payment == null ? made(asked) : paidBy(payment));
         }
+        if (path.startsWith("/v1/accounts/")) {
+            var account = accounts.get(path.substring(path.lastIndexOf('/') + 1));
+            return account == null ? null : account.toString();
+        }
+        if (path.startsWith("/v1/transfers/")) {
+            var transfer = transfers.get(path.substring(path.lastIndexOf('/') + 1));
+            return transfer == null ? null : transfer.toString();
+        }
+        if (path.equals("/v1/transfers")) {
+            var group = asked.get("transfer_group");
+            return list(
+                    transfers,
+                    group == null
+                            ? made(asked)
+                            : transfer ->
+                                    transfer.path("transfer_group").asString("").equals(group));
+        }
         if (path.equals("/v1/refunds")) {
             var payment = asked.get("payment_intent");
             return list(
@@ -212,7 +250,9 @@ public final class FakeStripe implements AutoCloseable {
 
     private static Predicate<ObjectNode> made(Map<String, String> asked) {
         return object -> object.path("created").asLong() >= Long.parseLong(asked.get("created[gte]"))
-                && object.path("created").asLong() < Long.parseLong(asked.get("created[lt]"));
+                && (asked.containsKey("created[lt]")
+                        ? object.path("created").asLong() < Long.parseLong(asked.get("created[lt]"))
+                        : object.path("created").asLong() <= Long.parseLong(asked.get("created[lte]")));
     }
 
     private static String list(Map<String, ObjectNode> all, Predicate<ObjectNode> wanted) {
@@ -247,6 +287,27 @@ public final class FakeStripe implements AutoCloseable {
             var charge = (ObjectNode) session.path("payment_intent").path("latest_charge");
             charge.put("amount_refunded", charge.get("amount_refunded").asLong() + amount);
             refunds.put(made.get("id").asString(), made);
+            return made.toString();
+        }
+        if (path.equals("/v1/accounts")) {
+            made.put("id", id("acct_test_")).put("object", "account").put("country", asked.get("country"));
+            made.put("details_submitted", false).put("payouts_enabled", false);
+            made.putObject("capabilities").put("transfers", "inactive");
+            made.putObject("requirements").putArray("currently_due").add("external_account");
+            accounts.put(made.get("id").asString(), made);
+            return made.toString();
+        }
+        if (path.equals("/v1/account_links")) {
+            return made.put("object", "account_link")
+                    .put("url", "https://connect.stripe.com/setup/e/" + asked.get("account"))
+                    .toString();
+        }
+        if (path.equals("/v1/transfers")) {
+            made.put("id", id("tr_test_")).put("object", "transfer").put("created", now());
+            made.put("amount", Long.parseLong(asked.get("amount"))).put("currency", asked.get("currency"));
+            made.put("destination", asked.get("destination")).put("transfer_group", asked.get("transfer_group"));
+            made.put("reversed", false);
+            transfers.put(made.get("id").asString(), made);
             return made.toString();
         }
         throw new IllegalStateException("the fake Stripe doesn't make " + path);

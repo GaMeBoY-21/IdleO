@@ -3,6 +3,7 @@ package com.idleo.controlplane.payouts.internal;
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.payouts.PayoutMethodChanged;
@@ -86,6 +87,7 @@ class PayoutMethods {
     record Method(
             UUID id,
             UUID userId,
+            Markets.PayoutBy provider,
             @Nullable String vpa,
             String state,
             @Nullable String validationId,
@@ -183,9 +185,9 @@ class PayoutMethods {
         try {
             var validation = razorpayx.validateVpa(vpa, contactName(pan.name()), userId.toString(), id.toString());
             transactions.executeWithoutResult(status -> apply(id, validation));
-        } catch (RazorpayXClient.Refused refused) {
+        } catch (PayoutProvider.Refused refused) {
             fail(id, "RazorpayX couldn't check it: " + refused.getMessage());
-        } catch (RazorpayXClient.Unreachable unreachable) {
+        } catch (PayoutProvider.Unreachable unreachable) {
             log.warn("A UPI ID check couldn't reach RazorpayX: {}", unreachable.getMessage());
             fail(id, "RazorpayX couldn't be reached. Try again in a few minutes.");
         }
@@ -282,7 +284,7 @@ class PayoutMethods {
             try {
                 var validation = razorpayx.fetchValidation((String) row[1]);
                 transactions.executeWithoutResult(status -> apply(id, validation));
-            } catch (RazorpayXClient.Refused | RazorpayXClient.Unreachable e) {
+            } catch (PayoutProvider.Refused | PayoutProvider.Unreachable e) {
                 log.info("A UPI ID check is still waiting for RazorpayX: {}", e.getMessage());
             }
         }
@@ -510,10 +512,11 @@ class PayoutMethods {
         return value == null || value.length() <= length ? value : value.substring(0, length);
     }
 
-    private static Method method(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+    static Method method(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new Method(
                 rs.getObject("id", UUID.class),
                 rs.getObject("user_id", UUID.class),
+                Markets.of(Markets.PayoutBy.class, rs.getString("provider")),
                 rs.getString("vpa"),
                 rs.getString("state"),
                 rs.getString("validation_id"),

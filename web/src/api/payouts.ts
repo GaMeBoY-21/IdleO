@@ -92,6 +92,26 @@ export function useConfirmUpi() {
   });
 }
 
+/** Outside India (ADR 0066): says who the host is; the answer is Stripe's page for them, to go to at once. */
+export function useStartOnboarding() {
+  return useMutation({
+    mutationFn: (body: { name: string; taxType?: string; taxNumber?: string }) =>
+      data(api.POST("/v1/payout-details/onboarding", { body })),
+  });
+}
+
+/** Back from Stripe's pages: the server asks Stripe how the account stands. */
+export function useCheckOnboarding() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => data(api.POST("/v1/payout-details/onboarding/check")),
+    onSuccess: (details) => {
+      client.setQueryData(payoutKeys.details, details);
+      void client.invalidateQueries({ queryKey: payoutKeys.summary });
+    },
+  });
+}
+
 /** Gives up every unpaid earning in writing, to delete the account without a UPI ID. */
 export function useForfeit() {
   const client = useQueryClient();

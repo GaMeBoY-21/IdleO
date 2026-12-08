@@ -16,6 +16,7 @@ import { useEarnings } from "@/api/hosting";
 import { BarsSkeleton } from "@/components/ui/Bars";
 import { PayoutHistory, PayoutsTile, StatementTile } from "./Payouts";
 import { WeeksBars } from "./WeekBars";
+import { region } from "@/lib/region";
 
 /**
  * The host site's Payouts tab (ADR 0040, ADR 0058): what's available and pending, the next payout, the tax deducted this
@@ -76,15 +77,20 @@ function WeeksOnTheWay({ enabled }: { enabled: boolean }) {
 function WhereTile({ enabled }: { enabled: boolean }) {
   const details = usePayoutDetails(enabled).data;
   const rows = details
-    ? [
-        {
-          label: "PAN",
-          value: details.pan
-            ? `${maskedPan(details.pan.last4)} · ${panWords(details.pan.state)}`
-            : "Not given yet",
-        },
-        { label: "UPI ID", value: details.inUse ? details.inUse.vpa : "None in use yet" },
-      ]
+    ? details.provider !== "razorpayx"
+      ? [
+          { label: "Name", value: details.payee?.name ?? "Not given yet" },
+          { label: "Paid through", value: connectWords(details.account) },
+        ]
+      : [
+          {
+            label: "PAN",
+            value: details.pan
+              ? `${maskedPan(details.pan.last4)} · ${panWords(details.pan.state)}`
+              : "Not given yet",
+          },
+          { label: "UPI ID", value: details.inUse ? details.inUse.vpa : "None in use yet" },
+        ]
     : null;
   return (
     <Tile as="section" aria-labelledby="where-title" className="flex flex-col gap-2 xl:p-8">
@@ -102,15 +108,19 @@ function WhereTile({ enabled }: { enabled: boolean }) {
         layout="split"
         divided
         items={(
-          rows ?? [
-            { label: "PAN", value: null },
-            { label: "UPI ID", value: null },
-          ]
+          rows ??
+          (region().country === "IN" ? ["PAN", "UPI ID"] : ["Name", "Paid through"]).map((label) => ({
+            label,
+            value: null,
+          }))
         ).map((row) => [row.label, row.value ?? <SkeletonLine size="body" width="w-1/2" />])}
       />
     </Tile>
   );
 }
+
+const connectWords = (account: string | null | undefined) =>
+  account === "ready" ? "Your Stripe account" : account ? "Stripe, not finished yet" : "Not set up yet";
 
 const panWords = (state: string) =>
   state === "verified" ? "verified" : state === "rejected" ? "not accepted" : "being checked";

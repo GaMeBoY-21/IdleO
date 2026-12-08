@@ -9052,6 +9052,48 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+  /v1/payout-details/onboarding:
+    post:
+      operationId: payoutDetailsOnboard
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartOnboarding"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Onboarding"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - payoutDetails
+  /v1/payout-details/onboarding/check:
+    post:
+      operationId: payoutDetailsCheckOnboarding
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutDetails"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - payoutDetails
   /v1/payout-details/pan:
     put:
       operationId: payoutDetailsSubmitPan
@@ -9237,6 +9279,21 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerPayouts
+  /v1/payouts/stripe/webhook:
+    post:
+      operationId: stripeConnectWebhookReceive
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security: []
+      tags:
+      - stripeConnectWebhook
   /v1/payouts/summary:
     get:
       operationId: ownerPayoutsSummary
@@ -19576,6 +19633,13 @@ components:
       - kind
       - locked
       - title
+    Onboarding:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+      - url
     Output:
       type: object
       properties:
@@ -19862,9 +19926,28 @@ components:
       required:
       - flag
       - message
+    PayeeView:
+      type: object
+      properties:
+        name:
+          type: string
+        taxLast4:
+          type:
+          - string
+          - "null"
+        taxType:
+          type:
+          - string
+          - "null"
+      required:
+      - name
     PayoutDetails:
       type: object
       properties:
+        account:
+          type:
+          - string
+          - "null"
         changeHoldHours:
           type: integer
           format: int64
@@ -19890,13 +19973,25 @@ components:
           oneOf:
           - $ref: "#/components/schemas/PanView"
           - type: "null"
+        payee:
+          oneOf:
+          - $ref: "#/components/schemas/PayeeView"
+          - type: "null"
         payoutsAvailable:
           type: boolean
+        provider:
+          type: string
+        taxNumbers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxNumberKind"
       required:
       - changeHoldHours
       - checksPerDay
       - nameMatchThreshold
       - payoutsAvailable
+      - provider
+      - taxNumbers
     PayoutPage:
       type: object
       properties:
@@ -21292,6 +21387,27 @@ components:
       - gpus
       - machineName
       - os
+    StartOnboarding:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 85
+          minLength: 0
+        taxNumber:
+          type:
+          - string
+          - "null"
+          maxLength: 40
+          minLength: 0
+        taxType:
+          type:
+          - string
+          - "null"
+          maxLength: 12
+          minLength: 0
+      required:
+      - name
     StartedCliLogin:
       type: object
       properties:
@@ -21509,6 +21625,19 @@ components:
       - colour
       - id
       - label
+    TaxNumberKind:
+      type: object
+      properties:
+        example:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+      required:
+      - example
+      - label
+      - type
     Telemetry:
       type: object
       properties:

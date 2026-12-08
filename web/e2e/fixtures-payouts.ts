@@ -86,6 +86,10 @@ export const summary: PayoutSummary = {
 export const summaryNoPan: PayoutSummary = { ...summary, blockedBy: "no-pan", inFlightPaise: 0 };
 
 export const detailsNew: PayoutDetails = {
+  provider: "razorpayx",
+  payee: null,
+  account: null,
+  taxNumbers: [],
   pan: null,
   inUse: null,
   inReview: null,

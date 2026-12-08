@@ -48,6 +48,10 @@ class TaxDeduction {
      * @param pan the person's verified PAN, or null when they have none
      */
     Deduction of(UUID userId, Money gross, Instant at, Pans.@Nullable Pan pan) {
+        if (!gross.currency().equals(Paise.INR)) {
+            // TDS is India's (ADR 0066): elsewhere the host declares what they earn, and nothing is kept back.
+            return new Deduction(gross.none(), "none", 0);
+        }
         var tds = legal.tds();
         if (pan == null) {
             return new Deduction(

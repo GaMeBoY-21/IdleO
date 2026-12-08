@@ -124,12 +124,12 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
     "Your own images are for renters with a verified PAN. Give yours in Hosting, Payout details, then check your image.",
   "image-not-ready": "Your image's check hasn't finished, so it can't be booked yet.",
   "image-blocked": "Your image didn't pass its check, so it can't run here. My images says why.",
-  "payouts-unavailable": "UPI IDs can't be checked just now. Nothing changed; try again in a little while.",
+  "payouts-unavailable": "Payouts can't be set up just now. Nothing changed; try again in a little while.",
   "pan-not-verified": "Your PAN has to be verified first: a UPI ID is checked against the name on it.",
   "pan-already-verified": "Your PAN is verified already. To change it, write to us from Help.",
   "too-many-upi-checks": "That's a lot of checks today: each one asks your bank. Try again tomorrow.",
   "upi-check-not-usable": "That check can't be used any more. Check the UPI ID again.",
-  "payout-in-progress": "A payout is on its way to your UPI ID. Wait for it to arrive first.",
+  "payout-in-progress": "A payout is on its way to you. Wait for it to arrive first.",
   paused:
     "We've paused this part of IdleO for a while. The banner at the top says when we expect it back; your running sessions carry on.",
   maintenance:

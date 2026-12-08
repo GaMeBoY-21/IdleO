@@ -4,6 +4,7 @@ import { usePayoutDetails } from "@/api/payouts";
 import { useCachedMe } from "@/api/queries";
 import { Checklist, type Step } from "@/components/ui/Checklist";
 import { HOST_PATHS, pricePath } from "@/sites/host/paths";
+import { region } from "@/lib/region";
 
 /**
  * A new host's first run (ADR 0058): the Terms, the Windows app, linking the laptop, its self-test, payout details and
@@ -51,8 +52,14 @@ export function FirstRun({ hosts, enabled }: { hosts: UseQueryResult<HostList>; 
     },
     {
       title: "Add payout details",
-      detail: "Your PAN and the UPI ID payouts go to.",
-      done: payouts.data ? payouts.data.pan?.state === "verified" && payouts.data.inUse != null : null,
+      detail:
+        region().country === "IN"
+          ? "Your PAN and the UPI ID payouts go to."
+          : "Set up with Stripe, who pays you.",
+      done: payouts.data
+        ? payouts.data.inUse != null &&
+          (payouts.data.provider !== "razorpayx" || payouts.data.pan?.state === "verified")
+        : null,
       action: { href: HOST_PATHS.payoutDetails, label: "Add them" },
     },
     {

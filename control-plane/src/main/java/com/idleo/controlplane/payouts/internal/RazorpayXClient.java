@@ -1,7 +1,10 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.OutsideService;
 import com.idleo.controlplane.OutsideServices;
+import com.idleo.controlplane.Paise;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -38,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Refused} with its error's code, reason and description; one that can't be made throws {@link Unreachable}.
  */
 @Component
-class RazorpayXClient {
+class RazorpayXClient implements PayoutProvider {
 
     /** The most a list call returns at once (the documentation's maximum). */
     static final int PAGE = 100;
@@ -73,49 +76,24 @@ class RazorpayXClient {
             @Nullable String fundAccountId,
             @Nullable String vpa) {}
 
-    /**
-     * A payout. {@code statusReason}, {@code statusSource} and {@code statusDescription} are its {@code status_details}
-     * (https://razorpay.com/docs/errors/x/payout-status-details/).
-     */
-    record Payout(
-            String id,
-            long amount,
-            String currency,
-            String status,
-            @Nullable String referenceId,
-            @Nullable String fundAccountId,
-            @Nullable String utr,
-            @Nullable String statusReason,
-            @Nullable String statusSource,
-            @Nullable String statusDescription,
-            Instant createdAt) {}
-
-    /** RazorpayX answered with an error. */
-    static final class Refused extends RuntimeException {
-        private static final long serialVersionUID = 1L;
-
-        final int status;
-        final @Nullable String code;
-        final @Nullable String reason;
-
-        Refused(int status, @Nullable String code, @Nullable String reason, String description) {
-            super(description);
-            this.status = status;
-            this.code = code;
-            this.reason = reason;
-        }
+    @Override
+    public Markets.PayoutBy by() {
+        return Markets.PayoutBy.RAZORPAYX;
     }
 
-    /** RazorpayX couldn't be reached, or answered with something that isn't its API's. */
-    static final class Unreachable extends RuntimeException {
-        private static final long serialVersionUID = 1L;
-
-        Unreachable(String message, @Nullable Throwable cause) {
-            super(message, cause);
-        }
+    @Override
+    public String title() {
+        return "RazorpayX";
     }
 
-    boolean enabled() {
+    /** RazorpayX pays UPI IDs in India, in rupees. */
+    @Override
+    public boolean pays(Markets.Market market) {
+        return market.country().equals("IN") && market.currency().equals(Paise.INR);
+    }
+
+    @Override
+    public boolean enabled() {
         return properties.enabled();
     }
 
@@ -145,14 +123,18 @@ class RazorpayXClient {
     }
 
     /**
-     * Pays {@code amount} paise to the fund account by UPI. The idempotency key and the reference are both our payout's
+     * Pays {@code net} to the fund account by UPI. The idempotency key and the reference are both our payout's
      * id, so sending it again pays nothing twice; queued if the balance is low.
      */
-    Payout createPayout(String payoutId, String fundAccountId, long amount) {
+    @Override
+    public Payout createPayout(String payoutId, String fundAccountId, Money net) {
+        if (!net.currency().equals(Paise.INR)) {
+            throw new IllegalArgumentException("RazorpayX pays INR only, not " + net.currencyCode());
+        }
         var body = new LinkedHashMap<String, Object>();
         body.put("account_number", properties.accountNumber());
         body.put("fund_account_id", fundAccountId);
-        body.put("amount", amount);
+        body.put("amount", net.minorUnits());
         body.put("currency", "INR");
         body.put("mode", "UPI");
         body.put("purpose", "payout");
@@ -162,12 +144,14 @@ class RazorpayXClient {
         return payout(call("POST", "/v1/payouts", body, payoutId));
     }
 
-    Payout fetchPayout(String id) {
+    @Override
+    public Payout fetchPayout(String id) {
         return payout(call("GET", "/v1/payouts/" + encode(id), null, null));
     }
 
     /** Every payout from our account created from {@code from} to {@code to}, a page of 100 at a time. */
-    List<Payout> payouts(Instant from, Instant to) {
+    @Override
+    public List<Payout> payouts(Instant from, Instant to) {
         var all = new ArrayList<Payout>();
         for (int skip = 0; ; skip += PAGE) {
             var page = call(

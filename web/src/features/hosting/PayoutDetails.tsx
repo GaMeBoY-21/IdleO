@@ -25,12 +25,18 @@ import { useNow } from "@/lib/clock";
 import { useWide } from "@/lib/media";
 import { UPI_SHAPE } from "@/lib/payouts";
 import { PanTile } from "@/features/pan/PanTile";
+import { region } from "@/lib/region";
 import { problemMessage } from "@/lib/problems";
 import { formatDateTime } from "@/lib/time";
 import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
+import { ConnectTile, NoPayouts } from "./ConnectTile";
 
-const LEDE = "Where your earnings go: your PAN, for tax, and a UPI ID registered in the same name.";
+/** What's asked for depends on who pays hosts in the person's country (ADR 0066). */
+const lede = (india: boolean) =>
+  india
+    ? "Where your earnings go: your PAN, for tax, and a UPI ID registered in the same name."
+    : "Where your earnings go.";
 
 /**
  * Hosting, Payout details (ADR 0040): the PAN and the name as on it; the UPI ID, checked with RazorpayX ("Check it"),
@@ -43,6 +49,7 @@ export function PayoutDetails() {
   const details = usePayoutDetails();
   const since = staleSince(details);
   const wide = useWide();
+  const LEDE = lede(region().country === "IN");
   const body = details.data ? (
     <Forms details={details.data} />
   ) : details.isError ? (
@@ -76,8 +83,16 @@ function Forms({ details }: { details: Details }) {
   const painted = useAfterPaint();
   return (
     <>
-      <PanTile pan={details.pan} />
-      <UpiTile details={details} />
+      {details.provider === "razorpayx" ? (
+        <>
+          <PanTile pan={details.pan} />
+          <UpiTile details={details} />
+        </>
+      ) : details.provider === "stripe-connect" ? (
+        <ConnectTile details={details} />
+      ) : (
+        <NoPayouts />
+      )}
       <GiveUp enabled={painted} details={details} />
     </>
   );
@@ -279,9 +294,9 @@ function GiveUp({ enabled, details }: { enabled: boolean; details: Details }) {
   }
   return (
     <Tile as="section" aria-labelledby="give-up-title" className="flex flex-col gap-2">
-      <SectionHeader id="give-up-title">Deleting your account without a UPI ID?</SectionHeader>
+      <SectionHeader id="give-up-title">Deleting your account without being paid?</SectionHeader>
       <p className="text-small text-ink-subtle">
-        Your machines have earned <Money paise={unpaid} /> that hasn&apos;t been paid. Add a UPI ID above and
+        Your machines have earned <Money paise={unpaid} /> that hasn&apos;t been paid. Say where above and
         it&apos;s paid before the account goes, or give it up in your own words here. Giving it up can&apos;t
         be undone.
       </p>

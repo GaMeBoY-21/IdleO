@@ -1,8 +1,10 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.FinancialYear;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PdfStyle;
-import com.idleo.controlplane.Rupees;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -13,7 +15,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -39,8 +40,10 @@ class Statements {
 
     private final JdbcClient jdbc;
     private final Pans pans;
+    private final AccountProfiles profiles;
 
-    Statements(JdbcClient jdbc, Pans pans) {
+    Statements(JdbcClient jdbc, Pans pans, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.pans = pans;
     }
@@ -59,13 +62,23 @@ class Statements {
 
     record Statement(
             FinancialYear year,
+            String currency,
             @Nullable String panLast4,
             @Nullable String panName,
             List<Line> lines,
             long grossPaise,
             long tdsPaise,
             long feePaise,
-            long netPaise) {}
+            long netPaise) {
+
+        String words(long minorUnits) {
+            return MoneyText.format(Money.of(minorUnits, currency));
+        }
+
+        boolean india() {
+            return currency.equals("INR");
+        }
+    }
 
     Statement of(UUID userId, FinancialYear year) {
         var lines = jdbc.sql("""
@@ -92,6 +105,7 @@ class Statements {
         var pan = pans.find(userId).orElse(null);
         return new Statement(
                 year,
+                profiles.of(userId).currencyCode(),
                 pan == null ? null : pan.last4(),
                 pan == null ? null : pan.name(),
                 lines,
@@ -129,11 +143,11 @@ class Statements {
                     .append(',')
                     .append(line.netPaise())
                     .append(',')
-                    .append(quote(Rupees.format(line.grossPaise())))
+                    .append(quote(statement.words(line.grossPaise())))
                     .append(',')
-                    .append(quote(Rupees.format(line.tdsPaise())))
+                    .append(quote(statement.words(line.tdsPaise())))
                     .append(',')
-                    .append(quote(Rupees.format(line.netPaise())))
+                    .append(quote(statement.words(line.netPaise())))
                     .append('\n');
         }
         out.append("total,,,,")
@@ -145,11 +159,11 @@ class Statements {
                 .append(',')
                 .append(statement.netPaise())
                 .append(',')
-                .append(quote(Rupees.format(statement.grossPaise())))
+                .append(quote(statement.words(statement.grossPaise())))
                 .append(',')
-                .append(quote(Rupees.format(statement.tdsPaise())))
+                .append(quote(statement.words(statement.tdsPaise())))
                 .append(',')
-                .append(quote(Rupees.format(statement.netPaise())))
+                .append(quote(statement.words(statement.netPaise())))
                 .append('\n');
         return out.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -179,21 +193,32 @@ class Statements {
                         10,
                         y,
                         "Financial year " + statement.year().name() + " (1 April to 31 March)");
-                if (statement.panLast4() != null) {
+                if (statement.panName() != null) {
                     y = text(
                             stream,
                             regular,
                             10,
                             y,
-                            Objects.requireNonNull(statement.panName()) + ", PAN ending " + statement.panLast4());
+                            statement.panName()
+                                    + (statement.panLast4() == null
+                                            ? ""
+                                            : (statement.india() ? ", PAN ending " : ", tax number ending ")
+                                                    + statement.panLast4()));
                 }
                 y -= 10;
-                y = amount(stream, bold, y, "Gross paid out", statement.grossPaise());
-                y = amount(stream, regular, y, "Tax deducted at source", statement.tdsPaise());
-                if (statement.feePaise() > 0) {
-                    y = amount(stream, regular, y, "Payout fees", statement.feePaise());
+                if (statement.india()) {
+                    y = amount(stream, bold, y, "Gross paid out", statement.words(statement.grossPaise()));
+                    y = amount(stream, regular, y, "Tax deducted at source", statement.words(statement.tdsPaise()));
                 }
-                y = amount(stream, bold, y, "Net paid to your UPI ID", statement.netPaise());
+                if (statement.feePaise() > 0) {
+                    y = amount(stream, regular, y, "Payout fees", statement.words(statement.feePaise()));
+                }
+                y = amount(
+                        stream,
+                        bold,
+                        y,
+                        statement.india() ? "Net paid to your UPI ID" : "Paid to you",
+                        statement.words(statement.netPaise()));
                 y -= 14;
                 stream.setNonStrokingColor(PdfStyle.LABEL);
                 y = text(stream, bold, 11, y, "Payouts");
@@ -214,9 +239,13 @@ class Statements {
                             regular,
                             9,
                             y,
-                            DAY.format(line.createdAt()) + "  " + line.status() + "  gross "
-                                    + Rupees.format(line.grossPaise()) + ", tax " + Rupees.format(line.tdsPaise())
-                                    + " (section " + line.tdsSection() + "), net " + Rupees.format(line.netPaise()));
+                            DAY.format(line.createdAt()) + "  " + line.status() + "  "
+                                    + (statement.india()
+                                            ? "gross " + statement.words(line.grossPaise()) + ", tax "
+                                                    + statement.words(line.tdsPaise()) + " (section "
+                                                    + line.tdsSection() + "), net "
+                                            : "")
+                                    + statement.words(line.netPaise()));
                 }
                 y -= 14;
                 text(
@@ -224,7 +253,9 @@ class Statements {
                         regular,
                         8,
                         y,
-                        "Tax is deducted under the section shown and paid to the government in your PAN's name.");
+                        statement.india()
+                                ? "Tax is deducted under the section shown and paid to the government in your PAN's name."
+                                : "Nothing is kept back for tax: declare what you earn where you live.");
             } finally {
                 stream.close();
             }
@@ -241,15 +272,14 @@ class Statements {
         stream.beginText();
         stream.setFont(font, size);
         stream.newLineAtOffset(MARGIN, next);
-        stream.showText(text);
+        stream.showText(PdfStyle.printable(font, text));
         stream.endText();
         return next;
     }
 
-    private static float amount(PDPageContentStream stream, PDType0Font font, float y, String label, long paise)
+    private static float amount(PDPageContentStream stream, PDType0Font font, float y, String label, String money)
             throws IOException {
         float next = y - 15;
-        var money = Rupees.format(paise);
         stream.beginText();
         stream.setFont(font, 10);
         stream.newLineAtOffset(MARGIN, next);

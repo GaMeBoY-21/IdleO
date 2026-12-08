@@ -4,6 +4,7 @@ import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.PayeeNames;
 import com.idleo.controlplane.SanctionsScreening;
+import com.idleo.controlplane.TaxIdentity;
 import com.idleo.controlplane.billing.VerifiedPans;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
@@ -28,12 +29,15 @@ import org.springframework.transaction.annotation.Transactional;
  * business's), then the {@link PanVerifier}: verified, or an admin's to look at (a name that doesn't match, or no
  * provider yet), or rejected (no such PAN). Sealed at rest ({@link PanSeal}); only the last four characters are shown
  * anywhere but the tax export and an admin's audited look.
+ *
+ * <p>Outside India (ADR 0066) the same record is a host's name and, for a business, its own country's tax number ({@link
+ * TaxIdentity}), sealed and shown the same way.
  */
 @Service
 class Pans implements VerifiedPans, PayeeNames {
 
-    /** Five letters, four digits, a letter; the fourth letter says whose (the Income Tax Department's PAN structure). */
-    static final Pattern PAN = Pattern.compile("[A-Z]{3}[PHCFATBLJ][A-Z][0-9]{4}[A-Z]");
+    /** Outside India (ADR 0066): letters of any script, with the marks names have. */
+    static final Pattern ANY_NAME = Pattern.compile("\\p{L}[\\p{L}\\p{M} .,'’-]{0,84}");
 
     /** As on the PAN: letters, spaces, dots, apostrophes and hyphens, 1 to 85 characters. */
     static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z .'-]{0,84}");
@@ -73,7 +77,9 @@ class Pans implements VerifiedPans, PayeeNames {
      */
     record Pan(
             UUID userId,
-            String last4,
+            String country,
+            @Nullable String type,
+            @Nullable String last4,
             String name,
             String holder,
             String state,
@@ -130,7 +136,7 @@ class Pans implements VerifiedPans, PayeeNames {
     Pan submit(UUID userId, String rawPan, String rawName) {
         var pan = normalise(rawPan);
         var name = normaliseName(rawName);
-        if (!PAN.matcher(pan).matches()) {
+        if (TaxIdentity.of("IN", "pan", pan).isEmpty()) {
             throw new Malformed(
                     "pan", "A PAN is 10 characters: five letters, four digits and a letter, like ABCPE1234F.");
         }
@@ -190,6 +196,71 @@ class Pans implements VerifiedPans, PayeeNames {
         return find(userId).orElseThrow();
     }
 
+    /**
+     * Records who a host outside India is (ADR 0066): their name, which is screened, and a business's tax number when they
+     * give one. Nobody here checks it against anything: the payout provider checks who the person is, on its own pages, and
+     * pays nobody it hasn't.
+     *
+     * @throws Malformed when the name or the number isn't the right shape
+     */
+    @Transactional
+    Pan name(UUID userId, String country, String rawName, @Nullable String taxType, @Nullable String taxNumber) {
+        var name = normaliseName(rawName);
+        if (country.equals("IN")) {
+            throw new IllegalArgumentException("in India a person is named as on their PAN");
+        }
+        if (!ANY_NAME.matcher(name).matches()) {
+            throw new Malformed("name", "Write your full name, or your business's, as it is on official papers.");
+        }
+        TaxIdentity number = null;
+        if (taxNumber != null && !taxNumber.isBlank()) {
+            number = TaxIdentity.of(country, taxType == null ? "" : taxType, taxNumber)
+                    .orElseThrow(() -> new Malformed(
+                            "taxNumber",
+                            TaxIdentity.kinds(country).stream()
+                                    .filter(kind -> kind.type().equals(taxType))
+                                    .findFirst()
+                                    .map(kind -> "isn't the right shape: " + kind.label() + "s look like "
+                                            + kind.example() + ".")
+                                    .orElse("isn't a kind of tax number we know in your country.")));
+        }
+        // Left empty, the number they gave before stays: they're carrying on, not taking it back.
+        boolean keep = number == null
+                && find(userId)
+                        .filter(before -> before.country().equals(country))
+                        .isPresent();
+        jdbc.sql("""
+                        insert into payouts.pans
+                            (user_id, country, tax_type, pan_sealed, pan_lookup, pan_last4, name, holder, state, checked,
+                             verifier, submitted_at, decided_at, decided_by)
+                        values (:userId, :country, :type, :sealed, :lookup, :last4, :name, :holder, 'verified',
+                                'not_checked', 'provider', :now, :now, 'provider')
+                        on conflict (user_id) do update set
+                            country = excluded.country, name = excluded.name, state = excluded.state,
+                            checked = excluded.checked, verifier = excluded.verifier,
+                            submitted_at = excluded.submitted_at, decided_at = excluded.decided_at,
+                            decided_by = excluded.decided_by, reason = null,
+                            tax_type = case when :keep then payouts.pans.tax_type else excluded.tax_type end,
+                            pan_sealed = case when :keep then payouts.pans.pan_sealed else excluded.pan_sealed end,
+                            pan_lookup = case when :keep then payouts.pans.pan_lookup else excluded.pan_lookup end,
+                            pan_last4 = case when :keep then payouts.pans.pan_last4 else excluded.pan_last4 end,
+                            holder = case when :keep then payouts.pans.holder else excluded.holder end
+                        """)
+                .param("userId", userId)
+                .param("country", country)
+                .param("keep", keep)
+                .param("type", number == null ? null : number.type())
+                .param("sealed", number == null ? null : seal.seal(userId, number.value()))
+                .param("lookup", number == null ? null : seal.lookup(number.value()))
+                .param("last4", number == null ? null : number.last4())
+                .param("name", name)
+                .param("holder", number == null ? "individual" : "business")
+                .param("now", Timestamp.from(now()))
+                .update();
+        sanctions.screen(userId, name);
+        return find(userId).orElseThrow();
+    }
+
     @Override
     public List<Payee> after(@Nullable UUID after, int limit) {
         return jdbc.sql("""
@@ -205,7 +276,8 @@ class Pans implements VerifiedPans, PayeeNames {
 
     /** Fills the lookup value of up to {@code batch} PANs given before it existed, or by the release before. */
     int fillLookups(int batch) {
-        var rows = jdbc.sql("select user_id, pan_sealed from payouts.pans where pan_lookup is null limit :batch")
+        var rows = jdbc.sql(
+                        "select user_id, pan_sealed from payouts.pans where pan_lookup is null and pan_sealed is not null limit :batch")
                 .param("batch", batch)
                 .query((rs, n) -> Map.entry(rs.getObject("user_id", UUID.class), rs.getBytes("pan_sealed")))
                 .list();
@@ -227,12 +299,14 @@ class Pans implements VerifiedPans, PayeeNames {
 
     @Override
     public boolean verified(UUID userId) {
-        return find(userId).filter(Pan::verified).isPresent();
+        return find(userId)
+                .filter(pan -> pan.country().equals("IN") && pan.verified())
+                .isPresent();
     }
 
     /** The PAN itself, for the tax export and an admin's audited look; nothing else opens it. */
     Optional<String> full(UUID userId) {
-        return jdbc.sql("select pan_sealed from payouts.pans where user_id = :userId")
+        return jdbc.sql("select pan_sealed from payouts.pans where user_id = :userId and pan_sealed is not null")
                 .param("userId", userId)
                 .query((rs, n) -> rs.getBytes("pan_sealed"))
                 .optional()
@@ -284,6 +358,8 @@ class Pans implements VerifiedPans, PayeeNames {
             .sortedBy("submittedAt", false)
             .filter("state", "state = cast(:state as text)")
             .csv("userId", "user_id")
+            .csv("country", "country")
+            .csv("type", "tax_type")
             .csv("pan", "pan_last4")
             .csv("name", "name")
             .csv("holder", "holder")
@@ -300,6 +376,8 @@ class Pans implements VerifiedPans, PayeeNames {
         var decided = rs.getTimestamp("decided_at");
         return new Pan(
                 rs.getObject("user_id", UUID.class),
+                rs.getString("country"),
+                rs.getString("tax_type"),
                 rs.getString("pan_last4"),
                 rs.getString("name"),
                 rs.getString("holder"),

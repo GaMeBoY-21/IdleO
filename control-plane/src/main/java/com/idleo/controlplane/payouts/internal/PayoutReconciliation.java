@@ -53,7 +53,7 @@ class PayoutReconciliation {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
-    private final RazorpayXClient razorpayx;
+    private final PayoutProviders providers;
     private final PayoutService payouts;
     private final IdGenerator ids;
     private final Clock clock;
@@ -64,7 +64,7 @@ class PayoutReconciliation {
     PayoutReconciliation(
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
-            RazorpayXClient razorpayx,
+            PayoutProviders providers,
             PayoutService payouts,
             IdGenerator ids,
             Clock clock,
@@ -73,7 +73,7 @@ class PayoutReconciliation {
             @Value("${payouts.zone}") String zone) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
-        this.razorpayx = razorpayx;
+        this.providers = providers;
         this.payouts = payouts;
         this.ids = ids;
         this.clock = clock;
@@ -101,6 +101,7 @@ class PayoutReconciliation {
             @Nullable UUID userId,
             @Nullable Long ourPaise,
             @Nullable Long theirPaise,
+            String currency,
             @Nullable String ourStatus,
             @Nullable String theirStatus,
             String detail,
@@ -122,11 +123,12 @@ class PayoutReconciliation {
             @Nullable Long theirPaise,
             @Nullable String ourStatus,
             @Nullable String theirStatus,
-            String detail) {}
+            String detail,
+            String currency) {}
 
     @Scheduled(cron = "${payouts.reconciliation-cron}", zone = "${payouts.zone}")
     void nightly() {
-        if (!razorpayx.enabled()) {
+        if (providers.enabled().isEmpty()) {
             return;
         }
         var day = LocalDate.ofInstant(clock.instant(), zone).minusDays(1);
@@ -165,19 +167,25 @@ class PayoutReconciliation {
                 .update();
         var from = day.atStartOfDay(zone).toInstant();
         var to = day.plusDays(1).atStartOfDay(zone).toInstant();
-        String failure = null;
+        var failures = new ArrayList<String>();
         int compared = 0;
         var found = new ArrayList<Found>();
         var examined = new HashSet<String>();
-        try {
-            var theirs = razorpayx.payouts(from, to.minusSeconds(1));
-            compared = theirs.size();
-            found.addAll(compare(theirs, from, to, examined));
-        } catch (RazorpayXClient.Refused | RazorpayXClient.Unreachable e) {
-            failure = "RazorpayX couldn't be read: " + e.getMessage();
-            log.warn("Payout reconciliation for {} couldn't read RazorpayX: {}", day, e.getMessage());
+        for (var provider : providers.enabled()) {
+            try {
+                var theirs = provider.payouts(from, to.minusSeconds(1));
+                var examinedHere = new HashSet<String>();
+                var foundHere = compare(provider, theirs, from, to, examinedHere);
+                compared += theirs.size();
+                found.addAll(foundHere);
+                examined.addAll(examinedHere);
+            } catch (PayoutProvider.Refused | PayoutProvider.Unreachable e) {
+                // The others are still compared: one provider's bad night hides nothing of another's.
+                failures.add(provider.title() + " couldn't be read: " + e.getMessage());
+                log.warn("Payout reconciliation for {} couldn't read {}: {}", day, provider.title(), e.getMessage());
+            }
         }
-        int kept = failure == null ? keep(id, found, examined) : 0;
+        int kept = keep(id, found, examined);
         int open = countOpen();
         jdbc.sql("""
                         update payouts.reconciliation_runs
@@ -188,16 +196,25 @@ class PayoutReconciliation {
                 .param("payouts", compared)
                 .param("found", kept)
                 .param("open", open)
-                .param("failure", failure)
+                .param("failure", failures.isEmpty() ? null : String.join("; ", failures))
                 .param("id", id)
                 .update();
         metrics.openMismatches(open);
         return find(id).orElseThrow();
     }
 
-    private List<Found> compare(List<RazorpayXClient.Payout> theirs, Instant from, Instant to, Set<String> examined) {
+    private List<Found> compare(
+            PayoutProvider provider,
+            List<PayoutProvider.Payout> theirs,
+            Instant from,
+            Instant to,
+            Set<String> examined) {
         var found = new ArrayList<Found>();
-        var ours = jdbc.sql("select * from payouts.payouts where created_at >= :from and created_at < :to")
+        var ours = jdbc.sql("""
+                        select * from payouts.payouts
+                        where provider = :provider and created_at >= :from and created_at < :to
+                        """)
+                .param("provider", provider.by().code())
                 .param("from", Timestamp.from(from))
                 .param("to", Timestamp.from(to))
                 .query(PayoutService::payout)
@@ -221,12 +238,13 @@ class PayoutReconciliation {
                         their.amount(),
                         null,
                         their.status(),
-                        "RazorpayX has payout " + their.id() + " of " + their.amount()
-                                + " paise that isn't one of ours."));
+                        provider.title() + " has payout " + their.id() + " of " + their.amount() + " "
+                                + their.currency() + " (minor units) that isn't one of ours.",
+                        their.currency()));
                 continue;
             }
             listed.add(our.id());
-            found.addAll(check(our, their, examined));
+            found.addAll(check(provider, our, their, examined));
         }
         for (var our : ours) {
             if (listed.contains(our.id())) {
@@ -246,13 +264,14 @@ class PayoutReconciliation {
                         null,
                         our.status(),
                         null,
-                        "Payout " + our.id() + " was never accepted by RazorpayX (" + our.attempts() + " tries: "
-                                + our.lastError() + ")."));
+                        "Payout " + our.id() + " was never accepted by " + provider.title() + " (" + our.attempts()
+                                + " tries: " + our.lastError() + ").",
+                        our.currency()));
                 continue;
             }
             try {
-                found.addAll(check(our, razorpayx.fetchPayout(our.razorpayxId()), examined));
-            } catch (RazorpayXClient.Refused refused) {
+                found.addAll(check(provider, our, provider.fetchPayout(our.razorpayxId()), examined));
+            } catch (PayoutProvider.Refused refused) {
                 examined.add(our.razorpayxId());
                 found.add(new Found(
                         "missing_theirs",
@@ -263,18 +282,20 @@ class PayoutReconciliation {
                         null,
                         our.status(),
                         null,
-                        "RazorpayX doesn't know payout " + our.razorpayxId() + ", which it gave us for " + our.id()
-                                + "."));
+                        provider.title() + " doesn't know payout " + our.razorpayxId() + ", which it gave us for "
+                                + our.id() + ".",
+                        our.currency()));
             }
         }
         return found;
     }
 
     /** One of ours against RazorpayX's: moved on if it's merely behind, then compared. */
-    private List<Found> check(PayoutService.Payout our, RazorpayXClient.Payout their, Set<String> examined) {
+    private List<Found> check(
+            PayoutProvider provider, PayoutService.Payout our, PayoutProvider.Payout their, Set<String> examined) {
         examined.add(their.id());
         var found = new ArrayList<Found>();
-        if (their.amount() != our.netPaise()) {
+        if (their.amount() != our.netPaise() || !their.currency().equals(our.currency())) {
             found.add(new Found(
                     "amount",
                     their.id(),
@@ -284,11 +305,12 @@ class PayoutReconciliation {
                     their.amount(),
                     our.status(),
                     their.status(),
-                    "RazorpayX paid " + their.amount() + " paise for payout " + our.id() + ", which is "
-                            + our.netPaise() + "."));
+                    provider.title() + " paid " + their.amount() + " " + their.currency() + " (minor units) for payout "
+                            + our.id() + ", which is " + our.netPaise() + " " + our.currency() + ".",
+                    our.currency()));
         }
         if (!their.status().equals(our.status())) {
-            payouts.applyRazorpayX(their);
+            payouts.applyProviders(their);
             var now = payouts.find(our.id()).orElseThrow();
             if (ENDED.contains(their.status()) && !their.status().equals(now.status())) {
                 found.add(new Found(
@@ -300,20 +322,22 @@ class PayoutReconciliation {
                         their.amount(),
                         now.status(),
                         their.status(),
-                        "RazorpayX says payout " + our.id() + " is " + their.status() + "; ours is " + now.status()
-                                + "."));
+                        provider.title() + " says payout " + our.id() + " is " + their.status() + "; ours is "
+                                + now.status() + ".",
+                        our.currency()));
             } else if (!now.status().equals(our.status())) {
                 log.warn(
-                        "Payout {} was {} here and {} at RazorpayX: moved on; its webhook didn't arrive",
+                        "Payout {} was {} here and {} at {}: moved on; its webhook didn't arrive",
                         our.id(),
                         our.status(),
-                        their.status());
+                        their.status(),
+                        provider.title());
             }
         }
         return found;
     }
 
-    private static @Nullable UUID ourId(RazorpayXClient.Payout their) {
+    private static @Nullable UUID ourId(PayoutProvider.Payout their) {
         try {
             return their.referenceId() == null ? null : UUID.fromString(their.referenceId());
         } catch (IllegalArgumentException notOurs) {
@@ -330,9 +354,10 @@ class PayoutReconciliation {
             jdbc.sql("""
                             insert into payouts.mismatches
                                 (id, kind, subject, payout_id, user_id, our_paise, their_paise, our_status,
-                                 their_status, detail, state, first_run_id, last_run_id, found_at, last_found_at)
+                                 their_status, detail, currency, state, first_run_id, last_run_id, found_at,
+                                 last_found_at)
                             values (:id, :kind, :subject, :payoutId, :userId, :ourPaise, :theirPaise, :ourStatus,
-                                    :theirStatus, :detail, 'open', :runId, :runId, :now, :now)
+                                    :theirStatus, :detail, :currency, 'open', :runId, :runId, :now, :now)
                             on conflict (kind, subject) do update set
                                 our_paise = excluded.our_paise, their_paise = excluded.their_paise,
                                 our_status = excluded.our_status, their_status = excluded.their_status,
@@ -355,6 +380,7 @@ class PayoutReconciliation {
                     .param("theirPaise", item.theirPaise())
                     .param("ourStatus", item.ourStatus())
                     .param("theirStatus", item.theirStatus())
+                    .param("currency", item.currency())
                     .param(
                             "detail",
                             item.detail().length() > 500 ? item.detail().substring(0, 500) : item.detail())
@@ -437,6 +463,7 @@ class PayoutReconciliation {
             .csv("userId", "user_id")
             .csv("ourPaise", "our_paise")
             .csv("theirPaise", "their_paise")
+            .csv("currency", "currency")
             .csv("detail", "detail")
             .csv("state", "state")
             .csv("foundAt", "found_at")
@@ -496,6 +523,7 @@ class PayoutReconciliation {
                 rs.getObject("user_id", UUID.class),
                 rs.getObject("our_paise", Long.class),
                 rs.getObject("their_paise", Long.class),
+                rs.getString("currency"),
                 rs.getString("our_status"),
                 rs.getString("their_status"),
                 rs.getString("detail"),

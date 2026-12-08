@@ -406,6 +406,8 @@ billing:
 # UPI ID checks-per-day times a day, and confirm a check within check-valid-for. RazorpayX's charge for a payout is
 # paid by IdleO (fees.paid-by: idleo) or the host (host, host-fee-paise a payout): the product owner's business decision.
 payouts:
+  # The host site, where Stripe's own pages send a host back to (ADR 0066).
+  host-site-url: ${NOTIFICATIONS_HOST_SITE_URL:http://localhost:3003}
   minimum-paise: 10000
   weekly-cron: "0 0 10 * * MON"
   balance-check-cron: "0 0 10 * * SUN"

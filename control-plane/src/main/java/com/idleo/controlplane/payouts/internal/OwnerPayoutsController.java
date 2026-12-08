@@ -1,10 +1,13 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.AdminPages;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.NoContactDetails;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.billing.HostPayouts;
 import com.idleo.controlplane.hosts.HostOwners;
@@ -71,6 +74,9 @@ class OwnerPayoutsController {
     private final IdGenerator ids;
     private final Clock clock;
 
+    private final AccountProfiles profiles;
+    private final ConnectedAccounts accounts;
+
     OwnerPayoutsController(
             HostPayouts ledger,
             HostOwners owners,
@@ -85,7 +91,11 @@ class OwnerPayoutsController {
             PlatformTransactionManager transactionManager,
             AuditTrail audit,
             IdGenerator ids,
-            Clock clock) {
+            Clock clock,
+            AccountProfiles profiles,
+            ConnectedAccounts accounts) {
+        this.profiles = profiles;
+        this.accounts = accounts;
         this.ledger = ledger;
         this.owners = owners;
         this.payouts = payouts;
@@ -124,7 +134,7 @@ class OwnerPayoutsController {
      * @param nextPayoutAt the next weekly run
      * @param minimumPaise the least a weekly payout pays
      * @param blockedBy why the next payout can't be made: no-pan, pan-in-review, no-upi, upi-in-review, upi-suspect,
-     *     on-hold; null when it can
+     *     on-hold; outside India (ADR 0066) no-account, started, in_review or needs_more; null when it can
      * @param holdUntil when a hold after a change of UPI ID ends
      * @param financialYear this year, {@code 2026-27}
      * @param yearGrossPaise paid out this financial year before tax
@@ -213,7 +223,9 @@ class OwnerPayoutsController {
                                 session.availableAt()))
                         .toList(),
                 runs.nextPayday(),
-                properties.minimumPaise(),
+                payouts.least(user.id(), Paise.of(properties.minimumPaise()))
+                        .map(Money::minorUnits)
+                        .orElse(PayoutRuns.LEAST.minorUnits()),
                 blockedBy(user.id(), inUse, now),
                 inUse == null ? null : inUse.holdUntil(),
                 year.name(),
@@ -224,6 +236,13 @@ class OwnerPayoutsController {
 
     private @Nullable String blockedBy(UUID userId, PayoutMethods.@Nullable Method inUse, Instant now) {
         var pan = pans.find(userId).orElse(null);
+        if (!profiles.of(userId).inIndia()) {
+            return inUse != null && inUse.payable(now)
+                    ? null
+                    : accounts.of(userId)
+                            .map(PayoutMethods.Method::accountStatus)
+                            .orElse("no-account");
+        }
         if (pan == null || pan.state().equals("rejected")) {
             return "no-pan";
         }
@@ -274,7 +293,7 @@ class OwnerPayoutsController {
     static @Nullable String why(PayoutService.Payout payout) {
         return switch (payout.status()) {
             case "reversed" ->
-                "Your bank sent it back. It's in your earnings again: check your UPI ID before the next" + " payout.";
+                "It was sent back. It's in your earnings again: check Payout details before the next payout.";
             case "failed", "rejected", "cancelled" ->
                 "It didn't go through"
                         + (payout.statusDescription() == null ? "" : ": " + payout.statusDescription())
@@ -346,19 +365,20 @@ class OwnerPayoutsController {
                     "Sign in again: giving up earnings needs a sign-in in the last 10 minutes.");
         }
         if (payouts.open(user.id()).isPresent()) {
-            throw ApiProblem.of(Problem.PAYOUT_IN_PROGRESS, "A payout is on its way to your UPI ID.");
+            throw ApiProblem.of(Problem.PAYOUT_IN_PROGRESS, "A payout is on its way to you.");
         }
         var id = ids.newId();
         long amount = java.util.Objects.requireNonNull(transactions.execute(status -> {
             var given = ledger.forfeit(id, user.id()).minorUnits();
             if (given > 0) {
                 jdbc.sql("""
-                                insert into payouts.forfeits (id, user_id, amount_paise, statement, created_at)
-                                values (:id, :user, :amount, :statement, :now)
+                                insert into payouts.forfeits (id, user_id, amount_paise, currency, statement, created_at)
+                                values (:id, :user, :amount, :currency, :statement, :now)
                                 """)
                         .param("id", id)
                         .param("user", user.id())
                         .param("amount", given)
+                        .param("currency", profiles.of(user.id()).currencyCode())
                         .param("statement", request.statement().strip())
                         .param("now", Timestamp.from(clock.instant()))
                         .update();
