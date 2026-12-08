@@ -109,5 +109,5 @@ Database columns and API fields are still called `…paise`. They hold minor uni
 - A country opens without a release, once its paperwork exists (docs/runbooks/markets.md).
 - We hold a currency position: what renters paid in one currency for what hosts are owed in another. It's `fx_clearing`'s balance, and someone has to exchange it.
 - Changing an English sentence loses its translation until `scripts/words.py` is run and someone translates it again; until then it's shown in English.
-- PDFs are set in Inter, which has no Chinese, Japanese, Korean, Arabic or Indian scripts. A language in one of those needs its font added first.
+- PDFs carry every script a name or an address can be in: Inter first, then Google's Noto Sans (OFL) for each Indian script, Arabic, Hebrew, Thai, Chinese, Japanese and Korean, shaped by the JDK's text layout and embedded letter by letter. The faces are 17 MB of the jar, and another script is one more face in `scripts/fonts/pdf-fonts.sh`.
 - An account that moves country after it has had money needs a new account, or help from us.

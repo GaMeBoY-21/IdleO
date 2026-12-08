@@ -6,6 +6,7 @@ import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PdfStyle;
+import com.idleo.controlplane.PdfText;
 import com.idleo.controlplane.Words;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -187,13 +188,18 @@ class Statements {
             info.setProducer("IdleO");
             var page = new PDPage(PDRectangle.A4);
             pdf.addPage(page);
+            var said = new PdfText(
+                    pdf,
+                    PdfText.reader(
+                            statement.reader().language(), statement.reader().country()));
             var stream = new PDPageContentStream(pdf, page);
             float y = page.getMediaBox().getHeight() - MARGIN;
             try {
                 y = PdfStyle.letterhead(stream, bold, y, MARGIN);
-                y = text(statement, stream, bold, 18, y, "Payout statement");
+                y = text(statement, said, stream, bold, 18, y, "Payout statement");
                 y = text(
                         statement,
+                        said,
                         stream,
                         regular,
                         10,
@@ -202,6 +208,7 @@ class Statements {
                 if (statement.panName() != null) {
                     y = text(
                             statement,
+                            said,
                             stream,
                             regular,
                             10,
@@ -214,9 +221,17 @@ class Statements {
                 }
                 y -= 10;
                 if (statement.india()) {
-                    y = amount(statement, stream, bold, y, "Gross paid out", statement.words(statement.grossPaise()));
                     y = amount(
                             statement,
+                            said,
+                            stream,
+                            bold,
+                            y,
+                            "Gross paid out",
+                            statement.words(statement.grossPaise()));
+                    y = amount(
+                            statement,
+                            said,
                             stream,
                             regular,
                             y,
@@ -224,10 +239,12 @@ class Statements {
                             statement.words(statement.tdsPaise()));
                 }
                 if (statement.feePaise() > 0) {
-                    y = amount(statement, stream, regular, y, "Payout fees", statement.words(statement.feePaise()));
+                    y = amount(
+                            statement, said, stream, regular, y, "Payout fees", statement.words(statement.feePaise()));
                 }
                 y = amount(
                         statement,
+                        said,
                         stream,
                         bold,
                         y,
@@ -235,10 +252,10 @@ class Statements {
                         statement.words(statement.netPaise()));
                 y -= 14;
                 stream.setNonStrokingColor(PdfStyle.LABEL);
-                y = text(statement, stream, bold, 11, y, "Payouts");
+                y = text(statement, said, stream, bold, 11, y, "Payouts");
                 stream.setNonStrokingColor(PdfStyle.INK);
                 if (statement.lines().isEmpty()) {
-                    y = text(statement, stream, regular, 10, y, "No payouts in this year.");
+                    y = text(statement, said, stream, regular, 10, y, "No payouts in this year.");
                 }
                 for (var line : statement.lines()) {
                     if (y < MARGIN + 40) {
@@ -250,6 +267,7 @@ class Statements {
                     }
                     y = text(
                             statement,
+                            said,
                             stream,
                             regular,
                             9,
@@ -268,6 +286,7 @@ class Statements {
                 y -= 14;
                 text(
                         statement,
+                        said,
                         stream,
                         regular,
                         8,
@@ -286,32 +305,31 @@ class Statements {
     }
 
     private float text(
-            Statement statement, PDPageContentStream stream, PDType0Font font, float size, float y, String text)
+            Statement statement,
+            PdfText said,
+            PDPageContentStream stream,
+            PDType0Font font,
+            float size,
+            float y,
+            String text)
             throws IOException {
         float next = y - size * 1.45f;
-        stream.beginText();
-        stream.setFont(font, size);
-        stream.newLineAtOffset(MARGIN, next);
-        stream.showText(PdfStyle.printable(font, words.in(statement.reader().language(), text)));
-        stream.endText();
+        said.show(stream, font, size, MARGIN, next, words.in(statement.reader().language(), text));
         return next;
     }
 
     private float amount(
-            Statement statement, PDPageContentStream stream, PDType0Font font, float y, String label, String money)
+            Statement statement,
+            PdfText said,
+            PDPageContentStream stream,
+            PDType0Font font,
+            float y,
+            String label,
+            String money)
             throws IOException {
         float next = y - 15;
-        stream.beginText();
-        stream.setFont(font, 10);
-        stream.newLineAtOffset(MARGIN, next);
-        stream.showText(PdfStyle.printable(font, words.in(statement.reader().language(), label)));
-        stream.endText();
-        float width = font.getStringWidth(money) / 1000 * 10;
-        stream.beginText();
-        stream.setFont(font, 10);
-        stream.newLineAtOffset(PDRectangle.A4.getWidth() - MARGIN - width, next);
-        stream.showText(money);
-        stream.endText();
+        said.show(stream, font, 10, MARGIN, next, words.in(statement.reader().language(), label));
+        said.show(stream, font, 10, PDRectangle.A4.getWidth() - MARGIN - said.width(font, 10, money), next, money);
         return next;
     }
 

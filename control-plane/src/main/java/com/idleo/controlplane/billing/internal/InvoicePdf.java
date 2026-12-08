@@ -1,8 +1,10 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.Countries;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PdfStyle;
+import com.idleo.controlplane.PdfText;
 import com.idleo.controlplane.Words;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -10,8 +12,6 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.function.UnaryOperator;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -63,7 +63,9 @@ class InvoicePdf {
             info.setModificationDate(issued);
             try (var page1 = new PDPageContentStream(pdf, page)) {
                 var y = PdfStyle.letterhead(page1, bold, page.getMediaBox().getHeight() - MARGIN, MARGIN);
-                var writer = new Writer(page1, y, currency, text -> words.in(language, text));
+                var japan = Countries.name("JP", Locale.ENGLISH).equals(text(document.path("buyer"), "country"));
+                var letters = new PdfText(pdf, japan ? PdfText.reader(language, "JP") : language);
+                var writer = new Writer(page1, letters, y, currency, text -> words.in(language, text));
                 writer.line(bold, 18, text(document, "title"));
                 if (document.hasNonNull("notice")) {
                     writer.line(bold, 11, text(document, "notice"));
@@ -205,11 +207,13 @@ class InvoicePdf {
     /** Writes lines down the page, and amounts right-aligned. */
     private static final class Writer {
         private final PDPageContentStream stream;
+        private final PdfText letters;
         private final String currency;
         private final UnaryOperator<String> said;
         private float y;
 
-        Writer(PDPageContentStream stream, float y, String currency, UnaryOperator<String> said) {
+        Writer(PDPageContentStream stream, PdfText letters, float y, String currency, UnaryOperator<String> said) {
+            this.letters = letters;
             this.said = said;
             this.currency = currency;
             this.stream = stream;
@@ -228,49 +232,18 @@ class InvoicePdf {
         }
 
         void line(PDType0Font font, float size, String text) throws IOException {
-            for (var piece : wrap(
-                    font, size, PdfStyle.printable(font, said.apply(text)), PDRectangle.A4.getWidth() - 2 * MARGIN)) {
+            for (var piece : letters.wrap(font, size, said.apply(text), PDRectangle.A4.getWidth() - 2 * MARGIN)) {
                 y -= size * 1.45f;
-                stream.beginText();
-                stream.setFont(font, size);
-                stream.newLineAtOffset(MARGIN, y);
-                stream.showText(piece);
-                stream.endText();
+                letters.show(stream, font, size, MARGIN, y, piece);
             }
         }
 
         void amount(PDType0Font font, String label, long minorUnits) throws IOException {
             y -= 15;
-            var money = PdfStyle.printable(font, MoneyText.format(Money.of(minorUnits, currency)));
-            stream.beginText();
-            stream.setFont(font, 10);
-            stream.newLineAtOffset(MARGIN, y);
-            stream.showText(PdfStyle.printable(font, said.apply(label)));
-            stream.endText();
-            float width = font.getStringWidth(money) / 1000 * 10;
-            stream.beginText();
-            stream.setFont(font, 10);
-            stream.newLineAtOffset(PDRectangle.A4.getWidth() - MARGIN - width, y);
-            stream.showText(money);
-            stream.endText();
-        }
-
-        private static List<String> wrap(PDType0Font font, float size, String text, float width) throws IOException {
-            var lines = new ArrayList<String>();
-            var current = new StringBuilder();
-            for (var word : text.split(" ")) {
-                var tried = current.isEmpty() ? word : current + " " + word;
-                if (font.getStringWidth(tried) / 1000 * size > width && !current.isEmpty()) {
-                    lines.add(current.toString());
-                    current = new StringBuilder(word);
-                } else {
-                    current = new StringBuilder(tried);
-                }
-            }
-            if (!current.isEmpty()) {
-                lines.add(current.toString());
-            }
-            return lines;
+            var money = MoneyText.format(Money.of(minorUnits, currency));
+            letters.show(stream, font, 10, MARGIN, y, said.apply(label));
+            letters.show(
+                    stream, font, 10, PDRectangle.A4.getWidth() - MARGIN - letters.width(font, 10, money), y, money);
         }
     }
 }
