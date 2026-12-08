@@ -190,7 +190,11 @@ state_of() { awk -v n="$2" '$1 == n {print $2}' <<<"$1"; }
 
 service_ip() { kubectl -n "$1" get service "$2" -o jsonpath='{.spec.clusterIP}'; }
 database="$(service_ip "$namespace" idleo-database-rw):5432"
-pooler="$(service_ip "$namespace" idleo-database-pooler):5432"
+# The pooler only when the chart has it on (database.pooler.enabled).
+pooler=()
+if in_namespace get service idleo-database-pooler >/dev/null 2>&1; then
+  pooler=(pooler)
+fi
 valkey="$(service_ip "$namespace" idleo-valkey):6379"
 dns="$(service_ip kube-system kube-dns):53"
 control_planes=($(in_namespace get pods -l idleo.in/control-plane=true --field-selector=status.phase=Running \
@@ -203,8 +207,9 @@ metadata=169.254.169.254:80
 scanner_pod="$(in_namespace get pods -l app.kubernetes.io/name=scanner -o jsonpath='{.items[0].metadata.name}')"
 canary_load_pod="$(in_namespace get pods -l app.kubernetes.io/name=canary-load -o jsonpath='{.items[0].metadata.name}')"
 prometheus_pod="$(kubectl -n monitoring get pods -l app.kubernetes.io/name=prometheus -o jsonpath='{.items[0].metadata.name}')"
-targets=(postgres="$database" pooler="$pooler" valkey="$valkey" meters="$control_plane_ip:9464" web-port="$control_plane_ip:8080"
+targets=(postgres="$database" valkey="$valkey" meters="$control_plane_ip:9464" web-port="$control_plane_ip:8080"
   scanner-api="$control_plane_ip:8095" dns="$dns" internet="$internet" metadata="$metadata" node-api="$node_ip:6443")
+((${#pooler[@]} == 0)) || targets+=(pooler="$(service_ip "$namespace" idleo-database-pooler):5432")
 
 log "4-7. the network: probing from the web, scanner, control plane, Valkey, canary load and Prometheus pods"
 from_web="$(probe "$namespace" "$web_pod" "${targets[@]}")"
@@ -217,10 +222,10 @@ from_prometheus="$(probe monitoring "$prometheus_pod" "${targets[@]}")"
 printf '%s\n' "web:" "$from_web" "scanner:" "$from_scanner" "control plane:" "$from_control_plane" "valkey:" \
   "$from_valkey" "canary load:" "$from_canary_load" "prometheus:" "$from_prometheus" >>"$out/security-test.log"
 
-for target in postgres pooler valkey meters dns internet; do
+for target in postgres ${pooler[@]+"${pooler[@]}"} valkey meters dns internet; do
   expect 4 "from the web pod: $target" "$(state_of "$from_web" "$target")" closed
 done
-for target in postgres pooler valkey meters web-port; do
+for target in postgres ${pooler[@]+"${pooler[@]}"} valkey meters web-port; do
   expect 5 "from the scanner pod: $target" "$(state_of "$from_scanner" "$target")" closed
 done
 expect 5 "from the scanner pod: its internal API (allowed)" "$(state_of "$from_scanner" scanner-api)" open
@@ -233,7 +238,7 @@ for source in web scanner control_plane valkey canary_load; do
 done
 expect 6 "control: Prometheus reaches the node's API port" "$(state_of "$from_prometheus" node-api)" open
 expect 6 "control: Prometheus reaches the control plane's meters" "$(state_of "$from_prometheus" meters)" open
-for target in postgres pooler valkey internet; do
+for target in postgres ${pooler[@]+"${pooler[@]}"} valkey internet; do
   expect 7 "from the control plane: $target" "$(state_of "$from_control_plane" "$target")" open
 done
 

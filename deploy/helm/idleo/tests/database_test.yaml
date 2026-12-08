@@ -6,7 +6,7 @@ values:
   - ../values-local.yaml
 set:
   images.tag: test
-  database.pooler.bypass: false
+  database.pooler.enabled: true
 templates:
   - templates/database.yaml
   - templates/configmap.yaml

@@ -151,10 +151,11 @@ database:
   # PostgreSQL's connections for each of its instances: at 300 requests a second the control planes had at most 10 in use
   # between them, so 40 is four times that. One more control plane adds clients here, never connections there.
   pooler:
-    # true: the control planes connect to the primary themselves, 10 connections each, and the pooler stands by. The way
-    # round it when it is the trouble (docs/runbooks/database.md "The pooler"), and how it is until the load test has
-    # compared the two on a machine of its own.
-    bypass: true
+    # The switch. Off, there is no pooler: nothing of it is deployed, its image isn't in the release or the nightly scan, and
+    # the control planes connect to the primary themselves, 10 connections each. Off until the load test says it's faster.
+    enabled: false
+    # With it on, the way round it when it is the trouble (docs/runbooks/database.md "The pooler"): it stands by.
+    bypass: false
     instances: 2
     # CloudNativePG's PgBouncer 1.26.1, pinned.
     image: ghcr.io/cloudnative-pg/pgbouncer:1.26.1-202611251233-trixie@sha256:9f648625e11f67f5171f1edd31648c7d02a1a4a5e1b8adf7d4a9db30dce8c22b

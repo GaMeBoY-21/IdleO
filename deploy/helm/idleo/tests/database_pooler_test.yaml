@@ -5,10 +5,19 @@ values:
   - ../values-local.yaml
 set:
   images.tag: test
+  database.pooler.enabled: true
 templates:
   - templates/database-pooler.yaml
   - templates/database.yaml
+  - templates/configmap.yaml
 tests:
+  - it: isn't there at all while its switch is off, and the control planes go to the primary
+    set: { database.pooler.enabled: false }
+    asserts:
+      - hasDocuments: { count: 0 }
+        template: templates/database-pooler.yaml
+      - matchRegex: { path: data.SPRING_DATASOURCE_URL, pattern: "^jdbc:postgresql://idleo-database-rw:5432/" }
+        template: templates/configmap.yaml
   - it: lends a connection for a transaction, over TLS, to the primary
     template: templates/database-pooler.yaml
     documentSelector: { path: kind, value: Pooler }

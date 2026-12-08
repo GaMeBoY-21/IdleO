@@ -1,3 +1,4 @@
+{{- if .Values.database.pooler.enabled }}
 {{- $db := .Values.database }}
 {{- $pooler := $db.pooler }}
 # The pooler (ADR 0065): PgBouncer, CloudNativePG's Pooler, between the control planes and the primary. A connection to
@@ -98,3 +99,4 @@ spec:
       ports:
         - { port: 5432, protocol: TCP }
     {{- include "idleo.apiServerEgress" . | nindent 4 }}
+{{- end }}

@@ -30,6 +30,8 @@ There is no superuser login over the network (`enableSuperuserAccess: false`); `
 
 ## The pooler
 
+**Off until the load test says it's faster** (`database.pooler.enabled`): while it's off, none of this is deployed and the control planes connect to the primary themselves. Turn it on in `deploy/helm/idleo/values.yaml`, with its image at CloudNativePG's newest build (the nightly scan reads it from then on).
+
 PgBouncer, two pods, CloudNativePG's `Pooler` (ADR 0065, `templates/database-pooler.yaml`). Each control plane has its own connections to it, and a transaction borrows one of the few PostgreSQL has, so adding a control plane adds none to the database. It follows the primary through a failover.
 
 ```sh

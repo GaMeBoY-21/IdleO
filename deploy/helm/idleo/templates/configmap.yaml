@@ -8,7 +8,7 @@ metadata:
 data:
   SPRING_PROFILES_ACTIVE: {{ .Values.controlPlane.profiles | quote }}
   INGRESS_PROXIES: {{ .Values.controlPlane.ingressProxies | quote }}
-  SPRING_DATASOURCE_URL: {{ ternary (include "idleo.databaseUrl" (list . "idleo-database")) (include "idleo.databasePoolerUrl" .) .Values.database.pooler.bypass | quote }}
+  SPRING_DATASOURCE_URL: {{ ternary (include "idleo.databasePoolerUrl" .) (include "idleo.databaseUrl" (list . "idleo-database")) (and .Values.database.pooler.enabled (not .Values.database.pooler.bypass)) | quote }}
   DATABASE_DIRECT_URL: {{ include "idleo.databaseUrl" (list . "idleo-database") | quote }}
   DATABASE_STANDBY_URL: {{ include "idleo.databaseStandbyUrl" (list . "idleo-database") | quote }}
   SPRING_DATASOURCE_USERNAME: idleo_app

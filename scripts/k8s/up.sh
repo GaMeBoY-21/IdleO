@@ -166,8 +166,8 @@ if [[ "$gitops" == false ]]; then
     values+=(-f deploy/helm/idleo/values-load.yaml)
     # LOAD_POOLER=on or off, to compare them; otherwise as the chart, and so production, has it.
     case "${LOAD_POOLER:-chart}" in
-      on) values+=(--set database.pooler.bypass=false) ;;
-      off) values+=(--set database.pooler.bypass=true) ;;
+      on) values+=(--set database.pooler.enabled=true) ;;
+      off) values+=(--set database.pooler.enabled=false) ;;
     esac
   fi
   helm upgrade --install idleo deploy/helm/idleo --namespace "$namespace" "${values[@]}" \
