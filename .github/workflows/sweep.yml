@@ -1,0 +1,128 @@
+name: sweep
+
+# The sweep (web/README.md "The sweep"): every page of the four sites in every state it can be in, looked at at every width, with
+# everything on it pressed, on a laptop and on a phone; the same in two pseudo-languages, one of them right to left, for words
+# that can't be translated and layouts that can't hold them; the marketing pages in Chrome, Safari and Firefox; and the Windows
+# app's two windows, every screen and failure, from its browser preview. It fails on anything it finds. The sites are built against fixtures, so it needs no stack. Every night, and by hand.
+on:
+  schedule:
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  press:
+    name: sweep ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: laptop 1, project: sweep-laptop, shard: 1/5, pseudo: "", browsers: chromium }
+          - { name: laptop 2, project: sweep-laptop, shard: 2/5, pseudo: "", browsers: chromium }
+          - { name: laptop 3, project: sweep-laptop, shard: 3/5, pseudo: "", browsers: chromium }
+          - { name: laptop 4, project: sweep-laptop, shard: 4/5, pseudo: "", browsers: chromium }
+          - { name: laptop 5, project: sweep-laptop, shard: 5/5, pseudo: "", browsers: chromium }
+          - { name: phone 1, project: sweep-phone, shard: 1/4, pseudo: "", browsers: chromium }
+          - { name: phone 2, project: sweep-phone, shard: 2/4, pseudo: "", browsers: chromium }
+          - { name: phone 3, project: sweep-phone, shard: 3/4, pseudo: "", browsers: chromium }
+          - { name: phone 4, project: sweep-phone, shard: 4/4, pseudo: "", browsers: chromium }
+          - { name: languages laptop, project: sweep-laptop, shard: 1/1, pseudo: "1", browsers: chromium }
+          - { name: languages phone, project: sweep-phone, shard: 1/1, pseudo: "1", browsers: chromium }
+          - { name: landing, project: sweep-landing-*, shard: 1/1, pseudo: "", browsers: chromium firefox webkit }
+          - { name: windows app, project: sweep-windows, shard: 1/1, pseudo: "", browsers: chromium, preview: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install Playwright's browsers and their system libraries
+        env:
+          BROWSERS: ${{ matrix.browsers }}
+        run: |
+          read -ra browsers <<<"$BROWSERS"
+          scripts/e2e/install-browser.sh "${browsers[@]}"
+      - name: The sign-in server the sites sign in with; the API answers from fixtures
+        run: docker compose -f control-plane/compose.yaml up -d sign-in
+      - name: Install the pinned Rust toolchain
+        if: matrix.preview
+        working-directory: agent
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: matrix.preview
+        with:
+          workspaces: agent
+      - name: The Windows app's browser preview
+        if: matrix.preview
+        working-directory: agent
+        run: cargo run -p setup --example preview
+      - name: Build the four sites against the fixtures' API
+        working-directory: web
+        env:
+          SWEEP_PSEUDO: ${{ matrix.pseudo }}
+        run: node e2e/sweep/build.ts
+      - name: Press everything
+        working-directory: web
+        env:
+          PROJECT: ${{ matrix.project }}
+          SHARD: ${{ matrix.shard }}
+          SWEEP_PSEUDO: ${{ matrix.pseudo }}
+        run: node e2e/sweep/run.ts --out ../sweep --project "$PROJECT" --shard "$SHARD" --workers 4
+      # What was covered and what was found, as text.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sweep-${{ matrix.name }}
+          path: sweep
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sweep:
+    name: sweep
+    needs: press
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sweep-*
+          path: sweep
+          merge-multiple: true
+      # Only Node's own imports: no install needed.
+      - name: Everything it covered and found, on one page
+        working-directory: web
+        run: node e2e/sweep/run.ts --report-only --out ../sweep | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Every job passed
+        env:
+          RESULT: ${{ needs.press.result }}
+        run: |
+          echo "the jobs ended: $RESULT"
+          [[ "$RESULT" == success ]]
+      - if: always()
+        uses: ./.github/actions/report-suite
+        with:
+          suite: sweep
+          status: ${{ job.status }}
+          endpoint: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
+          authorization: ${{ secrets.GRAFANA_CLOUD_OTLP_AUTHORIZATION }}

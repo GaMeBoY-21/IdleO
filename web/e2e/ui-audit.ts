@@ -16,7 +16,7 @@ const INTER_SIZES: number[] = Object.values(typeScale).map(([size]) => size);
 
 /** Words that are names, so a title with them in capitals is still sentence case. */
 const PROPER = new Set(
-  "IdleO idleo GPU GPUs CPU UPI PAN GST GSTIN IFSC CLI API SDK India Indian Windows Linux RTX NVIDIA CUDA Razorpay RazorpayX IST UTC Terms Privacy Docker Python LoRA QLoRA ID IDs URL TDS KYC SLA OK Wi-Fi PDF CSV JSON".split(
+  "IdleO idleo GeForce Laptop GPU GPUs CPU UPI PAN GST GSTIN IFSC CLI API SDK India Indian Windows Linux RTX NVIDIA CUDA Razorpay RazorpayX IST UTC Terms Privacy Docker Python LoRA QLoRA ID IDs URL TDS KYC SLA OK Wi-Fi PDF CSV JSON".split(
     " ",
   ),
 );
@@ -53,17 +53,27 @@ export async function audit(
       const main: HTMLElement = document.querySelector("main") ?? document.body;
       // What's read as words: code samples and reference tables (the docs) name codes and numbers on purpose.
       const prose = main.cloneNode(true) as HTMLElement;
-      prose.querySelectorAll("code, pre, kbd, samp, .docs table").forEach((element) => element.remove());
+      prose
+        .querySelectorAll("code, pre, kbd, samp, .mk-mono, .docs table")
+        .forEach((element) => element.remove());
       document.body.append(prose);
-      prose.style.position = "absolute";
-      prose.style.visibility = "hidden";
+      // Drawn, or it has no text to read: only beyond the window's edge, and for this one moment.
+      prose.style.position = "fixed";
+      prose.style.insetInlineStart = "-99999px";
       const text = prose.innerText;
       prose.remove();
 
       // Layout: nothing scrolls sideways; nothing is cut off; a truncated name shows its whole value on hover or focus.
       const overflow = document.documentElement.scrollWidth - window.innerWidth;
       if (overflow > 0) {
-        add("no-horizontal-scroll", "P0", `the page scrolls sideways by ${overflow} px`);
+        const widest = [...main.querySelectorAll("*")]
+          .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1)
+          .pop();
+        add(
+          "no-horizontal-scroll",
+          "P0",
+          `the page scrolls sideways${widest ? `, from ${describe(widest)} (${String(widest.getAttribute("class")).slice(0, 60)})` : ""}`,
+        );
       }
       for (const element of main.querySelectorAll("*")) {
         if (
@@ -242,7 +252,9 @@ export async function audit(
       };
       for (const element of main.querySelectorAll("h1,h2,h3,h4,button,label,th,[role='tab']")) {
         const value = element.textContent.trim().replace(/\s+/g, " ");
-        if (visible(element) && value && value.length < 80 && !cased(value)) {
+        // A signature in the SDK's reference is code, whatever it's set in; a headline of short sentences isn't title case.
+        const code = element.closest(".docs") && /[()[\]]/.test(value);
+        if (visible(element) && value && value.length < 80 && !code && !value.split(/[.?!] /).every(cased)) {
           add("sentence-case", "P2", `${describe(element)} is in title case`);
         }
       }
@@ -280,7 +292,8 @@ export async function audit(
       if (headings.length !== 1) {
         add("one-page-title", "P1", `${headings.length} visible h1 headings`);
       }
-      if (!document.title.trim() || !/[—–|·-]/.test(document.title)) {
+      const front = location.pathname === "/" && document.title.includes(":");
+      if (!document.title.trim() || (!front && !/[—–|·-]/.test(document.title))) {
         add("tab-title-names-the-page", "P1", `the tab title "${document.title}" doesn't name the page`);
       }
 
@@ -324,7 +337,13 @@ export async function audit(
       found.push({
         rule: `axe-${violation.id}`,
         severity: violation.impact === "critical" || violation.impact === "serious" ? "P0" : "P1",
-        detail: `${violation.help} (${violation.nodes.length} element${violation.nodes.length === 1 ? "" : "s"})`,
+        detail: `${violation.help}: ${violation.nodes
+          .slice(0, 3)
+          .map(
+            (node) =>
+              `${node.html.slice(0, 120)} (${(node.failureSummary ?? "").split("\n")[1]?.trim().slice(0, 130) ?? ""})`,
+          )
+          .join(" | ")}`,
       });
     }
   }

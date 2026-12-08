@@ -1,6 +1,7 @@
 import * as credit from "./fixtures-credit";
 import * as data from "./fixtures";
 import * as images from "./fixtures-images";
+import * as privacy from "./fixtures-privacy";
 import * as publicData from "./fixtures-public";
 import * as support from "./fixtures-support";
 import * as trust from "./fixtures-trust";
@@ -22,6 +23,10 @@ export const RUNNING =
 export const renterApi = (): Record<string, Answer> => ({
   "/v1/me": { json: data.me(), etag: '"3"' },
   "/v1/me/notifications": { json: data.notificationChoices() },
+  "/v1/me/data": { json: privacy.yourData() },
+  "/v1/me/exports": { json: privacy.exportReady() },
+  "/v1/me/deletion": { json: privacy.deletionNone() },
+  "/v1/me/enforcements": { json: { enforcements: [] } },
   "/v1/templates": { json: data.templates },
   "/v1/wallet": { json: data.asha.wallet },
   "/v1/wallet/transactions": { json: data.history(0) },

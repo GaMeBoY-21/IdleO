@@ -77,6 +77,7 @@ A production build needs Firebase's settings (`VITE_AUTH=firebase`, `VITE_FIREBA
 | `pnpm lighthouse` | The performance and accessibility budgets on sign-in, Home, Book, the session screen, the host site's home and one laptop (on the host site's address), the 10 MiB log test, then `lhci assert` |
 | `pnpm screenshots <group…>` | What isn't a web page, as pictures, into `../private/screens/<date>/<group>/`: `windows-setup` (the setup window's every screen at 720 × 520, from `agent/setup/dev/preview.js`), `emails` and `pdfs` (the control plane's sample tests), `tray` (the tray's icons), and `sheet`, all of them on one page `../private/screens/<date>/index.html`. The web's screens are `pnpm ui-review`'s |
 | `pnpm ui-review` | The UI review (below): every screen of every site in each state, at five widths and both themes, into `../private/ui-review/<date>/` |
+| `node e2e/sweep/build.ts && node e2e/sweep/run.ts` | The sweep (below): everything on every page pressed, and what it found, as text, into `../private/sweep/<date>/` |
 | `pnpm brand-assets` | Draws the icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `favicon.ico`) and the share picture (`og-image.png`) into `public/` from `public/icon.svg`; the output is committed |
 
 CI runs all of them: `.github/workflows/web.yml`, and `scripts/e2e/agent-online.sh --web` for the browser checks against the real stack. The end-to-end workflow runs the web journeys too.
@@ -195,7 +196,25 @@ Two sources of pictures:
 - **the sweep** (e2e/ui-review.spec.ts): every page of every site (the sites' screen lists, the console's records, the website's built pages) in six states of its data, made from the sites' fixtures (e2e/fixtures-sites.ts, the console's `routes()`) in one place: `full`; `loading` (every request but the frame's held); `error` (every request but the frame's answered 503, once the retries are spent); `empty` (every list emptied); `long` (every name, title and description made long, with a long unbroken word, every email long); and `many` (every list 60 long);
 - **the screens specs** (`*-screens.spec.ts`): every state they draw (a sheet open, a menu, a form's error), each `capture()` pictured and checked instead of failing, at the same widths.
 
-To run it: the development sign-in server (`docker compose -p idleo-review -f ../control-plane/compose.yaml up -d sign-in`), and the four sites built against the fixtures' API, with the settings `.github/workflows/ui-review.yml` uses (`VITE_API_URL=http://localhost:8180` and the rest): `pnpm build && pnpm build:site`. It serves each site that isn't answering from its build. All of it takes about four hours on a laptop; `--widths 1440,390 --themes dark --states full,error --no-specs` narrows it, `--grep` picks pages, `--index-only` lays out the pictures again, and `--before <an earlier run's folder>` adds a before-and-after page per site, the two side by side. On GitHub: Actions → ui-review → Run workflow (with an earlier run's id to compare), one job per width and theme; the `ui-review` artifact holds the pages.
+To run it: the development sign-in server (`docker compose -p idleo-review -f ../control-plane/compose.yaml up -d sign-in`), and the four sites built against the fixtures' API: `node e2e/sweep/build.ts`. It serves each site that isn't answering from its build. All of it takes about four hours on a laptop; `--widths 1440,390 --themes dark --states full,error --no-specs` narrows it, `--grep` picks pages, `--index-only` lays out the pictures again, and `--before <an earlier run's folder>` adds a before-and-after page per site, the two side by side. On GitHub: Actions → ui-review → Run workflow (with an earlier run's id to compare), one job per width and theme; the `ui-review` artifact holds the pages.
+
+## The sweep
+
+`e2e/sweep/` presses everything, every night (`.github/workflows/sweep.yml`), and fails on anything it finds, so nothing that's fixed comes back. It takes no pictures: it reports text (`report.txt`), each problem once, with the pages it shows on.
+
+- **Every page** of the four sites, from their own screen lists (`e2e/places.ts`, the UI review's too), so a new screen is in it without being added.
+- **In every state it can be in** (`states.ts`): the UI review's six, and a first sign-in, an account with no invite code yet, one on hold, one in a country that isn't open, currencies with two, no and three decimals, a sign-in that ran out, a slow API and no connection.
+- **Looked at** at 1440, 1280, 768 and 390 px: nothing past the side, cut off or drawn over other text; nothing blank; no code, raw time or title case in the words; axe.
+- **Pressed** (`press.ts`): every link followed and Back pressed; every button, menu item, tab and switch, which must do something; every field filled; every dialog opened, pressed through, and closed with Esc, which gives focus back; every form sent empty, with nonsense, and filled in. A disabled control must say why.
+- **Against the API's contract** (`contract.ts`): `api/openapi.yaml` answers every write with a body its schema allows, and checks what the screen sent. A form that sends what the API would only refuse is a problem, and so is any console error or failed request.
+- **In two pseudo-languages** (`--pseudo`, `scripts/pseudo-words.ts`), accented and 40% longer, one of them right to left: plain English left on the page is a sentence that can't be translated, and a layout that breaks would break in German or Arabic.
+- **The marketing pages** in Chrome, Safari, Firefox and an iPhone (`landing.spec.ts`). The live scene needs a real GPU: `SWEEP_GPU=1 node e2e/sweep/run.ts --project "sweep-landing-*"` on a Mac also scrolls the whole journey at a quarter of the CPU's speed, resizes it halfway and takes its GPU away.
+
+- **The Windows app's two windows** (`windows.spec.ts`, ADR 0061): setup, every step and failure, and the IdleO window, each tab in each state, in both themes, from the browser preview (`cargo run -p setup --example preview`, from `agent/`).
+
+`--grep "host /laptop"`, `--states full,empty`, `--project sweep-phone` and `--look-only` narrow it. It needs the development sign-in server, as the UI review does, and no stack.
+
+A problem it finds is fixed where it comes from, in the shared piece, never by leaving it out of the sweep.
 
 ## The component gallery
 

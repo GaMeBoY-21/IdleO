@@ -37,3 +37,6 @@ dist-site-local/
 dist-website/
 dist-website-sourcemaps/
 dist-website-local/
+
+# The sweep's build in the pseudo-languages (e2e/sweep/run.ts --pseudo).
+dist-pseudo*

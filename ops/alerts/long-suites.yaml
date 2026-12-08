@@ -87,6 +87,22 @@ groups:
         annotations:
           summary: The money races haven't reported for 30 hours.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
+      - alert: SweepSuiteFailing
+        expr: last_over_time(idleo_suite_passed{suite="sweep"}[30h]) == 0
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The sweep of every page and control found something on main or on its schedule.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-failing
+      - alert: SweepSuiteMissing
+        expr: absent_over_time(idleo_suite_passed{suite="sweep"}[30h])
+        labels:
+          severity: digest
+          env: ci
+        annotations:
+          summary: The sweep of every page and control hasn't reported for 30 hours.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#long-suite-missing
       - alert: ApiFuzzSuiteFailing
         expr: last_over_time(idleo_suite_passed{suite="api-fuzz"}[30h]) == 0
         labels:

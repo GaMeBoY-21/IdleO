@@ -36,6 +36,37 @@ const reviewProjects = process.env.UI_REVIEW_DIR
     )
   : [];
 
+/**
+ * The sweep (e2e/sweep/run.ts): every page pressed, on a laptop and on a phone, and the marketing pages in each browser's engine,
+ * only when SWEEP_DIR is set. No traces: one of some hundred presses takes ten times as long as pressing them, and the report
+ * says what was pressed.
+ */
+const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
+const gpu = { channel: "chromium", launchOptions: { args: ["--use-angle=metal", "--ignore-gpu-blocklist"] } };
+const sweepProjects = process.env.SWEEP_DIR
+  ? [
+      { name: "sweep-laptop", testMatch: "sweep/sweep.spec.ts", use: { ...desktop } },
+      { name: "sweep-phone", testMatch: "sweep/sweep.spec.ts", use: { ...phone, deviceScaleFactor: 1 } },
+      {
+        name: "sweep-landing-chrome",
+        testMatch: "sweep/landing.spec.ts",
+        use: { ...desktop, ...(process.env.SWEEP_GPU ? gpu : {}) },
+      },
+      {
+        name: "sweep-landing-safari",
+        testMatch: "sweep/landing.spec.ts",
+        use: { ...devices["Desktop Safari"], ...desktop },
+      },
+      {
+        name: "sweep-landing-firefox",
+        testMatch: "sweep/landing.spec.ts",
+        use: { ...devices["Desktop Firefox"], ...desktop },
+      },
+      { name: "sweep-windows", testMatch: "sweep/windows.spec.ts", use: { ...desktop } },
+      { name: "sweep-landing-iphone", testMatch: "sweep/landing.spec.ts", use: { ...devices["iPhone 15"] } },
+    ].map((project) => ({ ...project, use: { ...project.use, trace: "off" as const }, timeout: 600_000 }))
+  : [];
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -58,6 +89,7 @@ export default defineConfig({
   },
   projects: [
     ...reviewProjects,
+    ...sweepProjects,
     {
       name: "screens-phone-light",
       testMatch: /(screens|admin-console|admin-actions|admin-first-load|layout-shift|firebase)\.spec\.ts/,

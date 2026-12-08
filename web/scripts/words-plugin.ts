@@ -1,8 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
-const folder = fileURLToPath(new URL("../../locales/", import.meta.url));
+/** Where the languages are: locales/, or for the sweep's local build its pseudo-languages' own folder (scripts/pseudo-words.ts). */
+const folder = process.env.IDLEO_LOCALES
+  ? `${resolve(process.env.IDLEO_LOCALES)}/`
+  : fileURLToPath(new URL("../../locales/", import.meta.url));
+if (process.env.IDLEO_LOCALES && process.env.IDLEO_DEPLOYMENT !== "local") {
+  throw new Error("IDLEO_LOCALES is for a local build alone: a deployed one speaks what's in locales/");
+}
 const source = fileURLToPath(new URL("../src/", import.meta.url));
 
 /** The languages there are beside English, by their files. */
