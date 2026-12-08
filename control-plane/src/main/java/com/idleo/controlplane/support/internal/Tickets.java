@@ -1,5 +1,7 @@
 package com.idleo.controlplane.support.internal;
 
+import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.ContactDetails;
 import com.idleo.controlplane.IdGenerator;
@@ -66,6 +68,8 @@ class Tickets {
     private final AccountEmails emails;
     private final AuditTrail audit;
 
+    private final AccountProfiles profiles;
+
     Tickets(
             JdbcClient jdbc,
             TransactionTemplate transactions,
@@ -75,7 +79,9 @@ class Tickets {
             SessionOutcomes sessions,
             HostOwners hosts,
             AccountEmails emails,
-            AuditTrail audit) {
+            AuditTrail audit,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.ids = ids;
@@ -167,6 +173,7 @@ class Tickets {
         });
         emails.sendOnce(
                 ticket.replyTo(),
+                userId == null ? AccountProfile.INDIA : profiles.of(userId),
                 messageId("received", ticket.id()),
                 "We've got your message (#" + ticket.number() + ")",
                 "Thank you. A person reads every message"
@@ -278,6 +285,7 @@ class Tickets {
         if (address != null && !address.isBlank()) {
             emails.sendOnce(
                     address,
+                    answered.userId() == null ? AccountProfile.INDIA : profiles.of(answered.userId()),
                     messageId("answer:" + answered.updatedAt(), answered.id()),
                     "Re: your message (#" + answered.number() + ")",
                     body.strip() + "\n\nReply here, not by email: our address takes no replies. "

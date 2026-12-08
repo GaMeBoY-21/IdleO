@@ -117,8 +117,11 @@ public record LegalSettings(
             @NotNull Duration abuseReviews,
             @NotNull Duration registryTokens) {}
 
-    /** How soon a privacy request or a grievance is answered: at most 90 days, whatever the setting. */
-    public record Support(@NotNull @DurationMax(days = 90) Duration responseDue) {}
+    /**
+     * How soon a privacy request or a grievance is answered, whatever the setting: within the shortest of every law's times (ADR
+     * 0066). GDPR and the UK's give one month, whose shortest is 28 days; California's 45 days; India's DPDP rules 90.
+     */
+    public record Support(@NotNull @DurationMax(days = 28) Duration responseDue) {}
 
     /** The grievance officer, as the Contact and Privacy pages name them. */
     public record Grievance(
@@ -126,8 +129,8 @@ public record LegalSettings(
             @NotBlank String email,
             @NotBlank String postalAddress) {}
 
-    /** How long a confirmed deletion waits, for the person to change their mind. */
-    public record Erasure(@NotNull Duration waitingPeriod) {}
+    /** How long a confirmed deletion waits, for the person to change their mind; short enough that it's done within every law's time. */
+    public record Erasure(@NotNull @DurationMax(days = 14) Duration waitingPeriod) {}
 
     /** The Terms and privacy notice in force, by version, and the age a person must confirm. */
     public record Notices(

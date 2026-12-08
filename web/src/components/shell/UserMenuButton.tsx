@@ -53,7 +53,7 @@ export const MenuFace = forwardRef<
         </span>
       )}
       {!tab && !collapsed && (
-        <span aria-hidden="true" className="min-w-0 flex-1 truncate text-left">
+        <span aria-hidden="true" className="min-w-0 flex-1 truncate text-start">
           {name}
         </span>
       )}

@@ -17,6 +17,7 @@ COPY control-plane/pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline -DexcludeReactor=true
 COPY proto /src/proto
 COPY templates/catalog.yaml /src/templates/catalog.yaml
+COPY locales /src/locales
 COPY api/endings.json api/cuda-drivers.json /src/api/
 COPY control-plane/src src
 # The tests run in CI's control-plane workflow, not here.

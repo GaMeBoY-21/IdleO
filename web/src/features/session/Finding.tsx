@@ -60,7 +60,7 @@ export function Finding({
   const asked = (
     <Tile className="flex flex-col gap-2">
       <TileLabel>What you asked for</TileLabel>
-      <ul className="flex w-full flex-col gap-2 text-left">
+      <ul className="flex w-full flex-col gap-2 text-start">
         {inputs.map((input) => (
           <Row key={input.name} done>
             {`${input.label} · ${inputLine(input)}`}

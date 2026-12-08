@@ -120,7 +120,7 @@ function PaletteBox({ close }: { close: () => void }) {
                   onMouseMove={() => setActive(index)}
                   onClick={() => go(place)}
                   className={cn(
-                    "flex min-h-control items-center gap-2 rounded-control px-2 text-left text-button pointer-coarse:min-h-touch",
+                    "flex min-h-control items-center gap-2 rounded-control px-2 text-start text-button pointer-coarse:min-h-touch",
                     index === active ? "bg-surface-3 text-ink" : "text-ink-muted",
                   )}
                 >

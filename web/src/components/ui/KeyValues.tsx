@@ -49,7 +49,7 @@ export function KeyValueList({
           <dd
             className={cn(
               "min-w-0",
-              layout === "split" ? "flex-1 text-right font-semibold break-words" : "break-words",
+              layout === "split" ? "flex-1 text-end font-semibold break-words" : "break-words",
             )}
           >
             {value}

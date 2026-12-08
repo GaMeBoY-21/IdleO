@@ -104,7 +104,7 @@ export function LogPanel({
           {copied ? `Copied ${formatCount(shown.length)} lines` : following && live ? "Following live" : ""}
         </p>
         <button type="button" className={logButton} onClick={() => void copy()}>
-          <Copy aria-hidden="true" className="mr-2 inline size-4" strokeWidth={1.75} />
+          <Copy aria-hidden="true" className="me-2 inline size-4" strokeWidth={1.75} />
           Copy
         </button>
         <button
@@ -114,7 +114,7 @@ export function LogPanel({
           aria-busy={downloading || undefined}
           onClick={() => void download()}
         >
-          <Download aria-hidden="true" className="mr-2 inline size-4" strokeWidth={1.75} />
+          <Download aria-hidden="true" className="me-2 inline size-4" strokeWidth={1.75} />
           Download
         </button>
       </div>
@@ -149,7 +149,7 @@ export function LogPanel({
           ))}
         </div>
         {!following && (
-          <Button variant="primary" className="absolute right-3 bottom-3" onClick={latest}>
+          <Button variant="primary" className="absolute end-3 bottom-3" onClick={latest}>
             <ArrowDown aria-hidden="true" className="size-4" strokeWidth={1.75} />
             Jump to latest
           </Button>
@@ -225,7 +225,7 @@ const Block = memo(function Block({ block }: { block: LogBlock }) {
   if (block.kind === "attempt") {
     return (
       <div className="flex h-4.5 items-center gap-2 border-t border-hairline font-sans text-ink-subtle">
-        <span className="-mt-px bg-canvas pr-2 text-caption">
+        <span className="-mt-px bg-canvas pe-2 text-caption">
           Attempt {block.attempt}: moved to another host
         </span>
       </div>

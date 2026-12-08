@@ -287,7 +287,7 @@ export function PriceForm({
 /** A figure in a box of its own width, so it never moves as it arrives; a placeholder line while it hasn't. */
 function Fixed({ width, loading, children }: { width: string; loading: boolean; children: React.ReactNode }) {
   return (
-    <span className={`inline-block text-right tabular ${width}`}>
+    <span className={`inline-block text-end tabular ${width}`}>
       {loading ? <SkeletonLine size="small" width="w-full" /> : children}
     </span>
   );

@@ -10,8 +10,11 @@ The console lists what's missing beside the switch (**Platform → Countries →
 2. **Payments.** Stripe, or another provider, in that company's name. The keys go in the environment's SOPS Secret, never in a file or a chat.
 3. **Payouts, for hosting.** Stripe Connect has to support paying people in that country. Where no provider pays, nobody can host, and the host site says so.
 4. **Tax.** Registered where the law asks for it, and the registration added in Stripe Tax.
-5. **Legal texts from a lawyer:** the Terms, the privacy notice, the host terms and the refund policy. Their versions go in `legal.texts.<set>`, and the country uses that set. A version with "draft" in it never counts.
-6. **An exchange rate.** The European Central Bank publishes about thirty currencies. A country whose own currency isn't one of them uses US dollars.
+5. **Legal texts from a lawyer:** the Terms, the privacy notice, the host terms and the refund policy. The pages go in `docs/site/legal/<set>/` and their versions in `legal.texts.<set>`, in one commit, and the country uses that set. A version with "draft" in it never counts.
+6. **The personal-data map, read by that lawyer:** the lawful basis of each purpose, the times we answer in, and the terms for moving data between countries (docs/reference/personal-data-map.md).
+7. **An exchange rate.** The European Central Bank publishes about thirty currencies. A country whose own currency isn't one of them uses US dollars.
+
+A language isn't required: without a translation, people there read English. To add one, see [locales/README.md](../../locales/README.md).
 
 ## Open it
 

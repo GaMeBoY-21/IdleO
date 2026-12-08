@@ -16,8 +16,8 @@ export interface Column {
   hidden?: boolean;
 }
 
-export const HEADING = "py-2 pr-4 text-left text-caption font-medium text-ink-subtle last:pr-0";
-export const NUMERIC = "text-right tabular";
+export const HEADING = "py-2 pe-4 text-start text-caption font-medium text-ink-subtle last:pe-0";
+export const NUMERIC = "text-end tabular";
 
 export function DataTable({
   caption,
@@ -67,7 +67,7 @@ export function DataCell({
   className?: string;
 }) {
   return (
-    <td className={cn("py-2 pr-4 align-middle last:pr-0", numeric && NUMERIC, className)}>{children}</td>
+    <td className={cn("py-2 pe-4 align-middle last:pe-0", numeric && NUMERIC, className)}>{children}</td>
   );
 }
 
@@ -78,7 +78,7 @@ export function DataGroup({ label, span }: { label: ReactNode; span: number }) {
       <th
         scope="colgroup"
         colSpan={span}
-        className="pt-6 pb-2 text-left text-small font-medium text-ink-subtle"
+        className="pt-6 pb-2 text-start text-small font-medium text-ink-subtle"
       >
         {label}
       </th>

@@ -1,0 +1,7 @@
+# Legal pages
+
+One folder for each set of legal texts (ADR 0066), named as `legal.texts` in the control plane's settings names it: `in` is India's. A country uses the set its market says.
+
+A set has four pages, each a lawyer's text in Markdown: `terms.md`, `privacy.md`, `host-terms.md` and `refunds.md`. A page with no file says "Being drafted." and invents nothing. India's are at `/terms/`, `/privacy/`, `/host-terms/` and `/refunds/`; another set's are in its own folder, `/legal/eu/terms/`.
+
+To put a lawyer's text in force: add its file here, and in the same commit set its version in `legal.texts.<set>` to the lawyer's own, without "draft" in it. Everyone in those countries is then asked to accept it once. While an open country's version still says "draft", production refuses to start.

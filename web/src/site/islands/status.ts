@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 /**
  * The footer's status line (ADR 0056): whether IdleO is in maintenance, or any part of it is paused, from GET
  * /v1/public/status once the page has loaded, in the words the control plane gives. Its line keeps its height from the
@@ -32,7 +33,7 @@ if (line && api) {
             .then((response) => (response.ok ? (response.json() as Promise<PublicStatus>) : null))
             .then((status) => {
               if (status) {
-                line.textContent = statusLine(status, line.dataset.fine ?? "");
+                line.textContent = say(statusLine(status, line.dataset.fine ?? ""));
               }
             })
             .catch(() => undefined),

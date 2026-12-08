@@ -17,6 +17,7 @@ import { Link } from "wouter";
 import { nav } from "@site/site";
 import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
+import { RegionRow } from "./RegionRow";
 
 const METHODS: Record<string, string> = { google: "Google", "email-link": "An email link" };
 
@@ -75,6 +76,7 @@ export function Account() {
                   </Link>
                 }
               />
+              {me.data && <RegionRow region={me.data.region} />}
               {(!me.data || methods !== "") && (
                 <Fact label="Signed in with" value={me.data ? methods : undefined} />
               )}

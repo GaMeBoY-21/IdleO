@@ -1,10 +1,12 @@
 package com.idleo.controlplane.privacy.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.SecurityLog;
 import com.idleo.controlplane.identity.UserDirectory;
@@ -62,6 +64,8 @@ class Deletions {
     private final AuditTrail audit;
     private final SecureRandom random = new SecureRandom();
 
+    private final AccountProfiles profiles;
+
     Deletions(
             JdbcClient jdbc,
             TransactionTemplate transactions,
@@ -73,7 +77,9 @@ class Deletions {
             UserDirectory users,
             AccountEmails emails,
             SecurityLog security,
-            AuditTrail audit) {
+            AuditTrail audit,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.ids = ids;
@@ -230,6 +236,7 @@ class Deletions {
         });
         emails.sendOnce(
                 address,
+                profiles.of(userId),
                 UUID.nameUUIDFromBytes(
                         ("deletion-confirm:" + request.id() + ":" + token).getBytes(StandardCharsets.UTF_8)),
                 "Confirm deleting your account",
@@ -282,9 +289,10 @@ class Deletions {
         if (address.isEmpty() || request.deleteAfter() == null) {
             return;
         }
-        var day = Exports.DAY.format(request.deleteAfter());
+        var day = When.date(request.deleteAfter());
         emails.sendOnce(
                 address.get(),
+                profiles.of(request.userId()),
                 UUID.nameUUIDFromBytes(("deletion-" + (reminder ? "reminder" : "scheduled") + ":" + request.id())
                         .getBytes(StandardCharsets.UTF_8)),
                 reminder ? "Your account will be deleted tomorrow" : "Your account will be deleted on " + day,

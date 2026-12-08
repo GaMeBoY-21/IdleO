@@ -24,6 +24,8 @@ describe("the public pages", () => {
       "/gpus/",
       "/earn/",
       "/terms/",
+      "/host-terms/",
+      "/refunds/",
       "/privacy/",
       "/contact/",
       "/docs/",
@@ -130,7 +132,7 @@ describe("the public pages", () => {
   });
 
   it("leave terms and privacy as placeholders, and contact as a form with the grievance officer", () => {
-    for (const path of ["/terms/", "/privacy/"]) {
+    for (const path of ["/terms/", "/privacy/", "/host-terms/", "/refunds/"]) {
       const html = all.find(({ page }) => page.path === path)!.html;
       expect(text(html)).toContain("Being drafted.");
     }

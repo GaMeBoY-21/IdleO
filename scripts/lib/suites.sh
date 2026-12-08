@@ -64,6 +64,7 @@ suites_for_path() {
     api/cuda-drivers.json) echo agent control-plane e2e ;;
     api/*) echo control-plane cli sdk web e2e ;;
     templates/*) echo control-plane web e2e ;;
+    locales/*) echo control-plane web agent ;;
     web/*) echo web web-browser ;;
     sdk/*) echo sdk e2e ;;
     docs/site/generated/*) echo cli sdk web ;;

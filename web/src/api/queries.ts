@@ -9,7 +9,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { useAfterPaint } from "@/lib/after-first-screen";
-import { setRegion } from "@/lib/region";
+import { readIn } from "@/words/reader";
 import { api, data } from "./client";
 import { ApiError } from "./errors";
 import { sendToInviteStep } from "./invite-required";
@@ -68,7 +68,7 @@ export function createQueryClient(): QueryClient {
     if (of === keys.me[0] || of === KEPT_ME_KEY[0]) {
       const known = (query.state.data as { region?: KeptMe["region"] } | undefined)?.region;
       if (known) {
-        setRegion(known);
+        readIn(known);
       }
     }
   });

@@ -17,7 +17,7 @@ export function CreditChip() {
       className="flex min-h-control items-center gap-2 rounded-full border border-hairline bg-surface-1 px-4 text-small text-ink-muted transition-colors duration-press hover:bg-surface-2 hover:text-ink"
     >
       <Wallet aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
-      <span className="min-w-amount text-right tabular text-ink">{amount ?? ""}</span>
+      <span className="min-w-amount text-end tabular text-ink">{amount ?? ""}</span>
     </AppLink>
   );
 }

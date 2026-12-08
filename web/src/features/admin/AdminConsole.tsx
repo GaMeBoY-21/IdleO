@@ -188,7 +188,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {screen.label}
           {screen.href === "/admin/inbox/" && counts.data && (
             <span
-              className="tabular ml-auto text-caption"
+              className="tabular ms-auto text-caption"
               aria-label={`${counts.data.mine} mine, ${counts.data.unassigned} unassigned, ${counts.data.breaching} breaching`}
             >
               {/* In words: what's an admin's own, and what's past its target, when anything is. */}
@@ -200,7 +200,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           )}
           {screen.href === "/admin/approvals/" && (waiting.data?.pending ?? 0) > 0 && (
             <span
-              className="tabular ml-auto text-caption"
+              className="tabular ms-auto text-caption"
               aria-label={`${waiting.data?.pending ?? 0} waiting`}
             >
               {waiting.data?.pending}
@@ -212,7 +212,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   };
   return (
     <div className="dense flex min-h-dvh flex-col md:flex-row">
-      <header className="flex flex-wrap items-center gap-2 border-b border-hairline bg-surface-1 px-4 py-2 md:sticky md:top-0 md:h-dvh md:w-sidebar md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:overflow-y-auto md:border-r md:border-b-0 md:p-2">
+      <header className="flex flex-wrap items-center gap-2 border-b border-hairline bg-surface-1 px-4 py-2 md:sticky md:top-0 md:h-dvh md:w-sidebar md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:overflow-y-auto md:border-e md:border-b-0 md:p-2">
         <div className="flex basis-full items-center gap-2 md:basis-auto md:flex-col md:items-start">
           <Link
             href="/admin/"

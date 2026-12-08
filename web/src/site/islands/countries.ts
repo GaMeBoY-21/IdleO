@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { likelyCountry } from "@/lib/countries";
 
 /**
@@ -18,20 +19,21 @@ export function showCountries(): void {
   const [open, said] = root.querySelectorAll("[data-role]");
   const call = (path: string, body?: object) =>
     fetch(api + path, {
-      method: body ? "POST" : "GET",
+      method: body && "POST",
       headers: { "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
     });
   form.onsubmit = (event) => {
     event.preventDefault();
     const name = country.selectedOptions[0]!.text;
-    void call("/v1/public/country-waitlist", { country: country.value, side, email: email.value.trim() })
+    void call("/v1/public/country-waitlist", { country: country.value, side, email: email.value })
       .then((response) => response.ok)
       .catch(() => false)
       .then((kept) => {
-        said!.textContent = kept
-          ? `Thank you. We'll email you when it opens in ${name}.`
+        const outcome = kept
+          ? `We'll email you when it opens in ${name}.`
           : "That didn't work. Check your email, then try again.";
+        said!.textContent = say(outcome);
       });
   };
   setTimeout(() => {
@@ -46,7 +48,7 @@ export function showCountries(): void {
           option.remove();
           return [option.textContent];
         });
-        open!.textContent = `Open now: ${names.join(", ") || "nowhere just yet"}.`;
+        open!.textContent = say(`Open now: ${names.join(", ") || "nowhere yet"}.`);
         country.value = likelyCountry();
         form.classList.remove("invisible");
       })

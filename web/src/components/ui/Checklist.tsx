@@ -68,7 +68,7 @@ export function Checklist({
           const isNext = index === next;
           const last = index === steps.length - 1;
           return (
-            <li key={step.title} className={cn("flex gap-4", across && "md:flex-col md:gap-4 md:pr-6")}>
+            <li key={step.title} className={cn("flex gap-4", across && "md:flex-col md:gap-4 md:pe-6")}>
               <div className={cn("flex flex-col items-center gap-2", across && "md:flex-row")}>
                 <span
                   aria-hidden="true"

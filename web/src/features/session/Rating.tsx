@@ -113,7 +113,7 @@ function StarRow({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="-ml-2 flex">
+    <div role="group" aria-label={label} className="-ms-2 flex">
       {STARS.map((star) => {
         const filled = value !== null && star <= value;
         return (

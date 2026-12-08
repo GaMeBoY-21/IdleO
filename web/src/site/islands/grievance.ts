@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 /**
  * The grievance officer's block on Contact and Privacy (ADR 0037): asks GET /v1/public/contact once the page has
  * painted and fills in the name, email and postal address the control plane is configured with. Without an answer the
@@ -27,7 +28,7 @@ export function showGrievance(root: HTMLElement): void {
     return;
   }
   const set = (role: string, text: string) => {
-    root.querySelector<HTMLElement>(`[data-role="${role}"]`)!.textContent = text;
+    root.querySelector<HTMLElement>(`[data-role="${role}"]`)!.textContent = say(text);
   };
   requestAnimationFrame(() =>
     setTimeout(

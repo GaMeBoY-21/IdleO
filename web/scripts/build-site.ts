@@ -16,6 +16,7 @@ import type { PageDef, SiteContext } from "../src/site/context.ts";
 import { OLD_LANDING, LANDING, SECURITY, type EntryLinks } from "../src/site/paths.ts";
 import { writePagesConfig } from "./pages-config.ts";
 import { siteContext } from "./site/context.ts";
+import { languages, wordsOf } from "./words-plugin.ts";
 
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const dist = here(`${process.env.IDLEO_WEBSITE_DIST ?? "dist-website"}/`);
@@ -96,28 +97,46 @@ const tighten = (html: string) =>
     "$1",
   );
 
-function document(page: PageDef, body: string): string {
-  const url = `${siteUrl}${page.path}`;
+/** Every language the website is in: English at each page's own address, another under its own folder, `/de/rent/`. */
+const spoken = ["en", ...languages()];
+const folder = (language: string) => (language === "en" ? "" : `/${language}`);
+
+function document(page: PageDef, body: string, language = "en", say = (text: string) => text): string {
+  const url = `${siteUrl}${folder(language)}${page.path}`;
+  const others =
+    spoken.length > 1
+      ? spoken
+          .map(
+            (one) =>
+              `    <link rel="alternate" hreflang="${one}" href="${siteUrl}${folder(one)}${page.path}" />\n`,
+          )
+          .join("")
+      : "";
+  // For the page's few scripts: data, which the policy lets nobody run.
+  const table =
+    language === "en"
+      ? ""
+      : `<script type="application/json" id="words">${JSON.stringify(wordsOf(language)).replace(/</g, "\\u003c")}</script>\n`;
   // Every page reports what real visits meet (ADR 0036), after it has loaded; Pricing and Earn have their own script too, and every page the Appearance switch's.
   const loaded = [...page.islands, "vitals" as const, "theme" as const].map((island) =>
     script(ISLANDS[island]),
   );
   const preloads = [...new Set(loaded.flatMap((one) => one.preload))];
   return `<!doctype html>
-<html lang="en-IN">
+<html lang="${language === "en" ? "en-IN" : language}"${/^(ar|fa|he|ur)\b/.test(language) ? ' dir="rtl"' : ""}>
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="${csp}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>${escape(page.title)}</title>
-    <meta name="description" content="${escape(page.description)}" />
+    <title>${escape(say(page.title))}</title>
+    <meta name="description" content="${escape(say(page.description))}" />
     <link rel="canonical" href="${url}" />
-    <meta property="og:site_name" content="${escape(brand.name)}" />
+${others}    <meta property="og:site_name" content="${escape(brand.name)}" />
     <meta property="og:type" content="website" />
-    <meta property="og:locale" content="en_IN" />
-    <meta property="og:title" content="${escape(page.title)}" />
-    <meta property="og:description" content="${escape(page.description)}" />
+    <meta property="og:locale" content="${language === "en" ? "en_IN" : language.replace("-", "_")}" />
+    <meta property="og:title" content="${escape(say(page.title))}" />
+    <meta property="og:description" content="${escape(say(page.description))}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${siteUrl}/og-image.png" />
     <meta property="og:image:alt" content="${escape(`${brand.name}: ${brand.share}`)}" />
@@ -133,7 +152,7 @@ ${preloads.map((file) => `    <link rel="modulepreload" href="/${file}" />`).joi
   </head>
   <body data-api="${escape(env.VITE_API_URL ?? "")}" data-app="${escape(appUrl)}" data-report="/${reportEntry}"${page.islands.includes("motion") ? ` data-motion="/${motionEntry}"` : ""}>
 ${tighten(body)}
-${loaded.map((one) => `    <script type="module" src="/${one.entry}"></script>`).join("\n")}
+${table}${loaded.map((one) => `    <script type="module" src="/${one.entry}"></script>`).join("\n")}
   </body>
 </html>
 `;
@@ -141,12 +160,14 @@ ${loaded.map((one) => `    <script type="module" src="/${one.entry}"></script>`)
 
 const context = siteContext(env.VITE_API_URL, appUrl, hostUrl);
 
-const { pages, renderPage, notFoundPage } = (await import(
+const { pages, renderPage, notFoundPage, say, speak } = (await import(
   new URL("../dist-site-ssr/render.js", import.meta.url).href
 )) as {
   pages: (context: SiteContext) => PageDef[];
   renderPage: (page: PageDef, links: EntryLinks, apiUrl: string | null) => string;
   notFoundPage: () => PageDef;
+  say: (text: string) => string;
+  speak: (table: Record<string, string>) => void;
 };
 
 rmSync(dist, { recursive: true, force: true });
@@ -173,13 +194,21 @@ for (const file of readdirSync(`${dist}site-assets/motion`)) {
 // The font and the icon are the app's own files, shared by both builds.
 cpSync(here("public"), dist, { recursive: true });
 const all = pages(context);
-for (const page of all) {
-  mkdirSync(`${dist}${page.path}`, { recursive: true });
-  writeFileSync(
-    `${dist}${page.path}index.html`,
-    document(page, renderPage(page, context.links, context.apiUrl)),
-  );
+const paths = new Set(all.map((page) => page.path));
+for (const language of spoken) {
+  speak(language === "en" ? {} : wordsOf(language));
+  for (const page of pages(context)) {
+    const at = `${dist}${folder(language)}${page.path}`;
+    mkdirSync(at, { recursive: true });
+    // A link to one of the website's own pages stays in the language.
+    const body = renderPage(page, context.links, context.apiUrl).replace(
+      /href="(\/[^"#]*)/g,
+      (whole, path: string) => (paths.has(path) ? `href="${folder(language)}${path}` : whole),
+    );
+    writeFileSync(`${at}index.html`, document(page, body, language, say));
+  }
 }
+speak({});
 // A path the website doesn't have (served with a 404).
 writeFileSync(
   `${dist}404.html`,
@@ -206,8 +235,10 @@ if (leftMaps.length > 0) {
 
 writeFileSync(
   `${dist}sitemap.xml`,
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all
-    .map((page) => `  <url><loc>${siteUrl}${page.path}</loc></url>`)
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${spoken
+    .flatMap((language) =>
+      all.map((page) => `  <url><loc>${siteUrl}${folder(language)}${page.path}</loc></url>`),
+    )
     .join("\n")}\n</urlset>\n`,
 );
 writeFileSync(`${dist}robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);

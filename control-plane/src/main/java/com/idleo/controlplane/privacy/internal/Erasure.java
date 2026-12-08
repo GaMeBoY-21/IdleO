@@ -1,5 +1,6 @@
 package com.idleo.controlplane.privacy.internal;
 
+import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.PersonalData.ErasureStep;
@@ -263,6 +264,8 @@ class Erasure {
         }
         emails.sendOnce(
                 address,
+                // The account is gone, and where it was with it.
+                AccountProfile.INDIA,
                 UUID.nameUUIDFromBytes(("deletion-done:" + request.id()).getBytes(StandardCharsets.UTF_8)),
                 "Your account is deleted",
                 "We've deleted your IdleO account and everything we don't have to keep. Your money records stay, under "

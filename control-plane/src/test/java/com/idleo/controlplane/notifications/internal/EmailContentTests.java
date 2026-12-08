@@ -2,7 +2,9 @@ package com.idleo.controlplane.notifications.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.TestOutside;
+import com.idleo.controlplane.Words;
 import java.net.URI;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -11,11 +13,13 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 /** An email is plain, black and white, and tells the person why they got it (ADR 0026). */
 class EmailContentTests {
 
-    private final EmailContent content = new EmailContent(new NotificationProperties(
-            URI.create("https://app.example.invalid/"),
-            URI.create("https://host.example.invalid/"),
-            URI.create("https://admin.example.invalid/"),
-            new NotificationProperties.Email("IdleO <notifications@mail.example.invalid>", null)));
+    private final EmailContent content = new EmailContent(
+            new NotificationProperties(
+                    URI.create("https://app.example.invalid/"),
+                    URI.create("https://host.example.invalid/"),
+                    URI.create("https://admin.example.invalid/"),
+                    new NotificationProperties.Email("IdleO <notifications@mail.example.invalid>", null)),
+            new Words());
 
     private static final UUID NOTIFICATION = UUID.fromString("0199f0a2-7c1e-7d3a-9b2f-3c4d5e6f7a8b");
 
@@ -26,7 +30,8 @@ class EmailContentTests {
 
     @Test
     void theTextCarriesTheMessageTheLinkAndTheFooter() {
-        var email = content.of("renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION);
+        var email = content.of(
+                "renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION, AccountProfile.INDIA);
 
         assertThat(email.to()).isEqualTo("renter@example.com");
         assertThat(email.subject()).isEqualTo("Fine-tune a model finished");
@@ -41,7 +46,8 @@ class EmailContentTests {
     @Test
     void aHostsLinkIsOnTheHostSite() {
         var earnings = new Message("₹187.00 is on its way to your UPI ID", "It left us.", "/earnings/").onHostSite();
-        var email = content.of("host@example.com", NotificationKind.PAYOUT, earnings, NOTIFICATION);
+        var email =
+                content.of("host@example.com", NotificationKind.PAYOUT, earnings, NOTIFICATION, AccountProfile.INDIA);
         assertThat(email.text()).contains("Open it: https://host.example.invalid/earnings/");
     }
 
@@ -49,13 +55,15 @@ class EmailContentTests {
     @Test
     void aConsoleLinkIsOnTheAdminSite() {
         var approval = new Message("An admin action ran", "Sign in to the console to read it.", "/admin/approvals/");
-        var email = content.of("owner@example.com", NotificationKind.ACCOUNT_AND_DATA, approval, NOTIFICATION);
+        var email = content.of(
+                "owner@example.com", NotificationKind.ACCOUNT_AND_DATA, approval, NOTIFICATION, AccountProfile.INDIA);
         assertThat(email.text()).contains("Open it: https://admin.example.invalid/admin/approvals/");
     }
 
     @Test
     void aLockedKindSaysItIsAlwaysSent() {
-        var email = content.of("renter@example.com", NotificationKind.STOPPED_FOR_CREDIT, message, NOTIFICATION);
+        var email = content.of(
+                "renter@example.com", NotificationKind.STOPPED_FOR_CREDIT, message, NOTIFICATION, AccountProfile.INDIA);
 
         assertThat(email.text()).contains("it's about your money or your safety, so it's always sent");
         assertThat(email.html()).contains("always sent");
@@ -63,7 +71,12 @@ class EmailContentTests {
 
     @Test
     void theHtmlHasNoImagesNoRemoteStylesAndNoScripts() {
-        var html = content.of("renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION)
+        var html = content.of(
+                        "renter@example.com",
+                        NotificationKind.SESSION_COMPLETED,
+                        message,
+                        NOTIFICATION,
+                        AccountProfile.INDIA)
                 .html();
 
         assertThat(html).doesNotContain("<img").doesNotContain("<link").doesNotContain("<script");
@@ -75,7 +88,7 @@ class EmailContentTests {
     void whatsInTheMessageIsEscapedInTheHtml() {
         var odd = new Message("<b>Hi</b>", "A \"quoted\" <script>x</script> & more", "/session/?id=1");
 
-        var html = content.of("a@example.com", NotificationKind.SESSION_FAILED, odd, NOTIFICATION)
+        var html = content.of("a@example.com", NotificationKind.SESSION_FAILED, odd, NOTIFICATION, AccountProfile.INDIA)
                 .html();
 
         assertThat(html).doesNotContain("<script>x</script>").doesNotContain("<b>Hi</b>");
@@ -84,8 +97,10 @@ class EmailContentTests {
 
     @Test
     void anEmailIsNamedByItsNotificationSoATryAgainIsTheSameEmail() {
-        var first = content.of("renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION);
-        var again = content.of("renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION);
+        var first = content.of(
+                "renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION, AccountProfile.INDIA);
+        var again = content.of(
+                "renter@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION, AccountProfile.INDIA);
 
         assertThat(first.messageId()).isEqualTo("<" + NOTIFICATION + "@mail.example.invalid>");
         assertThat(again.messageId()).isEqualTo(first.messageId());
@@ -93,10 +108,20 @@ class EmailContentTests {
 
     @Test
     void onlyTheKindsAPersonCanSwitchOffCarryAnUnsubscribeLink() {
-        assertThat(content.of("r@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION)
+        assertThat(content.of(
+                                "r@example.com",
+                                NotificationKind.SESSION_COMPLETED,
+                                message,
+                                NOTIFICATION,
+                                AccountProfile.INDIA)
                         .unsubscribe())
                 .isEqualTo("https://app.example.invalid/account/");
-        assertThat(content.of("r@example.com", NotificationKind.STOPPED_FOR_CREDIT, message, NOTIFICATION)
+        assertThat(content.of(
+                                "r@example.com",
+                                NotificationKind.STOPPED_FOR_CREDIT,
+                                message,
+                                NOTIFICATION,
+                                AccountProfile.INDIA)
                         .unsubscribe())
                 .as("money and safety are always sent")
                 .isNull();
@@ -111,8 +136,8 @@ class EmailContentTests {
                 new NotificationProperties.Email("IdleO <notifications@mail.example.invalid>", null));
         var sender = new SmtpEmailSender(new JavaMailSenderImpl(), properties, TestOutside.services());
 
-        var optional =
-                sender.message(content.of("r@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION));
+        var optional = sender.message(content.of(
+                "r@example.com", NotificationKind.SESSION_COMPLETED, message, NOTIFICATION, AccountProfile.INDIA));
         assertThat(optional.getMessageID()).isEqualTo("<" + NOTIFICATION + "@mail.example.invalid>");
         assertThat(optional.getHeader("List-Unsubscribe")).containsExactly("<https://app.example.invalid/account/>");
         // Replies go nowhere: every email says to answer in the app (ADR 0037).
@@ -123,8 +148,8 @@ class EmailContentTests {
                 .contains("Content-Type: text/plain")
                 .contains("Content-Type: text/html");
 
-        var locked =
-                sender.message(content.of("r@example.com", NotificationKind.STOPPED_FOR_CREDIT, message, NOTIFICATION));
+        var locked = sender.message(content.of(
+                "r@example.com", NotificationKind.STOPPED_FOR_CREDIT, message, NOTIFICATION, AccountProfile.INDIA));
         assertThat(locked.getHeader("List-Unsubscribe")).isNull();
     }
 }

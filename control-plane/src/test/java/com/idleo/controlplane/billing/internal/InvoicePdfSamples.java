@@ -21,7 +21,7 @@ class InvoicePdfSamples {
     void writesATaxInvoiceAReceiptAndACreditNote() throws Exception {
         var folder = Path.of(System.getProperty("idleo.pdfs.out"));
         Files.createDirectories(folder);
-        var pdf = new InvoicePdf();
+        var pdf = new InvoicePdf(new com.idleo.controlplane.Words());
         picture(folder.resolve("tax-invoice.pdf"), pdf.render(document("Tax invoice", "IDL/2026-27/000042", true)));
         picture(folder.resolve("receipt.pdf"), pdf.render(document("Receipt", "RCT/2026-27/000042", false)));
         var note = document("Credit note", "CN/2026-27/000007", true);

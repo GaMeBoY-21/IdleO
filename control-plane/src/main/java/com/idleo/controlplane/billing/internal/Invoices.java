@@ -459,6 +459,7 @@ class Invoices {
                 !india || settings.registered() ? kind.title : (kind == Kind.CREDIT_NOTE ? "Credit note" : "Receipt"));
         root.put("currency", totals.taxable().currencyCode());
         root.put("timeZone", profiles.of(userId).zone().getId());
+        root.put("language", profiles.of(userId).language().toLanguageTag());
         root.put("number", number);
         root.put("issuedAt", issuedAt.toString());
         parties.accept(root);

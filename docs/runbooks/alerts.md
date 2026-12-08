@@ -319,7 +319,7 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 ## Privacy request due
 
-**Means:** a ticket on the topic "A privacy request" or "A grievance" isn't resolved, and its due date is within 7 days or has passed. The due date is `legal.support.response-due` (30 days, LEGAL(confirm)) after it arrived; the law allows no more than 90.
+**Means:** a ticket on the topic "A privacy request" or "A grievance" isn't resolved, and its due date is within 7 days or has passed. The due date is `legal.support.response-due` (28 days, LEGAL(confirm)) after it arrived, and can't be set longer: the GDPR gives one month.
 
 **Check first:** the admin console's Tickets, which lists open tickets by due date, overdue first, highlighted. `support_tickets_overdue` says how many are past due.
 

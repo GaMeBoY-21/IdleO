@@ -37,6 +37,7 @@ RUN corepack enable
 RUN --mount=type=cache,target=/pnpm-store pnpm install --frozen-lockfile --store-dir /pnpm-store
 COPY api /src/api
 COPY templates /src/templates
+COPY locales /src/locales
 # The price table the public pages render as "typical" (web/scripts/site/prices.ts).
 COPY control-plane/src/main/resources/application.yaml /src/control-plane/src/main/resources/application.yaml
 COPY docs/site /src/docs/site

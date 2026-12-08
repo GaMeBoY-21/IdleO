@@ -61,6 +61,21 @@ So everything that differs by country becomes a setting behind one interface, In
 
 A booking can ask for hosts anywhere, only in the renter's country, or only in the EU. The scheduler reads each host's country and no renter is told it. The session does show the host's currency when it's converted, because both sides of a price have to be plain.
 
+### Laws and privacy
+
+- **One way of working meets DPDP, the GDPR, the UK's and California's law:** the shortest time any of them gives, for everyone. A privacy request or a grievance is answered within 28 days, and the server refuses to start with longer. A copy of your data is made at once; a deletion waits 7 days, and can't be set to wait more than 14.
+- **Each purpose has its lawful basis written down,** in docs/reference/personal-data-map.md. A lawyer confirms them.
+- **There's no cookie banner because there's nothing to ask about:** the sites store only what they need to work. We don't sell or share personal information, and the Privacy page says so.
+- **The legal pages are one set per market** (docs/site/legal/): Terms, Privacy, host terms and refunds. Until a lawyer's text is there, a page says "Being drafted." Production refuses to start while an open country's texts are drafts.
+
+### Languages and time
+
+- **English stays in the code, and a language is one file** (`locales/<language>.json`) from each English sentence to its translation. The sites, the API's errors, emails, notices, PDFs and the Windows app all read that file, each at its last step before a person reads it. `scripts/words.py` collects the sentences.
+- **Numbers, money, dates and plurals** come from `Intl`, or Java's and Windows' own, in the account's language.
+- **Times are stored in UTC and shown in the account's time zone,** which starts as the browser's. A moment inside a message (`When`) is written for whoever reads it.
+- **The week hosts are paid for stays India's,** Monday to Sunday: it's one payout run for everyone.
+- **Layout uses logical sides** (start and end), so a right-to-left language needs no redesign.
+
 ### The website
 
 - **It says "the world", and says plainly where it's open.** The home page opens on Earth at night. Rent, Pricing and Earn each say which countries are open, from the same registry the server enforces, and take an email address from everyone else, for one email the day theirs opens.
@@ -81,10 +96,13 @@ Database columns and API fields are still called `…paise`. They hold minor uni
 - **Everything in US dollars:** rejected. People in India pay and are paid in rupees by law and by habit, and a wallet in someone else's currency moves under them.
 - **Prices in thousandths of a minor unit a minute:** rejected. It's as exact, but nobody can read it; an hour's price is what's on the screen.
 - **Converting at the rate on the day of each charge:** rejected. The renter would agree to one price and pay another.
+- **A key for every sentence, with English in a file too:** rejected. About 5,700 sentences would leave the code that uses them, every one would cost bytes on every page, and the only language today is English.
 - **Fuzzy matching against the sanctions lists:** not yet. It finds more misspellings and far more innocent people. A lawyer may ask for it.
 
 ## Consequences
 
 - A country opens without a release, once its paperwork exists (docs/runbooks/markets.md).
 - We hold a currency position: what renters paid in one currency for what hosts are owed in another. It's `fx_clearing`'s balance, and someone has to exchange it.
+- Changing an English sentence loses its translation until `scripts/words.py` is run and someone translates it again; until then it's shown in English.
+- PDFs are set in Inter, which has no Chinese, Japanese, Korean, Arabic or Indian scripts. A language in one of those needs its font added first.
 - An account that moves country after it has had money needs a new account, or help from us.

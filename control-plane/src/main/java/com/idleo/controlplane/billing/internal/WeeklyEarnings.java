@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.JobAges;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.billing.WeekEarned;
@@ -10,6 +11,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -37,6 +39,9 @@ class WeeklyEarnings {
     static final String TASK = "weekly-earnings";
     static final LocalTime FROM = LocalTime.of(9, 0);
     static final int BATCH = 100;
+
+    /** The week told is India's for everyone: it's told at one moment, and what anyone earned in it is on Earnings. */
+    private static final ZoneId INDIA = AccountProfile.INDIA.zone();
 
     private static final Logger log = LoggerFactory.getLogger(WeeklyEarnings.class);
 
@@ -82,7 +87,7 @@ class WeeklyEarnings {
 
     /** The Monday of the last week to have ended, once it's 9 am on the Monday after; before that, the one before. */
     static LocalDate lastWeek(Instant now) {
-        var there = now.atZone(OwnerEarningsController.IST).minus(java.time.Duration.ofSeconds(FROM.toSecondOfDay()));
+        var there = now.atZone(INDIA).minus(java.time.Duration.ofSeconds(FROM.toSecondOfDay()));
         return there.toLocalDate()
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 .minusWeeks(1);
@@ -142,7 +147,7 @@ class WeeklyEarnings {
 
     /** What each owner's machines earned in the week, for those that earned something, by owner id. */
     private TreeMap<String, Earned> earnedBy(LocalDate week) {
-        var ist = OwnerEarningsController.IST;
+        var ist = INDIA;
         var byHost = new java.util.HashMap<UUID, Long>();
         jdbc.sql("""
                         select owner_id, sum(case direction when 'credit' then amount_paise else -amount_paise end) as net

@@ -27,7 +27,7 @@ export function Option({
       type="button"
       aria-pressed={selected}
       className={cn(
-        "flex w-full items-center gap-4 rounded-card border px-4 py-4 text-left transition-colors",
+        "flex w-full items-center gap-4 rounded-card border px-4 py-4 text-start transition-colors",
         selected
           ? "border-hairline-tertiary bg-surface-3 text-ink"
           : "border-hairline bg-surface-1 hover:bg-surface-2",

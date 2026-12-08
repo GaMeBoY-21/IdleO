@@ -3,6 +3,7 @@
  * when there's a release shows "Download for Windows" with "v0.2.0 · 9.8 MB" in place of "coming soon". No release,
  * or the API can't be reached: the page stays as built. Plain script: nothing of the app is loaded here.
  */
+import { say } from "virtual:words";
 import { releaseLine } from "@/lib/hosting";
 
 interface LatestRelease {
@@ -25,7 +26,7 @@ export function showRelease(root: HTMLElement): void {
       }
       const release = (await response.json()) as LatestRelease;
       const meta = root.querySelector<HTMLElement>('[data-role="download-meta"]')!;
-      meta.textContent = releaseLine(release);
+      meta.textContent = say(releaseLine(release));
       meta.hidden = false;
       root.querySelector<HTMLElement>('[data-role="download"]')!.hidden = false;
       root.querySelector<HTMLElement>('[data-role="download-soon"]')!.hidden = true;

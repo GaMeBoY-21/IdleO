@@ -41,6 +41,13 @@ export interface DocPage {
   html: string;
 }
 
+/** One of the four legal pages of one set of texts (ADR 0066, docs/site/legal/): the lawyer's text, or none yet. */
+export interface LegalPage {
+  path: string;
+  page: "terms" | "privacy" | "host-terms" | "refunds";
+  html: string | null;
+}
+
 /** Everything a build knows that the pages need (scripts/build-site.ts makes it). */
 export interface SiteContext {
   /** The product's API origin, for the pages that ask it for live prices; null if the build has none. */
@@ -53,6 +60,7 @@ export interface SiteContext {
    * live prices arrive (scripts/site/prices.ts). */
   typical: Record<number, HourlyRange>;
   docs: DocPage[];
+  legal: LegalPage[];
 }
 
 /** What a page needs the document around it to say and load. */

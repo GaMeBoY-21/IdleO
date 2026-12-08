@@ -1,5 +1,7 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.Words;
 import com.idleo.controlplane.identity.UserDirectory;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.UUID;
@@ -31,6 +33,8 @@ class Notifier {
     private final TransactionTemplate own;
     private final MeterRegistry registry;
     private final EmailSuppressions suppressions;
+    private final AccountProfiles profiles;
+    private final Words words;
 
     Notifier(
             NotificationPreferences preferences,
@@ -40,7 +44,11 @@ class Notifier {
             EmailSender sender,
             PlatformTransactionManager transactions,
             MeterRegistry registry,
-            EmailSuppressions suppressions) {
+            EmailSuppressions suppressions,
+            AccountProfiles profiles,
+            Words words) {
+        this.profiles = profiles;
+        this.words = words;
         this.registry = registry;
         this.suppressions = suppressions;
         this.preferences = preferences;
@@ -59,7 +67,9 @@ class Notifier {
      * @throws EmailSender.EmailFailedException when the mail server refused the email; the caller lets it
      *     propagate and the event is retried
      */
-    void tell(UUID userId, NotificationKind kind, String dedupeKey, Message message) {
+    void tell(UUID userId, NotificationKind kind, String dedupeKey, Message english) {
+        var reader = profiles.of(userId);
+        var message = english.to(reader, words);
         var choice = preferences.read(userId).get(kind);
         // Locked kinds are on whatever was stored; the API never lets them be switched off (ADR 0024).
         boolean inApp = choice.inApp() || kind.locked();
@@ -84,7 +94,7 @@ class Notifier {
             return;
         }
         try {
-            sender.send(content.of(to.get(), kind, stored.message(), stored.id()));
+            sender.send(content.of(to.get(), kind, stored.message(), stored.id(), reader));
         } catch (RuntimeException refused) {
             own.executeWithoutResult(status -> store.releaseEmail(stored.id()));
             registry.counter("notifications.emails", "outcome", "failed").increment();
@@ -97,6 +107,6 @@ class Notifier {
 
     /** In the app only, once for {@code dedupeKey}, whatever the kind would email: a broadcast without email (ADR 0056). */
     void tellInApp(UUID userId, NotificationKind kind, String dedupeKey, Message message) {
-        own.execute(status -> store.make(userId, kind, dedupeKey, message, true, false));
+        own.execute(status -> store.make(userId, kind, dedupeKey, message.to(profiles.of(userId), words), true, false));
     }
 }

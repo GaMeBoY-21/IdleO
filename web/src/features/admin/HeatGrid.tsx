@@ -30,10 +30,10 @@ export function Heatmap({
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="w-full border-collapse text-caption">
-        <caption className="pb-2 text-left text-small font-semibold">{caption}</caption>
+        <caption className="pb-2 text-start text-small font-semibold">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col" className="pr-2 text-left font-medium">
+            <th scope="col" className="pe-2 text-start font-medium">
               GPU model
             </th>
             {Array.from({ length: 24 }, (_, hour) => (
@@ -46,7 +46,7 @@ export function Heatmap({
         <tbody>
           {rows.map((model) => (
             <tr key={model}>
-              <th scope="row" className="pr-2 text-left font-medium whitespace-nowrap">
+              <th scope="row" className="pe-2 text-start font-medium whitespace-nowrap">
                 {model}
               </th>
               {Array.from({ length: 24 }, (_, hour) => {

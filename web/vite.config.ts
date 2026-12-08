@@ -6,6 +6,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import { assertBuildSettings, type BuildEnv } from "./src/build-settings.ts";
 import { distOf, SIGN_IN_DEPS, SITE_FACTS, siteOf } from "./src/sites/sites.ts";
 import { themeBootScript } from "./src/design/theme.ts";
+import { words } from "./scripts/words-plugin.ts";
 
 /** Writes the theme script into index.html's head, so it runs before the first paint (web/DESIGN.md "Colour"). */
 function themeBoot(): Plugin {
@@ -125,7 +126,7 @@ export default defineConfig(({ mode }) => {
   // bundle exists (ADR 0018).
   assertBuildSettings(env);
   return {
-    plugins: [react(), tailwindcss(), themeBoot(), mainScriptModules(), galleryPage()],
+    plugins: [words(), react(), tailwindcss(), themeBoot(), mainScriptModules(), galleryPage()],
     resolve: {
       alias: {
         "@site": fileURLToPath(new URL(`./src/sites/${site}`, import.meta.url)),

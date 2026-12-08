@@ -8,6 +8,8 @@
 //! - Per-monitor DPI awareness: sharp on a laptop's high-DPI screen.
 #![forbid(unsafe_code)]
 
+pub mod words;
+
 /// The brand's volt, as the web app's primary and a ready tray use it: #C8FF3D.
 pub const VOLT: [u8; 3] = [0xC8, 0xFF, 0x3D];
 
@@ -414,8 +416,11 @@ pub fn base64(bytes: &[u8]) -> String {
 #[must_use]
 pub fn page(title: &str, style: &str, body: &str, script: &str) -> String {
     let css = format!("{UI_CSS}\n{style}").replace("/*FONT_INTER*/", &base64(INTER_WOFF2));
+    let language = words::language();
+    let words = words::script();
+    let title = words::say(title);
     format!(
-        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:\">\n<title>{title}</title>\n<style>{css}</style>\n</head>\n<body>\n{body}\n<script>{script}</script>\n</body>\n</html>\n"
+        "<!doctype html>\n<html lang=\"{language}\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:\">\n<title>{title}</title>\n<style>{css}</style>\n</head>\n<body>\n{body}\n<script>{words}{script}</script>\n</body>\n</html>\n"
     )
 }
 

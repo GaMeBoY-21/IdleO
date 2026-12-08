@@ -211,7 +211,7 @@ class SupportTests {
         mvc.perform(get("/v1/public/contact"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.grievanceOfficer.email").value("grievance@example.invalid"))
-                .andExpect(jsonPath("$.responseDays").value(30))
+                .andExpect(jsonPath("$.responseDays").value(28))
                 .andExpect(jsonPath("$.topics.length()").value(7));
     }
 

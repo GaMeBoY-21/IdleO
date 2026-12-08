@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { formatMoney } from "@/lib/money";
 import { onRegionChange } from "@/lib/region";
 import { earnings, earningsDetail, middlePrice, priceHint } from "../calculator";
@@ -44,12 +45,12 @@ if (root) {
     if (!result) {
       perDay.textContent = "–";
       perMonth.textContent = "–";
-      detail.textContent = "Enter a price, 1 to 24 hours, and a share to see an estimate.";
+      detail.textContent = say("Enter a price, 1 to 24 hours, and a share to see an estimate.");
       return;
     }
     perDay.textContent = formatMoney(result.hostPerDay);
     perMonth.textContent = formatMoney(result.hostPerMonth);
-    detail.textContent = earningsDetail(result);
+    detail.textContent = say(earningsDetail(result));
   };
 
   const suggest = () => {
@@ -57,7 +58,7 @@ if (root) {
     if (!found) {
       return;
     }
-    hint.textContent = priceHint(found.range, found.kind);
+    hint.textContent = say(priceHint(found.range, found.kind));
     if (!typed) {
       price.value = middlePrice(found.range);
       update();

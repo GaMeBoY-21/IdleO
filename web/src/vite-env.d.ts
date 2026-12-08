@@ -29,3 +29,12 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** The reader's language (ADR 0066, scripts/words-plugin.ts). */
+declare module "virtual:words" {
+  /** A sentence of ours in the reader's language; as it is in English, or with no translation of it. */
+  export const say: (english: string) => string;
+  export const speak: (table: Record<string, string>) => void;
+  /** Each language there is a file for, beside English. */
+  export const languages: Record<string, () => Promise<{ default: Record<string, string> }>>;
+}

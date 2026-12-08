@@ -1,6 +1,9 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.Words;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,7 +45,7 @@ class EmailContent {
      */
     private static final String HTML = """
             <!doctype html>
-            <html lang="en"><head><meta charset="utf-8">
+            <html lang="{{language}}" dir="{{direction}}"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
             <title>{{title}}</title>
@@ -66,46 +69,58 @@ class EmailContent {
             <tr><td class="panel pad" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #E4E5E7;border-top:0;border-radius:0 0 12px 12px;padding:32px;">
             <h1 class="ink" style="margin:0 0 12px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-0.4px;color:#0B0C0E;">{{title}}</h1>
             <p class="ink-2" style="margin:0 0 24px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#3C4149;">{{body}}</p>
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#C8FF3D" style="background-color:#C8FF3D;border-radius:8px;"><a href="{{link}}" style="display:inline-block;padding:12px 20px;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#08090A;text-decoration:none;">Open it</a></td></tr></table>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#C8FF3D" style="background-color:#C8FF3D;border-radius:8px;"><a href="{{link}}" style="display:inline-block;padding:12px 20px;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#08090A;text-decoration:none;">{{open}}</a></td></tr></table>
             <p class="ink-3" style="margin:16px 0 0 0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5F646D;word-break:break-all;">{{link}}</p>
             </td></tr>
             <tr><td class="gap" style="padding:20px 32px 0 32px;"><p class="ink-3 rule" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5F646D;">{{why}}<br>
-            <a href="{{account}}" class="ink-3" style="color:#5F646D;">Change what we email you in Account</a></p></td></tr>
+            <a href="{{account}}" class="ink-3" style="color:#5F646D;">{{change}}</a></p></td></tr>
             </table></td></tr></table></body></html>
             """;
 
-    private final NotificationProperties properties;
+    private static final Set<String> RIGHT_TO_LEFT = Set.of("ar", "he", "fa", "ur");
 
-    EmailContent(NotificationProperties properties) {
+    private final NotificationProperties properties;
+    private final Words words;
+
+    EmailContent(NotificationProperties properties, Words words) {
+        this.words = words;
         this.properties = properties;
     }
 
     /** The email for one stored notification: its id names the email ({@code Message-ID}) however often it's tried. */
-    EmailSender.Email of(String to, NotificationKind kind, Message message, UUID notificationId) {
+    EmailSender.Email of(
+            String to, NotificationKind kind, Message message, UUID notificationId, AccountProfile reader) {
         var why = kind.locked()
                 ? "You get this because it's about your money or your safety, so it's always sent."
                 : "You get this because emails about \"" + kind.title() + "\" are switched on.";
-        return email(to, message, notificationId, why, !kind.locked());
+        return email(to, message, notificationId, why, !kind.locked(), reader);
     }
 
     /**
      * An email kept nowhere (ADR 0037): a link that is itself a secret, or the last word to an account that's gone.
      * {@code messageId} names it however often it's tried.
      */
-    EmailSender.Email direct(String to, Message message, UUID messageId) {
+    EmailSender.Email direct(String to, Message message, UUID messageId, AccountProfile reader) {
         return email(
                 to,
                 message,
                 messageId,
                 "You get this because of something you asked us to do with your account.",
-                false);
+                false,
+                reader);
     }
 
-    private EmailSender.Email email(String to, Message message, UUID id, String why, boolean unsubscribe) {
+    /** The message is in its reader's language already; what's around it is put in it here. */
+    private EmailSender.Email email(
+            String to, Message message, UUID id, String whyInEnglish, boolean unsubscribe, AccountProfile reader) {
+        var language = reader.language();
+        var why = words.in(language, whyInEnglish);
+        var open = words.in(language, "Open it");
+        var change = words.in(language, "Change what we email you in Account");
         var link = properties.absolute(message);
         var account = properties.absolute("/account/");
-        var text = message.title() + "\n\n" + message.body() + "\n\nOpen it: " + link + "\n\n--\n" + why
-                + "\nChange what we email you in Account: " + account + "\n";
+        var text = message.title() + "\n\n" + message.body() + "\n\n" + open + ": " + link + "\n\n--\n" + why + "\n"
+                + change + ": " + account + "\n";
         var html = fill(Map.of(
                 "title",
                 message.title(),
@@ -118,7 +133,15 @@ class EmailContent {
                 "why",
                 why,
                 "account",
-                account));
+                account,
+                "open",
+                open,
+                "change",
+                change,
+                "language",
+                language.toLanguageTag(),
+                "direction",
+                RIGHT_TO_LEFT.contains(language.getLanguage()) ? "rtl" : "ltr"));
         return new EmailSender.Email(
                 to,
                 message.title(),

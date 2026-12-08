@@ -1,3 +1,4 @@
+import { dateFormat, dateFormatParts } from "./region";
 import type { components } from "@/api/schema.gen";
 import { formatMoney } from "@/lib/money";
 
@@ -5,7 +6,7 @@ type Host = components["schemas"]["HostResponse"];
 
 /**
  * What an owner works out on their own screens (ADR 0023), all in integer paise: what they keep of a price, the
- * pause choices as times in India, the countdown of an enrolment code and how a machine's state reads.
+ * pause choices as times where they are, the countdown of an enrolment code and how a machine's state reads.
  */
 
 /**
@@ -130,17 +131,23 @@ export const TEMP_MAX = 95;
 export const KEEP_FREE_MIN = 10;
 export const KEEP_FREE_MAX = 500;
 
-const IST_OFFSET_MS = 5.5 * 60 * 60_000;
 const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
 const TONIGHT_HOUR = 18;
 const MORNING_HOUR = 8;
 
-/** The moment of `hour` o'clock in India on the calendar day `days` after the one `now` falls on there. */
-function istAt(now: number, days: number, hour: number): number {
-  const istNow = now + IST_OFFSET_MS;
-  const midnight = istNow - (((istNow % DAY_MS) + DAY_MS) % DAY_MS);
-  return midnight + days * DAY_MS + hour * HOUR_MS - IST_OFFSET_MS;
+const parts = /* @__PURE__ */ dateFormatParts();
+
+/** The moment of `hour` o'clock where the owner is, on the calendar day `days` after the one `now` falls on there (ADR 0066). */
+function at(now: number, days: number, hour: number): number {
+  const there = parts(now);
+  const wanted = Date.UTC(there.year, there.month - 1, there.day + days, hour);
+  // What the clock there says at `wanted`, less what it should: the zone's offset then, whatever the season.
+  const offset = (moment: number) => {
+    const said = parts(moment);
+    return Date.UTC(said.year, said.month - 1, said.day, said.hour, said.minute) - moment;
+  };
+  const first = wanted - offset(wanted);
+  return wanted - offset(first);
 }
 
 export interface PauseChoice {
@@ -151,41 +158,33 @@ export interface PauseChoice {
 }
 
 /**
- * How long a pause may last (web/DESIGN.md "Hosting"): until I resume, 1 hour, until tonight (6 pm in India; not
+ * How long a pause may last (web/DESIGN.md "Hosting"): until I resume, 1 hour, until tonight (6 pm where the owner is; not
  * offered once it's past) and until tomorrow morning (8 am). Each is well inside the API's 7 days.
  */
 export function pauseChoices(now: number): PauseChoice[] {
   const choices: PauseChoice[] = [{ id: "resume", label: "Until I resume", until: null }];
   choices.push({ id: "hour", label: "1 hour", until: new Date(now + HOUR_MS).toISOString() });
-  const tonight = istAt(now, 0, TONIGHT_HOUR);
+  const tonight = at(now, 0, TONIGHT_HOUR);
   if (tonight > now + HOUR_MS) {
     choices.push({ id: "tonight", label: "Until tonight", until: new Date(tonight).toISOString() });
   }
-  const morning = istAt(now, 0, MORNING_HOUR);
+  const morning = at(now, 0, MORNING_HOUR);
   choices.push({
     id: "morning",
     label: "Until tomorrow morning",
-    until: new Date(morning > now + HOUR_MS ? morning : istAt(now, 1, MORNING_HOUR)).toISOString(),
+    until: new Date(morning > now + HOUR_MS ? morning : at(now, 1, MORNING_HOUR)).toISOString(),
   });
   return choices;
 }
 
-const clock = /* @__PURE__ */ new Intl.DateTimeFormat("en-IN", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZone: "Asia/Kolkata",
-});
-const weekday = /* @__PURE__ */ new Intl.DateTimeFormat("en-IN", {
-  weekday: "short",
-  timeZone: "Asia/Kolkata",
-});
+const clock = /* @__PURE__ */ dateFormat({ hour: "numeric", minute: "2-digit" });
+const weekday = /* @__PURE__ */ dateFormat({ weekday: "short" });
 
-/** "6 pm", "8:30 am", and with the day when it isn't today in India: "Wed 8 am". */
+/** "6 pm", "8:30 am", and with the day when it isn't today there: "Wed 8 am". */
 export function formatPauseEnd(until: string, now: number): string {
-  const time = clock.format(new Date(until)).replace(":00", "").toLowerCase();
-  const sameDay = istAt(now, 0, 0) === istAt(new Date(until).getTime(), 0, 0);
-  return sameDay ? time : `${weekday.format(new Date(until))} ${time}`;
+  const time = clock(until).replace(":00", "").toLowerCase();
+  const sameDay = at(now, 0, 0) === at(new Date(until).getTime(), 0, 0);
+  return sameDay ? time : `${weekday(until)} ${time}`;
 }
 
 /** An enrolment code's countdown, "58:12", or null once it has expired. */

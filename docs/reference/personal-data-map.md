@@ -302,6 +302,33 @@ Only state that may expire; never anything financial (ADR 0013).
 | The image scanner (our server, ADR 0042) | A renter's image while it's checked: its blobs on the scanner's own scratch disk, and a private registry's token in memory | Deleted when the check ends | Nothing left |
 | The renter's registry (Docker Hub, GHCR, quay.io, NGC, their own) | Our pulls of their image, with their token for a private one | The registry's terms | Theirs |
 
+## Why we may, and what each law asks
+
+One way of working meets all four laws (ADR 0066): the shortest time any of them gives, for everyone. LEGAL(confirm) for every line.
+
+| Purpose | What | Lawful basis (GDPR and UK GDPR) | Under India's DPDP Act |
+| --- | --- | --- | --- |
+| Running the account and what's booked | The account, sessions, uploads, machines, what people are told | Contract (6(1)(b)) | Consent, given with the Terms |
+| Taking and paying money | Top-ups, invoices, payouts, the ledger | Contract (6(1)(b)), and legal obligation (6(1)(c)) for keeping the records | Consent; keeping the records is the law's |
+| Tax | PANs and other tax numbers, invoices, tax deducted | Legal obligation (6(1)(c)) | A use the law requires |
+| Sanctions screening | The names of people we pay, matches and decisions | Legal obligation (6(1)(c)) where the law applies, else legitimate interests (6(1)(f)): not paying people it's unlawful to pay | A use the law requires |
+| Keeping the service safe | The security log, abuse signals, behaviour samples, strikes and appeals | Legitimate interests (6(1)(f)): everyone's safety on it | Consent, and preventing offences |
+| Answering people | Support tickets, privacy requests | Contract (6(1)(b)), and legal obligation (6(1)(c)) for a request the law gives | Consent |
+| Telling someone their country opened | An email address on the waitlist | Consent (6(1)(a)), taken back with the link they're given | Consent |
+
+| Law | A request is answered within | What we do |
+| --- | --- | --- |
+| GDPR (EU and EEA) and UK GDPR | One month | 28 days (`legal.support.response-due`, which can't be set longer) |
+| CCPA (California) | 45 days | The same 28 |
+| DPDP Act (India) | 90 days at most, for a grievance | The same 28 |
+
+- **A copy of your data:** "Download my data" makes it at once, in JSON, without asking us. That is also the GDPR's portability.
+- **Deletion:** done by the person, after a wait of 7 days to change their mind (`legal.erasure.waiting-period`, at most 14). A host's last earnings are paid first. Backups are gone 30 days later.
+- **Correction:** the name, country and time zone in Account; an email address by writing to us.
+- **Selling or sharing:** never, and no advertising. The Privacy page says so, for California's "Do not sell or share".
+- **Cookies and browser storage:** only what the sites need to work (signed in, light or dark, the currency, a form's draft). Nothing tracks, so no law asks for a banner. Page speed and errors are sent without an account or an id (ADR 0036), and the Privacy page says so. Adding anything that isn't needed means a banner first.
+- **Where data goes:** the server is in one place, and a renter's files go to the laptop that runs the job. A booking can ask for hosts in the renter's country or in the EU. The transfer terms between countries are the lawyer's before the first country outside India opens.
+
 ## Retention rules
 
 Each rule is one scheduled job (`RetentionRule`), idempotent, run daily under an advisory lock, counted (`retention.deleted` by `rule`) and watched (`retention.age` by `rule`, the seconds since it last succeeded; the alert `RetentionStopped` fires when one hasn't succeeded for a day and a half). Periods live under `retention:` and `legal:` in application.yaml.

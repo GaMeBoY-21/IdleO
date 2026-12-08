@@ -66,6 +66,7 @@ enum UserEvent {
 
 #[allow(clippy::too_many_lines)] // The window's start-up and its one event loop, in the order things must come up.
 pub fn run(mode: Mode) -> ExitCode {
+    idleo_brand::words::speak(&agent_windows::locale());
     let layout = idleo_release::paths::Layout::for_user();
     // The demo writes nothing: no log folder, no log file.
     if !mode.demo {
@@ -77,7 +78,9 @@ pub fn run(mode: Mode) -> ExitCode {
     if wry::webview_version().is_err() {
         agent_windows::message_box(
             "IdleO",
-            "Please update Windows, then open this again.\n\nWindows needs its WebView2 part, which comes with Windows updates.",
+            &idleo_brand::words::say(
+                "Please update Windows, then open this again.\n\nWindows needs its WebView2 part, which comes with Windows updates.",
+            ),
         );
         let _ = idleo_release::browser::open(WEBVIEW2_URL);
         return ExitCode::FAILURE;
@@ -116,7 +119,10 @@ pub fn run(mode: Mode) -> ExitCode {
     {
         Ok(webview) => webview,
         Err(e) => {
-            agent_windows::message_box("IdleO", "Please update Windows, then open this again.");
+            agent_windows::message_box(
+                "IdleO",
+                &idleo_brand::words::say("Please update Windows, then open this again."),
+            );
             tracing::error!(error = %e, "the web view couldn't be made");
             return ExitCode::FAILURE;
         }

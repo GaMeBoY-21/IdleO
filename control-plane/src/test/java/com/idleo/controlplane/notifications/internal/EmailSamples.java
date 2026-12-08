@@ -1,5 +1,7 @@
 package com.idleo.controlplane.notifications.internal;
 
+import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.Words;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,11 +20,13 @@ class EmailSamples {
 
     private static final UUID ID = UUID.fromString("0199f0a2-7c1e-7d3a-9b2f-3c4d5e6f7a8b");
 
-    private final EmailContent content = new EmailContent(new NotificationProperties(
-            URI.create("https://app.idleo.in/"),
-            URI.create("https://host.idleo.in/"),
-            URI.create("https://admin.idleo.in/"),
-            new NotificationProperties.Email("IdleO <notifications@mail.idleo.in>", null)));
+    private final EmailContent content = new EmailContent(
+            new NotificationProperties(
+                    URI.create("https://app.idleo.in/"),
+                    URI.create("https://host.idleo.in/"),
+                    URI.create("https://admin.idleo.in/"),
+                    new NotificationProperties.Email("IdleO <notifications@mail.idleo.in>", null)),
+            new Words());
 
     @Test
     void writesEveryKind() throws Exception {
@@ -140,7 +144,7 @@ class EmailSamples {
                         "You asked us to delete your account. Until then you can change your mind from Your data.",
                         "/account/data/"));
         for (var sample : samples.entrySet()) {
-            var email = content.of("asha@example.com", sample.getKey(), sample.getValue(), ID);
+            var email = content.of("asha@example.com", sample.getKey(), sample.getValue(), ID, AccountProfile.INDIA);
             Files.writeString(folder.resolve(sample.getKey().slug() + ".html"), email.html());
             Files.writeString(folder.resolve(sample.getKey().slug() + ".txt"), email.text());
         }
@@ -151,7 +155,8 @@ class EmailSamples {
                         "Confirm deleting your account",
                         "Open this link within an hour to delete your account. If you didn't ask, ignore this email.",
                         "/account/delete/confirm/?token=0123456789abcdef"),
-                ID);
+                ID,
+                AccountProfile.INDIA);
         Files.writeString(folder.resolve("account-delete-link.html"), direct.html());
         Files.writeString(folder.resolve("account-delete-link.txt"), direct.text());
     }

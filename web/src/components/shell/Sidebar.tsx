@@ -37,7 +37,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-raised hidden flex-col gap-1 border-r border-hairline bg-surface-1 p-2 md:flex",
+        "fixed inset-y-0 start-0 z-raised hidden flex-col gap-1 border-e border-hairline bg-surface-1 p-2 md:flex",
         collapsed ? "w-sidebar-icons" : "w-sidebar",
       )}
     >
@@ -62,7 +62,7 @@ export function Sidebar() {
                 "relative flex min-h-control items-center gap-2 rounded-control px-2 text-button transition-colors duration-press",
                 collapsed && "justify-center",
                 current
-                  ? "bg-surface-3 text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-ink"
+                  ? "bg-surface-3 text-ink before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-ink"
                   : "text-ink-subtle hover:bg-surface-2 hover:text-ink",
               )}
             >

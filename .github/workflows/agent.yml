@@ -3,7 +3,7 @@ name: agent
 on:
   push:
     branches: [main]
-    paths: ["agent/**", "proto/**", ".github/workflows/agent.yml", "scripts/checks/agent.sh"]
+    paths: ["agent/**", "proto/**", "locales/**", ".github/workflows/agent.yml", "scripts/checks/agent.sh"]
   # Run by hand too, to check any commit against this workflow; by hand and weekly, on macOS and Windows as well.
   workflow_dispatch:
   schedule:

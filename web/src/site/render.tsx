@@ -8,10 +8,10 @@ import { Earn } from "./pages/Earn";
 import { Help, laptop } from "./pages/Help";
 import { Gpus } from "./pages/Gpus";
 import { Landing } from "./pages/Landing";
-import { Placeholder } from "./pages/Placeholder";
+import { Legal, LEGAL_TITLES } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { Rent } from "./pages/Rent";
-import { Contact, Grievance } from "./pages/Contact";
+import { Contact } from "./pages/Contact";
 import { Security } from "./pages/Security";
 import {
   API_OPERATIONS,
@@ -22,12 +22,13 @@ import {
   LANDING,
   PRICING,
   RENT,
-  PRIVACY,
   SECURITY,
-  TERMS,
 } from "./paths";
 import { Shell } from "./Shell";
 import { band, column, heading, link, muted } from "./ui";
+
+/** For scripts/build-site.ts, which draws the pages in each language there is (ADR 0066). */
+export { say, speak } from "virtual:words";
 
 /**
  * Every public page (ADR 0029), by path: what its document says about it, and its body. scripts/build-site.ts writes
@@ -80,32 +81,6 @@ export function pages(context: SiteContext): PageDef[] {
       marketing: true,
     },
     {
-      path: TERMS,
-      title: `Terms · ${brand.name}`,
-      description: `The terms of using ${brand.name}, which are being drafted.`,
-      body: (
-        <Placeholder title="Terms" note="The terms will be here before the first outside tester signs in." />
-      ),
-      islands: [],
-    },
-    {
-      path: PRIVACY,
-      title: `Privacy · ${brand.name}`,
-      description: `The privacy notice for ${brand.name}, which is being drafted.`,
-      body: (
-        <>
-          <Placeholder
-            title="Privacy"
-            note="The privacy notice will be here before the first outside tester signs in."
-          />
-          <section className={`${column} pb-12`}>
-            <Grievance apiUrl={context.apiUrl} className="max-w-prose" />
-          </section>
-        </>
-      ),
-      islands: ["grievance"],
-    },
-    {
       path: CONTACT,
       title: `Contact · ${brand.name}`,
       description: `Write to ${brand.name} about a session, money, hosting, your account or your data; and the grievance officer.`,
@@ -135,7 +110,14 @@ export function pages(context: SiteContext): PageDef[] {
     body: <Help maker={maker} />,
     islands: [] as PageDef["islands"],
   }));
-  return [...base, ...docs, ...help];
+  const legal = context.legal.map((page) => ({
+    path: page.path,
+    title: `${LEGAL_TITLES[page.page]} · ${brand.name}`,
+    description: `${LEGAL_TITLES[page.page]} of ${brand.name}${page.html === null ? ", being drafted" : ""}.`,
+    body: <Legal page={page} apiUrl={context.apiUrl} />,
+    islands: page.page === "privacy" ? ["grievance" as const] : [],
+  }));
+  return [...base, ...legal, ...docs, ...help];
 }
 
 /** One page's body as HTML inside the shared frame. */

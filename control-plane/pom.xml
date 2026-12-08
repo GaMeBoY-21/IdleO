@@ -275,6 +275,14 @@
                     <include>catalog.yaml</include>
                 </includes>
             </resource>
+            <!-- The translations, shared with the web app and the Windows app (ADR 0066). -->
+            <resource>
+                <directory>${project.basedir}/../locales</directory>
+                <targetPath>locales</targetPath>
+                <includes>
+                    <include>*.json</include>
+                </includes>
+            </resource>
             <!-- The renter's words for how a session ended live at the repository root too, shared with the web app. -->
             <resource>
                 <directory>${project.basedir}/../api</directory>

@@ -1,5 +1,6 @@
 package com.idleo.controlplane.support.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.NoContactDetails;
@@ -49,13 +50,17 @@ class AdminNoticesController {
     private final TransactionTemplate transactions;
     private final Approvals approvals;
 
+    private final AccountProfiles profiles;
+
     AdminNoticesController(
             UserDirectory users,
             AccountEmails emails,
             AuditTrail audit,
             IdGenerator ids,
             TransactionTemplate transactions,
-            Approvals approvals) {
+            Approvals approvals,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.approvals = approvals;
         this.users = users;
         this.emails = emails;
@@ -124,6 +129,7 @@ class AdminNoticesController {
             if (address.isPresent()) {
                 emails.sendOnce(
                         address.get(),
+                        profiles.of(user),
                         UUID.nameUUIDFromBytes(("notice:" + id + ":" + user).getBytes(StandardCharsets.UTF_8)),
                         request.subject().strip(),
                         request.body().strip(),

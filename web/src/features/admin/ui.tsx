@@ -272,7 +272,7 @@ function CopyId({ value }: { value: string }) {
           setTimeout(() => setCopied(false), 1_500);
         });
       }}
-      className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-control align-middle text-ink-tertiary hover:text-ink"
+      className="ms-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-control align-middle text-ink-tertiary hover:text-ink"
     >
       {copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}
     </button>

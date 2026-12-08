@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.billing.EarningDetails;
 import com.idleo.controlplane.hosts.HostOwners;
@@ -23,13 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * What a person has earned across every machine they own (ADR 0023), read only from the ledger's {@code host_payable}
  * entries, so it always matches the ledger and a lost-time giveback is a negative entry. Weeks run Monday to Sunday and
- * days end at midnight, in India (IST). What payouts move isn't earning and isn't listed here: the payouts module's
+ * days end at midnight, in the owner's own time zone (ADR 0066). What payouts move isn't earning and isn't listed here: the payouts module's
  * {@code /v1/payouts} shows them (ADR 0040). A refund to a renter of earnings already paid out is labelled as recovered.
  */
 @RestController
 class OwnerEarningsController {
 
-    static final ZoneId IST = ZoneId.of("Asia/Kolkata");
     static final String GIVEN_BACK = "Given back for lost time";
     static final String REFUNDED = "Refunded to renter";
 
@@ -40,13 +40,17 @@ class OwnerEarningsController {
     private final Clawbacks clawbacks;
     private final Clock clock;
 
+    private final AccountProfiles profiles;
+
     OwnerEarningsController(
             HostOwners owners,
             OwnerEarningsQueries queries,
             EarningDetails details,
             PayoutHoldService holds,
             Clawbacks clawbacks,
-            Clock clock) {
+            Clock clock,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.clawbacks = clawbacks;
         this.owners = owners;
         this.queries = queries;
@@ -55,7 +59,7 @@ class OwnerEarningsController {
         this.clock = clock;
     }
 
-    /** One day of the bar chart: the IST calendar date and what was earned on it, less what was given back. */
+    /** One day of the bar chart: the calendar date where the owner is and what was earned on it, less what was given back. */
     record EarningsDay(LocalDate date, long earnedPaise) {}
 
     /** One machine's total, less what was given back; {@code removed} ones are kept for the total's sake. */
@@ -93,7 +97,7 @@ class OwnerEarningsController {
 
     /**
      * @param totalPaise earned in all
-     * @param weekStartsAt this week's Monday, midnight IST
+     * @param weekStartsAt this week's Monday, midnight where the owner is
      * @param weekPaise earned since then
      * @param minutesRentedThisWeek minutes paid for since then, less minutes given back
      * @param days the last 7 days, oldest first, today last
@@ -111,7 +115,7 @@ class OwnerEarningsController {
             String payoutsStart,
             List<EarningsWeek> weeks) {}
 
-    /** A week from Monday, midnight IST, and what was earned in it. */
+    /** A week from Monday, midnight where the owner is, and what was earned in it. */
     record EarningsWeek(Instant startsAt, long earnedPaise) {}
 
     static final int WEEKS = 8;
@@ -127,9 +131,10 @@ class OwnerEarningsController {
         var machines = owners.ownedBy(user.id());
         var hostIds = machines.stream().map(HostOwners.OwnedHost::id).toList();
         var now = Instant.now(clock);
-        var today = now.atZone(IST).toLocalDate();
+        var zone = profiles.of(user.id()).zone();
+        var today = now.atZone(zone).toLocalDate();
         var weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        var weekStartsAt = weekStart.atStartOfDay(IST).toInstant();
+        var weekStartsAt = weekStart.atStartOfDay(zone).toInstant();
         var firstDay = today.minusDays(6);
         var names = new java.util.HashMap<UUID, String>();
         machines.forEach(machine -> names.put(machine.id(), machine.name()));
@@ -143,21 +148,21 @@ class OwnerEarningsController {
                     List.of(),
                     new EarningsPage(List.of(), null),
                     "weekly",
-                    weeks(weekStart, Map.of()));
+                    weeks(weekStart, Map.of(), zone));
         }
         var totals = queries.totals(hostIds);
-        var page = history(hostIds, names, cursor, limit);
+        var page = history(hostIds, names, cursor, limit, zone);
         return new OwnerEarnings(
                 totals.values().stream().mapToLong(Long::longValue).sum(),
                 weekStartsAt,
                 queries.between(
                         hostIds,
                         weekStartsAt,
-                        weekStartsAt.atZone(IST).plusDays(7).toInstant()),
-                minutesRented(hostIds, weekStartsAt),
+                        weekStartsAt.atZone(zone).plusDays(7).toInstant()),
+                minutesRented(hostIds, weekStartsAt, zone),
                 days(
                         firstDay,
-                        queries.perDay(hostIds, firstDay.atStartOfDay(IST).toInstant(), IST.getId())),
+                        queries.perDay(hostIds, firstDay.atStartOfDay(zone).toInstant(), zone.getId())),
                 machines.stream()
                         .filter(machine -> !machine.removed() || totals.containsKey(machine.id()))
                         .map(machine -> new EarningsMachine(
@@ -171,13 +176,14 @@ class OwnerEarningsController {
                                 hostIds,
                                 weekStart
                                         .minusWeeks(WEEKS - 1)
-                                        .atStartOfDay(IST)
+                                        .atStartOfDay(zone)
                                         .toInstant(),
-                                IST.getId())));
+                                zone.getId()),
+                        zone));
     }
 
     /** The last {@value #WEEKS} weeks to the one starting {@code thisWeek}, each the sum of its days. */
-    private static List<EarningsWeek> weeks(LocalDate thisWeek, Map<LocalDate, Long> earned) {
+    private static List<EarningsWeek> weeks(LocalDate thisWeek, Map<LocalDate, Long> earned, ZoneId zone) {
         var weeks = new ArrayList<EarningsWeek>();
         for (int back = WEEKS - 1; back >= 0; back--) {
             var start = thisWeek.minusWeeks(back);
@@ -185,7 +191,7 @@ class OwnerEarningsController {
             for (int day = 0; day < 7; day++) {
                 sum += earned.getOrDefault(start.plusDays(day), 0L);
             }
-            weeks.add(new EarningsWeek(start.atStartOfDay(IST).toInstant(), sum));
+            weeks.add(new EarningsWeek(start.atStartOfDay(zone).toInstant(), sum));
         }
         return weeks;
     }
@@ -193,10 +199,10 @@ class OwnerEarningsController {
     private static final java.time.format.DateTimeFormatter DAY_MONTH =
             java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH);
 
-    /** "Recovered: refund for session 0193ab4c on 12 Nov": a session by its id's first 8 characters, the day in IST. */
-    static String recovered(UUID sessionId, Instant at) {
+    /** "Recovered: refund for session 0193ab4c on 12 Nov": a session by its id's first 8 characters, the day where the owner is. */
+    static String recovered(UUID sessionId, Instant at, ZoneId zone) {
         return "Recovered: refund for session " + sessionId.toString().substring(0, 8) + " on "
-                + DAY_MONTH.format(at.atZone(IST));
+                + DAY_MONTH.format(at.atZone(zone));
     }
 
     private static List<EarningsDay> days(LocalDate first, Map<LocalDate, Long> earned) {
@@ -208,9 +214,9 @@ class OwnerEarningsController {
         return days;
     }
 
-    private long minutesRented(List<UUID> hostIds, Instant weekStartsAt) {
+    private long minutesRented(List<UUID> hostIds, Instant weekStartsAt, ZoneId zone) {
         var entries = queries.entriesBetween(
-                hostIds, weekStartsAt, weekStartsAt.atZone(IST).plusDays(7).toInstant());
+                hostIds, weekStartsAt, weekStartsAt.atZone(zone).plusDays(7).toInstant());
         var found = details.of(entries.stream()
                 .map(entry -> new EarningDetails.Key(entry.txnId(), entry.hostId()))
                 .distinct()
@@ -225,7 +231,8 @@ class OwnerEarningsController {
         return Math.max(0, minutes);
     }
 
-    private EarningsPage history(List<UUID> hostIds, Map<UUID, String> names, @Nullable String cursor, int limit) {
+    private EarningsPage history(
+            List<UUID> hostIds, Map<UUID, String> names, @Nullable String cursor, int limit, ZoneId zone) {
         var after = cursor == null ? null : LedgerPages.Cursor.decode(cursor);
         var rows = queries.page(hostIds, after, limit + 1);
         var shown = rows.size() > limit ? rows.subList(0, limit) : rows;
@@ -246,7 +253,7 @@ class OwnerEarningsController {
                     var service = detail == null ? null : detail.serviceName();
                     var clawback = clawed.get(List.of(entry.txnId(), entry.hostId()));
                     var label = clawback != null
-                            ? recovered(entry.refId(), entry.createdAt())
+                            ? recovered(entry.refId(), entry.createdAt(), zone)
                             : switch (entry.refType()) {
                                 case SessionChargeService.REFUND_REF -> GIVEN_BACK;
                                 case SessionRefundService.REFUND_REF -> REFUNDED;

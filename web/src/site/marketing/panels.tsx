@@ -277,7 +277,7 @@ export function PricePanel() {
           </span>
           <span className="text-small text-ink-subtle">an hour</span>
         </span>
-        <span className="text-right">
+        <span className="text-end">
           <span
             className="tabular block text-section text-live"
             data-money={(price * (100 - COMMISSION_PERCENT)) / 100}

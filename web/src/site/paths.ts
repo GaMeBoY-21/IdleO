@@ -15,6 +15,8 @@ export const API_OPERATIONS = "/docs/api/";
 export const API_SCHEMAS = "/docs/api/schemas/";
 export const TERMS = "/terms/";
 export const PRIVACY = "/privacy/";
+export const HOST_TERMS = "/host-terms/";
+export const REFUNDS = "/refunds/";
 export const CONTACT = "/contact/";
 /** How to report a security problem, and what we do with a report (security.txt's Policy). */
 export const SECURITY = "/security/";

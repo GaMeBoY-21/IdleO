@@ -13,6 +13,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use idleo_brand::words::say;
 use idleo_release::channel::{QUIT_BY_OWNER_EXIT_CODE, Request, Status};
 use idleo_release::crash::CrashReport;
 use idleo_release::install::APP_USER_MODEL_ID;
@@ -58,6 +59,7 @@ enum UserEvent {
 }
 
 pub fn run() -> ExitCode {
+    idleo_brand::words::speak(&agent_windows::locale());
     let layout = Layout::for_user();
     init_logging(&layout);
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
@@ -208,7 +210,7 @@ impl App {
         let size = icon::size_for_scale(scale);
         let (built, wired) = native_menu(&menu::build(self.current.as_ref(), now, self.offset, self.crashing));
         self.actions = wired;
-        let tooltip = status::tooltip(self.current.as_ref(), now, self.offset, self.crashing);
+        let tooltip = say(&status::tooltip(self.current.as_ref(), now, self.offset, self.crashing));
         let picture = (self.last_icon != Some((state, size)))
             .then(|| Icon::from_rgba(icon::rgba(state, size), size, size).ok())
             .flatten();
@@ -242,7 +244,9 @@ impl App {
     fn toast(&mut self) {
         let toasts = self.notifier.observe(self.current.as_ref(), self.crashing, self.now(), self.offset);
         for toast in &toasts {
-            if let Err(e) = agent_windows::toast(APP_USER_MODEL_ID, &toast.title, &toast.text, &toast.address()) {
+            if let Err(e) =
+                agent_windows::toast(APP_USER_MODEL_ID, &say(&toast.title), &say(&toast.text), &toast.address())
+            {
                 tracing::warn!(error = %e, "a toast couldn't be shown");
             }
         }
@@ -437,13 +441,13 @@ impl App {
                 let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
                 agent_windows::message_box(
                     "IdleO",
-                    &format!(
+                    &say(&format!(
                         "Saved diagnostics to:\n{}\n\nYour name and your computer's name were taken out. Send it to support if they ask.",
                         path.display()
-                    ),
+                    )),
                 );
             }
-            Err(e) => agent_windows::message_box("IdleO", &format!("Diagnostics couldn't be saved: {e}")),
+            Err(e) => agent_windows::message_box("IdleO", &say(&format!("Diagnostics couldn't be saved: {e}"))),
         }
     }
 
@@ -464,10 +468,10 @@ fn native_menu(items: &[Item]) -> (Menu, HashMap<MenuId, Action>) {
     let mut actions = HashMap::new();
     for item in items {
         let built: Box<dyn IsMenuItem> = match item {
-            Item::Label(text) => Box::new(MenuItem::new(text, false, None)),
+            Item::Label(text) => Box::new(MenuItem::new(say(text), false, None)),
             Item::Separator => Box::new(PredefinedMenuItem::separator()),
             Item::Button { text, action } => {
-                let built = MenuItem::new(text, true, None);
+                let built = MenuItem::new(say(text), true, None);
                 actions.insert(built.id().clone(), action.clone());
                 Box::new(built)
             }

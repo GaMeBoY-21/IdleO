@@ -1,10 +1,12 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PdfStyle;
+import com.idleo.controlplane.Words;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -41,8 +43,10 @@ class Statements {
     private final JdbcClient jdbc;
     private final Pans pans;
     private final AccountProfiles profiles;
+    private final Words words;
 
-    Statements(JdbcClient jdbc, Pans pans, AccountProfiles profiles) {
+    Statements(JdbcClient jdbc, Pans pans, AccountProfiles profiles, Words words) {
+        this.words = words;
         this.profiles = profiles;
         this.jdbc = jdbc;
         this.pans = pans;
@@ -63,6 +67,7 @@ class Statements {
     record Statement(
             FinancialYear year,
             String currency,
+            AccountProfile reader,
             @Nullable String panLast4,
             @Nullable String panName,
             List<Line> lines,
@@ -106,6 +111,7 @@ class Statements {
         return new Statement(
                 year,
                 profiles.of(userId).currencyCode(),
+                profiles.of(userId),
                 pan == null ? null : pan.last4(),
                 pan == null ? null : pan.name(),
                 lines,
@@ -186,8 +192,9 @@ class Statements {
             float y = page.getMediaBox().getHeight() - MARGIN;
             try {
                 y = PdfStyle.letterhead(stream, bold, y, MARGIN);
-                y = text(stream, bold, 18, y, "Payout statement");
+                y = text(statement, stream, bold, 18, y, "Payout statement");
                 y = text(
+                        statement,
                         stream,
                         regular,
                         10,
@@ -195,6 +202,7 @@ class Statements {
                         "Financial year " + statement.year().name() + " (1 April to 31 March)");
                 if (statement.panName() != null) {
                     y = text(
+                            statement,
                             stream,
                             regular,
                             10,
@@ -207,13 +215,20 @@ class Statements {
                 }
                 y -= 10;
                 if (statement.india()) {
-                    y = amount(stream, bold, y, "Gross paid out", statement.words(statement.grossPaise()));
-                    y = amount(stream, regular, y, "Tax deducted at source", statement.words(statement.tdsPaise()));
+                    y = amount(statement, stream, bold, y, "Gross paid out", statement.words(statement.grossPaise()));
+                    y = amount(
+                            statement,
+                            stream,
+                            regular,
+                            y,
+                            "Tax deducted at source",
+                            statement.words(statement.tdsPaise()));
                 }
                 if (statement.feePaise() > 0) {
-                    y = amount(stream, regular, y, "Payout fees", statement.words(statement.feePaise()));
+                    y = amount(statement, stream, regular, y, "Payout fees", statement.words(statement.feePaise()));
                 }
                 y = amount(
+                        statement,
                         stream,
                         bold,
                         y,
@@ -221,10 +236,10 @@ class Statements {
                         statement.words(statement.netPaise()));
                 y -= 14;
                 stream.setNonStrokingColor(PdfStyle.LABEL);
-                y = text(stream, bold, 11, y, "Payouts");
+                y = text(statement, stream, bold, 11, y, "Payouts");
                 stream.setNonStrokingColor(PdfStyle.INK);
                 if (statement.lines().isEmpty()) {
-                    y = text(stream, regular, 10, y, "No payouts in this year.");
+                    y = text(statement, stream, regular, 10, y, "No payouts in this year.");
                 }
                 for (var line : statement.lines()) {
                     if (y < MARGIN + 40) {
@@ -235,11 +250,15 @@ class Statements {
                         y = page.getMediaBox().getHeight() - MARGIN;
                     }
                     y = text(
+                            statement,
                             stream,
                             regular,
                             9,
                             y,
-                            DAY.format(line.createdAt()) + "  " + line.status() + "  "
+                            DAY.withLocale(statement.reader().language())
+                                            .withZone(statement.reader().zone())
+                                            .format(line.createdAt())
+                                    + "  " + line.status() + "  "
                                     + (statement.india()
                                             ? "gross " + statement.words(line.grossPaise()) + ", tax "
                                                     + statement.words(line.tdsPaise()) + " (section "
@@ -249,6 +268,7 @@ class Statements {
                 }
                 y -= 14;
                 text(
+                        statement,
                         stream,
                         regular,
                         8,
@@ -266,24 +286,26 @@ class Statements {
         }
     }
 
-    private static float text(PDPageContentStream stream, PDType0Font font, float size, float y, String text)
+    private float text(
+            Statement statement, PDPageContentStream stream, PDType0Font font, float size, float y, String text)
             throws IOException {
         float next = y - size * 1.45f;
         stream.beginText();
         stream.setFont(font, size);
         stream.newLineAtOffset(MARGIN, next);
-        stream.showText(PdfStyle.printable(font, text));
+        stream.showText(PdfStyle.printable(font, words.in(statement.reader().language(), text)));
         stream.endText();
         return next;
     }
 
-    private static float amount(PDPageContentStream stream, PDType0Font font, float y, String label, String money)
+    private float amount(
+            Statement statement, PDPageContentStream stream, PDType0Font font, float y, String label, String money)
             throws IOException {
         float next = y - 15;
         stream.beginText();
         stream.setFont(font, 10);
         stream.newLineAtOffset(MARGIN, next);
-        stream.showText(label);
+        stream.showText(PdfStyle.printable(font, words.in(statement.reader().language(), label)));
         stream.endText();
         float width = font.getStringWidth(money) / 1000 * 10;
         stream.beginText();

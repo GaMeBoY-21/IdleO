@@ -106,7 +106,7 @@ function RouteAcross({ stops }: { stops: Stop[] }) {
                 <span className={cn("h-1 flex-1", stop.state === "done" ? "bg-text" : "bg-hairline")} />
               )}
             </div>
-            <div className="flex flex-col gap-1 pr-4">
+            <div className="flex flex-col gap-1 pe-4">
               <span className={cn("text-body font-semibold", stop.state === "end" && "text-ink-subtle")}>
                 {stop.title}
               </span>

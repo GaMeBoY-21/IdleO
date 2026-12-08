@@ -149,7 +149,7 @@ function UseAgain() {
   return (
     <Tile as="section" aria-labelledby="use-again-title" className="flex flex-col gap-4 xl:p-8">
       <SectionHeader id="use-again-title">Use them again</SectionHeader>
-      <ol className="flex list-decimal flex-col gap-2 pl-4 text-small text-ink-subtle">
+      <ol className="flex list-decimal flex-col gap-2 ps-4 text-small text-ink-subtle">
         <li>On Book, choose From My files for an input: nothing is uploaded again.</li>
         <li>On a finished session, Run again starts from the same setup and the same files.</li>
         <li>On Home, Book again does the same for your last setup.</li>

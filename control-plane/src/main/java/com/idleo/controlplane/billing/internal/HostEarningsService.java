@@ -64,38 +64,44 @@ class HostEarningsService implements HostEarnings {
 
     @Override
     public long earnedToday(UUID hostId) {
-        var today = Instant.now(clock).atZone(OwnerEarningsController.IST).toLocalDate();
+        var zone = zoneOf(hostId);
+        var today = Instant.now(clock).atZone(zone).toLocalDate();
         return queries.between(
                 List.of(hostId),
-                today.atStartOfDay(OwnerEarningsController.IST).toInstant(),
-                today.plusDays(1).atStartOfDay(OwnerEarningsController.IST).toInstant());
+                today.atStartOfDay(zone).toInstant(),
+                today.plusDays(1).atStartOfDay(zone).toInstant());
     }
 
-    /** The IST week (Monday 00:00) and month (the 1st, 00:00) that contain a moment, as instants. */
+    /** Its owner's days and weeks, as Earnings shows them (ADR 0066). */
+    private ZoneId zoneOf(UUID hostId) {
+        var owner = owners.ownersOf(java.util.Set.of(hostId)).get(hostId);
+        return owner == null ? AccountProfile.INDIA.zone() : profiles.of(owner).zone();
+    }
+
+    /** The week (Monday 00:00) and month (the 1st, 00:00) that contain a moment where the owner is, as instants. */
     record Periods(Instant weekStart, Instant weekEnd, Instant monthStart, Instant monthEnd) {
 
-        static Periods of(Instant now) {
-            var ist = OwnerEarningsController.IST;
-            var today = now.atZone(ist).toLocalDate();
+        static Periods of(Instant now, ZoneId zone) {
+            var today = now.atZone(zone).toLocalDate();
             var week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
             var month = today.withDayOfMonth(1);
             return new Periods(
-                    week.atStartOfDay(ist).toInstant(),
-                    week.plusDays(7).atStartOfDay(ist).toInstant(),
-                    month.atStartOfDay(ist).toInstant(),
-                    month.plusMonths(1).atStartOfDay(ist).toInstant());
+                    week.atStartOfDay(zone).toInstant(),
+                    week.plusDays(7).atStartOfDay(zone).toInstant(),
+                    month.atStartOfDay(zone).toInstant(),
+                    month.plusMonths(1).atStartOfDay(zone).toInstant());
         }
     }
 
     @Override
     public long earnedThisWeek(UUID hostId) {
-        var periods = Periods.of(Instant.now(clock));
+        var periods = Periods.of(Instant.now(clock), zoneOf(hostId));
         return queries.between(List.of(hostId), periods.weekStart(), periods.weekEnd());
     }
 
     @Override
     public long earnedThisMonth(UUID hostId) {
-        var periods = Periods.of(Instant.now(clock));
+        var periods = Periods.of(Instant.now(clock), zoneOf(hostId));
         return queries.between(List.of(hostId), periods.monthStart(), periods.monthEnd());
     }
 

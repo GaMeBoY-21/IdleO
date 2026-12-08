@@ -1,7 +1,7 @@
 import { brand } from "@/brand/brand";
 import { band, column, heading, link, muted, sectionTitle } from "../ui";
 
-const list = `${muted} flex max-w-prose list-disc flex-col gap-2 pl-6`;
+const list = `${muted} flex max-w-prose list-disc flex-col gap-2 ps-6`;
 
 /**
  * How to report a security problem (ADR 0062), and what we do with a report: the page security.txt names as its

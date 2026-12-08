@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use idleo_brand::words::say;
 use idleo_launcher::self_update::{self, SelfUpdate};
 use idleo_launcher::supervise::{self, Supervisor, SystemProcesses};
 use idleo_launcher::uninstall::{self, Shown, SystemPrograms};
@@ -20,6 +21,7 @@ const KEEP: i32 = 103;
 const REMOVE: i32 = 104;
 
 pub fn run() -> ExitCode {
+    idleo_brand::words::speak(&agent_windows::locale());
     let args: Vec<OsString> = std::env::args_os().collect();
     let command = args.get(1).and_then(|a| a.to_str()).unwrap_or("start").to_owned();
     let layout = Layout::for_user();
@@ -147,10 +149,10 @@ fn uninstall_command(layout: &Layout, from_temp: bool) -> ExitCode {
             };
             if running {
                 let answer = agent_windows::ask(
-                    "Uninstall IdleO",
-                    uninstall::ASK_HEADING,
-                    uninstall::ASK_TEXT,
-                    &[(STOP, uninstall::STOP_AND_UNINSTALL), (CANCEL, "Cancel")],
+                    &say("Uninstall IdleO"),
+                    &say(uninstall::ASK_HEADING),
+                    &say(uninstall::ASK_TEXT),
+                    &[(STOP, &say(uninstall::STOP_AND_UNINSTALL)), (CANCEL, &say("Cancel"))],
                 );
                 if !matches!(answer, Ok(Some(STOP))) {
                     let _ = decided.send(false);
@@ -162,17 +164,17 @@ fn uninstall_command(layout: &Layout, from_temp: bool) -> ExitCode {
             let keep_earnings = uninstall::has_earnings_history(&machine)
                 && matches!(
                     agent_windows::ask(
-                        "Uninstall IdleO",
-                        uninstall::ASK_EARNINGS_HEADING,
-                        uninstall::ASK_EARNINGS_TEXT,
-                        &[(KEEP, uninstall::KEEP_EARNINGS), (REMOVE, uninstall::REMOVE_EARNINGS)],
+                        &say("Uninstall IdleO"),
+                        &say(uninstall::ASK_EARNINGS_HEADING),
+                        &say(uninstall::ASK_EARNINGS_TEXT),
+                        &[(KEEP, &say(uninstall::KEEP_EARNINGS)), (REMOVE, &say(uninstall::REMOVE_EARNINGS))],
                     ),
                     Ok(Some(KEEP))
                 );
             let mut show = |shown: Shown| {
                 let mut view = worker_view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                view.heading = shown.heading;
-                view.text = shown.text;
+                view.heading = say(&shown.heading);
+                view.text = say(&shown.text);
                 view.percent = Some(shown.percent);
             };
             let finished =
@@ -182,7 +184,7 @@ fn uninstall_command(layout: &Layout, from_temp: bool) -> ExitCode {
         });
     });
     if decision.recv() == Ok(true)
-        && let Err(e) = agent_windows::progress("Uninstall IdleO", "Close", &view)
+        && let Err(e) = agent_windows::progress(&say("Uninstall IdleO"), &say("Close"), &view)
     {
         tracing::error!(error = %e, "the progress dialog couldn't be shown");
     }

@@ -2,6 +2,7 @@ package com.idleo.controlplane.notifications.internal;
 
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.sessions.SessionOutcomes.Outcome;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -135,7 +136,7 @@ class Messages {
         return new Message(
                         "Your payout UPI ID was changed",
                         "Your payout UPI ID was changed. Not you? Contact us. No payout goes to the new UPI ID before "
-                                + HOLD_DAY.format(holdUntil) + ".",
+                                + When.time(holdUntil) + ".",
                         PAYOUT_DETAILS)
                 .onHostSite();
     }
@@ -151,7 +152,7 @@ class Messages {
                 + " Nothing is taken from your bank account.";
         return new Message(
                         "Recovered: refund for session " + sessionId.toString().substring(0, 8) + " on "
-                                + RECOVERED_DAY.format(at),
+                                + When.shortDay(at),
                         "A renter's report about this session was decided in their favour after its earnings were paid out, so"
                                 + " your share of " + MoneyText.format(amount) + " was refunded to them. " + how,
                         EARNINGS)
@@ -181,7 +182,7 @@ class Messages {
     Message newDevice(String device, java.time.Instant at) {
         return new Message(
                 "New sign-in to your account",
-                device + " signed in on " + HOLD_DAY.format(at)
+                device + " signed in on " + When.time(at)
                         + ". If that was you, there's nothing to do. Not you? Sign out everywhere on Account, and revoke"
                         + " any API key you don't know.",
                 "/account/");
@@ -190,7 +191,7 @@ class Messages {
     /** Outputs about to be deleted; {@code session} only when it's the one. */
     Message outputsExpiring(
             @Nullable Outcome session, UUID sessionId, int sessions, java.time.Instant deletedFrom, long keptDays) {
-        var day = DAY.format(deletedFrom.atZone(INDIA));
+        var day = When.day(deletedFrom);
         var which = sessions == 1
                 ? (session == null ? SESSION_ENDED_FALLBACK : service(session)) + ": its outputs are"
                 : "The outputs of " + sessions + " sessions are";
@@ -211,17 +212,10 @@ class Messages {
                 .onHostSite();
     }
 
-    private static final java.time.ZoneId INDIA = java.time.ZoneId.of("Asia/Kolkata");
     private static final java.time.format.DateTimeFormatter DAY =
             java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.ENGLISH);
     private static final String EARNINGS = "/earnings/";
     private static final String PAYOUT_DETAILS = "/payout-details/";
-    private static final java.time.format.DateTimeFormatter HOLD_DAY = java.time.format.DateTimeFormatter.ofPattern(
-                    "d MMMM, h:mm a", java.util.Locale.ENGLISH)
-            .withZone(java.time.ZoneId.of("Asia/Kolkata"));
-    private static final java.time.format.DateTimeFormatter RECOVERED_DAY =
-            java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
-                    .withZone(java.time.ZoneId.of("Asia/Kolkata"));
 
     private static String service(Outcome session) {
         return session.serviceName() == null ? SESSION_ENDED_FALLBACK : session.serviceName();

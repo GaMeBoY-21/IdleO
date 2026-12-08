@@ -48,7 +48,7 @@ export function MachineTile({ host, className }: { host: Host; className?: strin
             {label}
           </span>
           {/* As wide as its longest reading, so a reading arriving moves nothing. */}
-          <span className="w-28 shrink-0 text-left text-ink-subtle tabular">
+          <span className="w-28 shrink-0 text-start text-ink-subtle tabular">
             {reading
               ? `${reading.tempC}°C · ${reading.utilPct}% busy`
               : host.online

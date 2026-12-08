@@ -133,7 +133,7 @@
     @apply max-w-prose;
   }
   .docs :is(ul, ol) {
-    padding-left: var(--spacing-6);
+    padding-inline-start: var(--spacing-6);
     list-style: disc;
   }
   .docs ol {
@@ -178,7 +178,7 @@
   }
   .docs :is(th, td) {
     padding: var(--spacing-2) var(--spacing-4);
-    text-align: left;
+    text-align: start;
   }
   .docs th {
     background: var(--surface-2);
@@ -196,7 +196,7 @@
   }
   .docs .method {
     display: inline-block;
-    margin-right: var(--spacing-2);
+    margin-inline-end: var(--spacing-2);
     font-size: var(--text-caption);
     line-height: var(--text-caption--line-height);
   }
@@ -494,7 +494,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
   margin: 0;
   white-space: normal;
   top: var(--spacing-4);
-  left: var(--spacing-4);
+  inset-inline-start: var(--spacing-4);
   border-radius: var(--radius-control);
   padding: var(--spacing-4);
   background: var(--volt);
@@ -774,7 +774,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
   .jr-laptop-tag {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
   }
 
   /* The prices as one typographic table. */
@@ -807,7 +807,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-1);
-    text-align: right;
+    text-align: end;
   }
   /* The estimate: one big figure, and the day's 24 hours beside the controls. */
   .est-figure {
@@ -934,7 +934,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
     }
     .pr-kind {
       grid-column: 1 / -1;
-      text-align: left;
+      text-align: start;
     }
   }
 }

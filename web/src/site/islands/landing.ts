@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { formatMoney } from "@/lib/money";
 import { onRegionChange } from "@/lib/region";
 import { estimateDetail, estimateFor } from "../estimate";
@@ -58,13 +59,9 @@ function update(): void {
   const result = estimateFor(range, Number(hours.value));
   if (result) {
     roll(result.hostPerMonth);
-    detail.textContent = estimateDetail(
-      result.pricePerHour,
-      kind,
-      gb,
-      hours.value,
-      Number(estimate.dataset.share),
-    );
+    const { share } = estimate.dataset;
+    const reckoned = estimateDetail(result.pricePerHour, kind, gb, hours.value, share);
+    detail.textContent = say(reckoned);
   }
 }
 
@@ -95,15 +92,15 @@ document.addEventListener("click", (event) => {
   }
   const lines = [...source.querySelectorAll(".mk-code-line")].map((line) => line.textContent);
   const label = button.getAttribute("aria-label");
-  const say = (words: string, name: string | null) => {
-    button.textContent = words;
+  const tell = (words: string, name: string | null) => {
+    button.textContent = say(words);
     button.setAttribute("aria-label", name ?? words);
   };
   navigator.clipboard.writeText(lines.length ? lines.join("\n") : source.textContent.trim()).then(
     () => {
-      say("Copied", null);
-      setTimeout(() => say("Copy", label), 1600);
+      tell("Copied", null);
+      setTimeout(() => tell("Copy", label), 1600);
     },
-    () => say("Select and copy", null),
+    () => tell("Select and copy", null),
   );
 });

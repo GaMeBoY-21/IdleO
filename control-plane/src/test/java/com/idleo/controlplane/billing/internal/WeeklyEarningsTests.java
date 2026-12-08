@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Notices;
@@ -66,7 +67,7 @@ class WeeklyEarningsTests {
 
     private static LocalDate lastWeek(String inIndia) {
         return WeeklyEarnings.lastWeek(
-                LocalDateTime.parse(inIndia).atZone(OwnerEarningsController.IST).toInstant());
+                LocalDateTime.parse(inIndia).atZone(AccountProfile.INDIA.zone()).toInstant());
     }
 
     @Test
@@ -113,7 +114,7 @@ class WeeklyEarningsTests {
         host(idle);
 
         // The Monday after the week these were earned in, whichever day the test runs.
-        var now = clock.instant().atZone(OwnerEarningsController.IST);
+        var now = clock.instant().atZone(AccountProfile.INDIA.zone());
         clock.advance(Duration.between(
                 now, now.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).with(LocalTime.of(10, 0))));
         while (weekly.tellSome() > 0) {

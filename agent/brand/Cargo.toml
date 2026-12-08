@@ -18,3 +18,6 @@ build = ["dep:embed-resource"]
 
 [dependencies]
 embed-resource = { version = "3.0.12", optional = true }
+
+[build-dependencies]
+serde_json = "1.0.151"

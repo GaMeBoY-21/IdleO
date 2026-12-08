@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { words } from "./scripts/words-plugin.ts";
 
 /**
  * The marketing pages' motion (web/DESIGN.md "Marketing expression"), a build of its own beside the public pages'
@@ -10,6 +11,7 @@ import { defineConfig } from "vite";
  * scripts/build-site.ts copies them into the website and names the entry on the pages that load it.
  */
 export default defineConfig({
+  plugins: [words({ inPage: true })],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   publicDir: false,
   build: {

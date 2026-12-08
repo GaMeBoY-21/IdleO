@@ -60,7 +60,7 @@ export function StepsTile({
               <span aria-hidden="true" className="relative h-1.5 overflow-hidden rounded-full bg-hairline">
                 <span
                   className={cn(
-                    "absolute inset-y-0 left-0 rounded-full bg-live",
+                    "absolute inset-y-0 start-0 rounded-full bg-live",
                     stop.state === "done" && "w-full",
                     stop.state === "current" && fill === null && "w-full opacity-35",
                   )}

@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { words } from "./scripts/words-plugin.ts";
 
 /**
  * The public pages' own build (ADR 0029), apart from the app's (vite.config.ts) so that nothing of the app can be in
@@ -10,7 +11,7 @@ import { defineConfig } from "vite";
  * scripts/build-site.ts runs. Files go under /site-assets/, so they never meet the app's /assets/.
  */
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [words({ inPage: true }), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // The fonts are the app's own, copied beside every build by the app's build; nothing else is public.
   publicDir: false,

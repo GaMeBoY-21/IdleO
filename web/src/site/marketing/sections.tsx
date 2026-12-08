@@ -538,7 +538,7 @@ export function Developers({ id, docs }: { id: string; docs: string }) {
             <p className="text-small text-ink-subtle">
               The command line, built from the project&apos;s repository for now:
             </p>
-            <div className="mk-panel flex items-center justify-between gap-4 py-2 pr-2 pl-4">
+            <div className="mk-panel flex items-center justify-between gap-4 py-2 pe-2 ps-4">
               <code id="cli-install" className="mk-mono truncate text-small text-ink">
                 cd cli &amp;&amp; cargo install --path .
               </code>

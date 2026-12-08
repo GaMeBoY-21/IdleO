@@ -35,7 +35,7 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 1. **One question per screen, one obvious next step.** A screen asks one thing in big type ("What do you want to run?") and has at most one primary button (volt with canvas text; `primary`): its next step. A screen that only shows information may have none. Two primary buttons on one screen is a bug. The volt button inside the "Your request" card is that screen's one primary.
 2. **Requesting is like a ride.** The renter says what to run and gives their data, then presses "Request a GPU". We match the best free GPU that fits, right now; they never choose a GPU or type a price. They see the price range and an estimate before they request, and pay the matched GPU's price by the minute.
 3. **Money is always exact and always visible where it matters:** credit, the price before requesting, the cost so far while a session runs, and the final charge.
-   - Rupees are formatted from integer paise with Indian digit grouping (₹1,23,456.78), never through floating point.
+   - Money is formatted from whole minor units in its own currency, grouped as the reader's language does (₹1,23,456.78 in India), never through floating point.
    - There is one formatting function in the whole app, `formatMoney` in `web/src/lib/money.ts`. It refuses anything that isn't a whole number of minor units, and writes the account's currency unless it's given another.
    - Money is always shown in tabular figures, so digits line up and don't jitter as they change.
 4. **The app never lies about state.**
@@ -394,9 +394,9 @@ Every state on every site comes from one map (`src/lib/states.ts`): each kind of
 
 ## Formats
 
-- Money: `formatMoney`, Indian grouping (₹1,23,456.00). Numbers in tables are right-aligned in tabular figures.
-- Times: India's time; relative ("18 min ago") with the exact time on hover (`RelativeTime`).
-- Counts: `count(n, "day")` gives "1 day", "2 days", grouped the Indian way; percentages `percent(n)`, a whole number with no space.
+- Money: `formatMoney`, in its own currency, grouped as the reader's language does (₹1,23,456.00 in India). Numbers in tables are right-aligned in tabular figures.
+- Times: the account's time zone; relative ("18 min ago") with the exact time on hover (`RelativeTime`).
+- Counts: `count(n, "day")` gives "1 day", "2 days", grouped as the reader's language does; percentages `percent(n)`, a whole number with no space.
 
 ## The admin sidebar
 

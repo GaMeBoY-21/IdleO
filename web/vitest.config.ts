@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { words } from "./scripts/words-plugin.ts";
 
 const src = (path = "") => fileURLToPath(new URL(path ? `./src/${path}` : "./src", import.meta.url));
 
@@ -12,7 +13,7 @@ const src = (path = "") => fileURLToPath(new URL(path ? `./src/${path}` : "./src
 const SITE_TESTS = ["src/test/prerender.test.tsx", "src/test/site-frame.test.tsx"];
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [words({ found: [] }), react()],
   test: {
     environment: "jsdom",
     globals: true,

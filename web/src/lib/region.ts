@@ -48,6 +48,30 @@ export function dateFormat(options: Intl.DateTimeFormatOptions): (value: string 
   return (value) => format().format(new Date(value));
 }
 
+/** A moment's date and time on the clock where the account is, as numbers. */
+export function dateFormatParts(): (
+  value: number,
+) => Record<"year" | "month" | "day" | "hour" | "minute", number> {
+  const format = kept(
+    (_, timeZone) =>
+      new Intl.DateTimeFormat("en", {
+        timeZone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+      }),
+  );
+  return (value) =>
+    Object.fromEntries(
+      format()
+        .formatToParts(value)
+        .map((part) => [part.type, Number(part.value)]),
+    ) as Record<"year" | "month" | "day" | "hour" | "minute", number>;
+}
+
 const numbers = kept((in_) => new Intl.NumberFormat(in_));
 
 /** A count as the reader writes it: "1,00,000" in India, "100,000" in the US. */

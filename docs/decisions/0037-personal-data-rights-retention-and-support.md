@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-21
-- **Changed by:** [ADR 0066](0066-idleo-is-global.md): the notices in force are the country's
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): the notices in force are the country's, and a request is answered within 28 days, the shortest any law gives
 
 ## Context
 
@@ -70,7 +70,7 @@ LEGAL(confirm). Metrics and traces carry nothing personal (`TelemetryPrivacyTest
 address, refused when a hidden field is filled or it arrives within 3 seconds of the page (no captcha service); every
 ticket is acknowledged by email with its number; answers are emailed with the number in the subject, read and answered in
 Account, Help ("Reply here, not by email"; every email's Reply-To is a no-reply address). A privacy request or grievance is
-due `legal.support.response-due` after it arrived (30 days, never more than 90); the admin list puts the overdue first and
+due `legal.support.response-due` after it arrived (28 days, never more; ADR 0066); the admin list puts the overdue first and
 an alert fires 7 days before. The grievance officer on Contact and Privacy comes from `legal.grievance.*`, which the prod
 profile requires and refuses placeholders for.
 

@@ -28,7 +28,7 @@ export function AccountRail({
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex min-h-control items-center rounded-control px-2 text-left text-button text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
+          className="flex min-h-control items-center rounded-control px-2 text-start text-button text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
         >
           Sign out
         </button>

@@ -8,6 +8,7 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.AccountHolds;
 import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -18,7 +19,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -276,12 +276,7 @@ class Enforcements implements AccountLimits, AccountWarnings {
 
     /** Announced in the step's transaction, and sent from there: a mail server's trouble never delays a stop. */
     private void tell(UUID id, Asked asked, Template template) {
-        var until = asked.endsAt() == null
-                ? ""
-                : "\n\nThis lasts until "
-                        + DateTimeFormatter.ofPattern("d MMMM yyyy")
-                                .withZone(INDIA)
-                                .format(asked.endsAt()) + ".";
+        var until = asked.endsAt() == null ? "" : "\n\nThis lasts until " + When.longDate(asked.endsAt()) + ".";
         events.publishEvent(new AdminNoticed(
                 asked.userId(),
                 "enforcement:" + id,

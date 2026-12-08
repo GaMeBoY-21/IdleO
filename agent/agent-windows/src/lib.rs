@@ -50,6 +50,13 @@ pub use crate::windows::{
     system_manufacturer, total_memory_mb, windows_build,
 };
 
+/// The language and country this Windows account writes in, as Windows names it: `en-IN`, `de-DE`. English when it doesn't say.
+#[cfg(windows)]
+#[must_use]
+pub fn locale() -> String {
+    registry::get_string(r"Control Panel\International", "LocaleName").ok().flatten().unwrap_or_else(|| "en".to_owned())
+}
+
 /// `text` made safe to put inside an XML element or attribute (a toast's words come from the agent's status, which carries
 /// nothing a person typed, but the XML is built here and must never be breakable).
 #[must_use]

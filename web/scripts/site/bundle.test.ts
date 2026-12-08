@@ -27,6 +27,8 @@ const files = (directory: string): string[] =>
 const SHARED = [
   "@/lib/money",
   "@/lib/region",
+  // The reader's language (ADR 0066): nothing at all while there's only English.
+  "virtual:words",
   // A country's name and the one a browser looks like it's in (ADR 0066).
   "@/lib/countries",
   "@/lib/hosting",

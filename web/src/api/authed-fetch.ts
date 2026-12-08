@@ -1,3 +1,5 @@
+import { region } from "@/lib/region";
+
 /**
  * Every API request carries the caller's ID token (ADR 0009). When the server refuses it (401), the token is
  * refreshed and the request tried once more; refused again, the person is signed out cleanly, with a reason the
@@ -19,6 +21,8 @@ export function authedFetch(tokens: TokenSource, fetcher: (request: Request) => 
   const withToken = (request: Request, token: string) => {
     const headers = new Headers(request.headers);
     headers.set("Authorization", `Bearer ${token}`);
+    // An error's words come in the account's language (ADR 0066).
+    headers.set("Accept-Language", region().language);
     return new Request(request, { headers });
   };
 

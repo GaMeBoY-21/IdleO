@@ -68,14 +68,14 @@ export function StepPreset({
               aria-pressed={selected}
               onClick={() => choose(option)}
               className={cn(
-                "relative flex min-w-0 flex-col items-start gap-1 rounded-control p-4 text-left transition-colors",
+                "relative flex min-w-0 flex-col items-start gap-1 rounded-control p-4 text-start transition-colors",
                 selected
                   ? "bg-surface-4 text-ink ring-1 ring-ink-tertiary"
                   : "bg-surface-2 hover:bg-surface-3",
               )}
             >
               {selected && (
-                <Check aria-hidden="true" className="absolute top-3 right-3 size-4" strokeWidth={3} />
+                <Check aria-hidden="true" className="absolute top-3 end-3 size-4" strokeWidth={3} />
               )}
               <span className="text-body font-semibold break-words">{option.label}</span>
               <span className={cn("text-caption", selected ? "text-ink" : "text-ink-subtle")}>

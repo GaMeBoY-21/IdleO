@@ -27,8 +27,8 @@ export function watchAvailability(api: string, onChange: (outcome: Outcome) => v
   } catch {
     // Storage is off: their country's, every time.
   }
-  const choice = document.querySelector<HTMLSelectElement>("[data-currency] select");
-  choice?.addEventListener("change", () => {
+  const choice = document.querySelector<HTMLSelectElement>("[data-currency] select")!;
+  choice.addEventListener("change", () => {
     chosen = choice.value;
     void load();
     localStorage.setItem(KEY, chosen);
@@ -53,10 +53,8 @@ export function watchAvailability(api: string, onChange: (outcome: Outcome) => v
       last = answer;
       // Before anything is drawn: the answer's own currency, which is rupees when there's no rate for the one asked for.
       setRegion({ ...region(), currency: last.currency ?? "INR" });
-      if (choice) {
-        choice.value = region().currency;
-        choice.parentElement!.classList.remove("invisible");
-      }
+      choice.value = region().currency;
+      choice.parentElement!.classList.remove("invisible");
       examples(last);
       onChange({ kind: "loaded", data: last });
     } catch {
@@ -93,5 +91,4 @@ function examples({ classes: [row] }: PublicAvailability): void {
   }
 }
 
-export const timeOfDay = (when: Date): string =>
-  when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
+export const timeOfDay = (when: Date): string => when.toLocaleTimeString([], { timeStyle: "short" });

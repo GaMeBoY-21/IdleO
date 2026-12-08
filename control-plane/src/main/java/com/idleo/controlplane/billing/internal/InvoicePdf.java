@@ -3,6 +3,7 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.PdfStyle;
+import com.idleo.controlplane.Words;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -12,6 +13,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -32,10 +34,19 @@ class InvoicePdf {
     private static final float MARGIN = 48;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
+    private final Words words;
+
+    InvoicePdf(Words words) {
+        this.words = words;
+    }
+
+    /** In the language it was issued in (ADR 0066), which is kept with it, so it never changes afterwards. */
     byte[] render(JsonNode document) {
+        var language = Locale.forLanguageTag(document.path("language").asString("en"));
         // A document from before there were other countries (ADR 0066) names neither: it's India's.
         var currency = document.path("currency").asString("INR");
-        var day = DAY.withZone(ZoneId.of(document.path("timeZone").asString(Invoices.INDIA.getId())));
+        var day = DAY.withLocale(language)
+                .withZone(ZoneId.of(document.path("timeZone").asString(Invoices.INDIA.getId())));
         try (var pdf = new PDDocument();
                 var out = new ByteArrayOutputStream()) {
             var regular = PdfStyle.font(pdf, "Inter-Regular.ttf");
@@ -52,7 +63,7 @@ class InvoicePdf {
             info.setModificationDate(issued);
             try (var page1 = new PDPageContentStream(pdf, page)) {
                 var y = PdfStyle.letterhead(page1, bold, page.getMediaBox().getHeight() - MARGIN, MARGIN);
-                var writer = new Writer(page1, y, currency);
+                var writer = new Writer(page1, y, currency, text -> words.in(language, text));
                 writer.line(bold, 18, text(document, "title"));
                 if (document.hasNonNull("notice")) {
                     writer.line(bold, 11, text(document, "notice"));
@@ -195,9 +206,11 @@ class InvoicePdf {
     private static final class Writer {
         private final PDPageContentStream stream;
         private final String currency;
+        private final UnaryOperator<String> said;
         private float y;
 
-        Writer(PDPageContentStream stream, float y, String currency) {
+        Writer(PDPageContentStream stream, float y, String currency, UnaryOperator<String> said) {
+            this.said = said;
             this.currency = currency;
             this.stream = stream;
             this.y = y;
@@ -215,7 +228,8 @@ class InvoicePdf {
         }
 
         void line(PDType0Font font, float size, String text) throws IOException {
-            for (var piece : wrap(font, size, PdfStyle.printable(font, text), PDRectangle.A4.getWidth() - 2 * MARGIN)) {
+            for (var piece : wrap(
+                    font, size, PdfStyle.printable(font, said.apply(text)), PDRectangle.A4.getWidth() - 2 * MARGIN)) {
                 y -= size * 1.45f;
                 stream.beginText();
                 stream.setFont(font, size);
@@ -231,7 +245,7 @@ class InvoicePdf {
             stream.beginText();
             stream.setFont(font, 10);
             stream.newLineAtOffset(MARGIN, y);
-            stream.showText(label);
+            stream.showText(PdfStyle.printable(font, said.apply(label)));
             stream.endText();
             float width = font.getStringWidth(money) / 1000 * 10;
             stream.beginText();

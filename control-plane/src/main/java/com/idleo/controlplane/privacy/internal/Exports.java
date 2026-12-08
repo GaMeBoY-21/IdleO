@@ -4,6 +4,7 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.SecurityLog;
 import com.idleo.controlplane.notifications.AccountEmails;
 import com.idleo.controlplane.sessions.PersonalArchives;
@@ -21,7 +22,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -48,8 +48,6 @@ class Exports {
 
     private static final Logger log = LoggerFactory.getLogger(Exports.class);
     static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
-    static final DateTimeFormatter DAY =
-            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).withZone(INDIA);
     static final Duration DOWNLOAD_LINK = Duration.ofMinutes(5);
     private static final int MAX_ATTEMPTS = 5;
 
@@ -243,7 +241,7 @@ class Exports {
                         "export-ready:" + export.id(),
                         "Your data is ready to download",
                         "Everything we hold about you is in one file, in Account. It's kept until "
-                                + DAY.format(expiresAt) + ", and so are the links to your files inside it.",
+                                + When.date(expiresAt) + ", and so are the links to your files inside it.",
                         "/account/data/");
                 log.info("Export {} is ready ({} bytes)", export.id(), size);
             }

@@ -106,7 +106,7 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
                 <Money paise={live ? costSoFar(session) : session.chargedPaise} />
                 {live && <span className="sr-only"> so far</span>}
               </DataCell>
-              <DataCell className="text-right whitespace-nowrap">
+              <DataCell className="text-end whitespace-nowrap">
                 {live ? (
                   <Link href={`/session/?id=${session.id}`} className={buttonClasses("ghost")}>
                     Open

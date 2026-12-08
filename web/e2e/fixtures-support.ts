@@ -24,7 +24,7 @@ export const contact = () => ({
     email: "grievance@example.invalid",
     postalAddress: "Not a real address: development only",
   },
-  responseDays: 30,
+  responseDays: 28,
 });
 
 export const PRIVACY_TICKET = "01a11300-0000-7000-8000-0000000f0001";

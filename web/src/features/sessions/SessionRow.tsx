@@ -73,10 +73,10 @@ export function SessionTable({ sessions }: { sessions: Session[] }) {
         className="flex items-center gap-4 border-b border-hairline px-2 py-2 text-caption font-medium text-ink-subtle"
       >
         <span className="flex-1">Service</span>
-        <span className="w-1/5 shrink-0 text-left">Started</span>
-        <span className="w-1/6 shrink-0 text-left">Time</span>
+        <span className="w-1/5 shrink-0 text-start">Started</span>
+        <span className="w-1/6 shrink-0 text-start">Time</span>
         <span className="w-1/6 shrink-0">State</span>
-        <span className="w-1/6 shrink-0 text-right">Charge</span>
+        <span className="w-1/6 shrink-0 text-end">Charge</span>
         <span className="size-5 shrink-0" />
       </div>
       <ul className="flex flex-col divide-y divide-hairline">
@@ -108,14 +108,14 @@ function TableRow({ session }: { session: Session }) {
             {templateName(session.templateId)}
           </span>
         </span>
-        <span className="w-1/5 shrink-0 text-left text-small text-ink-subtle">
+        <span className="w-1/5 shrink-0 text-start text-small text-ink-subtle">
           {session.startedAt ? (
             <RelativeTime value={session.startedAt} />
           ) : (
             <RelativeTime value={session.createdAt} prefix="Booked" />
           )}
         </span>
-        <span className="w-1/6 shrink-0 text-left text-small tabular">
+        <span className="w-1/6 shrink-0 text-start text-small tabular">
           {session.startedAt ? (
             <>
               <span className="sr-only">{live ? "running for" : "ran for"} </span>
@@ -132,7 +132,7 @@ function TableRow({ session }: { session: Session }) {
         <span className="flex w-1/6 shrink-0 items-center">
           <StatusChip domain="session" state={session.state} />
         </span>
-        <p className="w-1/6 shrink-0 text-right text-small tabular">
+        <p className="w-1/6 shrink-0 text-end text-small tabular">
           <span className="sr-only">{live ? "Cost so far" : "Charged"} </span>
           <Money paise={live ? costSoFar(session) : session.chargedPaise} className="text-ink" />
           {live && <span className="text-ink-subtle"> so far</span>}

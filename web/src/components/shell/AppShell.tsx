@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className={cn("flex min-h-dvh flex-col", sidebarPush(collapsed))}>
       <a
         href="#main"
-        className="sr-only z-toast rounded-control border border-hairline-strong bg-surface-2 px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-toast rounded-control border border-hairline-strong bg-surface-2 px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:start-2"
       >
         Skip to content
       </a>
@@ -94,7 +94,7 @@ export function ShellSkeleton({ children }: { children?: ReactNode }) {
     <div className={cn("flex min-h-dvh flex-col", sidebarPush(collapsed))} aria-busy="true">
       <div
         className={cn(
-          "fixed inset-y-0 left-0 hidden border-r border-hairline bg-surface-1 md:block",
+          "fixed inset-y-0 start-0 hidden border-e border-hairline bg-surface-1 md:block",
           collapsed ? "w-sidebar-icons" : "w-sidebar",
         )}
       />

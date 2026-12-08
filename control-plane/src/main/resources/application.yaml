@@ -791,9 +791,10 @@ legal:
     # the privacy notice must say so. Changing it means changing the backup scripts too. LEGAL(confirm)
     backups: 30d
   # How soon we answer a privacy request or a grievance: its due date, shown to admins, who are alerted 7 days
-  # before. Never more than 90 days (the server refuses to start with more). LEGAL(confirm)
+  # before. Never more than 28 days (the server refuses to start with more): the shortest month, which the GDPR and the
+  # UK's give; California gives 45 days and India's DPDP rules 90 (docs/reference/personal-data-map.md). LEGAL(confirm)
   support:
-    response-due: 30d
+    response-due: 28d
   # The grievance officer, on the Contact and Privacy pages. Production must set real ones (the prod profile reads
   # LEGAL_GRIEVANCE_NAME, LEGAL_GRIEVANCE_EMAIL and LEGAL_GRIEVANCE_POSTAL_ADDRESS, and refuses to start without them or
   # with these placeholders). LEGAL(confirm)

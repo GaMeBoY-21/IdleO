@@ -6,6 +6,7 @@ import * as data from "../../../e2e/fixtures";
 import { Account, Fact, UNDELIVERABLE } from "./Account";
 import { NameRow, nameProblem } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
+import { RegionRow } from "./RegionRow";
 
 const save = vi.hoisted(() => ({ mutate: vi.fn() }));
 const rename = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn() }));
@@ -22,6 +23,12 @@ vi.mock("@/api/account", () => ({
     isError: false,
     error: null,
   }),
+}));
+
+const region = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn() }));
+vi.mock("@/api/markets", () => ({
+  useSaveRegion: () => ({ ...region, isPending: false, error: null }),
+  useMarkets: () => ({ data: { countries: [{ country: "IN" }, { country: "DE" }] } }),
 }));
 
 vi.mock("@/api/queries", () => ({
@@ -47,6 +54,18 @@ const LOCKED = [
   "Top-up confirmed",
   "New device sign-in",
 ];
+
+describe("the country and time zone", () => {
+  it("sends only what changed, so a new time zone never asks to move country", async () => {
+    render(<RegionRow region={data.me().region} />);
+    expect(screen.getByText(/India, INR/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit your country and time zone" }));
+    await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/Berlin");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(region.mutate).toHaveBeenCalledWith({ timeZone: "Europe/Berlin" }, expect.anything());
+    expect(screen.queryByLabelText("Language")).not.toBeInTheDocument();
+  });
+});
 
 describe("the notification choices", () => {
   it("gives every kind a switch for email and one for the app", () => {

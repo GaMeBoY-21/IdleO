@@ -27,6 +27,8 @@ const PAGES = [
   "/docs/faq/",
   "/terms/",
   "/privacy/",
+  "/host-terms/",
+  "/refunds/",
   "/contact/",
 ];
 

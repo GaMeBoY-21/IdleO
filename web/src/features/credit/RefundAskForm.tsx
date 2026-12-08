@@ -14,7 +14,7 @@ export function AskForm({ refundablePaise, onDone }: { refundablePaise: number; 
   const amountPaise = amount === "" ? null : parseMoney(amount);
   const amountError =
     amount !== "" && (amountPaise === null || amountPaise <= 0)
-      ? "An amount in rupees, or leave it empty."
+      ? "An amount, or leave it empty."
       : amountPaise !== null && amountPaise > refundablePaise
         ? `At most ${formatMoney(refundablePaise)}.`
         : undefined;

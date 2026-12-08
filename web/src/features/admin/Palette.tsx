@@ -314,7 +314,7 @@ function PaletteBox({
                     onMouseMove={() => setActiveKey(option.key)}
                     onClick={option.run}
                     className={cn(
-                      "flex min-h-touch w-full cursor-pointer flex-col justify-center rounded-control px-2 text-left text-button md:min-h-9",
+                      "flex min-h-touch w-full cursor-pointer flex-col justify-center rounded-control px-2 text-start text-button md:min-h-9",
                       index === current ? "bg-surface-3 text-ink" : "text-ink-muted",
                     )}
                   >

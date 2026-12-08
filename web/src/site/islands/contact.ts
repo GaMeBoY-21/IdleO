@@ -4,6 +4,7 @@
  * says what happened: the message's number, or the server's reason in plain words. The grievance officer's block is
  * src/site/islands/grievance.ts.
  */
+import { say } from "virtual:words";
 import { brand } from "@/brand/brand";
 import { MAX_MESSAGE } from "@/lib/support";
 import { contact } from "./grievance";
@@ -19,12 +20,12 @@ if (form) {
 
   void contact(api).then((details) => {
     for (const option of details?.topics ?? []) {
-      topic.add(new Option(option.label, option.code));
+      topic.add(new Option(say(option.label), option.code));
     }
   });
 
-  const say = (text: string, failed: boolean) => {
-    outcome.textContent = text;
+  const tell = (text: string, failed: boolean) => {
+    outcome.textContent = say(text);
     outcome.classList.toggle("text-danger", failed);
   };
 
@@ -38,7 +39,7 @@ if (form) {
     const message = value("message").trim();
     const replyTo = value("replyTo").trim();
     if (topic.value === "" || message === "" || replyTo === "" || message.length > MAX_MESSAGE) {
-      say("Choose what it's about, write your message, and give your email.", true);
+      tell("Choose what it's about, write your message, and give your email.", true);
       return;
     }
     button.disabled = true;
@@ -57,16 +58,16 @@ if (form) {
         const body = (await response.json().catch(() => ({}))) as { number?: number; type?: string };
         if (response.ok && body.number) {
           form.reset();
-          say(`Sent as #${body.number}. We've emailed you to say we have it.`, false);
+          tell(`Sent as #${body.number}. We've emailed you to say we have it.`, false);
         } else if (body.type === "/problems/rate-limited") {
-          say("That's a lot of messages at once. Wait a while, then send it again.", true);
+          tell("That's a lot of messages at once. Wait a while, then send it again.", true);
         } else if (body.type === "/problems/message-looks-automated") {
-          say("That was sent faster than a person writes. Wait a moment, then send it again.", true);
+          tell("That was sent faster than a person writes. Wait a moment, then send it again.", true);
         } else {
-          say("We couldn't send that. Check your email address, then try again.", true);
+          tell("We couldn't send that. Check your email address, then try again.", true);
         }
       })
-      .catch(() => say(`We couldn't reach ${brand.name}. Try again in a moment.`, true))
+      .catch(() => tell(`We couldn't reach ${brand.name}. Try again in a moment.`, true))
       .finally(() => {
         button.disabled = false;
       });

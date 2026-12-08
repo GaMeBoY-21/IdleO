@@ -106,7 +106,7 @@ export function Button({
       <span
         id={whyId}
         role="tooltip"
-        className="pointer-events-none absolute right-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100"
+        className="pointer-events-none absolute end-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100"
       >
         {why}
       </span>

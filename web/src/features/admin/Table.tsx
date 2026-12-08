@@ -369,7 +369,7 @@ export function Table({
         >
           <caption className="sr-only">{caption}</caption>
           <thead>
-            <tr className="border-b border-hairline text-left text-caption text-ink-tertiary">
+            <tr className="border-b border-hairline text-start text-caption text-ink-tertiary">
               {selectable && (
                 <th scope="col" className="sticky top-0 z-sticky bg-surface-1 px-0 py-0">
                   <label className={TICK}>
@@ -409,7 +409,7 @@ export function Table({
                     }}
                     className={cn(
                       "group sticky top-0 bg-surface-1 px-2 py-2 font-medium text-ink-subtle",
-                      numeric.has(index) && "text-right",
+                      numeric.has(index) && "text-end",
                       pin === undefined ? "z-raised" : "z-sticky",
                     )}
                   >
@@ -431,7 +431,7 @@ export function Table({
                       <span
                         aria-hidden="true"
                         onPointerDown={(event) => startResize(event, index, column)}
-                        className="absolute inset-y-0 right-0 w-2 cursor-col-resize opacity-0 group-hover:bg-hairline group-hover:opacity-100"
+                        className="absolute inset-y-0 end-0 w-2 cursor-col-resize opacity-0 group-hover:bg-hairline group-hover:opacity-100"
                       />
                     )}
                   </th>
@@ -601,7 +601,7 @@ function TableControls({
         </summary>
         {/* Only while it's open, so a closed menu's column names aren't labels on the page beside the real fields. */}
         {open && (
-          <fieldset className="absolute right-0 z-popover mt-1 flex flex-col gap-1 rounded-card border border-hairline bg-surface-1 p-4 text-small text-ink">
+          <fieldset className="absolute end-0 z-popover mt-1 flex flex-col gap-1 rounded-card border border-hairline bg-surface-1 p-4 text-small text-ink">
             <legend className="sr-only">Columns of {caption}</legend>
             {named.map((index) => {
               const column = columns[index] ?? "";

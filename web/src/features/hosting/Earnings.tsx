@@ -292,7 +292,7 @@ function EntryRow({ entry }: { entry: EarningsEntry }) {
       <p className="hidden w-1/4 shrink-0 text-small text-ink-subtle first-letter:xl:block">
         {entry.machineName} · <RelativeTime value={entry.createdAt} />
       </p>
-      <p className={cn("text-card font-semibold tabular xl:w-24 xl:text-right", !givenBack && "text-live")}>
+      <p className={cn("text-card font-semibold tabular xl:w-24 xl:text-end", !givenBack && "text-live")}>
         <span className="sr-only">{givenBack ? "Taken back" : "Earned"} </span>
         <span aria-hidden="true">{givenBack ? "−" : "+"}</span>
         <Money paise={Math.abs(entry.amountPaise)} />

@@ -1,5 +1,6 @@
 package com.idleo.controlplane.notifications;
 
+import com.idleo.controlplane.AccountProfile;
 import java.util.UUID;
 
 /**
@@ -24,5 +25,5 @@ public interface AccountEmails {
      *
      * @throws RuntimeException when the mail server refused it; the caller tries again later
      */
-    void sendOnce(String to, UUID messageId, String title, String body, String link);
+    void sendOnce(String to, AccountProfile reader, UUID messageId, String title, String body, String link);
 }

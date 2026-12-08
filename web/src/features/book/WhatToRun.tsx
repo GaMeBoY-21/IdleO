@@ -76,7 +76,7 @@ export function TemplateChoice({
             aria-pressed={chosen}
             onClick={() => onPick(template.id)}
             className={cn(
-              "flex flex-col gap-1 rounded-card px-4 py-4 text-left transition-colors",
+              "flex flex-col gap-1 rounded-card px-4 py-4 text-start transition-colors",
               chosen
                 ? "border border-ink-tertiary bg-surface-3 text-ink"
                 : "border border-hairline bg-surface-1 hover:bg-surface-2",

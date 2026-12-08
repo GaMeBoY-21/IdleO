@@ -35,7 +35,7 @@ export function WeekBarsSkeleton() {
   return <BarsSkeleton count={7} />;
 }
 
-const weekOf = dateFormat({ day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const weekOf = dateFormat({ day: "numeric", month: "short" });
 
 /** The last 8 weeks from Monday as bars (ADR 0058), this week last: each named by its Monday. */
 export function WeeksBars({ weeks }: { weeks: Week[] }) {

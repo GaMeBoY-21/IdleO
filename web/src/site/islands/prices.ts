@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { brand } from "@/brand/brand";
 import { formatMoney } from "@/lib/money";
 import {
@@ -26,7 +27,7 @@ function show(element: HTMLElement | null, text: string | null): void {
   }
   element.hidden = text === null;
   if (text !== null) {
-    element.textContent = text;
+    element.textContent = say(text);
   }
 }
 
@@ -83,7 +84,7 @@ function render(root: HTMLElement, outcome: Outcome): void {
         : `New accounts start with ${formatMoney(data.startingCreditPaise)} of credit.`,
       sessionsSoFar(data.sessionsRun, brand.name),
     ]
-      .filter(Boolean)
+      .flatMap((line) => (line ? [say(line)] : []))
       .join(" ");
   }
 }

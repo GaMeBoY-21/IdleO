@@ -59,7 +59,7 @@ export function Advanced({
         aria-expanded={open}
         aria-controls="advanced"
         onClick={onToggle}
-        className="flex w-full items-center gap-4 rounded-control text-left"
+        className="flex w-full items-center gap-4 rounded-control text-start"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-card font-semibold">Advanced</span>
