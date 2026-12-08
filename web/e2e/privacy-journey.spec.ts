@@ -111,7 +111,7 @@ test("a host with earnings and nowhere to pay them is told to say where, or give
   const finish = watchConsole(page);
   await signIn(page, who, "/account/delete/");
   await expect(
-    page.getByText(/Your machines have earned ₹[\d.,]+ that hasn't been paid out\. Say where/),
+    page.getByText(/Your laptops have earned ₹[\d.,]+ that hasn't been paid out\. Say where/),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Payout details" })).toHaveAttribute(
     "href",

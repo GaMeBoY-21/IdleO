@@ -22,7 +22,7 @@ export function AddTile({ className }: { className?: string }) {
       </span>
       <span className="flex flex-col gap-4">
         <span className="flex flex-col gap-1">
-          <span className="text-section text-ink">Add a machine</span>
+          <span className="text-section text-ink">Add a laptop</span>
           <span className="text-small text-ink-muted">
             A one-time code links your laptop. Takes about 5 minutes.
           </span>
@@ -89,7 +89,7 @@ export function LaptopHosting({
       <AddTile className="md:col-span-6 xl:col-span-4" />
       {machines === undefined ? (
         <>
-          <span role="status" aria-label="Loading your machines" className="sr-only" />
+          <span role="status" aria-label="Loading your laptops" className="sr-only" />
           <Skeleton tile className="h-service-card md:col-span-3 xl:col-span-4 xl:h-host-machine" />
           <Skeleton tile className="h-service-card md:col-span-3 xl:col-span-4 xl:h-host-machine" />
         </>

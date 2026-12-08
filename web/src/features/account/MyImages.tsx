@@ -31,8 +31,8 @@ export function MyImages() {
     <AccountFrame trail={[{ label: "Account", href: "/account/" }]} title="My images">
       {since !== null && <StaleNotice updatedAt={since} />}
       <p className="max-w-prose text-small text-ink-subtle">
-        Your own container images, checked before they can reach anyone&apos;s machine. Book one from Book,
-        Run your code, Use my own image.
+        Your own container images, checked before they can reach anyone&apos;s laptop. Book one from Book, Run
+        your code, Use my own image.
       </p>
       {images.data && !images.data.canUse && (
         <Banner tone="info">

@@ -64,7 +64,7 @@ const earnings = async (request: APIRequestContext) =>
     history: { entries: { amountPaise: number; minutes: number; machineName: string }[] };
   };
 
-test("offers the released Windows app on Add a machine, and its link redirects to the setup program", async ({
+test("offers the released Windows app on Add a laptop, and its link redirects to the setup program", async ({
   page,
   request,
 }) => {
@@ -319,7 +319,7 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
 test("removes it, which signs its agent out and keeps what it earned", async ({ page, request }) => {
   await startAt(page, `/laptop/?id=${hostId}`);
   await page.getByRole("button", { name: /Rename or remove/ }).click();
-  await page.getByRole("button", { name: "Remove this machine" }).click();
+  await page.getByRole("button", { name: "Remove this laptop" }).click();
   await expect(page.getByRole("dialog", { name: "Remove Journey laptop?" })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Remove Journey laptop" }).click();

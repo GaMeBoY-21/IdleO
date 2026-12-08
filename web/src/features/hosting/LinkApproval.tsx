@@ -150,7 +150,7 @@ function Answer({ link }: { link: HostLink }) {
         <Tile size="lg" className="flex flex-col gap-2">
           <h2 className="text-section">Nothing was linked</h2>
           <p className="text-body text-ink-subtle">
-            This link was denied. If that was a mistake, start again from the app on your laptop.
+            This link was turned down. If that was a mistake, start again from the app on your laptop.
           </p>
         </Tile>
       );

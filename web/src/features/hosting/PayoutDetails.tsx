@@ -296,7 +296,7 @@ function GiveUp({ enabled, details }: { enabled: boolean; details: Details }) {
     <Tile as="section" aria-labelledby="give-up-title" className="flex flex-col gap-2">
       <SectionHeader id="give-up-title">Deleting your account without being paid?</SectionHeader>
       <p className="text-small text-ink-subtle">
-        Your machines have earned <Money paise={unpaid} /> that hasn&apos;t been paid. Say where above and
+        Your laptops have earned <Money paise={unpaid} /> that hasn&apos;t been paid. Say where above and
         it&apos;s paid before the account goes, or give it up in your own words here. Giving it up can&apos;t
         be undone.
       </p>

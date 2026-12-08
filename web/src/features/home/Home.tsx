@@ -74,6 +74,7 @@ export function Home() {
         <LaptopHome
           catalog={catalog}
           sessions={list}
+          known={sessions.data !== undefined}
           wallet={wallet}
           banners={
             <>

@@ -277,7 +277,7 @@ test.describe("the earnings calculator", () => {
 
     await page.getByLabel("Share of those hours that get rented").selectOption("50");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("₹28.80");
-    await page.getByLabel("Hours a day your machine is free to rent").fill("24");
+    await page.getByLabel("Hours a day your laptop is free to rent").fill("24");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("₹86.40");
   });
 

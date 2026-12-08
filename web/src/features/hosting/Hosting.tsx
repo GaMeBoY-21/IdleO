@@ -113,7 +113,7 @@ export function Hosting() {
                   href={HOST_PATHS.earnings}
                   className="flex min-h-touch items-center gap-2 self-start text-small text-ink underline underline-offset-4 hover:text-ink-muted"
                 >
-                  Earnings, all machines
+                  Earnings, all laptops
                   <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2} />
                 </Link>
               </>
@@ -129,7 +129,7 @@ export function Hosting() {
             )}
           </Tile>
           <section aria-labelledby="machines-title" className="flex flex-col gap-2">
-            <SectionHeader id="machines-title">Your machines</SectionHeader>
+            <SectionHeader id="machines-title">Your laptops</SectionHeader>
             {machines ? (
               <ul className="flex flex-col gap-2">
                 {machines.map((host) => (
@@ -142,12 +142,12 @@ export function Hosting() {
             ) : hosts.isError ? (
               <ErrorState
                 error={hosts.error}
-                what="your machines"
+                what="your laptops"
                 onRetry={() => void hosts.refetch()}
                 retrying={hosts.isFetching}
               />
             ) : (
-              <div role="status" aria-label="Loading your machines" className="flex flex-col gap-2">
+              <div role="status" aria-label="Loading your laptops" className="flex flex-col gap-2">
                 <Skeleton tile className="h-18 w-full" />
                 <Skeleton tile className="h-18 w-full" />
               </div>
@@ -165,7 +165,7 @@ export function AddLink() {
   return (
     <Link href={HOST_PATHS.add} className={buttonClasses("ghost", true, true)}>
       <Plus aria-hidden="true" className="size-5" strokeWidth={2} />
-      Add a machine
+      Add a laptop
     </Link>
   );
 }
@@ -182,7 +182,7 @@ export function Pitch() {
         in your files, and you set the price. Pause or take it back whenever you like.
       </p>
       <Link href={HOST_PATHS.add} className={buttonClasses("primary", true, true)}>
-        Add a machine
+        Add a laptop
       </Link>
     </Tile>
   );

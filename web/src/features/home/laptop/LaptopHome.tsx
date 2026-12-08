@@ -29,11 +29,14 @@ type Catalog = components["schemas"]["TemplateList"];
 export function LaptopHome({
   catalog,
   sessions,
+  known,
   wallet,
   banners,
 }: {
   catalog: Catalog;
   sessions: Session[];
+  /** Whether the sessions were read: with none because they couldn't be, nobody is taken for someone new. */
+  known: boolean;
   wallet: UseQueryResult<Wallet>;
   banners: ReactNode;
 }) {
@@ -42,7 +45,7 @@ export function LaptopHome({
   const dropping = useDropAnywhere(services, true);
   const prices = useTypicalPrices(painted);
   const live = sessions.filter(isLive);
-  const newcomer = sessions.length === 0;
+  const newcomer = known && sessions.length === 0;
   const firstRun = (
     <FirstRun
       wallet={wallet}
@@ -89,7 +92,7 @@ export function LaptopHome({
             </div>
           )}
           {servicesSection}
-          {firstRun}
+          {known && firstRun}
           <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-12">
             <div className="flex min-w-0 flex-col gap-8 xl:col-span-8">
               <RecentSessions sessions={sessions} catalog={catalog} />

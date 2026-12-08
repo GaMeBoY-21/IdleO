@@ -247,7 +247,7 @@ export const hostUpdate: Host = { ...base(ROG), id: id(0xb006), name: "Office PC
 export const hostNew: Host = {
   ...base(ROG),
   id: id(0xb007),
-  name: "My new machine",
+  name: "My new laptop",
   status: "pending",
   listing: null,
   onlineSince: ago(MINUTE),
@@ -305,7 +305,7 @@ export const selfTestStarted = {
   canRun: false,
   whyNot: {
     code: "self-test-running",
-    message: "A self-test is already running on this machine. Wait for it to finish.",
+    message: "A self-test is already running on this laptop. Wait for it to finish.",
   },
   usedToday: 1,
   perDay: 6,
@@ -334,7 +334,7 @@ export const selfTestOffline = {
   canRun: false,
   whyNot: {
     code: "host-offline",
-    message: "This machine isn't connected right now. Open IdleO on it, then try again.",
+    message: "This laptop isn't connected right now. Open IdleO on it, then try again.",
   },
 };
 export const selfTestBusy = {
@@ -342,7 +342,7 @@ export const selfTestBusy = {
   canRun: false,
   whyNot: {
     code: "host-busy",
-    message: "A renter's session is running on this machine. The self-test can run when it ends.",
+    message: "A renter's session is running on this laptop. The self-test can run when it ends.",
   },
 };
 export const selfTestLimit = {
@@ -350,7 +350,7 @@ export const selfTestLimit = {
   canRun: false,
   whyNot: {
     code: "self-test-limit",
-    message: "This machine has run its self-test 6 times in the last 24 hours. Try again later.",
+    message: "This laptop has run its self-test 6 times in the last 24 hours. Try again later.",
   },
   usedToday: 6,
   retryAt: ago(-5 * HOUR),

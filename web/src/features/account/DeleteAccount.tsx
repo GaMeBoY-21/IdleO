@@ -20,7 +20,7 @@ import { HOST_PATHS } from "@/sites/host/paths";
 export const ERASED = [
   "Your profile: your name, your email and how you sign in, here and at the sign-in provider",
   "Your files, your sessions' outputs, checkpoints and logs",
-  "Your machines, removed as Remove does, with their names",
+  "Your laptops, removed as Remove does, with their names",
   "Your API keys and device sign-ins",
   "Your messages and what you chose to be told",
   "Your words in reports and ratings",

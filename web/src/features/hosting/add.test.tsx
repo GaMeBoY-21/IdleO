@@ -27,7 +27,7 @@ const release: LatestRelease = {
   },
 };
 
-describe("Add a machine's download", () => {
+describe("Add a laptop's download", () => {
   it("offers the Windows app with its version and size once there's a release", () => {
     Object.assign(mocks.release, { data: release, isPending: false, isError: false });
     render(<AddMachine />);

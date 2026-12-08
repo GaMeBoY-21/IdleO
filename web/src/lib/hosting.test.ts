@@ -60,7 +60,7 @@ describe("the price stepper", () => {
     expect(stepPrice(1_080, -1, RUPEE_STEPS)).toBe(1_020);
   });
 
-  it("never goes below one step or above the most a machine may ask", () => {
+  it("never goes below one step or above the most a laptop may ask", () => {
     expect(stepPrice(60, -1, RUPEE_STEPS)).toBe(60);
     expect(stepPrice(60_000, 1, RUPEE_STEPS)).toBe(60_000);
   });
@@ -127,7 +127,7 @@ describe("the enrolment code's countdown", () => {
   });
 });
 
-describe("a machine's state", () => {
+describe("a laptop's state", () => {
   it("is running, with what it has earned so far", () => {
     const state = machineState(
       host({
@@ -220,7 +220,7 @@ describe("the week's bars", () => {
   });
 });
 
-describe("the machine page's line about the owner's upload", () => {
+describe("the laptop page's line about the owner's upload", () => {
   it("says the most a job may use, in whole Mbit/s when it is, and what holds before the first check", async () => {
     const { uploadLine } = await import("./hosting");
     expect(uploadLine(25_000)).toBe(
@@ -238,7 +238,7 @@ describe("the machine page's line about the owner's upload", () => {
   });
 });
 
-describe("the machine page's host app line", () => {
+describe("the laptop page's host app line", () => {
   it("says the version, and whether an update is needed or waiting for an idle moment", async () => {
     const { appLine, releaseLine } = await import("./hosting");
     expect(appLine({ agentVersion: "0.1.0", updateRequired: false, updateWaiting: false })).toBe(

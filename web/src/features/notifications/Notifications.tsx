@@ -36,7 +36,7 @@ export function Notifications() {
       {since !== null && <StaleNotice updatedAt={since} />}
       {/* Drawn with the screen, not with the list: it is the largest thing there is at first paint (ADR 0018). */}
       <p className="-mt-4 max-w-prose text-small text-ink-subtle">
-        What your sessions and machines have told you, newest first. The same words go by email, for the kinds
+        What your sessions and laptops have told you, newest first. The same words go by email, for the kinds
         you&apos;ve left on:{" "}
         <Link href="/account/" className="underline">
           choose them in Account
@@ -67,7 +67,7 @@ export function Notifications() {
           <div className="flex flex-col gap-4">
             {items.length === 0 ? (
               <EmptyState title="Nothing yet">
-                When a session finishes, stops or can&apos;t start, or a machine of yours goes offline during
+                When a session finishes, stops or can&apos;t start, or a laptop of yours goes offline during
                 one, it will be here, and by email if you&apos;ve left that on in Account.
               </EmptyState>
             ) : (

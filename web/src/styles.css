@@ -101,6 +101,13 @@
 @utility cols-steps {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr));
 }
+/* A table of sessions: what it ran has the room that's left, and every other column is as wide as what's in it. */
+@utility cols-sessions {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  @variant xl {
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
+  }
+}
 @utility cols-panels {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr));
 }

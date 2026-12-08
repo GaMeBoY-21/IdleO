@@ -36,11 +36,11 @@ export function HostSessions() {
     >
       {since !== null && <StaleNotice updatedAt={since} />}
       {id === null ? (
-        <EmptyState title="No machine chosen">Open a machine from the Hosting tab.</EmptyState>
+        <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>
       ) : sessions ? (
         sessions.length === 0 ? (
           <EmptyState title="Nothing has run here yet">
-            Sessions that run on this machine are listed here, with what each earned. Renters are never named.
+            Sessions that run on this laptop are listed here, with what each earned. Renters are never named.
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-4">

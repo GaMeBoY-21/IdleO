@@ -16,8 +16,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("the Hosting tab's machines", () => {
-  it("shows a running machine as a raised row that opens it, with what it has earned so far", () => {
+describe("the Hosting tab's laptops", () => {
+  it("shows a running laptop as a raised row that opens it, with what it has earned so far", () => {
     render(<MachineRow host={data.hostRunning} />);
     const row = screen.getByRole("link");
     expect(row).toHaveAttribute("href", `/laptop/?id=${data.ROG.id}`);
@@ -25,14 +25,14 @@ describe("the Hosting tab's machines", () => {
     expect(row.className).toContain("bg-surface-2");
   });
 
-  it("shows a paused machine in grey, until when", () => {
+  it("shows a paused laptop in grey, until when", () => {
     render(<MachineRow host={data.hostPaused} />);
     const row = screen.getByRole("link");
     expect(row).toHaveTextContent("Home desktopPaused until 6 pm");
     expect(row.className).toContain("bg-surface-1");
   });
 
-  it("says in words when a machine is offline, or needs an update", () => {
+  it("says in words when a laptop is offline, or needs an update", () => {
     const { rerender } = render(<MachineRow host={data.hostOffline} />);
     expect(screen.getByRole("link")).toHaveTextContent("Offline · RTX 4080 Laptop · 12 GB");
     rerender(<MachineRow host={data.hostUpdate} />);
@@ -59,7 +59,7 @@ describe("the week's bars", () => {
 });
 
 describe("Right now", () => {
-  it("shows what's running and what the machine has earned from it so far, and the 80% it keeps", () => {
+  it("shows what's running and what the laptop has earned from it so far, and the 80% it keeps", () => {
     render(<RightNow host={data.hostRunning} />);
     expect(
       screen.getByText((_, element) => /^Fine-tuning · \d+:\d\d$/.test(element?.textContent ?? "")),

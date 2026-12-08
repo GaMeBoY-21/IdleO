@@ -91,7 +91,7 @@ export function ManageMachine({ host }: { host: Host }) {
           </form>
           <div className="flex flex-col gap-2 border-t border-hairline pt-4">
             <Button variant="ghost" block onClick={() => setAsking(true)}>
-              Remove this machine
+              Remove this laptop
             </Button>
           </div>
         </Tile>

@@ -42,13 +42,13 @@ export function Machine() {
   const host = useHost(id);
   const now = useNow("half-minute");
   const painted = useAfterPaint();
-  useTitle(host.data?.name ?? "Machine");
+  useTitle(host.data?.name ?? "Laptop");
   const since = staleSince(host);
 
   if (id === null) {
     return (
       <HostFlow back={HOST_PATHS.home} backLabel="Hosting">
-        <EmptyState title="No machine chosen">Open a machine from the Hosting tab.</EmptyState>
+        <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>
       </HostFlow>
     );
   }
@@ -61,13 +61,13 @@ export function Machine() {
       <HostFlow back={HOST_PATHS.home} backLabel="Hosting">
         {host.isError ? (
           gone ? (
-            <EmptyState title="This machine isn't here">
-              It may have been removed. Your other machines are on the Hosting tab.
+            <EmptyState title="This laptop isn't here">
+              It may have been removed. The others are in Laptops.
             </EmptyState>
           ) : (
             <ErrorState
               error={host.error}
-              what="this machine"
+              what="this laptop"
               onRetry={() => void host.refetch()}
               retrying={host.isFetching}
             />
@@ -149,7 +149,7 @@ export function Machine() {
 /** The machine's frame before it arrives: the same blocks, the same heights. */
 function MachineSkeleton() {
   return (
-    <div role="status" aria-label="Loading this machine" className="flex flex-col gap-4">
+    <div role="status" aria-label="Loading this laptop" className="flex flex-col gap-4">
       <Tile tone="raised" className="flex flex-col gap-2">
         <Skeleton className="h-9 w-1/3 rounded-full" />
         <SkeletonLine size="title" width="w-2/3" />

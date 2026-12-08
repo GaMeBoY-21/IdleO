@@ -3,6 +3,7 @@ import { useSearch } from "wouter";
 import { useTemplates } from "@/api/queries";
 import { useLiveSession } from "@/api/useLiveSession";
 import { FlowHeader } from "@/components/shell/AppShell";
+import { PageTitle } from "@/components/ui/Headers";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice } from "@/components/ui/States";
 import { sessionTitle } from "@/features/flow/headline";
@@ -51,7 +52,15 @@ export function SessionDetail() {
 
   const frame = (content: ReactNode) =>
     laptop ? (
-      <div className="flex flex-1 flex-col gap-4">{content}</div>
+      <div className="flex flex-1 flex-col gap-4">
+        {/* The session's own heading says what it is, once it's known. */}
+        {!session.data && (
+          <PageTitle hidden tabTitle="Session">
+            Session
+          </PageTitle>
+        )}
+        {content}
+      </div>
     ) : (
       <div className="flex flex-1 flex-col">
         <FlowHeader back="/sessions/" title="Session" />

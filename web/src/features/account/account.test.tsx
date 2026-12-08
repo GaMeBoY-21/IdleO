@@ -49,7 +49,7 @@ beforeEach(() => {
 const LOCKED = [
   "Stopped for credit or cap",
   "Host lost",
-  "Machine offline",
+  "Laptop offline",
   "Payout sent or failed",
   "Top-up confirmed",
   "New device sign-in",

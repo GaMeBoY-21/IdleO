@@ -101,7 +101,7 @@ export const notificationChoices = (): { items: Notification[] } => ({
     choice("no-host-free", "No GPU free"),
     choice("host-lost", "Host lost", "A lost host changes your charges."),
     choice("outputs-expiring", "Outputs expiring soon"),
-    choice("machine-offline", "Machine offline", "It affects a renter and your earnings."),
+    choice("machine-offline", "Laptop offline", "It affects a renter and your earnings."),
     choice("agent-update-needed", "Host update needed"),
     choice("weekly-earnings", "Weekly earnings"),
     choice("payout", "Payout sent or failed", "Payouts are your money."),

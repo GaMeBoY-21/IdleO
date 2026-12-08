@@ -21,7 +21,7 @@ Upload a folder or a file from your laptop, up to 40 GiB, or paste an https link
 
 ## 4. Request a GPU
 
-Choose what to run and press **Request a GPU**. You don't pick a machine: we match the best free GPU that fits, and you pay that GPU's price by the minute. Before you press, the screen shows the price range for the GPUs that fit now, an estimate, the hold we'll set aside (up to 30 minutes of the price) and your spending cap, the most the session may cost.
+Choose what to run and press **Request a GPU**. You don't pick a laptop: we match the best free GPU that fits, and you pay that GPU's price by the minute. Before you press, the screen shows the price range for the GPUs that fit now, an estimate, the hold we'll set aside (up to 30 minutes of the price) and your spending cap, the most the session may cost.
 
 ## 5. Follow it, then download
 
@@ -41,7 +41,7 @@ Some things are only in the browser, on purpose, because an API key that leaked 
 - **Making an API key and approving a new device.**
 - **Your account:** the Terms, what we notify you about, signing out everywhere, downloading your data, deleting your account, and appealing a decision.
 - **Messages to support.**
-- **Hosting:** linking a machine, its price, payouts and your PAN. These are on the host site.
+- **Hosting:** linking a laptop, its price, payouts and your PAN. These are on the host site.
 
 ## Where next
 

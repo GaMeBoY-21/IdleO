@@ -92,7 +92,7 @@ describe("the approval page", () => {
     });
   });
 
-  it("lets the price be changed before approving, in the form a machine has", async () => {
+  it("lets the price be changed before approving, in the form a laptop has", async () => {
     render(<LinkApproval id={pending.id} />);
     await user().click(screen.getByRole("button", { name: "Change" }));
     await user().click(screen.getByRole("button", { name: /Raise the price by/ }));

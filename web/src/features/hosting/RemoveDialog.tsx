@@ -25,7 +25,7 @@ export function RemoveDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Remove ${name}?`}
-      description="It stops getting new sessions, the host app on it is signed out, and it leaves your machines. What it earned stays in your earnings. To rent it out again, add it again."
+      description="It stops getting new sessions, the host app on it is signed out, and it leaves your laptops. What it earned stays in your earnings. To rent it out again, add it again."
       keep="Keep it"
       confirm={`Remove ${name}`}
       onConfirm={onRemove}

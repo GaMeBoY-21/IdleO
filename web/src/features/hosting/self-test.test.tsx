@@ -54,8 +54,8 @@ const panel = (status: unknown) => {
   return render(<SelfTestPanel host={data.hostIdle} />);
 };
 
-describe("Reliability on the machine page", () => {
-  it("says Good, Fair or New, and nothing is holding a good machine down", () => {
+describe("Reliability on the laptop page", () => {
+  it("says Good, Fair or New, and nothing is holding a good laptop down", () => {
     const { rerender } = render(<ReliabilityLine host={data.hostIdle} />);
     expect(screen.getByText(/^Reliability:/)).toHaveTextContent("Reliability: Good");
     expect(screen.queryByRole("list", { name: "What lowers it" })).toBeNull();
@@ -128,18 +128,18 @@ describe("Run self-test", () => {
   it("can't be pressed while one runs, and says why", () => {
     panel(data.selfTestHalfWay);
     expect(screen.getByRole("button", { name: "Run self-test" })).toBeDisabled();
-    expect(screen.getByText(/already running on this machine/)).toBeInTheDocument();
+    expect(screen.getByText(/already running on this laptop/)).toBeInTheDocument();
   });
 
-  it("says why it can't run when the machine is offline, busy or out of runs for the day", () => {
+  it("says why it can't run when the laptop is offline, busy or out of runs for the day", () => {
     const { unmount } = panel(data.selfTestOffline);
     expect(screen.getByRole("button", { name: "Run self-test" })).toBeDisabled();
     expect(
-      screen.getByText("This machine isn't connected right now. Open IdleO on it, then try again."),
+      screen.getByText("This laptop isn't connected right now. Open IdleO on it, then try again."),
     ).toBeVisible();
     unmount();
     const busy = panel(data.selfTestBusy);
-    expect(screen.getByText(/A renter's session is running on this machine/)).toBeVisible();
+    expect(screen.getByText(/A renter's session is running on this laptop/)).toBeVisible();
     busy.unmount();
     panel(data.selfTestLimit);
     expect(screen.getByRole("button", { name: "Run self-test" })).toBeDisabled();
@@ -168,7 +168,7 @@ describe("Run self-test", () => {
   it("says in words when the app wouldn't run it", () => {
     panel(data.selfTestRefused);
     expect(
-      screen.getByText(/^A renter's session started on this machine, so the app didn't run it\./),
+      screen.getByText(/^A renter's session started on this laptop, so the app didn't run it\./),
     ).toBeInTheDocument();
   });
 
@@ -176,7 +176,7 @@ describe("Run self-test", () => {
     mocks.start.error = new ApiError(409, "/problems/host-offline", "x", "y");
     panel(data.selfTestNever);
     expect(
-      screen.getByText("This machine isn't connected right now. Open IdleO on it, then try again."),
+      screen.getByText("This laptop isn't connected right now. Open IdleO on it, then try again."),
     ).toBeVisible();
   });
 

@@ -295,6 +295,7 @@ export function Statement({ years }: { years: string[] | null }) {
             className="min-h-touch rounded-control bg-surface-2 px-4 text-body"
             value={year}
             disabled={years === null}
+            title={years === null ? "Waiting for the years you were paid in." : undefined}
             onChange={(event) => setChosen(event.target.value)}
           >
             {(years ?? [year]).map((option) => (

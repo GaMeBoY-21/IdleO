@@ -21,7 +21,8 @@ export function NextPayoutChip() {
       className="flex min-h-control items-center gap-2 rounded-full border border-hairline bg-surface-1 px-4 text-small text-ink-muted transition-colors duration-press hover:bg-surface-2 hover:text-ink"
     >
       <Landmark aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
-      <span className="text-ink-subtle">Next payout</span>
+      {/* On a tablet the bar needs the room: read out, not shown. */}
+      <span className="text-ink-subtle max-xl:sr-only">Next payout</span>
       <span className="min-w-payout tabular text-ink">{text}</span>
     </AppLink>
   );

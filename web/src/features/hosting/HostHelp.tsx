@@ -102,7 +102,9 @@ export function HostHelp() {
               {latest.map((item) => (
                 <li key={item.id}>
                   <AppLink href={item.link} site={item.site} className={ROW}>
-                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                    <span className="min-w-0 flex-1 truncate" title={item.title}>
+                      {item.title}
+                    </span>
                     <RelativeTime value={item.createdAt} className="shrink-0 text-small text-ink-subtle" />
                   </AppLink>
                 </li>

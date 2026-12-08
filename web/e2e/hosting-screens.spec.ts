@@ -39,7 +39,7 @@ const open = async (page: Page, path: string, overrides: Record<string, Answer> 
 };
 
 test.describe("the Hosting tab", () => {
-  test("with a running machine and a paused one", async ({ page }, info) => {
+  test("with a running laptop and a paused one", async ({ page }, info) => {
     await open(page, "/");
     await expect(page.getByText("Earned this week")).toBeVisible();
     if (onPhone(info)) {
@@ -64,7 +64,7 @@ test.describe("the Hosting tab", () => {
     // On a laptop the earning is the foot of the machine's tile, beside the link into it.
     await expect(onPhone(info) ? rog : rog.locator("xpath=..")).toContainText("₹2.59");
     await expect(page.getByRole("link", { name: /Home desktop/ })).toContainText("Paused until 6 pm");
-    await expect(page.getByRole("link", { name: "Add a machine" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add a laptop" })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "hosting");
   });
@@ -122,25 +122,25 @@ test.describe("the Hosting tab", () => {
       return onPhone(info) ? link : link.locator("xpath=..");
     };
     await expect(tileOf(/Office PC/)).toContainText("Update the host app to get work");
-    await expect(tileOf(/My new machine/)).toContainText("waiting for our checks");
+    await expect(tileOf(/My new laptop/)).toContainText("waiting for our checks");
     await expectAccessible(page);
     await capture(page, info, "hosting-states");
   });
 
-  test("with no machines: what hosting is, and the one step", async ({ page }, info) => {
+  test("with no laptops: what hosting is, and the one step", async ({ page }, info) => {
     await open(page, "/", {
       "/v1/hosts": { json: hosting.noHosts },
       "/v1/earnings": { json: hosting.noEarnings },
     });
     await expect(page.getByText("Earn from the GPU you aren't using")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Add a machine" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add a laptop" })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "hosting-empty");
   });
 
   test("loading, then an error with a retry", async ({ page }, info) => {
     await open(page, "/", { "/v1/hosts": "hold", "/v1/earnings": "hold" });
-    await expect(page.getByRole("status", { name: "Loading your machines" })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading your laptops" })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "hosting-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -170,7 +170,7 @@ test.describe("the Hosting tab", () => {
   });
 });
 
-test.describe("one machine", () => {
+test.describe("one laptop", () => {
   const at = (host: hosting.Host) => `/laptop/?id=${host.id}`;
 
   test("running a session: what it's earned so far, its temperature against the limit", async ({
@@ -278,7 +278,7 @@ test.describe("one machine", () => {
     await capture(page, info, "machine-self-test-offline");
     which = "busy";
     await page.reload();
-    await expect(panel.getByText(/A renter's session is running on this machine/)).toBeVisible();
+    await expect(panel.getByText(/A renter's session is running on this laptop/)).toBeVisible();
     which = "limit";
     await page.reload();
     await expect(panel.getByText(/6 times in the last 24 hours/)).toBeVisible();
@@ -344,7 +344,7 @@ test.describe("one machine", () => {
     await capture(page, info, "machine-update");
   });
 
-  test("pausing: a choice of how long, then the machine is paused", async ({ page }, info) => {
+  test("pausing: a choice of how long, then the laptop is paused", async ({ page }, info) => {
     let body: unknown = null;
     // The server remembers: a read after the pause (a refetch, a refocus) says it's paused too.
     let current: hosting.Host = hosting.hostIdle;
@@ -401,7 +401,7 @@ test.describe("one machine", () => {
     await page.getByLabel("Name", { exact: true }).fill("Desk PC");
     await page.getByRole("button", { name: "Save name" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Desk PC" })).toBeVisible();
-    await page.getByRole("button", { name: "Remove this machine" }).click();
+    await page.getByRole("button", { name: "Remove this laptop" }).click();
     await expect(page.getByRole("dialog", { name: "Remove Desk PC?" })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-remove");
@@ -415,10 +415,10 @@ test.describe("one machine", () => {
         request.method() === "DELETE" ? { status: 409, problem: "host-busy" } : { json: hosting.hostRunning },
     });
     await page.getByRole("button", { name: /Rename or remove/ }).click();
-    await page.getByRole("button", { name: "Remove this machine" }).click();
+    await page.getByRole("button", { name: "Remove this laptop" }).click();
     await page.getByRole("button", { name: "Remove Nikki's ROG Strix" }).click();
     await expect(page.getByRole("alert")).toContainText(
-      "This machine is running a session, so that waits until it ends.",
+      "This laptop is running a session, so that waits until it ends.",
     );
     await expectAccessible(page);
     await capture(page, info, "machine-remove-busy");
@@ -426,7 +426,7 @@ test.describe("one machine", () => {
 
   test("loading, an error with a retry, and one that was removed", async ({ page }, info) => {
     await open(page, at(hosting.hostIdle), { "/v1/hosts/[^/]+": "hold" });
-    await expect(page.getByRole("status", { name: "Loading this machine" })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading this laptop" })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -438,7 +438,7 @@ test.describe("one machine", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/hosts/[^/]+": { status: 410, problem: "host-removed" } }));
     await page.reload();
-    await expect(page.getByText("This machine isn't here")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("This laptop isn't here")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
   });
 });
@@ -510,7 +510,7 @@ test.describe("price and limits", () => {
       "/v1/hosts/[^/]+/listing": { status: 410, problem: "host-removed" },
     });
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("alert")).toContainText("This machine was removed.");
+    await expect(page.getByRole("alert")).toContainText("This laptop was removed.");
   });
 });
 
@@ -558,7 +558,7 @@ test.describe("earnings", () => {
     await expect(page.getByRole("list", { name: "Earned each week, the last 8 weeks" })).toBeVisible();
     await expect(page.getByText("Hours rented")).toBeVisible();
     await expect(page.getByText("Given back for lost time")).toBeVisible();
-    await expect(page.getByRole("list", { name: "Each machine" })).toContainText("Old laptop (removed)");
+    await expect(page.getByRole("list", { name: "Each laptop" })).toContainText("Old laptop (removed)");
     await expectAccessible(page);
     await capture(page, info, "earnings");
   });
@@ -661,7 +661,7 @@ test.describe("payouts", () => {
   });
 });
 
-test.describe("adding a machine", () => {
+test.describe("adding a laptop", () => {
   test("is a download and an approval, never a code", async ({ page }, info) => {
     await open(page, "/add/");
     await expect(page.getByRole("heading", { level: 1, name: "Earn with this laptop" })).toBeVisible();
@@ -736,7 +736,7 @@ test.describe("linking a laptop", () => {
     await capture(page, info, "link-approved");
   });
 
-  test("the price can be changed first, in the form a machine has", async ({ page }, info) => {
+  test("the price can be changed first, in the form a laptop has", async ({ page }, info) => {
     let body: { pricePerHour?: number } = {};
     await open(page, at, {
       "/v1/host-links/[^/]+/approve": (_call, request) => {
@@ -809,7 +809,7 @@ test.describe("the host site's other tabs (ADR 0058)", () => {
 
   test("Laptops, with none: what hosting is, and the one step to start", async ({ page }, info) => {
     await open(page, "/laptops/", { "/v1/hosts": { json: hosting.noHosts } });
-    await expect(page.getByRole("link", { name: /Add a machine/ }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Add a laptop/ }).first()).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "laptops-empty");
   });

@@ -1,3 +1,4 @@
+import { cn } from "@/lib/cn";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { isLive, useTemplateName, type Session } from "@/api/queries";
@@ -63,23 +64,26 @@ export function SessionRow({ session }: { session: Session }) {
 
 /**
  * The laptop's table of sessions (web/DESIGN.md "Tables"): no box around it, a 44 px row for each session as a link,
- * with its columns under a quiet header: what, when it started, how long, its state and what it cost.
+ * with its columns under a quiet header: what, when it started, how long, its state and what it cost. Each column is as wide
+ * as what's in it, in any language and currency, and the service has the rest; below a laptop's width the two times leave it room.
  */
+const COLUMNS = "col-span-full grid grid-cols-subgrid items-center";
+
 export function SessionTable({ sessions }: { sessions: Session[] }) {
   return (
-    <div className="flex flex-col">
+    <div className="grid cols-sessions gap-x-4 xl:gap-x-8">
       <div
         aria-hidden="true"
-        className="flex items-center gap-4 border-b border-hairline px-2 py-2 text-caption font-medium text-ink-subtle"
+        className={cn(COLUMNS, "border-b border-hairline px-2 py-2 text-caption font-medium text-ink-subtle")}
       >
-        <span className="flex-1">Service</span>
-        <span className="w-1/5 shrink-0 text-start">Started</span>
-        <span className="w-1/6 shrink-0 text-start">Time</span>
-        <span className="w-1/6 shrink-0">State</span>
-        <span className="w-1/6 shrink-0 text-end">Charge</span>
-        <span className="size-5 shrink-0" />
+        <span>Service</span>
+        <span className="max-xl:hidden">Started</span>
+        <span className="max-xl:hidden">Time</span>
+        <span>State</span>
+        <span className="text-end">Charge</span>
+        <span className="size-5" />
       </div>
-      <ul className="flex flex-col divide-y divide-hairline">
+      <ul className={cn(COLUMNS, "divide-y divide-hairline")}>
         {sessions.map((session) => (
           <TableRow key={session.id} session={session} />
         ))}
@@ -92,12 +96,12 @@ function TableRow({ session }: { session: Session }) {
   const templateName = useTemplateName();
   const live = isLive(session);
   return (
-    <li>
+    <li className={COLUMNS}>
       <Link
         href={`/session/?id=${session.id}`}
-        className="flex min-h-11 items-center gap-4 px-2 py-2 transition-colors duration-press hover:bg-surface-2"
+        className={cn(COLUMNS, "min-h-11 px-2 py-2 transition-colors duration-press hover:bg-surface-2")}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           {live && (
             <span
               aria-hidden="true"
@@ -108,14 +112,14 @@ function TableRow({ session }: { session: Session }) {
             {templateName(session.templateId)}
           </span>
         </span>
-        <span className="w-1/5 shrink-0 text-start text-small text-ink-subtle">
+        <span className="text-small whitespace-nowrap text-ink-subtle max-xl:hidden">
           {session.startedAt ? (
             <RelativeTime value={session.startedAt} />
           ) : (
             <RelativeTime value={session.createdAt} prefix="Booked" />
           )}
         </span>
-        <span className="w-1/6 shrink-0 text-start text-small tabular">
+        <span className="text-small whitespace-nowrap tabular max-xl:hidden">
           {session.startedAt ? (
             <>
               <span className="sr-only">{live ? "running for" : "ran for"} </span>
@@ -129,10 +133,10 @@ function TableRow({ session }: { session: Session }) {
             "–"
           )}
         </span>
-        <span className="flex w-1/6 shrink-0 items-center">
+        <span className="flex items-center">
           <StatusChip domain="session" state={session.state} />
         </span>
-        <p className="w-1/6 shrink-0 text-end text-small tabular">
+        <p className="text-end text-small whitespace-nowrap tabular">
           <span className="sr-only">{live ? "Cost so far" : "Charged"} </span>
           <Money paise={live ? costSoFar(session) : session.chargedPaise} className="text-ink" />
           {live && <span className="text-ink-subtle"> so far</span>}

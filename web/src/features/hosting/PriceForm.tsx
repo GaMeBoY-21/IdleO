@@ -277,7 +277,14 @@ export function PriceForm({
     >
       <ListingFields draft={draft} band={band} gpuModel={gpu?.model} onChange={() => save.reset()} />
       {save.isError && <Banner tone="danger">{problemMessage(save.error)}</Banner>}
-      <Button type="submit" large block busy={save.isPending} disabled={price === null || !draft.valid}>
+      <Button
+        type="submit"
+        large
+        block
+        busy={save.isPending}
+        disabled={price === null || !draft.valid}
+        why="Set a price and how much disk to keep free, as each field asks."
+      >
         {saveLabel}
       </Button>
     </form>

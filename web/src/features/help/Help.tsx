@@ -103,10 +103,10 @@ function TicketRow({ ticket }: { ticket: SupportTicket }) {
     <li>
       <Link href={`/account/help/ticket/?id=${ticket.id}`} className={`${ROW} hover:bg-surface-2`}>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="truncate text-card font-semibold">
+          <p className="text-card font-semibold">
             {ticketNumber(ticket.number)} · {topic}
           </p>
-          <p className="truncate text-small text-ink-subtle">
+          <p className="text-small text-ink-subtle">
             {STATUS_WORDS[ticket.status] ?? ticket.status} · sent {formatDay(ticket.createdAt)}
           </p>
         </div>
@@ -186,7 +186,7 @@ function TicketForm({ painted }: { painted: boolean }) {
         ))}
       </Select>
       <Select
-        label="Which session or machine (if any)"
+        label="Which session or laptop (if any)"
         value={about}
         onChange={(event) => setAbout(event.target.value)}
       >
@@ -201,7 +201,7 @@ function TicketForm({ painted }: { painted: boolean }) {
           </optgroup>
         )}
         {hostList.length > 0 && (
-          <optgroup label="Your machines">
+          <optgroup label="Your laptops">
             {hostList.map((host) => (
               <option key={host.id} value={`host:${host.id}`}>
                 {host.label}

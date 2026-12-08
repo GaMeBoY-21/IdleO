@@ -100,7 +100,7 @@ describe("the kept figures", () => {
     await fresh.forget();
   });
 
-  it("brings back an owner's machines, a machine and their earnings, but nothing that hangs off a machine", async () => {
+  it("brings back an owner's laptops, a laptop and their earnings, but nothing that hangs off a laptop", async () => {
     const first = new QueryClient();
     await restoreFor(first, "asha");
     first.setQueryData(["hosts"], { hosts: [] });

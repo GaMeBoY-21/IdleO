@@ -326,7 +326,7 @@ test("the budgets hold on sign-in, Home, Book and the session screen", async () 
     summary["home (mobile)"]!.inpMs = await interactionToNextPaint(page);
     summary["book (mobile)"]!.inpMs = await typingInp(page);
     summary["session (mobile)"]!.inpMs = logsInpMs;
-    summary["machine (mobile)"]!.inpMs = await hostingInp(page);
+    summary["laptop (mobile)"]!.inpMs = await hostingInp(page);
     summary["credit (mobile)"]!.inpMs = await payInp(page);
     writeFileSync(".lighthouseci/summary.json", `${JSON.stringify(summary, null, 2)}\n`);
     console.table(summary);
@@ -419,7 +419,7 @@ async function addMachine(request: APIRequestContext): Promise<string> {
     },
     data: { name: "Lighthouse laptop" },
   });
-  expect(added.ok(), `adding a machine for the Hosting tab: ${added.status()}`).toBe(true);
+  expect(added.ok(), `adding a laptop for the Hosting tab: ${added.status()}`).toBe(true);
   return ((await added.json()) as { id: string }).id;
 }
 

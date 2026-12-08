@@ -74,7 +74,7 @@ export const SELF_TEST_CHECKS: ReadonlyArray<readonly [name: string, label: stri
 /** Why the app wouldn't run a requested self-test, from its code. */
 export function selfTestRefusal(code: string | null | undefined): string {
   return code === "session_running"
-    ? "A renter's session started on this machine, so the app didn't run it."
+    ? "A renter's session started on this laptop, so the app didn't run it."
     : "The app was already running one.";
 }
 

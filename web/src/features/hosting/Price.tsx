@@ -21,10 +21,10 @@ export function Price() {
       back={back}
       backLabel={host.data?.name ?? "Hosting"}
       title="Price and limits"
-      lede="What a renter pays an hour on this machine, and when it stops to keep your GPU cool. You can change it any time."
+      lede="What a renter pays an hour on this laptop, and when it stops to keep your GPU cool. You can change it any time."
     >
       {id === null ? (
-        <EmptyState title="No machine chosen">Open a machine from the Hosting tab.</EmptyState>
+        <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>
       ) : host.data ? (
         <>
           <PriceForm key={host.data.id} host={host.data} onSaved={() => navigate(back)} />
@@ -32,12 +32,12 @@ export function Price() {
       ) : host.isError ? (
         <ErrorState
           error={host.error}
-          what="this machine"
+          what="this laptop"
           onRetry={() => void host.refetch()}
           retrying={host.isFetching}
         />
       ) : (
-        <div role="status" aria-label="Loading this machine" className="flex flex-col gap-4">
+        <div role="status" aria-label="Loading this laptop" className="flex flex-col gap-4">
           <Skeleton tile className="h-24 w-full" />
         </div>
       )}

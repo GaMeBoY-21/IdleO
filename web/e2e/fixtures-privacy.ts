@@ -92,7 +92,7 @@ export const deletionHost = () => ({
     {
       code: "final-payout",
       message:
-        "₹128.00 your machines earned is paid to your UPI ID when the waiting period ends, before the account is deleted.",
+        "₹128.00 your laptops earned is paid to your UPI ID when the waiting period ends, before the account is deleted.",
       amountPaise: 12_800,
       until: null,
     },

@@ -45,7 +45,7 @@ export function selfTestSummary(run: SelfTestRun | null | undefined, done: numbe
     case "refused":
       return selfTestRefusal(run.refused);
     default:
-      return "The app didn't answer in time. Make sure IdleO is open on the machine, then run it again.";
+      return "The app didn't answer in time. Make sure IdleO is open on the laptop, then run it again.";
   }
 }
 
@@ -74,7 +74,7 @@ export function SelfTestPanel({ host }: { host: Host }) {
         status.isError ? (
           <ErrorState
             error={status.error}
-            what="this machine's self-test"
+            what="this laptop's self-test"
             onRetry={() => void status.refetch()}
             retrying={status.isFetching}
           />
@@ -85,7 +85,7 @@ export function SelfTestPanel({ host }: { host: Host }) {
         <>
           {since !== null && <StaleNotice updatedAt={since} />}
           <p className="text-small text-ink-subtle">
-            Checks this machine the way renters rely on it: its Linux, your GPU, the lockdown that keeps jobs
+            Checks this laptop the way renters rely on it: its Linux, your GPU, the lockdown that keeps jobs
             away from your files, the disk and the speed of its line. It takes a minute or two.
           </p>
           <p className="min-h-5 text-small font-medium" aria-live="polite">

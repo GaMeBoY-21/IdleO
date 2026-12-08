@@ -127,7 +127,7 @@ function Totals({ owner, heading = false }: { owner: OwnerEarnings; heading?: bo
       className="flex flex-col gap-4 xl:p-8"
     >
       <div className="flex flex-col gap-1">
-        <p className="text-small font-semibold text-ink-subtle">All machines, in total</p>
+        <p className="text-small font-semibold text-ink-subtle">All laptops, in total</p>
         <Money paise={owner.totalPaise} className="block text-timer" />
       </div>
       <StatGrid>
@@ -138,7 +138,7 @@ function Totals({ owner, heading = false }: { owner: OwnerEarnings; heading?: bo
       </StatGrid>
       <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
       {owner.machines.length > 1 && (
-        <ul aria-label="Each machine" className="flex flex-col divide-y divide-hairline-strong">
+        <ul aria-label="Each laptop" className="flex flex-col divide-y divide-hairline-strong">
           {owner.machines.map((machine) => (
             <li key={machine.hostId} className="flex min-h-touch items-center justify-between gap-2 py-2">
               <span className="text-small font-semibold break-words">
@@ -168,7 +168,7 @@ function History({
       <div className="flex flex-col gap-4">
         {entries.length === 0 ? (
           <EmptyState title="Nothing earned yet">
-            What your machines earn, and any time given back for a lost session, will be listed here.
+            What your laptops earn, and any time given back for a lost session, will be listed here.
           </EmptyState>
         ) : (
           <Tile as="div" className="px-4 py-0">

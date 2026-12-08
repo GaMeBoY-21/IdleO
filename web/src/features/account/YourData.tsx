@@ -17,6 +17,7 @@ import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { formatBytes } from "@/lib/bytes";
 import { problemMessage } from "@/lib/problems";
+import { formatCount } from "@/lib/region";
 import { formatDay } from "@/lib/time";
 import { useTitle } from "@/lib/title";
 
@@ -31,12 +32,12 @@ export const GROUP_TITLES: Record<string, string> = {
   reports: "Reports and ratings",
 };
 
-const ROW = "flex min-h-18 flex-col justify-center gap-1 py-4";
+const ROW = "flex min-h-24 flex-col gap-1 py-4";
 
 /**
  * Account → Your data (ADR 0037): everything we hold about the person, by kind, with how much and since when; the
  * whole of it as one file, made in the background and emailed when ready; and the way to delete the account. Each row
- * is two lines, loading or loaded, so nothing moves when the figures arrive.
+ * keeps room for three lines, loading or loaded, so nothing moves when the figures arrive, and none of it is cut short.
  */
 export function YourData() {
   useTitle("Your data");
@@ -117,7 +118,7 @@ function Groups({ data }: { data: Data }) {
         return (
           <li key={group.group} className={ROW}>
             <p className="text-card font-semibold">{GROUP_TITLES[group.group] ?? group.group}</p>
-            <p className="truncate text-small text-ink-subtle">
+            <p className="text-small text-ink-subtle">
               {items.length === 0 ? "Nothing" : items.map((item) => describe(item)).join(" · ")}
             </p>
           </li>
@@ -127,9 +128,9 @@ function Groups({ data }: { data: Data }) {
   );
 }
 
-/** "3 sessions, 2 Oct 2026 to 20 Oct 2026"; one thing, since its date. */
+/** "Sessions: 3, 2 Oct 2026 to 20 Oct 2026", which is right for one as well; one thing, since its date. */
 export function describe(item: Data["groups"][number]["items"][number]): string {
-  const counted = `${item.count} ${item.label}`;
+  const counted = `${item.label.charAt(0).toUpperCase()}${item.label.slice(1)}: ${formatCount(item.count)}`;
   if (!item.earliest || !item.latest) {
     return counted;
   }
@@ -188,6 +189,11 @@ function ExportBox({ exports }: { exports: ReturnType<typeof useExports> }) {
         ) : (
           <Button
             disabled={!exports.data || latest?.state === "requested"}
+            why={
+              latest?.state === "requested"
+                ? "Your file is being made"
+                : "We don't know yet whether you have one already"
+            }
             busy={request.isPending}
             onClick={() => request.mutate()}
           >

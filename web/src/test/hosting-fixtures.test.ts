@@ -4,7 +4,7 @@ import * as trust from "../../e2e/fixtures-trust";
 
 /** The hosting screens' invented data adds up (e2e/fixtures-hosting.ts), as a renter's does (fixtures.test.ts). */
 describe("the owner's earnings", () => {
-  it("are the sum of their entries, in all and for each machine", () => {
+  it("are the sum of their entries, in all and for each laptop", () => {
     const sum = data.earningsEntries.reduce((total, entry) => total + entry.amountPaise, 0);
     expect(data.earnings.totalPaise).toBe(sum);
     expect(data.earnings.machines.reduce((total, machine) => total + machine.earnedPaise, 0)).toBe(sum);
@@ -35,12 +35,12 @@ describe("the owner's earnings", () => {
     expect(back[0]!.kind).toBe("lost_minutes_refunded");
   });
 
-  it("keep a removed machine's earnings in the total", () => {
+  it("keep a removed laptop's earnings in the total", () => {
     expect(data.earnings.machines.find((machine) => machine.removed)?.name).toBe("Old laptop");
   });
 });
 
-describe("a machine's running session", () => {
+describe("a laptop's running session", () => {
   it("has earned its settled windows and the host's share of the minutes since", () => {
     // 18 minutes at 18 paise: a window of 15 settled, 3 minutes accrued.
     expect(data.hostRunning.currentSession?.earnedSoFarPaise).toBe(
@@ -68,7 +68,7 @@ describe("settling in windows", () => {
   });
 });
 
-describe("a machine's rating", () => {
+describe("a laptop's rating", () => {
   it("is the mean of its renters' stars to one decimal place, from at least 5 of them", () => {
     expect(data.ratingOf(data.ROG_STARS)).toEqual({ averageStars: 4.6, countAtLeast: 20 });
     expect(data.hostRunning.rating).toEqual(data.ratingOf(data.ROG_STARS));
@@ -94,7 +94,7 @@ describe("the earnings after a report's refund", () => {
     expect(new Set(held.map((entry) => entry.sessionId)).size).toBe(1);
   });
 
-  it("are still the sum of their entries, in all and for each machine, less the refund", () => {
+  it("are still the sum of their entries, in all and for each laptop, less the refund", () => {
     expect(entries.length).toBeLessThanOrEqual(20);
     const sum = entries.reduce((total, entry) => total + entry.amountPaise, 0);
     expect(after.totalPaise).toBe(sum);

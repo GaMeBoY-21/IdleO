@@ -128,7 +128,9 @@ export function AddCredit({
               ? "Payments aren't set up on this server"
               : amountPaise === null
                 ? "Choose an amount first"
-                : undefined
+                : stateSet
+                  ? undefined
+                  : "We need your billing details first, and they haven't loaded"
           }
           onClick={() => amountPaise !== null && void start(amountPaise)}
         >

@@ -28,9 +28,10 @@ export function Breadcrumbs({
 }) {
   return (
     <nav aria-label={label} className="min-w-0">
-      <ol className="flex flex-wrap items-center gap-x-2 text-small text-ink-subtle">
+      {/* One line: in the top bar a second would be under what's below it. The page's own name gives way, and says it whole. */}
+      <ol className="flex items-center gap-x-2 text-small text-ink-subtle">
         {trail.map((crumb) => (
-          <li key={crumb.href} className="flex items-center gap-2">
+          <li key={crumb.href} className="flex shrink-0 items-center gap-2">
             <Link
               href={crumb.href}
               className="inline-flex min-h-control items-center underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-touch"
@@ -42,7 +43,7 @@ export function Breadcrumbs({
             </span>
           </li>
         ))}
-        <li aria-current="page" className="max-w-full truncate text-ink" title={current}>
+        <li aria-current="page" className="min-w-0 truncate text-ink" title={current}>
           {current}
         </li>
       </ol>
