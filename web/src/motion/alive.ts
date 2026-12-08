@@ -27,23 +27,24 @@ export function alive(): void {
 }
 
 function tick(element: HTMLElement): void {
-  const target = Number(element.dataset.tick);
-  const from = Math.round(target * 0.82);
   const start = performance.now();
-  const write = (paise: number) => (element.textContent = formatMoney(Math.round(paise)));
+  // The page may write the figure again in the visitor's currency (src/site/islands/availability.ts): read each time.
+  const amount = () => (element.dataset.amount ?? `${element.dataset.tick} INR`).split(" ");
+  const target = () => Number(amount()[0]);
+  const write = (share: number) =>
+    (element.textContent = formatMoney(Math.round(target() * share), amount()[1]));
   const rise = (now: number) => {
     const t = Math.min(1, (now - start) / 1600);
-    write(from + (target - from) * (1 - 2 ** (-10 * t)));
+    write(0.82 + 0.18 * (1 - 2 ** (-10 * t)));
     if (t < 1) {
       requestAnimationFrame(rise);
       return;
     }
     // Then on, a little about every two seconds.
-    let paise = target;
-    const step = Math.max(1, Math.round(target / 900));
+    let share = 1;
     setInterval(() => {
-      paise += step;
-      write(paise);
+      share += Math.max(1 / target(), 1 / 900);
+      write(share);
     }, 2200);
   };
   requestAnimationFrame(rise);

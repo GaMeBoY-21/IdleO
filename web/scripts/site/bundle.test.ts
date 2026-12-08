@@ -27,6 +27,8 @@ const files = (directory: string): string[] =>
 const SHARED = [
   "@/lib/money",
   "@/lib/region",
+  // A country's name and the one a browser looks like it's in (ADR 0066).
+  "@/lib/countries",
   "@/lib/hosting",
   "@/lib/cn",
   "@/brand/brand",
@@ -69,6 +71,9 @@ describe("the public site's bundle", () => {
         expect(
           [
             "/v1/public/availability",
+            // Which countries are open, and who to tell when another is (ADR 0066).
+            "/v1/public/markets",
+            "/v1/public/country-waitlist",
             "/v1/agent-releases/latest",
             "/v1/vitals",
             // Contact and Privacy (ADR 0037): the grievance officer and the topics, and the Contact form's message.

@@ -253,37 +253,3 @@ export function crowding(positions: ArrayLike<number>, stride: number): Float32A
   }
   return crowd;
 }
-
-export interface Field {
-  /** x, y, z per point; z is a little depth so the map has a body when it tilts. */
-  positions: Float32Array;
-  /** 0 to 1 per point: how bright it is, a city's core brightest, which also makes it likelier to wake. */
-  heat: Float32Array;
-  /** 0 to 1 per point, for twinkling out of step. */
-  seeds: Float32Array;
-  /** How many lights crowd around each, per square unit of the plane ([crowding]). */
-  crowd: Float32Array;
-  count: number;
-  /** The cities on the plane, for the arcs' ends. */
-  cities: Array<[number, number]>;
-}
-
-/**
- * The points for the Rent and Earn pages' fields and the still frame: India's lights with the grid `spacing` apart (in
- * the plane's units, about a degree) and a light for every 500,000 people at 0.3, fewer as the spacing widens. About
- * 5,000 at 0.3, 3,000 at 0.44.
- */
-export function field(spacing: number): Field {
-  const next = random(7);
-  const cities = CITIES.map(([lon, lat]) => project(lon, lat));
-  const lit = lights(spacing, (500_000 * spacing) / 0.3, next);
-  const positions = Float32Array.from(lit.flatMap(({ x, y }) => [x, y, (next() - 0.5) * 0.35]));
-  return {
-    positions,
-    crowd: crowding(positions, 3),
-    heat: Float32Array.from(lit, ({ heat }) => heat),
-    seeds: Float32Array.from(lit, () => next()),
-    count: lit.length,
-    cities,
-  };
-}

@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/money";
+import { onRegionChange } from "@/lib/region";
 import { estimateDetail, estimateFor } from "../estimate";
 import { shown, typicalRows, type ClassRow, type HourlyRange } from "../pricing";
 import type { Outcome } from "./availability";
@@ -66,6 +67,11 @@ function update(): void {
     );
   }
 }
+
+// In another currency the figure is another figure: nothing to roll from.
+onRegionChange(() => {
+  shownPaise = Number.NaN;
+});
 
 function heard(outcome: Outcome): void {
   if (outcome.kind !== "failed") {

@@ -40,7 +40,7 @@ export function pages(context: SiteContext): PageDef[] {
       path: LANDING,
       title: `${brand.name}: rent a gaming GPU by the minute`,
       description:
-        "Fine-tune a model or run your code on a gaming GPU in India, by the minute, in rupees. You bring your model, data and code; we provide the GPU.",
+        "Fine-tune a model or run your code on a gaming GPU nobody's using, by the minute. Open in India first. You bring your model, data and code; we provide the GPU.",
       body: <Landing context={context} />,
       islands: ["landing", "motion"],
       marketing: true,

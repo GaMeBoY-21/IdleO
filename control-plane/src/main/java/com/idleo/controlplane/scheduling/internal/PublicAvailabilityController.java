@@ -1,5 +1,6 @@
 package com.idleo.controlplane.scheduling.internal;
 
+import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Paise;
 import java.time.Duration;
 import java.util.Currency;
@@ -21,25 +22,32 @@ import org.springframework.web.bind.annotation.RestController;
 class PublicAvailabilityController {
 
     private final PublicAvailability availability;
+    private final Markets markets;
 
-    PublicAvailabilityController(PublicAvailability availability) {
+    PublicAvailabilityController(PublicAvailability availability, Markets markets) {
         this.availability = availability;
+        this.markets = markets;
     }
 
+    /** Prices in {@code currency}, or in the one people in {@code country} pay in; in rupees without either (ADR 0066). */
     @GetMapping
     ResponseEntity<PublicAvailability.PublicAvailabilityAnswer> get(
-            @RequestParam(required = false) @Nullable String currency) {
+            @RequestParam(required = false) @Nullable String currency,
+            @RequestParam(required = false) @Nullable String country) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic())
-                .body(availability.get(asked(currency)));
+                .body(availability.get(asked(currency, country)));
     }
 
     /** The visitor's currency; INR for none, or for anything that isn't one. */
-    private static Currency asked(@Nullable String code) {
+    private Currency asked(@Nullable String code, @Nullable String country) {
         try {
-            var currency = code == null ? Paise.INR : Currency.getInstance(code.strip());
+            if (code == null) {
+                return country == null ? Paise.INR : markets.of(country.strip()).currency();
+            }
+            var currency = Currency.getInstance(code.strip());
             return currency.getDefaultFractionDigits() < 0 ? Paise.INR : currency;
-        } catch (IllegalArgumentException notACurrency) {
+        } catch (IllegalArgumentException notOne) {
             return Paise.INR;
         }
     }

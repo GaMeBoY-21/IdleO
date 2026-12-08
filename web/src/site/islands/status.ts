@@ -27,7 +27,6 @@ if (line && api) {
       setTimeout(
         () =>
           void fetch(`${api}/v1/public/status`, {
-            headers: { Accept: "application/json" },
             signal: AbortSignal.timeout(10_000),
           })
             .then((response) => (response.ok ? (response.json() as Promise<PublicStatus>) : null))

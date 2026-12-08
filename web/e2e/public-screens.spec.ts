@@ -262,7 +262,7 @@ test.describe("the earnings calculator", () => {
     await fakeApi(page, { "/v1/public/availability": { json: availability() } });
     await page.goto("/earn/");
     // 12 GB: the middle of ₹7.20–10.80, then 8 hours free, 20% rented, 80% kept.
-    await expect(page.getByLabel("Your price, ₹ an hour")).toHaveValue("9.00");
+    await expect(page.getByLabel("Your price an hour")).toHaveValue("9.00");
     await expect(page.getByText("Hosts with a GPU this size ask: ₹7.20–10.80 an hour")).toBeVisible();
     await expect(page.locator('[data-role="per-day"]')).toHaveText("₹11.52");
     await expect(page.locator('[data-role="per-month"]')).toHaveText("₹345.60");
@@ -281,12 +281,12 @@ test.describe("the earnings calculator", () => {
   }) => {
     await fakeApi(page, { "/v1/public/availability": { json: availability() } });
     await page.goto("/earn/");
-    await expect(page.getByLabel("Your price, ₹ an hour")).toHaveValue("9.00");
-    await page.getByLabel("Your price, ₹ an hour").fill("6.60");
+    await expect(page.getByLabel("Your price an hour")).toHaveValue("9.00");
+    await page.getByLabel("Your price an hour").fill("6.60");
     await page.getByLabel("Your GPU's memory").selectOption("8");
-    await expect(page.getByLabel("Your price, ₹ an hour")).toHaveValue("6.60");
+    await expect(page.getByLabel("Your price an hour")).toHaveValue("6.60");
     await expect(page.getByText("Typically asked for a GPU this size: ₹4.80–8.40 an hour")).toBeVisible();
-    await page.getByLabel("Your price, ₹ an hour").fill("six");
+    await page.getByLabel("Your price an hour").fill("six");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("–");
     await expect(
       page.getByText("Enter a price, 1 to 24 hours, and a share to see an estimate."),

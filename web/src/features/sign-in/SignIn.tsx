@@ -70,7 +70,7 @@ export function SignIn() {
 
   return (
     <SignInFrame title={start ? "Create your account" : "Sign in"} collage back>
-      <p className="mb-8 text-body text-ink-subtle">Rent a GPU by the minute, paid in rupees.</p>
+      <p className="mb-8 text-body text-ink-subtle">Rent a GPU by the minute.</p>
       <div className="flex flex-col gap-6">
         {search.get("expired") && (
           <Banner tone="warning">Your sign-in has expired. Sign in again to carry on.</Banner>

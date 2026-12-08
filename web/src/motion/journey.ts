@@ -21,12 +21,14 @@ import {
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { themes } from "@/design/tokens";
 import { brightness, CITIES, coast, crowding, lights, PEOPLE, project, random } from "./india";
+import { buildGlobe } from "./globe";
 import { buildLaptop, type LaptopState } from "./laptop";
+import { RADIUS } from "./world";
 
 /**
- * The home page's journey (web/DESIGN.md "Marketing expression", ADR 0063): one camera from India at night, seen from
- * orbit, down into Bengaluru, to one host's laptop; the lid opens and its GPU wakes; the machine separates into the
- * sealed layers a job runs in; and back up to India, where hosts' laptops wake across the country. The page's sections
+ * The home page's journey (web/DESIGN.md "Marketing expression", ADR 0063, ADR 0066): one camera from Earth at night, turning,
+ * down to India and into Bengaluru, to one host's laptop; the lid opens and its GPU wakes; the machine separates into the
+ * sealed layers a job runs in; and back up to Earth, where hosts' laptops wake on every continent. The page's sections
  * are the stops: each `[data-stop]` names one, and scrolling between two moves the camera between their shots. Fixed
  * behind the page; it only adds to a page that is whole without it.
  */
@@ -41,6 +43,8 @@ export interface JourneyOptions {
 
 /** One stop's shot. `frame` is where the subject sits on the screen, in -1…1 from the centre. */
 interface Shot {
+  /** How much of it is the whole Earth (src/motion/globe.ts), 1, rather than India's own map, 0. */
+  world: number;
   target: Vector3;
   distance: number;
   tilt: number;
@@ -64,6 +68,7 @@ const bend = (x: number, y: number) => -(x * x + y * y) * BEND;
 const LAPTOP = new Vector3(BX, BY, bend(BX, BY));
 const LAPTOP_SCALE = 0.03;
 const CENTRE = new Vector3(0.1, -0.2, 0);
+const EARTH = new Vector3(0, 0, -RADIUS);
 
 /**
  * The field: India's lights, spread as its people are (src/motion/india.ts), finer and more of them than the other
@@ -309,12 +314,15 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
   });
   const points = new Points(geometry, core);
   scene.add(points);
+  const india: Points[] = [points];
   if (!options.lite) {
     const bloom = new Points(geometry, halo);
     bloom.renderOrder = -1;
-    scene.add(bloom);
-    scene.add(cityGlows(uniforms));
+    india.push(bloom, cityGlows(uniforms));
+    scene.add(...india.slice(1));
   }
+  const globe = buildGlobe(options.lite, renderer.getPixelRatio());
+  scene.add(globe.group);
 
   // A renter's job travelling from their city to the laptop that takes it: a comet along a lifted arc.
   const ARCS = 32;
@@ -363,10 +371,17 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     const byWidth = 28 / ((wide() ? 0.5 : 0.94) * 2 * tan * aspect);
     return Math.max(byHeight, byWidth);
   };
+  /** The camera's distance from the Earth's centre at which it fills `share` of the height, or of a column's width. */
+  const whole = (aspect: number, share: number) => {
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const filled = Math.min(share, (wide() ? 0.5 : 0.9) * aspect);
+    return RADIUS / Math.sin(Math.atan(filled * tan));
+  };
   function framed(name: string, step: number, steps: number): Shot {
     const w = wide();
     const aspect = innerWidth / innerHeight;
     const base: Shot = {
+      world: 0,
       target: CENTRE.clone(),
       distance: fit(aspect, w ? 0.86 : 0.38),
       tilt: 0.36,
@@ -379,6 +394,14 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       gain: 1,
       rate: 7,
       stage: 1,
+    };
+    const earth: Shot = {
+      ...base,
+      world: 1,
+      target: EARTH.clone(),
+      distance: whole(aspect, w ? 0.84 : 0.4),
+      tilt: 0.12,
+      frame: w ? [0.5, 0.02] : [0, 0.33],
     };
     const laptopAt = LAPTOP.clone().add(new Vector3(0, 0.02, 0.012));
     // A narrow screen sees the close shots from further back, so the laptop and its layers fit across it.
@@ -446,9 +469,8 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       }
       case "host":
         return {
-          ...base,
-          distance: base.distance * 1.02,
-          tilt: 0.5,
+          ...earth,
+          distance: earth.distance * 1.02,
           turn: -0.18,
           frame: w ? [-0.42, 0.02] : [0, 0.46],
           open: 1,
@@ -458,9 +480,8 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
         };
       case "rest":
         return {
-          ...base,
-          distance: base.distance * 1.1,
-          tilt: 0.3,
+          ...earth,
+          distance: earth.distance * 1.1,
           turn: -0.3,
           open: 1,
           wake: 1,
@@ -469,9 +490,8 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
         };
       case "calm":
         return {
-          ...base,
-          distance: base.distance * 1.22,
-          tilt: 0.2,
+          ...earth,
+          distance: earth.distance * 1.12,
           turn: -0.35,
           frame: w ? [0.52, -0.02] : [0, 0.5],
           gain: 0.75,
@@ -480,7 +500,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
           wake: 1,
         };
       default:
-        return base;
+        return earth;
     }
   }
   /**
@@ -541,6 +561,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     const track = Math.abs(span) > 1e-6 ? Math.min(1, Math.max(0, (from.distance - distance) / span)) : e;
     const mix = (a: number, b: number) => a + (b - a) * e;
     return {
+      world: mix(from.world, to.world),
       target: from.target.clone().lerp(to.target, span > 0 ? track : e),
       distance,
       tilt: mix(from.tilt, to.tilt),
@@ -587,12 +608,14 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
 
   // The camera follows the wanted shot on a spring, so a jump in the scroll is still one smooth move.
   let now: Shot = shot("orbit", 0, 1);
+  let drift = 0;
   const follow = (a: number, b: number, k: number) => a + (b - a) * k;
   function place(dt: number): void {
     const goal = wanted();
     const k = 1 - Math.exp(-dt * 6);
     now = {
       ...goal,
+      world: follow(now.world, goal.world, k),
       target: now.target.clone().lerp(goal.target, k),
       distance: Math.exp(follow(Math.log(now.distance), Math.log(goal.distance), k)),
       tilt: follow(now.tilt, goal.tilt, k),
@@ -637,7 +660,24 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     camera.updateProjectionMatrix();
     uniforms.uScale.value =
       (height * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    uniforms.uGain.value = now.gain;
+    // The globe turns while it's all there is, and India comes round to face the camera as it closes in: the one map fades
+    // into the other where they meet.
+    const apart = 1 - Math.min(1, now.world * 1.6);
+    uniforms.uGain.value = now.gain * apart;
+    for (const part of india) {
+      part.visible = apart > 0.004;
+    }
+    if (goal.world > 0.98) {
+      drift = ((drift + dt * 0.05 + Math.PI) % (Math.PI * 2)) - Math.PI;
+    }
+    globe.turn(drift * now.world * now.world);
+    globe.update(
+      clock,
+      Math.min(1, now.world * 1.6) * uniforms.uIntro.value,
+      now.gain,
+      uniforms.uScale.value,
+      camera,
+    );
     canvas.style.opacity = String(now.stage);
     laptopState.open = now.open;
     laptopState.wake = now.wake;
@@ -742,7 +782,11 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     pointer.y += (pointer.ty - pointer.y) * 0.05;
     place(dt);
     while (clock > nextJob) {
-      sendJob();
+      if (now.world > 0.5) {
+        globe.send(clock);
+      } else {
+        sendJob();
+      }
       nextJob += (0.4 + next() * 1.2) / Math.max(0.2, now.rate);
     }
     let woke = false;
@@ -755,7 +799,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
     }
     if (screenMouse) {
       raycaster.setFromCamera(screenMouse, camera);
-      if (raycaster.ray.intersectPlane(ground, hit)) {
+      if (now.world < 0.2 && raycaster.ray.intersectPlane(ground, hit)) {
         uniforms.uMouse.value.set(hit.x, hit.y);
       }
     }
@@ -773,6 +817,7 @@ export function startJourney(stage: HTMLElement, options: JourneyOptions): { sto
       cancelAnimationFrame(frame);
       watch.disconnect();
       removeEventListener("pointermove", onMove);
+      globe.dispose();
       renderer.dispose();
       canvas.remove();
     },

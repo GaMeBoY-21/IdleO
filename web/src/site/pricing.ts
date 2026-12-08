@@ -1,6 +1,6 @@
-import { formatMoney } from "@/lib/money";
+import { formatMoneyRange } from "@/lib/money";
 
-/** One GPU memory class, as GET /v1/public/availability gives it (ADR 0029). Prices are paise an hour. */
+/** One GPU memory class, as GET /v1/public/availability gives it (ADR 0029). Prices are minor units an hour. */
 export interface HourlyRange {
   min: number;
   max: number;
@@ -16,6 +16,8 @@ export interface ClassRow {
 
 export interface PublicAvailability {
   asOf: string;
+  /** What every price here is in: what was asked for, if there's a rate for it (ADR 0066). */
+  currency?: string;
   classes: ClassRow[];
   startingCreditPaise: number | null;
   /** Missing from an API older than this page: the website and the API are deployed apart. */
@@ -41,8 +43,7 @@ export function shown(row: ClassRow): { range: HourlyRange; kind: "live" | "typi
 
 /** "₹7.20–10.80 an hour", or "₹7.20 an hour" when the two ends are the same. */
 export function formatRange(range: HourlyRange, suffix = " an hour"): string {
-  const low = formatMoney(range.min);
-  return range.min === range.max ? `${low}${suffix}` : `${low}–${formatMoney(range.max).slice(1)}${suffix}`;
+  return `${formatMoneyRange(range.min, range.max)}${suffix}`;
 }
 
 export interface WorkedExample {
@@ -60,8 +61,8 @@ export interface Priced extends WorkedExample {
 }
 
 /**
- * What a typical run costs at the class's prices: its minutes at the lowest and the highest price a minute. A GPU is
- * charged by the minute, so an hourly price is whole paise a minute times sixty.
+ * What a typical run costs at the class's prices: its minutes at the lowest and the highest price an hour, rounded up, as a
+ * charge is (ADR 0066).
  */
 export function priceExample(example: WorkedExample, rows: ClassRow[]): Priced | null {
   const row = rows.find((candidate) => candidate.gpuMemoryGb === example.gpuMemoryGb);
@@ -71,8 +72,8 @@ export function priceExample(example: WorkedExample, rows: ClassRow[]): Priced |
   const { range, kind } = shown(row);
   return {
     ...example,
-    lowPaise: Math.round(range.min / 60) * example.minutes,
-    highPaise: Math.round(range.max / 60) * example.minutes,
+    lowPaise: Math.ceil((range.min * example.minutes) / 60),
+    highPaise: Math.ceil((range.max * example.minutes) / 60),
     kind,
   };
 }

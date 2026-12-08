@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/money";
-import { earnings } from "./calculator";
+import { earnings, middlePrice } from "./calculator";
 import type { HourlyRange } from "./pricing";
 
 /**
@@ -8,10 +8,8 @@ import type { HourlyRange } from "./pricing";
  * script (src/site/islands/landing.ts) every one after, with the same reckoning.
  */
 export function estimateFor(range: HourlyRange, hours: number) {
-  // The middle of the range, as the whole paise a minute a host can ask.
-  const perMinute = Math.round((range.min + range.max) / 120);
   return earnings({
-    pricePerHour: String((perMinute * 60) / 100),
+    pricePerHour: middlePrice(range),
     hoursFreePerDay: hours,
     occupancyPercent: 100,
   });

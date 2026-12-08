@@ -44,8 +44,8 @@ function WelcomeCard() {
     <SignInFrame title={`Welcome to ${brand.name}`}>
       <div className="flex flex-col gap-6">
         <p className="text-body text-ink-subtle">
-          Run your code on someone&apos;s idle gaming GPU, by the minute, paid in rupees. You&apos;re only
-          charged for the minutes your session runs.
+          Run your code on someone&apos;s idle gaming GPU, by the minute. You&apos;re only charged for the
+          minutes your session runs.
         </p>
         <div className="min-h-6 text-card">
           {wallet.data ? (

@@ -28,12 +28,22 @@ function Head({ title, live }: { title: string; live?: string }) {
 }
 
 /** A figure on a panel; with `tick`, its paise count up to it and on, a few at a time, while it's in view (motion only). */
-function Figure({ name, value, wide, tick }: { name: string; value: string; wide?: boolean; tick?: number }) {
+/** One figure: words, or `money` in paise, which the page writes in the visitor's currency once it knows it (ADR 0066). */
+function Figure({
+  name,
+  wide,
+  ...figure
+}: { name: string; wide?: boolean } & ({ value: string } | { money: number; tick?: boolean })) {
+  const money = "money" in figure ? figure.money : undefined;
   return (
     <div className={cn("rounded-card border border-hairline bg-surface-2 p-4", wide && "col-span-2")}>
       <span className="block text-caption text-ink-subtle">{name}</span>
-      <span className="tabular text-section" data-tick={tick}>
-        {value}
+      <span
+        className="tabular text-section"
+        data-money={money}
+        data-tick={"money" in figure && figure.tick ? money : undefined}
+      >
+        {"money" in figure ? formatMoney(figure.money) : figure.value}
       </span>
     </div>
   );
@@ -145,8 +155,8 @@ export function SessionPanel() {
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Figure name="Time" value="1:24:10" />
-        <Figure name="Spent" value={formatMoney(986)} tick={986} />
-        <Figure name="Cap" value={formatMoney(5000)} />
+        <Figure name="Spent" money={986} tick />
+        <Figure name="Cap" money={5000} />
       </div>
       <div className="mk-mono h-18 overflow-hidden rounded-card border border-hairline bg-canvas px-4 text-caption text-ink-subtle">
         <div className="flex flex-col gap-1 py-4" data-alive="log">
@@ -203,7 +213,7 @@ export function ResultsPanel() {
       </ul>
       <div className="grid grid-cols-2 gap-2">
         <Figure name="Ran" value="1 h 26 min" />
-        <Figure name="Charged" value={formatMoney(1012)} />
+        <Figure name="Charged" money={1012} />
       </div>
     </div>
   );
@@ -254,7 +264,7 @@ export function PricePanel() {
   return (
     <div
       role="img"
-      aria-label={`An example of setting a price: ${formatMoney(price)} an hour, of which the host keeps ${100 - COMMISSION_PERCENT}%, and pausing while they play`}
+      aria-label={`An example of setting a price by the hour, of which the host keeps ${100 - COMMISSION_PERCENT}%, and pausing while they play`}
       className={panel}
       data-panel=""
       data-cursor="panel"
@@ -262,11 +272,16 @@ export function PricePanel() {
       <Head title="Your price" />
       <div className="flex items-end justify-between gap-4 rounded-card border border-hairline bg-surface-2 p-4">
         <span>
-          <span className="tabular block text-title">{formatMoney(price)}</span>
+          <span className="tabular block text-title" data-money={price}>
+            {formatMoney(price)}
+          </span>
           <span className="text-small text-ink-subtle">an hour</span>
         </span>
         <span className="text-right">
-          <span className="tabular block text-section text-live">
+          <span
+            className="tabular block text-section text-live"
+            data-money={(price * (100 - COMMISSION_PERCENT)) / 100}
+          >
             {formatMoney((price * (100 - COMMISSION_PERCENT)) / 100)}
           </span>
           <span className="text-small text-ink-subtle">you keep, {100 - COMMISSION_PERCENT}%</span>
@@ -297,7 +312,7 @@ export function EarningsPanel() {
       data-cursor="panel"
     >
       <Head title="Earned this week" />
-      <span className="tabular text-title text-live" data-tick={128460}>
+      <span className="tabular text-title text-live" data-tick={128460} data-money={128460}>
         {formatMoney(128460)}
       </span>
       <div className="flex h-chart items-end gap-2" data-alive="bars">
@@ -313,7 +328,7 @@ export function EarningsPanel() {
       </div>
       <div className="flex items-center justify-between gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-2 text-small">
         <span className="text-ink-subtle">Next payout</span>
-        <span>Monday, to your UPI ID</span>
+        <span>Monday</span>
       </div>
     </div>
   );

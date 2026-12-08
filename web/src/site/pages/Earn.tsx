@@ -11,6 +11,7 @@ import type { HourlyRange } from "../pricing";
 import { GPU_CLASSES } from "../gpus";
 import { HOST_QUESTIONS as FAQ } from "../host-questions";
 import { HOST_PATH, HOST_SHARE } from "../marketing/content";
+import { CurrencyChoice, OpenCountries } from "../marketing/countries";
 import { EarningsPanel } from "../marketing/panels";
 import { Actions, Faq, FinalCall, Hero, Sandbox, SectionHead, Story } from "../marketing/sections";
 import { DOCS, type EntryLinks } from "../paths";
@@ -171,6 +172,7 @@ export function Earn({
             Hours free a day × your price × the share of those hours that get rented × {HOST_SHARE}%. Change
             any of them.
           </p>
+          <CurrencyChoice typical={typical} />
         </div>
         <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-6">
           <div className="mk-panel grid grid-cols-1 gap-4 p-6 md:col-span-5 md:p-8" data-cursor="panel">
@@ -186,7 +188,7 @@ export function Earn({
             </label>
             <div>
               <label className="block text-small font-medium" htmlFor="calc-price">
-                Your price, ₹ an hour
+                Your price an hour
               </label>
               <input
                 id="calc-price"
@@ -255,6 +257,7 @@ export function Earn({
         </div>
       </section>
 
+      <OpenCountries side="hosting" apiUrl={apiUrl} />
       <Faq id="faq" questions={FAQ} />
       <FinalCall
         id="final"

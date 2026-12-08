@@ -61,6 +61,11 @@ So everything that differs by country becomes a setting behind one interface, In
 
 A booking can ask for hosts anywhere, only in the renter's country, or only in the EU. The scheduler reads each host's country and no renter is told it. The session does show the host's currency when it's converted, because both sides of a price have to be plain.
 
+### The website
+
+- **It says "the world", and says plainly where it's open.** The home page opens on Earth at night. Rent, Pricing and Earn each say which countries are open, from the same registry the server enforces, and take an email address from everyone else, for one email the day theirs opens.
+- **Prices are in the visitor's currency:** their country's as their browser suggests it, or the one they choose. The server converts them at the day's reference rate with our margin, so what's shown is what a booking would cost. The page is built with rupee figures and stays in them if the API can't be reached.
+
 ### Names that stay
 
 Database columns and API fields are still called `…paise`. They hold minor units of the currency beside them. Renaming every one would be a contract migration of every money table and would break the released CLI and SDK, for nothing a person sees. New fields don't use the word.

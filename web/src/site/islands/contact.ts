@@ -44,7 +44,7 @@ if (form) {
     button.disabled = true;
     void fetch(`${api}/v1/support/tickets`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         topic: topic.value,
         message,

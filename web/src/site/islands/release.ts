@@ -18,7 +18,6 @@ export function showRelease(root: HTMLElement): void {
   const load = async (): Promise<void> => {
     try {
       const response = await fetch(`${api}/v1/agent-releases/latest`, {
-        headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {

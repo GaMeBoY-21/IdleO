@@ -17,7 +17,7 @@ function whole(minor: number | bigint): bigint {
     return minor;
   }
   if (!Number.isSafeInteger(minor)) {
-    throw new RangeError(`Money must be a whole number of minor units, not ${minor}`);
+    throw new RangeError(`Not whole minor units: ${minor}`);
   }
   return BigInt(minor);
 }
@@ -36,17 +36,17 @@ function formatter(currency: string): Formatter {
   const language = region().language.split("-")[0] ?? "en";
   const locale = language === "en" ? (currency === "INR" ? "en-IN" : "en-US") : region().language;
   const key = `${locale} ${currency}`;
-  const made = formatters.get(key) ?? {
-    format: new Intl.NumberFormat(locale, { style: "currency", currency }),
-    digits: fractionDigits(currency),
-  };
-  formatters.set(key, made);
+  let made = formatters.get(key);
+  if (!made) {
+    const format = new Intl.NumberFormat(locale, { style: "currency", currency });
+    made = { format, digits: format.resolvedOptions().maximumFractionDigits ?? 2 };
+    formatters.set(key, made);
+  }
   return made;
 }
 
 /** How many digits after the point a currency has: 2 for INR, 0 for JPY, 3 for BHD. */
-export const fractionDigits = (currency = region().currency): number =>
-  new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+export const fractionDigits = (currency = region().currency): number => formatter(currency).digits;
 
 /** A currency's sign alone, "₹" or "$", for a field's label. */
 export const currencySign = (currency = region().currency): string =>
@@ -73,7 +73,7 @@ export function parseMoney(text: string, currency = region().currency): number |
 /** Minor units as the plain text a field holds, "7.20": no sign and no grouping, for editing (formatMoney shows). */
 export function moneyInput(minor: number, currency = region().currency): string {
   if (!Number.isSafeInteger(minor) || minor < 0) {
-    throw new RangeError(`Money must be a whole, non-negative number of minor units, not ${minor}`);
+    throw new RangeError(`Not whole minor units: ${minor}`);
   }
   return decimal(BigInt(minor), fractionDigits(currency));
 }

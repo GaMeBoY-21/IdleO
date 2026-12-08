@@ -1,7 +1,9 @@
 import { formatMoney } from "@/lib/money";
+import { onRegionChange } from "@/lib/region";
 import { earnings, earningsDetail, middlePrice, priceHint } from "../calculator";
 import { shown, typicalRows, type ClassRow, type HourlyRange } from "../pricing";
 import { watchAvailability, type Outcome } from "./availability";
+import { showCountries } from "./countries";
 import { showRelease } from "./release";
 
 /**
@@ -23,6 +25,10 @@ if (root) {
   const detail = root.querySelector<HTMLElement>('[data-role="detail"]')!;
   let rows: ClassRow[] = typicalRows(JSON.parse(root.dataset.typical ?? "{}") as Record<number, HourlyRange>);
   let typed = false;
+  // What they typed was in the other currency.
+  onRegionChange(() => {
+    typed = false;
+  });
 
   const suggestion = () => {
     const row = rows.find((candidate) => candidate.gpuMemoryGb === Number(gpu.value));
@@ -81,3 +87,4 @@ const download = document.querySelector<HTMLElement>("[data-download]");
 if (download) {
   showRelease(download);
 }
+showCountries();

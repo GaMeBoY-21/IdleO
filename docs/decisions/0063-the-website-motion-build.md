@@ -36,8 +36,8 @@ own origin, so every site's CSP stays as it is.
   still 2D drawing of the map and no smooth scroll, pinning or cursor; a field that can't hold about 30 frames a second
   hands over to the same still.
 - **The home page is one journey.** On the home page the build draws a single scene on a fixed stage behind the page
-  (`src/motion/journey.ts`): India at night from orbit, down into Bengaluru to one host's laptop (`src/motion/laptop.ts`,
-  built in code), its lid opening and its sealed layers separating, and back up to India. The page's sections are its
+  (`src/motion/journey.ts`): Earth at night (since ADR 0066; India alone before), down to India and into Bengaluru to one host's laptop (`src/motion/laptop.ts`,
+  built in code), its lid opening and its sealed layers separating, and back up to Earth. The page's sections are its
   stops (`data-stop`), so the story is told by the page's own words and panels, each of which is whole without the scene.
 - **The map is India's official outline.** `src/motion/outline.ts` is Natural Earth's 1:10m Admin 0 countries in India's
   point of view (`ne_10m_admin_0_countries_ind`, public domain, naturalearthdata.com), which follows the boundaries as the
@@ -53,6 +53,10 @@ own origin, so every site's CSP stays as it is.
   is bright but never a clipped white blob. The licence asks for credit: the line under every field names GeoNames and
   the licence. Natural Earth's populated places (public domain) were the first choice, but hold only 214 places in
   India, too few for a field of small lights.
+- **The globe is the world's people, with no borders** (ADR 0066). `src/motion/world.gen.ts` is every place in the world that
+  GeoNames counts at 1,000 people or more, gathered into 9,532 points of 0.75° (`scripts/world.py`, taken 2026-12-08), each at
+  the middle of its people, so none is out at sea. `src/motion/globe.ts` draws it for the journey and for the Rent and Earn
+  pages. It has no country's border, so the only one the website draws is India's official outline.
 - **It uses the shared design tokens.** It imports `src/design/tokens.ts` and reads the page's CSS variables; it copies
   no colour or size.
 - **Its size is reported, not tested.** With the journey it is 821.2 KB raw, 232.7 KB gzipped: three.js 133 KB, GSAP and

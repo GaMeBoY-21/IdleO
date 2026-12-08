@@ -4,7 +4,7 @@ import { HOST_QUESTIONS } from "../host-questions";
 import { BookingPanel, EarningsPanel, PricePanel, ResultsPanel, SessionPanel, SetupPanel } from "./panels";
 import type { Question, StoryPath } from "./sections";
 
-/** What a host keeps of every rupee renters pay, in percent. */
+/** What a host keeps of what renters pay, in percent. */
 export const HOST_SHARE = 100 - COMMISSION_PERCENT;
 
 /** The renter's path, in four steps, the first naming what can be run (from the catalog). */
@@ -76,7 +76,7 @@ export const HOST_PATH: StoryPath = {
     },
     {
       title: "Get paid weekly",
-      text: "To the UPI ID you verified, once payouts start with the paid pilot. Until then earnings are counted.",
+      text: "To the UPI ID you verified in India, once payouts start with the paid pilot. Until then earnings are counted.",
       panel: 2,
     },
   ],
@@ -93,7 +93,7 @@ export const RENTER_QUESTIONS: readonly Question[] = [
   {
     question: "What am I charged?",
     answer:
-      "The minutes your session ran, by the minute, in rupees. When you ask for a GPU we set aside up to 30 minutes of its price; it's released as your session settles, and it never passes the cap you set. If it never runs, nothing is charged.",
+      "The minutes your session ran, by the minute, in your wallet's currency. When you ask for a GPU we set aside up to 30 minutes of its price; it's released as your session settles, and it never passes the cap you set. If it never runs, nothing is charged.",
   },
   {
     question: "What if the laptop's owner comes back?",
@@ -112,7 +112,7 @@ export const HOME_QUESTIONS: readonly Question[] = [
   {
     question: "How do hosts get paid?",
     answer:
-      "Weekly, to the UPI ID they verified, after a short window for renters to report a problem. Payouts start with the paid pilot; until then earnings are counted.",
+      "Weekly, in India to the UPI ID they verified, after a short window for renters to report a problem. Payouts start with the paid pilot; until then earnings are counted.",
   },
   HOST_QUESTIONS[0],
 ];

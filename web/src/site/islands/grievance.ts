@@ -14,7 +14,6 @@ let asked: Promise<PublicContact | null> | null = null;
 
 export function contact(api: string): Promise<PublicContact | null> {
   asked ??= fetch(`${api}/v1/public/contact`, {
-    headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(10_000),
   })
     .then((response) => (response.ok ? (response.json() as Promise<PublicContact>) : null))

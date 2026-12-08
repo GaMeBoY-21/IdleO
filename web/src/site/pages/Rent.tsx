@@ -1,6 +1,7 @@
 import { brand } from "@/brand/brand";
 import type { SiteContext } from "../context";
 import { RENTER_QUESTIONS, renterPath } from "../marketing/content";
+import { OpenCountries } from "../marketing/countries";
 import { SessionPanel } from "../marketing/panels";
 import { Actions, Faq, FinalCall, Hero, PriceCards, Sandbox, Story } from "../marketing/sections";
 import { DOCS, GPUS } from "../paths";
@@ -20,7 +21,7 @@ export function Rent({ context }: { context: SiteContext }) {
         short
         kicker="For renters"
         lines={["Rent a GPU,", "by the minute."]}
-        lede="Fine-tune a model, run your code or your own image on an RTX GPU someone nearby isn't using. You pay in rupees for the minutes it ran, never more than the cap you set."
+        lede="Fine-tune a model, run your code or your own image on an RTX GPU someone isn't using. You pay for the minutes it ran, never more than the cap you set."
         actions={
           <Actions
             primary={{ href: context.links.getStarted, label: "Rent a GPU" }}
@@ -50,6 +51,7 @@ export function Rent({ context }: { context: SiteContext }) {
         lede="Your job runs inside five layers, kept apart from the host's own files and home network."
         note="A host owns the laptop. Don't send truly secret data to community hosts."
       />
+      <OpenCountries side="renting" apiUrl={context.apiUrl} />
       <Faq id="questions" questions={RENTER_QUESTIONS} />
       <FinalCall
         id="final"

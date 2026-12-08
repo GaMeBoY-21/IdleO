@@ -1,4 +1,5 @@
 import { GPU_CLASSES } from "../gpus";
+import { CurrencyChoice } from "../marketing/countries";
 import { typicalPrice, type HourlyRange } from "../pricing";
 import { sectionTitle } from "../ui";
 
@@ -40,9 +41,12 @@ export function LivePrices({
           </li>
         ))}
       </ul>
-      <p className="mt-2 min-h-touch text-caption text-ink-subtle" data-role="status" aria-live="polite">
-        Typical prices, from our price table. Live prices take their place when enough hosts are online.
-      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="min-h-touch text-caption text-ink-subtle" data-role="status" aria-live="polite">
+          Typical prices, from our price table. Live prices take their place when enough hosts are online.
+        </p>
+        <CurrencyChoice typical={typical} />
+      </div>
       <p data-role="credit" className="mt-2 min-h-6 text-body text-ink-subtle"></p>
     </>
   );

@@ -5,6 +5,7 @@ import { GPU_CLASSES } from "../gpus";
 import { CONTACT } from "../paths";
 import { typicalPrice, type HourlyRange } from "../pricing";
 import { column, exampleTag, label, link, primaryButton, secondaryButton } from "../ui";
+import { CurrencyChoice } from "./countries";
 
 /**
  * The marketing pages' sections (web/DESIGN.md "Marketing expression"), shared by the home page, Rent and Earn. Each is
@@ -335,7 +336,7 @@ export function PriceCards({
       <div className="grid grid-cols-1 items-end gap-x-6 gap-y-6 md:grid-cols-12">
         <SectionHead id={id} eyebrow="Pricing" title={title} className="md:col-span-7" />
         <p className="max-w-lede text-lede text-ink-subtle md:col-span-5" data-reveal="">
-          By the minute, in rupees. You see the range before you ask, and set a cap it never passes.
+          By the minute, in your own money. You see the range before you ask, and set a cap it never passes.
         </p>
       </div>
       <ul className="pr-rows mt-16" data-reveal="stagger">
@@ -356,9 +357,12 @@ export function PriceCards({
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-small text-ink-subtle" data-role="status" aria-live="polite">
-        Typical prices, from our price table. Live prices take their place when enough hosts are online.
-      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="text-small text-ink-subtle" data-role="status" aria-live="polite">
+          Typical prices, from our price table. Live prices take their place when enough hosts are online.
+        </p>
+        <CurrencyChoice typical={typical} />
+      </div>
       <p data-role="credit" className="mt-2 min-h-6 text-body text-ink-subtle"></p>
     </section>
   );
@@ -636,7 +640,7 @@ export function Faq({ id, questions }: { id: string; questions: readonly Questio
 
 /**
  * The last word, on the left, its letters lighting under the cursor (src/motion/feel.ts, the one place they do), beside
- * a calm India: the home page's journey at rest (`stop`), or a calm light field of its own on Rent and Earn.
+ * a calm Earth: the home page's journey at rest (`stop`), or a calm light field of its own on Rent and Earn.
  */
 export function FinalCall({
   id,
@@ -674,7 +678,7 @@ export function FinalCall({
 export function FieldNote({ className }: { className: string }) {
   return (
     <p className={className}>
-      The points of light are an illustration, not live laptops, spread as India&apos;s people live (
+      The points of light are an illustration, not live laptops, spread as the world&apos;s people live (
       <a className={link} href="https://www.geonames.org/">
         GeoNames
       </a>

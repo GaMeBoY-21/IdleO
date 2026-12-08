@@ -7,7 +7,7 @@
 @source "./";
 @source "../brand";
 /* Words in the pages' text that are also utilities' names, and no class of theirs. */
-@source not inline("container outline");
+@source not inline("container fixed lowercase outline");
 @import "../design/tokens.gen.css";
 
 @layer base {

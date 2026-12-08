@@ -7,9 +7,9 @@ import { Actions, Developers, Estimate, Faq, FinalCall, PriceCards } from "../ma
 import { DOCS, EARN, RENT } from "../paths";
 
 /**
- * The home page (ADR 0029, ADR 0063, web/DESIGN.md "Marketing expression"): one journey, told by one camera. India at
- * night from orbit; down into Bengaluru, where a renter's job finds a host's laptop; the lid opens and the GPU wakes; the
- * machine separates into the five sealed layers the job runs in; and back up to India, where hosts' laptops earn. Then
+ * The home page (ADR 0029, ADR 0063, web/DESIGN.md "Marketing expression"): one journey, told by one camera. Earth at
+ * night; down to India and into Bengaluru, where a renter's job finds a host's laptop; the lid opens and the GPU wakes; the
+ * machine separates into the five sealed layers the job runs in; and back up to Earth, where hosts' laptops earn. Then
  * the prices (the price table's typical ones as built, live ones once they arrive), a host's estimate, the developers'
  * tools, the questions, and one last way in. Every figure is live, typical, an example or an estimate, and says which.
  */
@@ -19,8 +19,8 @@ export function Landing({ context }: { context: SiteContext }) {
       <Stage />
       <JourneyHero
         id="what"
-        kicker="India's peer-to-peer GPU cloud"
-        lines={["Wake India's", "idle GPUs."]}
+        kicker="The world's peer-to-peer GPU cloud"
+        lines={["Wake the", "world's", "idle GPUs."]}
         lede={`Rent an RTX GPU by the minute from a gaming laptop nobody's using. Hosts keep ${HOST_SHARE}%, and every job runs sealed.`}
         actions={
           <Actions
@@ -28,13 +28,13 @@ export function Landing({ context }: { context: SiteContext }) {
             secondary={{ href: EARN, label: "Earn with your laptop" }}
           />
         }
-        note={`${brand.name} is invite-only while it's in its pilot.`}
+        note={`${brand.name} is open in India first, and invite-only while it's in its pilot.`}
       />
       <Stop
         id="across"
         stop="india"
         side="left"
-        eyebrow="Across India"
+        eyebrow="India, where it starts"
         title="Gaming GPUs sleep most of the night."
         text={
           <p>
@@ -113,7 +113,7 @@ export function Landing({ context }: { context: SiteContext }) {
         stop="host"
         side="right"
         eyebrow="05 · Hosts"
-        title="Across India, laptops earn while their owners sleep."
+        title="It's always night somewhere. Laptops earn while their owners sleep."
         text={
           <p>
             Hosts set their price and keep {HOST_SHARE}% of what renters pay. Hosting opens after our safety

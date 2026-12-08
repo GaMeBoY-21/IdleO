@@ -13,10 +13,7 @@ export const region = (): Region => current;
 
 /** The region changed, or is known now: everything on screen is written again. */
 export function setRegion(next: Region): void {
-  const same = (Object.keys(INDIA) as (keyof Region)[])
-    .concat("timeZone")
-    .every((key) => next[key] === current[key]);
-  if (!same) {
+  if (JSON.stringify(next) !== JSON.stringify(current)) {
     current = next;
     listeners.forEach((listener) => listener());
   }

@@ -17,8 +17,7 @@ export function Collage() {
         <div className="flex flex-col gap-2">
           <h2 className="text-hero">Rent a GPU by the minute</h2>
           <p className="text-body text-ink-subtle">
-            Paid in rupees, and only for the minutes it ran. We provide the GPU; you bring your own model,
-            data and code.
+            Paid only for the minutes it ran. We provide the GPU; you bring your own model, data and code.
           </p>
         </div>
       </Tile>

@@ -15,7 +15,7 @@ export function Stage() {
   return <div className="jr-stage" data-field="journey" data-scheme="night" aria-hidden="true" />;
 }
 
-/** The opening: India at night, the words on the left, never under the map. */
+/** The opening: Earth at night, the words on the left, never under the globe. */
 export function JourneyHero({
   id,
   kicker,

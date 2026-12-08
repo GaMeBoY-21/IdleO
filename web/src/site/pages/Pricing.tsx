@@ -2,6 +2,7 @@ import { COMMISSION_PERCENT } from "@/lib/hosting";
 import type { SiteContext } from "../context";
 import { LivePrices } from "./LivePrices";
 import { EXAMPLE_CLASS_GB } from "../examples";
+import { OpenCountries } from "../marketing/countries";
 import { exampleCost, typicalRows } from "../pricing";
 import { band, column, heading, largeButton, muted, primaryButton, sectionTitle, tile } from "../ui";
 
@@ -99,6 +100,8 @@ export function Pricing({ context }: { context: SiteContext }) {
           ))}
         </dl>
       </section>
+
+      <OpenCountries side="renting" apiUrl={context.apiUrl} />
 
       <section className={`${column} ${band}`}>
         <a href={context.links.getStarted} className={`${primaryButton} ${largeButton}`}>
