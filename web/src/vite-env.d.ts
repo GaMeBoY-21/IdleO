@@ -20,8 +20,6 @@ interface ImportMetaEnv {
   readonly IDLEO_ADMIN_URL?: string;
   /** Which site this build is (src/sites/sites.ts), for the vitals its visits report. */
   readonly IDLEO_WEB_SITE?: string;
-  /** Which deployment this build is for (local, staging or production), written in by vite.config.ts. */
-  readonly IDLEO_DEPLOYMENT?: string;
   /** The release this build is, from IDLEO_RELEASE, which real visits' vitals and errors name (ADR 0036). */
   readonly IDLEO_RELEASE?: string;
 }

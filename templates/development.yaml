@@ -35,7 +35,7 @@ templates:
   # local stack's fake GPUs (8 and 12 GB) fit every one, so booking shows a price range.
   - id: fine-tune-simulated
     service: fine-tune
-    name: Fine-tune your model (simulated)
+    name: Fine-tune your model
     description: Bring your model and your examples; you get back a LoRA adapter for your model.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "120s", "--simulate", "fine-tune"]
@@ -110,7 +110,7 @@ templates:
     you_get: adapter_model.safetensors and its training log
   - id: run-code-simulated
     service: run-code
-    name: Run your Python project (simulated)
+    name: Run your Python project
     description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "90s", "--simulate", "run-code"]
@@ -195,7 +195,7 @@ templates:
     you_get: whatever your job writes to /work/outputs
   - id: cuda-smoke-test
     service: developer-tests
-    name: CUDA smoke test (development runner)
+    name: CUDA smoke test
     description: Simulates the smoke test for 20 seconds, checkpointing every 5.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "20s"]
@@ -211,7 +211,7 @@ templates:
   # as three; and a long run, for a stop mid-run and the spending cap.
   - id: charged-run
     service: developer-tests
-    name: Charged run, 150 seconds (development runner)
+    name: Charged run, 150 seconds
     description: Runs 150 seconds, charged as three started minutes.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "150s"]
@@ -226,7 +226,7 @@ templates:
     checkpoint_interval: 5s
   - id: long-run
     service: developer-tests
-    name: Long run, 10 minutes (development runner)
+    name: Long run, 10 minutes
     description: Runs 10 minutes, for stopping mid-way and the spending cap.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "10m"]
@@ -245,7 +245,7 @@ templates:
   # result.json.
   - id: echo-input
     service: developer-tests
-    name: Echo an input (development runner)
+    name: Echo an input
     description: Reads its input and parameters back, proving the job saw them exactly.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "20s"]
@@ -290,7 +290,7 @@ templates:
   # and one with a ceiling ends NO_HOST_FREE without an offer.
   - id: needs-big-gpu
     service: developer-tests
-    name: Needs a big GPU (development runner)
+    name: Needs a big GPU
     description: Asks for a 24 GB GPU, which no development host has free.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "20s"]

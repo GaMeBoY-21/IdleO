@@ -1,4 +1,4 @@
-import type { BuildEnv } from "../build-settings.ts";
+import { RAZORPAY_CHECKOUT_URL, type BuildEnv } from "../build-settings.ts";
 
 /**
  * The origins Razorpay's Checkout uses, by directive (ADR 0039): only the Credit page allows them, and only it loads
@@ -29,8 +29,8 @@ const NO_CHECKOUT: CheckoutSources = { script: [], frame: [], connect: [], img: 
 /**
  * The Credit page's Checkout origins (ADR 0039). While collecting (`collecting`, from IDLEO_CHECKOUT_CSP=report-only, a
  * local or staging build's), all of Razorpay's domains, so Checkout runs while a report-only policy names what it used;
- * otherwise a local build allows the fake Razorpay's origin, which serves the fake Checkout and is where it pays, and a
- * deployed one CHECKOUT_ORIGINS. A build without a Checkout script allows nothing.
+ * otherwise a build with the fake Razorpay's Checkout, which only a local one may have, allows the fake's origin, which
+ * serves it and is where it pays, and one with Razorpay's own CHECKOUT_ORIGINS. A build without a Checkout script allows nothing.
  */
 export function checkoutSources(env: BuildEnv, collecting = false): CheckoutSources {
   if (!env.VITE_CHECKOUT_URL) {
@@ -44,7 +44,7 @@ export function checkoutSources(env: BuildEnv, collecting = false): CheckoutSour
       img: [CHECKOUT_COLLECTING],
     };
   }
-  if ((env.IDLEO_DEPLOYMENT ?? "local") === "local") {
+  if (env.VITE_CHECKOUT_URL !== RAZORPAY_CHECKOUT_URL) {
     const fake = new URL(env.VITE_CHECKOUT_URL).origin;
     return { script: [fake], frame: [], connect: [fake], img: [] };
   }

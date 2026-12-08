@@ -63,10 +63,10 @@ just now   session charge  -₹0.36    01a12ffa-824c-7565-8c16-74ed14ef1c3d
 ```
 $ idleo templates
 TEMPLATE             NAME                                 TYPICAL RUN  USUAL BUDGET
-fine-tune-simulated  Fine-tune your model (simulated)     2m 00s       ₹100.00
+fine-tune-simulated  Fine-tune your model                 2m 00s       ₹100.00
 
 $ idleo templates show fine-tune-simulated
-Fine-tune your model (simulated)  (fine-tune-simulated)
+Fine-tune your model  (fine-tune-simulated)
 …
 Inputs (--input NAME=PATH or NAME=https://…):
   model        a folder, upload or link, required. Your model

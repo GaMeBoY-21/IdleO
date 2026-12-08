@@ -45,6 +45,32 @@ function galleryPage(): Plugin {
 }
 
 /**
+ * Says on every screen that jobs are simulated, when ./start.sh runs the laptops on the development runner
+ * (IDLEO_DEV_RUNNER=1). A development server's alone (`apply: "serve"`), so no build can show it.
+ */
+function developmentRunner(): Plugin {
+  return {
+    name: "idleo-development-runner",
+    apply: "serve",
+    transformIndexHtml: () =>
+      process.env.IDLEO_DEV_RUNNER === "1"
+        ? [
+            {
+              tag: "p",
+              attrs: {
+                role: "note",
+                style:
+                  "margin:0;padding:4px 16px;text-align:center;font-size:12px;background:var(--surface-2);color:var(--ink);border-bottom:1px solid var(--hairline)",
+              },
+              children: "Development: this machine has no NVIDIA GPU, so jobs are simulated.",
+              injectTo: "body-prepend",
+            },
+          ]
+        : [],
+  };
+}
+
+/**
  * The main script, React and the frame's own code in one chunk (ADR 0018, web/README.md "The budgets"). The shell's small modules are
  * shared with the lazily loaded screens, and the bundler would otherwise give each its own file: every one is another request the
  * first screen waits on. Modules only later screens use stay out of it. Each screen's first load is this and one file of its own.
@@ -126,7 +152,15 @@ export default defineConfig(({ mode }) => {
   // bundle exists (ADR 0018).
   assertBuildSettings(env);
   return {
-    plugins: [words(), react(), tailwindcss(), themeBoot(), mainScriptModules(), galleryPage()],
+    plugins: [
+      words(),
+      react(),
+      tailwindcss(),
+      themeBoot(),
+      mainScriptModules(),
+      galleryPage(),
+      developmentRunner(),
+    ],
     resolve: {
       alias: {
         "@site": fileURLToPath(new URL(`./src/sites/${site}`, import.meta.url)),
@@ -143,8 +177,6 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.IDLEO_HOST_URL": JSON.stringify(env.IDLEO_HOST_URL ?? ""),
       "import.meta.env.IDLEO_ADMIN_URL": JSON.stringify(env.IDLEO_ADMIN_URL ?? ""),
       "import.meta.env.IDLEO_WEB_SITE": JSON.stringify(site),
-      // Which deployment this build is for: a local one says so in the frame, with the development runner's note.
-      "import.meta.env.IDLEO_DEPLOYMENT": JSON.stringify(env.IDLEO_DEPLOYMENT ?? "local"),
       // The release real visits' vitals and errors name (ADR 0036).
       "import.meta.env.IDLEO_RELEASE": JSON.stringify(process.env.IDLEO_RELEASE ?? "development"),
     },

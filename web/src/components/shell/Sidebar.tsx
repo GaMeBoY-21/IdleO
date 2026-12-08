@@ -3,7 +3,6 @@ import { Link, useLocation } from "wouter";
 import { brand } from "@/brand/brand";
 import { BrandMark, Wordmark } from "@/brand/Wordmark";
 import { AppLink } from "@/components/ui/AppLink";
-import { config } from "@/config";
 import { cn } from "@/lib/cn";
 import { nav } from "@site/site";
 import { toggleSidebar, useSidebarCollapsed } from "./sidebar-state";
@@ -74,11 +73,6 @@ export function Sidebar() {
       </nav>
       <span className="flex-1" />
       {collapsed && toggle}
-      {config.deployment === "local" && !collapsed && (
-        <p className="rounded-control border border-hairline px-2 py-1 text-caption text-ink-subtle">
-          Development build: jobs run on the development runner, simulated.
-        </p>
-      )}
       <div className="border-t border-hairline pt-2">
         <UserMenuButton place="sidebar" collapsed={collapsed} />
       </div>
