@@ -35,6 +35,6 @@ On a GitHub runner (4 cores, 16 GB), a fifth of the targets, 2,000 hosts and 200
 | Booking | 452 ms | 92 ms |
 | Failed requests | 0 | 0 |
 
-One run of each isn't proof, so the pooler stays off (`database.pooler.enabled`) until the nightly run has compared them again.
+These two can't be compared: they ran on different runners, and loading the same ledger took 1,191 s on the first and 827 s on the second. So this says nothing for or against the pooler, which stays off (`database.pooler.enabled`) until both have been measured on one machine.
 
 **Not measured yet: the full targets together** (10,000 hosts with 300, then 1,000 requests a second), and twice them. They need more memory than that Docker has: three control planes, two databases and the generators take over 7.5 GB, and the machine then kills whatever it likes. They wait for the rented server (deploying.md, "Going live (S5)", step 4), and its size is chosen from the result.
