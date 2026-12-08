@@ -53,11 +53,11 @@ describe("the code field", () => {
 
 describe("a refund's amount", () => {
   it("is above zero and at most what the session cost", () => {
-    expect(refundProblem(null, 300)).toMatch(/above ₹0/);
-    expect(refundProblem(0, 300)).toMatch(/above ₹0/);
-    expect(refundProblem(1, 300)).toBeNull();
-    expect(refundProblem(300, 300)).toBeNull();
-    expect(refundProblem(301, 300)).toMatch(/more than the session cost/);
+    expect(refundProblem(null, 300, "INR")).toMatch(/above ₹0/);
+    expect(refundProblem(0, 300, "INR")).toMatch(/above ₹0/);
+    expect(refundProblem(1, 300, "INR")).toBeNull();
+    expect(refundProblem(300, 300, "INR")).toBeNull();
+    expect(refundProblem(301, 300, "INR")).toMatch(/more than the session cost/);
   });
 });
 

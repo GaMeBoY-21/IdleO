@@ -109,6 +109,9 @@ class WalletReconciliation {
         }
     }
 
+    /** The check that all debits equal all credits in every currency: the totals a run keeps are the rupee's. */
+    static final int EVERY_CURRENCY = 2;
+
     record Mismatch(Kind kind, UUID userId, long walletPaise, long expectedPaise) {}
 
     /** One of the ledger's checks and how many findings it had: zero is a pass. */
@@ -129,7 +132,8 @@ class WalletReconciliation {
         }
 
         boolean ledgerBalanced() {
-            return ledgerDebitsPaise == ledgerCreditsPaise;
+            return ledgerDebitsPaise == ledgerCreditsPaise
+                    && checks.stream().noneMatch(check -> check.position() == EVERY_CURRENCY && check.found() > 0);
         }
     }
 
@@ -188,7 +192,7 @@ class WalletReconciliation {
             var totals = jdbc.sql("""
                             select coalesce(sum(amount_paise) filter (where direction = 'debit'), 0) as debits,
                                    coalesce(sum(amount_paise) filter (where direction = 'credit'), 0) as credits
-                            from billing.ledger_entries
+                            from billing.ledger_entries where currency = 'INR'
                             """)
                     .query((rs, n) -> new long[] {rs.getLong("debits"), rs.getLong("credits")})
                     .single();

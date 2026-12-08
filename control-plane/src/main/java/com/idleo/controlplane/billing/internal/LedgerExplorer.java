@@ -1,8 +1,10 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.ApiProblem;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,36 @@ class LedgerExplorer {
         this.jdbc = jdbc;
     }
 
+    /**
+     * The currencies the ledger has entries in, or one owner's, the rupee first: two currencies are never added together
+     * (ADR 0066), so every total is asked for in one of them.
+     */
+    List<String> currencies(@Nullable UUID owner) {
+        var found = jdbc.sql("""
+                        select distinct currency from billing.ledger_entries
+                        where cast(:owner as uuid) is null or owner_id = cast(:owner as uuid)
+                        """).param("owner", owner).query(String.class).list();
+        return found.isEmpty()
+                ? List.of(RUPEES)
+                : found.stream()
+                        .sorted(Comparator.comparing((String each) -> !each.equals(RUPEES))
+                                .thenComparing(Comparator.naturalOrder()))
+                        .toList();
+    }
+
+    /** The currency to total in: the one asked for, else the first there is. */
+    static String chosen(@Nullable String asked, List<String> currencies) {
+        if (asked == null || asked.isBlank()) {
+            return currencies.getFirst();
+        }
+        if (!asked.matches("[A-Z]{3}")) {
+            throw ApiProblem.invalid("currency", "is a currency's code, such as INR.");
+        }
+        return asked;
+    }
+
+    static final String RUPEES = "INR";
+
     /** An account's debits and credits up to a moment, and its balance on its normal side. */
     record Balance(Account account, long debitsPaise, long creditsPaise) {
 
@@ -34,22 +66,28 @@ class LedgerExplorer {
     }
 
     /**
-     * Every account's balance at {@code at}, from the entries dated up to it; with an owner, only the accounts they can
-     * own, and only their entries. An account with no entries is there at zero.
+     * Every account's balance in one currency at {@code at}, from the entries dated up to it; with an owner, only the
+     * accounts they can own, and only their entries. An account with no entries is there at zero.
      */
-    List<Balance> balances(Instant at, @Nullable UUID owner) {
+    List<Balance> balances(Instant at, @Nullable UUID owner, String currency) {
         var totals = new EnumMap<Account, long[]>(Account.class);
         jdbc.sql("""
                         select account,
                                coalesce(sum(amount_paise) filter (where direction = 'debit'), 0) as debits,
                                coalesce(sum(amount_paise) filter (where direction = 'credit'), 0) as credits
                         from billing.ledger_entries
-                        where created_at <= :at and (cast(:owner as uuid) is null or owner_id = cast(:owner as uuid))
+                        where created_at <= :at and currency = :currency
+                          and (cast(:owner as uuid) is null or owner_id = cast(:owner as uuid))
                         group by account
-                        """).param("at", Timestamp.from(at)).param("owner", owner).query(rs -> {
-            totals.put(
-                    Account.fromDb(rs.getString("account")), new long[] {rs.getLong("debits"), rs.getLong("credits")});
-        });
+                        """)
+                .param("at", Timestamp.from(at))
+                .param("currency", currency)
+                .param("owner", owner)
+                .query(rs -> {
+                    totals.put(
+                            Account.fromDb(rs.getString("account")),
+                            new long[] {rs.getLong("debits"), rs.getLong("credits")});
+                });
         var balances = new ArrayList<Balance>();
         for (var account : Account.values()) {
             if (owner != null && !account.owned) {
@@ -62,8 +100,8 @@ class LedgerExplorer {
     }
 
     /**
-     * The trial balance at {@code at}: each account's net balance in the debit or the credit column. The columns are
-     * equal when the ledger balances, which the database makes sure of transaction by transaction.
+     * The trial balance of one currency at {@code at}: each account's net balance in the debit or the credit column. The
+     * columns are equal when the ledger balances, which the database makes sure of transaction by transaction.
      */
     record TrialBalance(Instant at, List<Balance> accounts, long debitsPaise, long creditsPaise) {
 
@@ -72,8 +110,8 @@ class LedgerExplorer {
         }
     }
 
-    TrialBalance trialBalance(Instant at) {
-        var accounts = balances(at, null);
+    TrialBalance trialBalance(Instant at, String currency) {
+        var accounts = balances(at, null, currency);
         long debits = 0;
         long credits = 0;
         for (var balance : accounts) {
@@ -93,6 +131,7 @@ class LedgerExplorer {
             Account account,
             @Nullable UUID ownerId,
             long amountPaise,
+            String currency,
             String direction,
             @Nullable UUID lotId) {}
 
@@ -107,7 +146,7 @@ class LedgerExplorer {
 
     Optional<Transaction> transaction(UUID txnId) {
         var rows = jdbc.sql("""
-                        select id, account, owner_id, amount_paise, direction, lot_id, ref_type, ref_id, created_at
+                        select id, account, owner_id, amount_paise, currency, direction, lot_id, ref_type, ref_id, created_at
                         from billing.ledger_entries where txn_id = :txn order by direction desc, account, owner_id, id
                         """)
                 .param("txn", txnId)
@@ -117,6 +156,7 @@ class LedgerExplorer {
                             Account.fromDb(rs.getString("account")),
                             rs.getObject("owner_id", UUID.class),
                             rs.getLong("amount_paise"),
+                            rs.getString("currency"),
                             rs.getString("direction"),
                             rs.getObject("lot_id", UUID.class)),
                     rs.getString("ref_type"),

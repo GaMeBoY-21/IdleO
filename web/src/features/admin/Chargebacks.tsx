@@ -106,10 +106,10 @@ function ChargebackList() {
                   {chargeback.userId ? <Id value={chargeback.userId} page="user" /> : "not one of ours"}
                 </Cell>
                 <Cell>
-                  <Money paise={chargeback.amountPaise} />
+                  <Money paise={chargeback.amountPaise} currency={chargeback.currency} />
                 </Cell>
                 <Cell>
-                  <Money paise={chargeback.frozenPaise} />
+                  <Money paise={chargeback.frozenPaise} currency={chargeback.currency} />
                 </Cell>
                 <Cell>{chargeback.reasonCode ? word(chargeback.reasonCode) : "—"}</Cell>
                 <Cell>
@@ -155,17 +155,23 @@ function ChargebackRecord({ id }: { id: string }) {
                     {found.respondBy ? formatDateTime(found.respondBy) : "—"}
                   </span>,
                 ],
-                ["Disputed", <Money key="amount" paise={found.amountPaise} />],
+                ["Disputed", <Money key="amount" paise={found.amountPaise} currency={found.currency} />],
                 [
                   "Reason",
                   `${found.reasonCode ? word(found.reasonCode) : "—"}${found.phase ? ` (${found.phase})` : ""}`,
                 ],
-                ["Frozen now", <Money key="frozen" paise={found.frozenPaise} />],
-                ["Deducted by Razorpay", <Money key="deducted" paise={found.deductedPaise} />],
+                ["Frozen now", <Money key="frozen" paise={found.frozenPaise} currency={found.currency} />],
+                [
+                  "Deducted by Razorpay",
+                  <Money key="deducted" paise={found.deductedPaise} currency={found.currency} />,
+                ],
                 ...(found.outcome != null
                   ? ([
-                      ["Lost", <Money key="lost" paise={found.lostPaise ?? 0} />],
-                      ["Given back to the renter", <Money key="released" paise={found.releasedPaise ?? 0} />],
+                      ["Lost", <Money key="lost" paise={found.lostPaise ?? 0} currency={found.currency} />],
+                      [
+                        "Given back to the renter",
+                        <Money key="released" paise={found.releasedPaise ?? 0} currency={found.currency} />,
+                      ],
                     ] as [string, React.ReactNode][])
                   : []),
                 [
@@ -187,7 +193,14 @@ function ChargebackRecord({ id }: { id: string }) {
               {found.payment ? (
                 <KeyValueList
                   items={[
-                    ["Paid", <Money key="paid" paise={found.payment.amountPaise} />],
+                    [
+                      "Paid",
+                      <Money
+                        key="paid"
+                        paise={found.payment.amountPaise}
+                        currency={found.payment.currency}
+                      />,
+                    ],
                     [
                       "When",
                       <span key="when" className="tabular">
@@ -220,7 +233,7 @@ function ChargebackRecord({ id }: { id: string }) {
                         <Id value={session.sessionId} page="session" />
                       </Cell>
                       <Cell>
-                        <Money paise={session.paidFromThisPaymentPaise} />
+                        <Money paise={session.paidFromThisPaymentPaise} currency={found.currency} />
                       </Cell>
                       <Cell>
                         <RowLink href={`/admin/sessions/?id=${session.sessionId}`}>

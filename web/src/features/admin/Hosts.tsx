@@ -312,9 +312,9 @@ function HostRecord({ id }: { id: string }) {
                 ["Owner", <Id key="owner" value={found.ownerId} page="user" />],
                 [
                   "Price",
-                  found.pricePaisePerMin == null
+                  found.pricePerHour == null
                     ? "no listing"
-                    : `${formatMoney(found.pricePaisePerMin)} a minute (${formatMoney(found.pricePaisePerMin * 60)} an hour)`,
+                    : `${formatMoney(found.pricePerHour, found.currency ?? undefined)} an hour`,
                 ],
                 ["Disk kept free", `${found.keepFreeGb} GB`],
                 ["Agent version", found.agentVersion ?? "hasn't connected yet"],

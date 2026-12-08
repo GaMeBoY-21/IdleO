@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.AdminList;
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
@@ -49,13 +50,16 @@ class AdminMoneyController {
     private final JdbcClient jdbc;
     private final AuditTrail audit;
     private final Approvals approvals;
+    private final AccountProfiles profiles;
 
     AdminMoneyController(
             CreditGrants grants,
             WalletReconciliation reconciliation,
             JdbcClient jdbc,
             AuditTrail audit,
-            Approvals approvals) {
+            Approvals approvals,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.approvals = approvals;
         this.grants = grants;
         this.reconciliation = reconciliation;
@@ -63,7 +67,7 @@ class AdminMoneyController {
         this.audit = audit;
     }
 
-    /** Free credit for a user, in paise, with why; at most ₹5,000 a grant and ₹20,000 in a wallet. */
+    /** Free credit for a user, in their currency's minor units, with why; at most ₹5,000 a grant and ₹20,000 in a wallet. */
     record AdminCreditGrantRequest(
             @NotNull UUID userId,
             @Positive long paise,
@@ -74,6 +78,7 @@ class AdminMoneyController {
             UUID id,
             UUID userId,
             long amountPaise,
+            String currency,
             String reason,
             String grantedBy,
             UUID txnId,
@@ -88,13 +93,14 @@ class AdminMoneyController {
             List<AdminCreditGrant> grants, @Nullable String nextCursor) {}
 
     /** One thing a reconciliation found wrong: {@code balance}, {@code reserved} or {@code hold}. */
-    record AdminReconciliationMismatch(String kind, UUID userId, long walletPaise, long expectedPaise) {}
+    record AdminReconciliationMismatch(
+            String kind, UUID userId, long walletPaise, long expectedPaise, String currency) {}
 
     /** One of the ledger's checks in a run (ADR 0055): its place, its name and how many findings; zero is a pass. */
     record AdminLedgerCheck(int position, String name, long found) {}
 
     /**
-     * A complete run: who asked, when it finished, the ledger's totals, every check's count (none for a run from before
+     * A complete run: who asked, when it finished, the ledger's totals in rupees, whether every currency balanced, every check's count (none for a run from before
      * the checks were kept), and every wallet, hold or lot that disagreed.
      */
     record AdminReconciliationRun(
@@ -124,7 +130,11 @@ class AdminMoneyController {
                 null,
                 null,
                 request,
-                List.of(new Approvals.ApprovalChange("free credit for user " + request.userId(), 0, request.paise())),
+                List.of(new Approvals.ApprovalChange(
+                        "free credit for user " + request.userId(),
+                        0,
+                        request.paise(),
+                        profiles.of(request.userId()).currency().getCurrencyCode())),
                 request.reason());
     }
 
@@ -146,7 +156,8 @@ class AdminMoneyController {
                 "credit_grant",
                 id.toString(),
                 Map.of("id", id),
-                List.of(new Approvals.ApprovalChange("free credit for user " + grant.userId(), grant.amountPaise(), 0)),
+                List.of(new Approvals.ApprovalChange(
+                        "free credit for user " + grant.userId(), grant.amountPaise(), 0, grant.currency())),
                 request.reason());
     }
 
@@ -210,15 +221,17 @@ class AdminMoneyController {
     /** The run with what it found. */
     private AdminReconciliationRun found(Run run) {
         var mismatches = jdbc.sql("""
-                        select kind, user_id, wallet_paise, expected_paise from billing.reconciliation_mismatches
-                        where run_id = :runId order by position
+                        select m.kind, m.user_id, m.wallet_paise, m.expected_paise, coalesce(w.currency, 'INR') as currency
+                        from billing.reconciliation_mismatches m left join billing.wallets w on w.user_id = m.user_id
+                        where m.run_id = :runId order by m.position
                         """)
                 .param("runId", run.id())
                 .query((rs, n) -> new AdminReconciliationMismatch(
                         rs.getString("kind"),
                         rs.getObject("user_id", UUID.class),
                         rs.getLong("wallet_paise"),
-                        rs.getLong("expected_paise")))
+                        rs.getLong("expected_paise"),
+                        rs.getString("currency")))
                 .list();
         var checks = jdbc.sql("""
                         select position, name, found from billing.reconciliation_checks
@@ -234,7 +247,10 @@ class AdminMoneyController {
                 run.finishedAt(),
                 run.debits(),
                 run.credits(),
-                run.debits() == run.credits(),
+                run.debits() == run.credits()
+                        && checks.stream()
+                                .noneMatch(check ->
+                                        check.position() == WalletReconciliation.EVERY_CURRENCY && check.found() > 0),
                 run.mismatches(),
                 checks,
                 mismatches);
@@ -258,6 +274,7 @@ class AdminMoneyController {
             .csv("id", "g.id")
             .csv("userId", "g.user_id")
             .csv("amountPaise", "g.amount_paise")
+            .csv("currency", "g.currency")
             .csv("reason", "g.reason")
             .csv("grantedBy", "g.granted_by")
             .csv("createdAt", "g.created_at")
@@ -293,6 +310,7 @@ class AdminMoneyController {
                 rs.getObject("id", UUID.class),
                 rs.getObject("user_id", UUID.class),
                 rs.getLong("amount_paise"),
+                rs.getString("currency"),
                 rs.getString("reason"),
                 rs.getString("granted_by"),
                 rs.getObject("txn_id", UUID.class),

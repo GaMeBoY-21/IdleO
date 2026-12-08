@@ -141,7 +141,8 @@ class AdminAbuseController {
             List<AbuseNoteView> notes,
             List<BehaviourMinute> behaviour,
             long paidPaise,
-            @Nullable Long refundedPaise) {}
+            @Nullable Long refundedPaise,
+            String currency) {}
 
     /** Confirming: {@code ban} is true to ban the account, which only clearing the item lifts. */
     record AbuseConfirm(
@@ -287,6 +288,7 @@ class AdminAbuseController {
                         rs.getLong("printed"),
                         rs.getLong("conn_drops")))
                 .list();
+        var paid = reviews.paid(item.sessionId());
         return new AbuseDetail(
                 summary,
                 reviews.signals(id).stream()
@@ -302,8 +304,9 @@ class AdminAbuseController {
                         .map(note -> new AbuseNoteView(note.authorId(), note.note(), note.at()))
                         .toList(),
                 behaviour,
-                reviews.paid(item.sessionId()).minorUnits(),
-                item.refundPaise());
+                paid.minorUnits(),
+                item.refundPaise(),
+                paid.currencyCode());
     }
 
     /**

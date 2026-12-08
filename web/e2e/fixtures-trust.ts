@@ -133,6 +133,7 @@ const adminSummary = (dispute: Dispute, renterId: string): AdminSummary => ({
   refundPaise: dispute.refundPaise ?? null,
   commissionRefundPaise: dispute.refundPaise == null ? null : fromCommission,
   hostRefundPaise: dispute.refundPaise == null ? null : fromHost,
+  currency: "INR",
   refundTxn: dispute.refundPaise == null ? null : "01a11300-0000-7000-8000-00000000e001",
 });
 
@@ -167,7 +168,8 @@ export const adminDispute = (dispute: Dispute, renterId: string, session: data.S
       endedAt: session.endedAt!,
       paidPaise: commissionLeft + hostLeft,
       commissionPaise: commissionLeft,
-      hosts: session.startedAt ? [{ hostId: HOST, paise: hostLeft }] : [],
+      currency: "INR",
+      hosts: session.startedAt ? [{ hostId: HOST, paise: hostLeft, currency: "INR" }] : [],
     },
     rating:
       dispute.id === REPORT_ID
@@ -199,6 +201,7 @@ export const adminUsage = (
   const hostShare = Math.floor((amount * (100 - COMMISSION_PERCENT)) / 100);
   return {
     sessionId: session.id,
+    currency: "INR",
     minutes: Array.from({ length: billed + (agentOnlyExtra ? 1 : 0) }, (_, index) => {
       const extra = index >= billed;
       return {
@@ -245,9 +248,10 @@ export const adminSessionOf = (session: data.Session, renterId: string): AdminSe
     templateId: session.templateId,
     state: session.state,
     attempt: session.attempt,
-    pricePaisePerMin: session.pricePaisePerMin ?? null,
-    maxPricePaisePerMin: session.maxPricePaisePerMin,
+    pricePerHour: session.pricePaisePerMin == null ? null : session.pricePaisePerMin * 60,
+    maxPricePerHour: session.maxPricePaisePerMin * 60,
     maxSpendPaise: session.maxSpendPaise,
+    currency: "INR",
     createdAt: session.createdAt,
     startedAt: session.startedAt ?? null,
     stateChangedAt: session.endedAt!,
@@ -265,7 +269,7 @@ export const adminSessionOf = (session: data.Session, renterId: string): AdminSe
           attempt: 1,
           hostId: HOST,
           gpuUuids: ["GPU-11111111-2222-3333-4444-555555555555"],
-          pricePaisePerMin: session.pricePaisePerMin ?? 0,
+          pricePerHour: (session.pricePaisePerMin ?? 0) * 60,
           createdAt: session.createdAt,
           runningAt: session.startedAt,
           endedAt: session.endedAt!,

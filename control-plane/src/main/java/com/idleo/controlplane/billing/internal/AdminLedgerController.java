@@ -54,11 +54,23 @@ class AdminLedgerController {
             long creditsPaise,
             long balancePaise) {}
 
-    record AdminChartOfAccounts(Instant at, @Nullable UUID owner, List<AdminLedgerAccount> accounts) {}
+    /** @param currencies every currency there are entries in, to ask for another */
+    record AdminChartOfAccounts(
+            Instant at,
+            @Nullable UUID owner,
+            String currency,
+            List<String> currencies,
+            List<AdminLedgerAccount> accounts) {}
 
     /** The trial balance at a moment: each account's net in the debit or the credit column, and the two totals. */
     record AdminTrialBalance(
-            Instant at, List<AdminTrialBalanceRow> accounts, long debitsPaise, long creditsPaise, boolean balanced) {}
+            Instant at,
+            String currency,
+            List<String> currencies,
+            List<AdminTrialBalanceRow> accounts,
+            long debitsPaise,
+            long creditsPaise,
+            boolean balanced) {}
 
     record AdminTrialBalanceRow(String account, String type, long debitPaise, long creditPaise) {}
 
@@ -69,6 +81,7 @@ class AdminLedgerController {
             String account,
             @Nullable UUID ownerId,
             long amountPaise,
+            String currency,
             String direction,
             String refType,
             UUID refId,
@@ -89,6 +102,7 @@ class AdminLedgerController {
             String account,
             @Nullable UUID ownerId,
             long amountPaise,
+            String currency,
             String direction,
             @Nullable UUID lotId) {}
 
@@ -96,17 +110,24 @@ class AdminLedgerController {
 
     /**
      * Every account and its balance at {@code at} (an ISO instant; now when not given), for the platform, or for one
-     * {@code owner}: then only the accounts a renter or a host owns.
+     * {@code owner}: then only the accounts a renter or a host owns. In one {@code currency}: rupees when not given, or
+     * the owner's.
      */
     @RequiresPermission(AdminPermission.LEDGER_READ)
     @GetMapping("/accounts")
     AdminChartOfAccounts accounts(
-            @RequestParam(required = false) @Nullable String at, @RequestParam(required = false) @Nullable UUID owner) {
+            @RequestParam(required = false) @Nullable String at,
+            @RequestParam(required = false) @Nullable UUID owner,
+            @RequestParam(required = false) @Nullable String currency) {
         var moment = moment(at);
+        var currencies = explorer.currencies(owner);
+        var chosen = LedgerExplorer.chosen(currency, currencies);
         return new AdminChartOfAccounts(
                 moment,
                 owner,
-                explorer.balances(moment, owner).stream()
+                chosen,
+                currencies,
+                explorer.balances(moment, owner, chosen).stream()
                         .map(balance -> new AdminLedgerAccount(
                                 balance.account().dbValue,
                                 balance.account().type.dbValue(),
@@ -119,13 +140,19 @@ class AdminLedgerController {
                         .toList());
     }
 
-    /** The trial balance at {@code at} (an ISO instant; now when not given). */
+    /** One {@code currency}'s trial balance (rupees when not given) at {@code at} (an ISO instant; now when not given). */
     @RequiresPermission(AdminPermission.LEDGER_READ)
     @GetMapping("/trial-balance")
-    AdminTrialBalance trialBalance(@RequestParam(required = false) @Nullable String at) {
-        var trial = explorer.trialBalance(moment(at));
+    AdminTrialBalance trialBalance(
+            @RequestParam(required = false) @Nullable String at,
+            @RequestParam(required = false) @Nullable String currency) {
+        var currencies = explorer.currencies(null);
+        var chosen = LedgerExplorer.chosen(currency, currencies);
+        var trial = explorer.trialBalance(moment(at), chosen);
         return new AdminTrialBalance(
                 trial.at(),
+                chosen,
+                currencies,
                 trial.accounts().stream()
                         .map(balance -> {
                             long net = balance.debitsPaise() - balance.creditsPaise();
@@ -158,6 +185,7 @@ class AdminLedgerController {
                                 leg.account().dbValue,
                                 leg.ownerId(),
                                 leg.amountPaise(),
+                                leg.currency(),
                                 leg.direction(),
                                 leg.lotId()))
                         .toList());
@@ -165,7 +193,7 @@ class AdminLedgerController {
 
     /**
      * Ledger entries, newest first: one transaction's ({@code txn}), or one account's, such as a renter's wallet
-     * ({@code account=renter_wallet&owner=<user>}), optionally of one cause ({@code refType}) and between two moments
+     * ({@code account=renter_wallet&owner=<user>}), optionally of one cause ({@code refType}), in one {@code currency}, and between two moments
      * ({@code from}, {@code to}: ISO instants, {@code to} not included).
      */
     @RequiresPermission(AdminPermission.LEDGER_READ)
@@ -176,6 +204,7 @@ class AdminLedgerController {
             @RequestParam(required = false) @Nullable String account,
             @RequestParam(required = false) @Nullable UUID owner,
             @RequestParam(required = false) @Nullable String refType,
+            @RequestParam(required = false) @Nullable String currency,
             @RequestParam(required = false) @Nullable String from,
             @RequestParam(required = false) @Nullable String to,
             @RequestParam(required = false) @Nullable String sort,
@@ -204,6 +233,8 @@ class AdminLedgerController {
                         owner,
                         "refType",
                         refType,
+                        "currency",
+                        currency,
                         "from",
                         instant("from", from),
                         "to",
@@ -216,6 +247,7 @@ class AdminLedgerController {
                         rs.getString("account"),
                         rs.getObject("owner_id", UUID.class),
                         rs.getLong("amount_paise"),
+                        rs.getString("currency"),
                         rs.getString("direction"),
                         rs.getString("ref_type"),
                         rs.getObject("ref_id", UUID.class),
@@ -234,6 +266,7 @@ class AdminLedgerController {
             .filter("account", "account = cast(:account as text)")
             .filter("owner", "owner_id = cast(:owner as uuid)")
             .filter("refType", "ref_type = cast(:refType as text)")
+            .filter("currency", "currency = cast(:currency as text)")
             .filter("from", "created_at >= cast(:from as timestamptz)")
             .filter("to", "created_at < cast(:to as timestamptz)")
             .csv("id", "id")
@@ -241,6 +274,7 @@ class AdminLedgerController {
             .csv("account", "account")
             .csv("ownerId", "owner_id")
             .csv("amountPaise", "amount_paise")
+            .csv("currency", "currency")
             .csv("direction", "direction")
             .csv("refType", "ref_type")
             .csv("refId", "ref_id")

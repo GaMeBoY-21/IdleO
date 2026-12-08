@@ -402,9 +402,10 @@ function AbuseRecord({ id }: { id: string }) {
               change={
                 <>
                   The account is reinstated (a ban lifts here and only here), and the{" "}
-                  <Money paise={found.paidPaise} /> the session cost is refunded to the renter&apos;s credit,
-                  from the platform&apos;s commission first and then the host&apos;s share. The host is not
-                  refunded anything they weren&apos;t charged: the refund is in one ledger transaction.
+                  <Money paise={found.paidPaise} currency={found.currency} /> the session cost is refunded to
+                  the renter&apos;s credit, from the platform&apos;s commission first and then the host&apos;s
+                  share. The host is not refunded anything they weren&apos;t charged: the refund is in one
+                  ledger transaction.
                 </>
               }
               confirm="Clear and refund"
@@ -481,10 +482,14 @@ function Summary({ found }: { found: AbuseDetail }) {
           ["Renter", <Id key="renter" value={item.renterId} page="user" />],
           ["Host", item.hostId ? <Id key="host" value={item.hostId} page="host" /> : "—"],
           ["Session", <Id key="session" value={item.sessionId} page="session" />],
-          ["What the renter paid", <Money key="paid" paise={found.paidPaise} />],
+          ["What the renter paid", <Money key="paid" paise={found.paidPaise} currency={found.currency} />],
           [
             "Refunded by clearing",
-            found.refundedPaise == null ? "—" : <Money key="refunded" paise={found.refundedPaise} />,
+            found.refundedPaise == null ? (
+              "—"
+            ) : (
+              <Money key="refunded" paise={found.refundedPaise} currency={found.currency} />
+            ),
           ],
           [
             "Settled",

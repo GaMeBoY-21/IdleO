@@ -86,8 +86,8 @@ function Wallet({ id }: { id: string }) {
         <div className="flex flex-col gap-4">
           <KeyValueList
             items={[
-              ["Balance", <Money key="balance" paise={credit.balancePaise} />],
-              ["Reserved", <Money key="reserved" paise={credit.reservedPaise} />],
+              ["Balance", <Money key="balance" paise={credit.balancePaise} currency={credit.currency} />],
+              ["Reserved", <Money key="reserved" paise={credit.reservedPaise} currency={credit.currency} />],
             ]}
           />
           <Lots lots={credit.lots} />
@@ -106,6 +106,7 @@ function Lots({
     sourceType: string;
     amountPaise: number;
     remainingPaise: number;
+    currency: string;
     expiresAt?: string | null;
     createdAt: string;
   }[];
@@ -119,10 +120,10 @@ function Lots({
           <Cell>{lot.kind}</Cell>
           <Cell>{lot.sourceType}</Cell>
           <Cell>
-            <Money paise={lot.amountPaise} />
+            <Money paise={lot.amountPaise} currency={lot.currency} />
           </Cell>
           <Cell>
-            <Money paise={lot.remainingPaise} />
+            <Money paise={lot.remainingPaise} currency={lot.currency} />
           </Cell>
           <Cell>{when(lot.expiresAt)}</Cell>
           <Cell>{when(lot.createdAt)}</Cell>
@@ -149,7 +150,7 @@ function Payments({ id }: { id: string }) {
             <Id value={payment.id} page="payment" />
           </Cell>
           <Cell>
-            <Money paise={payment.amountPaise} />
+            <Money paise={payment.amountPaise} currency={payment.currency} />
           </Cell>
           <Cell>{word(payment.status)}</Cell>
           <Cell>{when(payment.createdAt)}</Cell>
@@ -175,7 +176,13 @@ function Refunds({ id }: { id: string }) {
           <Cell>
             <Id value={refund.id} page="refund" />
           </Cell>
-          <Cell>{refund.requestedPaise ? <Money paise={refund.requestedPaise} /> : "All they can"}</Cell>
+          <Cell>
+            {refund.requestedPaise ? (
+              <Money paise={refund.requestedPaise} currency={refund.currency} />
+            ) : (
+              "All they can"
+            )}
+          </Cell>
           <Cell>{word(refund.status)}</Cell>
           <Cell>{when(refund.requestedAt)}</Cell>
         </Row>
@@ -202,7 +209,7 @@ function Invoices({ id }: { id: string }) {
           </Cell>
           <Cell>{item.invoice.kind}</Cell>
           <Cell>
-            <Money paise={item.invoice.totalPaise} />
+            <Money paise={item.invoice.totalPaise} currency={item.invoice.currency} />
           </Cell>
           <Cell>{when(item.invoice.issuedAt)}</Cell>
         </Row>
@@ -288,7 +295,7 @@ function PayoutsAndChecks({ id, canCheck, canPay }: { id: string; canCheck: bool
                   <Id value={payout.id} page="payout" />
                 </Cell>
                 <Cell>
-                  <Money paise={payout.netPaise} />
+                  <Money paise={payout.netPaise} currency={payout.currency} />
                 </Cell>
                 <Cell>{word(payout.status)}</Cell>
                 <Cell>{when(payout.createdAt)}</Cell>
@@ -617,12 +624,20 @@ function HostEarnings({ id }: { id: string }) {
   });
   return (
     <QueryView query={query} what="what this host earned">
-      {(earned) => (
+      {(found) => (
         <KeyValueList
           items={[
-            ["Charged to renters", <Money key="charged" paise={earned.chargedPaise} />],
-            ["The host's share", <Money key="share" paise={earned.hostSharePaise} />],
-            ["Minutes", earned.minutes],
+            ...found.earned.flatMap((part): [string, ReactNode][] => [
+              [
+                `Charged to renters${found.earned.length > 1 ? `, ${part.currency}` : ""}`,
+                <Money key="charged" paise={part.chargedPaise} currency={part.currency} />,
+              ],
+              [
+                `The host's share${found.earned.length > 1 ? `, ${part.currency}` : ""}`,
+                <Money key="share" paise={part.hostSharePaise} currency={part.currency} />,
+              ],
+            ]),
+            ["Minutes", found.minutes],
           ]}
         />
       )}
@@ -880,7 +895,7 @@ export function PaymentRecord({ id }: { id: string }) {
           <div className="flex flex-col gap-6">
             <RecordHead subject="payment" id={id} />
             <div className="flex flex-wrap items-center gap-2">
-              <Money paise={payment.amountPaise} />
+              <Money paise={payment.amountPaise} currency={payment.currency} />
               <StatusChip size="sm" domain="payment" state={payment.status} />
             </div>
             <KeyValueList
@@ -934,7 +949,7 @@ export function PaymentRecord({ id }: { id: string }) {
                               <Id value={part.refundId} page="refund" />
                             </Cell>
                             <Cell>
-                              <Money paise={part.amountPaise} />
+                              <Money paise={part.amountPaise} currency={payment.currency} />
                             </Cell>
                             <Cell>{part.razorpayRefundId ?? "—"}</Cell>
                             <Cell>{word(part.status)}</Cell>
@@ -978,7 +993,7 @@ export function PaymentRecord({ id }: { id: string }) {
                               <Id value={back.id} page="chargeback" label={back.disputeId} />
                             </Cell>
                             <Cell>
-                              <Money paise={back.amountPaise} />
+                              <Money paise={back.amountPaise} currency={payment.currency} />
                             </Cell>
                             <Cell>{word(back.status)}</Cell>
                           </Row>

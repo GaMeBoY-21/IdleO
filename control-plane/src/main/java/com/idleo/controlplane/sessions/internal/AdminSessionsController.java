@@ -45,8 +45,8 @@ class AdminSessionsController {
     static final AdminListing LIST = AdminListing.of("sessions", AdminPermission.SESSIONS_READ, false)
             .bulk("session", "id", "renter_id", "'Session ' || right(cast(id as text), 8)", "tag", "warn")
             .select("""
-                    id, version, renter_id, host_id, template_id, state, attempt, price_paise_per_min,
-                    max_price_paise_per_min, max_spend_paise, created_at, started_at, state_changed_at, error_code""")
+                    id, version, renter_id, host_id, template_id, state, attempt, price_per_hour,
+                    max_price_per_hour, max_spend_paise, currency, created_at, started_at, state_changed_at, error_code""")
             .from("sessions.sessions")
             .sort("createdAt", AdminListing.Type.UUID, "id")
             .sort("state", AdminListing.Type.TEXT, "state")
@@ -70,14 +70,15 @@ class AdminSessionsController {
             .csv("hostId", "host_id")
             .csv("templateId", "template_id")
             .csv("state", "state")
-            .csv("pricePaisePerMin", "price_paise_per_min")
+            .csv("pricePaisePerHour", "price_per_hour")
+            .csv("currency", "currency")
             .csv("createdAt", "created_at")
             .csv("stateChangedAt", "state_changed_at")
             .build();
 
     private static final String SELECT = """
-            select id, version, renter_id, host_id, template_id, state, attempt, price_paise_per_min, max_price_paise_per_min,
-                   max_spend_paise, created_at, started_at, state_changed_at, error_code
+            select id, version, renter_id, host_id, template_id, state, attempt, price_per_hour, max_price_per_hour,
+                   max_spend_paise, currency, created_at, started_at, state_changed_at, error_code
             from sessions.sessions
             """;
 
@@ -114,9 +115,10 @@ class AdminSessionsController {
             String templateId,
             String state,
             int attempt,
-            @Nullable Integer pricePaisePerMin,
-            int maxPricePaisePerMin,
+            @Nullable Long pricePerHour,
+            long maxPricePerHour,
             long maxSpendPaise,
+            String currency,
             Instant createdAt,
             @Nullable Instant startedAt,
             Instant stateChangedAt,
@@ -134,7 +136,7 @@ class AdminSessionsController {
             int attempt,
             UUID hostId,
             List<String> gpuUuids,
-            int pricePaisePerMin,
+            long pricePerHour,
             Instant createdAt,
             @Nullable Instant runningAt,
             @Nullable Instant endedAt,
@@ -233,7 +235,7 @@ class AdminSessionsController {
                         rs.getInt("attempt"),
                         rs.getObject("host_id", UUID.class),
                         List.of((String[]) rs.getArray("gpu_uuids").getArray()),
-                        rs.getInt("price_paise_per_min"),
+                        rs.getLong("price_per_hour"),
                         rs.getTimestamp("created_at").toInstant(),
                         instant(rs.getTimestamp("running_at")),
                         instant(rs.getTimestamp("ended_at")),
@@ -306,9 +308,10 @@ class AdminSessionsController {
                 rs.getString("template_id"),
                 rs.getString("state"),
                 rs.getInt("attempt"),
-                rs.getObject("price_paise_per_min", Integer.class),
-                rs.getInt("max_price_paise_per_min"),
+                rs.getObject("price_per_hour", Long.class),
+                rs.getLong("max_price_per_hour"),
                 rs.getLong("max_spend_paise"),
+                rs.getString("currency"),
                 rs.getTimestamp("created_at").toInstant(),
                 instant(rs.getTimestamp("started_at")),
                 rs.getTimestamp("state_changed_at").toInstant(),

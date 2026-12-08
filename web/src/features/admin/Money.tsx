@@ -82,7 +82,7 @@ function Reconciliation() {
                     <StatusChip size="sm" domain="ledger" state="unbalanced" />
                   )}{" "}
                   <span className="tabular text-caption text-ink-subtle">
-                    <Paise paise={run.ledgerDebitsPaise} /> debits
+                    <Paise paise={run.ledgerDebitsPaise} currency="INR" /> debits
                   </span>
                 </Cell>
                 <Cell>
@@ -110,8 +110,8 @@ function Reconciliation() {
                       {run.mismatches.map((mismatch, index) => (
                         <li key={index} className="text-danger">
                           {mismatch.kind} for <Id value={mismatch.userId} page="user" />:{" "}
-                          <Paise paise={mismatch.walletPaise} /> against{" "}
-                          <Paise paise={mismatch.expectedPaise} />
+                          <Paise paise={mismatch.walletPaise} currency={mismatch.currency} /> against{" "}
+                          <Paise paise={mismatch.expectedPaise} currency={mismatch.currency} />
                         </li>
                       ))}
                     </ul>

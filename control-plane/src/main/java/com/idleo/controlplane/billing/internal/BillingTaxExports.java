@@ -22,7 +22,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Billing's files for the CA (ADR 0055): the invoice register and credit notes, GSTR-1's data (B2B and B2C, by rate and
  * place of supply, with the SAC code on each invoice) as JSON for the GST portal's offline tool and as CSV, the month's
  * GST summary against the ledger, and the ledger's own: the trial balance, the journal and the settlement
- * reconciliation. CA(confirm): the SAC code, the place of supply and each format are the CA's to confirm.
+ * reconciliation. India's returns hold India's documents only, the ones in rupees; the ledger's files hold every currency,
+ * each totalled by itself (ADR 0066). CA(confirm): the SAC code, the place of supply and each format are the CA's to confirm.
  */
 @Configuration(proxyBeanMethods = false)
 class BillingTaxExports {
@@ -53,7 +54,7 @@ class BillingTaxExports {
                    i.document->'buyer'->>'stateCode' as place, i.document->'lines'->0->>'sac' as sac,
                    coalesce((i.document->'lines'->0->>'gstPercent')::int, 0) as rate, o.number as against
             from billing.invoices i left join billing.invoices o on o.id = i.credit_note_for
-            where i.issued_at >= :from and i.issued_at < :to
+            where i.currency = 'INR' and i.issued_at >= :from and i.issued_at < :to
             """;
 
     private static Map<String, Long> sums(JdbcClient jdbc, YearMonth month, String kinds) {
@@ -63,7 +64,7 @@ class BillingTaxExports {
                                coalesce(sum(sgst_paise), 0) as sgst, coalesce(sum(igst_paise), 0) as igst,
                                coalesce(sum(total_paise), 0) as total, count(*) as documents
                         from billing.invoices
-                        where issued_at >= :from and issued_at < :to and kind in (%s)
+                        where currency = 'INR' and issued_at >= :from and issued_at < :to and kind in (%s)
                         """.formatted(kinds))
                 .param("from", range[0])
                 .param("to", range[1])
@@ -75,6 +76,13 @@ class BillingTaxExports {
                     return (Map<String, Long>) totals;
                 })
                 .single();
+    }
+
+    /** A currency's two totals in the pack's manifest: the rupee's plainly, another's named. */
+    private static void total(Map<String, Long> totals, String currency, long debits, long credits) {
+        var of = currency.equals(LedgerExplorer.RUPEES) ? "" : " " + currency;
+        totals.put("debits" + of, debits);
+        totals.put("credits" + of, credits);
     }
 
     private static final String DOCUMENTS = "'tax_invoice', 'receipt'";
@@ -361,7 +369,7 @@ class BillingTaxExports {
                                        coalesce(sum(case direction when 'credit' then amount_paise
                                                                    else -amount_paise end), 0) as paise
                                 from billing.ledger_entries
-                                where account in ('tax_cgst', 'tax_sgst', 'tax_igst')
+                                where account in ('tax_cgst', 'tax_sgst', 'tax_igst') and currency = 'INR'
                                   and created_at >= :from and created_at < :to
                                 group by account
                                 """).param("from", range[0]).param("to", range[1]).query(rs -> {
@@ -424,25 +432,35 @@ class BillingTaxExports {
         return new PackFile("trial-balance", "The trial balance at the month's end") {
             @Override
             public void write(YearMonth month, OutputStream out) throws IOException {
-                var trial = explorer.trialBalance(range(month)[1].toInstant().minusNanos(1_000));
-                BillingTaxExports.write(out, Csv.line("account", "type", "debit_paise", "credit_paise"));
-                for (var balance : trial.accounts()) {
-                    long net = balance.debitsPaise() - balance.creditsPaise();
+                BillingTaxExports.write(out, Csv.line("account", "type", "debit_paise", "credit_paise", "currency"));
+                for (var currency : explorer.currencies(null)) {
+                    var trial =
+                            explorer.trialBalance(range(month)[1].toInstant().minusNanos(1_000), currency);
+                    for (var balance : trial.accounts()) {
+                        long net = balance.debitsPaise() - balance.creditsPaise();
+                        BillingTaxExports.write(
+                                out,
+                                Csv.line(
+                                        balance.account().dbValue,
+                                        balance.account().type.dbValue(),
+                                        Math.max(net, 0),
+                                        Math.max(-net, 0),
+                                        currency));
+                    }
                     BillingTaxExports.write(
-                            out,
-                            Csv.line(
-                                    balance.account().dbValue,
-                                    balance.account().type.dbValue(),
-                                    Math.max(net, 0),
-                                    Math.max(-net, 0)));
+                            out, Csv.line("total", "", trial.debitsPaise(), trial.creditsPaise(), currency));
                 }
-                BillingTaxExports.write(out, Csv.line("total", "", trial.debitsPaise(), trial.creditsPaise()));
             }
 
             @Override
             public Map<String, Long> totals(YearMonth month) {
-                var trial = explorer.trialBalance(range(month)[1].toInstant().minusNanos(1_000));
-                return Map.of("debits", trial.debitsPaise(), "credits", trial.creditsPaise());
+                var totals = new LinkedHashMap<String, Long>();
+                for (var currency : explorer.currencies(null)) {
+                    var trial =
+                            explorer.trialBalance(range(month)[1].toInstant().minusNanos(1_000), currency);
+                    total(totals, currency, trial.debitsPaise(), trial.creditsPaise());
+                }
+                return totals;
             }
         };
     }
@@ -464,7 +482,8 @@ class BillingTaxExports {
                                 "direction",
                                 "amount_paise",
                                 "ref_type",
-                                "ref_id"));
+                                "ref_id",
+                                "currency"));
                 var rows = jdbc.sql("""
                                 select * from billing.ledger_entries where created_at >= :from and created_at < :to
                                 order by created_at, txn_id, direction desc, account
@@ -479,7 +498,8 @@ class BillingTaxExports {
                                 rs.getString("direction"),
                                 rs.getLong("amount_paise"),
                                 rs.getString("ref_type"),
-                                rs.getString("ref_id")))
+                                rs.getString("ref_id"),
+                                rs.getString("currency")))
                         .list();
                 for (var row : rows) {
                     BillingTaxExports.write(out, row);
@@ -489,15 +509,18 @@ class BillingTaxExports {
             @Override
             public Map<String, Long> totals(YearMonth month) {
                 var range = range(month);
-                return jdbc.sql("""
-                                select coalesce(sum(amount_paise) filter (where direction = 'debit'), 0) as debits,
+                var totals = new LinkedHashMap<String, Long>();
+                total(totals, LedgerExplorer.RUPEES, 0, 0);
+                jdbc.sql("""
+                                select currency,
+                                       coalesce(sum(amount_paise) filter (where direction = 'debit'), 0) as debits,
                                        coalesce(sum(amount_paise) filter (where direction = 'credit'), 0) as credits
                                 from billing.ledger_entries where created_at >= :from and created_at < :to
-                                """)
-                        .param("from", range[0])
-                        .param("to", range[1])
-                        .query((rs, n) -> Map.of("debits", rs.getLong("debits"), "credits", rs.getLong("credits")))
-                        .single();
+                                group by currency order by currency
+                                """).param("from", range[0]).param("to", range[1]).query(rs -> {
+                    total(totals, rs.getString("currency"), rs.getLong("debits"), rs.getLong("credits"));
+                });
+                return totals;
             }
         };
     }

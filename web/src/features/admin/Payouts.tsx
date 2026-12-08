@@ -153,11 +153,12 @@ function RunsAndPayouts() {
                   found.balance ? (
                     <span>
                       {found.balance.balancePaise != null ? (
-                        <Money paise={found.balance.balancePaise} />
+                        <Money paise={found.balance.balancePaise} currency="INR" />
                       ) : (
                         "unknown"
                       )}{" "}
-                      for <Money paise={found.balance.duePaise} /> due on {found.balance.payday}{" "}
+                      for <Money paise={found.balance.duePaise} currency="INR" /> due on{" "}
+                      {found.balance.payday}{" "}
                       <StatusChip
                         size="sm"
                         domain="balance"
@@ -184,7 +185,9 @@ function RunsAndPayouts() {
                   <Cell>{run.trigger}</Cell>
                   <Cell className="tabular">{run.owners ?? "—"}</Cell>
                   <Cell className="tabular">{run.payouts ?? "—"}</Cell>
-                  <Cell>{run.totalPaise != null ? <Money paise={run.totalPaise} /> : "—"}</Cell>
+                  <Cell>
+                    {run.totalPaise != null ? <Money paise={run.totalPaise} currency="INR" /> : "—"}
+                  </Cell>
                   <Cell>
                     <Link href={`/admin/payouts/?batch=${run.id}`} className="underline">
                       {run.state === "preview" ? "Review and release" : "Released"}
@@ -279,14 +282,14 @@ function PayoutRow({ payout, onRetry }: { payout: AdminPayout; onRetry: () => vo
       </Cell>
       <Cell>{payout.kind}</Cell>
       <Cell>
-        <Money paise={payout.grossPaise} />
+        <Money paise={payout.grossPaise} currency={payout.currency} />
       </Cell>
       <Cell>
-        <Money paise={payout.tdsPaise} />
+        <Money paise={payout.tdsPaise} currency={payout.currency} />
         <span className="block text-caption text-ink-subtle">{payout.tdsSection}</span>
       </Cell>
       <Cell>
-        <Money paise={payout.netPaise} />
+        <Money paise={payout.netPaise} currency={payout.currency} />
       </Cell>
       <Cell>
         <StatusChip size="sm" domain="payout" state={payout.status} />
@@ -382,10 +385,15 @@ function Reconciliation() {
                     <Cell className="tabular">{item.subject}</Cell>
                     <Cell>{item.userId ? <Id value={item.userId} page="user" /> : "—"}</Cell>
                     <Cell>
-                      {item.ourPaise != null ? <Money paise={item.ourPaise} /> : "—"} {item.ourStatus ?? ""}
+                      {item.ourPaise != null ? <Money paise={item.ourPaise} currency={item.currency} /> : "—"}{" "}
+                      {item.ourStatus ?? ""}
                     </Cell>
                     <Cell>
-                      {item.theirPaise != null ? <Money paise={item.theirPaise} /> : "—"}{" "}
+                      {item.theirPaise != null ? (
+                        <Money paise={item.theirPaise} currency={item.currency} />
+                      ) : (
+                        "—"
+                      )}{" "}
                       {item.theirStatus ?? ""}
                     </Cell>
                     <Cell>
@@ -536,7 +544,7 @@ function Batch({ id }: { id: string }) {
                 ),
               ],
               ["Payouts", run.payouts ?? 0],
-              ["Total, net", <Money key="total" paise={run.totalPaise ?? 0} />],
+              ["Total, net", <Money key="total" paise={run.totalPaise ?? 0} currency="INR" />],
               [
                 "Released",
                 run.releasedAt ? `by ${run.releasedBy ?? "—"}, ${formatDateTime(run.releasedAt)}` : "not yet",
@@ -563,22 +571,22 @@ function Batch({ id }: { id: string }) {
                       <Id value={item.userId} page="user" />
                     </Cell>
                     <Cell className="tabular">
-                      <Money paise={item.grossPaise} />
+                      <Money paise={item.grossPaise} currency={item.currency} />
                     </Cell>
                     <Cell className="tabular">
-                      <Money paise={item.recoveredPaise} />
+                      <Money paise={item.recoveredPaise} currency={item.currency} />
                     </Cell>
                     <Cell className="tabular">
-                      <Money paise={item.heldPaise} />
+                      <Money paise={item.heldPaise} currency={item.currency} />
                     </Cell>
                     <Cell className="tabular">
-                      <Money paise={item.tdsPaise} />
+                      <Money paise={item.tdsPaise} currency={item.currency} />
                     </Cell>
                     <Cell className="tabular">
-                      <Money paise={item.feePaise} />
+                      <Money paise={item.feePaise} currency={item.currency} />
                     </Cell>
                     <Cell className="tabular">
-                      <Money paise={item.netPaise} />
+                      <Money paise={item.netPaise} currency={item.currency} />
                     </Cell>
                     <Cell>{item.upiMasked ?? "—"}</Cell>
                     <Cell>

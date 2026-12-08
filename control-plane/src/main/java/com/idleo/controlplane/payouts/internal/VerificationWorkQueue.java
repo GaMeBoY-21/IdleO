@@ -65,7 +65,6 @@ class VerificationWorkQueue implements WorkQueue {
                 false,
                 null,
                 null,
-                0,
                 false);
     }
 }

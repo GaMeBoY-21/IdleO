@@ -38,7 +38,6 @@ class TrustWorkQueues {
                                     false,
                                     null,
                                     rs.getTimestamp("updated_at").toInstant(),
-                                    0,
                                     running);
                         })
                         .list());
@@ -67,7 +66,6 @@ class TrustWorkQueues {
                                     false,
                                     null,
                                     null,
-                                    0,
                                     false);
                         })
                         .list());
@@ -97,7 +95,6 @@ class TrustWorkQueues {
                                     false,
                                     null,
                                     null,
-                                    0,
                                     false);
                         })
                         .list());

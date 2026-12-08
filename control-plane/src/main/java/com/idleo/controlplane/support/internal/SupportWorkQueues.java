@@ -57,7 +57,6 @@ class SupportWorkQueues {
                                 rs.getString("status").equals("waiting"),
                                 replied == null ? null : replied.toInstant(),
                                 rs.getTimestamp("updated_at").toInstant(),
-                                0,
                                 false);
                     })
                     .list();

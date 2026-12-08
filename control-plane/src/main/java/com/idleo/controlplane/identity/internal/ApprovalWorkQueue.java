@@ -44,7 +44,6 @@ class ApprovalWorkQueue implements WorkQueue {
                         false,
                         null,
                         null,
-                        0,
                         false))
                 .list();
     }

@@ -625,6 +625,7 @@ class InvoiceSummary(BaseModel):
         populate_by_name=True,
     )
     credit_note_for: Annotated[UUID | None, Field(alias="creditNoteFor")] = None
+    currency: str
     id: UUID
     issued_at: Annotated[AwareDatetime, Field(alias="issuedAt")]
     kind: str

@@ -369,6 +369,26 @@ export function SmallSelect({
   );
 }
 
+/** Which currency a total is in, once the ledger has more than one: two are never added together (ADR 0066). */
+export function CurrencyChoice({
+  currencies,
+  value,
+  onChange,
+}: {
+  currencies: string[];
+  value: string;
+  onChange: (currency: string) => void;
+}) {
+  return currencies.length < 2 ? null : (
+    <SmallSelect
+      label="Currency"
+      value={value}
+      onChange={onChange}
+      options={currencies.map((currency) => [currency, currency])}
+    />
+  );
+}
+
 /** A session's changes of state, oldest first, each with when and why, from the append-only timeline. */
 export function Timeline({
   events,

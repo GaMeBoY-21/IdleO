@@ -18,7 +18,7 @@ A language isn't required: without a translation, people there read English. To 
 
 ## Open it
 
-1. **Set what it uses:** its payment provider, payout provider, tax rules, language and legal texts. Only a closed country's can change. The console has no form for this yet: it's `POST /admin/v1/markets/{country}/settings`, and another admin approves it.
+1. **Set what it uses:** show every country, then **Set up** beside it: its payment provider, payout provider, tax rules, language and legal texts. Only a closed country's can change, and another admin approves it.
 2. **Ask to open it,** for renting or hosting. Another admin approves; with no one else to, it waits a day.
 3. **Everyone who asked to be told** is emailed once, within about ten minutes, and their address is deleted.
 

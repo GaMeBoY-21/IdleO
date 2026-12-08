@@ -170,7 +170,10 @@ class AdminInvoicesController {
                 id.toString(),
                 Map.of("id", id, "amountPaise", request.amountPaise()),
                 List.of(new Approvals.ApprovalChange(
-                        "credit note against " + invoice.number(), 0, request.amountPaise())),
+                        "credit note against " + invoice.number(),
+                        0,
+                        request.amountPaise(),
+                        invoice.total().currencyCode())),
                 request.reason());
     }
 

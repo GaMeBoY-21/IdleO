@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSearch } from "wouter";
 import { ApiError } from "@/api/errors";
 import { Money } from "@/components/ui/Money";
-import { parseMoney } from "@/lib/money";
+import { parseMoney, currencySign } from "@/lib/money";
 import { formatDay } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminInvoice } from "./api";
@@ -124,13 +124,13 @@ function InvoiceSearch() {
                     </Cell>
                     <Cell className="tabular">{formatDay(item.invoice.issuedAt)}</Cell>
                     <Cell>
-                      <Money paise={item.invoice.taxablePaise} />
+                      <Money paise={item.invoice.taxablePaise} currency={item.invoice.currency} />
                     </Cell>
                     <Cell>
-                      <Money paise={item.invoice.taxPaise} />
+                      <Money paise={item.invoice.taxPaise} currency={item.invoice.currency} />
                     </Cell>
                     <Cell>
-                      <Money paise={item.invoice.totalPaise} />
+                      <Money paise={item.invoice.totalPaise} currency={item.invoice.currency} />
                     </Cell>
                     <Cell>
                       <div className="flex gap-1">
@@ -169,20 +169,20 @@ function InvoiceSearch() {
           }
         }}
         title={`Issue a credit note against ${noting?.invoice.number ?? ""}?`}
-        change="A credit note takes part of the document back, with its GST in the same proportions; it moves no money by itself. It gets the next number, and the renter sees it with their documents."
+        change="A credit note takes part of the document back, with its tax in the same proportions; it moves no money by itself. It gets the next number, and the renter sees it with their documents."
         confirm="Issue the credit note"
         extra={
           <SmallField
-            label="Amount in ₹, GST included"
+            label={`Amount in ${currencySign(noting?.invoice.currency)}, ${(noting?.invoice.currency ?? "INR") === "INR" ? "GST" : "tax"} included`}
             value={rupees}
             onChange={setRupees}
             inputMode="decimal"
           />
         }
         onConfirm={async (reason) => {
-          const paise = parseMoney(rupees);
+          const paise = parseMoney(rupees, noting!.invoice.currency);
           if (paise === null || paise <= 0) {
-            throw new SheetProblem("Give an amount in rupees.");
+            throw new SheetProblem("Give an amount above zero.");
           }
           await adminData(
             adminApi.POST("/admin/v1/invoices/{id}/credit-notes", {

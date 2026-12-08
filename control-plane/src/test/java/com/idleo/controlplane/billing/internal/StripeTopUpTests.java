@@ -14,8 +14,13 @@ import com.idleo.controlplane.StripeApi;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
+import com.idleo.controlplane.billing.TaxExport;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.stripe.FakeStripe;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.YearMonth;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -176,6 +181,47 @@ class StripeTopUpTests {
         assertThat(document.at("/buyer/name").asString()).isEqualTo("Grace Example");
         assertThat(document.at("/seller/gstin").isMissingNode()).isTrue();
         assertThat(context.getBean(InvoicePdf.class).render(document)).isNotEmpty();
+    }
+
+    /** Dollars are totalled by themselves, and India's GST files hold none of them. */
+    @Test
+    void noTotalAddsDollarsToRupeesAndIndiasTaxFilesHoldNone() throws Exception {
+        var renter = american();
+        var explorer = context.getBean(LedgerExplorer.class);
+        var month = YearMonth.from(clock.instant().atZone(Periods.INDIA));
+        long before = balance(explorer, "USD");
+        paid(order(renter));
+        assertThat(balance(explorer, "USD") - before).isGreaterThanOrEqualTo(1000);
+        assertThat(explorer.currencies(null)).startsWith("INR").contains("USD");
+        assertThat(explorer.currencies(renter.id())).containsExactly("USD");
+        for (var currency : explorer.currencies(null)) {
+            assertThat(explorer.trialBalance(clock.instant(), currency).balanced())
+                    .as(currency)
+                    .isTrue();
+        }
+        var number =
+                jdbc.queryForObject("select number from billing.invoices where user_id = ?", String.class, renter.id());
+        for (var export : context.getBeansOfType(TaxExport.class).values()) {
+            if (List.of("invoice-register", "gstr1", "gstr1-csv").contains(export.name())) {
+                var out = new ByteArrayOutputStream();
+                export.write(month, out);
+                assertThat(out.toString(StandardCharsets.UTF_8))
+                        .as(export.name())
+                        .doesNotContain(number);
+            }
+            if (export.name().equals("trial-balance")) {
+                var totals = export.totals(month);
+                assertThat(totals.get("debits USD")).isPositive().isEqualTo(totals.get("credits USD"));
+            }
+        }
+    }
+
+    private long balance(LedgerExplorer explorer, String currency) {
+        return explorer.balances(clock.instant(), null, currency).stream()
+                .filter(each -> each.account() == Account.RENTER_PURCHASED)
+                .findFirst()
+                .orElseThrow()
+                .balancePaise();
     }
 
     @Test

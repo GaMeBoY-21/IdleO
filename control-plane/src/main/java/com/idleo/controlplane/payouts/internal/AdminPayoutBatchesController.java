@@ -58,6 +58,7 @@ class AdminPayoutBatchesController {
             long tdsPaise,
             long feePaise,
             long netPaise,
+            String currency,
             @Nullable String upiMasked,
             @Nullable String leftOut,
             @Nullable String leftOutWords,
@@ -94,6 +95,7 @@ class AdminPayoutBatchesController {
                     rs.getLong("tds_paise"),
                     rs.getLong("fee_paise"),
                     rs.getLong("net_paise"),
+                    rs.getString("currency"),
                     rs.getString("upi_masked"),
                     leftOut,
                     leftOut == null ? null : PayoutService.NotPaid.valueOf(leftOut.toUpperCase(Locale.ROOT)).words,
@@ -119,6 +121,7 @@ class AdminPayoutBatchesController {
             .csv("tdsPaise", "i.tds_paise")
             .csv("feePaise", "i.fee_paise")
             .csv("netPaise", "i.net_paise")
+            .csv("currency", "i.currency")
             .csv("upi", "i.upi_masked")
             .csv("leftOut", "i.left_out")
             .csv("payoutId", "i.payout_id")
@@ -163,7 +166,7 @@ class AdminPayoutBatchesController {
                                 0,
                                 run.payouts() == null ? 0 : run.payouts()),
                         new Approvals.ApprovalChange(
-                                "paid out, net, in paise", 0, run.totalPaise() == null ? 0 : run.totalPaise())),
+                                "paid out, net", 0, run.totalPaise() == null ? 0 : run.totalPaise(), "INR")),
                 request.reason());
     }
 }

@@ -87,16 +87,16 @@ export function Clawbacks() {
                     <Id value={clawback.sessionId} page="session" />
                   </Cell>
                   <Cell>
-                    <Money paise={clawback.amountPaise} />
+                    <Money paise={clawback.amountPaise} currency={clawback.currency} />
                   </Cell>
                   <Cell>
-                    <Money paise={clawback.fromBalancePaise} />
+                    <Money paise={clawback.fromBalancePaise} currency={clawback.currency} />
                   </Cell>
                   <Cell>
-                    <Money paise={clawback.owedPaise} />
+                    <Money paise={clawback.owedPaise} currency={clawback.currency} />
                   </Cell>
                   <Cell>
-                    <Money paise={clawback.recoveredPaise} />
+                    <Money paise={clawback.recoveredPaise} currency={clawback.currency} />
                   </Cell>
                   <Cell>
                     <StatusChip size="sm" domain="clawback" state={clawback.state} />
@@ -131,8 +131,8 @@ export function Clawbacks() {
         change={
           waiving ? (
             <>
-              The host no longer owes <Money paise={waiving.outstandingPaise} />: IdleO absorbs it into
-              chargeback losses. It can&apos;t be undone.
+              The host no longer owes <Money paise={waiving.outstandingPaise} currency={waiving.currency} />:
+              IdleO absorbs it into chargeback losses. It can&apos;t be undone.
             </>
           ) : null
         }

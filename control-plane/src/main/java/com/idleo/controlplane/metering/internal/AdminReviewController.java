@@ -61,6 +61,7 @@ class AdminReviewController {
             @Nullable Integer attempt,
             @Nullable UUID hostId,
             @Nullable Integer pricePaisePerMin,
+            String currency,
             String reason,
             Instant queuedAt,
             @Nullable String resolution,
@@ -76,7 +77,7 @@ class AdminReviewController {
     /** The minutes in review, their filters, orders and CSV (ADR 0052). The oldest is the next to decide. */
     static final AdminListing LIST = AdminListing.of("review-minutes", AdminPermission.REVIEW_READ, true)
             .noBulk("Its rows are money, and money is never bulk.")
-            .select("r.*, m.renter_id")
+            .select("r.*, m.renter_id, m.currency")
             .from("metering.review_minutes r join metering.metered_sessions m on m.session_id = r.session_id")
             .id("r.session_id::text || ':' || lpad(r.minute_index::text, 10, '0')", AdminListing.Type.TEXT)
             .sort("queuedAt", AdminListing.Type.TIME, "r.created_at")
@@ -137,6 +138,7 @@ class AdminReviewController {
                             attempt,
                             ran == null ? null : ran.hostId(),
                             ran == null ? null : ran.price().perMinuteRoundedUp(),
+                            rs.getString("currency"),
                             rs.getString("reason"),
                             rs.getTimestamp("created_at").toInstant(),
                             rs.getString("resolution"),

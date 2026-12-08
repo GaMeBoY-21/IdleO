@@ -27,8 +27,21 @@ class BillingControlRoom implements ControlRoom.MoneySource, ControlRoom.FunnelS
     @Override
     public ControlRoom.Money money(Instant now) {
         var today = LocalDate.ofInstant(now, Periods.INDIA);
-        var days = reports.headlines(MoneyReports.Interval.DAY, today.minusDays(29), today);
+        var rupees = in(LedgerExplorer.RUPEES, today);
         return new ControlRoom.Money(
+                rupees.today(),
+                rupees.week(),
+                rupees.month(),
+                reports.currencies(today.minusDays(29)).stream()
+                        .filter(currency -> !currency.equals(LedgerExplorer.RUPEES))
+                        .map(currency -> in(currency, today))
+                        .toList());
+    }
+
+    private ControlRoom.MoneyElsewhere in(String currency, LocalDate today) {
+        var days = reports.headlines(MoneyReports.Interval.DAY, today.minusDays(29), today, currency);
+        return new ControlRoom.MoneyElsewhere(
+                currency,
                 window(days, today, today),
                 window(days, today.minusDays(6), today),
                 window(days, today.minusDays(29), today));

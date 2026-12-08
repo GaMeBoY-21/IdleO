@@ -483,6 +483,39 @@ const WRITES: Write[] = [
       await pressAndConfirm("Undo")(page);
     },
   },
+  {
+    write: "POST /markets/{country}/open",
+    screen: "/admin/markets/",
+    does: async (page) => {
+      await page.getByLabel("Find a country").fill("DE");
+      await pressAndConfirm("Open Germany for renting")(page);
+    },
+  },
+  {
+    write: "POST /markets/{country}/close",
+    screen: "/admin/markets/",
+    does: pressAndConfirm("Close India for renting"),
+  },
+  {
+    write: "POST /markets/{country}/settings",
+    screen: "/admin/markets/",
+    does: async (page) => {
+      await page.getByLabel("Find a country").fill("DE");
+      await pressAndConfirm("Set up Germany", async (open) => {
+        await open.getByLabel("Payments").selectOption("stripe");
+      })(page);
+    },
+  },
+  {
+    write: "POST /sanctions-matches/{id}/clear",
+    screen: "/admin/sanctions/",
+    does: pressAndConfirm(/^Someone else/),
+  },
+  {
+    write: "POST /sanctions-matches/{id}/confirm",
+    screen: "/admin/sanctions/",
+    does: pressAndConfirm(/^It's them/),
+  },
   { write: "POST /reconciliation", screen: "/admin/money/", does: pressAndConfirm("Run the check now") },
   { write: "POST /refunds/{id}/decline", screen: "/admin/refunds/", does: pressAndConfirm(/^Decline/) },
   {

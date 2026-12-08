@@ -1,5 +1,6 @@
 package com.idleo.controlplane.trust.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.AdminList;
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
@@ -80,6 +81,7 @@ class AdminDisputesController {
     private final JdbcClient jdbc;
     private final AdminTagged tagged;
     private final Approvals approvals;
+    private final AccountProfiles profiles;
 
     AdminDisputesController(
             Disputes disputes,
@@ -89,7 +91,9 @@ class AdminDisputesController {
             AuditTrail audit,
             JdbcClient jdbc,
             Approvals approvals,
-            AdminTagged tagged) {
+            AdminTagged tagged,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.tagged = tagged;
         this.approvals = approvals;
         this.disputes = disputes;
@@ -120,6 +124,7 @@ class AdminDisputesController {
             @Nullable Long refundPaise,
             @Nullable Long commissionRefundPaise,
             @Nullable Long hostRefundPaise,
+            String currency,
             @Nullable UUID refundTxn,
             long version) {}
 
@@ -127,7 +132,7 @@ class AdminDisputesController {
             List<AdminDisputeSummary> disputes, @Nullable String nextCursor) {}
 
     /** What one host kept of the session's charge. */
-    record AdminHostKept(UUID hostId, long paise) {}
+    record AdminHostKept(UUID hostId, long paise, String currency) {}
 
     /**
      * The session as the report saw it end, what it cost and who kept what, now, from the ledger.
@@ -143,6 +148,7 @@ class AdminDisputesController {
             Instant endedAt,
             long paidPaise,
             long commissionPaise,
+            String currency,
             List<AdminHostKept> hosts) {}
 
     /** The session's rating, if its renter gave one. */
@@ -220,7 +226,7 @@ class AdminDisputesController {
                         tagged.subjects("user", tag)),
                 cursor,
                 limit,
-                AdminDisputesController::summary);
+                this::summary);
         return new AdminDisputePage(page.rows(), page.nextCursor());
     }
 
@@ -229,7 +235,7 @@ class AdminDisputesController {
     AdminDispute get(@PathVariable UUID id) {
         var dispute = jdbc.sql("select * from trust.disputes where id = :id")
                 .param("id", id)
-                .query(AdminDisputesController::summary)
+                .query(this::summary)
                 .optional()
                 .orElseThrow(AdminDisputesController::notFound);
         var ended = sessions.find(dispute.sessionId()).orElseThrow();
@@ -244,9 +250,12 @@ class AdminDisputesController {
                         ended.endedAt(),
                         paid.renterPaid().minorUnits(),
                         paid.commission().minorUnits(),
+                        paid.renterPaid().currencyCode(),
                         paid.hosts().stream()
                                 .map(host -> new AdminHostKept(
-                                        host.hostId(), host.amount().minorUnits()))
+                                        host.hostId(),
+                                        host.amount().minorUnits(),
+                                        host.amount().currencyCode()))
                                 .toList()),
                 rated == null ? null : new AdminDisputeRating(rated.stars(), rated.comment(), rated.ratedAt()),
                 ended.hostId() == null ? List.of() : flags(ended.hostId()));
@@ -332,8 +341,8 @@ class AdminDisputesController {
                             amount.minorUnits(),
                             "flagHost",
                             Boolean.TRUE.equals(request.flagHost())),
-                    List.of(new Approvals.ApprovalChange(
-                            "refund to user " + dispute.renterId(), 0, amount.minorUnits())),
+                    List.of(Approvals.ApprovalChange.money(
+                            "refund to user " + dispute.renterId(), amount.none(), amount)),
                     request.reason());
         }
         resolved(disputes.refund(
@@ -366,7 +375,7 @@ class AdminDisputesController {
         return ApiProblem.of(Problem.NOT_FOUND, "There's no such report.");
     }
 
-    private static AdminDisputeSummary summary(ResultSet rs, int row) throws SQLException {
+    private AdminDisputeSummary summary(ResultSet rs, int row) throws SQLException {
         Timestamp resolvedAt = rs.getTimestamp("resolved_at");
         return new AdminDisputeSummary(
                 rs.getObject("id", UUID.class),
@@ -382,6 +391,7 @@ class AdminDisputesController {
                 rs.getObject("refund_paise", Long.class),
                 rs.getObject("commission_refund_paise", Long.class),
                 rs.getObject("host_refund_paise", Long.class),
+                profiles.of(rs.getObject("renter_id", UUID.class)).currency().getCurrencyCode(),
                 rs.getObject("refund_txn", UUID.class),
                 rs.getLong("version"));
     }

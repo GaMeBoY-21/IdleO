@@ -79,11 +79,14 @@ class MoneyReports {
         }
     }
 
-    /** One bucket: its first day, and each headline figure in paise. */
+    /** One bucket: its first day, and each headline figure in minor units. */
     record Row(LocalDate start, Map<String, Long> figures) {}
 
-    /** The headline figures by {@code interval}, from {@code from} to {@code to} (days in India, {@code to} included). */
-    List<Row> headlines(Interval interval, LocalDate from, LocalDate to) {
+    /**
+     * One currency's headline figures by {@code interval}, from {@code from} to {@code to} (days in India, {@code to}
+     * included).
+     */
+    List<Row> headlines(Interval interval, LocalDate from, LocalDate to, String currency) {
         var start = from.atStartOfDay(Periods.INDIA).toInstant();
         var end = to.plusDays(1).atStartOfDay(Periods.INDIA).toInstant();
         record Key(LocalDate bucket, Account account, String refType) {}
@@ -95,12 +98,13 @@ class MoneyReports {
                                coalesce(sum(amount_paise) filter (where direction = 'debit'), 0) as debits,
                                coalesce(sum(amount_paise) filter (where direction = 'credit'), 0) as credits
                         from billing.ledger_entries
-                        where created_at >= :start and created_at < :end
+                        where created_at >= :start and created_at < :end and currency = :currency
                         group by 1, 2, 3
                         """)
                 .param("interval", interval.sql())
                 .param("start", Timestamp.from(start))
                 .param("end", Timestamp.from(end))
+                .param("currency", currency)
                 .query(rs -> {
                     var bucket = rs.getObject("bucket", LocalDate.class);
                     buckets.put(bucket, true);
@@ -130,6 +134,15 @@ class MoneyReports {
         return rows;
     }
 
+    /** The currencies that moved since the start of {@code from}, a day in India. */
+    List<String> currencies(LocalDate from) {
+        return jdbc.sql(
+                        "select distinct currency from billing.ledger_entries where created_at >= :from order by currency")
+                .param("from", Timestamp.from(from.atStartOfDay(Periods.INDIA).toInstant()))
+                .query(String.class)
+                .list();
+    }
+
     private static long counted(Term term, long debits, long credits) {
         return switch (term.side()) {
             case DEBITS -> debits;
@@ -153,12 +166,12 @@ class MoneyReports {
             List<Breakage> breakage) {}
 
     /**
-     * The liabilities at {@code at}: renters' credit, bought and free; what hosts are owed, aged; and free credit's
+     * One currency's liabilities at {@code at}: renters' credit, bought and free; what hosts are owed, aged; and free credit's
      * breakage, by month, the twelve months to {@code at} and the three after it.
      */
-    Liabilities liabilities(Instant at) {
+    Liabilities liabilities(Instant at, String currency) {
         var balances = new HashMap<Account, Long>();
-        for (var balance : explorer.balances(at, null)) {
+        for (var balance : explorer.balances(at, null, currency)) {
             balances.put(balance.account(), balance.balancePaise());
         }
         // Each machine's balance sits in its newest earnings: payouts take the oldest first. So a credit is still owed
@@ -169,6 +182,7 @@ class MoneyReports {
                                        as balance
                             from billing.ledger_entries
                             where account = 'host_payable' and created_at <= cast(:at as timestamptz)
+                              and currency = :currency
                             group by owner_id
                             having sum(case direction when 'credit' then amount_paise else -amount_paise end) > 0
                         ), earned as (
@@ -176,7 +190,8 @@ class MoneyReports {
                                    sum(e.amount_paise) over (partition by e.owner_id order by e.created_at desc, e.id desc)
                                        - e.amount_paise as newer
                             from billing.ledger_entries e join owed o on o.owner_id = e.owner_id
-                            where e.account = 'host_payable' and e.direction = 'credit' and e.created_at <= cast(:at as timestamptz)
+                            where e.account = 'host_payable' and e.direction = 'credit' and e.currency = :currency
+                              and e.created_at <= cast(:at as timestamptz)
                         ), parts as (
                             select e.created_at, least(e.amount_paise, greatest(0, o.balance - e.newer)) as part
                             from earned e join owed o on o.owner_id = e.owner_id
@@ -190,6 +205,7 @@ class MoneyReports {
                         from parts
                         """)
                 .param("at", Timestamp.from(at))
+                .param("currency", currency)
                 .query((rs, n) -> new Aged(rs.getLong("d7"), rs.getLong("d14"), rs.getLong("d30"), rs.getLong("older")))
                 .single();
         var month = YearMonth.from(at.atZone(Periods.INDIA));
@@ -200,7 +216,8 @@ class MoneyReports {
                         select date_trunc('month', created_at at time zone 'Asia/Kolkata')::date as month,
                                sum(case direction when 'credit' then amount_paise else -amount_paise end) as paise
                         from billing.ledger_entries
-                        where account = 'free_credit_expired' and created_at >= :from and created_at <= :at
+                        where account = 'free_credit_expired' and currency = :currency
+                          and created_at >= :from and created_at <= :at
                         group by 1
                         """)
                 .param(
@@ -208,6 +225,7 @@ class MoneyReports {
                         Timestamp.from(
                                 first.atDay(1).atStartOfDay(Periods.INDIA).toInstant()))
                 .param("at", Timestamp.from(at))
+                .param("currency", currency)
                 .query(rs -> {
                     expired.put(YearMonth.from(rs.getObject("month", LocalDate.class)), rs.getLong("paise"));
                 });
@@ -216,10 +234,11 @@ class MoneyReports {
                         select date_trunc('month', expires_at at time zone 'Asia/Kolkata')::date as month,
                                sum(remaining_paise) as paise
                         from billing.credit_lots
-                        where kind = 'free' and remaining_paise > 0 and expires_at > :at and expires_at < :until
+                        where kind = 'free' and currency = :currency and remaining_paise > 0 and expires_at > :at and expires_at < :until
                         group by 1
                         """)
                 .param("at", Timestamp.from(at))
+                .param("currency", currency)
                 .param(
                         "until",
                         Timestamp.from(last.plusMonths(1)

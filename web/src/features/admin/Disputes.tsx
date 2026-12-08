@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatMoney, parseMoney } from "@/lib/money";
+import { formatMoney, parseMoney, currencySign } from "@/lib/money";
 import { reasonTitle } from "@/lib/reports";
 import { formatDateTime } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
@@ -124,7 +124,13 @@ function DisputeQueue() {
                 <Cell>
                   <RelativeTime value={dispute.createdAt} />
                 </Cell>
-                <Cell>{dispute.refundPaise == null ? "—" : <Money paise={dispute.refundPaise} />}</Cell>
+                <Cell>
+                  {dispute.refundPaise == null ? (
+                    "—"
+                  ) : (
+                    <Money paise={dispute.refundPaise} currency={dispute.currency} />
+                  )}
+                </Cell>
                 <Cell>
                   <RowLink href={`/admin/disputes/?id=${dispute.id}`}>
                     Open<span className="sr-only"> report {dispute.id}</span>
@@ -147,7 +153,6 @@ function DisputeRecord({ id }: { id: string }) {
   const [rupees, setRupees] = useState("");
   const [flagHost, setFlagHost] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: [ADMIN] });
-  const paise = parseMoney(rupees);
   return (
     <AdminPage
       title="Report"
@@ -181,20 +186,27 @@ function DisputeRecord({ id }: { id: string }) {
               change={
                 <>
                   The amount goes to the renter&apos;s credit. It comes out of the platform&apos;s commission
-                  first ({formatMoney(found.session.commissionPaise)} kept on this session), then the
-                  host&apos;s share: at most {formatMoney(found.session.paidPaise)}, what the session cost
-                  less anything given back. The renter reads your reason.
+                  first ({formatMoney(found.session.commissionPaise, found.session.currency)} kept on this
+                  session), then the host&apos;s share: at most{" "}
+                  {formatMoney(found.session.paidPaise, found.session.currency)}, what the session cost less
+                  anything given back. The renter reads your reason.
                 </>
               }
               confirm="Refund"
               extra={
                 <>
-                  <SmallField label="Amount in ₹" value={rupees} onChange={setRupees} inputMode="decimal" />
+                  <SmallField
+                    label={`Amount in ${currencySign(found.session.currency)}`}
+                    value={rupees}
+                    onChange={setRupees}
+                    inputMode="decimal"
+                  />
                   <FlagHost found={found} checked={flagHost} onChange={setFlagHost} />
                 </>
               }
               onConfirm={async (reason) => {
-                const problem = refundProblem(paise, found.session.paidPaise);
+                const paise = parseMoney(rupees, found.session.currency);
+                const problem = refundProblem(paise, found.session.paidPaise, found.session.currency);
                 if (problem !== null || paise === null) {
                   throw new SheetProblem(problem ?? "Give an amount.");
                 }
@@ -279,12 +291,15 @@ function Summary({ found }: { found: AdminDispute }) {
       <Section title="What it cost">
         <KeyValueList
           items={[
-            ["The renter paid", <Money key="paid" paise={session.paidPaise} />],
-            ["The platform kept", <Money key="commission" paise={session.commissionPaise} />],
+            ["The renter paid", <Money key="paid" paise={session.paidPaise} currency={session.currency} />],
+            [
+              "The platform kept",
+              <Money key="commission" paise={session.commissionPaise} currency={session.currency} />,
+            ],
             ...session.hosts.map((host): [string, ReactNode] => [
               "A host kept",
               <span key={host.hostId}>
-                <Money paise={host.paise} />{" "}
+                <Money paise={host.paise} currency={host.currency} />{" "}
                 <Link
                   href={`/admin/hosts/?id=${host.hostId}`}
                   className="tabular underline-offset-4 hover:underline"
@@ -322,9 +337,19 @@ function decision(dispute: AdminDisputeSummary): [string, ReactNode][] {
   ];
   if (dispute.refundPaise != null) {
     items.push(
-      ["Refunded", <Money key="refund" paise={dispute.refundPaise} />],
-      ["From the commission", <Money key="from-commission" paise={dispute.commissionRefundPaise ?? 0} />],
-      ["From the hosts", <Money key="from-hosts" paise={dispute.hostRefundPaise ?? 0} />],
+      ["Refunded", <Money key="refund" paise={dispute.refundPaise} currency={dispute.currency} />],
+      [
+        "From the commission",
+        <Money
+          key="from-commission"
+          paise={dispute.commissionRefundPaise ?? 0}
+          currency={dispute.currency}
+        />,
+      ],
+      [
+        "From the hosts",
+        <Money key="from-hosts" paise={dispute.hostRefundPaise ?? 0} currency={dispute.currency} />,
+      ],
     );
   }
   return items;
@@ -416,13 +441,13 @@ function Minutes({ usage }: { usage: AdminUsage }) {
               <Cell className="tabular">{settlement.windowNumber}</Cell>
               <Cell className="tabular">{settlement.minutes}</Cell>
               <Cell>
-                <Money paise={settlement.amountPaise} />
+                <Money paise={settlement.amountPaise} currency={usage.currency} />
               </Cell>
               <Cell>
-                <Money paise={settlement.hostSharePaise} />
+                <Money paise={settlement.hostSharePaise} currency={usage.currency} />
               </Cell>
               <Cell>
-                <Money paise={settlement.commissionPaise} />
+                <Money paise={settlement.commissionPaise} currency={usage.currency} />
               </Cell>
               <Cell>
                 <RelativeTime value={settlement.settledAt} />
@@ -444,7 +469,7 @@ function Minutes({ usage }: { usage: AdminUsage }) {
               </Cell>
               <Cell className="tabular">{waiver.refundedMinutes}</Cell>
               <Cell>
-                <Money paise={waiver.refundedPaise} />
+                <Money paise={waiver.refundedPaise} currency={usage.currency} />
               </Cell>
             </Row>
           ))}

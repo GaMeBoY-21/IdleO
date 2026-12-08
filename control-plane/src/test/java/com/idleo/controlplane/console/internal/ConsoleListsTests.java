@@ -75,6 +75,8 @@ class ConsoleListsTests {
     private static final Map<String, String> NOT_LISTS = Map.ofEntries(
             Map.entry("/admin/v1/queue/bulk/lists", "every list and what it allows: the console reads them at once"),
             Map.entry("/admin/v1/abuse/{id}", "one record"),
+            Map.entry(
+                    "/admin/v1/hosts/{id}/earnings", "one host's figures: a row for each currency its renters paid in"),
             Map.entry("/admin/v1/adjustments/{id}", "one record, with its legs"),
             Map.entry("/admin/v1/payouts/batches/{id}", "one batch: its items are their own list"),
             Map.entry("/admin/v1/settlements/{id}", "one record: its items are their own list"),

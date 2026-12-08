@@ -129,12 +129,12 @@ const fieldWords = (field: string) =>
       .replaceAll(/[-_]/g, " "),
   );
 
-function valueWords(field: string, value: unknown): string {
+function valueWords(field: string, value: unknown, currency = "INR"): string {
   if (value === null || value === undefined || value === "") {
     return "none";
   }
   if (typeof value === "number" && field.endsWith("Paise")) {
-    return formatMoney(value);
+    return formatMoney(value, currency);
   }
   if (typeof value === "boolean") {
     return value ? "yes" : "no";
@@ -153,19 +153,20 @@ export function changeWords(value: Record<string, unknown> | null | undefined): 
   if (!value) {
     return "—";
   }
+  const currency = typeof value.currency === "string" ? value.currency : undefined;
   const parts = Object.entries(value).map(
-    ([field, each]) => `${fieldWords(field)}: ${valueWords(field, each)}`,
+    ([field, each]) => `${fieldWords(field)}: ${valueWords(field, each, currency)}`,
   );
   return parts.length === 0 ? "—" : parts.join("; ");
 }
 
-// An approval's change of money, named by what it's for: the server gives the amount in paise.
-const MONEY_CHANGE = /^(free credit|refund)\b/;
+// An approval asked for before its changes said their currency: the rupee was the only one.
+const RUPEES_CHANGE = /^(free credit|refund)\b/;
 
-/** One value of an approval's change: money in rupees where the change is money, words otherwise. */
-export function approvalValue(what: string, value: unknown): string {
-  if (typeof value === "number" && MONEY_CHANGE.test(what)) {
-    return formatMoney(value);
-  }
-  return valueWords("", value);
+/** One value of an approval's change: money in its currency where the change is money, words otherwise. */
+export function approvalValue(change: { what: string; currency?: string | null }, value: unknown): string {
+  const currency = change.currency ?? (RUPEES_CHANGE.test(change.what) ? "INR" : null);
+  return typeof value === "number" && currency !== null
+    ? formatMoney(value, currency)
+    : valueWords("", value);
 }

@@ -57,9 +57,22 @@ public final class ControlRoom {
     @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomMoneyWindow")
     public record MoneyWindow(long gmvPaise, long takePaise, long refundsPaise, long chargebacksPaise) {}
 
-    /** Today, the last 7 days and the last 30, each ending today, in India. */
+    /**
+     * Today, the last 7 days and the last 30, each ending today, in India: the rupee's, and each other currency's by itself
+     * (ADR 0066).
+     *
+     * @param elsewhere the other currencies that moved in those days; none in figures kept by a release before it
+     */
     @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomMoney")
-    public record Money(MoneyWindow today, MoneyWindow week, MoneyWindow month) {}
+    public record Money(
+            MoneyWindow today,
+            MoneyWindow week,
+            MoneyWindow month,
+            @Nullable List<MoneyElsewhere> elsewhere) {}
+
+    /** The same windows in another currency's minor units. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomMoneyElsewhere")
+    public record MoneyElsewhere(String currency, MoneyWindow today, MoneyWindow week, MoneyWindow month) {}
 
     /** Billing's part. */
     public interface MoneySource {

@@ -346,6 +346,7 @@ describe("invoices and receipts", () => {
     kind: "receipt",
     title: "Receipt",
     issuedAt: "2026-10-23T10:00:05Z",
+    currency: "INR",
     taxablePaise: 50_000,
     taxPaise: 0,
     totalPaise: 50_000,

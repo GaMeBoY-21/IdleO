@@ -181,7 +181,9 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
                 </Cell>
                 <Cell>{session.hostId ? <Id value={session.hostId} page="host" /> : "—"}</Cell>
                 <Cell className="tabular">
-                  {session.pricePaisePerMin == null ? "—" : `${formatMoney(session.pricePaisePerMin)}/min`}
+                  {session.pricePerHour == null
+                    ? "—"
+                    : `${formatMoney(session.pricePerHour, session.currency)}/hour`}
                 </Cell>
                 <Cell>
                   <RelativeTime value={session.createdAt} />
@@ -246,19 +248,22 @@ function SessionRecord({ id }: { id: string }) {
                   ["Host", summary.hostId ? <Id key="host" value={summary.hostId} page="host" /> : "—"],
                   [
                     "Price",
-                    summary.pricePaisePerMin == null
-                      ? `at most ${formatMoney(summary.maxPricePaisePerMin)}/min`
-                      : `${formatMoney(summary.pricePaisePerMin)}/min`,
+                    summary.pricePerHour == null
+                      ? `at most ${formatMoney(summary.maxPricePerHour, summary.currency)}/hour`
+                      : `${formatMoney(summary.pricePerHour, summary.currency)}/hour`,
                   ],
-                  ["Spending cap", <Money key="cap" paise={summary.maxSpendPaise} />],
+                  [
+                    "Spending cap",
+                    <Money key="cap" paise={summary.maxSpendPaise} currency={summary.currency} />,
+                  ],
                   [
                     "Charged",
                     <span key="charged">
-                      <Money paise={found.chargedPaise} />
+                      <Money paise={found.chargedPaise} currency={summary.currency} />
                       {found.settled
                         ? ""
                         : found.accruedPaise > 0
-                          ? `, and ${formatMoney(found.accruedPaise)} not settled yet`
+                          ? `, and ${formatMoney(found.accruedPaise, summary.currency)} not settled yet`
                           : ", so far"}
                     </span>,
                   ],
@@ -281,7 +286,7 @@ function SessionRecord({ id }: { id: string }) {
                 onOpenChange={setStopping}
                 record={found.session}
                 title="Force-stop this session?"
-                change={`Its agent stops it at once, without a checkpoint. It settles like any stopped session: the minutes it ran are charged (${formatMoney(found.chargedPaise + found.accruedPaise)} so far), and the renter is told we stopped it.`}
+                change={`Its agent stops it at once, without a checkpoint. It settles like any stopped session: the minutes it ran are charged (${formatMoney(found.chargedPaise + found.accruedPaise, summary.currency)} so far), and the renter is told we stopped it.`}
                 confirm="Force stop"
                 destructive
                 onConfirm={async (reason) => {
@@ -311,7 +316,9 @@ function SessionRecord({ id }: { id: string }) {
                         <Cell>
                           <Id value={attempt.hostId} page="host" />
                         </Cell>
-                        <Cell className="tabular">{formatMoney(attempt.pricePaisePerMin)}/min</Cell>
+                        <Cell className="tabular">
+                          {formatMoney(attempt.pricePerHour, summary.currency)}/hour
+                        </Cell>
                         <Cell>
                           {attempt.runningAt ? <RelativeTime value={attempt.runningAt} /> : "never ran"}
                         </Cell>

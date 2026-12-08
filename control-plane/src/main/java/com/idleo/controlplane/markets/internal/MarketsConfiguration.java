@@ -111,7 +111,6 @@ class MarketsConfiguration {
                                 false,
                                 null,
                                 null,
-                                0,
                                 false))
                         .list();
             }

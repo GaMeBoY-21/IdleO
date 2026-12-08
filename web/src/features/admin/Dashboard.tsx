@@ -105,6 +105,44 @@ export function Dashboard() {
   );
 }
 
+/** One currency's money: two are never added together (ADR 0066). */
+function MoneyWindows({
+  currency,
+  windows,
+}: {
+  currency: string;
+  windows: Pick<NonNullable<ControlRoom["money"]>, "today" | "week" | "month">;
+}) {
+  return (
+    <Table
+      caption={`Money${currency === "INR" ? "" : ` in ${currency}`}, tied to the ledger`}
+      columns={["", "Today", "7 days", "30 days"]}
+    >
+      {(
+        [
+          ["GMV", "gmvPaise", "/admin/money-reports/"],
+          ["Take", "takePaise", "/admin/money-reports/"],
+          ["Refunds", "refundsPaise", "/admin/refunds/"],
+          ["Chargebacks", "chargebacksPaise", "/admin/chargebacks/"],
+        ] as const
+      ).map(([label, key, href]) => (
+        <Row key={key}>
+          <Cell>
+            <Link href={href} className="font-medium underline-offset-4 hover:underline">
+              {label}
+            </Link>
+          </Cell>
+          {(["today", "week", "month"] as const).map((window) => (
+            <Cell key={window} className="tabular">
+              {formatMoney(windows[window][key], currency)}
+            </Cell>
+          ))}
+        </Row>
+      ))}
+    </Table>
+  );
+}
+
 function Panels({ figures }: { figures: ControlRoom }) {
   const now = useNow("half-minute");
   const market = figures.marketplace;
@@ -118,29 +156,10 @@ function Panels({ figures }: { figures: ControlRoom }) {
       <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
         {figures.money && (
           <Panel title="Money" at={figures.computedAt.money} stale={stale("money")}>
-            <Table caption="Money, tied to the ledger" columns={["", "Today", "7 days", "30 days"]}>
-              {(
-                [
-                  ["GMV", "gmvPaise", "/admin/money-reports/"],
-                  ["Take", "takePaise", "/admin/money-reports/"],
-                  ["Refunds", "refundsPaise", "/admin/refunds/"],
-                  ["Chargebacks", "chargebacksPaise", "/admin/chargebacks/"],
-                ] as const
-              ).map(([label, key, href]) => (
-                <Row key={key}>
-                  <Cell>
-                    <Link href={href} className="font-medium underline-offset-4 hover:underline">
-                      {label}
-                    </Link>
-                  </Cell>
-                  {(["today", "week", "month"] as const).map((window) => (
-                    <Cell key={window} className="tabular">
-                      {formatMoney(figures.money![window][key])}
-                    </Cell>
-                  ))}
-                </Row>
-              ))}
-            </Table>
+            <MoneyWindows currency="INR" windows={figures.money} />
+            {(figures.money.elsewhere ?? []).map((part) => (
+              <MoneyWindows key={part.currency} currency={part.currency} windows={part} />
+            ))}
           </Panel>
         )}
         {market && (

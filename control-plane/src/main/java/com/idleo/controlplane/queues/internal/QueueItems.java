@@ -56,6 +56,7 @@ class QueueItems implements AdminListScope {
             .csv("dueAt", "due_at")
             .csv("breachedAt", "breached_at")
             .csv("moneyPaise", "money_paise")
+            .csv("currency", "currency")
             .build();
 
     /** One item, as the module and this one know it. */
@@ -76,6 +77,7 @@ class QueueItems implements AdminListScope {
             boolean paused,
             @Nullable Instant breachedAt,
             long moneyPaise,
+            String currency,
             boolean runningSession,
             int score,
             @Nullable Integer override,
@@ -125,6 +127,7 @@ class QueueItems implements AdminListScope {
                         ? null
                         : rs.getTimestamp("breached_at").toInstant(),
                 rs.getLong("money_paise"),
+                rs.getString("currency"),
                 rs.getBoolean("running_session"),
                 rs.getInt("score"),
                 rs.getObject("override_score", Integer.class),

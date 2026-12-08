@@ -72,6 +72,7 @@ class AdminPayoutsController {
             .csv("grossPaise", "gross_paise")
             .csv("tdsPaise", "tds_paise")
             .csv("netPaise", "net_paise")
+            .csv("currency", "currency")
             .csv("status", "status")
             .csv("createdAt", "created_at")
             .csv("processedAt", "processed_at")
@@ -176,6 +177,7 @@ class AdminPayoutsController {
             String tdsSection,
             long feePaise,
             long netPaise,
+            String currency,
             String status,
             @Nullable String razorpayxId,
             @Nullable String utr,
@@ -198,6 +200,7 @@ class AdminPayoutsController {
                     payout.tdsSection(),
                     payout.feePaise(),
                     payout.netPaise(),
+                    payout.currency(),
                     payout.status(),
                     payout.razorpayxId(),
                     payout.utr(),
@@ -460,6 +463,7 @@ class AdminPayoutsController {
             @Nullable UUID userId,
             @Nullable Long ourPaise,
             @Nullable Long theirPaise,
+            String currency,
             @Nullable String ourStatus,
             @Nullable String theirStatus,
             String detail,
@@ -480,6 +484,7 @@ class AdminPayoutsController {
                     item.userId(),
                     item.ourPaise(),
                     item.theirPaise(),
+                    item.currency(),
                     item.ourStatus(),
                     item.theirStatus(),
                     item.detail(),

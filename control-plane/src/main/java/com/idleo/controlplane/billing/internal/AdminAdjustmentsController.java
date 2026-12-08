@@ -229,17 +229,14 @@ class AdminAdjustmentsController {
                 legs.isEmpty() ? "INR" : legs.getFirst().amount().currencyCode());
     }
 
-    /** Each leg as a line of the approval's diff: what it moves, and by how much in its minor units. */
+    /** Each leg as a line of the approval's diff: what it moves, and by how much. */
     private static List<Approvals.ApprovalChange> changes(List<Adjustments.Leg> legs) {
         return legs.stream()
-                .map(leg -> new Approvals.ApprovalChange(
+                .map(leg -> Approvals.ApprovalChange.money(
                         leg.direction().dbValue + " " + leg.account().dbValue
-                                + (leg.amount().currencyCode().equals("INR")
-                                        ? ""
-                                        : " in " + leg.amount().currencyCode())
                                 + (leg.ownerId() == null ? "" : " of " + leg.ownerId()),
-                        0,
-                        leg.amount().minorUnits()))
+                        leg.amount().none(),
+                        leg.amount()))
                 .toList();
     }
 

@@ -71,7 +71,6 @@ class PrivacyWorkQueue implements WorkQueue {
                 false,
                 null,
                 null,
-                0,
                 false);
     }
 }

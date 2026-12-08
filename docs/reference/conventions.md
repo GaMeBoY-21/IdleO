@@ -9,6 +9,8 @@ The detail behind CLAUDE.md's rules, one section per area, moved here word for w
 - A price is an `HourlyPrice`: whole minor units an hour. Add minutes up with `sixtieths` and round once, with `roundUp`; never round a minute.
 - Between currencies, only an `ExchangeRates.Quote` converts: `forRenter` for a price (margin in, rounded up), `convert` for the reference rate. A session always uses the quote its booking locked. A limit the settings give in rupees applies elsewhere through `ExchangeRates.equivalent`; amounts offered to choose from go through `RoundAmounts`.
 
+Two currencies are never added together: a total is asked for in one (`LedgerExplorer.currencies`, `MoneyReports`), and every admin record with an amount has its `currency`. In the console, `Money`, `formatMoney` and `parseMoney` are always given the record's currency; left out, they'd use the admin's own. India's tax files read `currency = 'INR'` only.
+
 ## Countries (ADR 0066)
 
 Ask `Markets`, at the moment it matters; never keep a country's rules in a module. `requireRenting` and `requireHosting` refuse with country-not-open. An account's country, currency, language and time zone are `AccountProfiles.of(user)`. Something a country needs before it opens is a module's `MarketRequirement` bean. A module that holds money in an account's currency says so with an `AccountCurrencyUse` bean. Whoever we might pay is given to `SanctionsScreening.screen` as soon as we know their name, and is in a `PayeeNames` bean, so a new list is checked against everyone. Opening a country: docs/runbooks/markets.md.

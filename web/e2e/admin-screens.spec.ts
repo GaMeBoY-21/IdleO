@@ -716,6 +716,7 @@ test.describe("the console", () => {
       reason: "Razorpay kept a fee we didn't expect",
       reference: "settlement setl_Pq2",
       correctsMonth: null,
+      currency: "INR",
     });
   });
 
@@ -802,7 +803,7 @@ test.describe("the console", () => {
     await expect(figures).toContainText("₹12,500.00");
     await expect(figures.getByRole("link", { name: "₹2,500.00" })).toHaveAttribute(
       "href",
-      "/admin/ledger/?account=platform_revenue&from=2026-09-30T18%3A30%3A00.000Z&to=2026-10-31T18%3A30%3A00.000Z",
+      "/admin/ledger/?account=platform_revenue&currency=INR&from=2026-09-30T18%3A30%3A00.000Z&to=2026-10-31T18%3A30%3A00.000Z",
     );
     await expect(page.getByRole("table", { name: "Free credit's breakage, by month" })).toContainText(
       "₹400.00",

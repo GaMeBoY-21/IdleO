@@ -32,10 +32,12 @@ class AdminMoneyReportsController {
     private static final long MOST_DAYS = 400;
 
     private final MoneyReports reports;
+    private final LedgerExplorer explorer;
     private final Clock clock;
 
-    AdminMoneyReportsController(MoneyReports reports, Clock clock) {
+    AdminMoneyReportsController(MoneyReports reports, LedgerExplorer explorer, Clock clock) {
         this.reports = reports;
+        this.explorer = explorer;
         this.clock = clock;
     }
 
@@ -51,11 +53,17 @@ class AdminMoneyReportsController {
 
     record AdminFigure(String name, List<AdminFigureTerm> terms) {}
 
-    /** One bucket's first day (India's) and each figure in paise. */
+    /** One bucket's first day (India's) and each figure in the report's currency. */
     record AdminMoneyRow(LocalDate start, Map<String, Long> figures) {}
 
     record AdminMoneyReport(
-            String interval, LocalDate from, LocalDate to, List<AdminFigure> figures, List<AdminMoneyRow> rows) {}
+            String interval,
+            LocalDate from,
+            LocalDate to,
+            String currency,
+            List<String> currencies,
+            List<AdminFigure> figures,
+            List<AdminMoneyRow> rows) {}
 
     record AdminAgedPayables(long upTo7DaysPaise, long days8To14Paise, long days15To30Paise, long over30DaysPaise) {}
 
@@ -63,6 +71,8 @@ class AdminMoneyReportsController {
 
     record AdminLiabilities(
             Instant at,
+            String currency,
+            List<String> currencies,
             long renterPurchasedPaise,
             long renterFreePaise,
             long hostPayablePaise,
@@ -72,7 +82,7 @@ class AdminMoneyReportsController {
     /**
      * GMV, the take, refunds, chargebacks, what promotions cost, Razorpay's fees and the net, by {@code interval} ({@code
      * day}, {@code week} or {@code month}), from {@code from} to {@code to} (dates in India, both included; the last 30
-     * days when not given).
+     * days when not given), in one {@code currency} (rupees when not given).
      */
     @RequiresPermission(AdminPermission.MONEY_READ)
     @GetMapping("/report")
@@ -80,7 +90,8 @@ class AdminMoneyReportsController {
             @RequestParam(required = false) @Nullable @Schema(allowableValues = {"day", "week", "month"})
                     String interval,
             @RequestParam(required = false) @Nullable String from,
-            @RequestParam(required = false) @Nullable String to) {
+            @RequestParam(required = false) @Nullable String to,
+            @RequestParam(required = false) @Nullable String currency) {
         MoneyReports.Interval asked;
         try {
             asked = interval == null
@@ -98,10 +109,14 @@ class AdminMoneyReportsController {
         if (ChronoUnit.DAYS.between(start, end) > MOST_DAYS) {
             throw ApiProblem.invalid("from", "is at most " + MOST_DAYS + " days before to.");
         }
+        var currencies = explorer.currencies(null);
+        var chosen = LedgerExplorer.chosen(currency, currencies);
         return new AdminMoneyReport(
                 asked.sql(),
                 start,
                 end,
+                chosen,
+                currencies,
                 MoneyReports.HEADLINES.stream()
                         .map(figure -> new AdminFigure(
                                 figure.name(),
@@ -113,25 +128,34 @@ class AdminMoneyReportsController {
                                                 term.sign()))
                                         .toList()))
                         .toList(),
-                reports.headlines(asked, start, end).stream()
+                reports.headlines(asked, start, end, chosen).stream()
                         .map(row -> new AdminMoneyRow(row.start(), row.figures()))
                         .toList());
     }
 
-    /** Renters' credit, what hosts are owed and how long, and free credit's breakage, at {@code at} (now by default). */
+    /**
+     * Renters' credit, what hosts are owed and how long, and free credit's breakage, at {@code at} (now by default), in
+     * one {@code currency} (rupees when not given).
+     */
     @RequiresPermission(AdminPermission.MONEY_READ)
     @GetMapping("/liabilities")
-    AdminLiabilities liabilities(@RequestParam(required = false) @Nullable String at) {
+    AdminLiabilities liabilities(
+            @RequestParam(required = false) @Nullable String at,
+            @RequestParam(required = false) @Nullable String currency) {
         Instant moment;
         try {
             moment = at == null || at.isBlank() ? clock.instant() : Instant.parse(at.strip());
         } catch (DateTimeParseException e) {
             throw ApiProblem.invalid("at", "is a moment such as 2026-10-31T18:30:00Z.");
         }
-        var found = reports.liabilities(moment);
+        var currencies = explorer.currencies(null);
+        var chosen = LedgerExplorer.chosen(currency, currencies);
+        var found = reports.liabilities(moment, chosen);
         var aged = found.hostPayableAged();
         return new AdminLiabilities(
                 found.at(),
+                chosen,
+                currencies,
                 found.renterPurchasedPaise(),
                 found.renterFreePaise(),
                 found.hostPayablePaise(),

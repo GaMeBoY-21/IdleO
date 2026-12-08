@@ -109,6 +109,7 @@ class AdminQueueController {
             boolean paused,
             @Nullable Instant breachedAt,
             long moneyPaise,
+            String currency,
             boolean runningSession,
             long version) {}
 
@@ -137,6 +138,7 @@ class AdminQueueController {
                 row.paused(),
                 row.breachedAt(),
                 row.moneyPaise(),
+                row.currency(),
                 row.runningSession(),
                 row.version());
     }

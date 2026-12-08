@@ -531,7 +531,7 @@ class MoneyOperationsTests {
         snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         snapshot.setReadOnly(true);
         snapshot.executeWithoutResult(status -> {
-            var rows = reports.headlines(MoneyReports.Interval.MONTH, today.withDayOfMonth(1), today);
+            var rows = reports.headlines(MoneyReports.Interval.MONTH, today.withDayOfMonth(1), today, "INR");
             for (var figure : MoneyReports.HEADLINES) {
                 long expected = 0;
                 for (var term : figure.terms()) {
@@ -548,7 +548,7 @@ class MoneyOperationsTests {
         mvc.perform(admin.as(get("/admin/v1/money/liabilities"))).andExpect(status().isOk());
         snapshot.executeWithoutResult(status -> {
             var at = clock.instant();
-            var liabilities = reports.liabilities(at);
+            var liabilities = reports.liabilities(at, "INR");
             var aged = liabilities.hostPayableAged();
             assertThat(aged.upTo7DaysPaise() + aged.days8To14Paise() + aged.days15To30Paise() + aged.over30DaysPaise())
                     .isEqualTo(liabilities.hostPayablePaise());
@@ -568,7 +568,8 @@ class MoneyOperationsTests {
                         : "case direction when 'debit' then amount_paise else -amount_paise end";
         };
         return jdbc.queryForObject(
-                "select coalesce(sum(" + side + "), 0) from billing.ledger_entries where account = ?"
+                "select coalesce(sum(" + side
+                        + "), 0) from billing.ledger_entries where account = ? and currency = 'INR'"
                         + " and (cast(? as text) is null or ref_type = ?) and created_at >= ? and created_at < ?",
                 Long.class,
                 term.account().dbValue,
@@ -582,7 +583,7 @@ class MoneyOperationsTests {
     private long accountBalance(String account, Instant at) {
         return jdbc.queryForObject(
                 "select coalesce(sum(case direction when 'credit' then amount_paise else -amount_paise end), 0)"
-                        + " from billing.ledger_entries where account = ? and created_at <= ?",
+                        + " from billing.ledger_entries where account = ? and currency = 'INR' and created_at <= ?",
                 Long.class,
                 account,
                 Timestamp.from(at));

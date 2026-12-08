@@ -1,5 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
@@ -26,8 +27,10 @@ class AdminRecordsController {
 
     private final JdbcClient jdbc;
     private final PersonalDataAccess accessLog;
+    private final AccountProfiles profiles;
 
-    AdminRecordsController(JdbcClient jdbc, PersonalDataAccess accessLog) {
+    AdminRecordsController(JdbcClient jdbc, PersonalDataAccess accessLog, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.accessLog = accessLog;
     }
@@ -39,22 +42,24 @@ class AdminRecordsController {
             String sourceType,
             long amountPaise,
             long remainingPaise,
+            String currency,
             @Nullable Instant expiresAt,
             Instant createdAt) {}
 
     /** A person's wallet: what they hold, what's reserved for running sessions, and the lots it's made of, newest first. */
-    record AdminCredit(long balancePaise, long reservedPaise, List<AdminCreditLot> lots) {}
+    record AdminCredit(long balancePaise, long reservedPaise, String currency, List<AdminCreditLot> lots) {}
 
     @RequiresPermission(AdminPermission.MONEY_READ)
     @GetMapping("/users/{id}/credit")
     AdminCredit credit(@PathVariable UUID id) {
-        record Wallet(long balance, long reserved) {}
-        var wallet = jdbc.sql("select balance_paise, reserved_paise from billing.wallets where user_id = :id")
+        record Wallet(long balance, long reserved, String currency) {}
+        var wallet = jdbc.sql("select balance_paise, reserved_paise, currency from billing.wallets where user_id = :id")
                 .param("id", id)
-                .query((rs, n) -> new Wallet(rs.getLong("balance_paise"), rs.getLong("reserved_paise")))
+                .query((rs, n) ->
+                        new Wallet(rs.getLong("balance_paise"), rs.getLong("reserved_paise"), rs.getString("currency")))
                 .optional()
-                .orElse(new Wallet(0, 0));
-        return new AdminCredit(wallet.balance(), wallet.reserved(), lots("user_id = :id", id));
+                .orElseGet(() -> new Wallet(0, 0, profiles.of(id).currency().getCurrencyCode()));
+        return new AdminCredit(wallet.balance(), wallet.reserved(), wallet.currency(), lots("user_id = :id", id));
     }
 
     private List<AdminCreditLot> lots(String where, UUID id) {
@@ -66,6 +71,7 @@ class AdminRecordsController {
                         rs.getString("source_type"),
                         rs.getLong("amount_paise"),
                         rs.getLong("remaining_paise"),
+                        rs.getString("currency"),
                         rs.getTimestamp("expires_at") == null
                                 ? null
                                 : rs.getTimestamp("expires_at").toInstant(),
@@ -94,6 +100,7 @@ class AdminRecordsController {
             UUID id,
             UUID userId,
             long amountPaise,
+            String currency,
             String status,
             String orderId,
             @Nullable String paymentId,
@@ -119,6 +126,7 @@ class AdminRecordsController {
                         id,
                         rs.getObject("user_id", UUID.class),
                         rs.getLong("amount_paise"),
+                        rs.getString("currency"),
                         rs.getString("status"),
                         rs.getString("order_id"),
                         rs.getString("payment_id"),

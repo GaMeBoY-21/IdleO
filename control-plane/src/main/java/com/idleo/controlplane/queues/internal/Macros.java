@@ -5,8 +5,9 @@ import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Problem;
-import com.idleo.controlplane.Rupees;
 import com.idleo.controlplane.WorkQueue;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.UserDirectory;
@@ -265,7 +266,7 @@ class Macros {
         return found.replaceAll(match -> java.util.regex.Matcher.quoteReplacement(
                 switch (match.group(1)) {
                     case "firstName" -> firstName(item.person());
-                    case "amount" -> Rupees.format(item.moneyPaise());
+                    case "amount" -> MoneyText.format(Money.of(item.moneyPaise(), item.currency()));
                     case "link" -> properties.webAppUrl() + "/account/help/";
                     default -> match.group();
                 }));

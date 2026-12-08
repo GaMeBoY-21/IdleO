@@ -205,7 +205,9 @@ export function Inbox() {
                   <Due item={item} />
                 </Cell>
                 <Cell>{item.assigneeName ? `${item.assigneeName} is on it` : "No one yet"}</Cell>
-                <Cell>{item.moneyPaise > 0 ? <Money paise={item.moneyPaise} /> : "—"}</Cell>
+                <Cell>
+                  {item.moneyPaise > 0 ? <Money paise={item.moneyPaise} currency={item.currency} /> : "—"}
+                </Cell>
                 <Cell>
                   {/* Two by two, so all four fit beside the row at every width rather than run off its edge. */}
                   <div className="grid w-max grid-cols-2 gap-1">

@@ -4,7 +4,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatMoney, parseMoney, moneyInput } from "@/lib/money";
+import { formatMoney, parseMoney, moneyInput, currencySign } from "@/lib/money";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminCreditRefund } from "./api";
 import { refundProblem } from "./rules";
@@ -105,10 +105,14 @@ function RefundList() {
                 </Cell>
                 <Cell>{refund.cause === "deletion" ? "Account deletion" : (refund.note ?? "—")}</Cell>
                 <Cell>
-                  {refund.requestedPaise != null ? <Money paise={refund.requestedPaise} /> : "All of it"}
+                  {refund.requestedPaise != null ? (
+                    <Money paise={refund.requestedPaise} currency={refund.currency} />
+                  ) : (
+                    "All of it"
+                  )}
                 </Cell>
                 <Cell>
-                  <Money paise={refund.refundablePaise} />
+                  <Money paise={refund.refundablePaise} currency={refund.currency} />
                 </Cell>
                 <Cell>
                   <StatusChip size="sm" domain="refund" state={refund.status} />
@@ -123,7 +127,7 @@ function RefundList() {
                     <ul className="flex flex-col gap-1 text-caption">
                       {refund.parts.map((part) => (
                         <li key={part.id}>
-                          <Money paise={part.amountPaise} /> to{" "}
+                          <Money paise={part.amountPaise} currency={refund.currency} /> to{" "}
                           <span className="tabular">{part.paymentId}</span>: {part.status}
                           {part.failureReason ? ` (${part.failureReason})` : ""}
                         </li>
@@ -144,6 +148,7 @@ function RefundList() {
                                 refund.requestedPaise ?? refund.refundablePaise,
                                 refund.refundablePaise,
                               ),
+                              refund.currency,
                             ),
                           );
                           setActing({ refund, approve: true });
@@ -175,19 +180,28 @@ function RefundList() {
         change={
           acting ? (
             <>
-              The renter can have back at most {formatMoney(acting.refund.refundablePaise)} now: bought credit
-              not held for a session. It leaves their credit at once and goes back to the payments it came
-              from, the newest first, never anywhere else; it comes back if Razorpay can&apos;t refund it.
+              The renter can have back at most{" "}
+              {formatMoney(acting.refund.refundablePaise, acting.refund.currency)} now: bought credit not held
+              for a session. It leaves their credit at once and goes back to the payments it came from, the
+              newest first, never anywhere else; it comes back if the payment provider can&apos;t refund it.
             </>
           ) : null
         }
         confirm="Refund"
-        extra={<SmallField label="Amount in ₹" value={rupees} onChange={setRupees} inputMode="decimal" />}
+        extra={
+          <SmallField
+            label={`Amount in ${currencySign(acting?.refund.currency)}`}
+            value={rupees}
+            onChange={setRupees}
+            inputMode="decimal"
+          />
+        }
         onConfirm={async (reason) => {
-          const paise = parseMoney(rupees);
+          const paise = parseMoney(rupees, acting!.refund.currency);
           const problem = refundProblem(
             paise,
             acting!.refund.refundablePaise,
+            acting!.refund.currency,
             "the bought credit they can have back now",
           );
           if (problem !== null || paise === null) {

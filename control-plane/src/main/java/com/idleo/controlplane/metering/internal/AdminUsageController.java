@@ -68,8 +68,10 @@ class AdminUsageController {
             int refundedMinutes,
             long refundedPaise) {}
 
+    /** @param currency what the renter pays in, and so of every amount here */
     record AdminUsage(
             UUID sessionId,
+            String currency,
             List<AdminUsageMinute> minutes,
             List<AdminSettlement> settlements,
             List<AdminWaiver> waivers) {}
@@ -77,13 +79,11 @@ class AdminUsageController {
     @RequiresPermission(AdminPermission.SESSIONS_READ)
     @GetMapping("/admin/v1/sessions/{id}/usage")
     AdminUsage get(@PathVariable UUID id) {
-        boolean metered = jdbc.sql("select exists (select 1 from metering.metered_sessions where session_id = :id)")
+        var currency = jdbc.sql("select currency from metering.metered_sessions where session_id = :id")
                 .param("id", id)
-                .query(Boolean.class)
-                .single();
-        if (!metered) {
-            throw ApiProblem.of(Problem.NOT_FOUND, "No session with that id ran.");
-        }
+                .query(String.class)
+                .optional()
+                .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "No session with that id ran."));
         var minutes = jdbc.sql("""
                         select * from metering.usage_minutes where session_id = :id order by minute_index, minute_at
                         """)
@@ -129,6 +129,6 @@ class AdminUsageController {
                         rs.getInt("refunded_minutes"),
                         rs.getLong("refunded_paise")))
                 .list();
-        return new AdminUsage(id, minutes, settlements, waivers);
+        return new AdminUsage(id, currency, minutes, settlements, waivers);
     }
 }

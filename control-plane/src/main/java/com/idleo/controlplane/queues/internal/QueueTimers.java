@@ -27,7 +27,8 @@ final class QueueTimers {
     /** The target an item is timed to. */
     record Target(@Nullable Integer firstMinutes, @Nullable Integer resolveMinutes, boolean pauses) {}
 
-    /** What's known: {@code providerDue} is a deadline that isn't ours; the rest come from the item and its target. */
+    /** What's known: {@code providerDue} is a deadline that isn't ours; {@code worthPaise}
+     * the money at stake, in rupees whatever its currency; the rest come from the item and its target. */
     record Facts(
             Target target,
             Instant openedAt,
@@ -35,7 +36,7 @@ final class QueueTimers {
             @Nullable Instant firstReplyAt,
             boolean paused,
             long pausedMs,
-            long moneyPaise,
+            long worthPaise,
             boolean runningSession,
             boolean vip,
             boolean fraudSuspect,
@@ -76,7 +77,7 @@ final class QueueTimers {
             var running = Duration.between(facts.openedAt(), now).minus(pausedFor);
             age = Math.clamp(100 * running.toSeconds() / Math.max(1, window.toSeconds()), 0, MOST_FOR_AGE);
         }
-        int score = age + forMoney(facts.moneyPaise());
+        int score = age + forMoney(facts.worthPaise());
         score += facts.runningSession() ? 100 : 0;
         score += facts.vip() ? 50 : 0;
         score += facts.fraudSuspect() ? 75 : 0;

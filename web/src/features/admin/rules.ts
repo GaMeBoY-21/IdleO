@@ -1,3 +1,4 @@
+import { currencySign, moneyInput } from "@/lib/money";
 /**
  * The console's two input rules (ADR 0027), each mirrored from the server so a person learns what's wrong before
  * sending it.
@@ -42,14 +43,15 @@ export function recoveryDigits(typed: string): string {
 
 export const isRecoveryCode = (typed: string) => /^[A-HJ-NP-Z2-9]{10}$/.test(recoveryDigits(typed));
 
-/** A refund's amount: rupees and paise as typed, above zero and at most what the session cost; null when it may be sent. */
+/** A refund's amount, as typed in the renter's currency: above zero and at most what the session cost; null when it may be sent. */
 export function refundProblem(
   paise: number | null,
   mostPaise: number,
+  currency: string,
   most = "the session cost, less anything given back before",
 ): string | null {
   if (paise === null || paise <= 0) {
-    return "Give an amount above ₹0, in rupees and paise, like 5 or 12.50.";
+    return `Give an amount above ${currencySign(currency)}0, like ${moneyInput(mostPaise, currency)}.`;
   }
   if (paise > mostPaise) {
     return `A refund can't be more than ${most}.`;

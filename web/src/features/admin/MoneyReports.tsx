@@ -8,7 +8,18 @@ import type { components } from "@/api/schema.gen";
 import { ADMIN, adminApi, adminData } from "./api";
 import { word } from "./words";
 import { ledgerHref } from "./Ledger";
-import { AdminPage, Cell, Empty, QueryView, Row, Section, SmallField, SmallSelect, Table } from "./ui";
+import {
+  AdminPage,
+  Cell,
+  Empty,
+  QueryView,
+  Row,
+  Section,
+  SmallField,
+  SmallSelect,
+  Table,
+  CurrencyChoice,
+} from "./ui";
 
 type Figure = components["schemas"]["AdminFigure"];
 
@@ -19,7 +30,7 @@ export const FIGURES: Record<string, string> = {
   refunds: "Refunds",
   chargebacks: "Chargebacks",
   promotions: "Promotions",
-  gatewayFees: "Razorpay fees",
+  gatewayFees: "Payment fees",
   net: "Net",
 };
 
@@ -50,8 +61,9 @@ export function MoneyReports() {
 function Headlines() {
   const [form, setForm] = useState({ interval: "day", from: "", to: "" });
   const [asked, setAsked] = useState(form);
+  const [currency, setCurrency] = useState("");
   const report = useQuery({
-    queryKey: [ADMIN, "money-report", asked],
+    queryKey: [ADMIN, "money-report", asked, currency],
     queryFn: () =>
       adminData(
         adminApi.GET("/admin/v1/money/report", {
@@ -60,6 +72,7 @@ function Headlines() {
               interval: asked.interval as "day" | "week" | "month",
               ...(asked.from ? { from: asked.from } : {}),
               ...(asked.to ? { to: asked.to } : {}),
+              ...(currency ? { currency } : {}),
             },
           },
         }),
@@ -88,29 +101,33 @@ function Headlines() {
       <QueryView
         query={report}
         what="the money report"
-        isEmpty={(found) => found.rows.length === 0}
+        isEmpty={(found) => found.rows.length === 0 && found.currencies.length < 2}
         empty={<Empty title="Nothing in these days">No entry is dated between these days.</Empty>}
       >
         {(found) => (
-          <Table
-            caption="Headline figures"
-            columns={["Starting", ...found.figures.map((figure) => FIGURES[figure.name] ?? figure.name)]}
-          >
-            {found.rows.map((row) => (
-              <Row key={row.start}>
-                <Cell className="tabular">{row.start}</Cell>
-                {found.figures.map((figure) => (
-                  <Cell key={figure.name} className="tabular">
-                    <FigureLinks
-                      figure={figure}
-                      paise={row.figures[figure.name] ?? 0}
-                      range={bucketRange(row.start, found.interval)}
-                    />
-                  </Cell>
-                ))}
-              </Row>
-            ))}
-          </Table>
+          <>
+            <CurrencyChoice currencies={found.currencies} value={found.currency} onChange={setCurrency} />
+            <Table
+              caption="Headline figures"
+              columns={["Starting", ...found.figures.map((figure) => FIGURES[figure.name] ?? figure.name)]}
+            >
+              {found.rows.map((row) => (
+                <Row key={row.start}>
+                  <Cell className="tabular">{row.start}</Cell>
+                  {found.figures.map((figure) => (
+                    <Cell key={figure.name} className="tabular">
+                      <FigureLinks
+                        figure={figure}
+                        paise={row.figures[figure.name] ?? 0}
+                        currency={found.currency}
+                        range={bucketRange(row.start, found.interval)}
+                      />
+                    </Cell>
+                  ))}
+                </Row>
+              ))}
+            </Table>
+          </>
         )}
       </QueryView>
     </Section>
@@ -121,32 +138,39 @@ function Headlines() {
 function FigureLinks({
   figure,
   paise,
+  currency,
   range,
 }: {
   figure: Figure;
   paise: number;
+  currency: string;
   range: { from: string; to: string };
 }) {
   if (figure.terms.length === 1) {
     const [term] = figure.terms;
     return (
       <Link
-        href={ledgerHref({ account: term!.account, refType: term!.refType ?? undefined, ...range })}
+        href={ledgerHref({ account: term!.account, refType: term!.refType ?? undefined, currency, ...range })}
         className="underline"
       >
-        <Paise paise={paise} />
+        <Paise paise={paise} currency={currency} />
       </Link>
     );
   }
   return (
     <span className="flex flex-col">
-      <Paise paise={paise} />
+      <Paise paise={paise} currency={currency} />
       <span className="text-caption text-ink-subtle">
         {figure.terms.map((term, index) => (
           <span key={index}>
             {index > 0 ? ", " : ""}
             <Link
-              href={ledgerHref({ account: term.account, refType: term.refType ?? undefined, ...range })}
+              href={ledgerHref({
+                account: term.account,
+                refType: term.refType ?? undefined,
+                currency,
+                ...range,
+              })}
               className="underline"
             >
               {term.sign < 0 ? "−" : "+"}
@@ -160,44 +184,71 @@ function FigureLinks({
 }
 
 function Liabilities() {
+  const [currency, setCurrency] = useState("");
   const liabilities = useQuery({
-    queryKey: [ADMIN, "liabilities"],
-    queryFn: () => adminData(adminApi.GET("/admin/v1/money/liabilities")),
+    queryKey: [ADMIN, "liabilities", currency],
+    queryFn: () =>
+      adminData(
+        adminApi.GET("/admin/v1/money/liabilities", { params: { query: currency ? { currency } : {} } }),
+      ),
   });
   return (
     <Section title="Liabilities, now">
       <QueryView query={liabilities} what="the liabilities">
         {(found) => (
           <>
+            <CurrencyChoice currencies={found.currencies} value={found.currency} onChange={setCurrency} />
             <KeyValueList
               items={[
                 [
                   "Renters' bought credit",
-                  <Link key="bought" href={ledgerHref({ account: "renter_purchased" })} className="underline">
-                    <Paise paise={found.renterPurchasedPaise} />
+                  <Link
+                    key="bought"
+                    href={ledgerHref({ account: "renter_purchased", currency: found.currency })}
+                    className="underline"
+                  >
+                    <Paise paise={found.renterPurchasedPaise} currency={found.currency} />
                   </Link>,
                 ],
                 [
                   "Renters' free credit",
-                  <Link key="free" href={ledgerHref({ account: "renter_wallet" })} className="underline">
-                    <Paise paise={found.renterFreePaise} />
+                  <Link
+                    key="free"
+                    href={ledgerHref({ account: "renter_wallet", currency: found.currency })}
+                    className="underline"
+                  >
+                    <Paise paise={found.renterFreePaise} currency={found.currency} />
                   </Link>,
                 ],
                 [
                   "What hosts are owed",
-                  <Link key="hosts" href={ledgerHref({ account: "host_payable" })} className="underline">
-                    <Paise paise={found.hostPayablePaise} />
+                  <Link
+                    key="hosts"
+                    href={ledgerHref({ account: "host_payable", currency: found.currency })}
+                    className="underline"
+                  >
+                    <Paise paise={found.hostPayablePaise} currency={found.currency} />
                   </Link>,
                 ],
                 [
                   "Earned in the last 7 days",
-                  <Paise key="d7" paise={found.hostPayableAged.upTo7DaysPaise} />,
+                  <Paise key="d7" paise={found.hostPayableAged.upTo7DaysPaise} currency={found.currency} />,
                 ],
-                ["8 to 14 days ago", <Paise key="d14" paise={found.hostPayableAged.days8To14Paise} />],
-                ["15 to 30 days ago", <Paise key="d30" paise={found.hostPayableAged.days15To30Paise} />],
+                [
+                  "8 to 14 days ago",
+                  <Paise key="d14" paise={found.hostPayableAged.days8To14Paise} currency={found.currency} />,
+                ],
+                [
+                  "15 to 30 days ago",
+                  <Paise key="d30" paise={found.hostPayableAged.days15To30Paise} currency={found.currency} />,
+                ],
                 [
                   "More than 30 days ago",
-                  <Paise key="older" paise={found.hostPayableAged.over30DaysPaise} />,
+                  <Paise
+                    key="older"
+                    paise={found.hostPayableAged.over30DaysPaise}
+                    currency={found.currency}
+                  />,
                 ],
               ]}
             />
@@ -209,10 +260,10 @@ function Liabilities() {
                 <Row key={month.month}>
                   <Cell className="tabular">{month.month}</Cell>
                   <Cell className="tabular">
-                    <Paise paise={month.expiredPaise} />
+                    <Paise paise={month.expiredPaise} currency={found.currency} />
                   </Cell>
                   <Cell className="tabular">
-                    <Paise paise={month.toExpirePaise} />
+                    <Paise paise={month.toExpirePaise} currency={found.currency} />
                   </Cell>
                 </Row>
               ))}

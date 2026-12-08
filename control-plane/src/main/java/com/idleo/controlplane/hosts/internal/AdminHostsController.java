@@ -6,6 +6,8 @@ import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminReason;
 import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.hosts.HostPresence;
@@ -183,6 +185,8 @@ class AdminHostsController {
             @Nullable Instant connectedSince,
             @Nullable String agentVersion,
             @Nullable Integer pricePaisePerMin,
+            @Nullable Long pricePerHour,
+            @Nullable String currency,
             int keepFreeGb,
             @Nullable Instant pausedAt,
             @Nullable Instant pausedUntil,
@@ -374,11 +378,14 @@ class AdminHostsController {
 
     private AdminHost find(UUID id) {
         var host = hosts.findById(id).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such host."));
-        var price =
-                jdbc.sql("""
-                        select price_paise_per_min from hosts.price_listings
+        var price = jdbc.sql("""
+                        select price_per_hour, currency from hosts.price_listings
                         where host_id = :id and workload_type = 'batch'
-                        """).param("id", id).query(Integer.class).optional().orElse(null);
+                        """)
+                .param("id", id)
+                .query((rs, n) -> new HourlyPrice(Money.of(rs.getLong("price_per_hour"), rs.getString("currency"))))
+                .optional()
+                .orElse(null);
         var gpus = jdbc.sql("select * from hosts.host_gpus where host_id = :id order by first_seen_at, gpu_uuid")
                 .param("id", id)
                 .query((rs, n) -> new AdminHostGpu(
@@ -440,7 +447,9 @@ class AdminHostsController {
                 seen.state(id),
                 connection == null ? null : connection.since(),
                 host.agentVersion(),
-                price,
+                price == null ? null : price.perMinuteRoundedUp(),
+                price == null ? null : price.perHour().minorUnits(),
+                price == null ? null : price.currency().getCurrencyCode(),
                 host.keepFreeGb(),
                 host.pausedAt(),
                 host.pausedUntil(),

@@ -7,7 +7,7 @@ import { Link, useSearch } from "wouter";
 import { buttonClasses } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatMoney, parseMoney } from "@/lib/money";
+import { formatMoney, parseMoney, currencySign } from "@/lib/money";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminCreditGrant, type AdminUser } from "./api";
 import { RECORDS } from "./recordQueries";
@@ -150,7 +150,7 @@ function UserRecord({ id }: { id: string }) {
   const [rupees, setRupees] = useState("");
   const refresh = () => client.invalidateQueries({ queryKey: [ADMIN] });
 
-  const paise = parseMoney(rupees);
+  const paise = parseMoney(rupees, user.data?.currency);
   const open = (next: Action) => {
     if (next === "grant") {
       setRupees("");
@@ -354,12 +354,17 @@ function UserRecord({ id }: { id: string }) {
               title={`Grant credit to ${found.email ?? "this user"}`}
               change={
                 paise === null || paise <= 0
-                  ? "Free credit, added to their wallet: at most ₹5,000 a grant, and no wallet above ₹20,000."
-                  : `${formatMoney(paise)} of free credit is added to their wallet.`
+                  ? "Free credit, added to their wallet: at most ₹5,000 a grant, and no wallet above ₹20,000, or as much in their currency."
+                  : `${formatMoney(paise, found.currency)} of free credit is added to their wallet.`
               }
               confirm="Grant credit"
               extra={
-                <SmallField label="Amount in ₹" value={rupees} onChange={setRupees} inputMode="decimal" />
+                <SmallField
+                  label={`Amount in ${currencySign(found.currency)}`}
+                  value={rupees}
+                  onChange={setRupees}
+                  inputMode="decimal"
+                />
               }
               onConfirm={async (reason) => {
                 if (paise === null || paise <= 0) {
@@ -398,7 +403,7 @@ function UserRecord({ id }: { id: string }) {
                 {list.grants.map((grant) => (
                   <Row key={grant.id}>
                     <Cell>
-                      <Money paise={grant.amountPaise} />
+                      <Money paise={grant.amountPaise} currency={grant.currency} />
                     </Cell>
                     <Cell>{grant.reason}</Cell>
                     <Cell>{grant.grantedBy}</Cell>
@@ -420,7 +425,10 @@ function UserRecord({ id }: { id: string }) {
                           onClick={() => open({ reverse: grant })}
                         >
                           Reverse
-                          <span className="sr-only"> the grant of {formatMoney(grant.amountPaise)}</span>
+                          <span className="sr-only">
+                            {" "}
+                            the grant of {formatMoney(grant.amountPaise, grant.currency)}
+                          </span>
                         </ActionButton>
                       )}
                     </Cell>
@@ -437,8 +445,8 @@ function UserRecord({ id }: { id: string }) {
           onOpenChange={(next) => !next && setAction(null)}
           record={action.reverse}
           typed={action.reverse.id.slice(0, 8)}
-          title={`Reverse the grant of ${formatMoney(action.reverse.amountPaise)}?`}
-          change={`${formatMoney(action.reverse.amountPaise)} is taken back from their wallet with an opposite transaction. Refused if credit already spent or held would be needed.`}
+          title={`Reverse the grant of ${formatMoney(action.reverse.amountPaise, action.reverse.currency)}?`}
+          change={`${formatMoney(action.reverse.amountPaise, action.reverse.currency)} is taken back from their wallet with an opposite transaction. Refused if credit already spent or held would be needed.`}
           confirm="Reverse the grant"
           destructive
           onConfirm={async (reason) => {

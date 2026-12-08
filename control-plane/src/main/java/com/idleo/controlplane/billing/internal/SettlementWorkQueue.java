@@ -51,6 +51,8 @@ class SettlementWorkQueue implements WorkQueue {
                             null,
                             null,
                             Math.abs((ours == null ? 0 : ours) - theirs),
+                            // Razorpay settles rupees only.
+                            "INR",
                             false);
                 })
                 .list();

@@ -47,6 +47,7 @@ class ChargebackWorkQueue implements WorkQueue {
                             null,
                             rs.getTimestamp("updated_at").toInstant(),
                             rs.getLong("amount_paise"),
+                            rs.getString("currency"),
                             false);
                 })
                 .list();

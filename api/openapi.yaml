@@ -2833,6 +2833,11 @@ paths:
         schema:
           type: string
       - in: query
+        name: currency
+        required: false
+        schema:
+          type: string
+      - in: query
         name: from
         required: false
         schema:
@@ -2891,6 +2896,11 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: currency
+        required: false
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -2943,6 +2953,11 @@ paths:
       parameters:
       - in: query
         name: at
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: currency
         required: false
         schema:
           type: string
@@ -3165,6 +3180,11 @@ paths:
         required: false
         schema:
           type: string
+      - in: query
+        name: currency
+        required: false
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -3203,6 +3223,11 @@ paths:
           type: string
       - in: query
         name: to
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: currency
         required: false
         schema:
           type: string
@@ -10488,6 +10513,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BehaviourMinute"
+        currency:
+          type: string
         item:
           $ref: "#/components/schemas/AbuseSummary"
         notes:
@@ -10508,6 +10535,7 @@ components:
             $ref: "#/components/schemas/AbuseSignalView"
       required:
       - behaviour
+      - currency
       - item
       - notes
       - paidPaise
@@ -11235,6 +11263,8 @@ components:
     AdminBatchItem:
       type: object
       properties:
+        currency:
+          type: string
         feePaise:
           type: integer
           format: int64
@@ -11278,6 +11308,7 @@ components:
           type: string
           format: uuid
       required:
+      - currency
       - feePaise
       - grossPaise
       - heldPaise
@@ -11660,6 +11691,12 @@ components:
         at:
           type: string
           format: date-time
+        currencies:
+          type: array
+          items:
+            type: string
+        currency:
+          type: string
         owner:
           type:
           - string
@@ -11668,6 +11705,8 @@ components:
       required:
       - accounts
       - at
+      - currencies
+      - currency
     AdminClawback:
       type: object
       properties:
@@ -11679,6 +11718,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         fromBalancePaise:
           type: integer
           format: int64
@@ -11728,6 +11769,7 @@ components:
       - amountPaise
       - cause
       - createdAt
+      - currency
       - fromBalancePaise
       - hostId
       - id
@@ -11767,6 +11809,8 @@ components:
         balancePaise:
           type: integer
           format: int64
+        currency:
+          type: string
         lots:
           type: array
           items:
@@ -11776,6 +11820,7 @@ components:
           format: int64
       required:
       - balancePaise
+      - currency
       - lots
       - reservedPaise
     AdminCreditGrant:
@@ -11787,6 +11832,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         grantedBy:
           type: string
         id:
@@ -11825,6 +11872,7 @@ components:
       required:
       - amountPaise
       - createdAt
+      - currency
       - grantedBy
       - id
       - reason
@@ -11871,6 +11919,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         expiresAt:
           type:
           - string
@@ -11889,6 +11939,7 @@ components:
       required:
       - amountPaise
       - createdAt
+      - currency
       - id
       - kind
       - remainingPaise
@@ -11902,6 +11953,8 @@ components:
           - "null"
           format: int64
         cause:
+          type: string
+        currency:
           type: string
         decidedBy:
           type:
@@ -11958,6 +12011,7 @@ components:
           format: int64
       required:
       - cause
+      - currency
       - id
       - parts
       - refundablePaise
@@ -12071,6 +12125,8 @@ components:
         commissionPaise:
           type: integer
           format: int64
+        currency:
+          type: string
         endedAt:
           type: string
           format: date-time
@@ -12095,6 +12151,7 @@ components:
           type: string
       required:
       - commissionPaise
+      - currency
       - endedAt
       - hosts
       - paidPaise
@@ -12110,6 +12167,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         details:
           type:
           - string
@@ -12160,6 +12219,7 @@ components:
           format: int64
       required:
       - createdAt
+      - currency
       - id
       - reason
       - renterId
@@ -12525,6 +12585,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type:
+          - string
+          - "null"
         gpus:
           type: array
           items:
@@ -12572,6 +12636,11 @@ components:
           - integer
           - "null"
           format: int32
+        pricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
         removedAt:
           type:
           - string
@@ -12634,12 +12703,14 @@ components:
       - notAfter
       - notBefore
       - serial
-    AdminHostEarnings:
+    AdminHostEarned:
       type: object
       properties:
         chargedPaise:
           type: integer
           format: int64
+        currency:
+          type: string
         hostSharePaise:
           type: integer
           format: int64
@@ -12648,7 +12719,21 @@ components:
           format: int64
       required:
       - chargedPaise
+      - currency
       - hostSharePaise
+      - minutes
+    AdminHostEarnings:
+      type: object
+      properties:
+        earned:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminHostEarned"
+        minutes:
+          type: integer
+          format: int64
+      required:
+      - earned
       - minutes
     AdminHostFlag:
       type: object
@@ -12737,6 +12822,8 @@ components:
     AdminHostKept:
       type: object
       properties:
+        currency:
+          type: string
         hostId:
           type: string
           format: uuid
@@ -12744,6 +12831,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - hostId
       - paise
     AdminHostPage:
@@ -13219,6 +13307,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         direction:
           type: string
         id:
@@ -13241,6 +13331,7 @@ components:
       - account
       - amountPaise
       - createdAt
+      - currency
       - direction
       - id
       - refId
@@ -13254,6 +13345,8 @@ components:
         amountPaise:
           type: integer
           format: int64
+        currency:
+          type: string
         direction:
           type: string
         id:
@@ -13272,6 +13365,7 @@ components:
       required:
       - account
       - amountPaise
+      - currency
       - direction
       - id
     AdminLedgerPage:
@@ -13336,6 +13430,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminBreakage"
+        currencies:
+          type: array
+          items:
+            type: string
+        currency:
+          type: string
         hostPayableAged:
           $ref: "#/components/schemas/AdminAgedPayables"
         hostPayablePaise:
@@ -13350,6 +13450,8 @@ components:
       required:
       - at
       - breakage
+      - currencies
+      - currency
       - hostPayableAged
       - hostPayablePaise
       - renterFreePaise
@@ -13509,6 +13611,12 @@ components:
     AdminMoneyReport:
       type: object
       properties:
+        currencies:
+          type: array
+          items:
+            type: string
+        currency:
+          type: string
         figures:
           type: array
           items:
@@ -13526,6 +13634,8 @@ components:
           type: string
           format: date
       required:
+      - currencies
+      - currency
       - figures
       - from
       - interval
@@ -13764,6 +13874,8 @@ components:
           type:
           - string
           - "null"
+        currency:
+          type: string
         failureReason:
           type:
           - string
@@ -13803,6 +13915,7 @@ components:
       required:
       - amountPaise
       - createdAt
+      - currency
       - id
       - orderId
       - status
@@ -13882,6 +13995,8 @@ components:
           type:
           - string
           - "null"
+        currency:
+          type: string
         detail:
           type: string
         foundAt:
@@ -13935,6 +14050,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - detail
       - foundAt
       - id
@@ -14034,6 +14150,8 @@ components:
           type:
           - string
           - "null"
+        currency:
+          type: string
         documents:
           type: array
           items:
@@ -14081,6 +14199,7 @@ components:
       - amountPaise
       - chargebacks
       - createdAt
+      - currency
       - documents
       - findings
       - id
@@ -14098,6 +14217,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         endedAt:
           type:
           - string
@@ -14160,6 +14281,7 @@ components:
       required:
       - attempts
       - createdAt
+      - currency
       - feePaise
       - grossPaise
       - id
@@ -14221,6 +14343,8 @@ components:
           type:
           - string
           - "null"
+        currency:
+          type: string
         detail:
           type: string
         foundAt:
@@ -14270,6 +14394,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - detail
       - foundAt
       - id
@@ -14569,6 +14694,8 @@ components:
           - string
           - "null"
           format: date-time
+        currency:
+          type: string
         dueAt:
           type:
           - string
@@ -14621,6 +14748,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - id
       - link
       - moneyPaise
@@ -14759,6 +14887,8 @@ components:
     AdminReconciliationMismatch:
       type: object
       properties:
+        currency:
+          type: string
         expectedPaise:
           type: integer
           format: int64
@@ -14771,6 +14901,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - expectedPaise
       - kind
       - userId
@@ -14895,6 +15026,8 @@ components:
           - integer
           - "null"
           format: int32
+        currency:
+          type: string
         hostId:
           type:
           - string
@@ -14948,6 +15081,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - minuteAt
       - minuteIndex
       - queuedAt
@@ -15294,9 +15428,9 @@ components:
         latestLogSeq:
           type: integer
           format: int32
-        pricePaisePerMin:
+        pricePerHour:
           type: integer
-          format: int32
+          format: int64
         runningAt:
           type:
           - string
@@ -15317,7 +15451,7 @@ components:
       - gpuUuids
       - hostId
       - latestLogSeq
-      - pricePaisePerMin
+      - pricePerHour
     AdminSessionAttemptLife:
       type: object
       properties:
@@ -15565,6 +15699,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        currency:
+          type: string
         errorCode:
           type:
           - string
@@ -15577,17 +15713,17 @@ components:
         id:
           type: string
           format: uuid
-        maxPricePaisePerMin:
+        maxPricePerHour:
           type: integer
-          format: int32
+          format: int64
         maxSpendPaise:
           type: integer
           format: int64
-        pricePaisePerMin:
+        pricePerHour:
           type:
           - integer
           - "null"
-          format: int32
+          format: int64
         renterId:
           type: string
           format: uuid
@@ -15609,8 +15745,9 @@ components:
       required:
       - attempt
       - createdAt
+      - currency
       - id
-      - maxPricePaisePerMin
+      - maxPricePerHour
       - maxSpendPaise
       - renterId
       - state
@@ -16050,6 +16187,12 @@ components:
         creditsPaise:
           type: integer
           format: int64
+        currencies:
+          type: array
+          items:
+            type: string
+        currency:
+          type: string
         debitsPaise:
           type: integer
           format: int64
@@ -16058,6 +16201,8 @@ components:
       - at
       - balanced
       - creditsPaise
+      - currencies
+      - currency
       - debitsPaise
     AdminTrialBalanceRow:
       type: object
@@ -16155,6 +16300,8 @@ components:
     AdminUsage:
       type: object
       properties:
+        currency:
+          type: string
         minutes:
           type: array
           items:
@@ -16171,6 +16318,7 @@ components:
           items:
             $ref: "#/components/schemas/AdminWaiver"
       required:
+      - currency
       - minutes
       - sessionId
       - settlements
@@ -16436,6 +16584,10 @@ components:
     ApprovalChange:
       type: object
       properties:
+        currency:
+          type:
+          - string
+          - "null"
         from: {}
         to: {}
         what:
@@ -17348,6 +17500,12 @@ components:
     ControlRoomMoney:
       type: object
       properties:
+        elsewhere:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/ControlRoomMoneyElsewhere"
         month:
           $ref: "#/components/schemas/ControlRoomMoneyWindow"
         today:
@@ -17355,6 +17513,22 @@ components:
         week:
           $ref: "#/components/schemas/ControlRoomMoneyWindow"
       required:
+      - month
+      - today
+      - week
+    ControlRoomMoneyElsewhere:
+      type: object
+      properties:
+        currency:
+          type: string
+        month:
+          $ref: "#/components/schemas/ControlRoomMoneyWindow"
+        today:
+          $ref: "#/components/schemas/ControlRoomMoneyWindow"
+        week:
+          $ref: "#/components/schemas/ControlRoomMoneyWindow"
+      required:
+      - currency
       - month
       - today
       - week
@@ -18858,6 +19032,8 @@ components:
           - string
           - "null"
           format: uuid
+        currency:
+          type: string
         id:
           type: string
           format: uuid
@@ -18885,6 +19061,7 @@ components:
           type: integer
           format: int64
       required:
+      - currency
       - id
       - issuedAt
       - kind

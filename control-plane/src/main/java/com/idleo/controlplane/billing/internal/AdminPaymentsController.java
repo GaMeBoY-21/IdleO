@@ -56,6 +56,7 @@ class AdminPaymentsController {
             .csv("id", "id")
             .csv("userId", "user_id")
             .csv("amountPaise", "amount_paise")
+            .csv("currency", "currency")
             .csv("status", "status")
             .csv("orderId", "order_id")
             .csv("paymentId", "payment_id")
@@ -78,6 +79,7 @@ class AdminPaymentsController {
             .csv("paymentId", "payment_id")
             .csv("userId", "user_id")
             .csv("amountPaise", "amount_paise")
+            .csv("currency", "currency")
             .csv("status", "status")
             .csv("outcome", "outcome")
             .csv("receivedAt", "received_at")
@@ -112,6 +114,7 @@ class AdminPaymentsController {
             UUID id,
             UUID userId,
             long amountPaise,
+            String currency,
             String status,
             String orderId,
             @Nullable String paymentId,
@@ -137,6 +140,7 @@ class AdminPaymentsController {
             @Nullable UUID userId,
             @Nullable Long ourPaise,
             @Nullable Long theirPaise,
+            String currency,
             @Nullable String ourStatus,
             @Nullable String theirStatus,
             String detail,
@@ -341,6 +345,7 @@ class AdminPaymentsController {
                 topUp.id(),
                 topUp.userId(),
                 topUp.amount().minorUnits(),
+                topUp.amount().currencyCode(),
                 topUp.status().dbValue(),
                 topUp.orderId(),
                 topUp.paymentId(),
@@ -379,6 +384,7 @@ class AdminPaymentsController {
                 item.userId(),
                 item.ourPaise(),
                 item.theirPaise(),
+                item.currency(),
                 item.ourStatus(),
                 item.theirStatus(),
                 item.detail(),

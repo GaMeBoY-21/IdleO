@@ -19,8 +19,8 @@ function Changes({ request }: { request: AdminApproval }) {
     <ul className="flex flex-col gap-1 text-caption">
       {request.changes.map((change) => (
         <li key={change.what}>
-          <span className="font-medium">{shortIds(change.what)}</span>:{" "}
-          {approvalValue(change.what, change.from)} → {approvalValue(change.what, change.to)}
+          <span className="font-medium">{shortIds(change.what)}</span>: {approvalValue(change, change.from)} →{" "}
+          {approvalValue(change, change.to)}
         </li>
       ))}
     </ul>

@@ -60,7 +60,7 @@ public interface WorkQueue {
      * @param waiting whether it's waiting on the person
      * @param firstReplyAt when an admin first answered, for what has a first reply
      * @param activityAt when someone last did something to it on its own screen
-     * @param moneyPaise what's at stake
+     * @param moneyPaise what's at stake, in {@code currency}'s minor units
      * @param runningSession whether a session is running that this affects
      */
     record Item(
@@ -77,5 +77,40 @@ public interface WorkQueue {
             @Nullable Instant firstReplyAt,
             @Nullable Instant activityAt,
             long moneyPaise,
-            boolean runningSession) {}
+            String currency,
+            boolean runningSession) {
+
+        /** Work with no money in it. */
+        public Item(
+                String sourceId,
+                @Nullable String subjectKind,
+                @Nullable UUID subjectId,
+                @Nullable UUID person,
+                String title,
+                String link,
+                String sla,
+                Instant openedAt,
+                @Nullable Instant dueAt,
+                boolean waiting,
+                @Nullable Instant firstReplyAt,
+                @Nullable Instant activityAt,
+                boolean runningSession) {
+            this(
+                    sourceId,
+                    subjectKind,
+                    subjectId,
+                    person,
+                    title,
+                    link,
+                    sla,
+                    openedAt,
+                    dueAt,
+                    waiting,
+                    firstReplyAt,
+                    activityAt,
+                    0,
+                    "INR",
+                    runningSession);
+        }
+    }
 }

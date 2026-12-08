@@ -137,7 +137,7 @@ function Search() {
                     <Id value={payment.userId} page="user" />
                   </Cell>
                   <Cell>
-                    <Money paise={payment.amountPaise} />
+                    <Money paise={payment.amountPaise} currency={payment.currency} />
                   </Cell>
                   <Cell>
                     <StatusChip size="sm" domain="payment" state={payment.status} />
@@ -250,10 +250,15 @@ function Reconciliation() {
                     <Cell className="tabular">{item.subject}</Cell>
                     <Cell>{item.userId ? <Id value={item.userId} page="user" /> : "—"}</Cell>
                     <Cell>
-                      {item.ourPaise != null ? <Money paise={item.ourPaise} /> : "—"} {item.ourStatus ?? ""}
+                      {item.ourPaise != null ? <Money paise={item.ourPaise} currency={item.currency} /> : "—"}{" "}
+                      {item.ourStatus ?? ""}
                     </Cell>
                     <Cell>
-                      {item.theirPaise != null ? <Money paise={item.theirPaise} /> : "—"}{" "}
+                      {item.theirPaise != null ? (
+                        <Money paise={item.theirPaise} currency={item.currency} />
+                      ) : (
+                        "—"
+                      )}{" "}
                       {item.theirStatus ?? ""}
                     </Cell>
                     <Cell>

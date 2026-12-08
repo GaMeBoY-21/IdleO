@@ -31,9 +31,25 @@ public interface Approvals {
         NONE
     }
 
-    /** One line of what the action will change, for the approver to read. */
+    /**
+     * One line of what the action will change, for the approver to read.
+     *
+     * @param currency when the line is money, the currency whose minor units {@code from} and {@code to} are
+     */
     record ApprovalChange(
-            String what, @Nullable Object from, @Nullable Object to) {}
+            String what,
+            @Nullable Object from,
+            @Nullable Object to,
+            @Nullable String currency) {
+
+        public ApprovalChange(String what, @Nullable Object from, @Nullable Object to) {
+            this(what, from, to, null);
+        }
+
+        public static ApprovalChange money(String what, Money from, Money to) {
+            return new ApprovalChange(what, from.minorUnits(), to.minorUnits(), to.currencyCode());
+        }
+    }
 
     /** The request as it's being run: its parameters, and the requester's reason and name. */
     record Run(UUID approvalId, JsonNode params, String reason, AuditTrail.Actor actor) {}

@@ -107,13 +107,13 @@ function SettlementList() {
                   </span>
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={settlement.amountPaise} />
+                  <Paise paise={settlement.amountPaise} currency="INR" />
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={settlement.feesPaise} />
+                  <Paise paise={settlement.feesPaise} currency="INR" />
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={settlement.taxPaise} />
+                  <Paise paise={settlement.taxPaise} currency="INR" />
                 </Cell>
                 <Cell>
                   <StatusChip size="sm" domain="settlement" state={settlement.state} />
@@ -207,13 +207,13 @@ function Items() {
                   </span>
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={item.creditPaise - item.debitPaise} />
+                  <Paise paise={item.creditPaise - item.debitPaise} currency="INR" />
                 </Cell>
                 <Cell className="tabular">
-                  {item.ourPaise != null ? <Paise paise={item.ourPaise} /> : "—"}
+                  {item.ourPaise != null ? <Paise paise={item.ourPaise} currency="INR" /> : "—"}
                 </Cell>
                 <Cell className="tabular">
-                  <Paise paise={item.feePaise + item.taxPaise} />
+                  <Paise paise={item.feePaise + item.taxPaise} currency="INR" />
                 </Cell>
                 <Cell>
                   {SETTLEMENT_MATCH_WORDS[item.match] ?? item.match}

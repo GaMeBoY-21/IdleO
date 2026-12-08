@@ -76,6 +76,10 @@ export const EVERY_PERMISSION = [
   "ratings.read",
   "reconciliation.accept",
   "reconciliation.run",
+  "markets.read",
+  "markets.change",
+  "sanctions.read",
+  "sanctions.decide",
   "refunds.approve",
   "refunds.decline",
   "refunds.read",
@@ -185,6 +189,7 @@ export const grant = {
   id: GRANT_ID,
   userId: RENTER_ID,
   amountPaise: 50_000,
+  currency: "INR",
   reason: "Pilot welcome credit",
   grantedBy: "nikki",
   txnId: "01a1340a-0000-7000-8000-00000000e001",
@@ -219,6 +224,8 @@ export const host = {
   connectedSince: ago(95),
   agentVersion: "0.1.0",
   pricePaisePerMin: 12,
+  pricePerHour: 720,
+  currency: "INR",
   keepFreeGb: 20,
   pausedAt: null,
   pausedUntil: null,
@@ -314,6 +321,8 @@ export const pendingHost = {
   online: true,
   presence: "ONLINE" as const,
   pricePaisePerMin: 10,
+  pricePerHour: 600,
+  currency: "INR",
   createdAt: ago(40),
   statusHistory: [],
   score: null,
@@ -352,9 +361,10 @@ export const sessionSummary = {
   templateId: "fine-tune-lora",
   state: "RUNNING",
   attempt: 1,
-  pricePaisePerMin: PRICE,
-  maxPricePaisePerMin: 5,
+  pricePerHour: PRICE * 60,
+  maxPricePerHour: 300,
   maxSpendPaise: 20_000,
+  currency: "INR",
   createdAt: ago(MINUTES + 1),
   startedAt,
   stateChangedAt: startedAt,
@@ -374,7 +384,7 @@ export const session = {
       attempt: 1,
       hostId: HOST_ID,
       gpuUuids: [gpu.uuid],
-      pricePaisePerMin: PRICE,
+      pricePerHour: PRICE * 60,
       createdAt: ago(MINUTES + 1),
       runningAt: startedAt,
       endedAt: null,
@@ -401,6 +411,7 @@ export const reviewMinutes = {
       attempt: 1,
       hostId: HOST_ID,
       pricePaisePerMin: PRICE,
+      currency: "INR",
       reason: "agent_only",
       queuedAt: ago(0),
       resolution: null as "charged" | "waived" | null,
@@ -455,6 +466,7 @@ export const ledger = {
       account: "renter_wallet",
       ownerId: RENTER_ID,
       amountPaise: grant.amountPaise,
+      currency: "INR",
       direction: "credit",
       refType: "credit_grant",
       refId: GRANT_ID,
@@ -847,6 +859,7 @@ export const abuseDetail = {
   notes: [{ at: ago(60), authorId: ADMIN_ID, note: "Renter's account is three days old." }],
   paidPaise: 30 * PRICE,
   refundedPaise: null,
+  currency: "INR",
 };
 
 /*
@@ -874,6 +887,7 @@ export const abuseLearnableDetail = {
   notes: [],
   paidPaise: 30 * PRICE,
   refundedPaise: null,
+  currency: "INR",
 };
 export const blocklistAdditions = {
   additions: [
@@ -921,6 +935,7 @@ export const payment = {
   id: TOPUP_ID,
   userId: RENTER_ID,
   amountPaise: TOPUP_PAISE,
+  currency: "INR",
   status: "paid",
   orderId: "order_Fk000000000101",
   paymentId: "pay_Fk000000000102",
@@ -962,6 +977,7 @@ export const paymentReconciliation = {
       userId: RENTER_ID,
       ourPaise: 10_000,
       theirPaise: 10_000,
+      currency: "INR",
       ourStatus: "pending",
       theirStatus: "authorized",
       detail:
@@ -985,6 +1001,7 @@ export const creditRefund = {
   approvedPaise: null,
   // What's left of the top-up once the session spent from it and the chargeback froze its part.
   refundablePaise: TOPUP_PAISE - session.chargedPaise - DISPUTED_PAISE,
+  currency: "INR",
   note: "I bought more than I need this month.",
   ticketNumber: 17,
   ticketId: "01a1340a-0000-7000-8000-000000077001",
@@ -1032,6 +1049,7 @@ export const receipt = {
     taxablePaise: TOPUP_PAISE,
     taxPaise: 0,
     totalPaise: TOPUP_PAISE,
+    currency: "INR",
     topUpId: TOPUP_ID,
     creditNoteFor: null,
   },
@@ -1063,6 +1081,7 @@ const adminPayout = (
   tdsSection: "194-O",
   feePaise: 0,
   netPaise: gross - tds,
+  currency: "INR",
   status,
   razorpayxId: `pout_${id.slice(-14).replaceAll("-", "")}`,
   utr: status === "processed" ? "523223155921" : null,
@@ -1176,6 +1195,7 @@ export const clawbacks = {
       recoveredPaise: 0,
       waivedPaise: 0,
       outstandingPaise: 500,
+      currency: "INR",
       state: "owed",
       createdAt: ago(120),
       settledAt: null,
@@ -1209,6 +1229,7 @@ export const payoutReconciliation = {
       userId: null,
       ourPaise: null,
       theirPaise: 12_345,
+      currency: "INR",
       ourStatus: null,
       theirStatus: "processed",
       detail: "RazorpayX has payout pout_Fx000000000099 of 12345 paise that isn't one of ours.",
@@ -1345,6 +1366,7 @@ export const inbox: { items: Schemas["AdminQueueItem"][]; nextCursor: null } = {
       dueAt: "2026-11-02T10:00:00Z",
       paused: false,
       moneyPaise: 0,
+      currency: "INR",
       runningSession: false,
       version: 2,
     },
@@ -1361,6 +1383,7 @@ export const inbox: { items: Schemas["AdminQueueItem"][]; nextCursor: null } = {
       paused: false,
       breachedAt: "2026-11-02T10:00:01Z",
       moneyPaise: 100000,
+      currency: "INR",
       runningSession: false,
       version: 1,
     },
@@ -1375,6 +1398,7 @@ export const inbox: { items: Schemas["AdminQueueItem"][]; nextCursor: null } = {
       openedAt: "2026-11-01T10:00:00Z",
       paused: true,
       moneyPaise: 0,
+      currency: "INR",
       runningSession: false,
       version: 1,
     },
@@ -1454,6 +1478,8 @@ const HOST_SHARE = Math.round(session.chargedPaise * 0.8);
 const TAKE = session.chargedPaise - HOST_SHARE;
 
 export const ledgerAccounts = {
+  currency: "INR",
+  currencies: ["INR"],
   at: ago(0),
   owner: null,
   accounts: [
@@ -1521,6 +1547,8 @@ export const ledgerAccounts = {
 };
 
 export const trialBalance = {
+  currency: "INR",
+  currencies: ["INR"],
   at: ago(0),
   accounts: [
     {
@@ -1550,6 +1578,7 @@ export const ledgerTransaction = {
       account: "promotions",
       ownerId: null,
       amountPaise: grant.amountPaise,
+      currency: "INR",
       direction: "debit",
       lotId: null,
     },
@@ -1558,6 +1587,7 @@ export const ledgerTransaction = {
       account: "renter_wallet",
       ownerId: RENTER_ID,
       amountPaise: grant.amountPaise,
+      currency: "INR",
       direction: "credit",
       lotId: "01a1340a-0000-7000-8000-0000000e0003",
     },
@@ -1583,6 +1613,7 @@ export const adjustments = {
         { account: "gateway_clearing", ownerId: null, amountPaise: 236, direction: "credit" },
       ],
       version: 1,
+      currency: "INR",
     },
   ],
   nextCursor: null,
@@ -1626,6 +1657,8 @@ export const periods = {
 };
 
 export const moneyReport = {
+  currency: "INR",
+  currencies: ["INR"],
   interval: "month",
   from: "2026-10-01",
   to: "2026-10-31",
@@ -1674,6 +1707,8 @@ export const moneyReport = {
 };
 
 export const liabilities = {
+  currency: "INR",
+  currencies: ["INR"],
   at: ago(0),
   renterPurchasedPaise: 4_200_000,
   renterFreePaise: 350_000,
@@ -1701,6 +1736,7 @@ export const batchItems = {
       tdsPaise: 160,
       feePaise: 0,
       netPaise: 15_840,
+      currency: "INR",
       upiMasked: "a•••@okicici",
       leftOut: null,
       leftOutWords: null,
@@ -1715,6 +1751,7 @@ export const batchItems = {
       tdsPaise: 0,
       feePaise: 0,
       netPaise: 0,
+      currency: "INR",
       upiMasked: "r•••@ybl",
       leftOut: "on_hold",
       leftOutWords: "their UPI ID changed too recently",
@@ -1987,6 +2024,55 @@ export const broadcasts = {
       reason: "the old agents miss the blocklist fix",
       createdAt: "2026-11-08T09:00:00Z",
       sentAt: null,
+      version: 1,
+    },
+  ],
+  nextCursor: null,
+};
+
+// Countries and sanctions (ADR 0066).
+
+const market = (country: string, open: boolean, currency: string): Schemas["AdminMarket"] => ({
+  country,
+  renting: open,
+  hosting: open,
+  sanctioned: country === "CU",
+  currency,
+  paymentProvider: open ? "razorpay" : "none",
+  payoutProvider: open ? "razorpayx" : "none",
+  taxRules: open ? "india" : "none",
+  language: "en",
+  legalTexts: open ? "in" : "none",
+  changedAt: null,
+  version: 1,
+});
+
+/** GET /admin/v1/markets: India open, the rest not, and one that never can be. */
+export const markets: Schemas["AdminMarkets"] = {
+  items: [market("CU", false, "USD"), market("DE", false, "EUR"), market("IN", true, "INR")],
+};
+
+export const germany: Schemas["AdminMarketDetail"] = {
+  market: markets.items[1]!,
+  rentingNeeds: ["Nobody takes payments there yet.", "Its legal texts aren't final."],
+  hostingNeeds: ["Nobody pays hosts there yet."],
+  rentingWaiting: 12,
+  hostingWaiting: 3,
+};
+
+export const sanctionsMatches: {
+  matches: Schemas["AdminSanctionsMatch"][];
+  nextCursor: null;
+} = {
+  matches: [
+    {
+      id: "01a1340a-0000-7000-8000-000000660001",
+      userId: OWNER_ID,
+      list: "ofac",
+      entryRef: "12345",
+      listedName: "EXAMPLE, Invented",
+      state: "open",
+      foundAt: ago(120),
       version: 1,
     },
   ],

@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { Money as Paise } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatMoney, parseMoney } from "@/lib/money";
+import { formatMoney, parseMoney, currencySign } from "@/lib/money";
 import type { components } from "@/api/schema.gen";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
@@ -66,14 +66,17 @@ export const ADJUSTABLE = [
 
 const OWNED = new Set(["host_payable", "host_receivable", "renter_wallet"]);
 
-/** The legs' totals in paise, and what's wrong with them, or null when they can be asked for. */
-export function legsProblem(legs: Leg[]): { debits: number; credits: number; problem: string | null } {
+/** The legs' totals in the currency's minor units, and what's wrong with them, or null when they can be asked for. */
+export function legsProblem(
+  legs: Leg[],
+  currency: string,
+): { debits: number; credits: number; problem: string | null } {
   let debits = 0;
   let credits = 0;
   for (const leg of legs) {
-    const paise = parseMoney(leg.rupees);
+    const paise = parseMoney(leg.rupees, currency);
     if (paise === null || paise <= 0) {
-      return { debits, credits, problem: "Every leg needs an amount above ₹0." };
+      return { debits, credits, problem: `Every leg needs an amount above ${currencySign(currency)}0.` };
     }
     if (OWNED.has(leg.account) && leg.ownerId.trim() === "") {
       return { debits, credits, problem: `${word(leg.account)} needs the owner it belongs to.` };
@@ -91,7 +94,7 @@ export function legsProblem(legs: Leg[]): { debits: number; credits: number; pro
     return {
       debits,
       credits,
-      problem: `The legs don't balance: debits ${formatMoney(debits)}, credits ${formatMoney(credits)}.`,
+      problem: `The legs don't balance: debits ${formatMoney(debits, currency)}, credits ${formatMoney(credits, currency)}.`,
     };
   }
   return { debits, credits, problem: null };
@@ -130,7 +133,10 @@ function Ask() {
   const [correctsMonth, setCorrectsMonth] = useState("");
   const [open, setOpen] = useState(false);
   const fixed = TEMPLATES[template]?.legs !== null;
-  const totals = legsProblem(legs);
+  // Every leg is in one currency; a code still being typed counts as rupees until it's whole.
+  const [typed, setTyped] = useState("INR");
+  const currency = /^[A-Z]{3}$/.test(typed) ? typed : "INR";
+  const totals = legsProblem(legs, currency);
   const setLeg = (index: number, change: Partial<Leg>) =>
     setLegs(legs.map((leg, at) => (at === index ? { ...leg, ...change } : leg)));
   // A fixed template's legs move together: one amount for both.
@@ -156,7 +162,7 @@ function Ask() {
         />
         {fixed && (
           <SmallField
-            label="Amount in ₹"
+            label={`Amount in ${currencySign(currency)}`}
             value={legs[0]?.rupees ?? ""}
             onChange={setAmount}
             inputMode="decimal"
@@ -182,6 +188,7 @@ function Ask() {
           onChange={setCorrectsMonth}
         />
       </div>
+      <SmallField label="Currency" value={typed} onChange={(code) => setTyped(code.trim().toUpperCase())} />
       {!fixed && (
         <div className="flex flex-col gap-2">
           {legs.map((leg, index) => (
@@ -210,7 +217,7 @@ function Ask() {
                 />
               )}
               <SmallField
-                label="Amount in ₹"
+                label={`Amount in ${currencySign(currency)}`}
                 value={leg.rupees}
                 onChange={(rupees) => setLeg(index, { rupees })}
                 inputMode="decimal"
@@ -238,7 +245,8 @@ function Ask() {
         </div>
       )}
       <p className="tabular text-small text-ink-subtle" aria-live="polite">
-        Debits <Paise paise={totals.debits} />, credits <Paise paise={totals.credits} />
+        Debits <Paise paise={totals.debits} currency={currency} />, credits{" "}
+        <Paise paise={totals.credits} currency={currency} />
         {totals.problem ? ` — ${totals.problem}` : ", balanced."}
       </p>
       <ActionSheet
@@ -253,7 +261,7 @@ function Ask() {
                 {index > 0 ? "; " : ""}
                 {leg.direction} {word(leg.account)}
                 {leg.ownerId ? ` of ${leg.ownerId.slice(0, 8)}` : ""}{" "}
-                {formatMoney(parseMoney(leg.rupees) ?? 0)}
+                {formatMoney(parseMoney(leg.rupees, currency) ?? 0, currency)}
               </span>
             ))}
             . Nothing moves until it&apos;s approved.
@@ -261,6 +269,9 @@ function Ask() {
         }
         confirm="Ask for approval"
         onConfirm={async (reason) => {
+          if (typed !== currency) {
+            throw new SheetProblem("Give the currency's three letters, like INR.");
+          }
           if (totals.problem !== null) {
             throw new SheetProblem(totals.problem);
           }
@@ -274,11 +285,12 @@ function Ask() {
                 legs: legs.map((leg) => ({
                   account: leg.account,
                   ownerId: leg.ownerId.trim() === "" ? null : leg.ownerId.trim(),
-                  amountPaise: parseMoney(leg.rupees) ?? 0,
+                  amountPaise: parseMoney(leg.rupees, currency) ?? 0,
                   direction: leg.direction,
                 })),
                 reason,
                 reference: reference.trim(),
+                currency,
                 correctsMonth: correctsMonth.trim() === "" ? null : correctsMonth.trim(),
               },
             }),
@@ -345,7 +357,8 @@ function Posted() {
                   <ul className="flex flex-col gap-1 text-small">
                     {adjustment.legs.map((leg, index) => (
                       <li key={index} className="tabular">
-                        {leg.direction} {word(leg.account)} <Paise paise={leg.amountPaise} />
+                        {leg.direction} {word(leg.account)}{" "}
+                        <Paise paise={leg.amountPaise} currency={adjustment.currency} />
                       </li>
                     ))}
                   </ul>

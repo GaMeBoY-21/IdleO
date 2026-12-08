@@ -79,6 +79,7 @@ class AdminRefundsController {
             @Nullable Long requestedPaise,
             @Nullable Long approvedPaise,
             long refundablePaise,
+            String currency,
             @Nullable String note,
             @Nullable Long ticketNumber,
             @Nullable UUID ticketId,
@@ -108,6 +109,7 @@ class AdminRefundsController {
                 refund.requested() == null ? null : refund.requested().minorUnits(),
                 refund.approved() == null ? null : refund.approved().minorUnits(),
                 refunds.refundable(refund.userId()).minorUnits(),
+                refund.currency(),
                 refund.note(),
                 refund.ticketNumber(),
                 refund.ticketId(),
@@ -142,6 +144,7 @@ class AdminRefundsController {
             .csv("cause", "cause")
             .csv("requestedPaise", "requested_paise")
             .csv("approvedPaise", "approved_paise")
+            .csv("currency", "currency")
             .csv("status", "status")
             .csv("requestedAt", "requested_at")
             .csv("finishedAt", "finished_at")
@@ -203,8 +206,7 @@ class AdminRefundsController {
                     "credit_refund",
                     id.toString(),
                     Map.of("id", id, "amountPaise", amount.minorUnits()),
-                    List.of(new Approvals.ApprovalChange(
-                            "refund to user " + refund.userId(), refund.status(), amount.minorUnits())),
+                    List.of(Approvals.ApprovalChange.money("refund to user " + refund.userId(), amount.none(), amount)),
                     request.reason());
         }
         return ResponseEntity.ok(

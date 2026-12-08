@@ -47,6 +47,7 @@ class InvoiceController {
             long taxablePaise,
             long taxPaise,
             long totalPaise,
+            String currency,
             Instant issuedAt) {}
 
     record InvoiceList(List<InvoiceSummary> invoices) {}
@@ -60,8 +61,13 @@ class InvoiceController {
                 invoice.topUpId(),
                 invoice.creditNoteFor(),
                 invoice.taxable().minorUnits(),
-                invoice.cgst().plus(invoice.sgst()).plus(invoice.igst()).minorUnits(),
+                invoice.cgst()
+                        .plus(invoice.sgst())
+                        .plus(invoice.igst())
+                        .plus(invoice.salesTax())
+                        .minorUnits(),
                 invoice.total().minorUnits(),
+                invoice.total().currencyCode(),
                 invoice.issuedAt());
     }
 

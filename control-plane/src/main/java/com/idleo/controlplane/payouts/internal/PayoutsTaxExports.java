@@ -56,7 +56,8 @@ class PayoutsTaxExports {
     }
 
     private static final String PAYOUTS = """
-            from payouts.payouts where created_at >= :from and created_at < :to and status not in (:returned)
+            from payouts.payouts where currency = 'INR' and created_at >= :from and created_at < :to
+              and status not in (:returned)
             """;
 
     private static String day(java.sql.Timestamp at) {

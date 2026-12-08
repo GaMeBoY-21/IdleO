@@ -53,6 +53,7 @@ class AdminClawbacksController {
             .csv("ownerId", "owner_id")
             .csv("amountPaise", "amount_paise")
             .csv("owedPaise", "owed_paise")
+            .csv("currency", "currency")
             .csv("state", "state")
             .build();
 
@@ -86,6 +87,7 @@ class AdminClawbacksController {
             long recoveredPaise,
             long waivedPaise,
             long outstandingPaise,
+            String currency,
             String state,
             Instant createdAt,
             @Nullable Instant settledAt,
@@ -109,6 +111,7 @@ class AdminClawbacksController {
                 clawback.recoveredPaise(),
                 clawback.waivedPaise(),
                 clawback.outstandingPaise(),
+                clawback.currency(),
                 clawback.state(),
                 clawback.createdAt(),
                 clawback.settledAt(),
@@ -157,7 +160,10 @@ class AdminClawbacksController {
                 id.toString(),
                 Map.of("id", id),
                 List.of(new Approvals.ApprovalChange(
-                        "still owed by user " + clawback.ownerId(), clawback.outstandingPaise(), 0)),
+                        "still owed by user " + clawback.ownerId(),
+                        clawback.outstandingPaise(),
+                        0,
+                        clawback.currency())),
                 request.reason());
     }
 }

@@ -8,7 +8,19 @@ import { RelativeTime } from "@/components/ui/Time";
 import { ADMIN, adminApi, adminData } from "./api";
 import { word } from "./words";
 import { recordHref } from "./links";
-import { AdminPage, Cell, Empty, Id, PagedView, QueryView, Row, Section, SmallField, Table } from "./ui";
+import {
+  AdminPage,
+  Cell,
+  Empty,
+  Id,
+  PagedView,
+  QueryView,
+  Row,
+  Section,
+  SmallField,
+  Table,
+  CurrencyChoice,
+} from "./ui";
 import { ListBar } from "./Lists";
 import { useListView } from "./listView";
 
@@ -53,6 +65,7 @@ export function Ledger() {
           account: search.get("account") ?? "",
           owner: search.get("owner") ?? "",
           refType: search.get("refType") ?? "",
+          currency: search.get("currency") ?? "",
           from: search.get("from") ?? "",
           to: search.get("to") ?? "",
           txn: "",
@@ -65,8 +78,9 @@ export function Ledger() {
 function Chart() {
   const [form, setForm] = useState({ at: "", owner: "" });
   const [asked, setAsked] = useState(form);
+  const [currency, setCurrency] = useState("");
   const accounts = useQuery({
-    queryKey: [ADMIN, "ledger-accounts", asked],
+    queryKey: [ADMIN, "ledger-accounts", asked, currency],
     queryFn: () =>
       adminData(
         adminApi.GET("/admin/v1/ledger/accounts", {
@@ -74,6 +88,7 @@ function Chart() {
             query: {
               ...(momentOf(asked.at) ? { at: momentOf(asked.at) } : {}),
               ...(asked.owner ? { owner: asked.owner } : {}),
+              ...(currency ? { currency } : {}),
             },
           },
         }),
@@ -81,7 +96,13 @@ function Chart() {
   });
   return (
     <Section title="Chart of accounts">
-      <FilterBar onSubmit={() => setAsked({ at: form.at.trim(), owner: form.owner.trim() })}>
+      <FilterBar
+        onSubmit={() => {
+          setAsked({ at: form.at.trim(), owner: form.owner.trim() });
+          // Another owner's money is in their own.
+          setCurrency("");
+        }}
+      >
         <SmallField
           label="At the end of (YYYY-MM-DD, empty for now)"
           value={form.at}
@@ -97,30 +118,37 @@ function Chart() {
       </FilterBar>
       <QueryView query={accounts} what="the chart of accounts">
         {(chart) => (
-          <Table caption="Chart of accounts" columns={ACCOUNT_COLUMNS}>
-            {chart.accounts.map((account) => (
-              <Row key={account.account}>
-                <Cell>
-                  <Link
-                    href={ledgerHref({ account: account.account, owner: chart.owner ?? undefined })}
-                    className="underline"
-                  >
-                    {word(account.account)}
-                  </Link>
-                </Cell>
-                <Cell>
-                  {account.type}
-                  <span className="block text-caption text-ink-subtle">
-                    raised by {account.normalSide}s{account.owned ? ", owned" : ""}
-                  </span>
-                </Cell>
-                <Cell className="max-w-prose text-small">{account.description}</Cell>
-                <Cell className="tabular">
-                  <Paise paise={account.balancePaise} />
-                </Cell>
-              </Row>
-            ))}
-          </Table>
+          <>
+            <CurrencyChoice currencies={chart.currencies} value={chart.currency} onChange={setCurrency} />
+            <Table caption="Chart of accounts" columns={ACCOUNT_COLUMNS}>
+              {chart.accounts.map((account) => (
+                <Row key={account.account}>
+                  <Cell>
+                    <Link
+                      href={ledgerHref({
+                        account: account.account,
+                        owner: chart.owner ?? undefined,
+                        currency: chart.currency,
+                      })}
+                      className="underline"
+                    >
+                      {word(account.account)}
+                    </Link>
+                  </Cell>
+                  <Cell>
+                    {account.type}
+                    <span className="block text-caption text-ink-subtle">
+                      raised by {account.normalSide}s{account.owned ? ", owned" : ""}
+                    </span>
+                  </Cell>
+                  <Cell className="max-w-prose text-small">{account.description}</Cell>
+                  <Cell className="tabular">
+                    <Paise paise={account.balancePaise} currency={chart.currency} />
+                  </Cell>
+                </Row>
+              ))}
+            </Table>
+          </>
         )}
       </QueryView>
     </Section>
@@ -130,12 +158,18 @@ function Chart() {
 function TrialBalance() {
   const [form, setForm] = useState("");
   const [asked, setAsked] = useState("");
+  const [currency, setCurrency] = useState("");
   const trial = useQuery({
-    queryKey: [ADMIN, "trial-balance", asked],
+    queryKey: [ADMIN, "trial-balance", asked, currency],
     queryFn: () =>
       adminData(
         adminApi.GET("/admin/v1/ledger/trial-balance", {
-          params: { query: momentOf(asked) ? { at: momentOf(asked) } : {} },
+          params: {
+            query: {
+              ...(momentOf(asked) ? { at: momentOf(asked) } : {}),
+              ...(currency ? { currency } : {}),
+            },
+          },
         }),
       ),
   });
@@ -152,16 +186,19 @@ function TrialBalance() {
       <QueryView query={trial} what="the trial balance">
         {(balance) => (
           <>
+            <CurrencyChoice currencies={balance.currencies} value={balance.currency} onChange={setCurrency} />
             {balance.balanced ? (
               <p className="text-small text-ink-subtle">
                 <StatusChip size="sm" domain="ledger" state="balanced" /> Debits{" "}
-                <Paise paise={balance.debitsPaise} /> equal credits <Paise paise={balance.creditsPaise} />.
+                <Paise paise={balance.debitsPaise} currency={balance.currency} /> equal credits{" "}
+                <Paise paise={balance.creditsPaise} currency={balance.currency} />.
               </p>
             ) : (
               <p role="alert" className="rounded-control border border-danger p-4 text-small text-danger">
-                The ledger doesn&apos;t balance: debits <Paise paise={balance.debitsPaise} />, credits{" "}
-                <Paise paise={balance.creditsPaise} />. This pages the on-call admin; see the runbook&apos;s
-                &ldquo;Ledger unbalanced&rdquo;.
+                The ledger doesn&apos;t balance: debits{" "}
+                <Paise paise={balance.debitsPaise} currency={balance.currency} />, credits{" "}
+                <Paise paise={balance.creditsPaise} currency={balance.currency} />. This pages the on-call
+                admin; see the runbook&apos;s &ldquo;Ledger unbalanced&rdquo;.
               </p>
             )}
             <Table caption="Trial balance" columns={TRIAL_COLUMNS}>
@@ -170,9 +207,11 @@ function TrialBalance() {
                 .map((row) => (
                   <Row key={row.account}>
                     <Cell>{word(row.account)}</Cell>
-                    <Cell className="tabular">{row.debitPaise ? <Paise paise={row.debitPaise} /> : ""}</Cell>
                     <Cell className="tabular">
-                      {row.creditPaise ? <Paise paise={row.creditPaise} /> : ""}
+                      {row.debitPaise ? <Paise paise={row.debitPaise} currency={balance.currency} /> : ""}
+                    </Cell>
+                    <Cell className="tabular">
+                      {row.creditPaise ? <Paise paise={row.creditPaise} currency={balance.currency} /> : ""}
                     </Cell>
                   </Row>
                 ))}
@@ -215,10 +254,18 @@ function Transaction({ txn }: { txn: string }) {
                   <Cell>{word(leg.account)}</Cell>
                   <Cell>{leg.ownerId ? <Id value={leg.ownerId} page="user" /> : "—"}</Cell>
                   <Cell className="tabular">
-                    {leg.direction === "debit" ? <Paise paise={leg.amountPaise} /> : ""}
+                    {leg.direction === "debit" ? (
+                      <Paise paise={leg.amountPaise} currency={leg.currency} />
+                    ) : (
+                      ""
+                    )}
                   </Cell>
                   <Cell className="tabular">
-                    {leg.direction === "credit" ? <Paise paise={leg.amountPaise} /> : ""}
+                    {leg.direction === "credit" ? (
+                      <Paise paise={leg.amountPaise} currency={leg.currency} />
+                    ) : (
+                      ""
+                    )}
                   </Cell>
                 </Row>
               ))}
@@ -235,6 +282,7 @@ type EntryFilters = {
   account: string;
   owner: string;
   refType: string;
+  currency: string;
   from: string;
   to: string;
 };
@@ -274,6 +322,7 @@ function Entries({ initial }: { initial: EntryFilters }) {
           width="w-72"
         />
         <SmallField label="Cause (ref type)" value={form.refType} onChange={set("refType")} />
+        <SmallField label="Currency (like INR)" value={form.currency} onChange={set("currency")} />
         <SmallField label="From (ISO moment)" value={form.from} onChange={set("from")} />
         <SmallField label="To (ISO moment, not included)" value={form.to} onChange={set("to")} />
       </FilterBar>
@@ -306,7 +355,7 @@ function Entries({ initial }: { initial: EntryFilters }) {
                   <Cell>{entry.ownerId ? <Id value={entry.ownerId} page="user" /> : "—"}</Cell>
                   <Cell className="tabular">
                     {entry.direction === "debit" ? "−" : "+"}
-                    <Paise paise={entry.amountPaise} />
+                    <Paise paise={entry.amountPaise} currency={entry.currency} />
                   </Cell>
                   <Cell>
                     {word(entry.refType)} <Id value={entry.refId} />

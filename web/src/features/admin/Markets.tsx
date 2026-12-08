@@ -7,13 +7,24 @@ import { countryName } from "@/lib/countries";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { ActionButton } from "./permissions";
-import { AdminPage, Cell, Empty, QueryView, Row, Section, SmallSelect, Table } from "./ui";
+import { AdminPage, Cell, Empty, QueryView, Row, Section, SmallField, SmallSelect, Table } from "./ui";
 
 type Market = components["schemas"]["AdminMarket"];
+type Uses = Omit<components["schemas"]["MarketSettingsRequest"], "reason">;
 type Side = "renting" | "hosting";
 type Acting = { market: Market; side: Side; open: boolean };
 
-const COLUMNS = ["Country", "Renting", "Hosting", "Currency", "Payments", "Payouts", "Tax", "Legal texts"];
+const COLUMNS = [
+  "Country",
+  "Renting",
+  "Hosting",
+  "Currency",
+  "Payments",
+  "Payouts",
+  "Tax",
+  "Legal texts",
+  "",
+];
 
 /**
  * Every country (ADR 0066): what's open there and what it uses. Closing one is immediate; opening one is a request another
@@ -25,6 +36,7 @@ export function Markets() {
   const [query, setQuery] = useState("");
   const [show, setShow] = useState("open");
   const [acting, setActing] = useState<Acting | null>(null);
+  const [setting, setSetting] = useState<Market | null>(null);
   const markets = useQuery({
     queryKey: [ADMIN, "markets"],
     queryFn: () => adminData(adminApi.GET("/admin/v1/markets")),
@@ -77,6 +89,17 @@ export function Markets() {
                     <Cell>{PROVIDERS[market.payoutProvider] ?? market.payoutProvider}</Cell>
                     <Cell>{PROVIDERS[market.taxRules] ?? market.taxRules}</Cell>
                     <Cell>{market.legalTexts === "none" ? "None yet" : market.legalTexts.toUpperCase()}</Cell>
+                    <Cell>
+                      {!market.sanctioned && !market.renting && !market.hosting && (
+                        <ActionButton
+                          permission="markets.change"
+                          variant="quiet"
+                          onClick={() => setSetting(market)}
+                        >
+                          Set up<span className="sr-only"> {countryName(market.country)}</span>
+                        </ActionButton>
+                      )}
+                    </Cell>
                   </Row>
                 ))}
               </Table>
@@ -112,7 +135,76 @@ export function Markets() {
           await client.invalidateQueries({ queryKey: [ADMIN] });
         }}
       />
+      {setting && <Settings key={setting.country} market={setting} onClose={() => setSetting(null)} />}
     </AdminPage>
+  );
+}
+
+/** What a closed country will use once it opens, changed by a request another admin approves. */
+function Settings({ market, onClose }: { market: Market; onClose: () => void }) {
+  const client = useQueryClient();
+  const [form, setForm] = useState<Uses>({
+    paymentProvider: market.paymentProvider as Uses["paymentProvider"],
+    payoutProvider: market.payoutProvider as Uses["payoutProvider"],
+    taxRules: market.taxRules as Uses["taxRules"],
+    language: market.language,
+    legalTexts: market.legalTexts,
+  });
+  const choice = <K extends "paymentProvider" | "payoutProvider" | "taxRules">(
+    label: string,
+    field: K,
+    options: Uses[K][],
+  ) => (
+    <SmallSelect
+      label={label}
+      value={form[field]}
+      onChange={(value) => setForm({ ...form, [field]: value })}
+      options={options.map((option) => [option, PROVIDERS[option] ?? option])}
+    />
+  );
+  return (
+    <ActionSheet
+      open
+      onOpenChange={(open) => !open && onClose()}
+      record={market}
+      title={`Set up ${countryName(market.country)}`}
+      change="What it will use once it opens. Another admin approves it, and the country stays closed."
+      extra={
+        <div className="flex flex-col gap-4">
+          {choice(
+            "Payments",
+            "paymentProvider",
+            market.country === "IN" ? ["none", "razorpay"] : ["none", "stripe"],
+          )}
+          {choice(
+            "Payouts",
+            "payoutProvider",
+            market.country === "IN" ? ["none", "razorpayx"] : ["none", "stripe-connect"],
+          )}
+          {choice("Tax", "taxRules", market.country === "IN" ? ["none", "india"] : ["none", "stripe-tax"])}
+          <SmallField
+            label="Language (like en or pt-BR)"
+            value={form.language}
+            onChange={(language) => setForm({ ...form, language: language.trim() })}
+          />
+          <SmallField
+            label="Legal texts (a set's name, like eu, or none)"
+            value={form.legalTexts}
+            onChange={(texts) => setForm({ ...form, legalTexts: texts.trim().toLowerCase() })}
+          />
+        </div>
+      }
+      confirm="Ask to change it"
+      onConfirm={async (reason) => {
+        await adminData(
+          adminApi.POST("/admin/v1/markets/{country}/settings", {
+            params: { path: { country: market.country } },
+            body: { ...form, reason },
+          }),
+        );
+        await client.invalidateQueries({ queryKey: [ADMIN] });
+      }}
+    />
   );
 }
 

@@ -1,8 +1,11 @@
 package com.idleo.controlplane.queues.internal;
 
 import com.idleo.controlplane.AdminTagged;
+import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.IdGenerator;
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.OneAtATime;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.WorkQueue;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
@@ -43,6 +46,7 @@ class QueueSync {
     private final AuditTrail audit;
     private final QueueProperties properties;
     private final QueueMetrics metrics;
+    private final ExchangeRates rates;
     private final TransactionTemplate transactions;
 
     QueueSync(
@@ -55,7 +59,9 @@ class QueueSync {
             AuditTrail audit,
             QueueProperties properties,
             QueueMetrics metrics,
+            ExchangeRates rates,
             PlatformTransactionManager transactionManager) {
+        this.rates = rates;
         this.byType = queues.stream().collect(Collectors.groupingBy(WorkQueue::type));
         this.jdbc = jdbc;
         this.tagged = tagged;
@@ -201,7 +207,7 @@ class QueueSync {
                         item.firstReplyAt(),
                         pausing,
                         counted,
-                        item.moneyPaise(),
+                        worthPaise(item),
                         item.runningSession(),
                         person != null && vip.contains(person),
                         person != null && fraud.contains(person),
@@ -219,10 +225,10 @@ class QueueSync {
         jdbc.sql("""
                         insert into queues.items (id, type, source_id, subject_kind, subject_id, person_id, title, link,
                             sla, opened_at, state, first_reply_at, paused_since, paused_ms, due_at, soon_at, breached_at,
-                            money_paise, running_session, score, sort_key, last_action_at, created_at)
+                            money_paise, currency, running_session, score, sort_key, last_action_at, created_at)
                         values (:id, :type, :source, :subjectKind, :subject, :person, :title, :link, :sla, :opened,
                             case when :waiting then 'waiting' else 'open' end, :firstReply, :pausedSince, :pausedMs, :due,
-                            :soon, :breached, :money, :running, :score, :sortKey, :activity, :now)
+                            :soon, :breached, :money, :currency, :running, :score, :sortKey, :activity, :now)
                         on conflict (type, source_id) do update set
                             title = excluded.title, link = excluded.link, sla = excluded.sla,
                             subject_kind = excluded.subject_kind, subject_id = excluded.subject_id,
@@ -235,6 +241,7 @@ class QueueSync {
                             first_reply_at = excluded.first_reply_at, paused_since = excluded.paused_since,
                             paused_ms = excluded.paused_ms, due_at = excluded.due_at, soon_at = excluded.soon_at,
                             breached_at = excluded.breached_at, money_paise = excluded.money_paise,
+                            currency = excluded.currency,
                             running_session = excluded.running_session, score = excluded.score,
                             sort_key = excluded.sort_key,
                             last_action_at = greatest(queues.items.last_action_at, excluded.last_action_at)
@@ -257,12 +264,26 @@ class QueueSync {
                 .param("soon", time(timer.soonAt()))
                 .param("breached", time(breachedAt))
                 .param("money", item.moneyPaise())
+                .param("currency", item.currency())
                 .param("running", item.runningSession())
                 .param("score", timer.score())
                 .param("sortKey", timer.sortKey())
                 .param("activity", time(item.activityAt()))
                 .param("now", Timestamp.from(now))
                 .update();
+    }
+
+    /** What's at stake in rupees, to rank work in different currencies together; with no rate, the most there could be. */
+    private long worthPaise(WorkQueue.Item item) {
+        if (item.moneyPaise() == 0) {
+            return 0;
+        }
+        try {
+            return rates.equivalent(Money.of(item.moneyPaise(), item.currency()), Paise.INR)
+                    .minorUnits();
+        } catch (IllegalStateException noRate) {
+            return Long.MAX_VALUE;
+        }
     }
 
     private void resolve(String type, Kept gone, Instant now) {
