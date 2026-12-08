@@ -1,5 +1,7 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.identity.AuditTrail;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -7,7 +9,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,14 +31,15 @@ class AdminInsiderSignals {
     /** What gives a person admin access, or more of it: each one pages, whoever did it. */
     private static final Set<String> GRANTS = Set.of("admin.grant", "admin.role_grant");
 
-    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final int NIGHT_ENDS_AT_HOUR = 6;
 
     private final MeterRegistry registry;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final AccountProfiles profiles;
 
-    AdminInsiderSignals(MeterRegistry registry, JdbcClient jdbc, Clock clock) {
+    AdminInsiderSignals(MeterRegistry registry, JdbcClient jdbc, Clock clock, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.registry = registry;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -60,7 +62,7 @@ class AdminInsiderSignals {
         signal("solo_approval").increment();
     }
 
-    /** One audited act: admin access granted, an admin's act at night, or an export of people's data. */
+    /** One audited act: admin access granted, an admin's act in the night where they are, or an export of people's data. */
     void observed(AuditTrail.Entry entry) {
         // Before the admin-only checks: the first admin is granted by an operator command.
         if (GRANTS.contains(entry.action())) {
@@ -69,7 +71,9 @@ class AdminInsiderSignals {
         if (entry.actor().kind() != AuditTrail.Actor.Kind.ADMIN) {
             return;
         }
-        if (Instant.now(clock).atZone(INDIA).getHour() < NIGHT_ENDS_AT_HOUR) {
+        var admin = entry.actor().userId();
+        var where = admin == null ? AccountProfile.INDIA : profiles.of(admin);
+        if (Instant.now(clock).atZone(where.zone()).getHour() < NIGHT_ENDS_AT_HOUR) {
             signal("off_hours").increment();
         }
         if (EXPORTS.contains(entry.action())) {

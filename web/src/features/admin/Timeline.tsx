@@ -1,17 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "wouter";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
 import { ADMIN, adminApi, adminData } from "./api";
 import { recordHref } from "./links";
 import { Empty, PagedView } from "./ui";
-
-const IST = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Kolkata",
-});
 
 /** A kind's name, as the filter shows it. */
 const shown = (kind: string) => kind.replace(/_/g, " ");
@@ -20,7 +14,7 @@ type Subject = "user" | "host" | "session" | "payment";
 
 /**
  * The one timeline (ADR 0052), on every record's page: what each module knows about this thing, newest first, filtered by
- * kind, with a cursor. Which kinds an admin sees is the server's to say. Times are in IST, with how long ago beside them.
+ * kind, with a cursor. Which kinds an admin sees is the server's to say. Times are in the admin's own time zone, with UTC a hover away and how long ago beside them.
  */
 export function Timeline({ subject, id }: { subject: Subject; id: string }) {
   const [only, setOnly] = useState<string[]>([]);
@@ -86,7 +80,7 @@ export function Timeline({ subject, id }: { subject: Subject; id: string }) {
                 className="flex flex-col gap-1 border-b border-hairline py-2 md:flex-row md:items-baseline md:gap-4"
               >
                 <span className="tabular w-48 shrink-0 text-caption text-ink-subtle">
-                  {IST.format(new Date(event.at))} IST · <RelativeTime value={event.at} />
+                  <Moment value={event.at} /> · <RelativeTime value={event.at} />
                 </span>
                 <span className="w-24 shrink-0 text-caption text-ink-tertiary">{shown(event.kind)}</span>
                 <span className="min-w-0 text-small">

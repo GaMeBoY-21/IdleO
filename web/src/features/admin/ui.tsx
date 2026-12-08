@@ -1,3 +1,4 @@
+import { Moment } from "@/components/ui/Time";
 import { useQueryClient, type UseInfiniteQueryResult, type UseQueryResult } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { PageHeader, SectionHeader, type Crumb } from "@/components/ui/Headers";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/time";
+
 import { recordHref } from "./links";
 import { prefetchRecord } from "./recordQueries";
 import { refusal } from "./ActionSheet";
@@ -399,9 +400,7 @@ export function Timeline({
     <ol className="flex flex-col gap-2 text-small">
       {events.map((event, index) => (
         <li key={`${event.at}-${index}`} className="flex flex-wrap gap-x-2">
-          <time dateTime={event.at} className="tabular text-ink-subtle">
-            {formatDateTime(event.at)}
-          </time>
+          <Moment value={event.at} className="tabular text-ink-subtle" />
           <span className="font-medium">
             {event.from ? `${word(event.from)} → ` : ""}
             {word(event.to)}

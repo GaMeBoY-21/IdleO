@@ -76,7 +76,9 @@ A booking can ask for hosts anywhere, only in the renter's country, or only in t
 - **English stays in the code, and a language is one file** (`locales/<language>.json`) from each English sentence to its translation. The sites, the API's errors, emails, notices, PDFs and the Windows app all read that file, each at its last step before a person reads it. `scripts/words.py` collects the sentences.
 - **Numbers, money, dates and plurals** come from `Intl`, or Java's and Windows' own, in the account's language.
 - **Times are stored in UTC and shown in the account's time zone,** which starts as the browser's. A moment inside a message (`When`) is written for whoever reads it.
-- **The week hosts are paid for stays India's,** Monday to Sunday: it's one payout run for everyone.
+- **A host's week is their own.** They're paid on Monday at 10:00 in their account's time zone, and told what the week earned from Monday at 9:00. A batch is made for each moment it's payday somewhere hosts are, and a host who moves is in one batch a week whichever way they move.
+- **The console is in the admin's own time zone,** with UTC a hover away. The heat maps count UTC's hours and each admin reads them as their own.
+- **The books stay India's:** GST, TDS, the financial year, closing a month, and the days of the money reports, which have to add up to it. Nightly jobs run in India's night.
 - **Layout uses logical sides** (start and end), so a right-to-left language needs no redesign.
 
 ### The website

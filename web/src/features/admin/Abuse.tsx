@@ -5,7 +5,7 @@ import { StatusChip, Tag } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { TextArea } from "@/components/ui/Inputs";
 import { Money } from "@/components/ui/Money";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
 import { problemMessage } from "@/lib/problems";
 import { formatDateTime } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
@@ -501,9 +501,7 @@ function Summary({ found }: { found: AbuseDetail }) {
         <ol className="flex flex-col gap-2 text-small">
           {found.signals.map((signal, index) => (
             <li key={`${signal.at}-${index}`} className="flex flex-wrap gap-x-2">
-              <time dateTime={signal.at} className="tabular text-ink-subtle">
-                {formatDateTime(signal.at)}
-              </time>
+              <Moment value={signal.at} className="tabular text-ink-subtle" />
               <span className="font-medium">{SIGNALS[signal.kind] ?? signal.kind}</span>
               <span className="break-all text-ink-subtle">
                 {signal.detail}
@@ -555,7 +553,9 @@ function Summary({ found }: { found: AbuseDetail }) {
           <ol className="flex flex-col gap-2">
             {found.notes.map((note, index) => (
               <li key={`${note.at}-${index}`} className="flex flex-col gap-1 rounded-control bg-canvas p-4">
-                <p className="text-caption text-ink-subtle">{formatDateTime(note.at)}</p>
+                <p className="text-caption text-ink-subtle">
+                  <Moment value={note.at} />
+                </p>
                 <p className="whitespace-pre-wrap break-words text-body">{note.note || "(erased)"}</p>
               </li>
             ))}

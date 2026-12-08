@@ -52,7 +52,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 class Invoices {
 
-    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    static final ZoneId INDIA = Periods.INDIA;
     static final String NOT_A_TAX_INVOICE = "Not a tax invoice: GST registration pending";
 
     private static final Logger log = LoggerFactory.getLogger(Invoices.class);

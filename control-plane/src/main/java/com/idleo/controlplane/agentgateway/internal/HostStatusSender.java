@@ -209,7 +209,7 @@ class HostStatusSender {
                     .setEarnedPaise(paid.getOrDefault(job.sessionId(), HostEarnings.Earned.NONE)
                             .netPaise()));
         }
-        earnings.nextPayoutOn().ifPresent(date -> message.setNextPayoutOn(date.toString()));
+        earnings.nextPayoutOn(hostId).ifPresent(date -> message.setNextPayoutOn(date.toString()));
         earnings.lastPayout(hostId)
                 .ifPresent(payout -> message.setLastPayout(PayoutSent.newBuilder()
                         .setSentAt(Timestamp.newBuilder()

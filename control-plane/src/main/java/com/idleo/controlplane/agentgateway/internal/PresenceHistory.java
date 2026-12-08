@@ -155,14 +155,15 @@ class PresenceHistory {
         return intervals;
     }
 
-    /** How many streams the host opened each day in India, from {@code from}, newest first. */
-    List<Daily> reconnects(UUID hostId, Instant from) {
+    /** How many streams the host opened each day where its reader is, from {@code from}, newest first. */
+    List<Daily> reconnects(UUID hostId, Instant from, java.time.ZoneId zone) {
         return jdbc.sql("""
-                        select (at at time zone 'Asia/Kolkata')::date as day, count(*) as opened
+                        select (at at time zone :zone)::date as day, count(*) as opened
                         from agentgateway.presence_changes
                         where host_id = :host and state = 'online' and at >= :from
                         group by 1 order by 1 desc
                         """)
+                .param("zone", zone.getId())
                 .param("host", hostId)
                 .param("from", Timestamp.from(from))
                 .query((rs, n) -> new Daily(rs.getObject("day", java.time.LocalDate.class), rs.getLong("opened")))

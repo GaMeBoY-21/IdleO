@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import type { components } from "@/api/schema.gen";
-import { RelativeTime } from "@/components/ui/Time";
-import { formatDateTime } from "@/lib/time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
+
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { ActionButton } from "./permissions";
@@ -61,7 +61,7 @@ export function Flags() {
                     {item.paused && item.until && (
                       <span className="block text-caption text-ink-subtle">
                         {item.resumeAutomatically ? "runs again" : "expected back"}{" "}
-                        {formatDateTime(item.until)}
+                        <Moment value={item.until} />
                       </span>
                     )}
                   </Cell>

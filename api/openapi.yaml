@@ -17486,7 +17486,7 @@ components:
     ControlRoomMarketplace:
       type: object
       properties:
-        bookingsToday:
+        bookingsLastDay:
           type: integer
           format: int64
         bookingsWaiting:
@@ -17524,7 +17524,7 @@ components:
           type: integer
           format: int64
       required:
-      - bookingsToday
+      - bookingsLastDay
       - bookingsWaiting
       - busyGpuHours
       - demand
@@ -20140,9 +20140,12 @@ components:
           - string
           - "null"
           format: date-time
+        what:
+          type: string
       required:
       - flag
       - message
+      - what
     PayeeView:
       type: object
       properties:

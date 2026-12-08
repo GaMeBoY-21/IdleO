@@ -32,10 +32,16 @@ class PublicStatusController {
      * One paused part.
      *
      * @param flag its key, such as {@code bookings.new}
+     * @param what what's paused, such as "Bookings are paused": with {@code until}, what a client that knows its reader's time
+     *     zone says
      * @param message what to tell people, such as "Bookings are paused: …"
      * @param until when it's expected back, if known
      */
-    record Paused(String flag, String message, @Nullable Instant until) {}
+    record Paused(
+            String flag,
+            String what,
+            String message,
+            @Nullable Instant until) {}
 
     /**
      * @param maintenance the app is read-only now
@@ -47,7 +53,7 @@ class PublicStatusController {
     ResponseEntity<PublicStatus> status() {
         var paused = Arrays.stream(Flag.values())
                 .flatMap(flag -> flags.pause(flag).stream())
-                .map(pause -> new Paused(pause.flag().key(), pause.message(), pause.until()))
+                .map(pause -> new Paused(pause.flag().key(), pause.flag().pausedText(), pause.message(), pause.until()))
                 .toList();
         return ResponseEntity.ok()
                 .cacheControl(TEN_SECONDS)

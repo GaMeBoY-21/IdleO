@@ -143,7 +143,7 @@ class TaxExportsTests {
                         .isEqualTo(ledger(
                                 "select coalesce(sum(e.amount_paise), 0) from billing.ledger_entries e"
                                         + " join billing.settlements s on s.txn_id = e.txn_id"
-                                        + " where e.account = 'bank' and s.settled_at >= ? and s.settled_at < ?",
+                                        + " where e.account = 'bank' and e.currency = 'INR' and s.settled_at >= ? and s.settled_at < ?",
                                 from,
                                 to));
 

@@ -3,6 +3,8 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.Paydays;
+import com.idleo.controlplane.StripeApi;
 import com.idleo.controlplane.billing.HostEarnings;
 import com.idleo.controlplane.billing.SessionCharges;
 import com.idleo.controlplane.hosts.HostOwners;
@@ -20,7 +22,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 /** A host's earnings by session, summed from its {@code host_payable} ledger entries (ADR 0023). */
@@ -33,9 +34,9 @@ class HostEarningsService implements HostEarnings {
     private final Clock clock;
     private final HostOwners owners;
     private final AccountProfiles profiles;
-    private final CronExpression payoutCron;
-    private final ZoneId payoutZone;
-    private final boolean payoutsRunning;
+    private final Paydays paydays;
+    private final boolean razorpayxRunning;
+    private final StripeApi stripe;
 
     HostEarningsService(
             JdbcClient jdbc,
@@ -44,8 +45,8 @@ class HostEarningsService implements HostEarnings {
             Clock clock,
             HostOwners owners,
             AccountProfiles profiles,
-            @Value("${payouts.weekly-cron}") String payoutCron,
-            @Value("${payouts.zone}") String payoutZone,
+            Paydays paydays,
+            StripeApi stripe,
             @Value("${payouts.razorpayx.key-id:}") String razorpayKeyId,
             @Value("${payouts.razorpayx.key-secret:}") String razorpayKeySecret,
             @Value("${payouts.razorpayx.account-number:}") String razorpayAccount) {
@@ -55,11 +56,11 @@ class HostEarningsService implements HostEarnings {
         this.clock = clock;
         this.owners = owners;
         this.profiles = profiles;
-        this.payoutCron = CronExpression.parse(payoutCron);
-        this.payoutZone = ZoneId.of(payoutZone);
+        this.paydays = paydays;
+        this.stripe = stripe;
         // The same test as the payouts module's: payouts run once a key, its secret and the account to pay from are
         // set.
-        this.payoutsRunning = !razorpayKeyId.isBlank() && !razorpayKeySecret.isBlank() && !razorpayAccount.isBlank();
+        this.razorpayxRunning = !razorpayKeyId.isBlank() && !razorpayKeySecret.isBlank() && !razorpayAccount.isBlank();
     }
 
     @Override
@@ -121,12 +122,12 @@ class HostEarningsService implements HostEarnings {
     }
 
     @Override
-    public Optional<LocalDate> nextPayoutOn() {
-        if (!payoutsRunning) {
+    public Optional<LocalDate> nextPayoutOn(UUID hostId) {
+        var owner = owners.ownerOf(hostId).map(profiles::of).orElse(AccountProfile.INDIA);
+        if (owner.inIndia() ? !razorpayxRunning : !stripe.enabled()) {
             return Optional.empty();
         }
-        var next = payoutCron.next(Instant.now(clock).atZone(payoutZone));
-        return Optional.ofNullable(next).map(at -> at.toLocalDate());
+        return Optional.of(LocalDate.ofInstant(paydays.next(Instant.now(clock), owner.zone()), owner.zone()));
     }
 
     @Override

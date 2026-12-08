@@ -85,7 +85,7 @@ Account offered switches for five kinds that nothing sent. Each now has its even
 | top-up-confirmed | renter | a top-up's credit is posted (`TopUpConfirmed`, in the ledger's transaction) | top-up |
 | new-device-sign-in | the person | a sign-in from a kind of browser and system the account hasn't used in the security log's year, or a command line is approved (`NewDeviceSignedIn`) | sign-in |
 | outputs-expiring | renter | 3 days before a completed session's outputs are deleted (`OutputsExpiring`); sessions due within a day of each other are one notice | session |
-| weekly-earnings | owner | from Monday 9 am in India, if their machines earned anything the week before (`WeekEarned`) | week |
+| weekly-earnings | owner | from Monday 9 am where they are (ADR 0066), if their machines earned anything the week before (`WeekEarned`) | week |
 | agent-update-needed | owner | a machine connects with an app older than the oldest supported release and no update is on its way to it (`HostUpdateNeeded`) | machine and oldest release |
 
 - **A new device is told by its family, not its exact browser.** The security log's `device` hash changes with every browser update, which would be a false alarm each month. `device_family` is the same hash with every version number left out. The browser's own words are still never stored.

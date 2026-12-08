@@ -307,7 +307,7 @@ class ControlRoomTests {
                     assertThat(row.within7()).isZero();
                     assertThat(row.whole7()).isFalse();
                 });
-        assertThat(ControlRoomCohorts.since(now)).isEqualTo(Instant.parse("2026-08-23T18:30:00Z"));
+        assertThat(ControlRoomCohorts.since(now)).isEqualTo(Instant.parse("2026-08-24T00:00:00Z"));
     }
 
     private static com.idleo.controlplane.ControlRoom.Reached signUp(UUID person, Instant at) {

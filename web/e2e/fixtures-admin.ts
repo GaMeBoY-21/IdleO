@@ -639,7 +639,7 @@ export const controlRoom = {
   marketplace: {
     sessionsRunning: sessions.sessions.filter((each) => each.state === "RUNNING").length,
     bookingsWaiting: 0,
-    bookingsToday: sessions.sessions.length,
+    bookingsLastDay: sessions.sessions.length,
     matchP50Seconds: 2.4,
     matchP95Seconds: 9.8,
     startsAttempted: 12,

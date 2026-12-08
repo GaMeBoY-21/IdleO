@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import type { components } from "@/api/schema.gen";
 import { cn } from "@/lib/cn";
+import { hourHere } from "@/lib/time";
 import { Empty } from "./ui";
 
 /**
@@ -11,7 +12,11 @@ type HeatCell = components["schemas"]["ControlRoomCell"];
 
 const SHADES = ["", "bg-live/10", "bg-live/15", "bg-live/20", "bg-live/30"];
 
-/** A GPU model by hour of day in India, each cell shaded by its share of the busiest, with its value for a screen reader. */
+/** UTC's hours, as the API counts them, in the order and the words of the reader's own day. */
+const hoursHere = () =>
+  Array.from({ length: 24 }, (_, hour) => ({ hour, ...hourHere(hour) })).sort((a, b) => a.at - b.at);
+
+/** A GPU model by hour of the reader's day, each cell shaded by its share of the busiest, with its value for a screen reader. */
 export function Heatmap({
   caption,
   cells,
@@ -22,6 +27,7 @@ export function Heatmap({
   /** The list behind a cell, when it has one: its number then opens it. */
   href?: (model: string, hour: number) => string | null;
 }) {
+  const hours = hoursHere();
   const rows = [...new Set(cells.map((cell) => cell.model))].sort();
   const most = Math.max(0, ...cells.map((cell) => cell.value));
   if (rows.length === 0) {
@@ -36,9 +42,9 @@ export function Heatmap({
             <th scope="col" className="pe-2 text-start font-medium">
               GPU model
             </th>
-            {Array.from({ length: 24 }, (_, hour) => (
+            {hours.map(({ hour, label }, index) => (
               <th key={hour} scope="col" className="w-6 text-center font-normal text-ink-subtle">
-                {hour % 6 === 0 ? hour : <span className="sr-only">{hour}</span>}
+                {index % 6 === 0 ? label : <span className="sr-only">{label}</span>}
               </th>
             ))}
           </tr>
@@ -49,7 +55,7 @@ export function Heatmap({
               <th scope="row" className="pe-2 text-start font-medium whitespace-nowrap">
                 {model}
               </th>
-              {Array.from({ length: 24 }, (_, hour) => {
+              {hours.map(({ hour, label }) => {
                 const value = cells.find((cell) => cell.model === model && cell.hour === hour)?.value ?? 0;
                 const shade = most === 0 || value === 0 ? 0 : Math.max(1, Math.ceil((4 * value) / most));
                 return (
@@ -58,19 +64,19 @@ export function Heatmap({
                       <Link
                         href={href(model, hour) ?? ""}
                         className="flex h-6 w-full items-center justify-center text-caption tabular"
-                        title={`${model} at ${hour}:00: ${value}`}
+                        title={`${model} at ${label}: ${value}`}
                       >
                         {value}
                         <span className="sr-only">
                           {" "}
-                          at {hour}:00, {model}: open these bookings
+                          at {label}, {model}: open these bookings
                         </span>
                       </Link>
                     ) : (
                       value > 0 && (
                         <span className="flex h-6 items-center justify-center text-caption tabular">
                           {Math.round(value * 10) / 10}
-                          <span className="sr-only"> at {hour}:00</span>
+                          <span className="sr-only"> at {label}</span>
                         </span>
                       )
                     )}

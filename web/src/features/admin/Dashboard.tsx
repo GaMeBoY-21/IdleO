@@ -1,3 +1,4 @@
+import { hourHere } from "@/lib/time";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heatmap } from "./HeatGrid";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -175,7 +176,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
                 value={market.bookingsWaiting}
                 href="/admin/sessions/?state=REQUESTED"
               />
-              <Figure label="Booked today" value={market.bookingsToday} href="/admin/sessions/" />
+              <Figure label="Booked in 24 h" value={market.bookingsLastDay} href="/admin/sessions/" />
               <Figure
                 label="Time to match"
                 value={market.matchP50Seconds == null ? "—" : `${market.matchP50Seconds} s`}
@@ -250,13 +251,10 @@ function Panels({ figures }: { figures: ControlRoom }) {
           </Table>
           <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
             <Heatmap
-              caption="Demand: session-hours by hour of day, India, last 7 days"
+              caption="Demand: session-hours by hour of your day, last 7 days"
               cells={market?.demand ?? []}
             />
-            <Heatmap
-              caption="Supply: hosts online by hour of day, India, last 7 days"
-              cells={supply.supply}
-            />
+            <Heatmap caption="Supply: hosts online by hour of your day, last 7 days" cells={supply.supply} />
           </div>
         </Panel>
       )}
@@ -441,7 +439,7 @@ function behind(cell: DemandCell, measure: DemandMeasure, since: string): string
 }
 
 /**
- * What was asked for, what ran and what ended without a host, by GPU class and hour in India, over the last 7 days. A
+ * What was asked for, what ran and what ended without a host, by GPU class and hour of the reader's day, over the last 7 days. A
  * booking names the memory it needs and not a model, so a class is what was asked for. The table under the heatmap holds
  * every figure again, and each opens the bookings behind it.
  */
@@ -473,12 +471,12 @@ function Demand({ cells }: { cells: DemandCell[] }) {
       />
       <Table
         caption="Every hour with a booking, the most missed first"
-        columns={["GPU class", "Hour, India", "Asked", "Served", "Missed"]}
+        columns={["GPU class", "From", "Asked", "Served", "Missed"]}
       >
         {worstFirst.map((cell) => (
           <Row key={`${cell.classMb}-${cell.hour}`}>
             <Cell>{cell.gpu}</Cell>
-            <Cell className="tabular">{`${String(cell.hour).padStart(2, "0")}:00`}</Cell>
+            <Cell className="tabular">{hourHere(cell.hour).label}</Cell>
             {(["asked", "served", "gap"] as const).map((each) => (
               <Cell key={each} className="tabular">
                 {cell[each] === 0 ? (
@@ -488,7 +486,7 @@ function Demand({ cells }: { cells: DemandCell[] }) {
                     {cell[each]}
                     <span className="sr-only">
                       {" "}
-                      {DEMAND_WORDS[each]}, {cell.gpu} at {cell.hour}:00: open these bookings
+                      {DEMAND_WORDS[each]}, {cell.gpu} at {hourHere(cell.hour).label}: open these bookings
                     </span>
                   </Link>
                 )}

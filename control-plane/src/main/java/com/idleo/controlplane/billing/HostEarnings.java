@@ -63,6 +63,6 @@ public interface HostEarnings {
     /** The latest payout that took the host's earnings, if any has. */
     Optional<Payout> lastPayout(UUID hostId);
 
-    /** The date of the next weekly payout in India, while payouts are running; none while they aren't. */
-    Optional<LocalDate> nextPayoutOn();
+    /** The date of its owner's next weekly payout, where they are, while payouts are running; none while they aren't. */
+    Optional<LocalDate> nextPayoutOn(UUID hostId);
 }

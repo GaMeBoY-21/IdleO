@@ -2,9 +2,18 @@
  * Times as renters read them (web/DESIGN.md "Times"): relative where it's about how long ago ("started 18 min ago"),
  * with the exact time, in the account's language and time zone (ADR 0066), a hover away; never seconds unless they matter.
  */
+import { config } from "@/config";
 import { dateFormat, region } from "./region";
 
 const dateTime = /* @__PURE__ */ dateFormat({ dateStyle: "medium", timeStyle: "short" });
+const inUtc = /* @__PURE__ */ dateFormat({
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
 const time = /* @__PURE__ */ dateFormat({ timeStyle: "short" });
 const dayMonth = /* @__PURE__ */ dateFormat({ day: "numeric", month: "short" });
 const date = /* @__PURE__ */ dateFormat({ dateStyle: "medium" });
@@ -31,6 +40,48 @@ export function dayHeading(value: string, now: number): string {
 }
 
 export const formatDateTime = (iso: string) => dateTime(iso);
+
+/** The exact moment, for a hover: in the reader's time zone, and for an admin in UTC too, as logs and other admins have it. */
+export const exactly = (iso: string): string =>
+  config.site === "admin" ? `${dateTime(iso)} · ${inUtc(iso)} UTC` : dateTime(iso);
+
+/** How far a time zone is ahead of UTC at a moment, in milliseconds. */
+function ahead(at: number, timeZone: string | undefined): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+    })
+      .formatToParts(at)
+      .map(({ type, value }) => [type, Number(value)]),
+  ) as Record<"year" | "month" | "day" | "hour" | "minute", number>;
+  const there = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  return there - Math.floor(at / 60_000) * 60_000;
+}
+
+/** When a date typed as YYYY-MM-DD starts in a time zone, the reader's unless it's given; null when it isn't a date. */
+export function midnight(date: string, timeZone = region().timeZone): string | null {
+  const utc = /^\d{4}-\d{2}-\d{2}$/.test(date.trim()) ? Date.parse(`${date.trim()}T00:00:00Z`) : NaN;
+  if (Number.isNaN(utc)) {
+    return null;
+  }
+  // Twice: the first guess may be on the other side of a clock change.
+  const guess = utc - ahead(utc, timeZone);
+  return new Date(utc - ahead(guess, timeZone)).toISOString();
+}
+
+/** One of UTC's hours as the reader's clock has it: 4 is "09:30" in India; `at` is minutes into their day. */
+export function hourHere(utcHour: number): { label: string; at: number } {
+  const today = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+  const at = (((utcHour * 60 + ahead(today, region().timeZone) / 60_000) % 1440) + 1440) % 1440;
+  const two = (value: number) => String(value).padStart(2, "0");
+  return { label: `${two(Math.floor(at / 60))}:${two(at % 60)}`, at };
+}
 export const formatTime = (value: string | number) => time(value);
 /** A day without its year: 21 Oct. */
 export const formatDayMonth = (value: string | number) => dayMonth(value);

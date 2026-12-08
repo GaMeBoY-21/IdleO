@@ -88,9 +88,10 @@ Before going live, with the product owner's own test keys and a staging stack th
 
 ## The weekly batch
 
-Every Monday at 10:00 India time a batch is prepared (ADR 0055): a preview of everyone with an active UPI ID (and a
-verified PAN) who has at least ₹100 available, one payout each for all their machines, and of everyone left out, with
-why. The day before, at 10:00, RazorpayX's balance is checked against what's due. Nothing is paid until the batch is
+Every Monday at 10:00 where a host is (their account's time zone, ADR 0066) a batch is prepared (ADR 0055), so there is one
+for each time zone with hosts in it, India's at 10:00 India time. It's a preview of everyone there with an active UPI ID (and a
+verified PAN) or Stripe account who has at least ₹100 available, one payout each for all their machines, and of everyone left out, with
+why. The day before India's, at 10:00, RazorpayX's balance is checked against what's due. Nothing is paid until the batch is
 released:
 
 1. In the console's Payouts, open the batch (Review and release). Each host shows the gross, what's recovered from what

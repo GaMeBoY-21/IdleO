@@ -15,6 +15,7 @@ import com.idleo.controlplane.billing.HostPayouts;
 import com.idleo.controlplane.billing.PayoutHolds;
 import com.idleo.controlplane.razorpay.FakeRazorpayX;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -293,7 +294,10 @@ class PayoutsTests {
         runs.weekly();
         // The week's batch is a preview until it's released (ADR 0055): the held account is left out of it.
         var batch = jdbc.queryForObject(
-                "select id from payouts.runs where kind = 'weekly' order by started_at desc limit 1", UUID.class);
+                "select r.id from payouts.runs r join payouts.batch_items i on i.run_id = r.id"
+                        + " where r.kind = 'weekly' and i.user_id = ?",
+                UUID.class,
+                held.id());
         assertThat(jdbc.queryForObject(
                         "select left_out from payouts.batch_items where run_id = ? and user_id = ?",
                         String.class,
@@ -339,11 +343,67 @@ class PayoutsTests {
 
         // A day nobody else's test runs on: the weekly run claims it once.
         clock.advance(Duration.ofDays(700));
-        int before = jdbc.queryForObject("select count(*) from payouts.runs where kind = 'weekly'", Integer.class);
         runs.weekly();
         runs.weekly();
-        assertThat(jdbc.queryForObject("select count(*) from payouts.runs where kind = 'weekly'", Integer.class))
-                .isEqualTo(before + 1);
+        assertThat(jdbc.queryForList(
+                        "select cast(r.pays_at at time zone 'Asia/Kolkata' as text) from payouts.runs r"
+                                + " join payouts.batch_items i on i.run_id = r.id where r.kind = 'weekly' and i.user_id = ?",
+                        String.class,
+                        owner.id()))
+                .singleElement()
+                .asString()
+                .as("a Monday in India, in one batch")
+                .endsWith("10:00:00");
+    }
+
+    @Test
+    void aHostIsPaidOnTheirOwnMondayAndOnceAWeekWhicheverWayTheyMove() throws Exception {
+        var owner = payees.earningAndVerified(200_000);
+        // Somebody else in each, so each has its own batch.
+        var indian = payees.earningAndVerified(200_000);
+        var berliner = payees.earningAndVerified(200_000);
+        var late = payees.earningAndVerified(200_000);
+        jdbc.update("update payouts.methods set confirmed_at = '2032-08-16T08:02:00Z' where user_id = ?", late.id());
+        move(owner, "Europe/Berlin");
+        move(berliner, "Europe/Berlin");
+        // Monday 9 August 2032: the batch is Berlin's, at 10:00 there.
+        clock.advance(Duration.between(clock.instant(), Instant.parse("2032-08-09T07:59:00Z")));
+        runs.weekly();
+        assertThat(batches(owner)).as("10:00 hasn't come in Berlin this week").containsExactly("2032-08-02T08:00:00Z");
+        assertThat(runs.nextPayday(owner.id())).isEqualTo("2032-08-09T08:00:00Z");
+        clock.advance(Duration.ofMinutes(1));
+        runs.weekly();
+        assertThat(batches(owner)).containsExactly("2032-08-02T08:00:00Z", "2032-08-09T08:00:00Z");
+
+        // They fly west: New York's Monday comes later the same day, and they've been paid.
+        move(owner, "America/New_York");
+        clock.advance(Duration.ofHours(8));
+        runs.weekly();
+        assertThat(batches(owner)).hasSize(2);
+
+        // And to India, just after its Monday 10:00: theirs is missed, so the next batch made has them.
+        clock.advance(Duration.between(clock.instant(), Instant.parse("2032-08-16T05:00:00Z")));
+        runs.weekly();
+        assertThat(batches(indian)).last().isEqualTo("2032-08-16T04:30:00Z");
+        move(owner, "Asia/Kolkata");
+        runs.weekly();
+        assertThat(batches(owner)).hasSize(2);
+        clock.advance(Duration.between(clock.instant(), Instant.parse("2032-08-16T08:05:00Z")));
+        runs.weekly();
+        assertThat(batches(owner)).hasSize(3).last().isEqualTo("2032-08-16T08:00:00Z");
+        assertThat(batches(late)).as("said where only after their Monday").isEmpty();
+    }
+
+    private void move(Payees.Owner owner, String zone) {
+        jdbc.update("update identity.users set time_zone = ? where id = ?", zone, owner.id());
+    }
+
+    private List<String> batches(Payees.Owner owner) {
+        return jdbc.query(
+                "select r.pays_at from payouts.runs r join payouts.batch_items i on i.run_id = r.id"
+                        + " where r.kind = 'weekly' and i.user_id = ? order by r.pays_at",
+                (rs, n) -> rs.getTimestamp(1).toInstant().toString(),
+                owner.id());
     }
 
     @Test

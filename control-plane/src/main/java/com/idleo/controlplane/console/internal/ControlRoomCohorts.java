@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,11 +34,11 @@ final class ControlRoomCohorts {
 
     /** When the oldest cohort shown starts. */
     static Instant since(Instant now) {
-        return week(now).minusWeeks(WEEKS - 1L).atStartOfDay(ControlRoom.INDIA).toInstant();
+        return week(now).minusWeeks(WEEKS - 1L).atStartOfDay(ZoneOffset.UTC).toInstant();
     }
 
     private static LocalDate week(Instant at) {
-        return LocalDate.ofInstant(at, ControlRoom.INDIA).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return LocalDate.ofInstant(at, ZoneOffset.UTC).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     private record StepKey(LocalDate week, String funnel, int order, String step) {}

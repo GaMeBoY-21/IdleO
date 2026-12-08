@@ -52,7 +52,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class PaymentReconciliation {
 
-    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    static final ZoneId INDIA = Periods.INDIA;
 
     private static final Logger log = LoggerFactory.getLogger(PaymentReconciliation.class);
 

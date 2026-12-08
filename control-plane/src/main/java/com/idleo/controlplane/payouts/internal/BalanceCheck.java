@@ -2,6 +2,7 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.OneAtATime;
+import com.idleo.controlplane.Paydays;
 import com.idleo.controlplane.billing.HostPayouts;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -20,7 +21,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /**
- * The day before payday (ADR 0040): RazorpayX's available balance against what the next run would pay, everyone with a
+ * The day before payday in India (ADR 0040), for the hosts RazorpayX pays: RazorpayX's available balance against what the next run would pay, everyone with a
  * UPI ID payouts may go to and at least the minimum payable. Too little means payouts will queue (RazorpayX's own
  * behaviour with {@code queue_if_low_balance}), so {@code payouts.balance.short} turns 1 and PayoutBalanceLow fires a
  * day ahead, while there's time to add funds.
@@ -33,7 +34,7 @@ class BalanceCheck {
     private final JdbcClient jdbc;
     private final RazorpayXClient razorpayx;
     private final HostPayouts ledger;
-    private final PayoutRuns runs;
+    private final Paydays paydays;
     private final PayoutsProperties properties;
     private final IdGenerator ids;
     private final OneAtATime oneAtATime;
@@ -45,7 +46,7 @@ class BalanceCheck {
             JdbcClient jdbc,
             RazorpayXClient razorpayx,
             HostPayouts ledger,
-            PayoutRuns runs,
+            Paydays paydays,
             PayoutsProperties properties,
             IdGenerator ids,
             OneAtATime oneAtATime,
@@ -55,7 +56,7 @@ class BalanceCheck {
         this.jdbc = jdbc;
         this.razorpayx = razorpayx;
         this.ledger = ledger;
-        this.runs = runs;
+        this.paydays = paydays;
         this.properties = properties;
         this.ids = ids;
         this.oneAtATime = oneAtATime;
@@ -83,9 +84,10 @@ class BalanceCheck {
 
     /** Checks now, for the next payday. */
     Check check() {
-        var payday = LocalDate.ofInstant(runs.nextPayday(), zone);
+        var payday = LocalDate.ofInstant(paydays.next(clock.instant(), zone), zone);
         long due = 0;
-        for (var userId : jdbc.sql("select user_id from payouts.methods where state = 'active'")
+        for (var userId : jdbc.sql(
+                        "select user_id from payouts.methods where state = 'active' and provider = 'razorpayx'")
                 .query(UUID.class)
                 .list()) {
             long payable = ledger.position(userId).payablePaise();

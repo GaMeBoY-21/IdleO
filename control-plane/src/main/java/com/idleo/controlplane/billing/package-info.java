@@ -32,7 +32,7 @@
  *       of kind {@code session_earning}, {@code lost_minutes_refunded} or {@code refunded_to_renter}. Nothing is paid out or held in
  *       payouts move it on (ADR 0040).
  *   <li>{@code GET /v1/earnings?cursor=…&limit=…}: the same across every machine the user owns, removed ones
- *       too (ADR 0023): the total, this week's (Monday to Sunday, IST), the minutes rented this week, each of the
+ *       too (ADR 0023): the total, this week's (Monday to Sunday in the owner's time zone), the minutes rented this week, each of the
  *       last 7 days, each machine's total, and a paged history in which lost-time givebacks and refunds to renters
  *       ("Refunded to renter") are negative entries, and an entry whose session has an open report is {@code
  *       payoutHeld}.

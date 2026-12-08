@@ -95,7 +95,7 @@ const hourLabel = (hour: number) =>
   hour === 0 ? "12a" : hour === 12 ? "12p" : hour < 12 ? `${hour}` : `${hour - 12}`;
 
 /**
- * "Demand for your GPU" (ADR 0058): when renters asked for a GPU this laptop could run, by hour in India over the last
+ * "Demand for your GPU" (ADR 0058): when renters asked for a GPU this laptop could run, by hour of the owner's day over the last
  * 28 days, from the platform's own bookings and the ones that found no host; and what similar laptops ask, from its
  * price band. With too few bookings it says so rather than draw a pattern from noise.
  */

@@ -103,7 +103,7 @@ groups:
           summary: An admin exported personal data.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#admin-personal-data-export
       - alert: AdminActionAtNight
-        # Any audited admin action between 00:00 and 06:00 IST.
+        # Any audited admin action between 00:00 and 06:00 in the admin's own time zone.
         expr: sum(increase(admin_insider_signal_total{job="control-plane",kind="off_hours"}[1h])) > 0
         labels:
           severity: digest

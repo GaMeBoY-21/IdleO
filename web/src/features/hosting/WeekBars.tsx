@@ -8,7 +8,7 @@ type Week = components["schemas"]["EarningsWeek"];
 
 const weekday = dateFormat({ weekday: "long", timeZone: "UTC" });
 
-/** The day's date is a calendar date in India; read as UTC midnight it names the same weekday everywhere. */
+/** The day's date is a calendar date where the owner is; read as UTC midnight it names the same weekday everywhere. */
 const dayName = (date: string) => weekday(new Date(`${date}T00:00:00Z`));
 
 /**

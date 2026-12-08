@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.BookingWaits;
 import com.idleo.controlplane.ControlPlaneTest;
-import com.idleo.controlplane.ControlRoom;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestUsers;
@@ -65,11 +64,9 @@ class UnmetDemandTests {
 
         var created = jdbc.queryForObject(
                 "select created_at from sessions.sessions where id = ?", java.sql.Timestamp.class, id);
-        int hour = created.toInstant().atZone(ControlRoom.INDIA).getHour();
-        var row = jdbc.queryForMap(
-                "select gpu_class_mb, asked_hour, why from sessions.unmet_bookings where session_id = ?", id);
+        int hour = created.toInstant().atOffset(java.time.ZoneOffset.UTC).getHour();
+        var row = jdbc.queryForMap("select gpu_class_mb, why from sessions.unmet_bookings where session_id = ?", id);
         assertThat(row.get("gpu_class_mb")).isEqualTo(MEMORY_NOBODY_HAS);
-        assertThat(((Number) row.get("asked_hour")).intValue()).isEqualTo(hour);
         assertThat(row.get("why")).isEqualTo("no_candidate");
 
         var cell = room.demand(clock.instant()).stream()

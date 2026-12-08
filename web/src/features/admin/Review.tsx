@@ -3,7 +3,7 @@ import { useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { RelativeTime } from "@/components/ui/Time";
 import { formatMoney } from "@/lib/money";
-import { formatDateTime } from "@/lib/time";
+import { exactly } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminReviewMinute } from "./api";
 import { AdminPage, Cell, Empty, Id, PagedView, Row, RowLink, SmallSelect, Table } from "./ui";
@@ -88,7 +88,7 @@ export function Review() {
                   </RowLink>
                 </Cell>
                 <Cell className="tabular">
-                  <span title={formatDateTime(minute.minuteAt)}>
+                  <span title={exactly(minute.minuteAt)}>
                     {minute.minuteIndex}
                     {minute.attempt === null ? "" : `, attempt ${minute.attempt}`}
                   </span>

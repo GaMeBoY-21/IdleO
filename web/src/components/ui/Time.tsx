@@ -1,5 +1,5 @@
 import { useNow } from "@/lib/clock";
-import { formatDateTime, formatElapsed, formatRelative } from "@/lib/time";
+import { exactly, formatDateTime, formatElapsed, formatRelative } from "@/lib/time";
 
 /**
  * A moment that has happened, relative to now ("started 18 min ago"), with the exact time in its `datetime` and its
@@ -16,11 +16,19 @@ export function RelativeTime({
   className?: string;
 }) {
   const now = useNow("half-minute");
-  const exact = formatDateTime(value);
   return (
-    <time dateTime={value} title={exact} className={className}>
+    <time dateTime={value} title={exactly(value)} className={className}>
       {prefix ? `${prefix} ` : ""}
       {formatRelative(value, Math.max(now, new Date(value).getTime()))}
+    </time>
+  );
+}
+
+/** A moment written out, "8 Dec 2026, 3:00 pm", in the reader's time zone, with the exact time a hover away. */
+export function Moment({ value, className }: { value: string; className?: string }) {
+  return (
+    <time dateTime={value} title={exactly(value)} className={className}>
+      {formatDateTime(value)}
     </time>
   );
 }

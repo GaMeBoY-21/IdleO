@@ -2,7 +2,7 @@ package com.idleo.controlplane;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
@@ -16,9 +16,6 @@ import org.jspecify.annotations.Nullable;
  */
 public interface Flags {
 
-    /** India's time, which a refusal's expected end is told in. */
-    ZoneId INDIA = ZoneId.of("Asia/Kolkata");
-
     /**
      * A paused flag.
      *
@@ -26,14 +23,17 @@ public interface Flags {
      */
     record Pause(Flag flag, @Nullable Instant until) {
 
-        /** "Bookings are paused: …", with the expected end when there is one, for a refusal and the app's banner. */
+        /**
+         * "Bookings are paused: …", with the expected end when there is one, for a refusal and the website. It's in UTC: nobody
+         * knows where its reader is. The app writes its own from {@link Flag#pausedText} and {@code until}.
+         */
         public String message() {
             var end = until == null
                     ? "we'll be back as soon as we can."
                     : "we expect to be back by "
                             + DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
-                                    .format(until.atZone(INDIA))
-                            + " India time.";
+                                    .format(until.atZone(ZoneOffset.UTC))
+                            + " UTC.";
             return flag.pausedText() + ": " + end;
         }
     }

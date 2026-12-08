@@ -406,7 +406,8 @@ billing:
     abandon-sweep-every: 10m
 
 # Paying hosts (ADR 0040, docs/runbooks/payouts.md); what the law decides is legal.payouts and legal.tds. Every Monday
-# at 10:00 in India, everyone with a checked UPI ID and at least minimum-paise available is paid; the day before, the
+# at 10:00 where they are (weekly-cron, in each host's own time zone, looked at every weekly-every), everyone with somewhere to be
+# paid and at least minimum-paise available is; the day before it's India's payday, the
 # RazorpayX balance is checked against it; at 03:45 RazorpayX's payouts of the day before are reconciled with ours.
 # Payouts RazorpayX didn't accept are sent again every send-every; one with no news for poll-after is fetched. A changed
 # UPI ID holds payouts for change-hold; a name match below name-match-threshold goes to an admin; a person may check a
@@ -417,6 +418,7 @@ payouts:
   host-site-url: ${NOTIFICATIONS_HOST_SITE_URL:http://localhost:3003}
   minimum-paise: 10000
   weekly-cron: "0 0 10 * * MON"
+  weekly-every: 1m
   balance-check-cron: "0 0 10 * * SUN"
   reconciliation-cron: "0 45 3 * * *"
   reconciliation-count-every: 1m

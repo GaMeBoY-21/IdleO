@@ -5,10 +5,10 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { useState, type ReactNode } from "react";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
 import { formatMoney, parseMoney, currencySign } from "@/lib/money";
 import { reasonTitle } from "@/lib/reports";
-import { formatDateTime } from "@/lib/time";
+import { exactly, formatDateTime } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import {
   ADMIN,
@@ -260,7 +260,7 @@ function Summary({ found }: { found: AdminDispute }) {
           [
             "Sent",
             <span key="sent" className="tabular">
-              {formatDateTime(dispute.createdAt)}
+              <Moment value={dispute.createdAt} />
             </span>,
           ],
           ["Renter", <Id key="renter" value={dispute.renterId} page="user" />],
@@ -270,7 +270,7 @@ function Summary({ found }: { found: AdminDispute }) {
             "Ran",
             session.startedAt ? (
               <span key="ran" className="tabular">
-                {formatDateTime(session.startedAt)} to {formatDateTime(session.endedAt)}
+                <Moment value={session.startedAt} /> to {formatDateTime(session.endedAt)}
               </span>
             ) : (
               "never ran"
@@ -331,7 +331,7 @@ function decision(dispute: AdminDisputeSummary): [string, ReactNode][] {
     [
       "Decided",
       <span key="at" className="tabular">
-        {dispute.resolvedAt ? formatDateTime(dispute.resolvedAt) : "—"}
+        {dispute.resolvedAt ? <Moment value={dispute.resolvedAt} /> : "—"}
       </span>,
     ],
   ];
@@ -419,7 +419,7 @@ function Minutes({ usage }: { usage: AdminUsage }) {
           {summary.unusual.map((minute) => (
             <Row key={`${minute.minuteIndex}-${minute.minuteAt}`}>
               <Cell className="tabular">
-                <span title={formatDateTime(minute.minuteAt)}>{minute.minuteIndex}</span>
+                <span title={exactly(minute.minuteAt)}>{minute.minuteIndex}</span>
               </Cell>
               <Cell>
                 {minute.agentReported ? `reported, attempt ${minute.agentAttempt}` : "didn't report"}

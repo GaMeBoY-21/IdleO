@@ -4,8 +4,8 @@ import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
-import { RelativeTime } from "@/components/ui/Time";
-import { formatDateTime } from "@/lib/time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
+
 import { ADMIN, adminApi, adminData, type AdminChargeback } from "./api";
 import { RECORDS } from "./recordQueries";
 import { word } from "./words";
@@ -97,7 +97,7 @@ function ChargebackList() {
             {rows.map((chargeback) => (
               <Row key={chargeback.id}>
                 <Cell className={dueSoon(chargeback, now) ? "font-semibold text-danger tabular" : "tabular"}>
-                  {chargeback.respondBy ? formatDateTime(chargeback.respondBy) : "—"}
+                  {chargeback.respondBy ? <Moment value={chargeback.respondBy} /> : "—"}
                 </Cell>
                 <Cell>
                   <RelativeTime value={chargeback.openedAt} />
@@ -152,7 +152,7 @@ function ChargebackRecord({ id }: { id: string }) {
                 [
                   "Evidence due",
                   <span key="due" className="tabular">
-                    {found.respondBy ? formatDateTime(found.respondBy) : "—"}
+                    {found.respondBy ? <Moment value={found.respondBy} /> : "—"}
                   </span>,
                 ],
                 ["Disputed", <Money key="amount" paise={found.amountPaise} currency={found.currency} />],
@@ -204,7 +204,7 @@ function ChargebackRecord({ id }: { id: string }) {
                     [
                       "When",
                       <span key="when" className="tabular">
-                        {found.payment.paidAt ? formatDateTime(found.payment.paidAt) : "—"}
+                        {found.payment.paidAt ? <Moment value={found.payment.paidAt} /> : "—"}
                       </span>,
                     ],
                     ["Razorpay's ids", `${found.payment.orderId} · ${found.payment.paymentId ?? "—"}`],

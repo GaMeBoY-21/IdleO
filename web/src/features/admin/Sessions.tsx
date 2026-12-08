@@ -1,3 +1,4 @@
+import { hourHere, midnight } from "@/lib/time";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useMemo, useState } from "react";
@@ -57,11 +58,6 @@ const STATES = [
   "ENDED_REFUNDED",
 ];
 
-/** A date typed as YYYY-MM-DD, as midnight in India; empty when not given or not a date. */
-function indiaMidnight(date: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00+05:30`).toISOString() : "";
-}
-
 function SessionSearch({ user, host }: { user: string; host: string }) {
   const [asked, setAsked] = useListParams({
     session: "",
@@ -82,8 +78,8 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
   const sessions = useInfiniteQuery({
     queryKey: [ADMIN, "sessions", asked, view],
     queryFn: ({ pageParam }) => {
-      const from = asked.since || indiaMidnight(asked.from);
-      const to = indiaMidnight(asked.to);
+      const from = asked.since || (midnight(asked.from) ?? "");
+      const to = midnight(asked.to) ?? "";
       return adminData(
         adminApi.GET("/admin/v1/sessions", {
           params: {
@@ -114,10 +110,10 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
         filters={{ session: "id", user: "user", host: "host" }}
         extra={{
           ...(asked.state ? { state: asked.state.toUpperCase() } : {}),
-          ...(asked.since || indiaMidnight(asked.from)
-            ? { from: asked.since || indiaMidnight(asked.from) }
+          ...(asked.since || (midnight(asked.from) ?? "")
+            ? { from: asked.since || (midnight(asked.from) ?? "") }
             : {}),
-          ...(indiaMidnight(asked.to) ? { to: indiaMidnight(asked.to) } : {}),
+          ...(midnight(asked.to) ? { to: midnight(asked.to)! } : {}),
           ...(asked.demandClass ? { demandClass: asked.demandClass } : {}),
           ...(asked.demandHour ? { demandHour: asked.demandHour } : {}),
           ...(asked.served ? { served: asked.served } : {}),
@@ -125,8 +121,8 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
       />
       {asked.demandClass && (
         <p role="status" className="flex flex-wrap items-center gap-2 text-small">
-          Bookings for a {Math.round(Number(asked.demandClass) / 1_000)} GB GPU asked at {asked.demandHour}:00
-          in India, over the last 7 days.
+          Bookings for a {Math.round(Number(asked.demandClass) / 1_000)} GB GPU asked from{" "}
+          {hourHere(Number(asked.demandHour)).label}, over the last 7 days.
           <Link
             href="/admin/sessions/"
             className="inline-flex min-h-touch items-center underline underline-offset-4 md:min-h-9"

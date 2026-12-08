@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * An owner's machines earned something in a finished week, Monday to Sunday in India (ADR 0026).
+ * An owner's machines earned something in a finished week, Monday to Sunday where the owner is (ADR 0026, ADR 0066).
  *
  * @param weekStart its Monday
  * @param netPaise what they earned, less what was given back: the same figure as the owner's Earnings

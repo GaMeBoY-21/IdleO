@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.BookingWaits;
 import com.idleo.controlplane.ControlPlaneTest;
-import com.idleo.controlplane.ControlRoom;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.internal.TestCredit;
 import java.util.UUID;
@@ -69,7 +68,7 @@ class DemandTests {
         int hour = jdbc.queryForObject(
                         "select created_at from sessions.sessions where id = ?", java.sql.Timestamp.class, id)
                 .toInstant()
-                .atZone(ControlRoom.INDIA)
+                .atZone(com.idleo.controlplane.AccountProfile.INDIA.zone())
                 .getHour();
 
         var after = demand(host, MEMORY);

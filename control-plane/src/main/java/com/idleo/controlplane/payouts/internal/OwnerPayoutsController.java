@@ -131,7 +131,7 @@ class OwnerPayoutsController {
      * @param payablePaise what the next payout would pay before tax: available less owed
      * @param inFlightPaise on its way to the UPI ID now
      * @param paidPaise reached the UPI ID, in all
-     * @param nextPayoutAt the next weekly run
+     * @param nextPayoutAt their next payday, Monday at 10:00 where they are
      * @param minimumPaise the least a weekly payout pays
      * @param blockedBy why the next payout can't be made: no-pan, pan-in-review, no-upi, upi-in-review, upi-suspect,
      *     on-hold; outside India (ADR 0066) no-account, started, in_review or needs_more; null when it can
@@ -222,7 +222,7 @@ class OwnerPayoutsController {
                                 session.amountPaise(),
                                 session.availableAt()))
                         .toList(),
-                runs.nextPayday(),
+                runs.nextPayday(user.id()),
                 payouts.least(user.id(), Paise.of(properties.minimumPaise()))
                         .map(Money::minorUnits)
                         .orElse(PayoutRuns.LEAST.minorUnits()),

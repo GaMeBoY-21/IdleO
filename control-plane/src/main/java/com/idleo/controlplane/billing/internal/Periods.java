@@ -1,6 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.AfterCommit;
+import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.billing.MonthCloseCheck;
 import com.idleo.controlplane.identity.AuditTrail;
 import io.micrometer.core.instrument.Counter;
@@ -31,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class Periods {
 
-    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    static final ZoneId INDIA = FinancialYear.INDIA;
 
     private final JdbcClient jdbc;
     private final ObjectProvider<MonthCloseCheck> checks;

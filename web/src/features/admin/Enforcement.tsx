@@ -5,8 +5,8 @@ import { StatusChip, Tag } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { RelativeTime } from "@/components/ui/Time";
-import { formatDateTime } from "@/lib/time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
+
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type Schemas } from "./api";
 import { RECORDS } from "./recordQueries";
@@ -98,7 +98,7 @@ export function UserEnforcement({ id }: { id: string }) {
                     )}
                   </Cell>
                   <Cell className="max-w-64">{each.reason ?? "—"}</Cell>
-                  <Cell>{each.endsAt ? formatDateTime(each.endsAt) : "—"}</Cell>
+                  <Cell>{each.endsAt ? <Moment value={each.endsAt} /> : "—"}</Cell>
                   <Cell>
                     <StatusChip size="sm" domain="enforcement" state={each.state} />
                     {each.appealed && <span className="block text-caption text-ink-subtle">Appealed</span>}
@@ -316,7 +316,7 @@ function AppealRecord({ id }: { id: string }) {
                   ["Why", found.enforcement.reason ?? "—"],
                   ["Under", found.enforcement.clause],
                   ["By", <Id key="by" value={found.enforcement.enforcedBy} page="user" />],
-                  ["When", formatDateTime(found.enforcement.createdAt)],
+                  ["When", <Moment key="at" value={found.enforcement.createdAt} />],
                 ]}
               />
             </Section>

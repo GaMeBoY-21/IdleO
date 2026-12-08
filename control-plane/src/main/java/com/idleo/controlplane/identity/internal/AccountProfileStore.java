@@ -15,7 +15,9 @@ import java.util.Currency;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Lazy;
@@ -52,8 +54,10 @@ class AccountProfileStore implements AccountProfiles {
             return profiles;
         }
         userIds.forEach(userId -> profiles.put(userId, AccountProfile.INDIA));
-        jdbc.sql("select id, country, currency, language, time_zone from identity.users where id in (:ids)")
-                .param("ids", userIds)
+        jdbc.sql("select id, country, currency, language, time_zone from identity.users"
+                        + " where id = any(cast(:ids as uuid[]))")
+                // One array, not a parameter each: there are more accounts than a statement may have parameters.
+                .param("ids", userIds.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}")))
                 .query(rs -> {
                     profiles.put(
                             rs.getObject("id", UUID.class),
@@ -64,6 +68,13 @@ class AccountProfileStore implements AccountProfiles {
                                     ZoneId.of(rs.getString("time_zone"))));
                 });
         return profiles;
+    }
+
+    @Override
+    public Set<ZoneId> zones() {
+        return jdbc.sql("select distinct time_zone from identity.users").query(String.class).set().stream()
+                .map(ZoneId::of)
+                .collect(Collectors.toSet());
     }
 
     /** Whether the person has said which country they're in. */

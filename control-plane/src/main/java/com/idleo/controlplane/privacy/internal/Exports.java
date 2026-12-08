@@ -1,5 +1,6 @@
 package com.idleo.controlplane.privacy.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.PersonalData;
@@ -47,7 +48,6 @@ import tools.jackson.databind.json.JsonMapper;
 class Exports {
 
     private static final Logger log = LoggerFactory.getLogger(Exports.class);
-    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     static final Duration DOWNLOAD_LINK = Duration.ofMinutes(5);
     private static final int MAX_ATTEMPTS = 5;
 
@@ -61,6 +61,7 @@ class Exports {
     private final AccountEmails emails;
     private final SecurityLog security;
     private final JsonMapper json;
+    private final AccountProfiles profiles;
 
     Exports(
             JdbcClient jdbc,
@@ -72,7 +73,9 @@ class Exports {
             PersonalArchives archives,
             AccountEmails emails,
             SecurityLog security,
-            JsonMapper json) {
+            JsonMapper json,
+            AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.ids = ids;
@@ -164,11 +167,15 @@ class Exports {
                 .findFirst()
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such export, or it has been deleted."));
         return new Download(
-                archives.link(exportId, fileName(export.requestedAt()), DOWNLOAD_LINK), now().plus(DOWNLOAD_LINK));
+                archives.link(
+                        exportId,
+                        fileName(export.requestedAt(), profiles.of(userId).zone()),
+                        DOWNLOAD_LINK),
+                now().plus(DOWNLOAD_LINK));
     }
 
-    static String fileName(Instant requestedAt) {
-        return "idleo-data-" + DateTimeFormatter.ISO_LOCAL_DATE.withZone(INDIA).format(requestedAt) + ".zip";
+    static String fileName(Instant requestedAt, ZoneId zone) {
+        return "idleo-data-" + DateTimeFormatter.ISO_LOCAL_DATE.withZone(zone).format(requestedAt) + ".zip";
     }
 
     @Scheduled(fixedDelayString = "${privacy.export-sweep-every}", initialDelayString = "PT20S")

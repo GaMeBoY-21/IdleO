@@ -334,7 +334,7 @@ export function useGpuPriceBand(gpu: { model: string; vramMb: number } | undefin
 }
 
 /**
- * When renters want a GPU of this much memory (ADR 0058, `GET /v1/demand`): asked, served and unmet by hour in India
+ * When renters want a GPU of this much memory (ADR 0058, `GET /v1/demand`): asked, served and unmet by hour of their day
  * over the last 28 days, and whether there were enough bookings to say anything.
  */
 export function useDemand(vramMb: number | undefined, enabled = true) {

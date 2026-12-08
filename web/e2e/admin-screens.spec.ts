@@ -135,7 +135,7 @@ test.describe("the console", () => {
     );
     await expect(page.getByRole("table", { name: "Hosts by GPU model" })).toContainText("25%");
     await expect(
-      page.getByRole("table", { name: "Supply: hosts online by hour of day, India, last 7 days" }),
+      page.getByRole("table", { name: "Supply: hosts online by hour of your day, last 7 days" }),
     ).toBeVisible();
     // The funnels open by sign-up week; a week still inside its window says so. All time is the other tab.
     const cohort = page.getByRole("table", { name: "Renters by sign-up week" });
@@ -146,13 +146,13 @@ test.describe("the console", () => {
     // What was missed, by GPU class and hour, most missed first; each figure opens the bookings behind it.
     const demand = page.getByRole("table", { name: "Every hour with a booking, the most missed first" });
     await expect(demand.getByRole("row").nth(1)).toContainText("12 GB");
-    const missed = demand.getByRole("link", { name: /Missed: no host, 12 GB at 14:00/ });
+    const missed = demand.getByRole("link", { name: /Missed: no host, 12 GB at 19:30/ });
     await expect(missed).toHaveAttribute(
       "href",
       /demandClass=12000&demandHour=14&since=.*&state=NO_HOST_FREE/,
     );
     const map = page.getByRole("table", { name: /^Missed: no host: bookings by GPU class/ });
-    await expect(map.getByRole("link", { name: /at 14:00, 12 GB/ })).toBeVisible();
+    await expect(map.getByRole("link", { name: /at 19:30, 12 GB/ })).toBeVisible();
     await page.getByLabel("Show", { exact: true }).selectOption("served");
     await expect(page.getByRole("table", { name: /^Served: bookings by GPU class/ })).toBeVisible();
     const checks = page.getByRole("list", { name: "The control plane's checks" });
@@ -274,7 +274,7 @@ test.describe("the console", () => {
       from: "2026-11-01T00:00:00.000Z",
       state: "NO_HOST_FREE",
     });
-    await expect(page.getByRole("status").filter({ hasText: "12 GB GPU asked at 14:00" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "12 GB GPU asked from 19:30" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Show every session" })).toHaveAttribute(
       "href",
       "/admin/sessions/",

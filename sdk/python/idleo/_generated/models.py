@@ -967,6 +967,7 @@ class Paused(BaseModel):
     flag: str
     message: str
     until: AwareDatetime | None = None
+    what: str
 
 
 class PayeeView(BaseModel):

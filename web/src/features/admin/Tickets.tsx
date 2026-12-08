@@ -4,10 +4,10 @@ import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { TextArea } from "@/components/ui/Inputs";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
 import { problemMessage } from "@/lib/problems";
 import { ticketNumber } from "@/lib/support";
-import { formatDateTime, formatDay } from "@/lib/time";
+import { formatDay } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type TicketStatus } from "./api";
 import { RECORDS } from "./recordQueries";
@@ -273,7 +273,7 @@ function TicketRecord({ id }: { id: string }) {
                   >
                     <p className="text-caption text-ink-subtle">
                       {message.author === "admin" ? "We wrote" : "They wrote"},{" "}
-                      {formatDateTime(message.createdAt)}
+                      <Moment value={message.createdAt} />
                     </p>
                     <p className="whitespace-pre-wrap break-words text-body">{message.body || "(erased)"}</p>
                   </li>

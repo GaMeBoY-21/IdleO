@@ -1,3 +1,4 @@
+import { bookDay } from "@/lib/books";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useState } from "react";
@@ -24,13 +25,10 @@ import {
 import { ListBar } from "./Lists";
 import { useListView } from "./listView";
 
-/** A moment as the API takes it, from a date (India's midnight at its end) or left empty for now. */
+/** A moment as the API takes it, from a date (the end of that day of the books) or left empty for now. */
 export function momentOf(date: string): string | undefined {
-  if (date.trim() === "") {
-    return undefined;
-  }
-  // The end of that day in India: 18:30 UTC.
-  return `${date.trim()}T18:30:00Z`;
+  const start = bookDay(date);
+  return start === null ? undefined : new Date(Date.parse(start) + 86_400_000).toISOString();
 }
 
 /** Where an entry list for these filters is, on this screen. */

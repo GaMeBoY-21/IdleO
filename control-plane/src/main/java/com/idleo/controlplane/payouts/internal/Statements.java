@@ -37,8 +37,7 @@ import org.springframework.stereotype.Component;
 class Statements {
 
     private static final float MARGIN = 48;
-    private static final DateTimeFormatter DAY =
-            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).withZone(FinancialYear.INDIA);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     private final JdbcClient jdbc;
     private final Pans pans;

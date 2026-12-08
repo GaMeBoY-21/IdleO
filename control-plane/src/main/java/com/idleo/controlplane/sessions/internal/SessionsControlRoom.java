@@ -31,8 +31,8 @@ class SessionsControlRoom implements ControlRoom.MarketplaceSource, ControlRoom.
                     .collect(java.util.stream.Collectors.joining(" "))
             + " else vram_needed_mb end";
 
-    /** The hour of the day in India a booking asked, in SQL. */
-    static final String HOUR_ASKED = "extract(hour from created_at at time zone 'Asia/Kolkata')::int";
+    /** The hour of the day a booking asked, UTC's, in SQL: the console writes each in its reader's own (ADR 0066). */
+    static final String HOUR_ASKED = "extract(hour from created_at at time zone 'UTC')::int";
 
     /** What a session ended or stopped short with, counted as a failure. */
     static final List<String> FAILED_STATES = List.of("FAILED", "NO_HOST_FREE", "HOST_LOST");
@@ -54,11 +54,8 @@ class SessionsControlRoom implements ControlRoom.MarketplaceSource, ControlRoom.
         var day = Timestamp.from(now.minus(Duration.ofHours(24)));
         long running = count("select count(*) from sessions.sessions where state in ('RUNNING', 'FINISHING')");
         long waiting = count("select count(*) from sessions.sessions where state = 'REQUESTED'");
-        var midnight = java.time.LocalDate.ofInstant(now, ControlRoom.INDIA)
-                .atStartOfDay(ControlRoom.INDIA)
-                .toInstant();
-        long today = jdbc.sql("select count(*) from sessions.sessions where created_at >= :midnight")
-                .param("midnight", Timestamp.from(midnight))
+        long booked = jdbc.sql("select count(*) from sessions.sessions where created_at >= :day")
+                .param("day", day)
                 .query(Long.class)
                 .single();
         var match = jdbc.sql("""
@@ -122,7 +119,7 @@ class SessionsControlRoom implements ControlRoom.MarketplaceSource, ControlRoom.
         return new ControlRoom.Marketplace(
                 running,
                 waiting,
-                today,
+                booked,
                 match[0],
                 match[1],
                 starts[0],
@@ -139,10 +136,10 @@ class SessionsControlRoom implements ControlRoom.MarketplaceSource, ControlRoom.
         var from = Timestamp.from(now.minus(Duration.ofDays(7)));
         var gaps = new HashMap<List<Integer>, Long>();
         jdbc.sql("""
-                        select gpu_class_mb, asked_hour, count(*) as n from sessions.unmet_bookings
-                        where asked_at >= :from group by gpu_class_mb, asked_hour
+                        select gpu_class_mb, extract(hour from asked_at at time zone 'UTC')::int as hour, count(*) as n
+                        from sessions.unmet_bookings where asked_at >= :from group by 1, 2
                         """).param("from", from).query(rs -> {
-            gaps.put(List.of(rs.getInt("gpu_class_mb"), rs.getInt("asked_hour")), rs.getLong("n"));
+            gaps.put(List.of(rs.getInt("gpu_class_mb"), rs.getInt("hour")), rs.getLong("n"));
         });
         return jdbc.sql("select " + CLASS_ASKED + " as gpu_class, " + HOUR_ASKED + """
                          as hour, count(*) as asked, count(started_at) as served

@@ -1,3 +1,4 @@
+import { bookDay } from "@/lib/books";
 import { useQuery } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useState } from "react";
@@ -34,15 +35,14 @@ export const FIGURES: Record<string, string> = {
   net: "Net",
 };
 
-/** The first and last instant of a bucket that starts on `start` (an India date), as the ledger's filters take them. */
+/** The first and last instant of a bucket that starts on `start` (a day of the books), as the ledger's filters take them. */
 export function bucketRange(start: string, interval: string): { from: string; to: string } {
   const [year, month, day] = start.split("-").map(Number) as [number, number, number];
-  const first = Date.UTC(year, month - 1, day) - 5.5 * 3_600_000;
   const next =
     interval === "month"
-      ? Date.UTC(year, month, 1) - 5.5 * 3_600_000
-      : first + (interval === "week" ? 7 : 1) * 86_400_000;
-  return { from: new Date(first).toISOString(), to: new Date(next).toISOString() };
+      ? Date.UTC(year, month, 1)
+      : Date.UTC(year, month - 1, day + (interval === "week" ? 7 : 1));
+  return { from: bookDay(start)!, to: bookDay(new Date(next).toISOString().slice(0, 10))! };
 }
 
 /**

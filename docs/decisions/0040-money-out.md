@@ -34,7 +34,7 @@ moves. The rules that bind every part:
   entries and the holds say what's pending, so the figure can't drift (`HostPayouts.position`).
 - **A report pauses only its own session.** An abuse review of the renter doesn't touch the host's earnings: the host
   did nothing wrong (ADR 0038).
-- **Weekly.** Every Monday at 10:00 India time (`payouts.weekly-cron`), everyone with a UPI ID payouts may go to and at
+- **Weekly.** Every Monday at 10:00 where the host is (`payouts.weekly-cron`, in their account's time zone since ADR 0066), everyone with a UPI ID payouts may go to and at
   least `payouts.minimum-paise` (₹100) available is paid, one payout for all their machines. One instance claims the
   day's run (`payouts.runs`, unique a payday).
 - **No "pay me now".** Hosts wait for the weekly run. An admin can pay one person at once (Retry, after a failure), and a

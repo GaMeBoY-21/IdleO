@@ -1,8 +1,8 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { RelativeTime } from "@/components/ui/Time";
-import { formatDateTime } from "@/lib/time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
+
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { ListScope, useListView } from "./listView";
@@ -93,7 +93,9 @@ function BroadcastList() {
                       ? `agent ${item.minAgentVersion ?? "…"} to ${item.maxAgentVersion ?? "…"}`
                       : item.audience}
                 </Cell>
-                <Cell>{formatDateTime(item.sendAt)}</Cell>
+                <Cell>
+                  <Moment value={item.sendAt} />
+                </Cell>
                 <Cell>
                   <StatusChip size="sm" domain="broadcast" state={item.state} />
                   {item.reached !== null && item.reached !== undefined && (

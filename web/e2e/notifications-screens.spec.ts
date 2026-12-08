@@ -273,7 +273,8 @@ test.describe("what's paused", () => {
             paused: [
               {
                 flag: "bookings.new",
-                message: "Bookings are paused: we expect to be back by 8 Nov, 4:00 pm India time.",
+                what: "Bookings are paused",
+                message: "Bookings are paused: we expect to be back by 8 Nov, 10:30 am UTC.",
                 until: "2026-11-08T10:30:00Z",
               },
             ],
@@ -283,9 +284,7 @@ test.describe("what's paused", () => {
     );
     await signIn(page, "asha", "/");
     const banner = page.getByRole("region", { name: "Service status" });
-    await expect(banner).toContainText(
-      "Bookings are paused: we expect to be back by 8 Nov, 4:00 pm India time.",
-    );
+    await expect(banner).toContainText("Bookings are paused: we expect to be back by 8 Nov 2026, 4:00 pm.");
     await expectAccessible(page);
     await capture(page, info, "status-paused");
   });

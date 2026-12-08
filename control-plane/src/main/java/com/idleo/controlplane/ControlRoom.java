@@ -14,9 +14,6 @@ public final class ControlRoom {
 
     private ControlRoom() {}
 
-    /** India's hours, which the heatmaps are drawn in. */
-    public static final java.time.ZoneId INDIA = java.time.ZoneId.of("Asia/Kolkata");
-
     /** What a host's GPU is called before its agent has reported it. */
     public static final String UNKNOWN_MODEL = "not reported yet";
 
@@ -26,13 +23,13 @@ public final class ControlRoom {
     }
 
     /**
-     * Adds to each hour of the day (India's, 0 to 23) its share of {@code from} to {@code to}, in hours: the one way a
+     * Adds to each hour of the day (UTC's, 0 to 23: the console writes each in its reader's own) its share of {@code from} to {@code to}, in hours: the one way a
      * stretch online or running becomes a heatmap's row.
      */
     public static void spreadByHour(Instant from, Instant to, double[] cells) {
         var at = from;
         while (at.isBefore(to)) {
-            var local = at.atZone(INDIA);
+            var local = at.atOffset(java.time.ZoneOffset.UTC);
             var nextHour =
                     local.withMinute(0).withSecond(0).withNano(0).plusHours(1).toInstant();
             var end = nextHour.isBefore(to) ? nextHour : to;
@@ -47,7 +44,7 @@ public final class ControlRoom {
     }
 
     /**
-     * Money over a window, the same figures as the money reports' (ADR 0055) over the same days in India.
+     * Money over a window, the same figures as the money reports' (ADR 0055) over the books' own days, India's.
      *
      * @param gmvPaise what sessions charged renters, hosts' and our shares together
      * @param takePaise our revenue, net
@@ -87,7 +84,7 @@ public final class ControlRoom {
     @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomByModel")
     public record ByModel(String model, double value) {}
 
-    /** One cell of a heatmap: a GPU model at an hour of the day in India (0 to 23), over the last 7 days. */
+    /** One cell of a heatmap: a GPU model at an hour of the day (UTC's, 0 to 23), over the last 7 days. */
     @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomCell")
     public record Cell(String model, int hour, double value) {}
 
@@ -96,7 +93,7 @@ public final class ControlRoom {
      *
      * @param sessionsRunning sessions running now, stopping included
      * @param bookingsWaiting bookings waiting to be matched with a host
-     * @param bookingsToday sessions booked since midnight in India
+     * @param bookingsLastDay sessions booked in the last 24 hours
      * @param matchP50Seconds how long a booking waited to be matched, the median; null with none matched
      * @param matchP95Seconds the same, the 95th percentile
      * @param startsAttempted sessions that were matched, and so tried to start
@@ -109,7 +106,7 @@ public final class ControlRoom {
     public record Marketplace(
             long sessionsRunning,
             long bookingsWaiting,
-            long bookingsToday,
+            long bookingsLastDay,
             @Nullable Double matchP50Seconds,
             @Nullable Double matchP95Seconds,
             long startsAttempted,
@@ -119,12 +116,12 @@ public final class ControlRoom {
             List<Cell> demand) {}
 
     /**
-     * Bookings over the last 7 days at one hour of the day in India, for one GPU class, each counted by the hour it was
+     * Bookings over the last 7 days at one hour of the day, for one GPU class, each counted by the hour it was
      * asked. A booking names the memory it needs and not a model, so a class is what was asked for.
      *
      * @param gpu the class in words, such as "12 GB"
      * @param classMb the class, in MB, as the sessions list filters by it
-     * @param hour the hour of the day in India, 0 to 23
+     * @param hour the hour of the day, UTC's, 0 to 23
      * @param asked every booking
      * @param served those that reached a host and ran
      * @param gap those that ended without a host
@@ -172,7 +169,7 @@ public final class ControlRoom {
      * One sign-up week's progress through one step of a funnel, counted within 7 and within 30 days of each person's own
      * sign-up.
      *
-     * @param week the Monday the week starts on, in India
+     * @param week the Monday the week starts on, UTC's
      * @param signedUp how many signed up that week
      * @param within7 of those, how many reached the step within 7 days
      * @param within30 within 30 days

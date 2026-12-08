@@ -1,6 +1,8 @@
 package com.idleo.controlplane.sessions.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.identity.CurrentUser;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -10,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * When renters want a GPU of this much memory (ADR 0058, the host site's "Demand for your GPU"), from the last 28 days'
  * bookings that one could have run: asked, served, and the gap, the ones that ended without a host (ADR 0056's unmet
- * demand), by hour of the day in India. Counts only, of everyone's bookings; never who, or what they ran. With too few
+ * demand), by hour of the day where the owner is. Counts only, of everyone's bookings; never who, or what they ran. With too few
  * bookings to say anything ({@link #ENOUGH}), it says so rather than draw a pattern from noise.
  */
 @RestController
@@ -30,14 +33,16 @@ class DemandController {
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final AccountProfiles profiles;
 
-    DemandController(JdbcClient jdbc, Clock clock) {
+    DemandController(JdbcClient jdbc, Clock clock, AccountProfiles profiles) {
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.clock = clock;
     }
 
     /**
-     * @param hour 0 to 23, in India
+     * @param hour 0 to 23, in the account's time zone
      * @param asked bookings that this GPU had the memory for
      * @param served those that ran
      * @param unmet those that ended without a host
@@ -52,26 +57,33 @@ class DemandController {
     record Demand(int vramMb, int days, long asked, long served, long unmet, boolean enough, List<DemandHour> hours) {}
 
     @GetMapping("/v1/demand")
-    Demand demand(@RequestParam int vramMb) {
+    Demand demand(@AuthenticationPrincipal CurrentUser user, @RequestParam int vramMb) {
         if (vramMb < 1 || vramMb > 1_000_000) {
             throw ApiProblem.invalid("vramMb", "must be from 1 to 1000000.");
         }
         var from = Timestamp.from(Instant.now(clock).minus(WINDOW));
+        var zone = profiles.of(user.id()).zone().getId();
         var unmet = new HashMap<Integer, Long>();
         jdbc.sql("""
-                        select asked_hour, count(*) as n from sessions.unmet_bookings
-                        where asked_at >= :from and gpu_class_mb <= :vram group by asked_hour
-                        """).param("from", from).param("vram", vramMb).query(rs -> {
-            unmet.put(rs.getInt("asked_hour"), rs.getLong("n"));
-        });
+                        select extract(hour from asked_at at time zone :zone)::int as hour, count(*) as n
+                        from sessions.unmet_bookings where asked_at >= :from and gpu_class_mb <= :vram group by 1
+                        """)
+                .param("zone", zone)
+                .param("from", from)
+                .param("vram", vramMb)
+                .query(rs -> {
+                    unmet.put(rs.getInt("hour"), rs.getLong("n"));
+                });
         var asked = new long[24];
         var served = new long[24];
-        jdbc.sql("select " + SessionsControlRoom.HOUR_ASKED + """
-                         as hour, count(*) as asked, count(started_at) as served
+        jdbc.sql("""
+                        select extract(hour from created_at at time zone :zone)::int as hour, count(*) as asked,
+                               count(started_at) as served
                         from sessions.sessions
                         where created_at >= :from and vram_needed_mb <= :vram
                         group by 1
                         """)
+                .param("zone", zone)
                 .param("from", from)
                 .param("vram", vramMb)
                 .query(rs -> {

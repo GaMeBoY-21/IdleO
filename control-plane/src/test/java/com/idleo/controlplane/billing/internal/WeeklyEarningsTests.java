@@ -15,9 +15,11 @@ import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
 import java.time.DayOfWeek;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +34,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Each owner is told once what their machines earned in the week that ended, from Monday 9 am in India (ADR 0026). */
+/** Each owner is told once what their machines earned in the week that ended, from Monday 9 am where they are (ADR 0026). */
 @ControlPlaneTest
 class WeeklyEarningsTests {
 
@@ -67,7 +69,8 @@ class WeeklyEarningsTests {
 
     private static LocalDate lastWeek(String inIndia) {
         return WeeklyEarnings.lastWeek(
-                LocalDateTime.parse(inIndia).atZone(AccountProfile.INDIA.zone()).toInstant());
+                LocalDateTime.parse(inIndia).atZone(AccountProfile.INDIA.zone()).toInstant(),
+                AccountProfile.INDIA.zone());
     }
 
     @Test
@@ -75,6 +78,9 @@ class WeeklyEarningsTests {
         assertThat(lastWeek("2026-12-07T08:59:59")).isEqualTo("2026-11-23");
         assertThat(lastWeek("2026-12-07T09:00:00")).isEqualTo("2026-11-30");
         assertThat(lastWeek("2026-12-13T23:59:59")).isEqualTo("2026-11-30");
+        // It's Monday noon in India, and still Sunday where they are.
+        assertThat(WeeklyEarnings.lastWeek(Instant.parse("2026-12-07T06:30:00Z"), ZoneId.of("America/New_York")))
+                .isEqualTo("2026-11-23");
     }
 
     private UUID host(TestUser owner) throws Exception {
@@ -131,7 +137,7 @@ class WeeklyEarningsTests {
         assertThat(told.getFirst().get("body").toString()).contains("on 2 machines");
         assertThat(Notices.of(jdbc, idle.id(), "weekly-earnings")).isEmpty();
         assertThat(jdbc.queryForObject(
-                        "select done_at is not null from billing.earnings_weeks order by week_start desc limit 1",
+                        "select bool_and(done_at is not null) from billing.earnings_zone_weeks where zone = 'Asia/Kolkata'",
                         Boolean.class))
                 .isTrue();
     }

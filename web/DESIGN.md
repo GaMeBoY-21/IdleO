@@ -395,7 +395,7 @@ Every state on every site comes from one map (`src/lib/states.ts`): each kind of
 ## Formats
 
 - Money: `formatMoney`, in its own currency, grouped as the reader's language does (₹1,23,456.00 in India). Numbers in tables are right-aligned in tabular figures.
-- Times: the account's time zone; relative ("18 min ago") with the exact time on hover (`RelativeTime`).
+- Times: the account's time zone (an admin's too, with UTC on hover: `exactly`); relative ("18 min ago") with the exact time on hover (`RelativeTime`).
 - Counts: `count(n, "day")` gives "1 day", "2 days", grouped as the reader's language does; percentages `percent(n)`, a whole number with no space.
 
 ## The admin sidebar

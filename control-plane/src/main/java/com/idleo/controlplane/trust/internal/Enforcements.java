@@ -18,7 +18,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,7 +42,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class Enforcements implements AccountLimits, AccountWarnings {
 
-    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final Set<String> LIMITS = Set.of("no-custom-images", "session-hours-cap", "payouts-held");
 
     /** What's been done to accounts, its filters, orders and CSV (ADR 0052). */

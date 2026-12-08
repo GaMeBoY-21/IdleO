@@ -4,7 +4,7 @@ import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
 import { formatDateTime } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminPayout, type AdminPayoutMismatch } from "./api";
@@ -147,7 +147,7 @@ function RunsAndPayouts() {
           <>
             <KeyValueList
               items={[
-                ["Next run", formatDateTime(found.nextPayday)],
+                ["Next run", <Moment key="at" value={found.nextPayday} />],
                 [
                   "Balance check",
                   found.balance ? (

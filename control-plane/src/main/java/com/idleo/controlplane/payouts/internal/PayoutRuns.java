@@ -1,19 +1,26 @@
 package com.idleo.controlplane.payouts.internal;
 
+import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Paydays;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -22,19 +29,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Payout runs (ADR 0040), each one batch (ADR 0055): every Monday at 10:00 in India a batch is prepared, a preview of
- * everyone with a UPI ID payouts may go to: what each would be paid (the gross, the tax, the fee, what's recovered, what's
- * held, the net and the masked UPI ID), or why they're left out. Nothing moves until the batch is released, by one
+ * Payout runs (ADR 0040), each one batch (ADR 0055): at 10:00 on Monday where a host is (ADR 0066, {@link Paydays}) a batch is
+ * prepared, a preview of everyone whose payday that moment is and who has somewhere payouts may go: what each would be paid (the gross, the tax, the fee, what's recovered, what's
+ * held, the net and where it goes, masked), or why they're left out. Nothing moves until the batch is released, by one
  * approved action; release checks every quote again, refuses if any changed (the preview is refreshed first), and pays
- * each as previewed, once. A batch is released once. One instance claims the week's batch (a unique row a payday); a
- * second finds it claimed and does nothing. An admin may prepare a batch at once, or pay one person again after a payout
+ * each as previewed, once. A batch is released once. One instance claims a payday's batch (a unique row); a
+ * second finds it claimed and does nothing. One that couldn't be made in time is made late. A host who moves to another
+ * time zone is in one batch a week whichever way they move, and in the next one made if they missed theirs. An admin may prepare a batch at once, or pay one person again after a payout
  * failed; a deletion's final payout goes at once, whatever the amount above RazorpayX's ₹1. There's no "pay me now"
  * for hosts.
  */
@@ -54,8 +61,10 @@ class PayoutRuns {
     private final IdGenerator ids;
     private final Clock clock;
     private final AuditTrail audit;
+    private final Paydays paydays;
+    private final AccountProfiles profiles;
+    private final OneAtATime oneAtATime;
     private final ZoneId zone;
-    private final CronExpression weeklyCron;
     private final TransactionTemplate transactions;
 
     PayoutRuns(
@@ -68,10 +77,14 @@ class PayoutRuns {
             Clock clock,
             AuditTrail audit,
             PlatformTransactionManager transactionManager,
-            @Value("${payouts.zone}") String zone,
-            @Value("${payouts.weekly-cron}") String weeklyCron) {
+            Paydays paydays,
+            AccountProfiles profiles,
+            OneAtATime oneAtATime,
+            @Value("${payouts.zone}") String zone) {
         this.transactions = new TransactionTemplate(transactionManager);
-        this.weeklyCron = CronExpression.parse(weeklyCron);
+        this.paydays = paydays;
+        this.profiles = profiles;
+        this.oneAtATime = oneAtATime;
         this.jdbc = jdbc;
         this.payouts = payouts;
         this.providers = providers;
@@ -97,7 +110,8 @@ class PayoutRuns {
             String state,
             long version,
             @Nullable Instant releasedAt,
-            @Nullable String releasedBy) {
+            @Nullable String releasedBy,
+            @Nullable Instant paysAt) {
 
         boolean released() {
             return "released".equals(state);
@@ -124,30 +138,99 @@ class PayoutRuns {
         return properties.minimumPaise();
     }
 
-    /** When the next weekly run starts, from {@code payouts.weekly-cron} (Monday 10:00 in India). */
-    Instant nextPayday() {
-        return java.util.Objects.requireNonNull(weeklyCron.next(clock.instant().atZone(zone)))
-                .toInstant();
+    /** The host's next payday, where they are. */
+    Instant nextPayday(UUID userId) {
+        return paydays.next(clock.instant(), profiles.of(userId).zone());
     }
 
-    @Scheduled(cron = "${payouts.weekly-cron}", zone = "${payouts.zone}")
-    void weekly() {
-        if (providers.enabled().isEmpty()) {
-            return;
-        }
-        var payday = clock.instant().atZone(zone).toLocalDate();
-        var run = claim("weekly", payday, "weekly");
-        if (run.isEmpty()) {
-            log.info("The payout run for {} is another instance's, or done", payday);
-            return;
-        }
-        prepare(run.get());
+    /** The next one anywhere a host is paid; the company's own Monday while nobody is. */
+    Instant nextPayday() {
+        var now = clock.instant();
+        return candidates().values().stream()
+                .map(Payee::zone)
+                .distinct()
+                .map(where -> paydays.next(now, where))
+                .min(Comparator.naturalOrder())
+                .orElseGet(() -> paydays.next(now, zone));
     }
+
+    @Scheduled(fixedDelayString = "${payouts.weekly-every}", initialDelayString = "${payouts.weekly-every}")
+    void due() {
+        if (!providers.enabled().isEmpty()) {
+            oneAtATime.run("payouts:weekly", this::weekly);
+        }
+    }
+
+    /** A batch for each payday that has come where somebody is, and has none yet. */
+    void weekly() {
+        var now = clock.instant();
+        var hosts = candidates();
+        var paid = new TreeSet<Instant>();
+        hosts.values().forEach(host -> paid.add(paydays.last(now, host.zone())));
+        for (var payday : paid) {
+            if (jdbc.sql("select exists (select 1 from payouts.runs where kind = 'weekly' and pays_at = :at)")
+                            .param("at", Timestamp.from(payday))
+                            .query(Boolean.class)
+                            .single()
+                    || dueAt(payday, hosts, null).isEmpty()) {
+                continue;
+            }
+            var there = hosts.values().stream()
+                    .map(Payee::zone)
+                    .filter(where -> paydays.last(now, where).equals(payday))
+                    .findFirst()
+                    .orElseThrow();
+            claim("weekly", LocalDate.ofInstant(payday, there), "weekly", payday)
+                    .ifPresentOrElse(this::prepare, () -> log.info("The payouts of {} are another instance's", payday));
+        }
+    }
+
+    /**
+     * Who the batch of {@code payday} is for: everyone whose payday it is, and anyone who missed theirs by moving to another time
+     * zone. Nobody who is already in another batch of that week.
+     */
+    private List<UUID> dueAt(Instant payday, Map<UUID, Payee> hosts, @Nullable UUID runId) {
+        var last = new HashMap<UUID, Instant>();
+        jdbc.sql("""
+                        select i.user_id, max(r.pays_at) as at from payouts.batch_items i
+                        join payouts.runs r on r.id = i.run_id
+                        where r.kind = 'weekly' and r.id is distinct from cast(:run as uuid) and r.pays_at > :since
+                        group by i.user_id
+                        """)
+                .param("run", runId)
+                .param("since", Timestamp.from(payday.minus(LOOK_BACK)))
+                .query(rs -> {
+                    last.put(
+                            rs.getObject("user_id", UUID.class),
+                            rs.getTimestamp("at").toInstant());
+                });
+        return hosts.entrySet().stream()
+                .filter(host -> {
+                    var theirs = paydays.last(payday, host.getValue().zone());
+                    var before = last.get(host.getKey());
+                    if (before != null && before.isAfter(theirs.minus(A_WEEK_OR_SO))) {
+                        return false;
+                    }
+                    // Someone who only said where since then waits for the next one.
+                    return before != null
+                            || (theirs.equals(payday)
+                                    && !host.getValue().since().isAfter(payday));
+                })
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
+    }
+
+    /** Two paydays of one host are never closer than this, wherever they move: a week, less a day for the time zones. */
+    private static final Duration A_WEEK_OR_SO = Duration.ofDays(6);
+
+    /** A host in no batch for this long is new again: they wait for their own payday. */
+    private static final Duration LOOK_BACK = Duration.ofDays(60);
 
     /** An admin starts a run now, outside the schedule, with a reason, audited. */
     @Transactional
     Run startNow(String reason, AuditTrail.Actor actor) {
-        var run = claim("manual", clock.instant().atZone(zone).toLocalDate(), actor.label())
+        var run = claim("manual", clock.instant().atZone(zone).toLocalDate(), actor.label(), null)
                 .orElseThrow();
         audit.record(new AuditTrail.Entry(
                 actor,
@@ -180,7 +263,10 @@ class PayoutRuns {
             int owners = 0;
             int included = 0;
             long total = 0;
-            for (var userId : candidates()) {
+            var hosts = candidates();
+            for (var userId : run.paysAt() == null
+                    ? hosts.keySet().stream().sorted().toList()
+                    : dueAt(run.paysAt(), hosts, run.id())) {
                 owners++;
                 var quote = payouts.quote(userId, minimum);
                 insert(run.id(), userId, quote);
@@ -399,25 +485,38 @@ class PayoutRuns {
         return outcome;
     }
 
-    /** Everyone with a UPI ID payouts may go to: the run asks each what's payable. */
-    private List<UUID> candidates() {
-        return jdbc.sql("select user_id from payouts.methods where state = 'active' order by user_id")
-                .query(UUID.class)
-                .list();
+    /** Where a host is, and since when payouts have had somewhere to go. */
+    private record Payee(ZoneId zone, Instant since) {}
+
+    /** Everyone with somewhere payouts may go: the run asks each what's payable. */
+    private Map<UUID, Payee> candidates() {
+        var since = new HashMap<UUID, Instant>();
+        jdbc.sql(
+                        "select user_id, coalesce(confirmed_at, checked_at) as since from payouts.methods where state = 'active'")
+                .query(rs -> {
+                    since.put(
+                            rs.getObject("user_id", UUID.class),
+                            rs.getTimestamp("since").toInstant());
+                });
+        var hosts = new HashMap<UUID, Payee>();
+        profiles.of(since.keySet())
+                .forEach((userId, profile) -> hosts.put(userId, new Payee(profile.zone(), since.get(userId))));
+        return hosts;
     }
 
-    private Optional<Run> claim(String kind, LocalDate payday, String trigger) {
+    private Optional<Run> claim(String kind, LocalDate payday, String trigger, @Nullable Instant paysAt) {
         var id = ids.newId();
         try {
             jdbc.sql("""
-                            insert into payouts.runs (id, kind, payday, trigger, started_at, state)
-                            values (:id, :kind, :payday, :trigger, :now, 'preview')
+                            insert into payouts.runs (id, kind, payday, trigger, started_at, state, pays_at)
+                            values (:id, :kind, :payday, :trigger, :now, 'preview', :paysAt)
                             """)
                     .param("id", id)
                     .param("kind", kind)
                     .param("payday", payday)
                     .param("trigger", trigger)
                     .param("now", Timestamp.from(now()))
+                    .param("paysAt", paysAt == null ? null : Timestamp.from(paysAt))
                     .update();
         } catch (DuplicateKeyException claimed) {
             return Optional.empty();
@@ -456,7 +555,10 @@ class PayoutRuns {
                 rs.getTimestamp("released_at") == null
                         ? null
                         : rs.getTimestamp("released_at").toInstant(),
-                rs.getString("released_by"));
+                rs.getString("released_by"),
+                rs.getTimestamp("pays_at") == null
+                        ? null
+                        : rs.getTimestamp("pays_at").toInstant());
     }
 
     private Instant now() {

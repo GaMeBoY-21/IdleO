@@ -328,10 +328,10 @@ class SessionStore {
         return Outcome.APPLIED;
     }
 
-    /** A booking that ended without a host (ADR 0056): the class it asked for and the hour it asked. */
+    /** A booking that ended without a host (ADR 0056): the class it asked for and when. */
     private void recordUnmet(UUID sessionId, String why, Instant now) {
-        jdbc.sql("insert into sessions.unmet_bookings (session_id, gpu_class_mb, asked_hour, why, asked_at, ended_at)"
-                        + " select id, " + SessionsControlRoom.CLASS_ASKED + ", " + SessionsControlRoom.HOUR_ASKED
+        jdbc.sql("insert into sessions.unmet_bookings (session_id, gpu_class_mb, why, asked_at, ended_at)"
+                        + " select id, " + SessionsControlRoom.CLASS_ASKED
                         + ", :why, created_at, :now from sessions.sessions where id = :id"
                         + " on conflict (session_id) do nothing")
                 .param("why", why)
