@@ -377,8 +377,8 @@ test("Finance, at the start of next month: reconciliation, a payout batch and th
   const admin = await as(browser, finance!);
   const { page } = admin;
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];
-  // Two days into next month, in India, at noon.
-  await clockTo(page, new Date(Date.UTC(year, monthNumber, 2, 6, 30)));
+  // Nine days into next month, in India, at noon: a Monday has come since the hosts said where to pay them.
+  await clockTo(page, new Date(Date.UTC(year, monthNumber, 9, 6, 30)));
   await again(admin);
 
   await go(page, "Money");
@@ -389,9 +389,17 @@ test("Finance, at the start of next month: reconciliation, a payout batch and th
   });
 
   await go(page, "Payouts");
-  await page.getByRole("button", { name: "Prepare a batch now" }).click();
-  await confirm(page, "Prepare it", "This week's payouts");
-  await page.getByRole("link", { name: "Review and release" }).first().click();
+  // The week's own batch: a Monday has passed, so the server makes it within a minute, and the month waits for its release.
+  const week = page
+    .getByRole("table", { name: "Runs" })
+    .getByRole("row")
+    .filter({ hasText: "weekly" })
+    .getByRole("link", { name: "Review and release" });
+  await expect(async () => {
+    await page.reload();
+    await expect(week.first()).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 120_000 });
+  await week.first().click();
   await page.getByRole("button", { name: /^Release/ }).click();
   await confirm(page, "Ask to release", "I checked the preview against the ledger");
   await approved(browser, "I checked the preview against the ledger");

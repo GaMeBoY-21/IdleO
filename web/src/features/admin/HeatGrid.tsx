@@ -34,7 +34,9 @@ export function Heatmap({
     return <Empty title={caption}>Nothing in the last 7 days yet.</Empty>;
   }
   return (
-    <div className="min-w-0 overflow-x-auto">
+    // Wider than a phone, so it scrolls sideways, by keyboard too.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div className="min-w-0 overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full border-collapse text-caption">
         <caption className="pb-2 text-start text-small font-semibold">{caption}</caption>
         <thead>

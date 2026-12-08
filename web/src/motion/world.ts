@@ -74,11 +74,11 @@ export interface WorldLight {
 /**
  * The world's lights: one for each place and more the more people live there, but ever fewer for each of them, as a photograph
  * from orbit shows it: a city of twenty million is brighter than one of two, not ten times as bright. Spread over the place's
- * breadth. `density` is 1 for the live globe; less draws fewer. The same every visit.
+ * breadth. `density` is 1 for the live globe; less draws fewer. The same every visit. One at a time, so whoever asks can stop for
+ * breath between them.
  */
-export function worldLights(density: number): WorldLight[] {
+export function* worldLights(density: number): Generator<WorldLight> {
   const next = random(17);
-  const lights: WorldLight[] = [];
   let lon = 0;
   let lat = 0;
   for (let i = 0; i < WORLD.length; i += 3) {
@@ -91,12 +91,11 @@ export function worldLights(density: number): WorldLight[] {
     for (let n = 0; n < count; n++) {
       const angle = next() * Math.PI * 2;
       const far = Math.sqrt(-2 * Math.log(1 - next() * 0.97)) * reach;
-      lights.push({
+      yield {
         lon: lon * WORLD_STEP + (Math.cos(angle) * far) / Math.max(0.2, Math.cos(lat * WORLD_STEP * RAD)),
         lat: lat * WORLD_STEP + Math.sin(angle) * far,
         heat: heat * (0.45 + 0.55 * Math.exp(-far / reach)),
-      });
+      };
     }
   }
-  return lights;
 }

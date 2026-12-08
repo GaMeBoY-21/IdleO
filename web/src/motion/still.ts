@@ -5,7 +5,8 @@ import { direction, WORLD_CITIES, worldLights } from "./world";
 /**
  * The light field's still frame (web/DESIGN.md "Marketing expression"): Earth at night drawn once on a 2D canvas, a few
  * laptops awake in volt and the arcs that woke them, for reduced motion, a weak GPU or none. It never moves; it is drawn
- * again only when its box changes size.
+ * again only when its box changes size. Thousands of lights take a slow phone a quarter of a second, so they're drawn a few
+ * milliseconds at a time, out of sight, and shown once they're all there: the page answers a tap all along.
  */
 const night = themes.dark;
 
@@ -15,30 +16,56 @@ const rgba = (token: string, alpha: number): string =>
     .toString(16)
     .padStart(2, "0")}`;
 
+/** How long a slice of the drawing may take before the page has its turn. */
+const SLICE_MS = 4;
+
+/** Runs the steps a slice at a time; false when `stopped` said so before they were done. */
+async function inSlices(steps: Iterator<void>, stopped: () => boolean): Promise<boolean> {
+  for (;;) {
+    const until = performance.now() + SLICE_MS;
+    do {
+      if (steps.next().done) {
+        return true;
+      }
+    } while (performance.now() < until);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (stopped()) {
+      return false;
+    }
+  }
+}
+
 export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => void } {
   const calm = mode === "calm";
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   host.appendChild(canvas);
-  const context = canvas.getContext("2d");
   // Asia, Africa and Europe in view.
   const face = [62, 18] as const;
-  const seen = worldLights(0.4)
-    .map((light) => ({ heat: light.heat, at: direction(light.lon, light.lat, face) }))
-    .filter((light) => light.at[2] > 0.08);
+  const seen: { heat: number; at: [number, number, number] }[] = [];
   const cities = WORLD_CITIES.map(([lon, lat]) => direction(lon, lat, face)).filter((city) => city[2] > 0.3);
 
-  function draw(): void {
-    if (!context) {
-      return;
+  /** The lights on the side in view, worked out once: a step is a few dozen of them. */
+  function* look(): Generator<void> {
+    let done = 0;
+    for (const light of worldLights(0.4)) {
+      const at = direction(light.lon, light.lat, face);
+      if (at[2] > 0.08) {
+        seen.push({ heat: light.heat, at });
+      }
+      if (++done % 32 === 0) {
+        yield;
+      }
     }
+  }
+
+  function* paint(page: HTMLCanvasElement, context: CanvasRenderingContext2D): Generator<void> {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = host.clientWidth;
     const height = host.clientHeight;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    page.width = Math.round(width * ratio);
+    page.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, width, height);
     const wide = width / height > 1.15;
     const radius = height * (calm ? 0.62 : wide ? 0.46 : 0.4);
     const cx = calm ? width / 2 : wide ? width * 0.72 : width / 2;
@@ -55,7 +82,10 @@ export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => voi
     context.fillRect(cx - radius * 1.1, cy - radius * 1.1, radius * 2.2, radius * 2.2);
 
     context.globalCompositeOperation = "lighter";
-    for (const light of seen) {
+    for (const [index, light] of seen.entries()) {
+      if (index % 16 === 0) {
+        yield;
+      }
       const [x, y] = at(light.at[0], light.at[1]);
       const dot = (0.5 + light.heat * 0.6) * Math.max(0.8, radius / 380);
       const edge = Math.min(1, light.at[2] / 0.35);
@@ -68,6 +98,7 @@ export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => voi
     // A few arcs, each from a city to a laptop it woke.
     const arcs = calm ? 6 : 12;
     for (let a = 0; a < arcs; a++) {
+      yield;
       const city = cities[Math.floor(next() * cities.length)]!;
       const target = seen[Math.floor(next() * seen.length)]!.at;
       const [x0, y0] = at(city[0], city[1]);
@@ -90,26 +121,41 @@ export function drawStill(host: HTMLElement, mode: FieldMode): { stop: () => voi
       context.fillStyle = halo;
       context.fillRect(x1 - glow, y1 - glow, glow * 2, glow * 2);
     }
-    context.globalCompositeOperation = "source-over";
   }
 
-  draw();
-  // Drawn again only when the box's size changes: an observer's first call, as it starts, is the size just drawn.
-  let size = `${host.clientWidth}x${host.clientHeight}`;
-  let pending = 0;
-  const resize = new ResizeObserver(() => {
-    const now = `${host.clientWidth}x${host.clientHeight}`;
-    if (now === size) {
+  let latest = 0;
+  async function draw(): Promise<void> {
+    const mine = ++latest;
+    const page = document.createElement("canvas");
+    const context = page.getContext("2d");
+    if (!context || !(await inSlices(paint(page, context), () => mine !== latest))) {
       return;
     }
-    size = now;
-    cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(draw);
+    canvas.width = page.width;
+    canvas.height = page.height;
+    if (page.width > 0 && page.height > 0) {
+      canvas.getContext("2d")?.drawImage(page, 0, 0);
+    }
+    host.setAttribute("data-ready", "");
+  }
+
+  // Drawn again only when the box's size changes: an observer's first call, as it starts, is the size being drawn.
+  let size = "";
+  const resize = new ResizeObserver(() => {
+    const now = `${host.clientWidth}x${host.clientHeight}`;
+    if (now !== size) {
+      size = now;
+      void draw();
+    }
   });
-  resize.observe(host);
-  requestAnimationFrame(() => host.setAttribute("data-ready", ""));
+  void inSlices(look(), () => latest < 0).then((looked) => {
+    if (looked) {
+      resize.observe(host);
+    }
+  });
   return {
     stop() {
+      latest = Number.NEGATIVE_INFINITY;
       resize.disconnect();
       canvas.remove();
     },

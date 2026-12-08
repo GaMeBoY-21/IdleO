@@ -2,7 +2,6 @@
  * Times as renters read them (web/DESIGN.md "Times"): relative where it's about how long ago ("started 18 min ago"),
  * with the exact time, in the account's language and time zone (ADR 0066), a hover away; never seconds unless they matter.
  */
-import { config } from "@/config";
 import { dateFormat, region } from "./region";
 
 const dateTime = /* @__PURE__ */ dateFormat({ dateStyle: "medium", timeStyle: "short" });
@@ -43,7 +42,7 @@ export const formatDateTime = (iso: string) => dateTime(iso);
 
 /** The exact moment, for a hover: in the reader's time zone, and for an admin in UTC too, as logs and other admins have it. */
 export const exactly = (iso: string): string =>
-  config.site === "admin" ? `${dateTime(iso)} · ${inUtc(iso)} UTC` : dateTime(iso);
+  import.meta.env.IDLEO_WEB_SITE === "admin" ? `${dateTime(iso)} · ${inUtc(iso)} UTC` : dateTime(iso);
 
 /** How far a time zone is ahead of UTC at a moment, in milliseconds. */
 function ahead(at: number, timeZone: string | undefined): number {

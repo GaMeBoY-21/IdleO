@@ -5,9 +5,8 @@ import { formatDateTime } from "@/lib/time";
 
 /**
  * What's paused, and maintenance (ADR 0056), in the frame under the header, so it pushes the screen down and never
- * covers it. The words are the server's, with when we expect to be back in the
- * reader's own time; running sessions carry on, so it never
- * says otherwise. Nothing is asked before the first screen has loaded.
+ * covers it. The words are the server's, with when we expect to be back in the reader's own time; running sessions carry on,
+ * so it never says otherwise. Nothing is asked before the first screen has loaded.
  */
 export function StatusBanners() {
   return useAfterFirstScreen() ? <Paused /> : null;

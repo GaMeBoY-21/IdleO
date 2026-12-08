@@ -45,7 +45,7 @@ export function buildGlobe(lite: boolean, pixel: number): Globe {
   // The India map's plane touches the sphere at its centre.
   group.position.z = -RADIUS;
 
-  const lights = worldLights(lite ? 0.45 : 1);
+  const lights = [...worldLights(lite ? 0.45 : 1)];
   const count = lights.length;
   const positions = new Float32Array(count * 3);
   const heat = new Float32Array(count);
