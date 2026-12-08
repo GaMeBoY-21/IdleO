@@ -11,7 +11,19 @@ import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { word } from "./words";
 import { ledgerHref } from "./Ledger";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallField, SmallSelect, Table } from "./ui";
+import {
+  AdminPage,
+  Cell,
+  Empty,
+  Id,
+  isId,
+  PagedView,
+  Row,
+  Section,
+  SmallField,
+  SmallSelect,
+  Table,
+} from "./ui";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
 import { useListView } from "./listView";
@@ -78,8 +90,12 @@ export function legsProblem(
     if (paise === null || paise <= 0) {
       return { debits, credits, problem: `Every leg needs an amount above ${currencySign(currency)}0.` };
     }
-    if (OWNED.has(leg.account) && leg.ownerId.trim() === "") {
-      return { debits, credits, problem: `${word(leg.account)} needs the owner it belongs to.` };
+    if (OWNED.has(leg.account) && !isId(leg.ownerId)) {
+      return {
+        debits,
+        credits,
+        problem: `${word(leg.account)} needs the whole id of the owner it belongs to.`,
+      };
     }
     if (leg.direction === "debit") {
       debits += paise;
@@ -183,7 +199,8 @@ function Ask() {
           width="w-72"
         />
         <SmallField
-          label="Corrects a closed month (YYYY-MM, or empty)"
+          label="Corrects a closed month, or empty"
+          takes="month"
           value={correctsMonth}
           onChange={setCorrectsMonth}
         />

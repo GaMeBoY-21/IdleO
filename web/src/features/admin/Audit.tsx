@@ -4,6 +4,7 @@ import { count } from "@/lib/format";
 import { useState } from "react";
 import { Banner } from "@/components/ui/Banner";
 import { RelativeTime } from "@/components/ui/Time";
+import { dayEnd, midnight } from "@/lib/time";
 import { ADMIN, adminApi, adminData, type AuditStanding } from "./api";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
@@ -35,6 +36,8 @@ export function Audit() {
   const empty = { actor: "", action: "", targetId: "", approvalId: "", requestId: "", from: "", to: "" };
   const [form, setForm] = useState(empty);
   const [asked, setAsked] = useState(form);
+  // The days are the reader's own, and "to" a day has that day in it.
+  const range = { from: midnight(asked.from), to: dayEnd(asked.to) };
   const set = (field: keyof typeof form) => (value: string) => setForm({ ...form, [field]: value });
   const entries = useInfiniteQuery({
     queryKey: [ADMIN, "audit", asked, view],
@@ -48,8 +51,8 @@ export function Audit() {
               ...(asked.targetId ? { targetId: asked.targetId } : {}),
               ...(asked.approvalId ? { approvalId: asked.approvalId } : {}),
               ...(asked.requestId ? { requestId: asked.requestId } : {}),
-              ...(asked.from ? { from: new Date(asked.from).toISOString() } : {}),
-              ...(asked.to ? { to: new Date(asked.to).toISOString() } : {}),
+              ...(range.from ? { from: range.from } : {}),
+              ...(range.to ? { to: range.to } : {}),
               ...view,
               ...(pageParam ? { cursor: pageParam } : {}),
             },
@@ -75,10 +78,16 @@ export function Audit() {
         <SmallField label="Who" value={form.actor} onChange={set("actor")} placeholder="nikki" />
         <SmallField label="Action" value={form.action} onChange={set("action")} placeholder="credit." />
         <SmallField label="Target id" value={form.targetId} onChange={set("targetId")} width="w-72" />
-        <SmallField label="Approval" value={form.approvalId} onChange={set("approvalId")} width="w-72" />
+        <SmallField
+          label="Approval"
+          takes="id"
+          value={form.approvalId}
+          onChange={set("approvalId")}
+          width="w-72"
+        />
         <SmallField label="Request" value={form.requestId} onChange={set("requestId")} width="w-72" />
-        <SmallField label="From" value={form.from} onChange={set("from")} placeholder="2026-11-01" />
-        <SmallField label="To" value={form.to} onChange={set("to")} placeholder="2026-11-30" />
+        <SmallField label="From" takes="day" value={form.from} onChange={set("from")} />
+        <SmallField label="To" takes="day" value={form.to} onChange={set("to")} />
       </FilterBar>
       <Section title="Entries">
         <ListBar
@@ -91,8 +100,8 @@ export function Audit() {
               targetId: asked.targetId,
               approvalId: asked.approvalId,
               requestId: asked.requestId,
-              from: asked.from && new Date(asked.from).toISOString(),
-              to: asked.to && new Date(asked.to).toISOString(),
+              from: range.from ?? "",
+              to: range.to ?? "",
             }).filter(([, value]) => value),
           )}
         />
@@ -247,7 +256,7 @@ function AccessLog() {
   return (
     <Section title="Access to personal data">
       <FilterBar onSubmit={() => setAsked(subject.trim())}>
-        <SmallField label="Person's id" value={subject} onChange={setSubject} width="w-72" />
+        <SmallField label="Person's id" takes="id" value={subject} onChange={setSubject} width="w-72" />
       </FilterBar>
       <ListBar list="access-log" tags={false} extra={asked ? { subject: asked } : {}} />
       <PagedView

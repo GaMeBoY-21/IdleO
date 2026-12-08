@@ -74,6 +74,14 @@ export function midnight(date: string, timeZone = region().timeZone): string | n
   return new Date(utc - ahead(guess, timeZone)).toISOString();
 }
 
+/** When a date typed as YYYY-MM-DD is over: the next day's start, so "to the 30th" has the 30th in it. */
+export function dayEnd(date: string, timeZone = region().timeZone): string | null {
+  const start = midnight(date, "UTC");
+  return start === null
+    ? null
+    : midnight(new Date(Date.parse(start) + 86_400_000).toISOString().slice(0, 10), timeZone);
+}
+
 /** One of UTC's hours as the reader's clock has it: 4 is "09:30" in India; `at` is minutes into their day. */
 export function hourHere(utcHour: number): { label: string; at: number } {
   const today = Math.floor(Date.now() / 86_400_000) * 86_400_000;

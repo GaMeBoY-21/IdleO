@@ -254,6 +254,9 @@ function RunsAndPayouts() {
         extra={
           <SmallField
             label="Their user id"
+            takes="id"
+            required
+            readOnly={retrying !== ""}
             value={retrying === "" ? retryUser : (retrying ?? "")}
             onChange={setRetryUser}
             width="w-96"
@@ -449,7 +452,7 @@ function Reconciliation() {
         change="It lists that day's payouts from RazorpayX and compares each with ours, as the nightly run does. A payout ours was only behind on is moved on; nothing else moves money. Running a day again adds nothing it found before."
         confirm="Run it"
         extra={
-          <SmallField label="Day in India (YYYY-MM-DD), empty for yesterday" value={day} onChange={setDay} />
+          <SmallField label="Day in India, empty for yesterday" takes="day" value={day} onChange={setDay} />
         }
         onConfirm={async (reason) => {
           await adminData(

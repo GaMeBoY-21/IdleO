@@ -323,6 +323,7 @@ function AssignSheet({ item, onClose }: { item: Item; onClose: () => void }) {
       extra={
         <SmallSelect
           label="Who"
+          required
           value={chosen}
           onChange={setAssignee}
           options={(admins.data?.admins ?? []).map((admin): [string, string] => [admin.id, admin.name])}
@@ -370,12 +371,19 @@ function MacroSheet({ item, onClose }: { item: Item; onClose: () => void }) {
         }
       }}
       title="Apply a macro?"
-      change={preview.data?.body ? preview.data.body : "Choose one to read what it says."}
+      change={
+        preview.data?.body
+          ? preview.data.body
+          : macros.data?.macros.length === 0
+            ? "There's no macro for this kind of work yet. Add one under Macros, below the inbox."
+            : "Choose one to read what it says."
+      }
       confirm="Apply it"
       record={item}
       extra={
         <SmallSelect
           label="Macro"
+          required
           value={macro}
           onChange={setMacro}
           options={[
@@ -496,6 +504,7 @@ function Macros() {
           <>
             <SmallField
               label="Macro's name"
+              required
               value={changed.name}
               onChange={(name) => setChanged({ ...changed, name })}
             />

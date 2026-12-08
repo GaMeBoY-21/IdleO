@@ -1,3 +1,4 @@
+import { midnight } from "@/lib/time";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { KeyValueList } from "@/components/ui/KeyValues";
@@ -139,12 +140,13 @@ export function UserEnforcement({ id }: { id: string }) {
               <SmallSelect label="Limit" value={limit} onChange={setLimit} options={LIMITS} />
             )}
             {step === "limit" && limit === "session-hours-cap" && (
-              <SmallField label="Hours a week" value={hours} onChange={setHours} inputMode="numeric" />
+              <SmallField label="Hours a week" type="number" required value={hours} onChange={setHours} />
             )}
             {(step === "limit" || step === "suspend") && (
               <SmallField
                 label={step === "suspend" ? "Until" : "Until (optional)"}
-                type="date"
+                takes="day"
+                required={step === "suspend"}
                 value={until}
                 onChange={setUntil}
               />
@@ -160,7 +162,7 @@ export function UserEnforcement({ id }: { id: string }) {
                 reason,
                 ...(step === "limit" ? { limitKind: limit } : {}),
                 ...(step === "limit" && limit === "session-hours-cap" ? { limitHours: Number(hours) } : {}),
-                ...(until ? { endsAt: new Date(until).toISOString() } : {}),
+                ...(until ? { endsAt: midnight(until)! } : {}),
               },
             }),
           );

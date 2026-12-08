@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import { Money as Paise } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
 import type { components } from "@/api/schema.gen";
-import { ActionSheet, SheetProblem } from "./ActionSheet";
+import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { ledgerHref } from "./Ledger";
 import { AdminPage, Cell, Empty, PagedView, Row, Section, SmallField, SmallSelect, Table } from "./ui";
@@ -166,7 +166,7 @@ function SettlementList() {
         title="Fetch a day's settlements now?"
         change="Each payment provider's settlements of the day and every item they carried, matched with the ledger, as the nightly run does. Fetching a day again adds nothing twice."
         confirm="Fetch"
-        extra={<SmallField label="Day (YYYY-MM-DD, empty for today)" value={day} onChange={setDay} />}
+        extra={<SmallField label="Day, empty for today" takes="day" value={day} onChange={setDay} />}
         onConfirm={async (reason) => {
           await adminData(
             adminApi.POST("/admin/v1/settlements/fetch", {
@@ -312,6 +312,8 @@ function Items() {
             {resolution === "adjustment" && (
               <SmallField
                 label="The adjustment's id"
+                takes="id"
+                required
                 value={adjustment}
                 onChange={setAdjustment}
                 width="w-96"
@@ -320,9 +322,6 @@ function Items() {
           </div>
         }
         onConfirm={async (reason) => {
-          if (resolution === "adjustment" && adjustment.trim() === "") {
-            throw new SheetProblem("Give the adjustment's id.");
-          }
           await adminData(
             adminApi.POST("/admin/v1/settlement-items/{id}/resolve", {
               params: { path: { id: resolving!.id } },

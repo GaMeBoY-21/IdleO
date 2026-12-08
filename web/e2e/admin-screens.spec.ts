@@ -928,12 +928,12 @@ test.describe("the console", () => {
       },
     });
     await expect(page.getByRole("heading", { level: 1, name: "Tax" })).toBeVisible();
-    await expect(page.getByLabel("Month (YYYY-MM)")).toHaveValue(/^\d{4}-\d{2}$/);
+    await expect(page.getByLabel("Month", { exact: true })).toHaveValue(/^\d{4}-\d{2}$/);
     await expect(page.getByRole("table", { name: "The CA's files" })).toContainText("tds-26q");
     await expect(page.getByRole("table", { name: "Packs made" })).toContainText("2026-09");
     await expectAccessible(page);
     await capture(page, info, "admin-tax");
-    await page.getByLabel("Month (YYYY-MM)").fill("2026-10");
+    await page.getByLabel("Month", { exact: true }).fill("2026-10");
     await page.getByRole("button", { name: "Ask for the month's CA pack" }).click();
     const sheet = page.getByRole("dialog", { name: "Ask for the CA pack of 2026-10?" });
     await sheet.getByLabel("Reason").fill("October's pack for the CA");

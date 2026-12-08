@@ -317,9 +317,7 @@ function Reconciliation() {
         title="Compare a day with Razorpay now?"
         change="It lists that day's payments and refunds from Razorpay and compares each with the ledger, as the nightly run does. A captured payment nobody credited is credited by the same check as every payment; nothing else moves money. Running a day again adds nothing it found before."
         confirm="Run it"
-        extra={
-          <SmallField label="Day in India (YYYY-MM-DD), empty for today" value={day} onChange={setDay} />
-        }
+        extra={<SmallField label="Day in India, empty for today" takes="day" value={day} onChange={setDay} />}
         onConfirm={async (reason) => {
           await adminData(
             adminApi.POST("/admin/v1/payments/reconciliation", {

@@ -407,7 +407,7 @@ test("Finance, at the start of next month: reconciliation, a payout batch and th
   await approved(browser, "I checked the preview against the ledger");
 
   await go(page, "Tax");
-  await page.getByLabel("Month (YYYY-MM)").fill(month);
+  await page.getByLabel("Month", { exact: true }).fill(month);
   await page.getByRole("button", { name: "Ask for the month's CA pack" }).click();
   await confirm(page, "Ask for approval", `The CA's files for ${month}`);
   await approved(browser, `The CA's files for ${month}`);

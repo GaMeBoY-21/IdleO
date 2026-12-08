@@ -92,11 +92,19 @@ function Headlines() {
           ]}
         />
         <SmallField
-          label="From (YYYY-MM-DD)"
+          label="From"
+          takes="day"
+          required
           value={form.from}
           onChange={(from) => setForm({ ...form, from })}
         />
-        <SmallField label="To (YYYY-MM-DD)" value={form.to} onChange={(to) => setForm({ ...form, to })} />
+        <SmallField
+          label="To"
+          takes="day"
+          required
+          value={form.to}
+          onChange={(to) => setForm({ ...form, to })}
+        />
       </FilterBar>
       <QueryView
         query={report}

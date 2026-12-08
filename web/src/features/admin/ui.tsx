@@ -296,6 +296,23 @@ export function Id({ value, page, label }: { value: string; page?: string; label
   );
 }
 
+/** A record's id as its page shows it, with any spaces a paste brought. */
+const ID = "\\s*[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\\s*";
+/** What a field takes when it isn't any words: the browser checks it as its form is sent, and says what's wrong beside it. */
+const TAKES = {
+  id: { pattern: ID, title: "A record's whole id, as its page copies it." },
+  day: { type: "date" },
+  // Where a browser has no month picker, it's typed.
+  month: {
+    type: "month",
+    pattern: "\\d{4}-\\d{2}",
+    placeholder: "2026-09",
+    title: "A year and month, like 2026-09.",
+  },
+} as const;
+/** Whether it's a whole id, for what isn't in the form that's sent. */
+export const isId = (value: string) => new RegExp(`^${ID}$`).test(value);
+
 /** One small labelled field of a search form, or of a sheet: its width at most, never wider than the screen. */
 export function SmallField({
   label,
@@ -303,6 +320,9 @@ export function SmallField({
   onChange,
   placeholder,
   type = "text",
+  takes,
+  required = false,
+  readOnly = false,
   inputMode,
   width = "w-56",
 }: {
@@ -311,6 +331,10 @@ export function SmallField({
   onChange: (value: string) => void;
   placeholder?: string;
   type?: string;
+  /** A record's id, or a day or month picked from a calendar: anything else is refused here, before it's sent. */
+  takes?: keyof typeof TAKES;
+  required?: boolean;
+  readOnly?: boolean;
   inputMode?: "text" | "numeric" | "decimal";
   width?: string;
 }) {
@@ -323,6 +347,9 @@ export function SmallField({
       <input
         id={id}
         type={type}
+        {...(takes ? TAKES[takes] : {})}
+        required={required}
+        readOnly={readOnly}
         value={value}
         inputMode={inputMode}
         placeholder={placeholder}
@@ -342,11 +369,14 @@ export function SmallSelect({
   value,
   onChange,
   options,
+  required = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: [string, string][];
+  /** One must be chosen: its "Choose…" isn't an answer. */
+  required?: boolean;
 }) {
   const id = useId();
   return (
@@ -357,6 +387,7 @@ export function SmallSelect({
       <select
         id={id}
         value={value}
+        required={required}
         onChange={(event) => onChange(event.target.value)}
         className="min-h-touch rounded-control border border-hairline bg-surface-1 px-4 text-small text-ink"
       >

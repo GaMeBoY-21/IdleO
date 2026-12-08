@@ -44,7 +44,7 @@ export function Tax() {
           (CA(confirm)).
         </p>
         <div className="flex">
-          <SmallField label="Month (YYYY-MM)" value={month} onChange={setMonth} />
+          <SmallField label="Month" takes="month" required value={month} onChange={setMonth} />
         </div>
         <QueryView query={exports} what="the CA's files">
           {(found) => (

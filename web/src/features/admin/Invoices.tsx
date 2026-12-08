@@ -93,6 +93,7 @@ function InvoiceSearch() {
         />
         <SmallField
           label="Or the renter's id"
+          takes="id"
           value={form.userId}
           onChange={(userId) => setForm({ ...form, userId })}
           width="w-80"

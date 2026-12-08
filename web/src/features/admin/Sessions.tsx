@@ -1,4 +1,4 @@
-import { hourHere, midnight } from "@/lib/time";
+import { dayEnd, hourHere, midnight } from "@/lib/time";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useMemo, useState } from "react";
@@ -79,7 +79,7 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
     queryKey: [ADMIN, "sessions", asked, view],
     queryFn: ({ pageParam }) => {
       const from = asked.since || (midnight(asked.from) ?? "");
-      const to = midnight(asked.to) ?? "";
+      const to = dayEnd(asked.to) ?? "";
       return adminData(
         adminApi.GET("/admin/v1/sessions", {
           params: {
@@ -113,7 +113,7 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
           ...(asked.since || (midnight(asked.from) ?? "")
             ? { from: asked.since || (midnight(asked.from) ?? "") }
             : {}),
-          ...(midnight(asked.to) ? { to: midnight(asked.to)! } : {}),
+          ...(dayEnd(asked.to) ? { to: dayEnd(asked.to)! } : {}),
           ...(asked.demandClass ? { demandClass: asked.demandClass } : {}),
           ...(asked.demandHour ? { demandHour: asked.demandHour } : {}),
           ...(asked.served ? { served: asked.served } : {}),
@@ -136,9 +136,9 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
           setAsked({ ...form, session: form.session.trim(), user: form.user.trim(), host: form.host.trim() })
         }
       >
-        <SmallField label="Session id" value={form.session} onChange={set("session")} />
-        <SmallField label="Renter id" value={form.user} onChange={set("user")} />
-        <SmallField label="Host id" value={form.host} onChange={set("host")} />
+        <SmallField label="Session id" takes="id" value={form.session} onChange={set("session")} />
+        <SmallField label="Renter id" takes="id" value={form.user} onChange={set("user")} />
+        <SmallField label="Host id" takes="id" value={form.host} onChange={set("host")} />
         <SmallSelect
           label="State"
           value={form.state}

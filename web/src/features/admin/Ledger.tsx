@@ -1,4 +1,4 @@
-import { bookDay } from "@/lib/books";
+import { bookDayEnd } from "@/lib/books";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useState } from "react";
@@ -27,8 +27,7 @@ import { useListView } from "./listView";
 
 /** A moment as the API takes it, from a date (the end of that day of the books) or left empty for now. */
 export function momentOf(date: string): string | undefined {
-  const start = bookDay(date);
-  return start === null ? undefined : new Date(Date.parse(start) + 86_400_000).toISOString();
+  return bookDayEnd(date) ?? undefined;
 }
 
 /** Where an entry list for these filters is, on this screen. */
@@ -102,13 +101,15 @@ function Chart() {
         }}
       >
         <SmallField
-          label="At the end of (YYYY-MM-DD, empty for now)"
+          label="At the end of, empty for now"
+          takes="day"
           value={form.at}
           onChange={(at) => setForm({ ...form, at })}
           width="w-64"
         />
         <SmallField
           label="For one owner (user or host id)"
+          takes="id"
           value={form.owner}
           onChange={(owner) => setForm({ ...form, owner })}
           width="w-72"
@@ -175,7 +176,8 @@ function TrialBalance() {
     <Section title="Trial balance">
       <FilterBar onSubmit={() => setAsked(form.trim())}>
         <SmallField
-          label="At the end of (YYYY-MM-DD, empty for now)"
+          label="At the end of, empty for now"
+          takes="day"
           value={form}
           onChange={setForm}
           width="w-64"
@@ -311,10 +313,11 @@ function Entries({ initial }: { initial: EntryFilters }) {
           setAsked(Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) as EntryFilters)
         }
       >
-        <SmallField label="Transaction id" value={form.txn} onChange={set("txn")} width="w-72" />
+        <SmallField label="Transaction id" takes="id" value={form.txn} onChange={set("txn")} width="w-72" />
         <SmallField label="Or an account" value={form.account} onChange={set("account")} />
         <SmallField
           label="Its owner (user or host id)"
+          takes="id"
           value={form.owner}
           onChange={set("owner")}
           width="w-72"
