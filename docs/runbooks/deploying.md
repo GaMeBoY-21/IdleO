@@ -131,3 +131,4 @@ Once production's server serves and its control plane's metrics reach Grafana Cl
 2. **Check nothing is firing that shouldn't.** Alerting → Alert rules, *IdleO pages*: every rule Normal. A rule still firing is a real problem on the new server: its runbook section says what to do.
 3. **Prove a page reaches you.** Stop the control plane for 5 minutes (monitoring.md, "Test it"): `ControlPlaneSilent` should email within about 4 minutes, and say resolved once it's back.
 4. **Run the full load test (10,000 hosts with 300, then 1,000 requests/s, and 2×) on the rented server before opening to users; size the server from the result.** How is in capacity.md, "Measure a change"; write the numbers in docs/reference/capacity.md.
+5. **Switch payments to live keys**, once Razorpay has opened live mode: going-live-payments.md has what it asks for, and the order.

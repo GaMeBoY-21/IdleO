@@ -88,39 +88,28 @@ Both files are gitignored. Run `git status` and confirm neither ever shows up. F
 
 ## 9. Start everything with real sign-in
 
-The development sign-in server stays the default: `scripts/run-local.sh` ignores the two issuer lines in `.env`. To use your project instead, pass the switch.
+Plain `./start.sh` keeps the development sign-in server. Your project is used by `./start.sh --real`, with every other real service ([real-services.md](real-services.md)); it needs those services' settings too, and lists what's missing.
 
-1. In `control-plane/`:
-   ```
-   scripts/run-local.sh --real-sign-in
-   ```
-   It refuses to start, and names the line to check, if either value is missing, still the example, or the two don't match. When it starts it prints `real sign-in: trusting project <your-project-id>`.
-2. In `web/`: `pnpm dev`. It reads `.env.local`, so it uses Firebase.
-3. Open http://localhost:3000.
-
-To go back to the development sign-in server, start `scripts/run-local.sh` without the switch and put `.env.local` back to `VITE_AUTH=oidc-mock`.
-
-Access is by invite while the app is invite-only: a first sign-in lands on a code step, and `docs/runbooks/invites.md` shows how to make a code.
+It checks that `localhost` is an authorised domain, that phone sign-in is off, and that the two files name the same project.
 
 ## 10. Check it worked
 
 1. Click **Continue with Google** and choose your test-user account.
-2. If a code is asked for, enter one from `create-invites`.
-3. Open **Account** from the avatar button. It shows your name and your Google email address.
+2. Open **Account** from the avatar button. It shows your name and your Google email address.
 
 ## 11. Troubleshooting
 
 | What you see | Cause and fix |
 | --- | --- |
 | `Firebase: Error (auth/unauthorized-domain)` | The page's domain isn't authorized. Add it in section 5. For local use it must be `localhost`: open http://localhost:3000, not http://127.0.0.1:3000. |
-| Google sign-in works, but every API call answers 401 `unauthenticated` (the web app sends you back to sign in) | The control plane rejects the token. Check the two lines in `control-plane/.env`: `IDENTITY_ISSUERS_0_AUDIENCE` must equal `VITE_FIREBASE_PROJECT_ID`, and `IDENTITY_ISSUERS_0_ISSUERURI` must be exactly `https://securetoken.google.com/<your-project-id>` with no trailing slash. Both are the project id, not its display name. Restart `scripts/run-local.sh --real-sign-in`. To see Spring's reason, add `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG` to `.env` and look for "Failed to authenticate since the JWT was invalid". |
+| Google sign-in works, but every API call answers 401 `unauthenticated` (the web app sends you back to sign in) | The control plane rejects the token. Check the two lines in `control-plane/.env`: `IDENTITY_ISSUERS_0_AUDIENCE` must equal `VITE_FIREBASE_PROJECT_ID`, and `IDENTITY_ISSUERS_0_ISSUERURI` must be exactly `https://securetoken.google.com/<your-project-id>` with no trailing slash. Both are the project id, not its display name. Restart `./start.sh --real`. To see Spring's reason, start it with `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG` in the environment and look in `logs/control-plane.log` for "Failed to authenticate since the JWT was invalid". |
 | Google's page says `Error 400: redirect_uri_mismatch` | The OAuth client Firebase uses for Google doesn't list Firebase's sign-in handler. In the Google Cloud console, **APIs & Services → Credentials**, open the OAuth 2.0 client named "Web client (auto created by Google Service)", then add `https://<project-id>.firebaseapp.com/__/auth/handler` under **Authorised redirect URIs** and `http://localhost:3000` under **Authorised JavaScript origins** (and the deployed web app's address, once there is one). Save, wait a few minutes, and try again in a fresh tab. |
 | `Firebase: Error (auth/popup-blocked)` | The browser blocked the Google window. Allow pop-ups for localhost:3000 and try again. |
 | `Error 403: access_denied` or "Access blocked: IdleO has not completed the Google verification process" | The app is in Testing and your address isn't a test user. Add it in section 3. |
-| `Firebase: Error (auth/api-key-not-valid...)` or `auth/invalid-api-key` | `VITE_FIREBASE_API_KEY` is missing or mistyped in `web/.env.local`. Copy it again from section 7, then restart `pnpm dev`: it reads the file only at start. |
+| `Firebase: Error (auth/api-key-not-valid...)` or `auth/invalid-api-key` | `VITE_FIREBASE_API_KEY` is missing or mistyped in `web/.env.local`. Copy it again from section 7, then start again: the file is read only at start. |
 | `Firebase: Error (auth/operation-not-allowed)` | That provider isn't enabled. Check section 4. |
 | The email link says it has expired or was already used | Links work once. Ask for a new one; open it in the same browser you asked from. |
-| `run-local: ... Check those two lines in control-plane/.env` | `scripts/run-local.sh --real-sign-in` found the issuer or audience missing, left as the example, or not matching. Fix the line it names. |
+| `./start.sh --real` lists a Firebase setting | It's missing, not in the form it names, or the two files name different projects. Fix the line it names. |
 
 ## 12. A service account for erasing accounts
 

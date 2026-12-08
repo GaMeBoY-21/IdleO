@@ -74,7 +74,7 @@ deadline=$((SECONDS + 90))
 until curl -sf "$api/v1/hosts/$link_host" -H "Authorization: Bearer $token" | python3 -c 'import json, sys
 host = json.load(sys.stdin)
 sys.exit(0 if host["online"] and host["status"] == "pending" else 1)'; do
-  ((SECONDS < deadline)) || fail "the link demo laptop didn't come online, pending: $(tail -3 "$out/link-demo.log")"
+  ((SECONDS < deadline)) || fail "the link demo laptop didn't come online, pending: $(tail -3 "$out/link-3.log")"
   sleep 1
 done
 

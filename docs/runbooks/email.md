@@ -10,6 +10,8 @@ Ports: `LOCAL_MAIL_SMTP_PORT` (1025) and `LOCAL_MAIL_WEB_PORT` (8025). Another s
 
 Emails to `someone@example.com` addresses arrive in Mailpit whoever they are for: the development sign-in server's accounts are all `@example.com`.
 
+`./start.sh --real` sends through Resend instead, to one address and at most 95 a day ([real-services.md](real-services.md#email)).
+
 ## The provider: Resend
 
 We keep SMTP (`spring.mail.*`), so any provider with an SMTP relay works with no code change; Resend is the default (ADR 0036). Its free plan, from [resend.com/pricing](https://resend.com/pricing) (read 2026-10-20): **3,000 emails a month, at most 100 a day**, 3 domains, 30 days of logs, one webhook endpoint, and the SMTP relay. A pilot sends a few a day per active renter; past 100 a day, the paid plan, or the email-failing alert fires (docs/runbooks/alerts.md).

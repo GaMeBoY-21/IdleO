@@ -87,4 +87,6 @@ Grants already issued keep working until they expire, at most an hour; running j
 
 ## Locally
 
+`./start.sh --real` uses a real R2 bucket, `idleo-local`, kept inside the free plan ([real-services.md](real-services.md#files)). Everything else uses MinIO:
+
 `compose.yaml` runs MinIO on `127.0.0.1:9100` (`LOCAL_STORAGE_PORT` moves it), with the throwaway root user `local-storage-root`, allowing CORS from the web app's origins only (`MINIO_API_CORS_ALLOW_ORIGIN`, from `WEB_ALLOWED_ORIGINS`; `scripts/e2e/agent-online.sh` checks the preflight). The control plane creates the `idleo-local` bucket at startup and mints grants with MinIO's STS. The MinIO console isn't exposed. To look inside, use any S3 client against `http://localhost:9100` with the root user from `compose.yaml`.

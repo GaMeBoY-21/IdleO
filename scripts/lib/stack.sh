@@ -51,7 +51,8 @@ ops() {
 # Starts the control plane on the local profile, which starts compose.yaml, in its own process group (so teardown
 # reaches Maven's forked JVM too), logging to $out/control-plane.log; sets control_plane_pid. .env is never read:
 # the stack doesn't depend on a developer's local overrides. A caller's stack_control_plane_settings, when defined,
-# runs just before the start and exports what that caller wants beside the common settings.
+# runs just before the start and exports what that caller wants beside the common settings; stack_profiles names the
+# profiles, when they aren't just local.
 stack_start_control_plane() {
   # compose.yaml builds the database's image; WAL-G goes in its build context first.
   "$root/ops/postgres/fetch-wal-g.sh" >>"$out/compose.log" 2>&1 || {
@@ -101,7 +102,7 @@ stack_start_control_plane() {
     if declare -F stack_control_plane_settings >/dev/null; then
       stack_control_plane_settings
     fi
-    exec ./mvnw -B -q spring-boot:run -Dspring-boot.run.profiles=local
+    exec ./mvnw -B -q spring-boot:run -Dspring-boot.run.profiles="${stack_profiles:-local}"
   ) >"$out/control-plane.log" 2>&1 &
   control_plane_pid=$!
   set +m
@@ -279,10 +280,6 @@ stack_run_agent() {
   echo $! >"$state/agent-$n.pid"
 }
 agent_running() { [[ -f "$state/agent-$1.pid" ]] && kill -0 "$(cat "$state/agent-$1.pid")" 2>/dev/null; }
-
-# Real sign-in, shared with control-plane/scripts/run-local.sh.
-# shellcheck source=scripts/lib/real-sign-in.sh
-. "$root/scripts/lib/real-sign-in.sh"
 
 # Waits up to $3 s (60) for an email to $1 whose text holds $2, and prints it as JSON: subject, text, html.
 await_email() {

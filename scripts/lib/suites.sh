@@ -74,7 +74,7 @@ suites_for_path() {
     scripts/ops/*) echo ops ;;
     scripts/go-public/*) echo agent ;;
     scripts/lib/stack.sh) echo e2e k8s ;;
-    scripts/e2e/* | scripts/lib/real-sign-in.sh | start.sh) echo e2e ;;
+    scripts/e2e/* | scripts/lib/real-services.sh | scripts/real/* | start.sh) echo e2e ;;
     scripts/lib/toolchains.sh | scripts/check-all.sh | scripts/check-changed.sh | scripts/lib/suites.sh | scripts/lib/quiet.sh) echo "" ;;
     *) echo "" ;;
   esac

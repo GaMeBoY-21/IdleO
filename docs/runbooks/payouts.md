@@ -17,9 +17,9 @@ The control plane reads these from its environment, never from a file in git, ap
 | `PAYOUTS_PAN_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`) that PANs are sealed under. Production refuses to start without it; losing it makes every stored PAN unreadable, so keep it in the secret store with a backup |
 
 Without the key id, its secret and the account number, payouts are off: nothing is checked or paid, and UPI checks
-answer `payouts-unavailable`. Locally, put them in the gitignored `control-plane/.env` (`scripts/run-local.sh` loads
-it); the stack (`./start.sh`) and the end-to-end test use the fake RazorpayX and never read `.env`, and their PAN key
-is `private/dev-ca/pan.key`, made by `control-plane/scripts/dev-ca.sh`.
+answer `payouts-unavailable`. Locally, put them in the gitignored `control-plane/.env`, which `./start.sh --real` reads
+([real-services.md](real-services.md)); plain `./start.sh` and the end-to-end test use the fake RazorpayX and never read
+`.env`. Either way their PAN key is `private/dev-ca/pan.key`, made by `control-plane/scripts/dev-ca.sh`.
 
 Where to make test keys (the product owner): sign in at https://x.razorpay.com, switch to **Test Mode** (the profile menu), then
 **My Account & Settings → Developer Controls → API Keys → Generate Key**. Test mode has its own dummy balance: **+ Add
@@ -40,9 +40,9 @@ In RazorpayX's dashboard (test mode first, the same again live):
     (`payout.failed` is mandatory with the Payout APIs);
   - `payout.pending`, `payout.rejected` (only with Approval Workflow, which we don't use);
   - `fund_account.validation.completed`, `fund_account.validation.failed`.
-  The test-mode webhook form asks for an OTP: `754081`. RazorpayX refuses `localhost` and the common tunnels; use the
-  staging address.
-- **IP allowlist** (RazorpayX requires it for API calls): add the control plane's egress addresses
+  The test-mode webhook form asks for an OTP: `754081`. RazorpayX refuses `localhost` and several tunnels;
+  `./start.sh --real` prints an address to try ([real-services.md](real-services.md#webhooks)).
+- **IP allowlist** (live mode only, where RazorpayX requires it for API calls): add the control plane's egress addresses
   (https://razorpay.com/docs/x/dashboard/allowlist-ip/).
 - **Approval Workflow:** off. Payouts go out as the run makes them; an admin's checks are in our console.
 - **Contact types:** none to add: we use `vendor`, which exists by default.

@@ -17,8 +17,8 @@ Optionally `BILLING_PAYER_PEPPER`, which turns on the same-payer signal (see [th
 
 Optionally `RAZORPAY_PREVIOUS_WEBHOOK_SECRET` and `RAZORPAY_PREVIOUS_WEBHOOK_SECRET_UNTIL` (an ISO time), for a rotation.
 Without a key id, payments are off and top-ups answer `payments-unavailable`. Locally, put them in the gitignored
-`control-plane/.env` (`scripts/run-local.sh` loads it); the stack (`./start.sh`) and the end-to-end test use the fake
-Razorpay instead and never read `.env`.
+`control-plane/.env`, which `./start.sh --real` reads ([real-services.md](real-services.md)); plain `./start.sh` and the
+end-to-end test use the fake Razorpay instead and never read `.env`.
 
 `ProductionSettingsGuard` refuses test keys in production, live keys anywhere else, an API other than
 `https://api.razorpay.com`, live keys without `RAZORPAY_WEBHOOK_SECRET`, and live keys without `INVOICING_GSTIN`,
@@ -49,10 +49,11 @@ machine.
 
 ## The real test-mode check
 
-Run by hand once with real test keys, to see a real Checkout and to collect the origins it uses for the Credit page's
-policy. Webhooks needn't reach your Mac: the credit arrives through the server's own fetch of the payment.
+To pay in the real Checkout, webhooks and all, follow [real-services.md](real-services.md)'s checklist. This is the other
+check, by hand once, to collect the origins Checkout uses for the Credit page's policy, which `./start.sh`'s development
+servers don't send.
 
-1. Put your test keys in `control-plane/.env` and start the control plane with `control-plane/scripts/run-local.sh`.
+1. Start the stack with `./start.sh --real`, then stop the renter app's development server (`kill $(lsof -ti tcp:3000)`).
 2. Build the web app with Razorpay's own Checkout and the Credit page's policy in report-only mode, and serve it with
    `pnpm serve` (which sends the page's own headers, `dist/path-headers.json`, where a report-only policy has to be):
 
@@ -77,10 +78,8 @@ policy. Webhooks needn't reach your Mac: the credit arrives through the server's
    update the table in ADR 0039. Build again without `IDLEO_CHECKOUT_CSP` (enforcing) and pay once more: the console
    must show no blocked line.
 
-**Webhooks, optionally:** to try real test webhooks, expose the local API with a tunnel (for example
-`cloudflared tunnel --url http://localhost:8080`). Set the tunnel's https address plus `/v1/payments/razorpay/webhook`
-as a test-mode webhook with the events above and its secret in `RAZORPAY_WEBHOOK_SECRET`. A payment then shows
-`credited_by = webhook` or `checkout`, whichever came first; the other changes nothing.
+A payment shows `credited_by = webhook` or `checkout`, whichever came first; the other changes nothing. Never point a tunnel
+at the whole local API: `--real`'s leads only to the webhooks.
 
 ## Stripe, outside India
 
@@ -172,6 +171,8 @@ The PaymentsFailing alert: more than 30% of an hour's payments failed, once at l
     plane's log.
 
 ## Going live
+
+What Razorpay asks for, and what we still lack, is in [going-live-payments.md](going-live-payments.md).
 
 1. The company is registered, Razorpay's KYC is done, and live mode is on.
 2. The CA has answered the LEGAL(confirm) table (ADR 0039); set `legal.invoicing.*` to match: `INVOICING_GSTIN`,
