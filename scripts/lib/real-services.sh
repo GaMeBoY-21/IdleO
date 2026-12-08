@@ -25,6 +25,9 @@ real_settings=(
   "control-plane/.env|OTLP_ENDPOINT|^https://.+/otlp/?\$|https://otlp-gateway-….grafana.net/otlp|Metrics and logs"
   "control-plane/.env|OTLP_AUTHORIZATION|^Basic [A-Za-z0-9+/=]+\$|Basic and the base64 of <instance id>:<token>|Metrics and logs"
 )
+# RazorpayX's own three: with none of them, payouts are off (the webhook secret is made up here, so it doesn't count). One of
+# them, and all of "Payouts" is needed.
+real_payouts_keys=(RAZORPAYX_KEY_ID RAZORPAYX_KEY_SECRET RAZORPAYX_ACCOUNT_NUMBER)
 # Used when they're there: a sender on our own domain, Resend's webhook, and erasing accounts at Firebase too.
 real_optional=(NOTIFICATIONS_EMAIL_FROM NOTIFICATIONS_EMAIL_WEBHOOK_SECRET IDENTITY_PROVIDER_ADMIN_CREDENTIALS)
 
@@ -39,11 +42,19 @@ real_setting() {
 }
 
 # Reads and exports every setting, or lists each one that's missing or wrong, with its file, variable and the runbook's
-# section, and returns 1.
+# section, and returns 1. Sets real_payouts: false while RazorpayX has no key here, and then none of its settings is kept.
 real_services_settings() {
   local entry file name pattern looks section value missing=0
+  real_payouts=false
+  for name in "${real_payouts_keys[@]}"; do
+    [[ -z "$(real_setting control-plane/.env "$name")" ]] || real_payouts=true
+  done
   for entry in "${real_settings[@]}"; do
     IFS='|' read -r file name pattern looks section <<<"$entry"
+    if [[ "$section" == Payouts ]] && ! $real_payouts; then
+      unset "$name"
+      continue
+    fi
     value="$(real_setting "$file" "$name")"
     if [[ -z "$value" ]]; then
       printf '  %-20s %-36s missing (%s)\n      %s\n' "$file" "$name" "$looks" "$(real_section "$section")"

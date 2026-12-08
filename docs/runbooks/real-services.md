@@ -6,7 +6,7 @@ Do the sections in this order. Each ends with what goes in which file:
 
 1. [Sign-in](#sign-in) (Firebase)
 2. [Payments in](#payments-in) (Razorpay)
-3. [Payouts](#payouts) (RazorpayX)
+3. [Payouts](#payouts) (RazorpayX): **skip it for now**, it needs an activated account
 4. [Email](#email) (Resend)
 5. [Files](#files) (Cloudflare R2)
 6. [Metrics and logs](#metrics-and-logs) (Grafana Cloud)
@@ -60,7 +60,16 @@ Razorpay's test mode: its real checkout, with test cards and test UPI.
 
 ## Payouts
 
-RazorpayX's test mode, with its own pretend balance.
+**Skip this until RazorpayX is activated.** On 2026-12-08 https://x.razorpay.com answered "Access denied", because RazorpayX isn't activated for our account. `--real` starts without it and says "Payouts: off until RazorpayX is activated".
+
+While it's off:
+
+- Nobody can add a UPI ID, and no payout is made, not even a pretend one.
+- Hosts still earn. The host site says payouts aren't switched on yet, and that their earnings are kept.
+
+Leave `RAZORPAYX_KEY_ID`, `RAZORPAYX_KEY_SECRET` and `RAZORPAYX_ACCOUNT_NUMBER` out of `control-plane/.env`, all three. With only some of them there, `--real` lists the rest as missing and doesn't start.
+
+**Once it's activated,** this is RazorpayX's test mode, with its own pretend balance:
 
 1. Sign in at https://x.razorpay.com. Click your user icon and switch to **Test Mode**.
 2. On the dashboard, **+ Add test balance**: ₹1,000 is plenty.
@@ -75,9 +84,7 @@ RazorpayX's test mode, with its own pretend balance.
 | `control-plane/.env` | `RAZORPAYX_WEBHOOK_SECRET` | The second one you made up |
 | `control-plane/.env` | `RAZORPAYX_ACCOUNT_NUMBER` | Test mode's account number |
 
-Razorpay's documents don't say whether RazorpayX's test mode opens before KYC. If it asks for KYC first, stop there and say so: `--real` needs these four.
-
-**Check it:** the start says nothing about Payouts. Step 6 of the checklist pays one out.
+**Check it:** the start no longer says payouts are off. Step 6 of the checklist pays one out.
 
 ## Email
 
@@ -142,13 +149,13 @@ Razorpay can't reach `localhost`, so `--real` opens a free Cloudflare quick tunn
 
 **Only the webhook addresses are reachable through it.** Everything else of your Mac answers 404 (`scripts/real/webhooks.py`).
 
-**The address is new at every start**, so paste it again each time. The start prints both:
+**The address is new at every start**, so paste it again each time. The start prints each one you need:
 
 1. Razorpay's dashboard, test mode: **Account & Settings → Webhooks → + Add New Webhook** (or edit the one there).
    - URL: `https://<printed>.trycloudflare.com/v1/payments/razorpay/webhook`
    - Secret: your `RAZORPAY_WEBHOOK_SECRET`
    - Events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed` and every `payment.dispute.…`
-2. RazorpayX's dashboard, test mode: **My Account & Settings → Developer Controls → Webhooks**.
+2. Only once payouts are on: RazorpayX's dashboard, test mode: **My Account & Settings → Developer Controls → Webhooks**.
    - URL: `https://<printed>.trycloudflare.com/v1/payouts/razorpayx/webhook`
    - Secret: your `RAZORPAYX_WEBHOOK_SECRET`
    - Events: every `payout.…` and `fund_account.validation.…` it offers
@@ -181,9 +188,15 @@ Anything else that uses the same Cloudflare or Resend account isn't counted here
 
 ## The checklist
 
-Start with `./start.sh --real`, and add this start's two webhook addresses.
+Start with `./start.sh --real`, and add this start's webhook address to Razorpay (and RazorpayX's, once payouts are on).
 
 **Before step 1:** sign in with the address Resend delivers to. The two laptops' approval pages open by themselves: approve both within 10 minutes, at about ₹60 an hour each, so a short job earns enough to pay out. They become active by themselves a minute later.
+
+Then make yourself an admin, with the stack running, from `control-plane/`. The console is http://localhost:3004/admin/.
+
+```
+COMPOSE_PROJECT_NAME=idleo-real OPERATOR=nikki ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=local,ops -Dspring-boot.run.arguments="grant-admin <your address> --reason 'local admin' --role owner"
+```
 
 1. **Sign in.** With Google at http://localhost:3000. Sign out, then sign in with an email link.
 2. **Top up ₹500, twice.** Credit → Add credit.
@@ -193,13 +206,9 @@ Start with `./start.sh --real`, and add this start's two webhook addresses.
 3. **Book a job** of two minutes or more. Credit shows the amount held while it runs. At the end, the session's charge matches what left your credit, and the PDF in Credit's documents opens.
 4. **Email.** "Top-up confirmed" and the finished session's email are in your inbox.
 5. **Files.** Upload a small file for a job, then download its outputs. The links start with `https://<account id>.r2.cloudflarestorage.com`.
-6. **A payout.**
-   - Make yourself an admin, with the stack running, from `control-plane/`:
-     ```
-     COMPOSE_PROJECT_NAME=idleo-real OPERATOR=nikki ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=local,ops -Dspring-boot.run.arguments="grant-admin <your address> --reason 'local admin' --role owner"
-     ```
+6. **A payout. Skip it until RazorpayX is activated;** it's on the S5 list ([deploying.md](deploying.md#going-live-s5)).
    - On the host site, Payout details: give a PAN and a UPI ID.
-   - In the console (http://localhost:3004/admin/), Payouts → Verification: confirm the PAN.
+   - In the console, Payouts → Verification: confirm the PAN.
    - Two minutes after the job's bill, Payouts → Prepare a batch now, then Release. With no second admin, it goes out by itself after a minute. (A UPI ID that was changed waits 48 hours, so give the right one first.)
    - In RazorpayX's dashboard the payout is `processing`. Test mode never moves it on by itself: move it to **processed** there. Its webhook arrives, and the host's Earnings shows it as paid.
 7. **A refund.** Credit → Refund unused credit, ₹100. In the console, Refunds → approve. Razorpay's dashboard shows the refund, and Credit's history shows it once.

@@ -9,7 +9,8 @@ Production refuses every fake (`ProductionSettingsGuard`), but nobody had used t
 
 ## Decision
 
-- **One switch, `./start.sh --real`.** It replaces `--real-sign-in`. All the services or none: it lists every missing setting, then asks each service whether its keys work, and starts nothing until they do. A profile of its own, `real`, sits beside `local`.
+- **One switch, `./start.sh --real`.** It replaces `--real-sign-in`. All the services or none: it lists every missing setting, then asks each service whether its keys work, and starts nothing until they do. One exception, payouts, below. A profile of its own, `real`, sits beside `local`.
+- **Payouts are off while RazorpayX has no key here.** The product owner's account isn't activated for RazorpayX (2026-12-08). The start says so in one line, the host site says payouts aren't switched on, and nothing stands in for them. Some of RazorpayX's keys without the rest is still refused.
 - **A database of its own** (`idleo-real`), with nobody made up. The fake Razorpay's payments would otherwise fail every comparison with the real one. The laptops link by approval, as a host's does.
 - **The control plane enforces each free plan's limit** (`StorageFreeTier`, `FreeTierEmailSender`), counted in PostgreSQL so a restart doesn't start a day again. Outside production, R2 or Resend without its limit refuses to start; in production, the limits do.
 - **Storage is our own records of uploads, and a listing for the rest.** A laptop writes with its own grant, so only a listing sees it: once a day, and every two minutes while a session runs. Over the limit, running sessions are stopped.
@@ -30,5 +31,4 @@ Fakes stay in CI, the end-to-end test and plain `./start.sh`, which must run any
 - The webhook addresses are pasted again at each start, until there's a domain.
 - Anything else using the same Cloudflare or Resend account isn't counted.
 - Watch: Razorpay doesn't say that it accepts this tunnel. Top-ups don't need the webhook; a payout's end does, or the half-hourly fetch.
-
-Open question: whether RazorpayX's test mode opens before KYC.
+- No payout has been tried against RazorpayX itself. It's on the S5 list (docs/runbooks/deploying.md, "Going live").

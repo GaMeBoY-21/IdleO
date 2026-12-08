@@ -58,6 +58,8 @@ def razorpay(prefix, path):
 
 
 def payouts():
+    if not env.get("RAZORPAYX_KEY_ID"):
+        return None  # Payouts are off: scripts/lib/real-services.sh lets all of RazorpayX's settings through, or none.
     account = urllib.parse.quote(env["RAZORPAYX_ACCOUNT_NUMBER"])
     problem = razorpay("RAZORPAYX", f"payouts?account_number={account}&count=1")
     return problem and f"{problem} (RAZORPAYX_ACCOUNT_NUMBER is test mode's own, not live's)"

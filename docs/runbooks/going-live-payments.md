@@ -12,6 +12,7 @@ What Razorpay needs before it takes real money, and where we stand. **Nothing he
 | Terms, Privacy and Refunds pages | **The pages exist but say "Being drafted."** A lawyer's text has to go in first (`docs/site/legal/README.md`) |
 | An About page | **There isn't one** |
 | Contact and Pricing pages | Built |
+| RazorpayX, for payouts | **Not activated:** x.razorpay.com answered "Access denied" on 2026-12-08 |
 
 The lawyer's text and the KYC take longest, and neither needs the server: start them first.
 
@@ -57,7 +58,11 @@ From Razorpay's documents, read 2026-12-08. Check them again on the day.
 6. Pay ₹1 of real money, see it credited once, and refund it.
 7. The next morning, the 03:15 reconciliation finds nothing.
 
-Payouts follow the same way: [payouts.md](payouts.md), "Going live".
+Then payouts:
+
+1. Get RazorpayX activated for the account.
+2. Put its test keys in `control-plane/.env` and run step 6 of the checklist, the payout that was skipped ([real-services.md](real-services.md#payouts)).
+3. Go live as [payouts.md](payouts.md) says, "Going live".
 
 ## What stops a mistake
 

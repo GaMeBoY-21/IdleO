@@ -10,7 +10,8 @@
 #   ./start.sh --real           the real services, no fakes: Firebase sign-in, Razorpay's and RazorpayX's test modes, Resend,
 #                               Cloudflare R2 and Grafana Cloud, with a tunnel for webhooks, on a database of its own. Keys
 #                               come from control-plane/.env and web/.env.local; it lists what's missing and starts nothing
-#                               until it's there (docs/runbooks/real-services.md). Jobs are still simulated on a Mac
+#                               until it's there (docs/runbooks/real-services.md). Without RazorpayX's keys, payouts are off.
+#                               Jobs are still simulated on a Mac
 #   ./start.sh --link-demo      also start a third fake laptop that links by approval, to try the flow: its approval
 #                               page opens, you press Approve and start earning (docs/runbooks/hosts.md)
 #   ./start.sh --lan            also serve a Windows laptop on the same Wi-Fi: the API, the website, the web app
@@ -689,16 +690,23 @@ READY
 if $real; then
   cat <<READY
 
-  Real services  sign-in by Firebase ($real_project), payments by Razorpay and payouts by RazorpayX in test mode, email by
+  Real services  sign-in by Firebase ($real_project), payments by Razorpay$($real_payouts && printf ' and payouts by RazorpayX') in test mode, email by
                  Resend (only to $real_email), files in Cloudflare R2, metrics and logs in Grafana Cloud
+READY
+  $real_payouts || printf '  Payouts: off until RazorpayX is activated\n'
+  cat <<READY
   Free plans     $(real_meters)
   GPUs           this Mac has no NVIDIA GPU, so jobs $( ((dev_runner)) && printf 'are simulated by the development runner' || printf 'run in real containers without one')
   Webhooks       this start's addresses; paste each over the last one (docs/runbooks/real-services.md#webhooks):
                  Razorpay, Account & Settings, Webhooks:
                    $tunnel/v1/payments/razorpay/webhook
+READY
+  if $real_payouts; then
+    cat <<READY
                  RazorpayX, My Account & Settings, Developer Controls, Webhooks:
                    $tunnel/v1/payouts/razorpayx/webhook
 READY
+  fi
   if ((${#link_urls[@]} > 0)); then
     printf '\n  Laptops        waiting for you to approve them, once, within 10 minutes (start again for new links):\n'
     printf '                   %s\n' "${link_urls[@]}"
