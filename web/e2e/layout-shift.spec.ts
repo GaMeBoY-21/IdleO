@@ -213,7 +213,8 @@ for (const screen of screens) {
     const site = "site" in screen ? screen.site : "";
     await signIn(page, "asha", "/", site);
     await waitForKeptAccount(page);
-    await page.unrouteAll({ behavior: "wait" });
+    // Over the quick answers, never in place of them: the home page still asks for things, and in a gap between the two it
+    // would ask the real server, which doesn't know this person.
     await fakeApi(page, answers, { delayMs: 600 });
     const shifts = await recordLayoutShifts(page);
     await page.goto(`${site}${screen.path}`);
