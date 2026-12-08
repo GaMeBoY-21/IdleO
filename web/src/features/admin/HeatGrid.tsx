@@ -36,7 +36,7 @@ export function Heatmap({
   return (
     // Wider than a phone, so it scrolls sideways, by keyboard too.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="min-w-0 overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
+    <div className="relative min-w-0 overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full border-collapse text-caption">
         <caption className="pb-2 text-start text-small font-semibold">{caption}</caption>
         <thead>
