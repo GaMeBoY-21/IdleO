@@ -126,11 +126,15 @@ export function FlowHeader({ back, title }: { back: string; title?: string }) {
       <Link
         href={back}
         aria-label="Back"
-        className="flex size-touch items-center justify-center rounded-control border border-hairline bg-surface-1"
+        className="flex size-touch shrink-0 items-center justify-center rounded-control border border-hairline bg-surface-1"
       >
         <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2} />
       </Link>
-      {title && <span className="text-card">{title}</span>}
+      {title && (
+        <span className="truncate text-card" title={title}>
+          {title}
+        </span>
+      )}
     </div>
   );
 }

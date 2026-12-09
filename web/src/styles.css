@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./design/tokens.gen.css";
+@import "./design/touch.css";
 
 /* web/DESIGN.md: Inter for everything and JetBrains Mono for ids, logs and code (the fonts are in tokens.gen.css),
    tabular figures for numbers, the reading measure, motion that respects prefers-reduced-motion, and a focus ring on
@@ -67,11 +68,11 @@
 
 /* The phone's tile grid: rows of 88 px (web/DESIGN.md "Tiles"). */
 @utility auto-rows-tile {
-  grid-auto-rows: var(--spacing-tile-row);
+  grid-auto-rows: minmax(var(--spacing-tile-row), auto);
 }
 
 @utility auto-rows-tile-lg {
-  grid-auto-rows: var(--spacing-tile-row-lg);
+  grid-auto-rows: minmax(var(--spacing-tile-row-lg), auto);
 }
 
 /* The laptop's grids (web/DESIGN.md "Laptop layout"): a rail and the rest, and the two row splits that fill the screen

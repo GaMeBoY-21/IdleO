@@ -7,8 +7,9 @@
 @source "./";
 @source "../brand";
 /* Words in the pages' text that are also utilities' names, and no class of theirs. */
-@source not inline("container fixed lowercase outline");
+@source not inline("container fixed lowercase outline table visible");
 @import "../design/tokens.gen.css";
+@import "../design/touch.css";
 
 @layer base {
   *,

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useAcceptNotices } from "@/api/account";
 import { useMarkets, useSaveRegion } from "@/api/markets";
@@ -198,19 +198,15 @@ function Tick({
   onChange: (checked: boolean) => void;
   children: React.ReactNode;
 }) {
-  const id = useId();
   return (
-    <div className="flex min-h-touch items-center gap-2">
+    <label className="flex min-h-touch cursor-pointer items-center gap-2 text-body">
       <input
-        id={id}
         type="checkbox"
         className="size-5 shrink-0 cursor-pointer accent-volt"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
-      <label htmlFor={id} className="cursor-pointer text-body">
-        {children}
-      </label>
-    </div>
+      <span>{children}</span>
+    </label>
   );
 }

@@ -21,17 +21,15 @@ export function latestSetup(sessions: Session[], catalog: Catalog): Session | un
 }
 
 export function BookAgainTile({ session, name }: { session: Session; name: string }) {
+  const ran =
+    session.startedAt && session.endedAt ? formatDuration(session.startedAt, session.endedAt) : null;
   return (
     <TileLink href={bookFrom(session)}>
       <TileLabel className="font-semibold">Book again</TileLabel>
-      <span className="truncate text-small font-semibold tabular">
+      <span className="truncate text-small font-semibold tabular" title={ran ? `${name} · ${ran}` : name}>
         {name}
         {" · "}
-        {session.startedAt && session.endedAt ? (
-          formatDuration(session.startedAt, session.endedAt)
-        ) : (
-          <RelativeTime value={session.createdAt} />
-        )}
+        {ran ?? <RelativeTime value={session.createdAt} />}
       </span>
     </TileLink>
   );

@@ -297,10 +297,13 @@ export async function audit(
         add("tab-title-names-the-page", "P1", `the tab title "${document.title}" doesn't name the page`);
       }
 
-      // Touch targets on a phone: 44 px, but for a link inside a sentence.
+      // Touch targets on a phone: 44 px, the unseen part of one (src/design/touch.css) included, but for a link inside a sentence.
       if (phone) {
         for (const control of main.querySelectorAll("button, a[href], [role='button'], input, select")) {
-          if (!visible(control) || control.closest("p, li > span, td")) {
+          if (
+            !visible(control) ||
+            control.closest(control.matches("input") ? "td" : "p, label, li > span, td")
+          ) {
             continue;
           }
           // A tick box or a radio is reached through its label as well: the label is what a thumb hits.
@@ -308,7 +311,11 @@ export async function audit(
             ? (control.closest("label") ?? control)
             : control;
           const rect = target.getBoundingClientRect();
-          if (rect.height < 43.5 || rect.width < 43.5) {
+          const around = getComputedStyle(target, "::before");
+          const spread = around.content !== "none" && around.position === "absolute";
+          const reach = (side: "width" | "height") =>
+            Math.max(rect[side], spread ? Number.parseFloat(around[side]) || 0 : 0);
+          if (reach("height") < 43.5 || reach("width") < 43.5) {
             add(
               "touch-targets",
               "P1",

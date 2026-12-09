@@ -128,7 +128,7 @@ export function Home() {
           Your credit is running low. A running session stops, after a last checkpoint, when it runs out.
         </Banner>
       )}
-      {live.length > 0 && (
+      {!newcomer && (live.length > 0 || !templates.data) && (
         <PageTitle hidden tabTitle="Home">
           {QUESTION}
         </PageTitle>
@@ -197,6 +197,9 @@ export function Home() {
 function HomeSkeleton() {
   return (
     <div className={PHONE_FRAME}>
+      <PageTitle hidden tabTitle="Home">
+        {QUESTION}
+      </PageTitle>
       <div role="status" aria-label="Loading" className={GRID}>
         <Skeleton tile className="col-span-2 row-span-2" />
         <Skeleton tile />

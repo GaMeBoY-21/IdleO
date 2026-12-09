@@ -1,0 +1,16 @@
+/* A thumb's 44 px on whatever is drawn smaller (a text link, a sort button), unseen and moving nothing (web/DESIGN.md "Shapes and space"):
+   half of it, 22 px, each way from the middle. A link in a sentence has the sentence's line, and one in a table's cell its row.
+   Written short: the website's styles and scripts have 60 KB between them. */
+@layer base {
+  @media (pointer: coarse) {
+    a,
+    button {
+      position: relative;
+    }
+    :is(a, button):not(p *, label *, td *, li > span *)::before {
+      content: "";
+      position: absolute;
+      inset: min(0px, 50% - 22px);
+    }
+  }
+}

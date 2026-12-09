@@ -31,12 +31,11 @@ function Head({ title, live }: { title: string; live?: string }) {
 /** One figure: words, or `money` in paise, which the page writes in the visitor's currency once it knows it (ADR 0066). */
 function Figure({
   name,
-  wide,
   ...figure
-}: { name: string; wide?: boolean } & ({ value: string } | { money: number; tick?: boolean })) {
+}: { name: string } & ({ value: string } | { money: number; tick?: boolean })) {
   const money = "money" in figure ? figure.money : undefined;
   return (
-    <div className={cn("rounded-card border border-hairline bg-surface-2 p-4", wide && "col-span-2")}>
+    <div className="rounded-card border border-hairline bg-surface-2 p-4">
       <span className="block text-caption text-ink-subtle">{name}</span>
       <span
         className="tabular text-section"
