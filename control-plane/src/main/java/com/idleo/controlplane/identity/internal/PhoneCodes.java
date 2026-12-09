@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -39,8 +40,12 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>The app is the only honest caller; a script could ask the provider straight away. Against that, the provider's own
  * gates hold: its SMS region policy (an allowlist of open countries), reCAPTCHA SMS defense and its per-number and
  * per-address quotas.
+ *
+ * <p>Its limits are the request limits' settings, enabled here too: {@link RequestLimitsConfiguration} exists only with a
+ * web server, and an operator's command runs without one.
  */
 @Service
+@EnableConfigurationProperties(RequestLimitsProperties.class)
 class PhoneCodes {
 
     private final JdbcClient jdbc;
