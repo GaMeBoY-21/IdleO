@@ -35,6 +35,25 @@ class AccountRegion(BaseModel):
     time_zone: Annotated[str, Field(alias="timeZone")]
 
 
+class NumberCheck(Enum):
+    support = "support"
+
+
+class WaysInEnum(Enum):
+    google = "google"
+    email = "email"
+    phone = "phone"
+
+
+class AccountWaysIn(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    number_check: Annotated[NumberCheck | None, Field(alias="numberCheck")] = None
+    phone_number: Annotated[str | None, Field(alias="phoneNumber")] = None
+    ways_in: Annotated[list[WaysInEnum], Field(alias="waysIn")]
+
+
 class ActivateRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -206,6 +225,15 @@ class CreatedApiKey(BaseModel):
     name: str
     prefix: str
     scope: Scope
+
+
+class CredentialDescriptor(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: str
+    transports: list[str]
+    type: str
 
 
 class CurrencyConversion(BaseModel):
@@ -792,6 +820,13 @@ class UnlockedEnum(Enum):
     hosting = "hosting"
 
 
+class MoveRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    other_sign_in: Annotated[str, Field(alias="otherSignIn", max_length=8192, min_length=0)]
+
+
 class MyEnforcement(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -953,6 +988,57 @@ class PartLinksRequest(BaseModel):
     path: Annotated[str, Field(min_length=1)]
 
 
+class PasskeyAssertion(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    authenticator_data: Annotated[str, Field(alias="authenticatorData", max_length=8192, min_length=0)]
+    challenge_id: Annotated[UUID, Field(alias="challengeId")]
+    client_data_json: Annotated[str, Field(alias="clientDataJson", max_length=8192, min_length=0)]
+    credential_id: Annotated[str, Field(alias="credentialId", max_length=2048, min_length=0)]
+    signature: Annotated[str, Field(max_length=8192, min_length=0)]
+    user_handle: Annotated[str | None, Field(alias="userHandle", max_length=2048, min_length=0)] = None
+
+
+class PasskeyAssertionOptions(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    allow: list[CredentialDescriptor]
+    challenge: str
+    challenge_id: Annotated[UUID, Field(alias="challengeId")]
+    rp_id: Annotated[str, Field(alias="rpId")]
+    timeout_ms: Annotated[int, Field(alias="timeoutMs")]
+
+
+class PasskeyRegistration(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    attestation_object: Annotated[str, Field(alias="attestationObject", max_length=65536, min_length=0)]
+    challenge_id: Annotated[UUID, Field(alias="challengeId")]
+    client_data_json: Annotated[str, Field(alias="clientDataJson", max_length=8192, min_length=0)]
+    credential_id: Annotated[str, Field(alias="credentialId", max_length=2048, min_length=0)]
+    name: Annotated[str, Field(max_length=60, min_length=0)]
+    transports: Annotated[list[str] | None, Field(max_length=8, min_length=0)] = None
+
+
+class PasskeyRegistrationOptions(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    algorithms: list[int]
+    challenge: str
+    challenge_id: Annotated[UUID, Field(alias="challengeId")]
+    exclude: list[CredentialDescriptor]
+    rp_id: Annotated[str, Field(alias="rpId")]
+    rp_name: Annotated[str, Field(alias="rpName")]
+    timeout_ms: Annotated[int, Field(alias="timeoutMs")]
+    user_display_name: Annotated[str, Field(alias="userDisplayName")]
+    user_id: Annotated[str, Field(alias="userId")]
+    user_name: Annotated[str, Field(alias="userName")]
+
+
 class PauseRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1016,6 +1102,26 @@ class PendingEarning(BaseModel):
     host_id: Annotated[UUID, Field(alias="hostId")]
     machine_name: Annotated[str, Field(alias="machineName")]
     session_id: Annotated[UUID, Field(alias="sessionId")]
+
+
+class Action(Enum):
+    remove = "remove"
+    change = "change"
+
+
+class PermitRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    action: Action
+
+
+class PhoneCodeRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    device: Annotated[str, Field(min_length=1)]
+    phone_number: Annotated[str, Field(alias="phoneNumber", max_length=16, min_length=0)]
 
 
 class PollCliLoginRequest(BaseModel):
@@ -1086,6 +1192,14 @@ class Type(Enum):
     field_problems_notices_changed = "/problems/notices-changed"
     field_problems_age_not_confirmed = "/problems/age-not-confirmed"
     field_problems_fresh_sign_in_required = "/problems/fresh-sign-in-required"
+    field_problems_number_check_required = "/problems/number-check-required"
+    field_problems_email_required = "/problems/email-required"
+    field_problems_account_check_required = "/problems/account-check-required"
+    field_problems_last_way_in = "/problems/last-way-in"
+    field_problems_email_kept = "/problems/email-kept"
+    field_problems_phone_codes_paused = "/problems/phone-codes-paused"
+    field_problems_account_has_history = "/problems/account-has-history"
+    field_problems_sign_in_proof_invalid = "/problems/sign-in-proof-invalid"
     field_problems_export_in_progress = "/problems/export-in-progress"
     field_problems_export_too_soon = "/problems/export-too-soon"
     field_problems_deletion_blocked = "/problems/deletion-blocked"
@@ -1215,6 +1329,7 @@ class PublicMarket(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    calling_code: Annotated[str | None, Field(alias="callingCode")] = None
     country: str
     currency: str
     hosting: bool
@@ -1877,6 +1992,23 @@ class UsageDay(BaseModel):
     spent_paise: Annotated[int, Field(alias="spentPaise")]
 
 
+class UserPasskey(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    id: UUID
+    last_used_at: Annotated[AwareDatetime | None, Field(alias="lastUsedAt")] = None
+    name: str
+
+
+class UserPasskeyList(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    passkeys: list[UserPasskey]
+
+
 class VramFromInputView(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2133,6 +2265,7 @@ class MeResponse(BaseModel):
     id: UUID
     notices: NoticeStanding
     region: AccountRegion
+    sign_in: Annotated[AccountWaysIn, Field(alias="signIn")]
     sign_in_methods: Annotated[list[str], Field(alias="signInMethods")]
     status: str
     unlocked: list[UnlockedEnum]

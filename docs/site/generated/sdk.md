@@ -390,6 +390,14 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `NoticesChanged` | `notices-changed` | 409 | 1 |
 | `AgeNotConfirmed` | `age-not-confirmed` | 422 | 1 |
 | `FreshSignInRequired` | `fresh-sign-in-required` | 403 | 1 |
+| `NumberCheckRequired` | `number-check-required` | 403 | 1 |
+| `EmailRequired` | `email-required` | 403 | 1 |
+| `AccountCheckRequired` | `account-check-required` | 403 | 1 |
+| `LastWayIn` | `last-way-in` | 409 | 1 |
+| `EmailKept` | `email-kept` | 409 | 1 |
+| `PhoneCodesPaused` | `phone-codes-paused` | 503 | 1 |
+| `AccountHasHistory` | `account-has-history` | 409 | 1 |
+| `SignInProofInvalid` | `sign-in-proof-invalid` | 400 | 1 |
 | `ExportInProgress` | `export-in-progress` | 409 | 1 |
 | `ExportTooSoon` | `export-too-soon` | 429 | 1 |
 | `DeletionBlocked` | `deletion-blocked` | 409 | 1 |

@@ -219,6 +219,7 @@ def test_me_credit_and_availability_read_the_api(fake, tmp_path):
                 "status": "active",
                 "createdAt": "2026-10-14T10:00:00Z",
                 "signInMethods": [],
+                "signIn": {"waysIn": ["email"]},
                 "unreadNotifications": 0,
                 "region": {
                     "country": "IN",

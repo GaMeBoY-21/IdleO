@@ -102,6 +102,70 @@ class FreshSignInRequired(IdleoError):
     title = "Sign in again first"
 
 
+class NumberCheckRequired(IdleoError):
+    """Sign in with your email once (HTTP 403)."""
+
+    slug = "number-check-required"
+    status = 403
+    title = "Sign in with your email once"
+
+
+class EmailRequired(IdleoError):
+    """Add your email first (HTTP 403)."""
+
+    slug = "email-required"
+    status = 403
+    title = "Add your email first"
+
+
+class AccountCheckRequired(IdleoError):
+    """Support has to check the account (HTTP 403)."""
+
+    slug = "account-check-required"
+    status = 403
+    title = "Support has to check the account"
+
+
+class LastWayIn(IdleoError):
+    """That's the last way in (HTTP 409)."""
+
+    slug = "last-way-in"
+    status = 409
+    title = "That's the last way in"
+
+
+class EmailKept(IdleoError):
+    """The email can be changed, not removed (HTTP 409)."""
+
+    slug = "email-kept"
+    status = 409
+    title = "The email can be changed, not removed"
+
+
+class PhoneCodesPaused(IdleoError):
+    """Phone sign-in is paused for now (HTTP 503)."""
+
+    slug = "phone-codes-paused"
+    status = 503
+    title = "Phone sign-in is paused for now"
+
+
+class AccountHasHistory(IdleoError):
+    """Both accounts have been used (HTTP 409)."""
+
+    slug = "account-has-history"
+    status = 409
+    title = "Both accounts have been used"
+
+
+class SignInProofInvalid(IdleoError):
+    """That sign-in can't be used (HTTP 400)."""
+
+    slug = "sign-in-proof-invalid"
+    status = 400
+    title = "That sign-in can't be used"
+
+
 class ExportInProgress(IdleoError):
     """An export is being made (HTTP 409)."""
 
@@ -859,6 +923,14 @@ __all__ = [
     "NoticesChanged",
     "AgeNotConfirmed",
     "FreshSignInRequired",
+    "NumberCheckRequired",
+    "EmailRequired",
+    "AccountCheckRequired",
+    "LastWayIn",
+    "EmailKept",
+    "PhoneCodesPaused",
+    "AccountHasHistory",
+    "SignInProofInvalid",
     "ExportInProgress",
     "ExportTooSoon",
     "DeletionBlocked",
@@ -967,6 +1039,14 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "notices-changed": NoticesChanged,
     "age-not-confirmed": AgeNotConfirmed,
     "fresh-sign-in-required": FreshSignInRequired,
+    "number-check-required": NumberCheckRequired,
+    "email-required": EmailRequired,
+    "account-check-required": AccountCheckRequired,
+    "last-way-in": LastWayIn,
+    "email-kept": EmailKept,
+    "phone-codes-paused": PhoneCodesPaused,
+    "account-has-history": AccountHasHistory,
+    "sign-in-proof-invalid": SignInProofInvalid,
     "export-in-progress": ExportInProgress,
     "export-too-soon": ExportTooSoon,
     "deletion-blocked": DeletionBlocked,
