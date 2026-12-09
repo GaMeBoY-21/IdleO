@@ -53,7 +53,9 @@ export function words({ found = languages(), inPage = false } = {}): Plugin {
       if (
         found.length > 0 &&
         id === "react/jsx-runtime" &&
-        importer?.startsWith(source) &&
+        importer &&
+        // Ours, and Radix's: a dialog's title and a tab are elements it makes from the words it's given.
+        (importer.startsWith(source) || importer.includes("/@radix-ui/")) &&
         !importer.startsWith(`${source}words/`)
       ) {
         return `${source}words/jsx-runtime.ts`;

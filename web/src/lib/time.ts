@@ -2,6 +2,7 @@
  * Times as renters read them (web/DESIGN.md "Times"): relative where it's about how long ago ("started 18 min ago"),
  * with the exact time, in the account's language and time zone (ADR 0066), a hover away; never seconds unless they matter.
  */
+import { say } from "virtual:words";
 import { dateFormat, region } from "./region";
 
 const dateTime = /* @__PURE__ */ dateFormat({ dateStyle: "medium", timeStyle: "short" });
@@ -108,7 +109,7 @@ export function formatRelative(iso: string, now: number): string {
   const ahead = diff < 0;
   const span = Math.abs(diff);
   if (span < MINUTE) {
-    return ahead ? "in under a minute" : "just now";
+    return ahead ? say("in under a minute") : say("just now");
   }
   const words =
     span < HOUR ? `${Math.floor(span / MINUTE)} min` : span < DAY ? `${Math.floor(span / HOUR)} h` : null;
@@ -116,7 +117,7 @@ export function formatRelative(iso: string, now: number): string {
     return ahead ? `in ${words}` : `${words} ago`;
   }
   if (!ahead && span < 2 * DAY) {
-    return "yesterday";
+    return say("yesterday");
   }
   if (!ahead && span < 7 * DAY) {
     return `${Math.floor(span / DAY)} days ago`;

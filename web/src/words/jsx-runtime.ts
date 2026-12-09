@@ -1,5 +1,6 @@
 import type { ElementType, Key, ReactNode } from "react";
 import * as react from "react/jsx-runtime";
+import { Link } from "wouter";
 import { say, sayText } from "./say";
 
 /**
@@ -49,8 +50,9 @@ function sentence(children: ReactNode[]): ReactNode[] {
 }
 
 export function translated(type: ElementType, props: Props): Props {
-  // A fragment's text is shown as it stands, so it's said here too.
-  const shown = type === (react.Fragment as ElementType) || typeof type === "string";
+  // A fragment's text is shown as it stands, and the router's link makes its `a` without this runtime: both are said here too.
+  const shown =
+    typeof type === "string" || type === (react.Fragment as ElementType) || type === (Link as ElementType);
   if (!shown || UNSAID.has(type as string) || props.translate === "no") {
     return props;
   }

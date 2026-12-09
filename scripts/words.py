@@ -92,9 +92,13 @@ def rust(source):
         yield unescape(re.sub(r"\{[^{}]*\}", lambda _: "{%d}" % next(count, 9), text))
 
 
-def found():
+def on_the_sites():
+    """Already told from code by their syntax, so one word ("yesterday") is a sentence too."""
     sites = subprocess.run(["node", "scripts/words-extract.ts"], cwd=ROOT / "web", check=True, capture_output=True, text=True)
-    yield from (json.loads(line) for line in sites.stdout.splitlines())
+    return {json.loads(line) for line in sites.stdout.splitlines()}
+
+
+def elsewhere():
     for file in JAVA.rglob("*.java"):
         yield from chains(file.read_text())
     for folder in RUST:
@@ -114,8 +118,9 @@ def main():
     file = ROOT / "locales" / f"{sys.argv[1]}.json"
     before = json.loads(file.read_text()) if file.exists() else {}
     now = {}
-    for sentence in sorted({re.sub(r"[ \t]+", " ", one).strip() for one in found()}):
-        if reads(sentence) or sentence in before or re.fullmatch(r"[A-Z][A-Za-z'’]+|[a-z]+['’]s", sentence):
+    sites = on_the_sites()
+    for sentence in sorted(sites | {re.sub(r"[ \t]+", " ", one).strip() for one in elsewhere()}):
+        if sentence in sites or reads(sentence) or sentence in before or re.fullmatch(r"[A-Z][A-Za-z'’]+|[a-z]+['’]s", sentence):
             now[sentence] = before.get(sentence, "")
     file.write_text(json.dumps(now, ensure_ascii=False, indent=1) + "\n")
     todo = sum(1 for translated in now.values() if not translated)

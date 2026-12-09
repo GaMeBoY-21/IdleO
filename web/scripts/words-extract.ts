@@ -7,12 +7,16 @@ import ts from "typescript";
 const web = fileURLToPath(new URL("../", import.meta.url));
 const found = new Set<string>();
 
-/** Words, not a class list, a path, a key or a pattern: it starts with a capital, or it's several words with a sentence's marks. */
+/** Words, not a class list, a path, a key or a pattern: it starts with a capital or an acronym, or it's several words with a
+ * sentence's marks, or words around a value ("{0} min ago"). */
 const reads = (text: string): boolean =>
   /\p{L}{2}/u.test(text) &&
-  !/=>|[{};]\s|\bvar\(|^https?:/.test(text) &&
+  !/=>|[{}]\s|[:)]\s?\S*;|;$|\bvar\(|^https?:/.test(text.replace(/\{\d\}/g, "0")) &&
   (/^(\{\d\} ?)?\p{Lu}(\p{Ll}|\s)/u.test(text) ||
-    /^\d+ · /.test(text) ||
+    /^\p{Lu}[\p{Lu}\d]+ (?=.*\p{Ll})[\p{L}(]/u.test(text) ||
+    (/\{\d\}/.test(text) && /^(\{\d\}|\p{L}+)((,| ·)? (\{\d\}|\p{L}+))+$/u.test(text)) ||
+    /^\p{Lu}{2,}s$/u.test(text) ||
+    /^\d+ (· |\p{Ll}{3})/u.test(text) ||
     (/\s/.test(text) &&
       /^[\p{L}\d{]/u.test(text) &&
       /[.,!?'’]|\s\p{Ll}+\s/u.test(text) &&
@@ -28,6 +32,30 @@ const add = (text: string) => {
 /** A template's text with `{0}` for each value in it. */
 const template = (node: ts.TemplateExpression): string =>
   node.head.text + node.templateSpans.map((span, index) => `{${index}}${span.literal.text}`).join("");
+
+/** Whether a piece of text is shown as it stands, however few letters it has: an element's, or one `say` is given. */
+function shown(node: ts.Node): boolean {
+  const { parent } = node;
+  if (ts.isJsxExpression(parent)) {
+    return ts.isJsxElement(parent.parent) || ts.isJsxFragment(parent.parent);
+  }
+  if (ts.isCallExpression(parent)) {
+    return parent.expression.getText() === "say";
+  }
+  if (ts.isTemplateSpan(parent)) {
+    return reads(template(parent.parent)) || shown(parent.parent);
+  }
+  const chosen = ts.isConditionalExpression(parent)
+    ? parent.condition !== node
+    : ts.isBinaryExpression(parent)
+      ? [
+          ts.SyntaxKind.QuestionQuestionToken,
+          ts.SyntaxKind.BarBarToken,
+          ts.SyntaxKind.AmpersandAmpersandToken,
+        ].includes(parent.operatorToken.kind)
+      : ts.isParenthesizedExpression(parent);
+  return chosen && shown(parent);
+}
 
 /** JSX's own rule for text across lines: each line trimmed, joined by a space. */
 const jsxText = (text: string): string =>
@@ -97,9 +125,9 @@ function visit(node: ts.Node): void {
     !(node.name.text === "name" && /^[A-Z]/.test(node.parent.parent.tagName.getText()))
   ) {
     return;
-  } else if (ts.isStringLiteralLike(node) && reads(node.text)) {
+  } else if (ts.isStringLiteralLike(node) && (reads(node.text) || shown(node))) {
     add(node.text);
-  } else if (ts.isTemplateExpression(node) && reads(template(node))) {
+  } else if (ts.isTemplateExpression(node) && (reads(template(node)) || shown(node))) {
     add(template(node));
   }
   ts.forEachChild(node, visit);
