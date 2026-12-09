@@ -28,7 +28,7 @@ import {
   Problem,
   SmallSelect,
 } from "./ui";
-import { makePasskey, passkeysAvailable } from "./webauthn";
+import { makePasskey, passkeysAvailable } from "@/lib/webauthn";
 import { ListBar } from "./Lists";
 import { ListScope, useListQuery, useListView } from "./listView";
 

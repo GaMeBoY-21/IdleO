@@ -16,7 +16,7 @@ import { PermissionsProvider } from "./permissions";
 import { QrCode } from "./QrCode";
 import { isRecoveryCode, isTotp, recoveryDigits, totpDigits } from "./rules";
 import { StepUp } from "./StepUp";
-import { passkeysAvailable, signWithPasskey } from "./webauthn";
+import { passkeysAvailable, signWithPasskey } from "@/lib/webauthn";
 
 /** Where the admin stands, asked with whatever admin session this page holds. */
 export const sessionKey = [ADMIN, "session"] as const;

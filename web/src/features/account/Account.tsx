@@ -19,7 +19,14 @@ import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
 import { RegionRow } from "./RegionRow";
 
-const METHODS: Record<string, string> = { google: "Google", "email-link": "An email link" };
+const METHODS: Record<string, string> = {
+  google: "Google",
+  "email-link": "An email link",
+  phone: "A phone code",
+};
+
+// Adding and removing ways in, and passkeys (ADR 0068), load once the screen has painted.
+const WaysIn = lazy(() => import("./WaysIn").then((module) => ({ default: module.WaysIn })));
 
 // The sheet (Radix) isn't needed until Sign out everywhere is pressed: loaded with the screen, it would count against
 // its speed budget (ADR 0018).
@@ -67,14 +74,6 @@ export function Account() {
                 label="Email"
                 value={me.data ? (me.data.email ?? "No email on file") : undefined}
                 note={me.data?.emailUndeliverable ? UNDELIVERABLE : undefined}
-                action={
-                  <Link
-                    href="/account/help/"
-                    className="shrink-0 text-small text-ink-subtle underline-offset-4 hover:text-ink hover:underline"
-                  >
-                    To change it, write to us
-                  </Link>
-                }
               />
               <RegionRow region={me.data?.region ?? kept?.region} />
               {(!me.data || methods !== "") && (
@@ -125,6 +124,13 @@ export function Account() {
         </section>
         <section aria-labelledby="security-title" className="flex flex-col">
           <SectionHeader id="security-title">Signing in</SectionHeader>
+          {me.data && painted ? (
+            <Suspense fallback={<WaysInSkeleton />}>
+              <WaysIn me={me.data} />
+            </Suspense>
+          ) : me.isError ? null : (
+            <WaysInSkeleton />
+          )}
           <div className={`${ROW} border-t border-hairline`}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-button text-ink">Sign out everywhere</p>
@@ -204,6 +210,27 @@ export function Account() {
         </Suspense>
       )}
     </AccountFrame>
+  );
+}
+
+/** The ways in's three rows while they load: their own height, so nothing below moves. */
+function WaysInSkeleton() {
+  return (
+    <div
+      className="flex flex-col divide-y divide-hairline border-t border-hairline"
+      role="status"
+      aria-label="Loading how you sign in"
+    >
+      {[0, 1, 2].map((key) => (
+        <div key={key} className={ROW}>
+          <div className="flex flex-1 flex-col gap-1">
+            <SkeletonLine size="card" width="w-24" />
+            <SkeletonLine size="small" width="w-1/2" />
+          </div>
+          <Skeleton className="h-control pointer-coarse:h-touch w-16" />
+        </div>
+      ))}
+    </div>
   );
 }
 

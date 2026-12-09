@@ -39,6 +39,8 @@ export const me = (
   displayName: "Asha",
   status,
   signInMethods: ["google"],
+  // Every way in the account has (ADR 0068): Google and, through it, its email.
+  signIn: { waysIn: ["google", "email"], phoneNumber: null, numberCheck: null },
   createdAt,
   unreadNotifications: 0,
   emailUndeliverable: false,
@@ -108,6 +110,7 @@ export const notificationChoices = (): { items: Notification[] } => ({
     choice("report-answered", "Report answered", "It's about money you were charged."),
     choice("top-up-confirmed", "Top-up confirmed", "Top-ups are your money."),
     choice("new-device-sign-in", "New device sign-in", "It protects your account."),
+    choice("ways-in-changed", "Ways to sign in changed", "It protects your account."),
     choice("account-and-data", "Your account and data", "It's about your account and your data."),
   ],
 });

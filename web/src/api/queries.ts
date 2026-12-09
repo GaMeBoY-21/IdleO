@@ -12,7 +12,8 @@ import { useAfterPaint } from "@/lib/after-first-screen";
 import { readIn } from "@/words/reader";
 import { api, data } from "./client";
 import { ApiError } from "./errors";
-import { sendToInviteStep } from "./invite-required";
+import { sendToEmailSignIn, sendToInviteStep } from "./invite-required";
+import { authStore } from "@/auth";
 import { isPauseRefusal, STATUS_KEY } from "./status";
 import { KEPT_ME_KEY, keptMe, type KeptMe } from "./kept-me";
 import type { components } from "./schema.gen";
@@ -40,6 +41,7 @@ export function createQueryClient(): QueryClient {
   // An account the server says has no invite code yet is waiting, whatever was cached about it; the invite step
   // then stays, rather than sending it back to where it came from.
   const onError = (error: unknown) => {
+    sendToEmailSignIn(error, () => authStore.signOut("signed-out"));
     if (sendToInviteStep(error)) {
       client.setQueryData<Me>(keys.me, (me) => (me ? { ...me, status: "waiting" } : me));
     }

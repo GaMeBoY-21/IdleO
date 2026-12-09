@@ -23,6 +23,17 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "invite-invalid":
     "That code isn't one we can accept. Check it and try again, or ask the person who invited you.",
   "fresh-sign-in-required": "For your safety, sign out and sign in again, then try this within 10 minutes.",
+  "number-check-required":
+    "This number hasn't signed in for a while. Sign in once with your email, then your phone works again.",
+  "email-required": "Add your email address in Account first: receipts and payout notices go there.",
+  "account-check-required":
+    "We're checking this account after a sign-in with an old phone number. Write to us from Help to finish.",
+  "last-way-in": "That's your only way to sign in. Add another one first, then remove this one.",
+  "email-kept": "Your email address can be changed, not removed: receipts and notices go there.",
+  "phone-codes-paused": "We can't send phone codes just now. Use Google or email for now.",
+  "account-has-history":
+    "Both accounts have been used, so we can't join them. Write to us from Help and we'll sort it out.",
+  "sign-in-proof-invalid": "That sign-in didn't work for this. Sign in to the other account again and retry.",
   "export-in-progress": "Your file is still being made. We'll email you when it's ready.",
   "export-too-soon": "You can make one file a day. Try again tomorrow.",
   "deletion-blocked": "Your account can't be deleted yet. The list below says what has to end first.",

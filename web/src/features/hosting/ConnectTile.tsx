@@ -3,6 +3,7 @@ import { useLocation, useSearch } from "wouter";
 import { ApiError } from "@/api/errors";
 import { useCheckOnboarding, useStartOnboarding, type PayoutDetails } from "@/api/payouts";
 import { signOut } from "@/auth";
+import { ConfirmWithPasskey } from "@/features/account/ConfirmWithPasskey";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { SectionHeader } from "@/components/ui/Headers";
@@ -122,6 +123,13 @@ export function ConnectTile({ details }: { details: PayoutDetails }) {
       {start.error && (
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-small text-danger">{problemMessage(start.error)}</p>
+          {needsSignIn && (
+            <ConfirmWithPasskey
+              onConfirmed={() =>
+                start.mutate(start.variables, { onSuccess: ({ url }) => window.location.assign(url) })
+              }
+            />
+          )}
           {needsSignIn && (
             <Button
               variant="ghost"

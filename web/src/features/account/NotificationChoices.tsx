@@ -28,7 +28,7 @@ const TOPICS: { name: string; kinds: string[] }[] = [
   },
   { name: "Money", kinds: ["low-credit", "top-up-confirmed", "report-answered", "payout"] },
   { name: "Hosts", kinds: ["machine-offline", "agent-update-needed", "weekly-earnings"] },
-  { name: "Account", kinds: ["new-device-sign-in", "image-blocked", "account-and-data"] },
+  { name: "Account", kinds: ["new-device-sign-in", "ways-in-changed", "image-blocked", "account-and-data"] },
 ];
 
 function byTopic(items: NotificationItem[]): { name: string; items: NotificationItem[] }[] {

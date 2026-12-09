@@ -11,8 +11,9 @@ import { config } from "@/config";
 import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } from "./types";
 
 /**
- * Sign-in through Google Identity Platform (Firebase Auth), for staging and production (ADRs 0009, 0018): Google,
- * and a passwordless email link. The only file, with firebase-sign-in.ts, that may import the Firebase SDK.
+ * Sign-in through Google Identity Platform (Firebase Auth), for staging and production (ADRs 0009, 0018, 0068): Google,
+ * a passwordless email link and a code by SMS. The only files, with firebase-sign-in.ts and firebase-ways-in.ts, that
+ * may import the Firebase SDK.
  *
  * The SDK keeps the session where it keeps it (IndexedDB) and refreshes ID tokens itself; our code never stores a
  * token. The popup and email-link code loads only when someone signs in, so the signed-in screens don't carry it.
@@ -20,22 +21,24 @@ import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } fro
 
 /** The address an email link was sent to, so the same device needn't ask again. Not a credential. */
 const EMAIL_KEY = "idleo.emailForSignIn";
+/** The address a link to add it was sent to (ADR 0068), likewise. */
+const LINK_KEY = "idleo.emailToLink";
 
-function rememberEmail(email: string | null): void {
+function rememberEmail(email: string | null, key = EMAIL_KEY): void {
   try {
     if (email === null) {
-      localStorage.removeItem(EMAIL_KEY);
+      localStorage.removeItem(key);
     } else {
-      localStorage.setItem(EMAIL_KEY, email);
+      localStorage.setItem(key, email);
     }
   } catch {
     // Storage is blocked: the person is asked for their email when they open the link.
   }
 }
 
-function rememberedEmail(): string | null {
+function rememberedEmail(key = EMAIL_KEY): string | null {
   try {
-    return localStorage.getItem(EMAIL_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -48,6 +51,9 @@ export function createFirebaseAdapter(): AuthAdapter {
     projectId: config.firebase.projectId,
   });
   const auth: Auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
+  // Phone codes and linking load only when someone uses them (ADR 0068).
+  let waysIn: Promise<ReturnType<typeof import("./firebase-ways-in").firebaseWaysIn>> | null = null;
+  const ways = () => (waysIn ??= import("./firebase-ways-in").then((module) => module.firebaseWaysIn(auth)));
 
   return {
     watch(onChange: (state: AuthState) => void) {
@@ -85,6 +91,37 @@ export function createFirebaseAdapter(): AuthAdapter {
       await completeEmailLink(auth, address, url);
       rememberEmail(null);
       return { kind: "signed-in" };
+    },
+    async sendPhoneCode(phoneNumber) {
+      return (await ways()).sendPhoneCode(phoneNumber);
+    },
+    async linkGoogle(loginHint) {
+      await (await ways()).linkGoogle(loginHint);
+    },
+    async linkEmail(email, returnUrl) {
+      await (await ways()).linkEmail(email, returnUrl);
+      rememberEmail(email, LINK_KEY);
+      return { kind: "sent" };
+    },
+    async completeLinkEmail(url) {
+      const address = rememberedEmail(LINK_KEY);
+      if (address === null || !isSignInWithEmailLink(auth, url)) {
+        throw new AuthError("not-a-link");
+      }
+      await (await ways()).completeLinkEmail(address, url);
+      rememberEmail(null, LINK_KEY);
+    },
+    async linkPhone(phoneNumber) {
+      return (await ways()).linkPhone(phoneNumber);
+    },
+    async changePhone(phoneNumber) {
+      return (await ways()).changePhone(phoneNumber);
+    },
+    async changeEmail(email, returnUrl) {
+      await (await ways()).changeEmail(email, returnUrl);
+    },
+    async unlink(way) {
+      await (await ways()).unlink(way);
     },
     async getIdToken(forceRefresh) {
       return (await auth.currentUser?.getIdToken(forceRefresh)) ?? null;

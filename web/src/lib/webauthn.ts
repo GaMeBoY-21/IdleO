@@ -1,7 +1,7 @@
 import type { components } from "@/api/schema.gen";
 
 /**
- * The browser's half of a passkey (ADR 0051): the server's options to `navigator.credentials`, and its answer back, with
+ * The browser's half of a passkey (ADRs 0051, 0068: the console's and a person's own): the server's options to `navigator.credentials`, and its answer back, with
  * every binary value as base64url text.
  */
 type Schemas = components["schemas"];

@@ -14,6 +14,7 @@ import {
 import { signOut } from "@/auth";
 import { Page } from "@/components/shell/AppShell";
 import { HostFlow } from "@/components/shell/HostFlow";
+import { ConfirmWithPasskey } from "@/features/account/ConfirmWithPasskey";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Money } from "@/components/ui/Money";
@@ -201,9 +202,14 @@ function UpiTile({ details }: { details: Details }) {
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-small text-danger">{problemMessage(confirm.error)}</p>
           {needsSignIn && (
-            <Button variant="ghost" className="self-start" onClick={signInAgain}>
-              Sign in again
-            </Button>
+            <>
+              <ConfirmWithPasskey
+                onConfirmed={() => confirm.variables !== undefined && confirm.mutate(confirm.variables)}
+              />
+              <Button variant="ghost" className="self-start" onClick={signInAgain}>
+                Sign in again
+              </Button>
+            </>
           )}
         </div>
       )}

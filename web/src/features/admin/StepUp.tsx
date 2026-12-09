@@ -6,7 +6,7 @@ import { Problem } from "./ui";
 import { adminApi, whenStepUpNeeded } from "./api";
 import { CodeField } from "./CodeField";
 import { isRecoveryCode, isTotp, recoveryDigits, totpDigits } from "./rules";
-import { passkeysAvailable, signWithPasskey } from "./webauthn";
+import { passkeysAvailable, signWithPasskey } from "@/lib/webauthn";
 
 /**
  * Asks for a factor in place (ADR 0051): a sensitive action refused with `step-up-required` waits here, then goes again

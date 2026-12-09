@@ -11,6 +11,8 @@ import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } fro
  * It signs in anyone as anyone, so it only signs in invented @example.com addresses. Both buttons work: the
  * email link signs in that address at once, without sending anything; Google signs in local-google@example.com.
  * The address's local part becomes the user (the server's `login_hint` mapping in control-plane/local-sign-in.json).
+ * A phone number signs in at once too, once any six-digit code is typed, as the user `phone-<its digits>` (ADR 0068);
+ * the local server can't link one account to another way in, so adding one says so.
  */
 
 const DOMAIN = "@example.com";
@@ -38,11 +40,14 @@ export function createOidcAdapter(): AuthAdapter {
 
   // auth_time is when this sign-in happened, as Identity Platform's tokens carry it; the development server copies it
   // into the token (control-plane/local-sign-in.json), so deleting an account can ask for a fresh sign-in locally too.
-  const redirect = (localPart: string) =>
+  const redirect = (localPart: string, extra: Record<string, string> = {}) =>
     manager.signinRedirect({
       login_hint: localPart,
-      extraTokenParams: { login_hint: localPart, auth_time: String(Math.floor(Date.now() / 1000)) },
+      extraTokenParams: { login_hint: localPart, auth_time: String(Math.floor(Date.now() / 1000)), ...extra },
     });
+  const notHere = (): never => {
+    throw new AuthError("unavailable-locally");
+  };
 
   return {
     watch(onChange) {
@@ -66,8 +71,28 @@ export function createOidcAdapter(): AuthAdapter {
       };
     },
     async signInWithGoogle() {
-      await redirect(GOOGLE_USER);
+      await redirect(GOOGLE_USER, { sign_in: "google" });
     },
+    sendPhoneCode(phoneNumber) {
+      if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
+        return Promise.reject(new AuthError("invalid-phone"));
+      }
+      return Promise.resolve({
+        async confirm(code: string) {
+          if (!/^\d{6}$/.test(code)) {
+            throw new AuthError("wrong-code");
+          }
+          await redirect(`phone-${phoneNumber.slice(1)}`, { sign_in: "phone", phone: phoneNumber });
+        },
+      });
+    },
+    linkGoogle: notHere,
+    linkEmail: notHere,
+    completeLinkEmail: notHere,
+    linkPhone: notHere,
+    changePhone: notHere,
+    changeEmail: notHere,
+    unlink: notHere,
     async sendEmailLink(email) {
       const address = email.trim().toLowerCase();
       if (!address.endsWith(DOMAIN) || address.length === DOMAIN.length) {

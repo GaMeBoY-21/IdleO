@@ -1,0 +1,494 @@
+import { useEffect, useState } from "react";
+import type { Me } from "@/api/account";
+import { ApiError } from "@/api/errors";
+import {
+  askForPhoneCode,
+  askPermit,
+  moveAccount,
+  proveWithPasskey,
+  useAddPasskey,
+  usePasskeys,
+  useRefreshMe,
+  useRemovePasskey,
+} from "@/api/ways-in";
+import { useMarkets } from "@/api/markets";
+import { AuthError, waysIn, type TakenWayIn, type WayIn } from "@/auth";
+import { Banner } from "@/components/ui/Banner";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { SkeletonLine } from "@/components/ui/Skeleton";
+import { ErrorState } from "@/components/ui/States";
+import { PhoneForm } from "@/features/sign-in/PhoneForm";
+import { signInMessage } from "@/features/sign-in/messages";
+import { likelyCountry } from "@/lib/countries";
+import { problemMessage } from "@/lib/problems";
+import { formatDay } from "@/lib/time";
+import { toast } from "@/lib/toast";
+import { passkeysAvailable } from "@/lib/webauthn";
+import { ROW } from "./NameRow";
+
+const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
+const WAYS: readonly WayIn[] = ["google", "email", "phone"];
+const GMAIL = /@(gmail|googlemail)\.com$/i;
+
+type Panel =
+  | { kind: "add-phone" | "change-phone" | "add-email" | "change-email" }
+  | { kind: "email-sent"; to: string; change: boolean }
+  | { kind: "taken"; taken: TakenWayIn };
+
+/** An auth or API failure, in the words the person reads. */
+function say(error: unknown): string {
+  return error instanceof AuthError ? (signInMessage(error) ?? "") : problemMessage(error);
+}
+
+/**
+ * Every way into the account, with Add and Remove (ADR 0068): Google, an email link, a phone. The last way can't go,
+ * and the email can be changed, not removed (receipts go there). Removing or changing one needs a fresh sign-in (a
+ * passkey does), signs out every other device, and the person is told. A way in that's another account's moves here
+ * only if that account is empty and the person proves it's theirs; otherwise support decides.
+ */
+export function WaysIn({ me }: { me: Me }) {
+  const ways = me.signIn.waysIn;
+  const refreshMe = useRefreshMe();
+  const passkeys = usePasskeys();
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  // A permit refused for want of a fresh sign-in: what to try again once a passkey proves it's them.
+  const [retry, setRetry] = useState<(() => Promise<void>) | null>(null);
+  const held = me.signIn.numberCheck === "support";
+
+  // Back from the link that adds an email: finish linking it here.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("mode") !== "signIn" || !url.searchParams.has("oobCode")) {
+      return;
+    }
+    window.history.replaceState(null, "", url.pathname);
+    void waysIn
+      .finishEmail(url.href)
+      .then(() => {
+        toast({ message: "Email added. You can sign in with it now." });
+        return refreshMe();
+      })
+      .catch((failure: unknown) => setError(say(failure)));
+  }, [refreshMe]);
+
+  const run = async (key: string, action: () => Promise<void>) => {
+    setError(null);
+    setRetry(null);
+    setBusy(key);
+    try {
+      await action();
+    } catch (failure) {
+      if (failure instanceof AuthError && failure.code === "taken" && failure.taken) {
+        setPanel({ kind: "taken", taken: failure.taken });
+      } else if (failure instanceof ApiError && failure.type === "/problems/fresh-sign-in-required") {
+        setRetry(() => action);
+        setError(problemMessage(failure));
+      } else {
+        setError(say(failure));
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Asks leave first; a removal or change then happens at the provider, and the next token tells the server. */
+  const remove = (way: WayIn) =>
+    run(`remove-${way}`, async () => {
+      await askPermit(way, "remove");
+      await waysIn.remove(way);
+      await refreshMe();
+      toast({ message: `${NAMES[way]} removed. Every other device was signed out.` });
+    });
+
+  const change = (way: "email" | "phone") =>
+    run(`change-${way}`, async () => {
+      await askPermit(way, "change");
+      setPanel({ kind: way === "email" ? "change-email" : "change-phone" });
+    });
+
+  const proveAndRetry = () =>
+    run("passkey", async () => {
+      const again = retry;
+      await proveWithPasskey();
+      if (again) {
+        await again();
+      }
+    });
+
+  const canProve = retry !== null && passkeysAvailable() && (passkeys.data?.passkeys.length ?? 0) > 0;
+
+  return (
+    <div className="flex flex-col">
+      {held && (
+        <Banner tone="warning">
+          This account signed in with a phone number that hadn&apos;t been used for a long time. Until
+          we&apos;ve checked it&apos;s yours, adding credit, payouts and changing how you sign in are paused.
+          Write to us from Help.
+        </Banner>
+      )}
+      {error && (
+        <div className="flex flex-col gap-2 py-2">
+          <Banner tone="danger">{error}</Banner>
+          {canProve && (
+            <Button variant="ghost" busy={busy === "passkey"} onClick={() => void proveAndRetry()}>
+              Confirm with a passkey
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
+        {WAYS.map((way) => {
+          const has = ways.includes(way);
+          const detail =
+            way === "email" ? me.email : way === "phone" ? (me.signIn.phoneNumber ?? null) : null;
+          return (
+            <div key={way} className={ROW}>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="text-button text-ink">{NAMES[way]}</p>
+                <p className="text-small break-all text-ink-muted">
+                  {has ? (detail ?? "Linked") : "Not added"}
+                </p>
+              </div>
+              {has ? (
+                <div className="flex shrink-0 gap-2">
+                  {way !== "google" && (
+                    <Button
+                      variant="ghost"
+                      disabled={held}
+                      busy={busy === `change-${way}`}
+                      onClick={() => void change(way)}
+                    >
+                      Change
+                    </Button>
+                  )}
+                  {way !== "email" && (
+                    <Button
+                      variant="ghost"
+                      disabled={held || ways.length < 2}
+                      why={ways.length < 2 ? "It's your only way to sign in: add another first." : undefined}
+                      busy={busy === `remove-${way}`}
+                      onClick={() => void remove(way)}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  variant="ghost"
+                  className="shrink-0"
+                  disabled={held}
+                  busy={busy === `add-${way}`}
+                  onClick={() =>
+                    way === "google"
+                      ? void run("add-google", async () => {
+                          await waysIn.addGoogle();
+                          await refreshMe();
+                          toast({ message: "Google added." });
+                        })
+                      : setPanel({ kind: way === "email" ? "add-email" : "add-phone" })
+                  }
+                >
+                  Add
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {panel && (
+        <div className="flex flex-col gap-4 border-t border-hairline py-4">
+          <PanelBody
+            panel={panel}
+            onClose={() => setPanel(null)}
+            onDone={async (message) => {
+              setPanel(null);
+              await refreshMe();
+              toast({ message });
+            }}
+            onSent={(to, changing) => setPanel({ kind: "email-sent", to, change: changing })}
+            onTaken={(taken) => setPanel({ kind: "taken", taken })}
+          />
+        </div>
+      )}
+      <Passkeys passkeys={passkeys} />
+    </div>
+  );
+}
+
+function PanelBody({
+  panel,
+  onClose,
+  onDone,
+  onSent,
+  onTaken,
+}: {
+  panel: Panel;
+  onClose: () => void;
+  onDone: (message: string) => Promise<void>;
+  onSent: (to: string, change: boolean) => void;
+  onTaken: (taken: TakenWayIn) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState("");
+  const markets = useMarkets(panel.kind === "add-phone" || panel.kind === "change-phone");
+
+  const cancel = (
+    <Button variant="ghost" onClick={onClose} disabled={busy}>
+      Cancel
+    </Button>
+  );
+
+  if (panel.kind === "email-sent") {
+    return (
+      <>
+        <p className="text-body">
+          We sent a link to <strong className="font-semibold break-all">{panel.to}</strong>.{" "}
+          {panel.change
+            ? "Open it to make it your address: until then, nothing changes."
+            : "Open it in this browser to add the address."}
+        </p>
+        <Button variant="ghost" onClick={onClose}>
+          Done
+        </Button>
+      </>
+    );
+  }
+
+  if (panel.kind === "taken") {
+    const what = panel.taken.way === "phone" ? "number" : "Google account";
+    const move = async () => {
+      setError(null);
+      setBusy(true);
+      try {
+        await moveAccount(await panel.taken.proveOtherAccount());
+        await panel.taken.linkAfterMove();
+        await onDone(`The ${what} is yours here now. The other account was closed.`);
+      } catch (failure) {
+        setError(say(failure));
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <>
+        <p className="text-body">
+          That {what} already signs in to another IdleO account. If that account is yours and was never used,
+          we can close it and bring the {what} here. If it was used, write to us from Help: we never join two
+          accounts&apos; money.
+        </p>
+        {error && <Banner tone="danger">{error}</Banner>}
+        <div className="flex flex-wrap gap-2">
+          <Button busy={busy} onClick={() => void move()}>
+            Close it and bring the {what} here
+          </Button>
+          {cancel}
+        </div>
+      </>
+    );
+  }
+
+  if (panel.kind === "add-email" || panel.kind === "change-email") {
+    const changing = panel.kind === "change-email";
+    const submit = async () => {
+      const address = email.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        setError("That doesn't look like an email address.");
+        return;
+      }
+      setError(null);
+      setBusy(true);
+      try {
+        if (changing) {
+          await waysIn.changeEmail(address);
+          onSent(address, true);
+        } else if (GMAIL.test(address)) {
+          // A Gmail address is proven by signing in to it with Google (ADR 0068).
+          await waysIn.addGoogle(address);
+          await onDone("Google added, with its email.");
+        } else {
+          await waysIn.addEmail(address);
+          onSent(address, false);
+        }
+      } catch (failure) {
+        if (failure instanceof AuthError && failure.code === "taken" && failure.taken) {
+          onTaken(failure.taken);
+        } else {
+          setError(say(failure));
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <form
+        noValidate
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <Field
+          label={changing ? "New email" : "Email"}
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          value={email}
+          error={error ?? undefined}
+          hint={changing ? "We send a link to it; your address changes once it's opened." : undefined}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" busy={busy}>
+            {changing
+              ? "Send the link"
+              : GMAIL.test(email.trim())
+                ? "Continue with Google"
+                : "Email me a link"}
+          </Button>
+          {cancel}
+        </div>
+      </form>
+    );
+  }
+
+  // A phone to add, or a new one in place of the old.
+  const changing = panel.kind === "change-phone";
+  if (markets.isPending) {
+    return (
+      <div className="flex flex-col gap-2" role="status" aria-label="Loading the phone form">
+        <SkeletonLine size="small" width="w-1/4" />
+        <SkeletonLine size="card" width="w-full" />
+      </div>
+    );
+  }
+  if (markets.isError) {
+    return (
+      <ErrorState
+        error={markets.error}
+        what="the countries"
+        onRetry={() => void markets.refetch()}
+        retrying={markets.isFetching}
+      />
+    );
+  }
+  const countries = markets.data.countries.flatMap((market) =>
+    (market.renting || market.hosting) && market.callingCode
+      ? [{ country: market.country, callingCode: market.callingCode }]
+      : [],
+  );
+  return (
+    <>
+      <PhoneForm
+        countries={countries}
+        defaultCountry={likelyCountry()}
+        submit={changing ? "Text a code to the new number" : "Text me a code"}
+        send={async (phoneNumber) => {
+          await askForPhoneCode(phoneNumber);
+          try {
+            return await (changing ? waysIn.changePhone(phoneNumber) : waysIn.addPhone(phoneNumber));
+          } catch (failure) {
+            if (failure instanceof AuthError && failure.code === "taken" && failure.taken) {
+              onTaken(failure.taken);
+            }
+            throw failure;
+          }
+        }}
+        onConfirmed={() =>
+          void onDone(changing ? "Number changed. Every other device was signed out." : "Phone added.")
+        }
+      />
+      {cancel}
+    </>
+  );
+}
+
+/** Passkeys: a quick way to prove it's you when something needs a fresh sign-in. Not a way to sign in (ADR 0068). */
+function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
+  const add = useAddPasskey();
+  const removing = useRemovePasskey();
+  const [name, setName] = useState("");
+  const available = passkeysAvailable();
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-hairline pt-4">
+      <p className="text-button text-ink">Passkeys</p>
+      <p className="max-w-prose text-small text-ink-muted">
+        When something asks you to sign in again, a passkey on this device does instead. It doesn&apos;t sign
+        you in.
+      </p>
+      {passkeys.isPending ? (
+        <div role="status" aria-label="Loading your passkeys">
+          <SkeletonLine size="card" width="w-1/2" />
+        </div>
+      ) : passkeys.isError ? (
+        <ErrorState
+          error={passkeys.error}
+          what="your passkeys"
+          onRetry={() => void passkeys.refetch()}
+          retrying={passkeys.isFetching}
+        />
+      ) : passkeys.data.passkeys.length === 0 ? (
+        <p className="text-small text-ink-subtle">No passkeys yet.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-hairline">
+          {passkeys.data.passkeys.map((passkey) => (
+            <li key={passkey.id} className={ROW}>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="text-body break-all text-ink">{passkey.name}</p>
+                <p className="text-small text-ink-muted">Added {formatDay(passkey.createdAt)}</p>
+              </div>
+              <Button
+                variant="ghost"
+                className="shrink-0"
+                busy={removing.isPending && removing.variables === passkey.id}
+                onClick={() => removing.mutate(passkey.id)}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {removing.isError && <Banner tone="danger">{problemMessage(removing.error)}</Banner>}
+      {available ? (
+        <form
+          noValidate
+          className="flex flex-col gap-2 md:flex-row md:items-start"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const chosen = name.trim() || "This device";
+            add.mutate(chosen, { onSuccess: () => setName("") });
+          }}
+        >
+          <Field
+            label="Passkey name"
+            hideLabel
+            placeholder="This device"
+            maxLength={60}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="md:flex-1"
+          />
+          <Button type="submit" variant="ghost" busy={add.isPending}>
+            Add a passkey
+          </Button>
+        </form>
+      ) : (
+        <p className="text-small text-ink-subtle">This browser can&apos;t make passkeys.</p>
+      )}
+      {add.isError && (
+        <Banner tone="danger">
+          {add.error instanceof DOMException
+            ? "No passkey was made. Try again, and choose this device when your browser asks."
+            : problemMessage(add.error)}
+        </Banner>
+      )}
+    </div>
+  );
+}

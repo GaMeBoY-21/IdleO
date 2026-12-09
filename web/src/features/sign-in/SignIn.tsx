@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { MailCheck } from "lucide-react";
+import { MailCheck, Smartphone } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { config } from "@/config";
 import { authProvider, signIn, useAuth } from "@/auth";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -13,9 +14,16 @@ import { SignInFrame } from "./SignInFrame";
 import { siteLink } from "@/lib/site-links";
 import { useTitle } from "@/lib/title";
 
+// The phone form, its countries and the provider's phone code load only once someone picks it (ADR 0068), so the
+// sign-in screen's speed budget doesn't carry them.
+const PhoneSignIn = lazy(() => import("./PhoneSignIn").then((module) => ({ default: module.PhoneSignIn })));
+
+/** A phone code signs in on the renter app and the host site, never on the admin site (ADR 0068). */
+const PHONE = config.site !== "admin";
+
 /**
- * Sign in with Google, or with a link sent by email (ADR 0009). The email link's primary button is the one next
- * step; Google keeps Google's own button style.
+ * Sign in with Google, with a link sent by email (ADR 0009), or with a code texted to a phone (ADR 0068). The email
+ * link's primary button is the one next step; Google keeps Google's own button style.
  */
 export function SignIn() {
   const auth = useAuth();
@@ -29,6 +37,7 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
+  const [phone, setPhone] = useState(false);
 
   // Already signed in (or just signed in with Google): on to the app.
   useEffect(() => {
@@ -72,6 +81,12 @@ export function SignIn() {
     <SignInFrame title={start ? "Create your account" : "Sign in"} collage back>
       <p className="mb-8 text-body text-ink-subtle">Rent a GPU by the minute.</p>
       <div className="flex flex-col gap-6">
+        {search.get("check") === "email" && (
+          <Banner tone="warning">
+            That phone number hadn&apos;t signed in for a while, so it may have a new owner. Sign in once with
+            your email, and then your phone works again.
+          </Banner>
+        )}
         {search.get("expired") && (
           <Banner tone="warning">Your sign-in has expired. Sign in again to carry on.</Banner>
         )}
@@ -90,21 +105,42 @@ export function SignIn() {
           or
           <span className="h-px flex-1 bg-hairline" />
         </div>
-        <LazyEmailForm
-          label="Email"
-          submit="Email me a sign-in link"
-          onSubmit={async ({ email }) => {
-            setError(null);
-            try {
-              const result = await signIn.withEmailLink(email);
-              if (result.kind === "sent") {
-                setSentTo(email);
-              }
-            } catch (failure) {
-              setError(signInMessage(failure));
-            }
-          }}
-        />
+        {phone ? (
+          <>
+            <Suspense
+              fallback={<div className="min-h-48" role="status" aria-label="Loading phone sign-in" />}
+            >
+              <PhoneSignIn />
+            </Suspense>
+            <Button variant="ghost" large block onClick={() => setPhone(false)}>
+              Use email instead
+            </Button>
+          </>
+        ) : (
+          <>
+            <LazyEmailForm
+              label="Email"
+              submit="Email me a sign-in link"
+              onSubmit={async ({ email }) => {
+                setError(null);
+                try {
+                  const result = await signIn.withEmailLink(email);
+                  if (result.kind === "sent") {
+                    setSentTo(email);
+                  }
+                } catch (failure) {
+                  setError(signInMessage(failure));
+                }
+              }}
+            />
+            {PHONE && (
+              <Button variant="ghost" large block onClick={() => setPhone(true)}>
+                <Smartphone aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                Use a phone number
+              </Button>
+            )}
+          </>
+        )}
         <p className="text-caption text-ink-subtle">
           By continuing you agree to the{" "}
           <a href={siteLink("/terms/")} className="underline">

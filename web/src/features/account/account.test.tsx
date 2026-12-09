@@ -53,6 +53,7 @@ const LOCKED = [
   "Payout sent or failed",
   "Top-up confirmed",
   "New device sign-in",
+  "Ways to sign in changed",
 ];
 
 describe("the country and time zone", () => {
@@ -86,7 +87,8 @@ describe("the notification choices", () => {
       }
     }
     expect(screen.getByText("Stopped sessions are about your money.")).toBeInTheDocument();
-    expect(screen.getByText("It protects your account.")).toBeInTheDocument();
+    // A new device's sign-in and a change to the ways in, each locked for the same reason.
+    expect(screen.getAllByText("It protects your account.")).toHaveLength(2);
     expect(screen.getByRole("switch", { name: "Low credit: email" })).toBeEnabled();
   });
 

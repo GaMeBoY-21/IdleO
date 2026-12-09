@@ -21,15 +21,29 @@ export type AuthErrorCode =
   | "wrong-email"
   | "invalid-email"
   | "network"
+  | "wrong-code"
+  | "code-expired"
+  | "too-many-tries"
+  | "invalid-phone"
+  | "region-not-open"
+  | "codes-paused"
+  | "robot-check"
+  | "already-linked"
+  | "taken"
+  | "sign-in-again"
+  | "unavailable-locally"
   | "unknown";
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;
+  /** For `taken`: how to prove the other account and bring the way in here. */
+  readonly taken: TakenWayIn | null;
 
-  constructor(code: AuthErrorCode, cause?: unknown) {
+  constructor(code: AuthErrorCode, cause?: unknown, taken: TakenWayIn | null = null) {
     super(code, { cause });
     this.name = "AuthError";
     this.code = code;
+    this.taken = taken;
   }
 }
 
@@ -38,6 +52,25 @@ export type CompletedSignIn = { kind: "signed-in" } | { kind: "needs-email" };
 
 /** What asking for an email link did: sent, or (the local mock only) signed in at once. */
 export type EmailLinkRequest = { kind: "sent" } | { kind: "redirecting" };
+
+/** A way to sign in, as `GET /v1/me` lists them (ADR 0068). */
+export type WayIn = "google" | "email" | "phone";
+
+/** A code was texted: the person types it, and confirming signs in (or links). */
+export interface PhoneCodeSent {
+  confirm(code: string): Promise<void>;
+}
+
+/**
+ * A way in that's already another IdleO account's (`taken`): signing in to that account with it, aside, without
+ * leaving this one, gives that account's ID token, which proves it's the person's (ADR 0068). Then, once the other
+ * account is closed, the same proof links it here.
+ */
+export interface TakenWayIn {
+  way: WayIn;
+  proveOtherAccount(): Promise<string>;
+  linkAfterMove(): Promise<void>;
+}
 
 /**
  * One provider's sign-in. Exactly one implementation is in a build: Firebase in staging and production, the OIDC
@@ -52,6 +85,19 @@ export interface AuthAdapter {
   completeSignIn(url: string, email: string | null): Promise<CompletedSignIn>;
   /** Whether this URL is one the provider sent back to finish signing in. */
   isSignInReturn(url: string): boolean;
+  /** Texts a code to an E.164 number (ADR 0068); our own limits were asked first. */
+  sendPhoneCode(phoneNumber: string): Promise<PhoneCodeSent>;
+  /** Links another way in to the signed-in account; `taken` comes back as an AuthError with a TakenWayIn. */
+  linkGoogle(loginHint: string | null): Promise<void>;
+  linkEmail(email: string, returnUrl: string): Promise<EmailLinkRequest>;
+  /** Finishes linking an email from the link it sent. */
+  completeLinkEmail(url: string): Promise<void>;
+  linkPhone(phoneNumber: string): Promise<PhoneCodeSent>;
+  /** A new number in place of the old one. */
+  changePhone(phoneNumber: string): Promise<PhoneCodeSent>;
+  /** A new email address in place of the old one, once its link is opened. */
+  changeEmail(email: string, returnUrl: string): Promise<void>;
+  unlink(way: WayIn): Promise<void>;
   /** The current ID token, refreshed first when `forceRefresh` or when it's about to expire; null if signed out. */
   getIdToken(forceRefresh: boolean): Promise<string | null>;
   signOut(): Promise<void>;

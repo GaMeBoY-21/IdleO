@@ -12,6 +12,7 @@ import { capture, expectAccessible, fakeApi, onPhone, signIn, watchConsole, type
 const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer> => ({
   "/v1/me": { json: data.me(), etag: '"3"' },
   "/v1/me/notifications": { json: data.notificationChoices() },
+  "/v1/me/passkeys": { json: { passkeys: [] } },
   "/v1/templates": { json: data.templates },
   "/v1/wallet": { json: data.asha.wallet },
   "/v1/sessions": { json: data.sessionsPage(data.asha.sessions) },

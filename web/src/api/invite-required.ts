@@ -18,3 +18,15 @@ export function sendToInviteStep(error: unknown): boolean {
   }
   return true;
 }
+
+/**
+ * A phone sign-in to an account the number hadn't signed in to for months (ADR 0068): the number may have a new owner,
+ * so the account wants its email once. This sign-in is ended, and the sign-in screen says to use the email.
+ */
+export function sendToEmailSignIn(error: unknown, signOut: () => Promise<void>): boolean {
+  if (!(error instanceof ApiError) || error.type !== "/problems/number-check-required") {
+    return false;
+  }
+  void signOut().then(() => navigate("/sign-in/?check=email", { replace: true }));
+  return true;
+}
