@@ -143,8 +143,17 @@ const dialogOpen = (page: Page): Promise<number> =>
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}|[[\]~]/gu, "");
 
+/**
+ * Fields with a limit of their own: sent with nonsense, each gets a value past it, which the page must refuse with words naming
+ * the limit, on the field and in the reason its button gives if it's held back; filled in, a value inside it, which goes.
+ */
+const LIMITS: { field: RegExp; refused: string; says: RegExp; why: RegExp; valid: string }[] = [
+  { field: /keep free on my disk/i, refused: "5", says: /10 to 500 GB/, why: /disk/i, valid: "20" },
+];
+const limitOf = (label: string) => LIMITS.find((limit) => limit.field.test(plain(label)));
+
 /** Something a person could truly type in this field, by what it's called and what it takes. */
-export async function plausible(field: Locator): Promise<string> {
+export async function plausible(field: Locator, nonsense = false): Promise<string> {
   const about = await field.evaluate((element) => {
     const input = element as HTMLInputElement;
     const label = input.labels?.[0] ?? null;
@@ -162,6 +171,10 @@ export async function plausible(field: Locator): Promise<string> {
   const label = plain(about.label);
   if (/to confirm/i.test(label) && about.confirm) {
     return about.confirm;
+  }
+  const limit = limitOf(label);
+  if (limit) {
+    return nonsense ? limit.refused : limit.valid;
   }
   const byName: [RegExp, string][] = [
     [/email/i, "asha@example.com"],
@@ -235,8 +248,54 @@ async function fillIn(scope: Locator, nonsense = false): Promise<void> {
       });
       await field.selectOption(value, { timeout: 2000 }).catch(() => undefined);
     } else {
-      const text = nonsense && ["text", "email", "search", "tel", "url", "textarea"].includes(type);
-      await field.fill(text ? "x?" : await plausible(field), { timeout: 2000 }).catch(() => undefined);
+      // A field with a limit gets the value past it, which is the nonsense worth sending there.
+      const limited = !!limitOf(
+        await field.evaluate(
+          (element) =>
+            (element as HTMLInputElement).labels?.[0]?.textContent ??
+            element.getAttribute("aria-label") ??
+            "",
+        ),
+      );
+      const text =
+        nonsense && !limited && ["text", "email", "search", "tel", "url", "textarea"].includes(type);
+      await field
+        .fill(text ? "x?" : await plausible(field, nonsense), { timeout: 2000 })
+        .catch(() => undefined);
+    }
+  }
+}
+
+/** Each field of `form` with a limit, holding a value past it: marked invalid, saying the limit, and the button saying why. */
+async function refusedRightly(swept: Swept, form: Locator, button: Locator, called: string): Promise<void> {
+  const fields = await form.evaluate((element) =>
+    [...element.querySelectorAll<HTMLInputElement>("input,textarea")].map((input) => ({
+      label: input.labels?.[0]?.textContent ?? input.getAttribute("aria-label") ?? "",
+      value: input.value,
+      invalid: input.getAttribute("aria-invalid") === "true",
+      message: document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent ?? "",
+    })),
+  );
+  const why = await button.evaluate((element) =>
+    element.getAttribute("aria-disabled") === "true" || (element as HTMLButtonElement).disabled
+      ? (document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent ?? "")
+      : null,
+  );
+  for (const field of fields) {
+    const limit = limitOf(field.label);
+    if (!limit || field.value !== limit.refused) {
+      continue;
+    }
+    const name = plain(field.label).trim();
+    if (!field.invalid || !limit.says.test(plain(field.message))) {
+      swept.tell(
+        "form",
+        `${called}: "${name}" takes ${limit.refused} without saying its limit`,
+        plain(field.message),
+      );
+    }
+    if (why !== null && !limit.why.test(plain(why))) {
+      swept.tell("form", `${called}: its button is held back for "${name}" with another reason`, plain(why));
     }
   }
 }
@@ -652,12 +711,23 @@ async function sendForms(
       const called = `the form "${name}", ${how}`;
       swept.doing = called;
       if (how !== "empty") {
+        // What the form folds away ("Change" the price) is filled in too: open each part first.
+        const folded = form.locator("button[type=button][aria-expanded=false]:visible");
+        for (let fold = await folded.count(); fold > 0; fold--) {
+          await folded
+            .first()
+            .click({ timeout: 2000 })
+            .catch(() => undefined);
+        }
         await fillIn(form, how === "with nonsense");
         await swept.settle(1200);
       }
       if ((await button.count()) === 0) {
         swept.tell("form", `${called}: filling it in takes it away`, page.url());
         break;
+      }
+      if (how === "with nonsense") {
+        await refusedRightly(swept, form, button, called);
       }
       const off = await button.evaluate(
         (element) =>
