@@ -59,7 +59,8 @@ class HostsPersonalData implements PersonalData {
     public List<Part> export(UUID userId) {
         var params = Map.of("user", userId);
         return List.of(
-                new Part("hosting", "laptops", rows.list(jdbc, """
+                // The export's key, as the personal-data map names it: a name in the file, not a sentence.
+                new Part("hosting", "machines", rows.list(jdbc, """
                                 select id, name, status, os, agent_version, created_at, last_seen_at, paused_at,
                                        paused_until, keep_free_gb, removed_at
                                 from hosts.hosts where owner_user_id = :user order by created_at

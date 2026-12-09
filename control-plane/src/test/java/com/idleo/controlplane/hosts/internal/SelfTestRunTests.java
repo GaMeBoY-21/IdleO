@@ -196,7 +196,7 @@ class SelfTestRunTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value("/problems/host-offline"))
                 .andExpect(jsonPath("$.detail")
-                        .value("This machine isn't connected right now. Open IdleO on it, then try again."));
+                        .value("This laptop isn't connected right now. Open IdleO on it, then try again."));
         selfTest(offline)
                 .andExpect(jsonPath("$.canRun").value(false))
                 .andExpect(jsonPath("$.whyNot.code").value("host-offline"));
