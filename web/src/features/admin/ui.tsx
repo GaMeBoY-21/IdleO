@@ -433,7 +433,8 @@ export function Timeline({
         <li key={`${event.at}-${index}`} className="flex flex-wrap gap-x-2">
           <Moment value={event.at} className="tabular text-ink-subtle" />
           <span className="font-medium">
-            {event.from ? `${word(event.from)} → ` : ""}
+            {event.from && <span>{word(event.from)}</span>}
+            {event.from && " → "}
             {word(event.to)}
           </span>
           <span className="text-ink-subtle">{word(event.reason)}</span>

@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { PageTitle } from "@/components/ui/Headers";
 import { data } from "@/api/client";
 import { ApiError } from "@/api/errors";
+import { useMe } from "@/api/queries";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { NotFound } from "@/pages/NotFound";
@@ -32,6 +33,8 @@ export function useAdminToken(): string | null {
 export function Gate({ children }: { children: ReactNode }) {
   const token = useAdminToken();
   const client = useQueryClient();
+  // Times and words on every page are the admin's own (ADR 0066): their account says which.
+  useMe();
   useEffect(() => whenNotFound(() => void client.invalidateQueries({ queryKey: sessionKey })), [client]);
   const status = useQuery({
     queryKey: [...sessionKey, token !== null],

@@ -429,7 +429,7 @@ function Hosts() {
               body: {
                 userIds: notifying!,
                 subject: subject.trim(),
-                body: "A newer version of the IdleO app is ready for your machine. Open the app and it updates when your machine is idle; nothing else is needed.",
+                body: "A newer version of the IdleO app is ready for your laptop. Open the app and it updates when your laptop is idle; nothing else is needed.",
                 reason,
               },
             }),

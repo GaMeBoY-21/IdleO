@@ -220,7 +220,7 @@ function TicketRecord({ id }: { id: string }) {
                     ),
                   ],
                   [
-                    "Machine",
+                    "Laptop",
                     ticket.hostId ? (
                       <RowLink href={`/admin/hosts/?id=${ticket.hostId}`}>
                         <Id value={ticket.hostId} />

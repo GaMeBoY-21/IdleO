@@ -259,7 +259,8 @@ function Layout({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-raised hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas px-8 md:flex">
           <p className="truncate text-button text-ink-muted">
-            {group ? `${group.label} / ` : ""}
+            {group && <span>{group.label}</span>}
+            {group && " / "}
             <span className="text-ink">{here?.label ?? "Control room"}</span>
           </p>
           <div className="flex items-center gap-2">

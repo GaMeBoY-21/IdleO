@@ -561,7 +561,7 @@ function Figure({
   href: string;
 }) {
   return (
-    <li className="flex h-24 flex-col justify-between rounded-card border border-hairline bg-surface-1 p-4">
+    <li className="flex min-h-24 flex-col justify-between rounded-card border border-hairline bg-surface-1 p-4">
       <Link href={href} className="min-h-6 text-small font-medium underline-offset-4 hover:underline">
         {label}
       </Link>

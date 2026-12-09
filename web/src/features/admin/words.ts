@@ -90,6 +90,65 @@ export const WORDS: Record<string, string> = {
   write_off: "Write-off",
   write_offs: "Write-offs",
   wrong_output: "Wrong output",
+  // Why a session moved from one state to the next, and why it ended (api/endings.json is the renter's words for those).
+  matched: "Matched",
+  offer_accepted: "Offer accepted",
+  offer_declined: "Offer declined",
+  offer_expired: "Offer expired",
+  offers_exhausted: "Every offer declined",
+  start_sent: "Start sent",
+  started: "Started",
+  start_failed: "Start failed",
+  start_timeout: "Didn't start in time",
+  job_succeeded: "Job succeeded",
+  job_failed: "Job failed",
+  oom_killed: "Out of memory",
+  out_of_memory: "Out of memory",
+  outputs_complete: "Outputs complete",
+  outputs_missing: "Outputs missing",
+  outputs_upload_failed: "Outputs didn't upload",
+  lease_lapsed: "Lease lapsed",
+  lease_expired: "Lease expired",
+  lease_expired_on_host: "Lease expired on the laptop",
+  missing_after_reconnect: "Gone when the laptop came back",
+  host_lost_repeatedly: "Host lost too many times",
+  no_candidate: "No host free",
+  no_host_for_rematch: "No other host free",
+  insufficient_credit: "Not enough credit",
+  abuse_stopped: "Stopped for abuse",
+  renter_cancelled: "Cancelled by the renter",
+  input_unavailable: "Input unavailable",
+  input_unreadable: "Input unreadable",
+  image_pull_failed: "Image didn't download",
+  image_pull_timed_out: "Image download timed out",
+  image_blocked: "Image blocked",
+  sandbox_not_ready: "Sandbox not ready",
+  scratch_full: "Disk full",
+  storage_failed: "Storage failed",
+  timed_out: "Timed out",
+  runner_failed: "Job runner failed",
+  no_runner: "No job runner",
+  max_runtime_exceeded: "Longest run reached",
+  // A self-test's checks, and why an install stopped (api/install-reasons.json).
+  distro_registered: "IdleO's Linux installed",
+  lockdown_config: "Lockdown settings",
+  gpu_visible: "GPU visible",
+  container_runtime: "Containers start",
+  scratch_encryption: "Disk encryption",
+  gpu_in_container: "GPU in a container",
+  network_lockdown: "Network lockdown",
+  storage_speed: "Storage speed",
+  driver_too_old: "Driver too old",
+  windows_too_old: "Windows too old",
+  virtualization_off: "Virtualization off",
+  no_rtx_gpu: "No RTX GPU",
+  no_nvidia_gpu: "No NVIDIA GPU",
+  not_enough_disk: "Not enough disk",
+  windows_s_mode: "Windows in S mode",
+  arm_laptop: "ARM laptop",
+  on_battery: "On battery",
+  antivirus_blocked: "Blocked by antivirus",
+  cant_reach_idleo: "Can't reach IdleO",
 };
 
 /** A code in words; a sentence with codes in it, its codes in words. */
@@ -98,11 +157,20 @@ export function word(code: string): string {
   if (known !== undefined) {
     return known;
   }
+  // A code and what it was about: `driver_too_old:531.79`.
+  const about = /^([a-z0-9]+(?:_[a-z0-9]+)*):(\S+)$/.exec(code);
+  if (about) {
+    return `${word(about[1]!)}: ${word(about[2]!)}`;
+  }
   if (/^[A-Z0-9]+(_[A-Z0-9]+)*$/.test(code) || /^[a-z0-9]+(_[a-z0-9]+)+$/.test(code)) {
     const spaced = code.replaceAll("_", " ").toLowerCase();
     return spaced.charAt(0).toUpperCase() + spaced.slice(1);
   }
-  return code.replace(/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/g, (found) => WORDS[found] ?? found.replaceAll("_", " "));
+  return code.replace(
+    /\b([a-z0-9]+(?:_[a-z0-9]+)+)\b(:(?=\S))?/g,
+    (_, found: string, about?: string) =>
+      `${(WORDS[found] ?? found.replaceAll("_", " ")).replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())}${about ? ": " : ""}`,
+  );
 }
 
 // Records in words (web/DESIGN.md "Formats"): an action's code, a change's fields and values, ids inside a sentence.
