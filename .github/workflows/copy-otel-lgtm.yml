@@ -1,0 +1,43 @@
+name: copy otel-lgtm
+
+# One image, copied once by its digest from Docker Hub to this repository's packages: grafana/otel-lgtm 0.39.0, the
+# observability stack the local stack and the ops check run (control-plane/compose.yaml, scripts/checks/ops.sh).
+# mirror.gcr.io, where the test scripts take Docker Hub's images from, doesn't have it. The copy keeps the digest, so
+# what's pinned is the same image; the run fails if it doesn't. Run by hand; nothing else is copied.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  copy:
+    name: copy otel-lgtm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    env:
+      SOURCE: docker.io/grafana/otel-lgtm@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+      TARGET: ghcr.io/gameboy-21/otel-lgtm:0.39.0
+      DIGEST: sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+    steps:
+      # crane v0.22.1, checked against the release's own checksum.
+      - name: Install crane
+        run: |
+          curl -fsSLo crane.tgz https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz
+          echo "0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0  crane.tgz" | sha256sum -c -
+          tar -xzf crane.tgz crane && sudo install -m 0755 crane /usr/local/bin/ && rm crane crane.tgz
+      - name: Copy it by its digest
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          crane auth login ghcr.io --username "$ACTOR" --password-stdin <<<"$TOKEN"
+          crane copy "$SOURCE" "$TARGET"
+          copied="$(crane digest "$TARGET")"
+          [[ "$copied" == "$DIGEST" ]] || { echo "the copy is $copied, not $DIGEST"; exit 1; }
+          echo "copied: ghcr.io/gameboy-21/otel-lgtm@$copied"
