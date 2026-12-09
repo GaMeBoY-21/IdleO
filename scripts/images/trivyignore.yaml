@@ -369,6 +369,24 @@ vulnerabilities:
     purls: ["pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u1", "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u1"]
     statement: in the Barman Cloud sidecar v0.16.0, its latest; Kerberos is never used; taken in the rebuild that fixes it (the next update round)
     expired_at: 2027-01-26
+  # Flux's kustomize-controller v1.10.2 (ghcr.io/fluxcd/kustomize-controller@sha256:e1228080…), the controller of Flux
+  # v2.10.1, its latest release (2026-11-20, no rebuild of the tag since): its Alpine 3.24.4 base has sqlite-libs
+  # 3.53.4-r0 (fixed in 3.54.1-r0); no other image we run has that package at that version. Nothing can reach it here:
+  # flux-system denies all traffic by default, the controller takes connections only from Flux's own pods and reaches
+  # only DNS, the Kubernetes API and those pods, never the internet; no webhook receiver is used and nothing scrapes it
+  # (deploy/flux/network.yaml). Thirty days, and it goes in the update round that takes the Flux release with the fix.
+  - id: CVE-2026-119373
+    purls: ["pkg:apk/alpine/sqlite-libs@3.53.4-r0"]
+    statement: in Flux kustomize-controller v1.10.2's Alpine base, its latest release; unreachable behind flux-system's default-deny network
+    expired_at: 2027-01-08
+  - id: CVE-2026-119374
+    purls: ["pkg:apk/alpine/sqlite-libs@3.53.4-r0"]
+    statement: in Flux kustomize-controller v1.10.2's Alpine base, its latest release; unreachable behind flux-system's default-deny network
+    expired_at: 2027-01-08
+  - id: CVE-2026-119379
+    purls: ["pkg:apk/alpine/sqlite-libs@3.53.4-r0"]
+    statement: in Flux kustomize-controller v1.10.2's Alpine base, its latest release; unreachable behind flux-system's default-deny network
+    expired_at: 2027-01-08
 secrets:
   # CloudNativePG's PostgreSQL image (ghcr.io/cloudnative-pg/postgresql) ships Debian's ssl-cert snakeoil key, made when
   # the image was built and so the same in every copy. Nothing uses it: CloudNativePG serves the certificates it issues.
