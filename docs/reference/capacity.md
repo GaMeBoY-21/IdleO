@@ -26,15 +26,19 @@ On a Mac with 10 cores, Docker given 7.75 GB for everything, the generators incl
 
 The 300-a-second rows are the first day's. A later run the same day, with the waste in tracing and garbage collection gone, gave reads 31 ms, writes 37 ms and bookings 50 ms at 300 a second with 3,000 hosts, none failed. Runs after that, on data with thousands of leftover sessions and unsent emails and a Mac short of memory, were slower: it has not been repeated since.
 
-On a GitHub runner (4 cores, 16 GB), a fifth of the targets, 2,000 hosts and 200 requests a second at the peak, once each, with every core busy:
+**With the pooler and without it**, on 9 December 2026: one GitHub runner (4 cores, 16 GB, every core busy), one set of data, three measurements in a row at a fifth of the targets (2,000 hosts, 200 requests a second at the peak). The p95 at the peak:
 
-| | Straight to the database | Through the pooler |
-| --- | --- | --- |
-| Read | 365 ms, missed | 53 ms |
-| Write | 415 ms, missed | 69 ms |
-| Booking | 452 ms | 92 ms |
-| Failed requests | 0 | 0 |
+| | Without | With | Without again |
+| --- | --- | --- | --- |
+| Read | 1,694 ms | 3,414 ms | 1,612 ms |
+| Write | 2,246 ms | 3,093 ms | 2,513 ms |
+| Booking | 1,995 ms | 4,591 ms | 1,992 ms |
+| Admin | 1,751 ms | 4,710 ms | 1,358 ms |
+| Failed requests | 0 | 98 | 0 |
+| Agents' streams lost | 0 | 11 | 0 |
 
-These two can't be compared: they ran on different runners, and loading the same ledger took 1,191 s on the first and 827 s on the second. So this says nothing for or against the pooler, which stays off (`database.pooler.enabled`) until both have been measured on one machine.
+So the pooler stays off (`database.pooler.enabled`, ADR 0065). Every budget was missed all three times: this runner was a slow one, so read these against each other, never against the budgets.
+
+**Never compare two runners.** They differ in speed by as much as two: loading the same ledger (`seed.log`) took 827 s on one and 1,668 s on another, and reads at the peak went from 53 ms to several seconds with it. An earlier pair that had the pooler far ahead had it on the faster runner.
 
 **Not measured yet: the full targets together** (10,000 hosts with 300, then 1,000 requests a second), and twice them. They need more memory than that Docker has: three control planes, two databases and the generators take over 7.5 GB, and the machine then kills whatever it likes. They wait for the rented server (deploying.md, "Going live (S5)", step 4), and its size is chosen from the result.

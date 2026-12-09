@@ -38,4 +38,6 @@ scripts/load/run.sh               the targets; --scale 2 for twice them, --scale
 scripts/load/run.sh --keep-data   again, without the 20 minutes of making a year's data
 ```
 
+To compare two settings, use one machine and one set of data, and measure the first again at the end: machines differ too much to compare two runs on different ones. For the pooler, `LOAD_POOLER=off scripts/k8s/up.sh --load`, then `on`, then `off`, with `run.sh` after each (`--keep-data` after the first).
+
 It prints each budget, the slowest routes and what each pod used, and keeps everything in `private/load/<time>/`, the most expensive statements too.

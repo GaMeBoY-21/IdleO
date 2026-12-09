@@ -152,7 +152,8 @@ database:
   # between them, so 40 is four times that. One more control plane adds clients here, never connections there.
   pooler:
     # The switch. Off, there is no pooler: nothing of it is deployed, its image isn't in the release or the nightly scan, and
-    # the control planes connect to the primary themselves, 10 connections each. Off until the load test says it's faster.
+    # the control planes connect to the primary themselves, 10 connections each. Off because the load test found it
+    # slower (ADR 0065).
     enabled: false
     # With it on, the way round it when it is the trouble (docs/runbooks/database.md "The pooler"): it stands by.
     bypass: false

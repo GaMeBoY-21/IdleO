@@ -7,9 +7,6 @@ name: load
 on:
   schedule:
     - cron: "37 20 * * 2"
-    # Once: without the pooler, with it, and without it again (ADR 0065), on one machine and one set of data, since runners
-    # differ too much in speed to compare two. Gone once that's decided.
-    - cron: "7 16 8 12 *"
   workflow_dispatch:
     inputs:
       scale:
@@ -22,7 +19,7 @@ on:
         options: [both, api, agents]
         default: both
       pooler:
-        description: Reach the database through the pooler (chart is as production does)
+        description: Reach the database through the pooler (chart is as production does). Runners differ in speed, so never compare two runs
         type: choice
         options: [chart, "on", "off"]
         default: chart
@@ -38,10 +35,9 @@ jobs:
   load:
     name: load test
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 120
     env:
-      # What is measured, in turn.
-      POOLERS: ${{ endsWith(github.event.schedule, ' 12 *') && 'off on off' || inputs.pooler || 'chart' }}
+      LOAD_POOLER: ${{ inputs.pooler || 'chart' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +61,7 @@ jobs:
           mkdir -p private/k8s/age
           (umask 077 && printf '%s\n' "$KEY" >private/k8s/age/local.agekey)
       - name: The cluster, in production's shape
-        run: LOAD_POOLER="${POOLERS%% *}" scripts/k8s/up.sh --load
+        run: scripts/k8s/up.sh --load
       - name: The load test
         env:
           SCALE: ${{ inputs.scale || '0.2' }}
@@ -77,15 +73,8 @@ jobs:
         run: |
           set -o pipefail
           status=0
-          data=()
-          for pooler in $POOLERS; do
-            # After the first, the same cluster and data with the switch the other way, which restarts the control planes.
-            ((${#data[@]} == 0)) || LOAD_POOLER="$pooler" scripts/k8s/up.sh --load
-            echo "load: measuring with the pooler: $pooler"
-            scripts/load/run.sh --scale "$SCALE" --only "$ONLY" "${data[@]}" 2>&1 | tee "$RUNNER_TEMP/load.txt" || status=$?
-            { echo "$SCALE of the targets, pooler: $pooler"; echo '```'; sed -n '/^The API/,$p' "$RUNNER_TEMP/load.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
-            data=(--keep-data)
-          done
+          scripts/load/run.sh --scale "$SCALE" --only "$ONLY" 2>&1 | tee "$RUNNER_TEMP/load.txt" || status=$?
+          { echo "$SCALE of the targets, pooler: $LOAD_POOLER"; echo '```'; sed -n '/^The API/,$p' "$RUNNER_TEMP/load.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: What the cluster said
         if: failure()
@@ -106,7 +95,7 @@ jobs:
       # To Grafana Cloud: a red run or a silent one is a ticket (ADR 0050). The weekly run and one like it by hand: another
       # scale is a question, not the suite.
       - name: Report
-        if: always() && env.POOLERS == 'chart' && (github.event_name == 'schedule' || (inputs.scale == '0.2' && inputs.only == 'both'))
+        if: always() && env.LOAD_POOLER == 'chart' && (github.event_name == 'schedule' || (inputs.scale == '0.2' && inputs.only == 'both'))
         uses: ./.github/actions/report-suite
         with:
           suite: load
