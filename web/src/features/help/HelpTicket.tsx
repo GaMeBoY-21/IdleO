@@ -23,6 +23,7 @@ export function HelpTicket() {
   const contact = useContact();
   const reply = useReplyTicket(id);
   const [message, setMessage] = useState("");
+  const [missing, setMissing] = useState(false);
   const ticket = thread.data?.ticket;
   useTitle(ticket ? `Message ${ticketNumber(ticket.number)}` : "Message");
   const since = staleSince(thread);
@@ -65,6 +66,7 @@ export function HelpTicket() {
               className="flex flex-col gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
+                setMissing(message.trim() === "");
                 if (message.trim() !== "") {
                   reply.mutate(message.trim(), { onSuccess: () => setMessage("") });
                 }
@@ -75,7 +77,13 @@ export function HelpTicket() {
                 maxLength={MAX_MESSAGE}
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                error={reply.isError ? problemMessage(reply.error) : undefined}
+                error={
+                  missing && message.trim() === ""
+                    ? "Write your reply."
+                    : reply.isError
+                      ? problemMessage(reply.error)
+                      : undefined
+                }
                 hint="Our email address takes no replies. We email you when we answer."
               />
               <Button type="submit" busy={reply.isPending} className="self-start">

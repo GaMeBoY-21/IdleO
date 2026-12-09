@@ -176,7 +176,13 @@ function TicketForm({ painted }: { painted: boolean }) {
         value={topic}
         disabled={!contact.data}
         onChange={(event) => setTopic(event.target.value)}
-        error={missing && topic === "" ? "Choose what it's about." : undefined}
+        error={
+          contact.isError
+            ? "We couldn't load what to choose from. Open this page again in a moment."
+            : missing && topic === ""
+              ? "Choose what it's about."
+              : undefined
+        }
       >
         <option value="">Choose…</option>
         {contact.data?.topics.map((option) => (
