@@ -50,19 +50,21 @@ export function SessionDetail() {
     painted,
   );
 
+  // The session's own heading says what it is, once it's known.
+  const heading = !session.data && (
+    <PageTitle hidden tabTitle="Session">
+      Session
+    </PageTitle>
+  );
   const frame = (content: ReactNode) =>
     laptop ? (
       <div className="flex flex-1 flex-col gap-4">
-        {/* The session's own heading says what it is, once it's known. */}
-        {!session.data && (
-          <PageTitle hidden tabTitle="Session">
-            Session
-          </PageTitle>
-        )}
+        {heading}
         {content}
       </div>
     ) : (
       <div className="flex flex-1 flex-col">
+        {heading}
         <FlowHeader back="/sessions/" title="Session" />
         <div className="flex w-full flex-1 flex-col gap-2 px-4 pt-1 pb-4 md:mx-auto md:max-w-card md:px-6 md:pt-8">
           {content}

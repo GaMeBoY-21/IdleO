@@ -44,7 +44,8 @@ function changed(value: unknown, state: State, key = "", depth = 0): unknown {
     if (!objects) {
       return value;
     }
-    if (state === "empty") {
+    // What a message can be about is the server's own settings, never empty.
+    if (state === "empty" && key !== "topics") {
       return [];
     }
     // A chart's weeks and days are as many as it has, whoever's they are.

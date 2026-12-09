@@ -48,6 +48,7 @@ export function Machine() {
   if (id === null) {
     return (
       <HostFlow back={HOST_PATHS.home} backLabel="Hosting">
+        <PageTitle hidden>Laptop</PageTitle>
         <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>
       </HostFlow>
     );
@@ -59,6 +60,7 @@ export function Machine() {
       (host.error.status === 404 || host.error.status === 410);
     return (
       <HostFlow back={HOST_PATHS.home} backLabel="Hosting">
+        <PageTitle hidden>Laptop</PageTitle>
         {host.isError ? (
           gone ? (
             <EmptyState title="This laptop isn't here">

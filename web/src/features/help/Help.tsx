@@ -176,6 +176,7 @@ function TicketForm({ painted }: { painted: boolean }) {
         value={topic}
         disabled={!contact.data}
         onChange={(event) => setTopic(event.target.value)}
+        hint={contact.data ? undefined : "Loading what to choose from…"}
         error={
           contact.isError
             ? "We couldn't load what to choose from. Open this page again in a moment."
