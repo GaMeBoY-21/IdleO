@@ -25,6 +25,7 @@ import {
   AuthError,
   type EmailLinkRequest,
   type PhoneCodeSent,
+  type TakenError,
   type WayIn,
   type WaysInActions,
 } from "./types";
@@ -90,7 +91,7 @@ export function firebaseWaysIn(auth: Auth): WaysInActions {
    * A way in that's already another account's, as the provider refused it: the credential it gave back proves the
    * other account (its ID token, for the server), then links here once that account is closed.
    */
-  const taken = (error: unknown, way: WayIn): AuthError | null => {
+  const taken = (error: unknown, way: WayIn): AuthError | TakenError | null => {
     const code = codeOf(error);
     if (code !== "auth/credential-already-in-use" && code !== "auth/email-already-in-use") {
       return null;
@@ -102,24 +103,27 @@ export function firebaseWaysIn(auth: Auth): WaysInActions {
     if (credential === null) {
       return new AuthError("taken", error);
     }
-    return new AuthError("taken", error, {
-      way,
-      async proveOtherAccount() {
-        try {
-          return await (await signInWithCredential(otherAuth(), credential)).user.getIdToken();
-        } catch (failure) {
-          throw firebaseErrorCode(failure);
-        }
-      },
-      async linkAfterMove() {
-        try {
-          await linkWithCredential(user(), credential);
-        } catch (failure) {
-          throw firebaseErrorCode(failure);
-        }
-        await refresh();
+    const refused: TakenError = Object.assign(new AuthError("taken", error), {
+      taken: {
+        way,
+        async proveOtherAccount() {
+          try {
+            return await (await signInWithCredential(otherAuth(), credential)).user.getIdToken();
+          } catch (failure) {
+            throw firebaseErrorCode(failure);
+          }
+        },
+        async linkAfterMove() {
+          try {
+            await linkWithCredential(user(), credential);
+          } catch (failure) {
+            throw firebaseErrorCode(failure);
+          }
+          await refresh();
+        },
       },
     });
+    return refused;
   };
 
   /** Sends a code, and confirms it with what's done after. */

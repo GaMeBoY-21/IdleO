@@ -14,15 +14,11 @@ const MESSAGES: Partial<Record<AuthErrorCode, string | null>> = {
   "wrong-email": "That isn't the address this link was sent to. Check it, or send a new link.",
   "invalid-email": "That doesn't look like an email address. Check it and try again.",
   network: "We couldn't reach the sign-in service. Check your connection and try again.",
+  unknown: "Something went wrong signing you in. Try again, or use the other way to sign in.",
 };
 
-/** Anything else, `unknown` included. */
-const UNKNOWN = "Something went wrong signing you in. Try again, or use the other way to sign in.";
-
+/** A code with no words here says what `unknown` says. */
 export function signInMessage(error: unknown): string | null {
-  if (!(error instanceof AuthError)) {
-    return UNKNOWN;
-  }
-  const words = MESSAGES[error.code];
-  return words === undefined ? UNKNOWN : words;
+  const words = error instanceof AuthError ? MESSAGES[error.code] : undefined;
+  return words === undefined ? MESSAGES.unknown! : words;
 }

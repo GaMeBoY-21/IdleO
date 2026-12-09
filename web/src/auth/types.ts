@@ -36,14 +36,11 @@ export type AuthErrorCode =
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;
-  /** For `taken`: how to prove the other account and bring the way in here. */
-  readonly taken: TakenWayIn | null;
 
-  constructor(code: AuthErrorCode, cause?: unknown, taken: TakenWayIn | null = null) {
+  constructor(code: AuthErrorCode, cause?: unknown) {
     super(code, { cause });
     this.name = "AuthError";
     this.code = code;
-    this.taken = taken;
   }
 }
 
@@ -72,15 +69,14 @@ export interface TakenWayIn {
   linkAfterMove(): Promise<void>;
 }
 
-/**
- * One provider's sign-in. Exactly one implementation is in a build: Firebase in staging and production, the OIDC
- * mock against the local sign-in server for local runs and the end-to-end test.
- */
+/** A `taken` refusal with its proof, when the provider gave one back (only the ways-in module makes these). */
+export type TakenError = AuthError & { readonly taken: TakenWayIn };
+
 /** What the provider does to add, change or remove a way in, and to text a sign-in code (ADR 0068). */
 export interface WaysInActions {
   /** Texts a code to an E.164 number (ADR 0068); our own limits were asked first. */
   sendPhoneCode(phoneNumber: string): Promise<PhoneCodeSent>;
-  /** Links another way in to the signed-in account; `taken` comes back as an AuthError with a TakenWayIn. */
+  /** Links another way in to the signed-in account; `taken` comes back as a TakenError when the provider proves it. */
   linkGoogle(loginHint: string | null): Promise<void>;
   linkEmail(email: string, returnUrl: string): Promise<EmailLinkRequest>;
   /** Finishes linking an email from the link it sent. */
@@ -93,6 +89,10 @@ export interface WaysInActions {
   unlink(way: WayIn): Promise<void>;
 }
 
+/**
+ * One provider's sign-in. Exactly one implementation is in a build: Firebase in staging and production, the OIDC
+ * mock against the local sign-in server for local runs and the end-to-end test.
+ */
 export interface AuthAdapter {
   /** Watches the signed-in user; returns the way to stop. Reports the current state at once. */
   watch(onChange: (state: AuthState) => void): () => void;

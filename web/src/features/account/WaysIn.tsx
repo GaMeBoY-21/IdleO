@@ -13,6 +13,7 @@ import {
 } from "@/api/ways-in";
 import { useMarkets } from "@/api/markets";
 import { AuthError, type AuthErrorCode, type TakenWayIn, type WayIn } from "@/auth";
+import type { TakenError } from "@/auth/types";
 import { waysIn } from "@/auth/ways-in";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -54,6 +55,12 @@ const LINKING: Partial<Record<AuthErrorCode, string>> = {
   "sign-in-again": "For your safety, sign out and sign in again, then try this.",
   "unavailable-locally": "The local sign-in server can't add ways to sign in. Staging and production can.",
 };
+
+/** The proof a `taken` refusal carries, if the provider gave one back. */
+const takenIn = (failure: unknown): TakenWayIn | null =>
+  failure instanceof AuthError && failure.code === "taken" && "taken" in failure
+    ? (failure as TakenError).taken
+    : null;
 
 /** An auth or API failure, in the words the person reads. */
 function say(error: unknown): string {
@@ -103,8 +110,9 @@ export function WaysIn({ me }: { me: Me }) {
     try {
       await action();
     } catch (failure) {
-      if (failure instanceof AuthError && failure.code === "taken" && failure.taken) {
-        setPanel({ kind: "taken", taken: failure.taken });
+      const taken = takenIn(failure);
+      if (taken) {
+        setPanel({ kind: "taken", taken });
       } else if (failure instanceof ApiError && failure.type === "/problems/fresh-sign-in-required") {
         setRetry(() => action);
         setError(problemMessage(failure));
@@ -230,7 +238,7 @@ export function WaysIn({ me }: { me: Me }) {
           .
         </p>
       )}
-      {panel && (
+      {EDITS && panel && (
         <div className="flex flex-col gap-4 border-t border-hairline py-4">
           <PanelBody
             panel={panel}
@@ -346,8 +354,9 @@ function PanelBody({
           onSent(address, false);
         }
       } catch (failure) {
-        if (failure instanceof AuthError && failure.code === "taken" && failure.taken) {
-          onTaken(failure.taken);
+        const taken = takenIn(failure);
+        if (taken) {
+          onTaken(taken);
         } else {
           setError(say(failure));
         }
@@ -424,8 +433,9 @@ function PanelBody({
           try {
             return await (changing ? waysIn.changePhone(phoneNumber) : waysIn.addPhone(phoneNumber));
           } catch (failure) {
-            if (failure instanceof AuthError && failure.code === "taken" && failure.taken) {
-              onTaken(failure.taken);
+            const taken = takenIn(failure);
+            if (taken) {
+              onTaken(taken);
             }
             throw failure;
           }
