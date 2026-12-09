@@ -114,7 +114,7 @@ test.describe("your data", () => {
     );
     await signIn(page, "asha", "/account/data/");
     await expect(page.getByRole("heading", { level: 1, name: "Your data" })).toBeVisible();
-    await expect(page.getByText("6 sessions,")).toBeVisible();
+    await expect(page.getByText(/^Sessions: 6,/)).toBeVisible();
     await expect(page.getByText("Nothing made yet.")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "your-data");

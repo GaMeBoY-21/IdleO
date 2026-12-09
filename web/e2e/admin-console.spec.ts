@@ -129,8 +129,8 @@ test.describe("every screen", () => {
       });
       let stuck = 0;
       let last = "";
-      // A date field takes three stops of its own.
-      const dates = await page.locator("input[type=date]").count();
+      // A date field takes three stops of its own, and a month field two.
+      const dates = await page.locator("input[type=date],input[type=month]").count();
       for (let press = 0; press < total + 5 + 3 * dates; press += 1) {
         await page.keyboard.press("Tab");
         const at = await page.evaluate(() => {
@@ -141,7 +141,7 @@ test.describe("every screen", () => {
           const style = getComputedStyle(element);
           return {
             id: element.getAttribute("data-tabbed") ?? "",
-            date: element instanceof HTMLInputElement && element.type === "date",
+            date: element instanceof HTMLInputElement && ["date", "month"].includes(element.type),
             ring: style.outlineStyle !== "none" && style.outlineWidth !== "0px",
             what: `${element.tagName} ${element.getAttribute("aria-label") ?? element.textContent.slice(0, 40)}`,
           };

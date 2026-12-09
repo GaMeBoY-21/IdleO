@@ -169,7 +169,7 @@ test.describe("the console", () => {
       admin.installs.recent.length + 1,
     );
     await expect(page.getByRole("table", { name: "Failures by reason" })).toContainText(
-      "driver too old:531.79",
+      "Driver too old: 531.79",
     );
     // The words behind a failure open under their install; an install that didn't fail has none.
     const stuck = admin.installs.recent.find((install) => install.details.length > 0)!;

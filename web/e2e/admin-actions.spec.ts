@@ -461,7 +461,9 @@ const WRITES: Write[] = [
         json: { body: MACRO.body, setStatus: null, addTag: null, setPriority: null },
       },
     },
-    does: pressAndConfirm(/^Macro/),
+    does: pressAndConfirm(/^Macro/, async (open) => {
+      await open.getByLabel("Macro").selectOption({ label: MACRO.name });
+    }),
   },
   { write: "POST /queue/{id}/priority", screen: "/admin/inbox/", does: pressAndConfirm(/^Priority of/) },
   {

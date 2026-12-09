@@ -67,7 +67,7 @@ test("what we hold, and the file of all of it, made, emailed and downloaded", as
   const started = Date.now() - 1000;
   await signIn(page, who, "/account/data/");
   await expect(page.getByRole("heading", { level: 1, name: "Your data" })).toBeVisible();
-  await expect(page.getByText(/\d+ sessions,/)).toBeVisible();
+  await expect(page.getByText(/^Sessions: \d+/)).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Make my file" }).click();
