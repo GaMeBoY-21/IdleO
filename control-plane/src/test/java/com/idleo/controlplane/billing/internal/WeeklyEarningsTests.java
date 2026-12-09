@@ -134,7 +134,7 @@ class WeeklyEarningsTests {
                 .containsEntry("title", "You earned ₹6.00 last week")
                 .containsEntry("link", "/earnings/")
                 .containsEntry("site", "host");
-        assertThat(told.getFirst().get("body").toString()).contains("on 2 machines");
+        assertThat(told.getFirst().get("body").toString()).contains("on 2 laptops");
         assertThat(Notices.of(jdbc, idle.id(), "weekly-earnings")).isEmpty();
         assertThat(jdbc.queryForObject(
                         "select bool_and(done_at is not null) from billing.earnings_zone_weeks where zone = 'Asia/Kolkata'",
