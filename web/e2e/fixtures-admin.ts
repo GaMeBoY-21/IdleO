@@ -666,7 +666,7 @@ export const controlRoom = {
   },
   utilisation: [{ model: "NVIDIA GeForce RTX 4080 Laptop GPU", value: 0.25 }],
   funnels: [
-    { funnel: "hosts", order: 1, step: "linked a machine", people: 4 },
+    { funnel: "hosts", order: 1, step: "linked a laptop", people: 4 },
     { funnel: "hosts", order: 2, step: "self-test passed", people: 3 },
     { funnel: "hosts", order: 3, step: "first session", people: 2 },
     { funnel: "hosts", order: 4, step: "first payout", people: 1 },
@@ -687,7 +687,7 @@ export const controlRoom = {
       week: "2026-09-28",
       signedUp: 40,
       order: 1,
-      step: "linked a machine",
+      step: "linked a laptop",
       within7: 3,
       within30: 4,
       whole7: true,

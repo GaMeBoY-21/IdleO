@@ -49,7 +49,7 @@ class AgentGatewayPersonalData implements PersonalData {
                         ? List.<Group>of()
                         : List.of(new Group(
                                 "hosting",
-                                "times a machine came online or went offline",
+                                "times a laptop came online or went offline",
                                 rs.getLong("n"),
                                 instant(rs.getTimestamp("earliest")),
                                 instant(rs.getTimestamp("latest")))))

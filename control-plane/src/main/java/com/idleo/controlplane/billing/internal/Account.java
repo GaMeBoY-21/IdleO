@@ -18,7 +18,7 @@ enum Account {
             Type.LIABILITY,
             true,
             true,
-            "What we owe each machine's owner for its sessions, not paid yet."),
+            "What we owe each laptop's owner for its sessions, not paid yet."),
     PLATFORM_REVENUE("platform_revenue", Type.INCOME, false, true, "Our share of every session: the take."),
     GATEWAY_CLEARING(
             "gateway_clearing",

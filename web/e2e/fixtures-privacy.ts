@@ -25,7 +25,7 @@ export const yourData = () => ({
     { group: "sessions", items: [item("sessions", 6, 30, 0)] },
     { group: "files", items: [item("uploads", 3, 25, 2)] },
     { group: "money", items: [item("ledger lines", 9, 36, 0)] },
-    { group: "hosting", items: [item("earnings lines", 0, null, null), item("machines", 0, null, null)] },
+    { group: "hosting", items: [item("earnings lines", 0, null, null), item("laptops", 0, null, null)] },
     { group: "messages", items: [item("messages", 11, 30, 1)] },
     { group: "reports", items: [item("ratings", 2, 10, 4), item("reports", 1, 9, 9)] },
   ],

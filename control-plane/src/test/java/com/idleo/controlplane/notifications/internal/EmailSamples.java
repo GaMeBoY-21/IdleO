@@ -98,7 +98,7 @@ class EmailSamples {
                 NotificationKind.WEEKLY_EARNINGS,
                 new Message(
                                 "You earned ₹212.40 this week",
-                                "Your machines were rented for 17 h 5 min. Payouts start with the paid pilot.",
+                                "Your laptops were rented for 17 h 5 min. Payouts start with the paid pilot.",
                                 "/earnings/")
                         .onHostSite());
         samples.put(

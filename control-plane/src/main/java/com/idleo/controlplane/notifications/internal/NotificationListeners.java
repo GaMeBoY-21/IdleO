@@ -278,7 +278,7 @@ class NotificationListeners {
                 .filter(host -> host.id().equals(hostId))
                 .map(HostOwners.OwnedHost::name)
                 .findFirst()
-                .orElse("Your machine");
+                .orElse("Your laptop");
     }
 
     /** At most one message and one email for each session, however often its credit dips under 10 minutes. */

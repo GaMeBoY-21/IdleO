@@ -170,21 +170,21 @@ class SelfTestRuns {
         if (latest.isPresent() && latest.get().state().equals("running")) {
             return Optional.of(new Blocked(
                     Problem.SELF_TEST_RUNNING,
-                    "A self-test is already running on this machine. Wait for it to finish."));
+                    "A self-test is already running on this laptop. Wait for it to finish."));
         }
         if (!presence.isOnline(hostId)) {
             return Optional.of(new Blocked(
-                    Problem.HOST_OFFLINE, "This machine isn't connected right now. Open IdleO on it, then try again."));
+                    Problem.HOST_OFFLINE, "This laptop isn't connected right now. Open IdleO on it, then try again."));
         }
         if (work.isBusy(hostId)) {
             return Optional.of(new Blocked(
                     Problem.HOST_BUSY,
-                    "A renter's session is running on this machine. The self-test can run when it ends."));
+                    "A renter's session is running on this laptop. The self-test can run when it ends."));
         }
         if (usedToday(hostId) >= PER_DAY) {
             return Optional.of(new Blocked(
                     Problem.SELF_TEST_LIMIT,
-                    "This machine has run its self-test " + PER_DAY + " times in the last 24 hours. Try again later."));
+                    "This laptop has run its self-test " + PER_DAY + " times in the last 24 hours. Try again later."));
         }
         return Optional.empty();
     }

@@ -62,11 +62,11 @@ public enum Flag {
     HOSTS_LINK(
             "hosts.link",
             "Operations",
-            "Stops linking new machines: the app's link requests, adding a host and new enrolment codes. Linked"
-                    + " machines carry on.",
+            "Stops linking new laptops: the app's link requests, adding a host and new enrolment codes. Linked"
+                    + " laptops carry on.",
             false,
             false,
-            "Linking new machines is paused"),
+            "Linking new laptops is paused"),
     IMAGES_CUSTOM(
             "images.custom",
             "Trust & Safety",

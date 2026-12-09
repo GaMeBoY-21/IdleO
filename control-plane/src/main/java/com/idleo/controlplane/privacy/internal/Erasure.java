@@ -224,7 +224,7 @@ class Erasure {
 
     static final String[] WHAT = {
         "locked",
-        "machines removed",
+        "laptops removed",
         "files deleted",
         "records deleted",
         "money records de-identified",

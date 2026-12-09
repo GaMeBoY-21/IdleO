@@ -224,7 +224,7 @@ class OwnerPayoutsController {
                 position.pending().stream()
                         .map(session -> new PendingEarning(
                                 session.hostId(),
-                                names.getOrDefault(session.hostId(), "Removed machine"),
+                                names.getOrDefault(session.hostId(), "Removed laptop"),
                                 session.sessionId(),
                                 session.amountPaise(),
                                 session.availableAt()))

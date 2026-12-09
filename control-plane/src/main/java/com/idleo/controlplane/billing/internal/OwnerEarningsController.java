@@ -262,7 +262,7 @@ class OwnerEarningsController {
                     return new EarningsEntry(
                             entry.id(),
                             entry.hostId(),
-                            names.getOrDefault(entry.hostId(), "Removed machine"),
+                            names.getOrDefault(entry.hostId(), "Removed laptop"),
                             clawback != null ? "recovered_after_payout" : HostEarningsController.kind(entry.refType()),
                             label,
                             service,

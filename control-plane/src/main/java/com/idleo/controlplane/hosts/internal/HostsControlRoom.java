@@ -26,7 +26,7 @@ class HostsControlRoom implements ControlRoom.FunnelSource {
                         where exists (select 1 from hosts.self_test_results r where r.host_id = h.id and r.passed)
                         """).query(Long.class).single();
         return List.of(
-                new ControlRoom.Step("hosts", 1, "linked a machine", linked),
+                new ControlRoom.Step("hosts", 1, "linked a laptop", linked),
                 new ControlRoom.Step("hosts", 2, "self-test passed", passed));
     }
 
@@ -41,7 +41,7 @@ class HostsControlRoom implements ControlRoom.FunnelSource {
                 .query((rs, n) -> new ControlRoom.Reached(
                         "hosts",
                         1,
-                        "linked a machine",
+                        "linked a laptop",
                         rs.getObject("owner_user_id", java.util.UUID.class),
                         rs.getTimestamp("first").toInstant()))
                 .list());

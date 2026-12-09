@@ -47,7 +47,7 @@ class HostsPersonalData implements PersonalData {
                         + " where owner_user_id = :user")
                 .param("user", userId)
                 .query((rs, n) -> new Group(
-                        "hosting", "machines", rs.getLong(1), instant(rs.getTimestamp(2)), instant(rs.getTimestamp(3))))
+                        "hosting", "laptops", rs.getLong(1), instant(rs.getTimestamp(2)), instant(rs.getTimestamp(3))))
                 .single());
     }
 
@@ -59,7 +59,7 @@ class HostsPersonalData implements PersonalData {
     public List<Part> export(UUID userId) {
         var params = Map.of("user", userId);
         return List.of(
-                new Part("hosting", "machines", rows.list(jdbc, """
+                new Part("hosting", "laptops", rows.list(jdbc, """
                                 select id, name, status, os, agent_version, created_at, last_seen_at, paused_at,
                                        paused_until, keep_free_gb, removed_at
                                 from hosts.hosts where owner_user_id = :user order by created_at
@@ -95,7 +95,7 @@ class HostsPersonalData implements PersonalData {
             if (work.isBusy(host.getKey())) {
                 blockers.add(new Blocker(
                         "host-busy",
-                        "Your machine " + host.getValue() + " is running someone's session. Pause it so it takes no "
+                        "Your laptop " + host.getValue() + " is running someone's session. Pause it so it takes no "
                                 + "new ones, and wait for this one to end.",
                         null));
             }

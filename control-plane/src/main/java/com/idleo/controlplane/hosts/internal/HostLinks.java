@@ -236,7 +236,7 @@ class HostLinks {
                     "host_link.approve",
                     "host_link",
                     id.toString(),
-                    "the owner approved linking this machine",
+                    "the owner approved linking this laptop",
                     null,
                     Map.of("hostId", host.id().toString())));
             if (row.installId() != null) {
@@ -275,7 +275,7 @@ class HostLinks {
                     "host_link.deny",
                     "host_link",
                     id.toString(),
-                    "the person said this isn't their machine",
+                    "the person said this isn't their laptop",
                     null,
                     null));
             metrics.linkDenied();

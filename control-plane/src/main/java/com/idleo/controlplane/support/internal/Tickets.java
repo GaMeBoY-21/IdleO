@@ -147,7 +147,7 @@ class Tickets {
             throw ApiProblem.invalid("sessionId", "Choose one of your own sessions.");
         }
         if (request.hostId() != null && (userId == null || !hosts.owns(userId, request.hostId()))) {
-            throw ApiProblem.invalid("hostId", "Choose one of your own machines.");
+            throw ApiProblem.invalid("hostId", "Choose one of your own laptops.");
         }
         var now = now();
         var due = DUE.contains(request.topic()) ? now.plus(legal.support().responseDue()) : null;

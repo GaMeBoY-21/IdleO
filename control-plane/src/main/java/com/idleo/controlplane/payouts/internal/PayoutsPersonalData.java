@@ -126,7 +126,7 @@ class PayoutsPersonalData implements PersonalData {
         if (position.unpaidPaise() > 0 && noMethod(userId)) {
             blockers.add(new Blocker(
                     "payout-method-needed",
-                    "Your machines have earned " + words(userId, position.unpaidPaise())
+                    "Your laptops have earned " + words(userId, position.unpaidPaise())
                             + " that hasn't been paid out. Say where in Hosting, Payout details, so we can pay it"
                             + " before the account goes, or give it up in writing there.",
                     position.unpaidPaise()));
@@ -166,7 +166,7 @@ class PayoutsPersonalData implements PersonalData {
         if (position.availablePaise() > 0) {
             waits.add(new Wait(
                     "final-payout",
-                    words(userId, position.availablePaise()) + " your machines earned is paid to you when the"
+                    words(userId, position.availablePaise()) + " your laptops earned is paid to you when the"
                             + " waiting period ends, before the account is deleted.",
                     position.availablePaise(),
                     null));
