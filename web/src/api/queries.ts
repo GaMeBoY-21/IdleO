@@ -41,7 +41,10 @@ export function createQueryClient(): QueryClient {
   // An account the server says has no invite code yet is waiting, whatever was cached about it; the invite step
   // then stays, rather than sending it back to where it came from.
   const onError = (error: unknown) => {
-    sendToEmailSignIn(error, () => authStore.signOut("signed-out"));
+    // Only the renter app has phone sign-in (ADR 0068), so only it can be asked for the email.
+    if ((import.meta.env.IDLEO_WEB_SITE ?? "app") === "app") {
+      sendToEmailSignIn(error, () => authStore.signOut("signed-out"));
+    }
     if (sendToInviteStep(error)) {
       client.setQueryData<Me>(keys.me, (me) => (me ? { ...me, status: "waiting" } : me));
     }

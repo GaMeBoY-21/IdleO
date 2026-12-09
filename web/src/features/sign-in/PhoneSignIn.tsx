@@ -1,6 +1,7 @@
 import { useMarkets } from "@/api/markets";
 import { askForPhoneCode } from "@/api/ways-in";
-import { signIn, type PhoneCodeSent } from "@/auth";
+import type { PhoneCodeSent } from "@/auth";
+import { waysIn } from "@/auth/ways-in";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
@@ -10,11 +11,11 @@ import { PhoneForm, type PhoneCountry } from "./PhoneForm";
 /** Our own limits first, then the provider texts the code (ADR 0068). */
 async function send(phoneNumber: string): Promise<PhoneCodeSent> {
   await askForPhoneCode(phoneNumber);
-  return signIn.withPhone(phoneNumber);
+  return waysIn.signInWithPhone(phoneNumber);
 }
 
 /**
- * Signing in with a phone number (ADR 0068), on the renter app and the host site only: the countries are the open ones
+ * Signing in with a phone number (ADR 0068), on the renter app only for now: the countries are the open ones
  * that have a calling code. Loaded only when the person picks it, so the sign-in screen never waits for it.
  */
 export function PhoneSignIn() {

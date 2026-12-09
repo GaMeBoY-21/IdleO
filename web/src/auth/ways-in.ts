@@ -1,6 +1,6 @@
 import { authStore } from "./index";
 
-// Apart from index.ts, so the main script doesn't carry what only Account's ways in use (ADR 0049).
+// Apart from index.ts, so the main script doesn't carry what only phone sign-in and Account's ways in use (ADR 0049).
 import type { EmailLinkRequest, PhoneCodeSent, WayIn } from "./types";
 
 /** Where an email link to add an address brings the person back to (ADR 0068). */
@@ -9,10 +9,15 @@ const LINK_RETURN = "/account/";
 const actions = async () => (await authStore.adapterNow()).waysIn();
 
 /**
- * Adding, changing and removing ways in (ADR 0068), the provider's own linking, so one account holds them all. The
- * server learns of each from the next token, and asks for a permit first for a removal or change.
+ * Signing in with a phone code, and adding, changing and removing ways in (ADR 0068), the provider's own linking, so one
+ * account holds them all. The server learns of each from the next token, and asks for a permit first for a removal or
+ * change.
  */
 export const waysIn = {
+  /** Texts a code to sign in with (ADR 0068): the caller has asked our own limits first (`/v1/public/phone-codes`). */
+  async signInWithPhone(phoneNumber: string): Promise<PhoneCodeSent> {
+    return (await actions()).sendPhoneCode(phoneNumber);
+  },
   async addGoogle(loginHint: string | null = null): Promise<void> {
     await (await actions()).linkGoogle(loginHint);
   },

@@ -1,14 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { config } from "@/config";
 import { AuthStore } from "./store";
-import type {
-  AuthAdapter,
-  AuthState,
-  CompletedSignIn,
-  EmailLinkRequest,
-  PhoneCodeSent,
-  SignedOutReason,
-} from "./types";
+import type { AuthAdapter, AuthState, CompletedSignIn, EmailLinkRequest, SignedOutReason } from "./types";
 
 export { AuthError } from "./types";
 export type { AuthErrorCode, AuthState, AuthUser, PhoneCodeSent, TakenWayIn, WayIn } from "./types";
@@ -48,10 +41,6 @@ export const signIn = {
   },
   async complete(url: string, email: string | null): Promise<CompletedSignIn> {
     return (await authStore.adapterNow()).completeSignIn(url, email);
-  },
-  /** Texts a code (ADR 0068): the caller has asked our own limits first (`/v1/public/phone-codes`). */
-  async withPhone(phoneNumber: string): Promise<PhoneCodeSent> {
-    return (await (await authStore.adapterNow()).waysIn()).sendPhoneCode(phoneNumber);
   },
 };
 
