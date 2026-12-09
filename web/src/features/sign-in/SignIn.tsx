@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MailCheck, Smartphone } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { config } from "@/config";
 import { authProvider, signIn, useAuth } from "@/auth";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -18,8 +17,11 @@ import { useTitle } from "@/lib/title";
 // sign-in screen's speed budget doesn't carry them.
 const PhoneSignIn = lazy(() => import("./PhoneSignIn").then((module) => ({ default: module.PhoneSignIn })));
 
-/** A phone code signs in on the renter app and the host site, never on the admin site (ADR 0068). */
-const PHONE = config.site !== "admin";
+/**
+ * A phone code signs in on the renter app (ADR 0068), never on the admin site; the host site's first-load budget hasn't room
+ * for it yet (src/auth/firebase.ts). Written in by the build, so the other sites leave the form out.
+ */
+const PHONE = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
 
 /**
  * Sign in with Google, with a link sent by email (ADR 0009), or with a code texted to a phone (ADR 0068). The email

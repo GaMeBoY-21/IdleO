@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   initializeAuth,
   inMemoryPersistence,
+  isSignInWithEmailLink,
   linkWithCredential,
   linkWithPhoneNumber,
   linkWithPopup,
@@ -20,7 +21,13 @@ import {
   type User,
 } from "firebase/auth";
 import { firebaseErrorCode } from "./firebase-errors";
-import { AuthError, type PhoneCodeSent, type WayIn } from "./types";
+import {
+  AuthError,
+  type EmailLinkRequest,
+  type PhoneCodeSent,
+  type WayIn,
+  type WaysInActions,
+} from "./types";
 
 /**
  * Phone codes and linking ways in (ADR 0068), loaded only when someone uses them. Every phone code goes through
@@ -30,10 +37,33 @@ import { AuthError, type PhoneCodeSent, type WayIn } from "./types";
 
 const PROVIDER: Record<WayIn, string> = { google: "google.com", email: "password", phone: "phone" };
 
+/** The address a link to add it was sent to, so the same device needn't ask again. Not a credential. */
+const LINK_KEY = "idleo.emailToLink";
+
+function rememberLink(email: string | null): void {
+  try {
+    if (email === null) {
+      localStorage.removeItem(LINK_KEY);
+    } else {
+      localStorage.setItem(LINK_KEY, email);
+    }
+  } catch {
+    // Storage is blocked: the link can't be finished on this device, and the person is told to send another.
+  }
+}
+
+function rememberedLink(): string | null {
+  try {
+    return localStorage.getItem(LINK_KEY);
+  } catch {
+    return null;
+  }
+}
+
 const codeOf = (error: unknown): string =>
   typeof error === "object" && error && "code" in error ? String(error.code) : "";
 
-export function firebaseWaysIn(auth: Auth) {
+export function firebaseWaysIn(auth: Auth): WaysInActions {
   let other: Auth | null = null;
 
   /** The other account's sign-in, made aside in an app of its own that keeps nothing, so this one stays signed in. */
@@ -135,22 +165,29 @@ export function firebaseWaysIn(auth: Auth) {
       await refresh();
     },
 
-    async linkEmail(email: string, returnUrl: string): Promise<void> {
+    async linkEmail(email: string, returnUrl: string): Promise<EmailLinkRequest> {
       user();
       try {
         await sendSignInLinkToEmail(auth, email, { url: returnUrl, handleCodeInApp: true });
       } catch (error) {
         throw firebaseErrorCode(error);
       }
+      rememberLink(email);
+      return { kind: "sent" };
     },
 
-    async completeLinkEmail(email: string, url: string): Promise<void> {
+    async completeLinkEmail(url: string): Promise<void> {
+      const email = rememberedLink();
+      if (email === null || !isSignInWithEmailLink(auth, url)) {
+        throw new AuthError("not-a-link");
+      }
       try {
         await linkWithCredential(user(), EmailAuthProvider.credentialWithLink(email, url));
       } catch (error) {
         const mapped = firebaseErrorCode(error);
         throw mapped.code === "invalid-email" ? new AuthError("wrong-email", error) : mapped;
       }
+      rememberLink(null);
       await refresh();
     },
 

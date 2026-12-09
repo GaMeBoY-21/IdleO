@@ -76,15 +76,8 @@ export interface TakenWayIn {
  * One provider's sign-in. Exactly one implementation is in a build: Firebase in staging and production, the OIDC
  * mock against the local sign-in server for local runs and the end-to-end test.
  */
-export interface AuthAdapter {
-  /** Watches the signed-in user; returns the way to stop. Reports the current state at once. */
-  watch(onChange: (state: AuthState) => void): () => void;
-  signInWithGoogle(): Promise<void>;
-  sendEmailLink(email: string, returnUrl: string): Promise<EmailLinkRequest>;
-  /** Finishes a sign-in from the URL the provider sent the person back to; `email` when they've just typed it. */
-  completeSignIn(url: string, email: string | null): Promise<CompletedSignIn>;
-  /** Whether this URL is one the provider sent back to finish signing in. */
-  isSignInReturn(url: string): boolean;
+/** What the provider does to add, change or remove a way in, and to text a sign-in code (ADR 0068). */
+export interface WaysInActions {
   /** Texts a code to an E.164 number (ADR 0068); our own limits were asked first. */
   sendPhoneCode(phoneNumber: string): Promise<PhoneCodeSent>;
   /** Links another way in to the signed-in account; `taken` comes back as an AuthError with a TakenWayIn. */
@@ -98,6 +91,22 @@ export interface AuthAdapter {
   /** A new email address in place of the old one, once its link is opened. */
   changeEmail(email: string, returnUrl: string): Promise<void>;
   unlink(way: WayIn): Promise<void>;
+}
+
+export interface AuthAdapter {
+  /** Watches the signed-in user; returns the way to stop. Reports the current state at once. */
+  watch(onChange: (state: AuthState) => void): () => void;
+  signInWithGoogle(): Promise<void>;
+  sendEmailLink(email: string, returnUrl: string): Promise<EmailLinkRequest>;
+  /** Finishes a sign-in from the URL the provider sent the person back to; `email` when they've just typed it. */
+  completeSignIn(url: string, email: string | null): Promise<CompletedSignIn>;
+  /** Whether this URL is one the provider sent back to finish signing in. */
+  isSignInReturn(url: string): boolean;
+  /**
+   * Phone codes and linking ways in (ADR 0068), loaded only when first used; refused on a site that hasn't them (only the
+   * renter app has them for now: the host's and the admin's first loads haven't room).
+   */
+  waysIn(): Promise<WaysInActions>;
   /** The current ID token, refreshed first when `forceRefresh` or when it's about to expire; null if signed out. */
   getIdToken(forceRefresh: boolean): Promise<string | null>;
   signOut(): Promise<void>;

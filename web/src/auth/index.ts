@@ -8,7 +8,6 @@ import type {
   EmailLinkRequest,
   PhoneCodeSent,
   SignedOutReason,
-  WayIn,
 } from "./types";
 
 export { AuthError } from "./types";
@@ -52,38 +51,7 @@ export const signIn = {
   },
   /** Texts a code (ADR 0068): the caller has asked our own limits first (`/v1/public/phone-codes`). */
   async withPhone(phoneNumber: string): Promise<PhoneCodeSent> {
-    return (await authStore.adapterNow()).sendPhoneCode(phoneNumber);
-  },
-};
-
-/** Where an email link to add an address brings the person back to (ADR 0068). */
-const LINK_RETURN = "/account/ways-in/finish/";
-
-/**
- * Adding, changing and removing ways in (ADR 0068), the provider's own linking, so one account holds them all. The
- * server learns of each from the next token, and asks for a permit first for a removal or change.
- */
-export const waysIn = {
-  async addGoogle(loginHint: string | null = null): Promise<void> {
-    await (await authStore.adapterNow()).linkGoogle(loginHint);
-  },
-  async addEmail(email: string): Promise<EmailLinkRequest> {
-    return (await authStore.adapterNow()).linkEmail(email, `${window.location.origin}${LINK_RETURN}`);
-  },
-  async finishEmail(url: string): Promise<void> {
-    await (await authStore.adapterNow()).completeLinkEmail(url);
-  },
-  async addPhone(phoneNumber: string): Promise<PhoneCodeSent> {
-    return (await authStore.adapterNow()).linkPhone(phoneNumber);
-  },
-  async changePhone(phoneNumber: string): Promise<PhoneCodeSent> {
-    return (await authStore.adapterNow()).changePhone(phoneNumber);
-  },
-  async changeEmail(email: string): Promise<void> {
-    await (await authStore.adapterNow()).changeEmail(email, `${window.location.origin}/account/`);
-  },
-  async remove(way: WayIn): Promise<void> {
-    await (await authStore.adapterNow()).unlink(way);
+    return (await (await authStore.adapterNow()).waysIn()).sendPhoneCode(phoneNumber);
   },
 };
 

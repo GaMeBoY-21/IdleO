@@ -12,7 +12,8 @@ import {
   useRemovePasskey,
 } from "@/api/ways-in";
 import { useMarkets } from "@/api/markets";
-import { AuthError, waysIn, type TakenWayIn, type WayIn } from "@/auth";
+import { AuthError, type AuthErrorCode, type TakenWayIn, type WayIn } from "@/auth";
+import { waysIn } from "@/auth/ways-in";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -24,21 +25,42 @@ import { likelyCountry } from "@/lib/countries";
 import { problemMessage } from "@/lib/problems";
 import { formatDay } from "@/lib/time";
 import { toast } from "@/lib/toast";
+import { appLink } from "@/lib/site-links";
 import { passkeysAvailable } from "@/lib/webauthn";
 import { ROW } from "./NameRow";
 
 const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
 const WAYS: readonly WayIn[] = ["google", "email", "phone"];
 const GMAIL = /@(gmail|googlemail)\.com$/i;
+/** Ways in are added, changed and removed on the renter app only (ADR 0068); the other sites list them. */
+const EDITS = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
 
 type Panel =
   | { kind: "add-phone" | "change-phone" | "add-email" | "change-email" }
   | { kind: "email-sent"; to: string; change: boolean }
   | { kind: "taken"; taken: TakenWayIn };
 
+/** What adding, changing or removing a way in says when the provider refuses it (the sign-in screen's words cover the rest). */
+const LINKING: Partial<Record<AuthErrorCode, string>> = {
+  "wrong-code": "That code isn't right. Check the text we sent and try again.",
+  "code-expired": "That code has expired. Send a new one.",
+  "too-many-tries": "That's too many tries for now. Wait an hour and try again.",
+  "invalid-phone": "That doesn't look like a phone number. Check it and try again.",
+  "region-not-open": "We can't send codes to numbers in that country yet.",
+  "codes-paused": "We can't send phone codes just now. Try again later.",
+  "robot-check": "We couldn't check this browser. Reload the page and try again.",
+  "already-linked": "That's already one of your ways to sign in.",
+  taken: "That's another IdleO account's way to sign in.",
+  "sign-in-again": "For your safety, sign out and sign in again, then try this.",
+  "unavailable-locally": "The local sign-in server can't add ways to sign in. Staging and production can.",
+};
+
 /** An auth or API failure, in the words the person reads. */
 function say(error: unknown): string {
-  return error instanceof AuthError ? (signInMessage(error) ?? "") : problemMessage(error);
+  if (error instanceof AuthError) {
+    return LINKING[error.code] ?? signInMessage(error) ?? "";
+  }
+  return problemMessage(error);
 }
 
 /**
@@ -61,7 +83,7 @@ export function WaysIn({ me }: { me: Me }) {
   // Back from the link that adds an email: finish linking it here.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("mode") !== "signIn" || !url.searchParams.has("oobCode")) {
+    if (!EDITS || url.searchParams.get("mode") !== "signIn" || !url.searchParams.has("oobCode")) {
       return;
     }
     window.history.replaceState(null, "", url.pathname);
@@ -152,7 +174,7 @@ export function WaysIn({ me }: { me: Me }) {
                   {has ? (detail ?? "Linked") : "Not added"}
                 </p>
               </div>
-              {has ? (
+              {!EDITS ? null : has ? (
                 <div className="flex shrink-0 gap-2">
                   {way !== "google" && (
                     <Button
@@ -199,6 +221,15 @@ export function WaysIn({ me }: { me: Me }) {
           );
         })}
       </div>
+      {!EDITS && (
+        <p className="text-small py-4 text-ink-muted">
+          To add, change or remove a way to sign in, use{" "}
+          <a className="underline" href={appLink("/account/")}>
+            your account on the IdleO app
+          </a>
+          .
+        </p>
+      )}
       {panel && (
         <div className="flex flex-col gap-4 border-t border-hairline py-4">
           <PanelBody

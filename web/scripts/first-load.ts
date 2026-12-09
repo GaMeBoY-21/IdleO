@@ -34,7 +34,8 @@ const html = read("index.html");
 const entries = [...html.matchAll(/<script[^>]*type="module"[^>]*src="\/([^"]+)"/g)].map(
   (match) => match[1]!,
 );
-// The sign-in adapter is the one chunk that src/auth/index.ts imports dynamically: Firebase, or the local mock.
+// The sign-in adapter is the one chunk that src/auth/index.ts imports dynamically: Firebase, or the local mock. The
+// adapter's own actions, loaded only when used (firebase-sign-in, and firebase-ways-in for phone codes and linking), aren't it.
 const adapter = readdirSync(`${dist}assets`)
   .filter((file) => file.endsWith(".js"))
   .flatMap((file) =>
@@ -42,7 +43,7 @@ const adapter = readdirSync(`${dist}assets`)
       (match) => match[1]!,
     ),
   )
-  .filter((file, index, all) => all.indexOf(file) === index && !file.startsWith("firebase-sign-in"));
+  .filter((file, index, all) => all.indexOf(file) === index && !/^firebase-(sign-in|ways-in)-/.test(file));
 if (entries.length === 0 || adapter.length !== 1) {
   throw new Error(
     `expected an entry script and one sign-in adapter chunk; found ${entries.join(", ")} and ${adapter.join(", ")}`,

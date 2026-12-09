@@ -31,8 +31,12 @@ every way in, and changing a way in is exactly what someone who stole a session 
 and the control plane has none. The control plane accepts a token only from those providers
 (`firebase.sign_in_provider` in `google.com`, `password` (the email link), `phone`; `WaysIn.PROVIDERS`); anything else
 (anonymous, a custom token, a provider switched on by mistake) is refused like a bad token, keeping the 60-second skew
-and the audience per issuer. Phone sign-in is on the renter app and the host site; the admin site never offers it, and the
-console refuses a session started from a phone sign-in.
+and the audience per issuer. Phone sign-in, and adding, changing and removing a way in, are on the renter app only for
+now; the host site lists a host's ways in and links to the renter app's Account to change them. Firebase's phone code
+shares a module with the rest of its sign-in, so a site that offers it carries about 2.6 KB more (gzipped) on its first
+load: the host site's signed-in home was at 149.9 KB of its 150 KB budget before this, and 151.7 KB with it, and the
+budgets aren't loosened without the product owner's say (web/README.md). Phone sign-in comes to the host site when that
+first load has room. The admin site never offers it, and the console refuses a session started from a phone sign-in.
 
 **Numbers.** E.164, from the token's `phone_number` only, never a request body. The phone form lists only open countries
 that have a calling code (`markets.markets.calling_code`), the visitor's own first when it's open.

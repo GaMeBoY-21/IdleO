@@ -76,8 +76,14 @@ function developmentRunner(): Plugin {
  * first screen waits on. Modules only later screens use stay out of it. Each screen's first load is this and one file of its own.
  */
 const LATER =
-  /src\/(lib\/(bytes|endings|log-signals|support|uploads|invite|payouts|problem-words)|api\/(logs|stream|session-follower|useLiveSession|wallet|images|privacy|support|payouts)|components\/shell\/(UserMenu|AccountRail|AppearanceChoice|CommandPalette)|components\/ui\/(Sheet|Toast|Checklist)|design\/theme)\./;
-function shellChunk(id: string): string | undefined {
+  /src\/(lib\/(bytes|endings|log-signals|support|uploads|invite|payouts|problem-words|webauthn)|api\/(logs|stream|session-follower|useLiveSession|wallet|images|privacy|support|payouts|ways-in)|components\/shell\/(UserMenu|AccountRail|AppearanceChoice|CommandPalette)|components\/ui\/(Sheet|Toast|Checklist)|design\/theme)\./;
+function shellChunk(id: string, site: string): string | undefined {
+  // The sign-in adapter is one file (scripts/first-load.ts): on the renter app, Firebase's SDK stays in it, though the phone
+  // and linking module loaded after it (src/auth/firebase-ways-in.ts, ADR 0068) uses the SDK too and the bundler would
+  // otherwise split it out. The other sites haven't that module, and the bundler leaves the SDK where it was.
+  if (site === "app" && /\/src\/auth\/firebase\.ts$|node_modules\/(@firebase|firebase|idb)\//.test(id)) {
+    return "firebase";
+  }
   if (/\/src\/(main|App)\.tsx|node_modules\/(\.pnpm\/)?(react|react-dom|scheduler)[@/]/.test(id)) {
     return "shell";
   }
@@ -194,7 +200,7 @@ export default defineConfig(({ mode }) => {
       // No helper that preloads a lazy chunk's imports, nor its table of every chunk's file names, whose hashes barely compress:
       // a page's own chunks are named in its HTML (scripts/postbuild.ts), and the rest are fetched just after its first screen.
       modulePreload: false,
-      rollupOptions: { output: { manualChunks: shellChunk } },
+      rollupOptions: { output: { manualChunks: (id) => shellChunk(id, site) } },
     },
     // Each site's development server has its own dependency cache (node_modules/.vite-app, .vite-host, .vite-admin): with
     // one shared, one server re-optimising left the others serving "504 Outdated Optimize Dep" for what they'd loaded.

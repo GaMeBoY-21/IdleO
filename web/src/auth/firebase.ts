@@ -8,7 +8,13 @@ import {
   signOut,
 } from "firebase/auth";
 import { config } from "@/config";
-import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } from "./types";
+import {
+  AuthError,
+  type AuthAdapter,
+  type AuthState,
+  type CompletedSignIn,
+  type WaysInActions,
+} from "./types";
 
 /**
  * Sign-in through Google Identity Platform (Firebase Auth), for staging and production (ADRs 0009, 0018, 0068): Google,
@@ -21,28 +27,29 @@ import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } fro
 
 /** The address an email link was sent to, so the same device needn't ask again. Not a credential. */
 const EMAIL_KEY = "idleo.emailForSignIn";
-/** The address a link to add it was sent to (ADR 0068), likewise. */
-const LINK_KEY = "idleo.emailToLink";
 
-function rememberEmail(email: string | null, key = EMAIL_KEY): void {
+function rememberEmail(email: string | null): void {
   try {
     if (email === null) {
-      localStorage.removeItem(key);
+      localStorage.removeItem(EMAIL_KEY);
     } else {
-      localStorage.setItem(key, email);
+      localStorage.setItem(EMAIL_KEY, email);
     }
   } catch {
     // Storage is blocked: the person is asked for their email when they open the link.
   }
 }
 
-function rememberedEmail(key = EMAIL_KEY): string | null {
+function rememberedEmail(): string | null {
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(EMAIL_KEY);
   } catch {
     return null;
   }
 }
+
+/** Whether this site has phone sign-in and linking (ADR 0068); written in by the build, so the others leave them out. */
+const WAYS_IN = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
 
 export function createFirebaseAdapter(): AuthAdapter {
   const app = initializeApp({
@@ -51,9 +58,10 @@ export function createFirebaseAdapter(): AuthAdapter {
     projectId: config.firebase.projectId,
   });
   const auth: Auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
-  // Phone codes and linking load only when someone uses them (ADR 0068).
-  let waysIn: Promise<ReturnType<typeof import("./firebase-ways-in").firebaseWaysIn>> | null = null;
-  const ways = () => (waysIn ??= import("./firebase-ways-in").then((module) => module.firebaseWaysIn(auth)));
+  // Phone codes and linking load only when someone uses them (ADR 0068), and only the renter app has them for now: Firebase's
+  // phone code shares a module with the rest of its sign-in, so a site that imports it carries about 2.6 KB more on every first
+  // load, which the host site's and the admin site's budgets haven't room for (web/README.md "The budgets").
+  let waysIn: Promise<WaysInActions> | null = null;
 
   return {
     watch(onChange: (state: AuthState) => void) {
@@ -92,36 +100,10 @@ export function createFirebaseAdapter(): AuthAdapter {
       rememberEmail(null);
       return { kind: "signed-in" };
     },
-    async sendPhoneCode(phoneNumber) {
-      return (await ways()).sendPhoneCode(phoneNumber);
-    },
-    async linkGoogle(loginHint) {
-      await (await ways()).linkGoogle(loginHint);
-    },
-    async linkEmail(email, returnUrl) {
-      await (await ways()).linkEmail(email, returnUrl);
-      rememberEmail(email, LINK_KEY);
-      return { kind: "sent" };
-    },
-    async completeLinkEmail(url) {
-      const address = rememberedEmail(LINK_KEY);
-      if (address === null || !isSignInWithEmailLink(auth, url)) {
-        throw new AuthError("not-a-link");
-      }
-      await (await ways()).completeLinkEmail(address, url);
-      rememberEmail(null, LINK_KEY);
-    },
-    async linkPhone(phoneNumber) {
-      return (await ways()).linkPhone(phoneNumber);
-    },
-    async changePhone(phoneNumber) {
-      return (await ways()).changePhone(phoneNumber);
-    },
-    async changeEmail(email, returnUrl) {
-      await (await ways()).changeEmail(email, returnUrl);
-    },
-    async unlink(way) {
-      await (await ways()).unlink(way);
+    waysIn() {
+      return WAYS_IN
+        ? (waysIn ??= import("./firebase-ways-in").then((module) => module.firebaseWaysIn(auth)))
+        : Promise.reject(new AuthError("unknown"));
     },
     async getIdToken(forceRefresh) {
       return (await auth.currentUser?.getIdToken(forceRefresh)) ?? null;

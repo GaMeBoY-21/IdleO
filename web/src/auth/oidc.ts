@@ -73,26 +73,30 @@ export function createOidcAdapter(): AuthAdapter {
     async signInWithGoogle() {
       await redirect(GOOGLE_USER, { sign_in: "google" });
     },
-    sendPhoneCode(phoneNumber) {
-      if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
-        return Promise.reject(new AuthError("invalid-phone"));
-      }
-      return Promise.resolve({
-        async confirm(code: string) {
-          if (!/^\d{6}$/.test(code)) {
-            throw new AuthError("wrong-code");
+    // Phone sign-in works locally (any six-digit code); linking ways in is the provider's, which the local server hasn't.
+    waysIn: () =>
+      Promise.resolve({
+        sendPhoneCode(phoneNumber) {
+          if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
+            return Promise.reject(new AuthError("invalid-phone"));
           }
-          await redirect(`phone-${phoneNumber.slice(1)}`, { sign_in: "phone", phone: phoneNumber });
+          return Promise.resolve({
+            async confirm(code: string) {
+              if (!/^\d{6}$/.test(code)) {
+                throw new AuthError("wrong-code");
+              }
+              await redirect(`phone-${phoneNumber.slice(1)}`, { sign_in: "phone", phone: phoneNumber });
+            },
+          });
         },
-      });
-    },
-    linkGoogle: notHere,
-    linkEmail: notHere,
-    completeLinkEmail: notHere,
-    linkPhone: notHere,
-    changePhone: notHere,
-    changeEmail: notHere,
-    unlink: notHere,
+        linkGoogle: notHere,
+        linkEmail: notHere,
+        completeLinkEmail: notHere,
+        linkPhone: notHere,
+        changePhone: notHere,
+        changeEmail: notHere,
+        unlink: notHere,
+      }),
     async sendEmailLink(email) {
       const address = email.trim().toLowerCase();
       if (!address.endsWith(DOMAIN) || address.length === DOMAIN.length) {
