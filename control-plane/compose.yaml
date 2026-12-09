@@ -30,7 +30,7 @@ services:
       # A random host port, reachable from this machine only.
       - "127.0.0.1::5432"
   valkey:
-    image: valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+    image: mirror.gcr.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
     labels:
       # Valkey speaks the Redis protocol; Spring Boot connects to it as Redis.
       org.springframework.boot.service-connection: redis
@@ -40,7 +40,7 @@ services:
     # Object storage for sessions (ADR 0016): MinIO, as a maintained community
     # fork's image (pgsty/minio), since MinIO stopped publishing images. The
     # local profile uses its STS to mint scoped grants.
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    image: mirror.gcr.io/pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: ["server", "/data"]
     environment:
       MINIO_ROOT_USER: local-storage-root
@@ -58,7 +58,7 @@ services:
     # reference distribution registry, plain HTTP, which only a development distribution's runner will use. The images'
     # digests are what the catalog pins; scripts/images/publish.sh --dev pushes them. ./start.sh --lan opens the port to the
     # LAN (LOCAL_REGISTRY_BIND=0.0.0.0), so a Windows laptop can pull.
-    image: registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+    image: mirror.gcr.io/library/registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
     volumes:
       - registry-data:/var/lib/registry
     ports:
@@ -116,7 +116,7 @@ services:
     # A local mail server that keeps every email and shows it in a web page (ADR 0026): nothing is delivered
     # anywhere. The local profile sends to its SMTP port; its API (http://localhost:8025/api/v1/messages) is what
     # the end-to-end test reads.
-    image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    image: mirror.gcr.io/axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
     ports:
       - "127.0.0.1:${LOCAL_MAIL_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${LOCAL_MAIL_WEB_PORT:-8025}:8025"
@@ -146,7 +146,7 @@ services:
   alertmanager:
     # Sends development's alerts to Mailpit as email (ops/alertmanager/development.yaml), where the alert test reads
     # them. Production's go to Grafana Cloud's own (docs/runbooks/monitoring.md).
-    image: prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
+    image: mirror.gcr.io/prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
     profiles: [observability]
     command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager"]
     volumes:

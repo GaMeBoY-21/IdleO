@@ -14,11 +14,11 @@ class TestcontainersConfiguration {
 
     /** Same image as compose.yaml; {@link ComposeImageTests} keeps the two identical. */
     static final String POSTGRES_IMAGE =
-            "postgres:18.6@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4";
+            "mirror.gcr.io/library/postgres:18.6@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4";
 
     /** Same image as compose.yaml; {@link ComposeImageTests} keeps the two identical. */
     static final String VALKEY_IMAGE =
-            "valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508";
+            "mirror.gcr.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508";
 
     /** Throwaway, test-only, and distinctive, so log tests can prove it never appears. */
     static final String DATABASE_PASSWORD = "tc-only-password-3f9c1d";

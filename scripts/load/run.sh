@@ -17,7 +17,7 @@ fail() { printf 'load: FAIL: %s\n' "$*" >&2; exit 1; }
 . "$(dirname "$0")/../k8s/lib.sh"
 cd "$k8s_root"
 
-k6_image='grafana/k6:2.1.0@sha256:65c920dc067d5e2e00befbf982af6ad6ad0117034e8b1c65817c7975c52d4669'
+k6_image='mirror.gcr.io/grafana/k6:2.1.0@sha256:65c920dc067d5e2e00befbf982af6ad6ad0117034e8b1c65817c7975c52d4669'
 rust_image='rust:1.99-slim-trixie'
 scale=1 keep_data=false only=both
 while (($# > 0)); do

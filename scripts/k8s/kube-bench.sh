@@ -13,7 +13,7 @@ fail() { printf 'kube-bench: FAIL: %s\n' "$*" >&2; exit 1; }
 cd "$k8s_root"
 cluster_exists || fail "there's no cluster; scripts/k8s/up.sh makes it"
 benchmark="${1:-k3s-cis-1.9}"
-image=docker.io/aquasec/kube-bench:v0.16.0@sha256:75506f222d1eb6ce2a751a5533bdc0a3b54c898e2e49e7751d0ee22cfb862679
+image=mirror.gcr.io/aquasec/kube-bench:v0.16.0@sha256:75506f222d1eb6ce2a751a5533bdc0a3b54c898e2e49e7751d0ee22cfb862679
 report="$k8s_state/logs/kube-bench.txt"
 mkdir -p "$(dirname "$report")"
 

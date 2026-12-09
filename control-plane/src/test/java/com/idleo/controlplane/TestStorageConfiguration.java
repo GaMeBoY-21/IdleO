@@ -13,7 +13,7 @@ public class TestStorageConfiguration {
 
     /** Same image as compose.yaml; {@link ComposeImageTests} keeps the two identical. */
     static final String MINIO_IMAGE =
-            "pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372";
+            "mirror.gcr.io/pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372";
 
     public static final String ROOT_USER = "test-storage-root";
     public static final String ROOT_PASSWORD = "test-storage-password";

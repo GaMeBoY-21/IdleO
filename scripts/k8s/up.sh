@@ -60,7 +60,8 @@ fi
 if ! cluster_exists; then
   log "creating the k3d cluster $cluster (k3s ${k3s_image%%@*})"
   k3d registry list -o json 2>/dev/null | grep -q "\"name\":\"$registry_name\"" ||
-    k3d registry create "${registry_name#k3d-}" --port "127.0.0.1:$registry_port" >>"$logs/up.log" 2>&1 ||
+    k3d registry create "${registry_name#k3d-}" --port "127.0.0.1:$registry_port" --image "$registry_image" \
+      >>"$logs/up.log" 2>&1 ||
     fail "the registry couldn't be made; see private/k8s/logs/up.log"
   ports=()
   for port in "$https_port" "$plain_http_port" "$agents_port" "$sign_in_port" "$storage_port" "$mail_port"; do

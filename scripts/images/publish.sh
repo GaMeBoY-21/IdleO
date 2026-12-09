@@ -76,7 +76,7 @@ PY
   exit 0
 fi
 if [[ "$mode" == dev ]]; then
-  registry_digest="registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"
+  registry_digest="mirror.gcr.io/library/registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"
   # 127.0.0.1, not localhost: macOS's AirPlay Receiver holds *:5000, and localhost may mean it.
   if ! curl -fsS http://127.0.0.1:5000/v2/ >/dev/null 2>&1; then
     docker rm -f idleo-dev-registry >/dev/null 2>&1 || true
@@ -85,7 +85,7 @@ if [[ "$mode" == dev ]]; then
   fi
   echo "publish: building the development image (linux/arm64, CPU PyTorch)"
   docker buildx build --provenance=false --load \
-    --build-arg BASE=ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac \
+    --build-arg BASE=mirror.gcr.io/library/ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac \
     --build-arg LOCK=requirements.dev.lock --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu \
     -t localhost:5000/idleo/pytorch:dev "$here" >/dev/null
   digest="$(docker push localhost:5000/idleo/pytorch:dev 2>&1 | sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' | tail -1)"
