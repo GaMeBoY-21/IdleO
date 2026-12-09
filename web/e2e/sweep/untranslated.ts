@@ -6,7 +6,11 @@ import type { Page } from "@playwright/test";
  * answers is left out, as are code, logs, the product's name and what `translate="no"` marks.
  */
 const NAMES =
-  /\b(IdleO|idleo|NVIDIA|GeForce|RTX|GTX|Laptop|GPU|Ti|Super|Windows|Linux|Google|GitHub|Razorpay(X)?|Stripe|UPI|PAN|GSTIN?|TDS|CSV|PDF|API|SDK|CLI|JSON|USD|INR|EUR|JPY|BHD|GBP|IST|UTC|GMT|[KMGT]i?B|ms?|min|h|am|pm|AM|PM|GeoNames|CC BY)\b/g;
+  /\b(IdleO|idleo|NVIDIA|GeForce|RTX|GTX|Laptop|GPU|Ti|Super|Windows|Linux|Google|GitHub|Razorpay(X)?|Stripe|UPI|PAN|GSTIN?|TDS|CSV|PDF|API|SDK|CLI|JSON|USD|INR|EUR|JPY|BHD|GBP|IST|UTC|GMT|GMV|WSL|[KMGT]i?B|Mbit|ms?|min|h|am|pm|AM|PM|GeoNames|CC BY)\b/gi;
+
+/** A date in the made-up English is an English one: the right-to-left language's are Arabic, where one written by hand shows. */
+const DATES =
+  /\b(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|August|September|October|November|December|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi;
 
 /** Keeps every piece of text the API has answered with, for telling it from ours. */
 export class Given {
@@ -35,7 +39,7 @@ export class Given {
   }
 }
 
-export async function untranslated(page: Page, given: Given): Promise<string[]> {
+export async function untranslated(page: Page, given: Given, english: boolean): Promise<string[]> {
   const shown = await page
     .evaluate(() => {
       const found: string[] = [];
@@ -67,7 +71,14 @@ export async function untranslated(page: Page, given: Given): Promise<string[]> 
         .map((text) => text.replace(/\s+/g, " ").trim())
         // A pseudo-sentence, whole or a piece of one around an element, has marks on its letters.
         .filter((text) => /[A-Za-z]{3}/.test(text) && text.normalize("NFD") === text && !/[[\]~]/.test(text))
-        .filter((text) => /[a-z]{3}/i.test(given.without(text.replace(NAMES, " ")))),
+        .filter((text) =>
+          /[a-z]{3}/i.test(
+            given
+              .without(text)
+              .replace(NAMES, " ")
+              .replace(english ? DATES : /$^/, " "),
+          ),
+        ),
     ),
   ];
 }

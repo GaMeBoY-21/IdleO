@@ -33,6 +33,7 @@ export default defineConfig(
       "dist-site-local",
       "dist-website",
       "dist-website-local",
+      "dist-pseudo*",
       "node_modules",
       "src/api/schema.gen.ts",
       "test-results",

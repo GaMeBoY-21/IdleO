@@ -82,7 +82,7 @@ let status = 0;
 if (!options["report-only"]) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const servers = await serveSites("sweep", options.pseudo ? "dist-pseudo" : "dist");
+  const servers = await serveSites("sweep", options.pseudo ? "dist-pseudo" : "dist", true);
   const args = ["exec", "playwright", "test", `--project=${options.project}`, "--reporter=line"];
   for (const name of ["grep", "shard", "workers"] as const) {
     if (options[name]) {

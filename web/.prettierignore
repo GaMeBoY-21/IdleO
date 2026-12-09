@@ -19,6 +19,7 @@ dist-website
 dist-local
 dist-site-local
 dist-website-local
+dist-pseudo*
 pnpm-lock.yaml
 src/api/schema.gen.ts
 src/design/tokens.gen.css

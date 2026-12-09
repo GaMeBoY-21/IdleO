@@ -27,8 +27,16 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
-/** Serves each site that isn't answering from its build (`dist/` and its siblings, or another's); returns the servers started, to stop at the end. */
-export async function serveSites(who: string, from = "dist"): Promise<ReturnType<typeof spawn>[]> {
+/**
+ * Serves each site from its build (`dist/` and its siblings, or another's); returns the servers started, to stop at the end. A
+ * server holds the build it started with, so one that's already there may be an older build: `fresh` refuses it. Whatever was
+ * started is stopped if the rest can't be.
+ */
+export async function serveSites(
+  who: string,
+  from = "dist",
+  fresh = false,
+): Promise<ReturnType<typeof spawn>[]> {
   if (!(await answers(`${settings.SIGN_IN_URL}/.well-known/openid-configuration`))) {
     console.error(
       `${who}: the development sign-in server isn't answering at ${settings.SIGN_IN_URL}: ` +
@@ -37,6 +45,11 @@ export async function serveSites(who: string, from = "dist"): Promise<ReturnType
     process.exit(2);
   }
   const started: ReturnType<typeof spawn>[] = [];
+  const giveUp = (why: string, status: number): never => {
+    started.forEach((server) => server.kill());
+    console.error(`${who}: ${why}`);
+    process.exit(status);
+  };
   for (const [dist, address, probe] of [
     [from, settings.WEB_URL, "/sign-in/"],
     [`${from}-host`, settings.HOST_URL, "/sign-in/"],
@@ -44,13 +57,16 @@ export async function serveSites(who: string, from = "dist"): Promise<ReturnType
     [`${from}-website`, settings.SITE_URL, "/"],
   ] as const) {
     if (await answers(`${address}${probe}`)) {
+      if (fresh) {
+        giveUp(`something already answers at ${address}: stop it, so what's checked is this build`, 2);
+      }
       continue;
     }
     if (!existsSync(join(web, dist))) {
-      console.error(
-        `${who}: nothing answers at ${address} and there's no ${dist}/ to serve: build first (web/README.md)`,
+      giveUp(
+        `nothing answers at ${address} and there's no ${dist}/ to serve: build first (web/README.md)`,
+        2,
       );
-      process.exit(2);
     }
     const server = spawn(process.execPath, ["scripts/serve.ts"], {
       cwd: web,
@@ -58,11 +74,10 @@ export async function serveSites(who: string, from = "dist"): Promise<ReturnType
       stdio: "ignore",
     });
     started.push(server);
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + 60_000;
     while (!(await answers(`${address}${probe}`))) {
       if (Date.now() > deadline) {
-        console.error(`${who}: ${dist}/ didn't start at ${address}`);
-        process.exit(1);
+        giveUp(`${dist}/ didn't start at ${address}`, 1);
       }
       await new Promise((resolve) => setTimeout(resolve, 200));
     }

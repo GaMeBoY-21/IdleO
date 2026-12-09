@@ -174,7 +174,7 @@ for (const { place, state } of cases) {
     const swept = new Swept(page);
     const began = Date.now();
     const given = new Given();
-    if (state === "pseudo") {
+    if (state === "pseudo" || state === "rtl") {
       page.on("response", (response) => {
         if (response.url().startsWith(API) && response.request().method() !== "OPTIONS") {
           void response.json().then(
@@ -184,7 +184,7 @@ for (const { place, state } of cases) {
         }
       });
       swept.onDrawn = async () => {
-        for (const text of await untranslated(page, given)) {
+        for (const text of await untranslated(page, given, state === "pseudo")) {
           swept.tell("words", `not translated: "${text.slice(0, 120)}"`, swept.doing);
         }
       };
