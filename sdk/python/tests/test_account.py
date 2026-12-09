@@ -103,7 +103,9 @@ def test_the_credits_history_stops_at_the_limit_and_the_month_is_summed(fake, tm
     fake.route("GET", "/v1/usage", lambda r: httpx.Response(200, json=usage))
     client = fake.client(tmp_path)
     assert [one.amount_paise for one in client.credit_history(limit=2)] == [50000, 50000]
-    assert len(fake.calls("GET", "/v1/wallet/transactions")) == 1
+    (asked,) = fake.calls("GET", "/v1/wallet/transactions")
+    # The ledger's pages are at most 50: a larger one is refused.
+    assert asked.url.params["limit"] == "50"
     assert client.usage().spent_paise == 1800
 
 

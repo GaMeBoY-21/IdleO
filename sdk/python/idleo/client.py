@@ -55,6 +55,7 @@ BOOKING_TRIES = 3
 #: The longest Retry-After a booking waits for by itself; a longer one is a real limit, for the person to read.
 SOON_SECONDS = 5
 PAGE = 100
+LEDGER_PAGE = 50
 
 
 class Templates:
@@ -398,7 +399,8 @@ class Client:
         return builtins.list(itertools.islice(self._credit_entries(), limit))
 
     def _credit_entries(self) -> Iterator[HistoryEntry]:
-        for page in self._transport.pages("/v1/wallet/transactions", HistoryPage, PAGE):
+        # The ledger's pages are at most 50 entries (the control plane's LedgerPages.MAX_PAGE).
+        for page in self._transport.pages("/v1/wallet/transactions", HistoryPage, LEDGER_PAGE):
             yield from page.entries
 
     def usage(self) -> MonthUsage:
