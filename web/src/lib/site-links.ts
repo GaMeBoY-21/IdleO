@@ -25,9 +25,13 @@ const HOST_OWN = Object.values(HOST_PATHS).filter((path) => path !== "/");
  * both sites' bells show, and which says whose path it is (`site`). One whose site isn't this one is that site's whole
  * address. Without one, a path is this site's, except, on the renter app, the old hosting addresses (which moved to the
  * host site, as older notices still name them) and, on the host site, the renter's own. A console path (an admin's
- * notice) is the admin site's, whichever site a notice names: the console's addresses are nowhere else.
+ * notice) is the admin site's, whichever site a notice names: the console's addresses are nowhere else. A whole address (the
+ * website's) is already where it leads.
  */
 export function placeOf(link: string, site?: "app" | "host"): { href: string; here: boolean } {
+  if (link.startsWith("http")) {
+    return { href: link, here: false };
+  }
   if (link.startsWith(CONSOLE)) {
     return config.site === "admin" ? { href: link, here: true } : { href: adminLink(link), here: false };
   }
