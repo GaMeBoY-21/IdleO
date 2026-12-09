@@ -470,6 +470,10 @@ async function follow(pressing: Pressing, control: Control, target: Locator, hom
     swept.tell("dead link", `${called} goes nowhere`, `href="${href}"`);
     return true;
   }
+  if (!URL.canParse(href, page.url())) {
+    swept.tell("dead link", `${called} has an address that isn't one`, `href="${href}" on ${page.url()}`);
+    return true;
+  }
   const url = new URL(href, page.url());
   if (url.protocol === "mailto:" || url.protocol === "tel:") {
     return true;
@@ -637,7 +641,10 @@ async function sendForms(
         return;
       }
       const form = forms.nth(index);
-      const button = form.locator("button[type=submit]:visible,input[type=submit]:visible").first();
+      // One that says why it can't be pressed yet is a plain button until it can (components/ui/Button.tsx).
+      const button = form
+        .locator("button[type=submit]:visible,input[type=submit]:visible,button[aria-disabled=true]:visible")
+        .last();
       if ((await form.count()) === 0 || (await button.count()) === 0) {
         break;
       }
@@ -647,6 +654,10 @@ async function sendForms(
       if (how !== "empty") {
         await fillIn(form, how === "with nonsense");
         await swept.settle(1200);
+      }
+      if ((await button.count()) === 0) {
+        swept.tell("form", `${called}: filling it in takes it away`, page.url());
+        break;
       }
       const off = await button.evaluate(
         (element) =>

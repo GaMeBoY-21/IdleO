@@ -189,20 +189,25 @@ for (const { place, state } of cases) {
         }
       };
     }
-    const reopen = await open(page, swept, place, state);
-    await swept.onDrawn();
-    await look(page, swept, info, state);
-    if (PRESSED.includes(state) && !process.env.SWEEP_LOOK_ONLY) {
-      await page.setViewportSize(
-        info.project.name.includes("phone") ? { width: 390, height: 844 } : { width: 1280, height: 900 },
-      );
-      await reopen();
-      await pressEverything({
-        swept,
-        reopen,
-        withFrame: state === "full" && FRAME_AT[place.site] === place.path,
-        leadsSomewhere,
-      });
+    try {
+      const reopen = await open(page, swept, place, state);
+      await swept.onDrawn();
+      await look(page, swept, info, state);
+      if (PRESSED.includes(state) && !process.env.SWEEP_LOOK_ONLY) {
+        await page.setViewportSize(
+          info.project.name.includes("phone") ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+        );
+        await reopen();
+        await pressEverything({
+          swept,
+          reopen,
+          withFrame: state === "full" && FRAME_AT[place.site] === place.path,
+          leadsSomewhere,
+        });
+      }
+    } catch (error) {
+      // A page that couldn't be gone through is a problem, never a page that's left out of the count.
+      swept.tell("not finished", swept.doing, String(error).split("\n")[0]!.slice(0, 200));
     }
     write("page", {
       site: place.site,

@@ -20,7 +20,8 @@ export type Kind =
   | "dialog"
   | "layout"
   | "words"
-  | "accessibility";
+  | "accessibility"
+  | "not finished";
 export type Problem = { kind: Kind; what: string; detail: string };
 
 /** Where the page was before a press. */
