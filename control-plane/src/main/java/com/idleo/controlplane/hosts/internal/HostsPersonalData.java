@@ -156,4 +156,13 @@ class HostsPersonalData implements PersonalData {
             case LOCK, DELETE_FILES, DE_IDENTIFY -> {}
         }
     }
+
+    /** A laptop, ever, removed or not (ADR 0068): it earned or could have. */
+    @Override
+    public boolean hasHistory(UUID userId) {
+        return jdbc.sql("select exists (select 1 from hosts.hosts where owner_user_id = :user)")
+                .param("user", userId)
+                .query(Boolean.class)
+                .single();
+    }
 }

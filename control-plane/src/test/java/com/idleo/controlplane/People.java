@@ -144,6 +144,35 @@ public final class People {
                 IDS.generate(),
                 me,
                 ts(now));
+        // Their passkey for a fresh sign-in, its challenge and proof, and a permit to change a way in (ADR 0068).
+        jdbc.update(
+                "insert into identity.user_passkeys (id, user_id, name, credential_id, public_key, signature_count,"
+                        + " uv_initialized, backup_eligible, backup_state, transports, attestation_object,"
+                        + " client_data_json, created_at) values (?, ?, 'laptop', ?, ?, 0, true, false, false,"
+                        + " '{internal}', ?, ?, ?)",
+                IDS.generate(),
+                me,
+                random32(),
+                random32(),
+                random32(),
+                random32(),
+                ts(now));
+        jdbc.update(
+                "insert into identity.user_passkey_challenges (id, user_id, kind, challenge, expires_at)"
+                        + " values (?, ?, 'assert', ?, ?)",
+                IDS.generate(),
+                me,
+                random32(),
+                ts(now.plus(Duration.ofMinutes(5))));
+        jdbc.update(
+                "insert into identity.passkey_proofs (user_id, signed_in_at, proved_at) values (?, ?, ?)",
+                me,
+                ts(now),
+                ts(now));
+        jdbc.update(
+                "insert into identity.way_in_permits (user_id, way, until) values (?, 'email', ?)",
+                me,
+                ts(now.plus(Duration.ofMinutes(5))));
         var identity =
                 jdbc.queryForObject("select id from identity.external_identities where user_id = ?", UUID.class, me);
         jdbc.update(

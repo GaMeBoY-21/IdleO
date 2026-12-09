@@ -27,7 +27,9 @@ import org.springframework.validation.annotation.Validated;
  * <p>{@code identity.invite-code-key} ({@code IDENTITY_INVITE_CODE_KEY}): the HMAC key for invite and recovery
  * codes ({@link CodeHashes}), 32 bytes in base64 or a {@code file:} location holding that. The prod profile reads it
  * from the environment and doesn't start without it; locally it's {@code private/dev-ca/invite-code.key}, made by
- * {@code scripts/dev-ca.sh}. Changing it makes every unused code worthless.
+ * {@code scripts/dev-ca.sh}. Changing it makes every unused code worthless. It keys the SMS code requests' hashes too.
+ *
+ * <p>{@code identity.phone}: phone sign-in's settings ({@link Phone}).
  */
 @ConfigurationProperties("identity")
 @Validated
@@ -36,9 +38,16 @@ record IdentityProperties(
         @DefaultValue("true") boolean inviteOnly,
         @NotNull URI webAppUrl,
         @NotBlank String inviteCodeKey,
-        @DefaultValue CliLogin cliLogin) {
+        @DefaultValue CliLogin cliLogin,
+        @DefaultValue Phone phone) {
 
     record Issuer(@NotBlank String issuerUri, @NotBlank String audience) {}
+
+    /**
+     * Phone sign-in (ADR 0068). {@code recheckUnusedFor}: a phone sign-in to an account unused this long may be a
+     * recycled number, so it's checked once ({@link NumberChecks}).
+     */
+    record Phone(@DefaultValue("90d") Duration recheckUnusedFor) {}
 
     record CliLogin(
             @DefaultValue("10m") Duration ttl,

@@ -7,11 +7,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** The console's search over people (ADR 0052): by id, by an exact email, or by part of a name. */
+/**
+ * The console's search over people (ADR 0052): by id, by an exact email, by the last 8 to 10 digits of a phone number (ADR
+ * 0068), or by part of a name. What it shows goes through the console's masking like every answer.
+ */
 @Configuration(proxyBeanMethods = false)
 class IdentitySearch {
 
     private static final int SHORTEST_NAME = 3;
+    private static final int SHORTEST_NUMBER = 8;
     private static final String SELECT = "select id, email, display_name, status from identity.users ";
 
     @Bean
@@ -20,6 +24,19 @@ class IdentitySearch {
             var id = query.id();
             if (id.isPresent()) {
                 return found(jdbc.sql(SELECT + "where id = :id").param("id", id.get()), limit);
+            }
+            var digits = query.text().replaceAll("[\\s()+.-]", "");
+            if (digits.length() >= SHORTEST_NUMBER && digits.chars().allMatch(Character::isDigit)) {
+                // A phone number however it was typed (ADR 0068): its last digits, with or without the country code.
+                return found(
+                        jdbc.sql(SELECT + """
+                                        where phone_number is not null
+                                          and reverse(phone_number) like reverse(:digits) || '%'
+                                        limit :limit
+                                        """)
+                                .param("digits", digits.length() > 10 ? digits.substring(digits.length() - 10) : digits)
+                                .param("limit", limit),
+                        limit);
             }
             if (query.text().contains("@")) {
                 return found(

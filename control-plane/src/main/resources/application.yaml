@@ -184,6 +184,13 @@ limits:
   vitals-per-minute: 30
   support-messages-per-hour: 5
   admin-searches-per-minute: 120
+  # SMS sign-in codes asked for through the app (ADR 0068), counted in PostgreSQL before the provider is asked: per number,
+  # per device and per address an hour, and all of them in a day (UTC). Past the day's cap, phone sign-in says to use
+  # Google or email until midnight, and PhoneCodesCapReached fires. Each SMS costs money (ADR 0068's price).
+  phone-codes-per-number-per-hour: 3
+  phone-codes-per-device-per-hour: 5
+  phone-codes-per-address-per-hour: 10
+  phone-codes-per-day: 200
 
 # The web app, where a CLI sign-in is approved (ADR 0025): its /cli-login/ page is the link `idleo login` shows.
 # Production sets IDENTITY_WEB_APP_URL; the prod profile refuses plain HTTP or this machine (ProductionSettingsGuard).
@@ -658,6 +665,11 @@ retention:
     activation-attempts: 1d
     admin-code-attempts: 1d
     admin-sessions: 1d
+    # SMS code asks' hashes (ADR 0068); a person's expired passkey challenges, passkey taps and leave to change a way in.
+    phone-code-requests: 2d
+    passkey-challenges: 1d
+    passkey-proofs: 1d
+    way-in-permits: 1d
     # A session's checkpoints, and then everything else of it in storage (outputs and logs), after it ends.
     checkpoints: 7d
     outputs: 30d

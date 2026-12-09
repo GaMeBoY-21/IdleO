@@ -1,0 +1,187 @@
+package com.idleo.controlplane.identity.internal;
+
+import com.idleo.controlplane.PersonalDataMask;
+import com.idleo.controlplane.identity.AuditTrail;
+import com.idleo.controlplane.identity.SecurityLog;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Recycled numbers (ADR 0068). Carriers give a number nobody uses to someone new, who could then sign in by SMS to the
+ * account it belonged to. So a phone sign-in to an account unused for {@code identity.phone.recheck-unused-for} (90 days)
+ * is checked once:
+ *
+ * <ul>
+ *   <li>with a verified email ({@code email}): nothing is open to the phone sign-in until the person signs in once with
+ *       that email (a link to it, or Google). That sign-in clears it and ends every sign-in before it, the phone's too;
+ *   <li>without one ({@code support}): the phone sign-in carries on, but top-ups, payouts and changes to the ways in are
+ *       held until support clears it, audited.
+ * </ul>
+ *
+ * "Unused" is the latest of the account's sign-ins' last requests and its API keys' last use, before this sign-in. This is
+ * the only step added to anyone's sign-in, and only in this rare case.
+ */
+@Component
+class NumberChecks {
+
+    static final String EMAIL = "email";
+    static final String SUPPORT = "support";
+
+    private final JdbcClient jdbc;
+    private final TransactionTemplate transactions;
+    private final SecurityLog security;
+    private final SignOuts signOuts;
+    private final AuditTrail audit;
+    private final IdentityProperties properties;
+    private final Clock clock;
+
+    NumberChecks(
+            JdbcClient jdbc,
+            TransactionTemplate transactions,
+            SecurityLog security,
+            SignOuts signOuts,
+            AuditTrail audit,
+            IdentityProperties properties,
+            Clock clock) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.security = security;
+        this.signOuts = signOuts;
+        this.audit = audit;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    /** The check a sign-in starts, if any: only by phone, only after the account went unused that long. */
+    static Optional<String> needed(
+            String provider, Instant lastUsed, Instant now, Duration unusedFor, boolean hasEmail) {
+        if (!WaysIn.PHONE.equals(provider) || lastUsed.plus(unusedFor).isAfter(now)) {
+            return Optional.empty();
+        }
+        return Optional.of(hasEmail ? EMAIL : SUPPORT);
+    }
+
+    /** A new sign-in, in the caller's transaction: starts the check when it's needed and none is open; whether it did. */
+    boolean afterSignIn(UUID userId, Instant lastSignInAt, SignInClaims claims) {
+        if (!WaysIn.PHONE.equals(claims.provider())) {
+            return false;
+        }
+        var row = jdbc.sql("""
+                        select (u.email is not null and u.email_verified) as has_email,
+                            greatest(:last, (select max(e.last_sign_in_at) from identity.external_identities e
+                                             where e.user_id = u.id and e.signed_in_at < :authTime),
+                                     (select max(k.last_used_at) from identity.api_keys k where k.user_id = u.id))
+                                as last_used
+                        from identity.users u where u.id = :id
+                        """)
+                .param("last", Timestamp.from(lastSignInAt))
+                .param("authTime", Timestamp.from(claims.authTime() == null ? lastSignInAt : claims.authTime()))
+                .param("id", userId)
+                .query((rs, n) -> Map.entry(
+                        rs.getBoolean("has_email"), rs.getTimestamp("last_used").toInstant()))
+                .single();
+        var now = Instant.now(clock);
+        return needed(claims.provider(), row.getValue(), now, properties.phone().recheckUnusedFor(), row.getKey())
+                .map(check -> {
+                    int started = jdbc.sql("""
+                                    update identity.users set number_check = :check, number_check_since = :now,
+                                        updated_at = :now, version = version + 1
+                                    where id = :id and number_check is null
+                                    """)
+                            .param("check", check)
+                            .param("now", Timestamp.from(now))
+                            .param("id", userId)
+                            .update();
+                    if (started == 1) {
+                        security.record(SecurityLog.Kind.NUMBER_CHECK_STARTED, userId, check);
+                    }
+                    return started == 1 && check.equals(EMAIL);
+                })
+                .orElse(false);
+    }
+
+    /**
+     * Whether this request waits for the email check, with the address to sign in with, masked. A sign-in that isn't by
+     * phone, after the check began, clears it.
+     */
+    Optional<String> standing(UUID userId, SignInClaims claims) {
+        var check = jdbc.sql("""
+                        select number_check, number_check_since, email from identity.users
+                        where id = :id and number_check = 'email'
+                        """)
+                .param("id", userId)
+                .query((rs, n) -> new Open(rs.getTimestamp("number_check_since").toInstant(), rs.getString("email")))
+                .optional();
+        if (check.isEmpty()) {
+            return Optional.empty();
+        }
+        var authTime = claims.authTime();
+        if (!WaysIn.PHONE.equals(claims.provider())
+                && authTime != null
+                && authTime.isAfter(check.get().since())) {
+            transactions.executeWithoutResult(status -> {
+                int cleared = jdbc.sql("""
+                                update identity.users set number_check = null, number_check_since = null,
+                                    updated_at = :now, version = version + 1
+                                where id = :id and number_check = 'email'
+                                """)
+                        .param("now", Timestamp.from(Instant.now(clock)))
+                        .param("id", userId)
+                        .update();
+                if (cleared == 1) {
+                    security.record(SecurityLog.Kind.NUMBER_CHECK_CLEARED, userId, EMAIL);
+                    signOuts.elsewhere(userId, authTime, "number_check");
+                }
+            });
+            return Optional.empty();
+        }
+        var email = check.get().email();
+        return Optional.of(email == null ? "" : PersonalDataMask.email(email));
+    }
+
+    private record Open(Instant since, @Nullable String email) {}
+
+    /** Whether money and the ways in are held for support (ADR 0068). */
+    boolean heldForSupport(UUID userId) {
+        return jdbc.sql("select exists (select 1 from identity.users where id = :id and number_check = 'support')")
+                .param("id", userId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Support clears the hold, with why, audited. False when there was none. */
+    boolean clear(UUID userId, String reason, AuditTrail.Actor admin) {
+        return Boolean.TRUE.equals(transactions.execute(status -> {
+            int cleared = jdbc.sql("""
+                            update identity.users set number_check = null, number_check_since = null,
+                                updated_at = :now, version = version + 1
+                            where id = :id and number_check = 'support'
+                            """)
+                    .param("now", Timestamp.from(Instant.now(clock)))
+                    .param("id", userId)
+                    .update();
+            if (cleared == 0) {
+                return false;
+            }
+            security.record(SecurityLog.Kind.NUMBER_CHECK_CLEARED, userId, SUPPORT);
+            audit.record(new AuditTrail.Entry(
+                    admin,
+                    "user.number_check_cleared",
+                    "user",
+                    userId.toString(),
+                    reason.strip(),
+                    Map.of("numberCheck", SUPPORT),
+                    Map.of()));
+            return true;
+        }));
+    }
+}

@@ -7186,6 +7186,40 @@ paths:
         idToken: []
       tags:
       - adminLinkedAccounts
+  /admin/v1/users/{id}/number-check/clear:
+    post:
+      operationId: adminUsersClearNumberCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminUsers
   /admin/v1/users/{id}/payout-details:
     get:
       operationId: adminPayoutDetailsDetails
@@ -8643,6 +8677,26 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+  /v1/me/account-moves:
+    post:
+      operationId: accountMovesMove
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - accountMoves
   /v1/me/activate:
     post:
       operationId: meActivate
@@ -8941,6 +8995,124 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - notifications
+  /v1/me/passkeys:
+    get:
+      operationId: userPasskeyList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPasskeyList"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - userPasskey
+    post:
+      operationId: userPasskeyRegister
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyRegistration"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPasskey"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - userPasskey
+  /v1/me/passkeys/assertions:
+    post:
+      operationId: userPasskeyAssertionOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyAssertionOptions"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - userPasskey
+  /v1/me/passkeys/proofs:
+    post:
+      operationId: userPasskeyProve
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyAssertion"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - userPasskey
+  /v1/me/passkeys/registrations:
+    post:
+      operationId: userPasskeyRegistrationOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyRegistrationOptions"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - userPasskey
+  /v1/me/passkeys/{id}:
+    delete:
+      operationId: userPasskeyRemove
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - userPasskey
   /v1/me/region:
     put:
       operationId: meRegion
@@ -8979,6 +9151,32 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+  /v1/me/ways-in/{way}/permits:
+    post:
+      operationId: waysInPermit
+      parameters:
+      - in: path
+        name: way
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PermitRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - waysIn
   /v1/notifications:
     get:
       operationId: inboxList
@@ -9486,6 +9684,29 @@ paths:
       security: []
       tags:
       - publicMarkets
+  /v1/public/phone-codes:
+    post:
+      operationId: waysInPhoneCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhoneCodeRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - {}
+      - idToken: []
+      tags:
+      - waysIn
   /v1/public/status:
     get:
       operationId: publicStatusStatus
@@ -10793,6 +11014,29 @@ components:
       - renting
       - said
       - timeZone
+    AccountWaysIn:
+      type: object
+      properties:
+        numberCheck:
+          type:
+          - string
+          - "null"
+          enum:
+          - support
+        phoneNumber:
+          type:
+          - string
+          - "null"
+        waysIn:
+          type: array
+          items:
+            type: string
+            enum:
+            - google
+            - email
+            - phone
+      required:
+      - waysIn
     ActivateRequest:
       type: object
       properties:
@@ -16450,6 +16694,17 @@ components:
           - string
           - "null"
           format: date-time
+        numberCheck:
+          type:
+          - string
+          - "null"
+          enum:
+          - email
+          - support
+        phoneNumber:
+          type:
+          - string
+          - "null"
         signUpCountry:
           type:
           - string
@@ -16466,6 +16721,14 @@ components:
         version:
           type: integer
           format: int64
+        waysIn:
+          type: array
+          items:
+            type: string
+            enum:
+            - google
+            - email
+            - phone
       required:
       - admin
       - apiKeys
@@ -16475,6 +16738,7 @@ components:
       - id
       - status
       - version
+      - waysIn
     AdminUserPage:
       type: object
       properties:
@@ -19542,6 +19806,8 @@ components:
           $ref: "#/components/schemas/NoticeStanding"
         region:
           $ref: "#/components/schemas/AccountRegion"
+        signIn:
+          $ref: "#/components/schemas/AccountWaysIn"
         signInMethods:
           type: array
           items:
@@ -19564,6 +19830,7 @@ components:
       - id
       - notices
       - region
+      - signIn
       - signInMethods
       - status
       - unlocked
@@ -19591,6 +19858,15 @@ components:
       - minutes
       - month
       - spentPaise
+    MoveRequest:
+      type: object
+      properties:
+        otherSignIn:
+          type: string
+          maxLength: 8192
+          minLength: 0
+      required:
+      - otherSignIn
     MyEnforcement:
       type: object
       properties:
@@ -20385,6 +20661,30 @@ components:
       - hostId
       - machineName
       - sessionId
+    PermitRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - remove
+          - change
+          minLength: 1
+      required:
+      - action
+    PhoneCodeRequest:
+      type: object
+      properties:
+        device:
+          type: string
+          minLength: 1
+        phoneNumber:
+          type: string
+          maxLength: 16
+          minLength: 0
+      required:
+      - device
+      - phoneNumber
     Point:
       type: object
       properties:
@@ -20542,6 +20842,14 @@ components:
           - /problems/notices-changed
           - /problems/age-not-confirmed
           - /problems/fresh-sign-in-required
+          - /problems/number-check-required
+          - /problems/email-required
+          - /problems/account-check-required
+          - /problems/last-way-in
+          - /problems/email-kept
+          - /problems/phone-codes-paused
+          - /problems/account-has-history
+          - /problems/sign-in-proof-invalid
           - /problems/export-in-progress
           - /problems/export-too-soon
           - /problems/deletion-blocked
@@ -20701,6 +21009,10 @@ components:
     PublicMarket:
       type: object
       properties:
+        callingCode:
+          type:
+          - string
+          - "null"
         country:
           type: string
         currency:
@@ -22499,6 +22811,35 @@ components:
       - date
       - minutes
       - spentPaise
+    UserPasskey:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        lastUsedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        name:
+          type: string
+      required:
+      - createdAt
+      - id
+      - name
+    UserPasskeyList:
+      type: object
+      properties:
+        passkeys:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserPasskey"
+      required:
+      - passkeys
     VramFromInputView:
       type: object
       properties:

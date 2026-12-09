@@ -3,6 +3,7 @@ package com.idleo.controlplane;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How IdleO works in each country (ADR 0066): the one place a country is open or not, and what it uses there. The markets
@@ -18,6 +19,8 @@ public interface Markets {
      * @param currency what an account there pays and is paid in
      * @param paymentProvider who takes payments, and {@code payoutProvider} who pays hosts; none where nobody does yet
      * @param legalTexts which set of legal pages applies ({@code legal.texts})
+     * @param callingCode the country calling code its phone numbers start with, without the {@code +}; none until the
+     *     country is made ready to open, and phone sign-in isn't offered there until it has one (ADR 0068)
      */
     record Market(
             String country,
@@ -28,7 +31,8 @@ public interface Markets {
             PayoutBy payoutProvider,
             TaxBy taxRules,
             Locale language,
-            String legalTexts) {
+            String legalTexts,
+            @Nullable String callingCode) {
 
         public boolean open() {
             return renting || hosting;
@@ -82,6 +86,18 @@ public interface Markets {
 
     /** Every country's, by code. */
     List<Market> all();
+
+    /**
+     * The open country an E.164 number is in, by its calling code (ADR 0068); empty when no open country has that code. Where
+     * countries share one (+1), any open one of them will do: the provider's SMS region policy is the gate that counts.
+     */
+    default java.util.Optional<Market> openCountryOfNumber(String e164) {
+        return all().stream()
+                .filter(Market::open)
+                .filter(market -> market.callingCode() != null && e164.startsWith("+" + market.callingCode()))
+                .max(java.util.Comparator.comparingInt(
+                        market -> market.callingCode().length()));
+    }
 
     /** Refuses with country-not-open when people in {@code country} may not rent. */
     default void requireRenting(String country) {

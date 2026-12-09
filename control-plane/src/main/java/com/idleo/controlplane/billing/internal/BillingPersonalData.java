@@ -265,4 +265,14 @@ class BillingPersonalData implements PersonalData {
                     entries));
         });
     }
+
+    /** Bought credit, ever (ADR 0068): every session past free credit was paid with it. */
+    @Override
+    public boolean hasHistory(UUID userId) {
+        return jdbc.sql(
+                        "select exists (select 1 from billing.credit_lots where user_id = :user and kind = 'purchased')")
+                .param("user", userId)
+                .query(Boolean.class)
+                .single();
+    }
 }

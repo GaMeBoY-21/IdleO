@@ -47,6 +47,7 @@ public final class PersonalDataMask {
     private static final Map<String, Kind> FIELDS = Map.ofEntries(
             Map.entry("phone", Kind.PHONE),
             Map.entry("mobile", Kind.PHONE),
+            Map.entry("phonenumber", Kind.PHONE),
             Map.entry("pan", Kind.PAN),
             Map.entry("vpa", Kind.UPI),
             Map.entry("upi", Kind.UPI),

@@ -161,6 +161,16 @@ class InviteTests {
                         "DELETE /v1/me/deletion",
                         // Ending every sign-in of their own (ADR 0062), as they may end the account.
                         "POST /v1/me/sign-out-everywhere",
+                        // Their ways in and passkeys, and asking for a phone code (ADR 0068): keeping the account safe.
+                        "POST /v1/public/phone-codes",
+                        "POST /v1/me/ways-in/{way}/permits",
+                        "POST /v1/me/account-moves",
+                        "GET /v1/me/passkeys",
+                        "POST /v1/me/passkeys",
+                        "POST /v1/me/passkeys/registrations",
+                        "DELETE /v1/me/passkeys/{id}",
+                        "POST /v1/me/passkeys/assertions",
+                        "POST /v1/me/passkeys/proofs",
                         // Asking for help, and reading the answers (ADR 0037).
                         "POST /v1/support/tickets",
                         "GET /v1/support/tickets",

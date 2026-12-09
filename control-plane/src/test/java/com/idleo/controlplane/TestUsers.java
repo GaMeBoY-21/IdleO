@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
@@ -62,6 +63,22 @@ public final class TestUsers {
                                 .claim("email", email)
                                 .claim("auth_time", signedIn.getEpochSecond())
                                 .expirationTime(expires));
+    }
+
+    /**
+     * The same person signing in again at the provider a moment from now, as they must after their sign-ins were ended (a
+     * suspension, a sign-out everywhere: ADR 0068).
+     */
+    public static TestUser signInAgain(TestUser user) throws Exception {
+        var claims =
+                SignedJWT.parse(user.bearer().substring("Bearer ".length())).getJWTClaimsSet();
+        return new TestUser(
+                bearer(
+                        claims.getSubject(),
+                        claims.getStringClaim("email"),
+                        Instant.now().plusSeconds(2),
+                        Duration.ofDays(1)),
+                user.id());
     }
 
     /**

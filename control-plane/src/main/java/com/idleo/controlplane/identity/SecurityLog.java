@@ -31,7 +31,23 @@ public interface SecurityLog {
         EXPORT_REQUESTED,
         DELETION_REQUESTED,
         DELETION_CONFIRMED,
-        DELETION_CANCELLED;
+        DELETION_CANCELLED,
+        /** A way in (ADR 0068) was linked to the account; {@code detail} says which: google, email or phone. */
+        WAY_IN_ADDED,
+        /** A way in was removed; {@code detail} says which, and {@code unasked} when no fresh sign-in asked for it. */
+        WAY_IN_REMOVED,
+        /** The email or the number changed; {@code detail} says which. */
+        WAY_IN_CHANGED,
+        /** A phone sign-in reached an account unused for long: {@code email} or {@code support} must clear it. */
+        NUMBER_CHECK_STARTED,
+        /** It was cleared: by an email sign-in ({@code email}) or by support ({@code support}). */
+        NUMBER_CHECK_CLEARED,
+        PASSKEY_ADDED,
+        PASSKEY_REMOVED,
+        /** A passkey tap stood in for signing in again, before something that needs a fresh sign-in. */
+        PASSKEY_USED,
+        /** An empty account was closed so its email or number could move to the person's other account. */
+        ACCOUNT_MOVED;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);

@@ -63,4 +63,34 @@ class IdentityRetention {
                 jdbc,
                 periods);
     }
+
+    /** The SMS code asks' hashes (ADR 0068): two days, for the hour's and the day's limits. */
+    @Bean
+    RetentionRule phoneCodeRequestsRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return rule(
+                "phone-code-requests",
+                "delete from identity.phone_code_requests where asked_at < :before",
+                jdbc,
+                periods);
+    }
+
+    /** A person's passkey challenges once expired, their passkey taps and the leave to change a way in once used up. */
+    @Bean
+    RetentionRule passkeyChallengesRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return rule(
+                "passkey-challenges",
+                "delete from identity.user_passkey_challenges where expires_at < :before",
+                jdbc,
+                periods);
+    }
+
+    @Bean
+    RetentionRule passkeyProofsRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return rule("passkey-proofs", "delete from identity.passkey_proofs where proved_at < :before", jdbc, periods);
+    }
+
+    @Bean
+    RetentionRule wayInPermitsRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return rule("way-in-permits", "delete from identity.way_in_permits where until < :before", jdbc, periods);
+    }
 }

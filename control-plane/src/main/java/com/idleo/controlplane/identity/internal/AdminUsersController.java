@@ -12,6 +12,7 @@ import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.Approvals;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -49,7 +50,8 @@ class AdminUsersController {
                    (select count(*) from identity.api_keys k where k.user_id = u.id and k.revoked_at is null)
                        as api_keys,
                    (select i.note from identity.invite_codes i where i.used_by = u.id) as invite_note,
-                   u.suspension_cause, u.country, u.currency, u.sign_up_country
+                   u.suspension_cause, u.country, u.currency, u.sign_up_country, u.phone_number,
+                   array_to_string(u.ways_in, ',') as ways_in, u.number_check
             """;
 
     private static final String SELECT = "select " + SELECT_COLUMNS + " from identity.users u ";
@@ -78,6 +80,7 @@ class AdminUsersController {
     private final AdminTagged tagged;
     private final Approvals approvals;
     private final SignOuts signOuts;
+    private final NumberChecks numberChecks;
 
     AdminUsersController(
             JdbcClient jdbc,
@@ -86,7 +89,9 @@ class AdminUsersController {
             AccessLog accessLog,
             Approvals approvals,
             AdminTagged tagged,
-            SignOuts signOuts) {
+            SignOuts signOuts,
+            NumberChecks numberChecks) {
+        this.numberChecks = numberChecks;
         this.signOuts = signOuts;
         this.tagged = tagged;
         this.approvals = approvals;
@@ -118,7 +123,14 @@ class AdminUsersController {
             long version,
             String country,
             String currency,
-            @Nullable String signUpCountry) {}
+            @Nullable String signUpCountry,
+            @Nullable String phoneNumber,
+
+            @ArraySchema(schema = @Schema(allowableValues = {"google", "email", "phone"}))
+            List<String> waysIn,
+
+            @Schema(allowableValues = {"email", "support"}) @Nullable
+            String numberCheck) {}
 
     /**
      * Suspending: why, in words for the audit log, and the cause, which decides whether the account's payouts are held:
@@ -151,6 +163,7 @@ class AdminUsersController {
             .sortedBy("createdAt", true)
             .filter("query", """
                     u.email ilike '%' || cast(:query as text) || '%'
+                    or u.phone_number = cast(:query as text)
                     or u.display_name ilike '%' || cast(:query as text) || '%'
                     or u.id::text = lower(cast(:query as text))""")
             .filter("status", "u.status = cast(:status as text)")
@@ -234,6 +247,23 @@ class AdminUsersController {
             @Valid @RequestBody AdminReason request) {
         find(id);
         signOuts.everywhere(id, request.reason(), audit.admin(admin));
+        return find(id);
+    }
+
+    /**
+     * Clears the recycled-number hold (ADR 0068) once support has checked the person on the phone is the account's: its
+     * top-ups, payouts and ways in carry on. 409 {@code action-refused} when there's none to clear.
+     */
+    @RequiresPermission(value = AdminPermission.USERS_UNSUSPEND, record = "user")
+    @PostMapping("/{id}/number-check/clear")
+    AdminUser clearNumberCheck(
+            @AuthenticationPrincipal CurrentUser admin,
+            @PathVariable UUID id,
+            @Valid @RequestBody AdminReason request) {
+        find(id);
+        if (!numberChecks.clear(id, request.reason(), audit.admin(admin))) {
+            throw ApiProblem.of(Problem.ACTION_REFUSED, "This account has no number check for support to clear.");
+        }
         return find(id);
     }
 
@@ -325,6 +355,11 @@ class AdminUsersController {
                 rs.getLong("version"),
                 rs.getString("country"),
                 rs.getString("currency"),
-                rs.getString("sign_up_country"));
+                rs.getString("sign_up_country"),
+                rs.getString("phone_number"),
+                rs.getString("ways_in").isEmpty()
+                        ? List.of()
+                        : List.of(rs.getString("ways_in").split(",")),
+                rs.getString("number_check"));
     }
 }

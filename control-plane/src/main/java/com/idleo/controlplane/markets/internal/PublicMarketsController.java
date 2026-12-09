@@ -44,8 +44,15 @@ class PublicMarketsController {
      * @param country ISO 3166-1 alpha-2; the app writes its name
      * @param currency what an account there pays and is paid in
      * @param language its default language, as a BCP 47 tag
+     * @param callingCode what its phone numbers start with, without the {@code +}; none where phone sign-in isn't offered
      */
-    record PublicMarket(String country, boolean renting, boolean hosting, String currency, String language) {}
+    record PublicMarket(
+            String country,
+            boolean renting,
+            boolean hosting,
+            String currency,
+            String language,
+            @org.jspecify.annotations.Nullable String callingCode) {}
 
     record PublicMarkets(List<PublicMarket> countries) {}
 
@@ -61,7 +68,8 @@ class PublicMarketsController {
                                 market.renting(),
                                 market.hosting(),
                                 market.currency().getCurrencyCode(),
-                                market.language().toLanguageTag()))
+                                market.language().toLanguageTag(),
+                                market.callingCode()))
                         .toList()));
     }
 

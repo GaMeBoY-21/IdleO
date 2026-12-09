@@ -196,6 +196,26 @@ class Messages {
                 "/account/");
     }
 
+    /** A way into the account was added, removed or changed (ADR 0068). */
+    Message waysInChanged(String way, String change, java.time.Instant at) {
+        var what = switch (way) {
+            case "google" -> "Google";
+            case "email" -> "Your email";
+            default -> "Your phone number";
+        };
+        var happened = switch (change) {
+            case "added" -> " was added as a way to sign in";
+            case "removed" -> " was removed as a way to sign in";
+            default -> " was changed";
+        };
+        return new Message(
+                "A way to sign in changed",
+                what + happened + " on " + When.time(at)
+                        + ". If that was you, there's nothing to do. Not you? Sign out everywhere on Account, then write"
+                        + " to us from Help.",
+                "/account/");
+    }
+
     /** Outputs about to be deleted; {@code session} only when it's the one. */
     Message outputsExpiring(
             @Nullable Outcome session, UUID sessionId, int sessions, java.time.Instant deletedFrom, long keptDays) {

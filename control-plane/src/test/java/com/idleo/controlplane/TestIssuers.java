@@ -98,7 +98,10 @@ final class TestIssuers {
                 .claim("auth_time", now.getEpochSecond())
                 .claim("email", "renter-" + subject + "@example.com")
                 .claim("email_verified", true)
-                .claim("name", "Demo Renter");
+                .claim("name", "Demo Renter")
+                // An email link's, as Identity Platform names it: only the providers we turned on are accepted (ADR
+                // 0068).
+                .claim("firebase", java.util.Map.of("sign_in_provider", "password"));
         customize.accept(claims);
         try {
             var jwt = new SignedJWT(

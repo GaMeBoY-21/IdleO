@@ -10,7 +10,8 @@ import org.springframework.validation.annotation.Validated;
  * address when there's no sign-in; reads of a session's logs a minute, which a live log view makes often and so have
  * their own count; CLI sign-ins started an hour from one address; host links asked for an hour from one address; and
  * batches of real visits' vitals a minute from one address (ADR 0036), counted apart from everything else; and
- * messages to support an hour, from each person or address (ADR 0037), signed in or not.
+ * messages to support an hour, from each person or address (ADR 0037), signed in or not; and SMS sign-in codes per number,
+ * device and address an hour and in all a day ({@link PhoneCodes}, ADR 0068).
  */
 @ConfigurationProperties("limits")
 @Validated
@@ -21,4 +22,8 @@ record RequestLimitsProperties(
         @DefaultValue("120") @Positive int logReadsPerMinute,
         @DefaultValue("30") @Positive int vitalsPerMinute,
         @DefaultValue("5") @Positive int supportMessagesPerHour,
-        @DefaultValue("120") @Positive int adminSearchesPerMinute) {}
+        @DefaultValue("120") @Positive int adminSearchesPerMinute,
+        @DefaultValue("3") @Positive int phoneCodesPerNumberPerHour,
+        @DefaultValue("5") @Positive int phoneCodesPerDevicePerHour,
+        @DefaultValue("10") @Positive int phoneCodesPerAddressPerHour,
+        @DefaultValue("200") @Positive int phoneCodesPerDay) {}

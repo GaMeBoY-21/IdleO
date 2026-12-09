@@ -307,10 +307,12 @@ class EnforcementTests {
     @Test
     void aHeldPersonAppealsOnceAndItLandsInTheInboxWithTheHistory() throws Exception {
         var owner = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
-        var person = TestUsers.signUpLasting(mvc, Duration.ofDays(1));
-        var made = step(owner, person.id(), Map.of("template", "renter-ban"))
+        var signedUp = TestUsers.signUpLasting(mvc, Duration.ofDays(1));
+        var made = step(owner, signedUp.id(), Map.of("template", "renter-ban"))
                 .get("id")
                 .asString();
+        // A ban ends every sign-in (ADR 0068): the person signs in again to read it and appeal.
+        var person = TestUsers.signInAgain(signedUp);
 
         var mine = body(mvc.perform(get("/v1/me/enforcements").header("Authorization", person.bearer()))
                 .andReturn()
@@ -395,8 +397,9 @@ class EnforcementTests {
     @Test
     void aSuspendedAccountUploadsOnlyAnAppealsFileWithinItsCaps() throws Exception {
         var owner = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
-        var person = TestUsers.signUpLasting(mvc, Duration.ofDays(1));
-        step(owner, person.id(), Map.of("template", "renter-ban"));
+        var signedUp = TestUsers.signUpLasting(mvc, Duration.ofDays(1));
+        step(owner, signedUp.id(), Map.of("template", "renter-ban"));
+        var person = TestUsers.signInAgain(signedUp);
 
         var files = upload(person, "{\"name\":\"model\",\"files\":[{\"path\":\"a.bin\",\"sizeBytes\":10}]}");
         assertThat(files.getStatus()).isEqualTo(403);
@@ -539,10 +542,10 @@ class EnforcementTests {
         var enforcer = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
         var reviewer = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
         var approver = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
-        var person = TestUsers.signUpLasting(mvc, Duration.ofDays(1));
+        var signedUp = TestUsers.signUpLasting(mvc, Duration.ofDays(1));
         var made = step(
                         enforcer,
-                        person.id(),
+                        signedUp.id(),
                         Map.of(
                                 "template",
                                 "renter-suspend",
@@ -550,6 +553,7 @@ class EnforcementTests {
                                 clock.instant().plus(Duration.ofDays(30)).toString()))
                 .get("id")
                 .asString();
+        var person = TestUsers.signInAgain(signedUp);
         appeal(person, made);
         var id = appealId(made);
 

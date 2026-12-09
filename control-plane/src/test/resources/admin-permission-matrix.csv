@@ -210,6 +210,7 @@ POST /admin/v1/tickets/{id}/answer,tickets.reply,allow,403,allow,403,403,403
 POST /admin/v1/tickets/{id}/status,tickets.reply,allow,403,allow,403,403,403
 POST /admin/v1/users/{id}/deletion/legal-order,privacy.legal-order,allow,403,403,403,403,403
 POST /admin/v1/users/{id}/exports,privacy.export,allow,403,allow,403,403,403
+POST /admin/v1/users/{id}/number-check/clear,users.unsuspend,allow,403,403,allow,403,403
 POST /admin/v1/users/{id}/sign-out-everywhere,users.suspend,allow,allow,403,allow,403,403
 POST /admin/v1/users/{id}/suspend,users.suspend,allow,allow,403,allow,403,403
 POST /admin/v1/users/{id}/unsuspend,users.unsuspend,allow,403,403,allow,403,403

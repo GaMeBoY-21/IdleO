@@ -53,13 +53,17 @@ class TopUpController {
     private final AccountProfiles profiles;
     private final Markets markets;
 
+    private final com.idleo.controlplane.identity.AccountReadiness readiness;
+
     TopUpController(
             TopUps topUps,
             IdempotentRequests idempotent,
             RazorpayProperties razorpay,
             Flags flags,
             AccountProfiles profiles,
-            Markets markets) {
+            Markets markets,
+            com.idleo.controlplane.identity.AccountReadiness readiness) {
+        this.readiness = readiness;
         this.markets = markets;
         this.profiles = profiles;
         this.flags = flags;
@@ -136,6 +140,8 @@ class TopUpController {
             @Valid @RequestBody TopUpRequest request) {
         return idempotent.execute("billing.idempotency_keys", user.id(), key, request, () -> {
             flags.require(Flag.TOPUPS);
+            // Email before money (ADR 0068): an account made by phone adds its email before its first top-up.
+            readiness.requireForMoney(user.id());
             markets.requireRenting(profiles.of(user.id()).country());
             var topUp = topUps.order(user.id(), profiles.of(user.id()).money(request.amountPaise()));
             return ResponseEntity.created(URI.create("/v1/wallet/topups/" + topUp.id()))

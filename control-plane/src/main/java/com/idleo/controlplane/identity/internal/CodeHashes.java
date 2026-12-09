@@ -20,7 +20,11 @@ class CodeHashes {
 
     enum Kind {
         INVITE,
-        RECOVERY
+        RECOVERY,
+        /** What asked for an SMS code (ADR 0068): the number, the device's id and the address, never kept as they are. */
+        PHONE_NUMBER,
+        DEVICE,
+        ADDRESS
     }
 
     private static final String ALGORITHM = "HmacSHA256";
@@ -37,11 +41,16 @@ class CodeHashes {
     }
 
     byte[] hash(Kind kind, String code) {
+        return hashAsIs(kind, InviteCodes.normalise(code));
+    }
+
+    /** The value's keyed hash as it is, for what isn't a typed code: a number, a device's id, an address. */
+    byte[] hashAsIs(Kind kind, String value) {
         try {
             var mac = Mac.getInstance(ALGORITHM);
             mac.init(key);
             mac.update((kind.name() + ":").getBytes(StandardCharsets.US_ASCII));
-            return mac.doFinal(InviteCodes.normalise(code).getBytes(StandardCharsets.UTF_8));
+            return mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("a code couldn't be hashed with identity.invite-code-key", e);
         }

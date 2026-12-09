@@ -94,16 +94,20 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
      * Production's renter limits, as application.yaml sets them (a test keeps the two equal). The prod profile may
      * tighten one; lifting one is the harness's setting, never production's.
      */
-    static final Map<String, Integer> PRODUCTION_LIMITS = Map.of(
-            "limits.requests-per-minute", 60,
-            "limits.log-reads-per-minute", 120,
-            "limits.cli-logins-per-hour", 10,
-            "limits.host-links-per-hour", 10,
-            "limits.vitals-per-minute", 30,
-            "limits.support-messages-per-hour", 5,
-            "sessions.limits.new-per-hour", 10,
-            "sessions.limits.new-per-hour-first-day", 2,
-            "sessions.limits.at-once", 3);
+    static final Map<String, Integer> PRODUCTION_LIMITS = Map.ofEntries(
+            Map.entry("limits.requests-per-minute", 60),
+            Map.entry("limits.log-reads-per-minute", 120),
+            Map.entry("limits.cli-logins-per-hour", 10),
+            Map.entry("limits.host-links-per-hour", 10),
+            Map.entry("limits.vitals-per-minute", 30),
+            Map.entry("limits.support-messages-per-hour", 5),
+            Map.entry("limits.phone-codes-per-number-per-hour", 3),
+            Map.entry("limits.phone-codes-per-device-per-hour", 5),
+            Map.entry("limits.phone-codes-per-address-per-hour", 10),
+            Map.entry("limits.phone-codes-per-day", 200),
+            Map.entry("sessions.limits.new-per-hour", 10),
+            Map.entry("sessions.limits.new-per-hour-first-day", 2),
+            Map.entry("sessions.limits.at-once", 3));
 
     /**
      * Where metrics, traces and logs go (ADR 0036), each with the switch that turns its export off: production sends

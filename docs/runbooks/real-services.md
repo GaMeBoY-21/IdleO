@@ -24,7 +24,7 @@ Run `./start.sh --real` whenever you like. Until everything is in, it starts not
 Google sign-in and email links, from your own Firebase project. The full steps are in [identity-provider-setup.md](identity-provider-setup.md), sections 1 to 8.
 
 1. Open https://console.firebase.google.com and your project (or **Create a project**; the free **Spark** plan is enough).
-2. **Authentication → Sign-in method:** turn on **Google**, and **Email/Password** with **Email link** on. Leave **Phone** off: SMS costs money. `--real` checks this and won't start with it on.
+2. **Authentication → Sign-in method:** turn on **Google**, and **Email/Password** with **Email link** on. Turn on **Phone** too (ADR 0068), and under **Phone numbers for testing** add a made-up number in India's range (for example `+91 99999 00001` with code `123456`): it signs in with no text sent and costs nothing. Identity Platform bills texts past a project's first 10 a day (India: US$0.07 each), so this stack asks for at most 10 codes a day (`limits.phone-codes-per-day` in application-real.yaml); set the SMS region policy and reCAPTCHA SMS defense as docs/decisions/0068-phone-sign-in-and-linking-ways-in.md's console steps say.
 3. **Authentication → Settings → Authorised domains:** keep `localhost`. At S5, add `idleo.in`, `app.idleo.in`, `host.idleo.in` and `admin.idleo.in`.
 4. **Project settings → General → Your apps → Web app:** copy `apiKey`, `authDomain` and `projectId`.
 
@@ -174,7 +174,7 @@ Razorpay refuses some tunnels (ngrok and loca.lt are on [its list](https://razor
 | R2 writes and lists (Class A) | 1 million a month | 25,000 a day | Refused until midnight UTC |
 | One upload, one person | — | 1 GB, 2 GB in all | Refused |
 | Resend | 100 emails a day, 3,000 a month | 95 a day | Not sent; tried again, so it goes the next day |
-| Firebase | 50,000 people a month, 5 email links a day | SMS must be off | The start refuses |
+| Firebase | 50,000 people a month, 5 email links a day, 10 texts a day | 10 phone codes a day asked through the app (application-real.yaml); test numbers send none | A code past it is refused, and the page says to use Google or email |
 | Grafana Cloud | 10,000 series, 50 GB of logs, 50 GB of traces a month | — | See the figures above |
 
 - **Storage** is counted from our own records of uploads. Everything else in the bucket is counted from a listing, taken once a day, and every two minutes while a session runs, because a laptop writes to the bucket directly.

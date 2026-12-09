@@ -114,8 +114,8 @@ class AdminIdentityTests {
     @Test
     void suspendingRefusesTheAccountAtOnceAndReinstatingLetsItBackEachAuditedOnce() throws Exception {
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
-        var renter = TestUsers.signUp(mvc);
-        var target = renter.id().toString();
+        var signedUp = TestUsers.signUp(mvc);
+        var target = signedUp.id().toString();
 
         mvc.perform(admin.as(reason(post("/admin/v1/users/" + target + "/suspend"), "spam")))
                 .andExpect(status().isBadRequest())
@@ -123,6 +123,9 @@ class AdminIdentityTests {
         var suspended =
                 read(reason(post("/admin/v1/users/" + target + "/suspend"), "card testing from this account"), admin);
         assertThat(suspended.get("status").asString()).isEqualTo("suspended");
+        // It ended every sign-in from before (ADR 0068); the person signs in again to read it.
+        mvc.perform(get("/v1/me").header("Authorization", signedUp.bearer())).andExpect(status().isUnauthorized());
+        var renter = TestUsers.signInAgain(signedUp);
         // A suspended account reads its own status (ADR 0038: it is told, and keeps its data and support) and nothing
         // else.
         mvc.perform(get("/v1/me").header("Authorization", renter.bearer()))

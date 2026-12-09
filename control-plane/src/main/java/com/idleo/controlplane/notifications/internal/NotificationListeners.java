@@ -9,6 +9,7 @@ import com.idleo.controlplane.billing.WeekEarned;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.NewDeviceSignedIn;
+import com.idleo.controlplane.identity.WayInChanged;
 import com.idleo.controlplane.images.ImageBlocked;
 import com.idleo.controlplane.notifications.Announcement;
 import com.idleo.controlplane.payouts.PayoutMethodChanged;
@@ -243,6 +244,16 @@ class NotificationListeners {
                 NotificationKind.NEW_DEVICE_SIGN_IN,
                 "new-device:" + event.signInId(),
                 messages.newDevice(event.device(), event.at()));
+    }
+
+    /** A way into the account added, removed or changed (ADR 0068): once each, to the verified email and in the app. */
+    @NoticeListener
+    void on(WayInChanged event) {
+        notifier.tell(
+                event.userId(),
+                NotificationKind.WAYS_IN_CHANGED,
+                "ways-in:" + event.changeId(),
+                messages.waysInChanged(event.way(), event.change(), event.at()));
     }
 
     /** Outputs about to be deleted: once for the sessions found together. */

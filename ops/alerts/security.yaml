@@ -156,6 +156,16 @@ groups:
         annotations:
           summary: More than 200 sign-ins failed in 10 minutes.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sign-in-failures-burst
+      - alert: PhoneCodesCapReached
+        # The day's SMS sign-in codes are used up (limits.phone-codes-per-day, ADR 0068): until midnight UTC, phone
+        # sign-in tells everyone to use Google or email. Growth, or someone pumping texts at our cost.
+        expr: sum(increase(identity_phone_codes_refused_total{job="control-plane",reason="cap"}[15m])) > 0
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: The day's phone sign-in codes are used up; phone sign-in is paused until midnight UTC.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#phone-codes-cap-reached
       - alert: ApiProbing
         # More than 1,000 answers of 401, 403 or 404 in 10 minutes: someone is walking the API. Health probes don't count.
         expr: sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*", status=~"401|403|404"}[10m])) > 1000

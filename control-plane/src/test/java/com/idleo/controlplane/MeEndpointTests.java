@@ -94,7 +94,7 @@ class MeEndpointTests {
         for (var expected : new String[][] {
             {"google.com", "[\"google\"]"},
             {"password", "[\"email-link\"]"},
-            {"github.com", "[]"},
+            {"phone", "[\"phone\"]"},
         }) {
             var token = TestIssuers.get()
                     .token(claims -> claims.claim("firebase", java.util.Map.of("sign_in_provider", expected[0])));
@@ -103,7 +103,11 @@ class MeEndpointTests {
                     .andExpect(content().json("{\"signInMethods\":" + expected[1] + "}"));
         }
         mvc.perform(get("/v1/me").header("Authorization", bearer))
-                .andExpect(content().json("{\"signInMethods\":[]}"));
+                .andExpect(content().json("{\"signInMethods\":[\"email-link\"]}"));
+        // A provider we never turned on is no sign-in at all (ADR 0068).
+        var github = TestIssuers.get()
+                .token(claims -> claims.claim("firebase", java.util.Map.of("sign_in_provider", "github.com")));
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + github)).andExpect(status().isUnauthorized());
     }
 
     private MockHttpServletRequestBuilder rename(String displayName) {

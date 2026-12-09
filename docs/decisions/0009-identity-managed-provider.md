@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-05
+- **Changed by:** [ADR 0068](0068-phone-sign-in-and-linking-ways-in.md): a code texted to a phone is a third way in, on the renter app and the host site, and one account links every way in
 
 Sources:
 - ADR 0008

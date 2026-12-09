@@ -544,6 +544,19 @@ reach and confirm, end that admin's sessions and lock their access until they're
 **Do:** read the security log's `sign_in_failed` rows by address. One address: block it at Cloudflare. Many: look for a
 leaked key list and revoke the keys named in it.
 
+## Phone codes cap reached
+
+**Means:** the day's SMS sign-in codes (`limits.phone-codes-per-day`, 200 by default; ADR 0068) are used up. Until
+midnight UTC, asking for a code answers `phone-codes-paused` and the sign-in screen says to use Google or email; nobody
+already signed in is affected, and no text is sent, so no more is spent.
+
+**Do:** look at `identity.phone_code_requests` for the day by `country` and by hour (the numbers, devices and addresses
+are kept only as hashes). Steady growth across many numbers: raise `LIMITS_PHONECODESPERDAY` (`limits.phone-codes-per-day`) in the
+environment's settings and check the budget alert in Google Cloud billing still fits. A burst from few devices or
+addresses, or to number ranges in a row: that's SMS pumping. Leave the cap, check Identity Platform's SMS region policy
+still lists only open countries and that reCAPTCHA SMS defense is on ENFORCE (docs/runbooks/identity-provider-setup.md),
+and block the addresses at Cloudflare.
+
 ## API probing
 
 **Means:** more than 1,000 answers of 401, 403 or 404 in 10 minutes. Someone is walking the API's paths or ids. Digest

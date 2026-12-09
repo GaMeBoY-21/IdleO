@@ -38,6 +38,7 @@ class IdentitySecurityConfiguration {
     @Bean
     SignedOutCalls signedOutCalls() {
         return new SignedOutCalls(List.of(
+                SignedOutCalls.Call.signedInOrNot(HttpMethod.POST, "/v1/public/phone-codes"),
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/cli-logins"),
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/cli-logins/{id}/token"),
                 // A host's agent asking to be linked, and polling for its ticket (ADR 0032): its poll token is its

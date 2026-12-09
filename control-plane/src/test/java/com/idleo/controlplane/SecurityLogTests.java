@@ -154,14 +154,18 @@ class SecurityLogTests {
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + moved))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(subject + "@new.example.com"));
+        // Nobody asked for that change here (ADR 0068): every sign-in from before it is ended, so the next is a new
+        // one.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + moved)).andExpect(status().isUnauthorized());
         var unverified = issuers.token(claims -> claims.subject(subject)
                 .claim("email", subject + "@other.example.com")
-                .claim("email_verified", false));
+                .claim("email_verified", false)
+                .claim("auth_time", Instant.now().plusSeconds(5).getEpochSecond()));
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + unverified))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(subject + "@new.example.com"));
 
-        assertThat(kinds(id)).containsOnlyOnce("email_changed");
+        assertThat(kinds(id)).containsOnlyOnce("email_changed").contains("way_in_changed:email_unasked");
         assertThat(kinds(user.id())).doesNotContain("email_changed");
     }
 

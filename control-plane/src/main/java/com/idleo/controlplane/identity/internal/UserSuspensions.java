@@ -16,8 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Suspending an account from the admin console (ADR 0027): from the next request, its ID tokens and API keys are
- * refused with 403 {@code account-suspended}, and an admin among them loses the console too. Reinstating it makes it
- * active again. Only an active account is suspended: a waiting one can do nothing yet. Each change is audited.
+ * refused with 403 {@code account-suspended}, and an admin among them loses the console too; it signs the account out
+ * everywhere too, so reinstating it, which makes it active again, brings back no sign-in from before. Only an active account is suspended: a waiting one can do nothing yet. Each change is audited.
  */
 @Service
 class UserSuspensions implements AccountHolds, AccountStandings {
@@ -167,12 +167,22 @@ class UserSuspensions implements AccountHolds, AccountStandings {
             }
             jdbc.sql("""
                             update identity.users
-                            set status = :to, suspension_cause = :cause, updated_at = :now, version = version + 1
+                            set status = :to, suspension_cause = :cause, updated_at = :now, version = version + 1,
+                                tokens_valid_after = case when :ends
+                                    then greatest(coalesce(tokens_valid_after, :after), :after)
+                                    else tokens_valid_after end
                             where id = :id
                             """)
                     .param("to", to.dbValue())
                     .param("cause", to == UserStatus.SUSPENDED ? cause : null)
                     .param("now", Timestamp.from(Instant.now(clock)))
+                    // A hold also signs the account out everywhere (ADR 0068): lifting it later revives no old sign-in.
+                    .param("ends", to == UserStatus.SUSPENDED || to == UserStatus.BANNED)
+                    .param(
+                            "after",
+                            Timestamp.from(Instant.now(clock)
+                                    .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+                                    .plusSeconds(1)))
                     .param("id", userId)
                     .update();
             audit.record(new AuditTrail.Entry(

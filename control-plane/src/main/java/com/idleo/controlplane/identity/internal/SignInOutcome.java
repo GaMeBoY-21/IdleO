@@ -18,7 +18,11 @@ sealed interface SignInOutcome {
     /** Erased: nothing can sign in as it. */
     record Suspended(UUID userId) implements SignInOutcome {}
 
+    /** Neither a verified email nor a number the provider proved: no account is made. */
     record EmailNotVerified() implements SignInOutcome {}
+
+    /** A phone sign-in that must sign in once with the account's email first (ADR 0068, {@link NumberChecks}). */
+    record NumberCheck(UUID userId, String maskedEmail) implements SignInOutcome {}
 
     /** Someone new, while sign-ups are paused (ADR 0056): nothing is created. */
     record SignupsPaused(String message) implements SignInOutcome {}

@@ -23,6 +23,11 @@ spring:
       mail.smtp.starttls.enable: true
       mail.smtp.starttls.required: true
 
+# Phone sign-in (ADR 0068): Identity Platform doesn't bill a project's first 10 texts a day, so at most 10 codes a day asked
+# through the app. The project's test numbers send no text at all (docs/runbooks/real-services.md).
+limits:
+  phone-codes-per-day: 10
+
 notifications:
   email:
     # Resend's test sender, until there's a domain: it delivers only to the address the Resend account was made with.

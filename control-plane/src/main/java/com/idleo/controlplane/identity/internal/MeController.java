@@ -65,6 +65,7 @@ class MeController {
     private final AccountProfileStore profiles;
     private final Markets markets;
     private final String countryHeader;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
     MeController(
             UserRepository users,
@@ -77,7 +78,9 @@ class MeController {
             SignOuts signOuts,
             AccountProfileStore profiles,
             @Lazy Markets markets,
-            @Value("${markets.country-header}") String countryHeader) {
+            @Value("${markets.country-header}") String countryHeader,
+            org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.profiles = profiles;
         this.markets = markets;
         this.countryHeader = countryHeader;
@@ -101,7 +104,34 @@ class MeController {
                 sides.of(user.id(), user.userStatus() == UserStatus.WAITING).stream()
                         .map(Side::code)
                         .toList(),
-                region(user.id()));
+                region(user.id()),
+                ways(user.id()));
+    }
+
+    /**
+     * How the account signs in (ADR 0068).
+     *
+     * @param phoneNumber the number the provider proved, in E.164; none until one is added
+     * @param waysIn {@code google}, {@code email} and {@code phone}, as the provider last said
+     * @param numberCheck {@code support} while top-ups, payouts and the ways in wait for support to check the account
+     */
+    record AccountWaysIn(
+            @Nullable String phoneNumber,
+
+            @ArraySchema(schema = @Schema(allowableValues = {"google", "email", "phone"}))
+            List<String> waysIn,
+
+            @Nullable @Schema(allowableValues = {"support"}) String numberCheck) {}
+
+    private AccountWaysIn ways(UUID userId) {
+        return jdbc.sql("select phone_number, ways_in, number_check from identity.users where id = :id")
+                .param("id", userId)
+                .query((rs, n) -> new AccountWaysIn(
+                        rs.getString("phone_number"),
+                        WaysIn.codes(WaysIn.fromCodes(
+                                (String[]) rs.getArray("ways_in").getArray())),
+                        rs.getString("number_check")))
+                .single();
     }
 
     /**
@@ -216,7 +246,8 @@ class MeController {
 
     /**
      * The account. {@code status} is {@code waiting} (no invite code yet), {@code active} or {@code
-     * suspended}; {@code signInMethods} says how this token signed in: {@code google} or {@code email-link};
+     * suspended}; {@code signInMethods} says how this token signed in: {@code google}, {@code email-link} or {@code
+     * phone}; {@code email} is the verified email, none for an account made by phone until one is added;
      * {@code emailUndeliverable} is true once mail to {@code email} hard-bounced, so the app asks the person to check
      * their address (ADR 0036).
      */
@@ -234,7 +265,8 @@ class MeController {
             @ArraySchema(schema = @Schema(allowableValues = {"renting", "hosting"}))
             List<String> unlocked,
 
-            AccountRegion region) {
+            AccountRegion region,
+            AccountWaysIn signIn) {
 
         static MeResponse of(
                 User user,
@@ -243,7 +275,8 @@ class MeController {
                 boolean emailUndeliverable,
                 NoticeStanding notices,
                 List<String> unlocked,
-                AccountRegion region) {
+                AccountRegion region,
+                AccountWaysIn signIn) {
             return new MeResponse(
                     user.id(),
                     user.email(),
@@ -256,7 +289,8 @@ class MeController {
                     emailUndeliverable,
                     notices,
                     unlocked,
-                    region);
+                    region,
+                    signIn);
         }
     }
 

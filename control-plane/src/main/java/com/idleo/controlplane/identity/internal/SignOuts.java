@@ -61,6 +61,33 @@ class SignOuts {
     }
 
     /**
+     * Every sign-in but the one that signed in at {@code keep} (a token's {@code auth_time}) and any later, after a way in
+     * was removed or changed (ADR 0068): the person carries on, every other device signs in again. With no time to keep,
+     * every sign-in ends. Never moves the line back: an earlier sign-out still stands. In the caller's transaction.
+     */
+    void elsewhere(UUID userId, @Nullable Instant keep, String why) {
+        if (keep == null) {
+            end(userId);
+        } else {
+            jdbc.sql("""
+                            update identity.users
+                            set tokens_valid_after = :keep, updated_at = :now, version = version + 1
+                            where id = :id and (tokens_valid_after is null or tokens_valid_after < :keep)
+                            """)
+                    .param("keep", Timestamp.from(keep))
+                    .param("now", Timestamp.from(clock.instant()))
+                    .param("id", userId)
+                    .update();
+        }
+        security.record(SecurityLog.Kind.SIGNED_OUT_EVERYWHERE, userId, why);
+    }
+
+    /** Ends every sign-in from now, in the caller's transaction: a suspension's (ADR 0068), so lifting it revives none. */
+    void endAllNow(UUID userId) {
+        end(userId);
+    }
+
+    /**
      * From the next whole second: {@code auth_time} is in whole seconds, so a sign-in in this same second is one from
      * before it. Returns the time it replaced, if any.
      */

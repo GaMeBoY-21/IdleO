@@ -194,8 +194,11 @@ class Deletions {
                     "blockers",
                     blockers);
         }
-        var address = users.verifiedEmail(userId)
-                .orElseThrow(() -> new IllegalStateException("an account to delete has no verified address"));
+        var verified = users.verifiedEmail(userId);
+        if (verified.isEmpty()) {
+            return scheduleWithoutEmail(userId);
+        }
+        var address = verified.get();
         var token = token();
         var now = now();
         var request = transactions.execute(status -> {
@@ -247,6 +250,37 @@ class Deletions {
                         + "email: nothing happens without the link.",
                 "/account/delete/confirm/?request=" + request.id() + "&token=" + token);
         return request;
+    }
+
+    /**
+     * An account made by phone with no email yet (ADR 0068): there's no address to confirm by, and the fresh sign-in the
+     * caller checked is an SMS code this person just entered, so the request is confirmed at once and the wait starts. It
+     * is cancelled in the app, as any other.
+     */
+    private DeletionRequest scheduleWithoutEmail(UUID userId) {
+        var now = now();
+        return transactions.execute(status -> {
+            lock(userId);
+            var open = latest(userId).filter(Deletions::open);
+            if (open.isPresent()) {
+                throw ApiProblem.of(
+                        Problem.DELETION_ALREADY_REQUESTED, "The account is already waiting to be deleted.");
+            }
+            var id = ids.newId();
+            jdbc.sql("""
+                            insert into privacy.deletion_requests
+                                (id, user_id, state, requested_at, confirm_expires_at, confirmed_at, delete_after)
+                            values (:id, :user, 'scheduled', :now, :now, :now, :after)
+                            """)
+                    .param("id", id)
+                    .param("user", userId)
+                    .param("now", Timestamp.from(now))
+                    .param("after", Timestamp.from(now.plus(legal.erasure().waitingPeriod())))
+                    .update();
+            security.record(SecurityLog.Kind.DELETION_REQUESTED, userId);
+            security.record(SecurityLog.Kind.DELETION_CONFIRMED, userId, "no_email");
+            return find(id);
+        });
     }
 
     static boolean open(DeletionRequest request) {

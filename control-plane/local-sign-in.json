@@ -6,6 +6,54 @@
       "tokenExpiry": 3600,
       "requestMappings": [
         {
+          "requestParam": "sign_in",
+          "match": "phone",
+          "claims": {
+            "sub": "${login_hint}",
+            "user_id": "${login_hint}",
+            "aud": [
+              "idleo-local"
+            ],
+            "phone_number": "${phone}",
+            "name": "Local Developer",
+            "firebase": {
+              "sign_in_provider": "phone",
+              "identities": {
+                "phone": [
+                  "${phone}"
+                ]
+              }
+            },
+            "auth_time": "${auth_time}"
+          }
+        },
+        {
+          "requestParam": "sign_in",
+          "match": "google",
+          "claims": {
+            "sub": "${login_hint}",
+            "user_id": "${login_hint}",
+            "aud": [
+              "idleo-local"
+            ],
+            "email": "${login_hint}@example.com",
+            "email_verified": true,
+            "name": "Local Developer",
+            "firebase": {
+              "sign_in_provider": "google.com",
+              "identities": {
+                "google.com": [
+                  "${login_hint}"
+                ],
+                "email": [
+                  "${login_hint}@example.com"
+                ]
+              }
+            },
+            "auth_time": "${auth_time}"
+          }
+        },
+        {
           "requestParam": "grant_type",
           "match": "client_credentials",
           "claims": {

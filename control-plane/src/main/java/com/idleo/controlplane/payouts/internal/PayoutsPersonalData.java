@@ -229,4 +229,14 @@ class PayoutsPersonalData implements PersonalData {
                 .param("user", userId)
                 .update();
     }
+
+    /** Payout details or a payout, ever (ADR 0068). */
+    @Override
+    public boolean hasHistory(UUID userId) {
+        return jdbc.sql("""
+                        select exists (select 1 from payouts.pans where user_id = :user)
+                            or exists (select 1 from payouts.methods where user_id = :user)
+                            or exists (select 1 from payouts.payouts where user_id = :user)
+                        """).param("user", userId).query(Boolean.class).single();
+    }
 }

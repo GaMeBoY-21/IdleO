@@ -175,6 +175,11 @@ class AdminSessionController {
             @AuthenticationPrincipal CurrentUser user,
             Authentication authentication,
             @Valid @RequestBody AdminSessionRequest request) {
+        if (((IdentityAuthenticationToken) authentication).signInMethods().contains("phone")) {
+            // Never by phone (ADR 0068): a texted code is the weakest way in, and the console the most powerful place.
+            throw ApiProblem.of(
+                    Problem.ACCESS_DENIED, "The console needs a sign-in with Google or an email link, not a phone code.");
+        }
         var accepted = accepted(secondFactor.signIn(user.id(), identity(authentication), request.factor()));
         var session = Objects.requireNonNull(accepted.session());
         return new AdminSessionResponse(session.token(), session.expiresAt());

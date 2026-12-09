@@ -24,6 +24,10 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
     static final String EMAIL_NOT_VERIFIED =
             "Your email address must be verified with the sign-in provider before you can use this account.";
 
+    static final String NUMBER_CHECK =
+            "This number hasn't signed in here for a while. To check it's still yours, sign in once with this account's"
+                    + " email";
+
     private final SignInService signIn;
     private final SecurityLog security;
 
@@ -34,13 +38,19 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
 
     @Override
     public AbstractAuthenticationToken convert(Jwt token) {
+        var emailVerified = Boolean.TRUE.equals(token.getClaimAsBoolean("email_verified"));
+        var phone = token.getClaimAsString("phone_number");
         var claims = new SignInClaims(
                 Objects.requireNonNull(token.getClaimAsString("iss")),
                 token.getSubject(),
                 token.getClaimAsString("email"),
-                Boolean.TRUE.equals(token.getClaimAsBoolean("email_verified")),
+                emailVerified,
                 token.getClaimAsString("name"),
-                authTime(token));
+                authTime(token),
+                token.getIssuedAt(),
+                WaysIn.provider(token),
+                WaysIn.isE164(phone) ? phone : null,
+                WaysIn.of(token, emailVerified, phone));
         var methods = signInMethods(token);
         return switch (signIn.signIn(claims)) {
             case SignInOutcome.Active active ->
@@ -63,6 +73,12 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
             }
             case SignInOutcome.SignupsPaused paused ->
                 IdentityAuthenticationToken.denied(Problem.PAUSED, paused.message());
+            case SignInOutcome.NumberCheck check -> {
+                security.record(SecurityLog.Kind.SIGN_IN_REFUSED, check.userId(), "number_check");
+                yield IdentityAuthenticationToken.denied(
+                        Problem.NUMBER_CHECK_REQUIRED,
+                        NUMBER_CHECK + (check.maskedEmail().isEmpty() ? "." : ", " + check.maskedEmail() + "."));
+            }
             case SignInOutcome.EmailNotVerified _ -> {
                 security.record(SecurityLog.Kind.SIGN_IN_REFUSED, null, "email_not_verified");
                 yield IdentityAuthenticationToken.denied(Problem.EMAIL_NOT_VERIFIED, EMAIL_NOT_VERIFIED);
@@ -76,17 +92,11 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
     }
 
     /**
-     * How this sign-in happened, from Identity Platform's {@code firebase.sign_in_provider} claim: Google, or
-     * an email link (the provider id Identity Platform gives it is {@code password}; we have no passwords).
-     * Any other provider is left out rather than guessed.
+     * How this sign-in happened, from Identity Platform's {@code firebase.sign_in_provider} claim: Google, an email link
+     * (the provider id Identity Platform gives it is {@code password}; we have no passwords) or an SMS code ({@code
+     * phone}).
      */
     static List<String> signInMethods(Jwt token) {
-        var firebase = token.getClaimAsMap("firebase");
-        var provider = firebase == null ? null : firebase.get("sign_in_provider");
-        return switch (String.valueOf(provider)) {
-            case "google.com" -> List.of("google");
-            case "password" -> List.of("email-link");
-            default -> List.of();
-        };
+        return WaysIn.method(WaysIn.provider(token));
     }
 }

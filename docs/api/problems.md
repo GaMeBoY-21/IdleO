@@ -18,6 +18,14 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/notices-changed` | 409 | The Terms or privacy notice changed | The versions accepted aren't the ones in force any more. Read GET /v1/me's `notices` and accept those. |
 | `/problems/age-not-confirmed` | 422 | Age not confirmed | An account is only for people of the minimum age in `notices.minimumAge`; confirm it with the first acceptance. |
 | `/problems/fresh-sign-in-required` | 403 | Sign in again first | This needs a sign-in in the last 10 minutes, in a browser. Sign out, sign in again, and retry. |
+| `/problems/number-check-required` | 403 | Sign in with your email once | This phone number hadn't signed in for a long time, and numbers are given to new people. Sign in once with the account's email (a link to it, or Google); after that the number works as before. |
+| `/problems/email-required` | 403 | Add your email first | Before the first top-up or payout, add an email to the account and verify it, once: receipts, invoices, security notices and account recovery go to it. |
+| `/problems/account-check-required` | 403 | Support has to check the account | The account was signed in to by a phone number that had been unused for a long time, and it has no email to check with. Top-ups, payouts and changes to the ways in wait until support has checked it. |
+| `/problems/last-way-in` | 409 | That's the last way in | Removing it would leave no way to sign in. Add another way in first. |
+| `/problems/email-kept` | 409 | The email can be changed, not removed | Receipts, invoices, security notices and account recovery go to the account's email, so it can be changed to another address but not removed. |
+| `/problems/phone-codes-paused` | 503 | Phone sign-in is paused for now | We've sent as many sign-in codes as we send in a day. Use Google or an email link for now; `Retry-After` says when codes start again. |
+| `/problems/account-has-history` | 409 | Both accounts have been used | The other account has money, sessions, laptops, payouts or an open report, so it can't be closed to move its email or number. Ask support; accounts with history are never merged by code. |
+| `/problems/sign-in-proof-invalid` | 400 | That sign-in can't be used | The other account's sign-in is missing, expired, not recent, or is this same account. Sign in to it again and retry. |
 | `/problems/export-in-progress` | 409 | An export is being made | Your last export isn't ready yet. One is made at a time; it's emailed when it is. |
 | `/problems/export-too-soon` | 429 | One export a day | An export can be asked for once a day. `Retry-After` says when the next one can be. |
 | `/problems/deletion-blocked` | 409 | The account can't be deleted yet | Something has to end first. `blockers` lists each, with what to do. |

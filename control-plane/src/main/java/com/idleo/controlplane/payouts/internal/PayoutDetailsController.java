@@ -71,6 +71,8 @@ class PayoutDetailsController {
     private final IdempotentRequests idempotency;
     private final FreshSignIn fresh;
 
+    private final com.idleo.controlplane.identity.AccountReadiness readiness;
+
     PayoutDetailsController(
             Pans pans,
             PayoutMethods methods,
@@ -80,7 +82,9 @@ class PayoutDetailsController {
             AccountProfiles profiles,
             Markets markets,
             IdempotentRequests idempotency,
-            FreshSignIn fresh) {
+            FreshSignIn fresh,
+            com.idleo.controlplane.identity.AccountReadiness readiness) {
+        this.readiness = readiness;
         this.pans = pans;
         this.methods = methods;
         this.properties = properties;
@@ -249,6 +253,7 @@ class PayoutDetailsController {
             Authentication authentication,
             @Valid @RequestBody StartOnboarding request) {
         requireFresh(authentication);
+        readiness.requireForMoney(user.id());
         try {
             return new Onboarding(accounts.onboard(user.id(), request.name(), request.taxType(), request.taxNumber()));
         } catch (Pans.Malformed malformed) {
@@ -276,6 +281,8 @@ class PayoutDetailsController {
         if (!profiles.of(user.id()).inIndia()) {
             throw ApiProblem.invalid("pan", "is India's: outside India, set up payouts under Payout details.");
         }
+        // Email before money (ADR 0068): payout details wait for a verified email.
+        readiness.requireForMoney(user.id());
         try {
             return PanView.of(pans.submit(user.id(), request.pan(), request.name()));
         } catch (Pans.Malformed malformed) {
@@ -297,6 +304,7 @@ class PayoutDetailsController {
             @RequestHeader(name = IdempotentRequests.HEADER, required = false) @Nullable String idempotencyKey,
             @Valid @RequestBody CheckUpi request) {
         return idempotency.execute(IDEMPOTENCY_TABLE, user.id(), idempotencyKey, request, () -> {
+            readiness.requireForMoney(user.id());
             var method = refusing(() -> methods.check(user.id(), request.vpa()));
             return ResponseEntity.created(URI.create("/v1/payout-details")).body(UpiView.of(method));
         });

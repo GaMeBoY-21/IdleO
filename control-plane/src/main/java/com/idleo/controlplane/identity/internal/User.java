@@ -19,8 +19,15 @@ record User(
         Instant updatedAt,
         @Version @Nullable Long version) {
 
-    static User newUser(UUID id, UserStatus status, @Nullable String email, @Nullable String displayName, Instant now) {
-        return new User(id, status.dbValue(), email, true, displayName, now, now, null);
+    /** A new account; a phone sign-up has no email until the person adds one (ADR 0068). */
+    static User newUser(
+            UUID id,
+            UserStatus status,
+            @Nullable String email,
+            boolean emailVerified,
+            @Nullable String displayName,
+            Instant now) {
+        return new User(id, status.dbValue(), email, emailVerified, displayName, now, now, null);
     }
 
     UserStatus userStatus() {

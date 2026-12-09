@@ -2,7 +2,7 @@
 
 **Nothing from this runbook is ever committed.** Your project id and the web app's settings go only into two gitignored files, `control-plane/.env` and `web/.env.local`, and later into the production environment's variables. Claude Code doesn't touch your Google account and never asks for a key; you do every step yourself.
 
-The control plane accepts ID tokens from Google Identity Platform, using Google sign-in and passwordless email links, with no passwords (ADR 0009). The Google Cloud console's labels change from time to time; if one below has moved, look for the same setting nearby.
+The control plane accepts ID tokens from Google Identity Platform, using Google sign-in, passwordless email links and codes texted to a phone, with no passwords (ADRs 0009, 0068). The Google Cloud console's labels change from time to time; if one below has moved, look for the same setting nearby.
 
 It takes about 20 minutes. At the end you sign in to the local web app with your own Google account (section 10).
 
@@ -34,9 +34,10 @@ Google sign-in shows this screen to the person signing in. Do it before adding t
 Under **Identity Platform → Providers**:
 1. **Add a provider → Google.** Enable it. The console fills in the web client for you; if it asks for a "Web SDK configuration", leave the defaults. Save.
 2. **Add a provider → Email / Password.** Enable it with **Email link (passwordless sign-in)** turned on. Leave **Password** sign-in off. Save.
-3. Leave every other provider off, including **Phone**. Phone verification comes later, with host payouts.
+3. **Add a provider → Phone** (ADR 0068), and set it up as the ADR's console steps say: the SMS region policy allowing India only, reCAPTCHA SMS defense on **Enforce**, test numbers, and a budget alert. Each real text costs money.
+4. Leave every other provider off (no anonymous sign-in, no password, no other identity provider): the control plane refuses a token from any other provider anyway.
 
-Check the provider list: Google and Email (link only) are enabled, and no password sign-in is.
+Check the provider list: Google, Email (link only) and Phone are enabled, and no password sign-in is.
 
 ## 5. Set the authorized domains
 
@@ -90,7 +91,7 @@ Both files are gitignored. Run `git status` and confirm neither ever shows up. F
 
 Plain `./start.sh` keeps the development sign-in server. Your project is used by `./start.sh --real`, with every other real service ([real-services.md](real-services.md)); it needs those services' settings too, and lists what's missing.
 
-It checks that `localhost` is an authorised domain, that phone sign-in is off, and that the two files name the same project.
+It checks that `localhost` is an authorised domain and that the two files name the same project.
 
 ## 10. Check it worked
 

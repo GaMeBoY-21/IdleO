@@ -83,7 +83,7 @@ class IdentityPersonalData implements PersonalData {
                         "account",
                         rows.one(
                                 jdbc,
-                                "select id, email, display_name, status, created_at, updated_at"
+                                "select id, email, phone_number, array_to_string(ways_in, ',') as ways_in, display_name, status, created_at, updated_at"
                                         + " from identity.users where id = :user",
                                 params)),
                 new Part(
@@ -93,6 +93,14 @@ class IdentityPersonalData implements PersonalData {
                                 jdbc,
                                 "select issuer, subject, created_at, last_sign_in_at, signed_in_at"
                                         + " from identity.external_identities where user_id = :user order by created_at",
+                                params)),
+                new Part(
+                        "account",
+                        "passkeys",
+                        rows.list(
+                                jdbc,
+                                "select name, created_at, last_used_at from identity.user_passkeys"
+                                        + " where user_id = :user order by created_at",
                                 params)),
                 new Part(
                         "account",
@@ -187,7 +195,11 @@ class IdentityPersonalData implements PersonalData {
                         "identity.external_identities",
                         "identity.activation_attempts",
                         "identity.user_sides",
-                        "identity.idempotency_keys")) {
+                        "identity.idempotency_keys",
+                        "identity.user_passkeys",
+                        "identity.user_passkey_challenges",
+                        "identity.passkey_proofs",
+                        "identity.way_in_permits")) {
                     jdbc.sql("delete from " + table + " where user_id = :user")
                             .param("user", userId)
                             .update();
@@ -198,6 +210,7 @@ class IdentityPersonalData implements PersonalData {
                 jdbc.sql("""
                                 update identity.users
                                 set status = 'erased', email = null, display_name = null, email_verified = false,
+                                    phone_number = null, ways_in = '{}', number_check = null, number_check_since = null,
                                     updated_at = :now, version = version + 1
                                 where id = :user and status <> 'erased'
                                 """).param("now", now).param("user", userId).update();

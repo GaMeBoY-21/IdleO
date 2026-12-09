@@ -130,6 +130,13 @@ class EmailSamples {
                                 + " If it wasn't, write to us from Help.",
                         "/account/"));
         samples.put(
+                NotificationKind.WAYS_IN_CHANGED,
+                new Message(
+                        "A way to sign in changed",
+                        "Your phone number was added as a way to sign in on 9 Dec 2026, 14:05. If that was you, there's"
+                                + " nothing to do. Not you? Sign out everywhere on Account, then write to us from Help.",
+                        "/account/"));
+        samples.put(
                 NotificationKind.IMAGE_BLOCKED,
                 new Message(
                         "Your image was blocked",

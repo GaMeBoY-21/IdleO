@@ -94,3 +94,21 @@ tests:
       - eval_time: 100m
         alertname: HostCertificateFlapping
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'identity_phone_codes_refused_total{job="control-plane",reason="cap",instance="a"}'
+        values: '0x10 1x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PhoneCodesCapReached
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: PhoneCodesCapReached
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: "The day's phone sign-in codes are used up; phone sign-in is paused until midnight UTC."
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#phone-codes-cap-reached
+      - eval_time: 100m
+        alertname: PhoneCodesCapReached
+        exp_alerts: []

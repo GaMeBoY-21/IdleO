@@ -4,10 +4,13 @@ import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.identity.SecurityLog;
+import java.sql.Array;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,17 +23,20 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <ul>
  *   <li>Two first requests at once still make one user. The unique (issuer, subject) constraint
  *       decides; the loser's transaction rolls back and it re-reads the winner's row.
- *   <li>A new account needs a verified email.
+ *   <li>A new account needs a verified email, or a phone number the provider proved by SMS in this sign-in (ADR 0068).
  *   <li>A new (issuer, subject) is never linked to an existing user by email; that's how accounts get
- *       taken over. Linking happens only in the provider move's controlled migration (ADR 0009).
+ *       taken over. Ways in are linked at the provider, by the person proving each one while signed in, so one provider
+ *       user, one (issuer, subject), holds them all (ADR 0068).
  *   <li>While access is by invitation ({@code identity.invite-only}) a new user is {@code waiting}, until an
  *       invite code activates them.
  *   <li>{@code last_sign_in_at} is written at most once a minute per identity, so requests aren't
  *       writes.
  *   <li>A token whose {@code auth_time} is newer than any before it for this identity is a new sign-in: it goes in
- *       the security log (ADR 0037), once, and the person is told when it's from a new device ({@link NewDevices}).
- *   <li>The provider's verified email is the account's: when a token brings a different one, the account takes it
- *       and the change goes in the security log.
+ *       the security log (ADR 0037), once, and the person is told when it's from a new device ({@link NewDevices}). A
+ *       phone sign-in to an account unused for long is checked once, in case the number was given to someone new
+ *       ({@link NumberChecks}).
+ *   <li>The provider's verified email, number and ways in are the account's ({@link WayInFollower}), read only from a
+ *       token issued after the last one they were read from.
  *   <li>Once the account signed out everywhere, a token from a sign-in before then ({@code auth_time}, which a
  *       refreshed token keeps) is refused, however fresh the token itself: only signing in again comes back in.
  * </ul>
@@ -47,9 +53,10 @@ class SignInService {
     private final Clock clock;
     private final IdentityProperties properties;
     private final SecurityLog security;
-
     private final Flags flags;
     private final NewDevices devices;
+    private final WayInFollower follower;
+    private final NumberChecks numberChecks;
 
     SignInService(
             JdbcClient jdbc,
@@ -60,7 +67,9 @@ class SignInService {
             IdentityProperties properties,
             SecurityLog security,
             Flags flags,
-            NewDevices devices) {
+            NewDevices devices,
+            WayInFollower follower,
+            NumberChecks numberChecks) {
         this.devices = devices;
         this.flags = flags;
         this.properties = properties;
@@ -70,20 +79,31 @@ class SignInService {
         this.transactions = transactions;
         this.ids = ids;
         this.clock = clock;
+        this.follower = follower;
+        this.numberChecks = numberChecks;
     }
 
     SignInOutcome signIn(SignInClaims claims) {
         var existing = find(claims);
         if (existing.isPresent()) {
-            if (signedOut(existing.get(), claims)) {
-                return new SignInOutcome.SignedOut(existing.get().userId());
+            var identity = existing.get();
+            if (signedOut(identity, claims)) {
+                return new SignInOutcome.SignedOut(identity.userId());
             }
-            touch(existing.get());
-            signedIn(existing.get(), claims);
-            followEmail(existing.get(), claims);
-            return outcome(existing.get());
+            touch(identity);
+            var checkStarted = signedIn(identity, claims);
+            if (identity.status() != UserStatus.ERASED) {
+                follower.follow(identity.userId(), identity.known(), claims);
+            }
+            if (checkStarted || NumberChecks.EMAIL.equals(identity.numberCheck())) {
+                var check = numberChecks.standing(identity.userId(), claims);
+                if (check.isPresent()) {
+                    return new SignInOutcome.NumberCheck(identity.userId(), check.get());
+                }
+            }
+            return outcome(identity);
         }
-        if (!claims.emailVerified()) {
+        if (!claims.mayStartAnAccount()) {
             return new SignInOutcome.EmailNotVerified();
         }
         var paused = flags.pause(Flag.SIGNUPS);
@@ -110,7 +130,11 @@ class SignInService {
             var userId = ids.newId();
             var identityId = ids.newId();
             var newStatus = properties.inviteOnly() ? UserStatus.WAITING : UserStatus.ACTIVE;
-            users.save(User.newUser(userId, newStatus, claims.email(), claims.displayName(), now));
+            var verified = claims.emailVerified()
+                    && claims.email() != null
+                    && !claims.email().isBlank();
+            users.save(User.newUser(
+                    userId, newStatus, verified ? claims.email() : null, verified, claims.displayName(), now));
             int inserted = jdbc.sql("""
                             insert into identity.external_identities
                                 (id, user_id, issuer, subject, created_at, last_sign_in_at, signed_in_at)
@@ -128,7 +152,8 @@ class SignInService {
                 status.setRollbackOnly();
                 return Optional.<Created>empty();
             }
-            security.record(SecurityLog.Kind.SIGN_IN, userId, "first");
+            follower.first(userId, claims);
+            security.record(SecurityLog.Kind.SIGN_IN, userId, claims.phoneProven() ? "first_phone" : "first");
             return Optional.of(new Created(userId, identityId));
         });
     }
@@ -136,7 +161,8 @@ class SignInService {
     private Optional<KnownIdentity> find(SignInClaims claims) {
         return jdbc.sql("""
                         select e.id, e.user_id, e.last_sign_in_at, e.signed_in_at, u.status, u.email,
-                            u.tokens_valid_after
+                            u.email_verified, u.tokens_valid_after, u.phone_number, u.ways_in, u.ways_in_seen_at,
+                            u.number_check
                         from identity.external_identities e
                         join identity.users u on u.id = e.user_id
                         where e.issuer = :issuer and e.subject = :subject
@@ -149,28 +175,47 @@ class SignInService {
                         rs.getTimestamp("last_sign_in_at").toInstant(),
                         instant(rs.getTimestamp("signed_in_at")),
                         UserStatus.fromDb(rs.getString("status")),
-                        rs.getString("email"),
-                        instant(rs.getTimestamp("tokens_valid_after"))))
+                        instant(rs.getTimestamp("tokens_valid_after")),
+                        new WayInFollower.Known(
+                                rs.getBoolean("email_verified") ? rs.getString("email") : null,
+                                rs.getString("phone_number"),
+                                ways(rs.getArray("ways_in")),
+                                instant(rs.getTimestamp("ways_in_seen_at"))),
+                        rs.getString("number_check")))
                 .optional();
+    }
+
+    private static Set<WaysIn.Way> ways(@Nullable Array array) throws SQLException {
+        return WaysIn.fromCodes(array == null ? null : (String[]) array.getArray());
     }
 
     /** A sign-in from before the account signed out everywhere, or one that doesn't say when it was. */
     private static boolean signedOut(KnownIdentity identity, SignInClaims claims) {
-        var after = identity.tokensValidAfter();
-        return after != null && (claims.authTime() == null || claims.authTime().isBefore(after));
+        return endedBy(identity.tokensValidAfter(), claims.authTime());
+    }
+
+    /**
+     * Whether "sessions valid after" ends a sign-in at {@code authTime}: one from before it, or one that doesn't say when
+     * it was. The line itself is kept: a sign-in at that very second is the one that set it, and carries on.
+     */
+    static boolean endedBy(@Nullable Instant validAfter, @Nullable Instant authTime) {
+        return validAfter != null && (authTime == null || authTime.isBefore(validAfter));
     }
 
     private static @Nullable Instant instant(java.sql.@Nullable Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
     }
 
-    /** A newer {@code auth_time} than this identity has had: recorded once, whichever request sees it first. */
-    private void signedIn(KnownIdentity identity, SignInClaims claims) {
+    /**
+     * A newer {@code auth_time} than this identity has had: recorded once, whichever request sees it first. A phone sign-in
+     * may start the recycled-number check, judged by when the account was last used, before this request touched it.
+     */
+    private boolean signedIn(KnownIdentity identity, SignInClaims claims) {
         var authTime = claims.authTime();
         if (authTime == null || (identity.signedInAt() != null && !authTime.isAfter(identity.signedInAt()))) {
-            return;
+            return false;
         }
-        transactions.executeWithoutResult(status -> {
+        return Boolean.TRUE.equals(transactions.execute(status -> {
             int updated = jdbc.sql("""
                             update identity.external_identities set signed_in_at = :authTime
                             where id = :id and (signed_in_at is null or signed_in_at < :authTime)
@@ -180,34 +225,12 @@ class SignInService {
                     .update();
             if (updated == 1) {
                 devices.signedIn(identity.userId());
+                if (identity.status() != UserStatus.ERASED) {
+                    return numberChecks.afterSignIn(identity.userId(), identity.lastSignInAt(), claims);
+                }
             }
-        });
-    }
-
-    /** The provider verified a different email for this identity: the account takes it. */
-    private void followEmail(KnownIdentity identity, SignInClaims claims) {
-        var email = claims.email();
-        if (!claims.emailVerified()
-                || email == null
-                || email.isBlank()
-                || identity.status() == UserStatus.ERASED
-                || email.equalsIgnoreCase(identity.email())) {
-            return;
-        }
-        transactions.executeWithoutResult(status -> {
-            int updated = jdbc.sql("""
-                            update identity.users
-                            set email = :email, email_verified = true, updated_at = :now, version = version + 1
-                            where id = :id and email is distinct from :email and status <> 'erased'
-                            """)
-                    .param("email", email)
-                    .param("now", java.sql.Timestamp.from(Instant.now(clock)))
-                    .param("id", identity.userId())
-                    .update();
-            if (updated == 1) {
-                security.record(SecurityLog.Kind.EMAIL_CHANGED, identity.userId());
-            }
-        });
+            return false;
+        }));
     }
 
     private void touch(KnownIdentity identity) {
@@ -241,6 +264,7 @@ class SignInService {
             Instant lastSignInAt,
             @Nullable Instant signedInAt,
             UserStatus status,
-            @Nullable String email,
-            @Nullable Instant tokensValidAfter) {}
+            @Nullable Instant tokensValidAfter,
+            WayInFollower.Known known,
+            @Nullable String numberCheck) {}
 }

@@ -170,7 +170,8 @@ class MarketStore implements Markets {
                         Markets.of(PayoutBy.class, rs.getString("payout_provider")),
                         Markets.of(TaxBy.class, rs.getString("tax_rules")),
                         Locale.forLanguageTag(rs.getString("language")),
-                        rs.getString("legal_texts")),
+                        rs.getString("legal_texts"),
+                        rs.getString("calling_code")),
                 changed == null ? null : changed.toInstant(),
                 rs.getLong("version"));
     }

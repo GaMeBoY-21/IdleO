@@ -60,6 +60,7 @@ class AccessMatrixTests {
         owned("/v1/images/", "select id from images.images where user_id = ?");
         owned("/v1/me/enforcements/", "select id from trust.enforcements where user_id = ?");
         owned("/v1/me/exports/", "select id from privacy.exports where user_id = ?");
+        owned("/v1/me/passkeys/", "select id from identity.user_passkeys where user_id = ?");
         owned("/v1/payout-details/upi-checks/", "select id from payouts.methods where user_id = ?");
         owned("/v1/sessions/", "select id from sessions.sessions where renter_id = ?");
         owned("/v1/support/tickets/", "select id from support.tickets where user_id = ?");
@@ -84,7 +85,9 @@ class AccessMatrixTests {
             "POST /v1/host-links/{id}/approve",
             "linking by approval (ADR 0032): approving makes the machine the approver's own",
             "POST /v1/host-links/{id}/deny",
-            "linking by approval (ADR 0032): denying only ends the request");
+            "linking by approval (ADR 0032): denying only ends the request",
+            "POST /v1/me/ways-in/{way}/permits",
+            "not an id (ADR 0068): the way is google, email or phone, and only ever one of the caller's own");
 
     /** Bodies that pass validation, so a write reaches its owner check rather than stopping at a 400. */
     private static final Map<String, String> BODIES = Map.ofEntries(

@@ -38,10 +38,8 @@ def sign_in():
         return "Firebase doesn't know VITE_FIREBASE_API_KEY (web/.env.local)"
     if "localhost" not in project.get("authorizedDomains", []):
         return "localhost isn't one of the Firebase project's authorised domains"
-    # With no number in it this can send nothing. A project with phone sign-in off says so; any other answer means it's on.
-    _, phone = call(f"{base}/accounts:sendVerificationCode?key={key}", b"{}", {"Content-Type": "application/json"})
-    if "OPERATION_NOT_ALLOWED" not in (phone.get("error") or {}).get("message", ""):
-        return "phone sign-in looks on in the Firebase project, and SMS costs money: turn the Phone provider off"
+    # Phone sign-in may be on (ADR 0068): texts past a project's first 10 a day cost money, so the real profile asks for at
+    # most 10 codes a day (application-real.yaml), and test numbers send none (docs/runbooks/real-services.md).
     return None
 
 

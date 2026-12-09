@@ -19,7 +19,8 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 
 /**
  * The checks every ID token passes after its signature, per Google's rules for third-party
- * verification (ADR 0009), which any OIDC provider also meets.
+ * verification (ADR 0009), which any OIDC provider also meets, and the sign-in providers we accept (ADR 0068). A
+ * provider move's new issuer maps its own claim to these when the move is built (ADR 0009's exit plan).
  */
 final class IdTokenValidators {
 
@@ -37,7 +38,19 @@ final class IdTokenValidators {
                 new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, aud -> aud != null && aud.contains(audience)),
                 new JwtClaimValidator<Instant>(JwtClaimNames.IAT, iat -> iat != null && notInTheFuture(iat, clock)),
                 new JwtClaimValidator<String>(JwtClaimNames.SUB, sub -> sub != null && !sub.isBlank()),
-                optionalAuthTime(clock)));
+                optionalAuthTime(clock),
+                enabledProvider()));
+    }
+
+    /**
+     * Only the sign-in providers we turned on (ADR 0068, {@link WaysIn#PROVIDERS}): an anonymous sign-in, a custom
+     * token or any provider switched on by mistake is refused like a bad token, before it can reach an account.
+     */
+    private static OAuth2TokenValidator<Jwt> enabledProvider() {
+        return token -> WaysIn.PROVIDERS.contains(WaysIn.provider(token))
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                        OAuth2ErrorCodes.INVALID_TOKEN, "The token's sign-in provider is not one we accept", null));
     }
 
     /**

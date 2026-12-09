@@ -101,6 +101,15 @@ public interface PersonalData {
     default void erase(UUID userId, ErasureStep step) {}
 
     /**
+     * Whether the account has a history this module keeps (ADR 0068): bought credit, a laptop, payout details or a payout.
+     * An account with none, and no {@link #blockers}, is empty: it may be closed at once so its email or number moves to
+     * the person's other account. Sessions paid for with free credit alone, and the free credit itself, aren't history.
+     */
+    default boolean hasHistory(UUID userId) {
+        return false;
+    }
+
+    /**
      * Before a scheduled erasure checks its blockers: start what has to finish first, so a blocker can clear (ADR 0039:
      * bought credit refunded to where it was paid from). Called each time the erasure looks, so it starts things once.
      */

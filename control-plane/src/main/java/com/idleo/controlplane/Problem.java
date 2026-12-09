@@ -83,6 +83,53 @@ public enum Problem {
             HttpStatus.FORBIDDEN,
             "Sign in again first",
             "This needs a sign-in in the last 10 minutes, in a browser. Sign out, sign in again, and retry."),
+    NUMBER_CHECK_REQUIRED(
+            "number-check-required",
+            HttpStatus.FORBIDDEN,
+            "Sign in with your email once",
+            "This phone number hadn't signed in for a long time, and numbers are given to new people. Sign in once with "
+                    + "the account's email (a link to it, or Google); after that the number works as before."),
+    EMAIL_REQUIRED(
+            "email-required",
+            HttpStatus.FORBIDDEN,
+            "Add your email first",
+            "Before the first top-up or payout, add an email to the account and verify it, once: receipts, invoices, "
+                    + "security notices and account recovery go to it."),
+    ACCOUNT_CHECK_REQUIRED(
+            "account-check-required",
+            HttpStatus.FORBIDDEN,
+            "Support has to check the account",
+            "The account was signed in to by a phone number that had been unused for a long time, and it has no email "
+                    + "to check with. Top-ups, payouts and changes to the ways in wait until support has checked it."),
+    LAST_WAY_IN(
+            "last-way-in",
+            HttpStatus.CONFLICT,
+            "That's the last way in",
+            "Removing it would leave no way to sign in. Add another way in first."),
+    EMAIL_KEPT(
+            "email-kept",
+            HttpStatus.CONFLICT,
+            "The email can be changed, not removed",
+            "Receipts, invoices, security notices and account recovery go to the account's email, so it can be changed "
+                    + "to another address but not removed."),
+    PHONE_CODES_PAUSED(
+            "phone-codes-paused",
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "Phone sign-in is paused for now",
+            "We've sent as many sign-in codes as we send in a day. Use Google or an email link for now; `Retry-After` "
+                    + "says when codes start again."),
+    ACCOUNT_HAS_HISTORY(
+            "account-has-history",
+            HttpStatus.CONFLICT,
+            "Both accounts have been used",
+            "The other account has money, sessions, laptops, payouts or an open report, so it can't be closed to move "
+                    + "its email or number. Ask support; accounts with history are never merged by code."),
+    SIGN_IN_PROOF_INVALID(
+            "sign-in-proof-invalid",
+            HttpStatus.BAD_REQUEST,
+            "That sign-in can't be used",
+            "The other account's sign-in is missing, expired, not recent, or is this same account. Sign in to it again "
+                    + "and retry."),
     EXPORT_IN_PROGRESS(
             "export-in-progress",
             HttpStatus.CONFLICT,
