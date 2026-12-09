@@ -33,7 +33,7 @@ export interface InputFact {
   files: number | null;
 }
 
-const filesOf = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
+const filesOf = (count: number) => (count === 1 ? "1 file" : `${count} files`);
 
 /** "4.2 GB · 9 files", "68 KB", "From your link"; "Uploaded" while the upload isn't read yet. */
 export function inputLine(fact: InputFact): string {

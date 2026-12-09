@@ -38,7 +38,7 @@ export function Notices() {
           rows={4}
           value={people}
           onChange={(event) => setPeople(event.target.value)}
-          hint={`${ids.length} ${ids.length === 1 ? "person" : "people"}`}
+          hint={ids.length === 1 ? "1 person" : `${ids.length} people`}
         />
         <Field
           label="Subject"
@@ -69,7 +69,11 @@ export function Notices() {
         open={confirming}
         onOpenChange={setConfirming}
         title="Email the notice"
-        change={`"${subject || "(no subject)"}" goes by email to ${ids.length} ${ids.length === 1 ? "person" : "people"}. It can't be taken back.`}
+        change={
+          ids.length === 1
+            ? `"${subject || "(no subject)"}" goes by email to 1 person. It can't be taken back.`
+            : `"${subject || "(no subject)"}" goes by email to ${ids.length} people. It can't be taken back.`
+        }
         confirm="Send it"
         destructive
         onConfirm={async (reason) => {

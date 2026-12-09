@@ -9,6 +9,7 @@ import { readable } from "@/lib/states";
 export const WORDS: Record<string, string> = {
   promotions: "Promotions",
   bank: "Bank",
+  bank_account_closed: "Bank account closed",
   CANCELLED: "Cancelled",
   COMPLETED: "Completed",
   ENDED_REFUNDED: "Ended and refunded",

@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
  * answers is left out, as are code, logs, the product's name and what `translate="no"` marks.
  */
 const NAMES =
-  /\b(IdleO|idleo|NVIDIA|GeForce|RTX|GTX|Laptop|GPU|Ti|Super|Windows|Linux|Google|GitHub|Razorpay(X)?|Stripe|UPI|PAN|GSTIN?|TDS|CSV|PDF|API|SDK|CLI|JSON|USD|INR|EUR|JPY|BHD|GBP|IST|UTC|GMT|GMV|WSL|[KMGT]i?B|Mbit|ms?|min|h|am|pm|AM|PM|GeoNames|CC BY)\b/gi;
+  /\b(IdleO|idleo|NVIDIA|GeForce|RTX|GTX|Laptop|GPU|Ti|Super|Windows|Linux|Google|GitHub|Razorpay(X)?|Stripe|UPI|PAN|GSTIN?|TDS|CSV|PDF|API|SDK|CLI|JSON|USD|INR|EUR|JPY|BHD|GBP|IST|UTC|GMT|GMV|WSL|PCIe|[KMGT]i?B|Mbit|ms?|min|h|am|pm|AM|PM|GeoNames|CC BY)\b/gi;
 
 /** A date in the made-up English is an English one: the right-to-left language's are Arabic, where one written by hand shows. */
 const DATES =
@@ -40,6 +40,10 @@ export class Given {
 }
 
 export async function untranslated(page: Page, given: Given, english: boolean): Promise<string[]> {
+  // Signed out, nobody's language is known.
+  if (new URL(page.url()).pathname.startsWith("/sign-in/")) {
+    return [];
+  }
   const shown = await page
     .evaluate(() => {
       const found: string[] = [];
@@ -68,7 +72,13 @@ export async function untranslated(page: Page, given: Given, english: boolean): 
   return [
     ...new Set(
       shown
-        .map((text) => text.replace(/\s+/g, " ").trim())
+        // An id is cut to its end, "…0000cccc".
+        .map((text) =>
+          text
+            .replace(/…[0-9a-f]+/g, "")
+            .replace(/\s+/g, " ")
+            .trim(),
+        )
         // A pseudo-sentence, whole or a piece of one around an element, has marks on its letters.
         .filter((text) => /[A-Za-z]{3}/.test(text) && text.normalize("NFD") === text && !/[[\]~]/.test(text))
         .filter((text) =>

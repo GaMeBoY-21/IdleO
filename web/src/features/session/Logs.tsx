@@ -120,7 +120,9 @@ export function Logs({
           <span className="font-medium text-ink-subtle">
             {newest?.kind === "line"
               ? ` · ${newest.text}`
-              : ` · ${formatCount(count)} ${count === 1 ? "line" : "lines"}`}
+              : count === 1
+                ? " · 1 line"
+                : ` · ${formatCount(count)} lines`}
           </span>
         </span>
         <ChevronDown

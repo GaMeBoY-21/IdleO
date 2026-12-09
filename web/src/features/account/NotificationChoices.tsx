@@ -84,11 +84,11 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
                   )}
                 </span>
               </DataCell>
-              {CHANNELS.map(({ channel, label }) => (
+              {CHANNELS.map(({ channel }) => (
                 <DataCell key={channel} numeric className="w-20">
                   <span className="inline-flex">
                     <SwitchBox
-                      label={`${item.title}: ${label.toLowerCase()}`}
+                      label={channel === "email" ? `${item.title}: email` : `${item.title}: in the app`}
                       checked={item[channel]}
                       locked={item.locked}
                       disabled={save.isPending}

@@ -52,7 +52,8 @@ export function ServicesTile({
             {/* Its line is kept from the start, so the cost arriving moves nothing. */}
             <span className="mt-auto min-h-5 text-small text-ink-subtle tabular">
               {sentence(serviceTime(catalog, service.id))}
-              {cost ? ` · ${cost}` : ""}
+              {cost && " · "}
+              {cost}
             </span>
           </TileLink>
         );

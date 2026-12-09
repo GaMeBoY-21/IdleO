@@ -141,7 +141,7 @@ const dialogOpen = (page: Page): Promise<number> =>
     DIALOG,
   );
 
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}|[[\]~]/gu, "");
 
 /** Something a person could truly type in this field, by what it's called and what it takes. */
 export async function plausible(field: Locator): Promise<string> {
