@@ -172,7 +172,7 @@ function Answer({ link }: { link: HostLink }) {
 function Approve({ link }: { link: HostLink }) {
   const gpu = link.gpus.at(0);
   const band = useGpuPriceBand(gpu);
-  const draft = useListingDraft(undefined, band);
+  const draft = useListingDraft(undefined, band, gpu === undefined);
   const approve = useApproveHostLink(link.id);
   const deny = useDenyHostLink(link.id);
   const [name, setName] = useState(link.machineName);

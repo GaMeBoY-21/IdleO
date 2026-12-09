@@ -32,9 +32,14 @@ const DEFAULT_KEEP_FREE = 20;
 /**
  * The state of a price and limits form: what the person has changed, over what the machine already has, or the middle
  * of the suggested band, or ₹7.20 an hour when there is no band. Shared by a machine's own screen, the last step of adding
- * one, and the approval page of a link (ADR 0032), whose machine isn't a host yet.
+ * one, and the approval page of a link (ADR 0032), whose machine isn't a host yet. `noBand`: there's none to ask for (a laptop
+ * that reported no GPU), so it's as if the band couldn't be found.
  */
-export function useListingDraft(listing: Listing | null | undefined, band: UseQueryResult<PriceBand>) {
+export function useListingDraft(
+  listing: Listing | null | undefined,
+  band: UseQueryResult<PriceBand>,
+  noBand = false,
+) {
   const [edits, setEdits] = useState<{ price?: number; temp?: number; keepFree?: string }>({});
   const steps = priceSteps(
     band.data?.currency ?? listing?.currency ?? region().currency,
@@ -42,7 +47,7 @@ export function useListingDraft(listing: Listing | null | undefined, band: UseQu
   );
   const bandMiddle = band.data
     ? Math.round((band.data.lowPerHour + band.data.highPerHour) / 2 / steps.step) * steps.step
-    : band.isError
+    : band.isError || noBand
       ? FALLBACK_STEPS * steps.step
       : null;
   const price = edits.price ?? listing?.pricePerHour ?? bandMiddle;
@@ -61,6 +66,7 @@ export function useListingDraft(listing: Listing | null | undefined, band: UseQu
     keepFreeText,
     keepFree,
     keepFreeError,
+    noBand,
     change: (next: typeof edits) => setEdits((current) => ({ ...current, ...next })),
     /** Whether it can be saved: a price is known and the disk to keep free is in range. */
     valid: price !== null && keepFree !== null && keepFreeError === undefined,
@@ -181,7 +187,7 @@ export function ListingFields({
                 an hour. A lower price gets picked more often.
               </>
             )
-          ) : band.isError ? (
+          ) : band.isError || draft.noBand ? (
             "We can't suggest a price until the host app has connected. A lower price gets picked more often."
           ) : (
             "Looking up what others charge…"
