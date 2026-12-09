@@ -506,7 +506,8 @@ class AbuseReviewTests {
     void aHeldAccountSeesItsStatusAndKeepsItsPrivacyRightsAndSupportAndNothingElse() throws Exception {
         var session = runCode();
         reviews.onAbuse(hostId, signal(session, AbuseSignal.Kind.KIND_PROCESS_HASH, "a listed build", true));
-        var asRenter = renter.bearer();
+        // A hold signs every device out (ADR 0068): the person signs in again to see why.
+        var asRenter = TestUsers.signInAgain(renter).bearer();
 
         // The account, told it's suspended (a ban says the same); nothing that books, uploads or hosts.
         mvc.perform(get("/v1/me").header("Authorization", asRenter))

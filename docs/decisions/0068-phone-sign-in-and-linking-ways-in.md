@@ -83,6 +83,10 @@ on screen are the same for every number.
 **Passkeys** are a quick fresh sign-in, never a way to sign in: proving one (`POST /v1/me/passkeys/proofs`) makes this
 sign-in count as fresh for ten minutes.
 
+**A browser's sign-in only.** Asking a permit, moving a way in off another account and every passkey call
+(`/v1/me/passkeys`, its registrations, assertions and proofs) are `@BrowserSignInOnly` (ADR 0025): an API key can't
+loosen how its owner signs in.
+
 **Not now:** passwords, passkey sign-in, WhatsApp codes, our own SMS gateway, phone sign-in on the admin site.
 
 ## Alternatives considered

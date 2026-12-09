@@ -148,6 +148,15 @@ class KeyRouteTests {
                         "DELETE /v1/me/deletion",
                         // Ending every sign-in (ADR 0062): a key can't sign its owner out.
                         "POST /v1/me/sign-out-everywhere",
+                        // How the person signs in (ADR 0068): a permit, a move, and their passkeys.
+                        "POST /v1/me/ways-in/{way}/permits",
+                        "POST /v1/me/account-moves",
+                        "GET /v1/me/passkeys",
+                        "POST /v1/me/passkeys",
+                        "POST /v1/me/passkeys/registrations",
+                        "POST /v1/me/passkeys/assertions",
+                        "POST /v1/me/passkeys/proofs",
+                        "DELETE /v1/me/passkeys/{id}",
                         // Where a host's payouts go, and giving earnings up (ADR 0040).
                         "PUT /v1/payout-details/pan",
                         "POST /v1/payout-details/onboarding",
@@ -165,7 +174,8 @@ class KeyRouteTests {
             var path = route.substring(route.indexOf(' ') + 1)
                     .replace(
                             "{id}",
-                            route.contains("cli-logins") ? loginId : route.contains("host-links") ? linkId : host);
+                            route.contains("cli-logins") ? loginId : route.contains("host-links") ? linkId : host)
+                    .replace("{way}", "phone");
             for (var spelling : spellings(path)) {
                 var routed = reaches(method, spelling, route);
                 var request = request(
