@@ -262,7 +262,11 @@ function Approve({ link }: { link: HostLink }) {
             block
             busy={approve.isPending}
             disabled={!ready || deny.isPending}
-            why={deny.isPending ? "It's being declined." : "Give it a name and a price first."}
+            why={
+              deny.isPending
+                ? "It's being declined."
+                : "Give it a name, a price and how much disk to keep free, as each field asks."
+            }
           >
             Approve and start earning
           </Button>
