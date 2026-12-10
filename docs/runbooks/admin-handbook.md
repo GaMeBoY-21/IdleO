@@ -1,6 +1,6 @@
 # The admin handbook
 
-One page per role: what each does daily and weekly, and where. Press `?` on any screen for its keys and its runbook. Permissions are the matrix's (`control-plane/src/test/resources/admin-permission-matrix.csv`); this says what the work is.
+One page per role: what each does daily and weekly, and where. Every screen, the roles and the approvals are described in [the console's guide](../guides/admin-console.md). Press `?` on any screen for its keys and its runbook. Permissions are the matrix's (`control-plane/src/test/resources/admin-permission-matrix.csv`); this says what the work is.
 
 ## Owner
 
