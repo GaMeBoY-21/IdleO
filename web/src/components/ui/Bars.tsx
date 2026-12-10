@@ -43,7 +43,11 @@ export function Bars({ bars, label, tall = false }: { bars: Bar[]; label: string
             />
             <span
               aria-hidden="true"
-              className={cn("text-caption", now ? "font-medium text-ink" : "text-ink-subtle")}
+              // Within its own column: a longer date ("17 أغسطس") wraps there instead of running into the next.
+              className={cn(
+                "max-w-full text-center text-caption leading-tight",
+                now ? "font-medium text-ink" : "text-ink-subtle",
+              )}
             >
               {bar.label}
             </span>

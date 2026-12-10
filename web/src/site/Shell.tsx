@@ -47,7 +47,7 @@ const FOOTER = [
       { href: PRIVACY, label: "Privacy" },
       { href: `${PRIVACY}#do-not-sell`, label: "Do not sell or share" },
       { href: SECURITY, label: "Security" },
-      { href: SECURITY_TXT, label: "security.txt" },
+      { href: SECURITY_TXT, label: "security.txt", code: true },
     ],
   },
 ] as const;
@@ -137,6 +137,7 @@ export function Shell({
                 <a
                   key={item.href}
                   href={item.href}
+                  translate={"code" in item ? "no" : undefined}
                   className="mk-u flex min-h-control items-center self-start text-ink-subtle hover:text-ink pointer-coarse:min-h-touch"
                 >
                   {item.label}

@@ -32,8 +32,10 @@ export function ImageFindings({
       </p>
       {result && (
         <p className="text-ink-subtle">
-          <span className="break-all">{shortDigest(result.digest)}</span> ·{" "}
-          {imageSize(result.compressedBytes)} · {result.layers} layers
+          <span className="break-all" translate="no">
+            {shortDigest(result.digest)}
+          </span>{" "}
+          · {imageSize(result.compressedBytes)} · {result.layers} layers
           {result.cudaNeeded ? ` · CUDA ${result.cudaNeeded}` : ""}
           {result.workingDir ? ` · runs in ${result.workingDir}` : ""}
         </p>

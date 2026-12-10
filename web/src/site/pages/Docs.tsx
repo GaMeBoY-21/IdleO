@@ -8,7 +8,7 @@ import { column, heading, link, readable } from "../ui";
 export function Docs({ page, pages }: { page: DocPage; pages: DocPage[] }) {
   return (
     <div className={`${column} ${readable} py-8 md:py-12 xl:flex xl:gap-12`}>
-      <nav aria-label="Docs" className="mb-8 xl:mb-0 xl:w-menu xl:shrink-0">
+      <nav aria-label="Docs" className="mb-8 xl:mb-0 xl:w-menu xl:shrink-0" data-docs>
         <p className="mb-2 text-eyebrow text-ink-subtle">Docs</p>
         <ul className="flex flex-wrap gap-2 xl:flex-col xl:gap-1">
           {pages.map((item) => (

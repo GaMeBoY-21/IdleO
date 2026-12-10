@@ -117,7 +117,10 @@ export function Logs({
         <ScrollText aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
         <span className="min-w-0 flex-1 truncate">
           <span className="font-semibold">Logs</span>
-          <span className="font-medium text-ink-subtle">
+          <span
+            className="font-medium text-ink-subtle"
+            translate={newest?.kind === "line" ? "no" : undefined}
+          >
             {newest?.kind === "line"
               ? ` · ${newest.text}`
               : count === 1

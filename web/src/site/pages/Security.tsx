@@ -79,7 +79,7 @@ export function Security() {
         </p>
         <p className={`${muted} max-w-prose`}>
           The same, for tools:{" "}
-          <a className={link} href="/.well-known/security.txt">
+          <a className={link} href="/.well-known/security.txt" translate="no">
             /.well-known/security.txt
           </a>
           .

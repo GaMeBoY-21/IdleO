@@ -128,7 +128,9 @@ export function Outputs({ id }: { id: string }) {
                     onClick={(event) => void open(event, file.path)}
                     className="flex min-h-14 items-center gap-2 py-2 hover:underline"
                   >
-                    <span className="min-w-0 flex-1 text-body font-semibold break-all">{file.path}</span>
+                    <span className="min-w-0 flex-1 text-body font-semibold break-all" translate="no">
+                      {file.path}
+                    </span>
                     <span className="text-small text-ink tabular">{formatBytes(file.sizeBytes)}</span>
                     <Download aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
                   </a>

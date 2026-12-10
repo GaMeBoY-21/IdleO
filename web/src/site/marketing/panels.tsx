@@ -155,7 +155,7 @@ export function SessionPanel() {
       <div className="mk-mono h-18 overflow-hidden rounded-card border border-hairline bg-canvas px-4 text-caption text-ink-subtle">
         <div className="flex flex-col gap-1 py-4" data-alive="log">
           {LOG.map(([left, right]) => (
-            <span key={left} className="flex justify-between gap-4">
+            <span key={left} className="flex justify-between gap-4" translate="no">
               <span>{left}</span>
               <span className="text-ink-muted">{right}</span>
             </span>
