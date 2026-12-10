@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { formatCount } from "@/lib/region";
 
 /**
@@ -6,7 +7,7 @@ import { formatCount } from "@/lib/region";
  * Money is `formatMoney` (money.ts); times are time.ts.
  */
 export function count(n: number, singular: string, plural = `${singular}s`): string {
-  return `${formatCount(n)} ${n === 1 ? singular : plural}`;
+  return `${formatCount(n)} ${say(n === 1 ? singular : plural)}`;
 }
 
 export function percent(n: number): string {

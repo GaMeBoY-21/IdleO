@@ -46,7 +46,8 @@ function shown(node: ts.Node): boolean {
     return ts.isJsxElement(parent.parent) || ts.isJsxFragment(parent.parent);
   }
   if (ts.isCallExpression(parent)) {
-    return parent.expression.getText() === "say";
+    // count(n, "day") says its noun (src/lib/format.ts).
+    return ["say", "count"].includes(parent.expression.getText());
   }
   if (ts.isTemplateSpan(parent)) {
     return reads(template(parent.parent)) || shown(parent.parent);
@@ -133,6 +134,11 @@ function visit(node: ts.Node): void {
     return;
   } else if (ts.isStringLiteralLike(node) && (reads(node.text) || shown(node))) {
     add(node.text);
+    // count(n, "day") with no plural makes "days".
+    const call = node.parent;
+    if (ts.isCallExpression(call) && call.expression.getText() === "count" && call.arguments.length === 2) {
+      add(`${node.text}s`);
+    }
   } else if (ts.isTemplateExpression(node) && (reads(template(node)) || shown(node))) {
     add(template(node));
   }

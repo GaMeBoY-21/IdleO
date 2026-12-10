@@ -1,4 +1,4 @@
-import { WORDS } from "../src/features/admin/words";
+import { WORDS } from "../src/features/admin/word-list";
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,

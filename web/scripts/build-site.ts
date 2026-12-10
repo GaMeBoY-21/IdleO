@@ -102,6 +102,16 @@ const spoken = ["en", ...languages()];
 const folder = (language: string) => (language === "en" ? "" : `/${language}`);
 
 function document(page: PageDef, body: string, language = "en", say = (text: string) => text): string {
+  // The title whole when it's a sentence of its own, else part by part ("Terms · IdleO" is "{0} · {1}", with no words).
+  const titleIn = (title: string): string => {
+    const whole = say(title);
+    return whole !== title
+      ? whole
+      : title
+          .split(" · ")
+          .map((part) => say(part))
+          .join(" · ");
+  };
   const url = `${siteUrl}${folder(language)}${page.path}`;
   const others =
     spoken.length > 1
@@ -129,13 +139,13 @@ function document(page: PageDef, body: string, language = "en", say = (text: str
     <meta http-equiv="Content-Security-Policy" content="${csp}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>${escape(say(page.title))}</title>
+    <title>${escape(titleIn(page.title))}</title>
     <meta name="description" content="${escape(say(page.description))}" />
     <link rel="canonical" href="${url}" />
 ${others}    <meta property="og:site_name" content="${escape(brand.name)}" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="${language === "en" ? "en_IN" : language.replace("-", "_")}" />
-    <meta property="og:title" content="${escape(say(page.title))}" />
+    <meta property="og:title" content="${escape(titleIn(page.title))}" />
     <meta property="og:description" content="${escape(say(page.description))}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${siteUrl}/og-image.png" />
