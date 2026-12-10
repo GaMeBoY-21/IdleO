@@ -1,9 +1,9 @@
 name: copy images
 
-# The images the tests and checks pull, copied once each by its digest from Docker Hub to this repository's packages, so no
-# run waits on Docker Hub's limits or a mirror's cache: grafana/otel-lgtm 0.39.0 to its own package, and every other one to
-# ghcr.io/gameboy-21/ci-images, one tag each (name-version). A copy keeps its digest, so what's pinned is the same image;
-# the run fails if one doesn't. Run by hand; the list below is all it copies.
+# The images the tests and checks pull, copied once each by its digest from Docker Hub to this repository's one package for
+# them, ghcr.io/gameboy-21/ci-images, one tag each (name-version), so no run waits on Docker Hub's limits or a mirror's
+# cache. A copy keeps its digest, so what's pinned is the same image; the run fails if one doesn't. Run by hand; the list
+# below is all it copies.
 on:
   workflow_dispatch:
 
@@ -41,7 +41,7 @@ jobs:
             echo "copied: $1 = $digest"
           }
           ci=ghcr.io/gameboy-21/ci-images
-          copy ghcr.io/gameboy-21/otel-lgtm:0.39.0 grafana/otel-lgtm@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+          copy "$ci:otel-lgtm-0.39.0" grafana/otel-lgtm@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
           copy "$ci:trivy-0.76.1" aquasec/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c
           copy "$ci:mailpit-v1.33.0" axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
           copy "$ci:registry-2" library/registry@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
