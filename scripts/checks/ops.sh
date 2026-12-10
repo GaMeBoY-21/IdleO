@@ -9,7 +9,7 @@ quiet_entry ops "$@"
 set -- ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 cd "$(dirname "$0")/../.."
 root="$(pwd)"
-lgtm=grafana/otel-lgtm:0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+lgtm=ghcr.io/gameboy-21/otel-lgtm:0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
 alertmanager=mirror.gcr.io/prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
 for image in "$lgtm" "$alertmanager"; do
   grep -qF "$image" control-plane/compose.yaml || { echo "ops: $image isn't compose.yaml's" >&2; exit 1; }
