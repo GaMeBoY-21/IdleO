@@ -28,7 +28,8 @@ class ComposeImageTests {
         // So is the development image registry (ADR 0035).
         assertThat(compose).containsPattern("image: ghcr\\.io/gameboy-21/ci-images:registry-2@sha256:[0-9a-f]{64}");
         // And the observability stack and its alert sender (ADR 0036).
-        assertThat(compose).containsPattern("image: ghcr\\.io/gameboy-21/otel-lgtm:[0-9.]+@sha256:[0-9a-f]{64}");
+        assertThat(compose)
+                .containsPattern("image: ghcr\\.io/gameboy-21/ci-images:otel-lgtm-[0-9.]+@sha256:[0-9a-f]{64}");
         assertThat(compose)
                 .containsPattern("image: ghcr\\.io/gameboy-21/ci-images:alertmanager-v[0-9.]+@sha256:[0-9a-f]{64}");
     }

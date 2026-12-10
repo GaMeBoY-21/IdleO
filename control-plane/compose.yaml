@@ -126,7 +126,7 @@ services:
     # an OpenTelemetry collector on 4317 and 4318, which the local profile finds by this image and sends to. Prometheus
     # evaluates ops/alerts and tells alertmanager; Grafana shows ops/grafana's dashboards. Only ./start.sh runs it
     # (profile observability); the end-to-end stack leaves it out.
-    image: ghcr.io/gameboy-21/otel-lgtm:0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+    image: ghcr.io/gameboy-21/ci-images:otel-lgtm-0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
     profiles: [observability]
     environment:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
