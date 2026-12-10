@@ -72,7 +72,8 @@ export const Select = forwardRef<
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-message`}
-        className={cn(control, error && "border-danger ring-1 ring-danger")}
+        // As wide as its longest option at most its container: a long one in a longer language never widens the page.
+        className={cn(control, "max-w-full", error && "border-danger ring-1 ring-danger")}
         {...props}
       >
         {children}

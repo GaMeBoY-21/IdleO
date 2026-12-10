@@ -102,11 +102,13 @@ export function Button({
   return (
     <span className={cn("group relative inline-flex", block && "flex w-full")}>
       {button}
-      {/* Beside the button, not in it: its description, never part of its name; shown on hover and on focus. */}
+      {/* Beside the button, not in it: its description, never part of its name; shown on hover and on focus. On a touch
+          screen, where nothing hovers and a button may be at either edge, it's a bar across the foot of the screen
+          instead, so a longer language's reason is never off it. */}
       <span
         id={whyId}
         role="tooltip"
-        className="pointer-events-none absolute end-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100"
+        className="pointer-events-none absolute end-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:fixed pointer-coarse:start-4 pointer-coarse:end-4 pointer-coarse:bottom-4 pointer-coarse:mb-0 pointer-coarse:w-auto pointer-coarse:max-w-none"
       >
         {why}
       </span>
