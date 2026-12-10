@@ -34,7 +34,7 @@ FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd
 # libstdc++ were only ever findings for the scanner. The JRE's own text layout (AWT's HarfBuzz, which shapes the PDFs' Indian
 # and Arabic letters) runs here without fontconfig or a system font: PdfText gives it its faces from the jar. A new native
 # dependency is checked the same way before it ships.
-FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:e6b0f82595aa1edde72c8054de7a9dca30f0f8f54820c37a167c0ddfc21c5c67
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:a6d287ece9070d33e24682f426e24c95f3ee30ca5a5ffc0826d6be87aba0441b
 ARG VERSION=development
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="idleo-control-plane" \
