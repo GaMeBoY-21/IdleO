@@ -3430,6 +3430,49 @@ paths:
         idToken: []
       tags:
       - adminNotices
+  /admin/v1/number-checks:
+    get:
+      operationId: adminNumberChecksList
+      parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: sort
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminNumberCheckPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminNumberChecks
   /admin/v1/passkeys:
     get:
       operationId: adminPasskeyList
@@ -7189,6 +7232,40 @@ paths:
   /admin/v1/users/{id}/number-check/clear:
     post:
       operationId: adminUsersClearNumberCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminUsers
+  /admin/v1/users/{id}/number-check/refuse:
+    post:
+      operationId: adminUsersRefuseNumberCheck
       parameters:
       - in: path
         name: id
@@ -11023,6 +11100,7 @@ components:
           - "null"
           enum:
           - support
+          - refused
         phoneNumber:
           type:
           - string
@@ -14008,6 +14086,49 @@ components:
       - noticeId
       - sent
       - withoutAddress
+    AdminNumberCheck:
+      type: object
+      properties:
+        displayName:
+          type:
+          - string
+          - "null"
+        phoneNumber:
+          type:
+          - string
+          - "null"
+        since:
+          type: string
+          format: date-time
+        state:
+          type: string
+        status:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+      required:
+      - since
+      - state
+      - status
+      - userId
+      - version
+    AdminNumberCheckPage:
+      type: object
+      properties:
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminNumberCheck"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - checks
     AdminPanReview:
       type: object
       properties:
@@ -16701,6 +16822,7 @@ components:
           enum:
           - email
           - support
+          - refused
         phoneNumber:
           type:
           - string
@@ -20845,6 +20967,7 @@ components:
           - /problems/number-check-required
           - /problems/email-required
           - /problems/account-check-required
+          - /problems/number-refused
           - /problems/last-way-in
           - /problems/email-kept
           - /problems/phone-codes-paused

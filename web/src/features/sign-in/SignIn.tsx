@@ -89,6 +89,12 @@ export function SignIn() {
             your email, and then your phone works again.
           </Banner>
         )}
+        {search.get("check") === "refused" && (
+          <Banner tone="warning">
+            This phone number can&apos;t sign in to the account it reached: support found it isn&apos;t that
+            account&apos;s number any more. If the account is yours, use its other way in.
+          </Banner>
+        )}
         {search.get("expired") && (
           <Banner tone="warning">Your sign-in has expired. Sign in again to carry on.</Banner>
         )}

@@ -126,6 +126,14 @@ class AccountCheckRequired(IdleoError):
     title = "Support has to check the account"
 
 
+class NumberRefused(IdleoError):
+    """This number can't sign in to this account (HTTP 403)."""
+
+    slug = "number-refused"
+    status = 403
+    title = "This number can't sign in to this account"
+
+
 class LastWayIn(IdleoError):
     """That's the last way in (HTTP 409)."""
 
@@ -926,6 +934,7 @@ __all__ = [
     "NumberCheckRequired",
     "EmailRequired",
     "AccountCheckRequired",
+    "NumberRefused",
     "LastWayIn",
     "EmailKept",
     "PhoneCodesPaused",
@@ -1042,6 +1051,7 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "number-check-required": NumberCheckRequired,
     "email-required": EmailRequired,
     "account-check-required": AccountCheckRequired,
+    "number-refused": NumberRefused,
     "last-way-in": LastWayIn,
     "email-kept": EmailKept,
     "phone-codes-paused": PhoneCodesPaused,

@@ -14,6 +14,7 @@
   { "slug": "number-check-required", "status": 403, "title": "Sign in with your email once" },
   { "slug": "email-required", "status": 403, "title": "Add your email first" },
   { "slug": "account-check-required", "status": 403, "title": "Support has to check the account" },
+  { "slug": "number-refused", "status": 403, "title": "This number can't sign in to this account" },
   { "slug": "last-way-in", "status": 409, "title": "That's the last way in" },
   { "slug": "email-kept", "status": 409, "title": "The email can be changed, not removed" },
   { "slug": "phone-codes-paused", "status": 503, "title": "Phone sign-in is paused for now" },

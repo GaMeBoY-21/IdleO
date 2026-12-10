@@ -31,6 +31,7 @@ export const RUNBOOKS: Record<string, { file: string; title: string }> = {
   "/admin/tax/": { file: "sending-the-ca-pack.md", title: "Sending the CA pack" },
   "/admin/markets/": { file: "markets.md", title: "Opening a country" },
   "/admin/sanctions/": { file: "sanctions.md", title: "A sanctions match" },
+  "/admin/number-checks/": { file: "number-checks.md", title: "A recycled phone number" },
   "/admin/flags/": { file: "maintenance-mode.md", title: "Maintenance mode" },
   "/admin/invites/": { file: "invites.md", title: "Invites" },
   "/admin/notices/": { file: "admin.md", title: "The admin console" },

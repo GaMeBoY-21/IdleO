@@ -28,6 +28,8 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "email-required": "Add your email address in Account first: receipts and payout notices go there.",
   "account-check-required":
     "We're checking this account after a sign-in with an old phone number. Write to us from Help to finish.",
+  "number-refused":
+    "This number can't sign in to that account any more. If the account is yours, use its other way in.",
   "last-way-in": "That's your only way to sign in. Add another one first, then remove this one.",
   "email-kept": "Your email address can be changed, not removed: receipts and notices go there.",
   "phone-codes-paused": "We can't send phone codes just now. Use Google or email for now.",

@@ -43,6 +43,7 @@ export const SCREENS: Record<string, string | null> = {
   "/admin/tax/": CONSOLE_MODULE,
   "/admin/markets/": CONSOLE_MODULE,
   "/admin/sanctions/": CONSOLE_MODULE,
+  "/admin/number-checks/": CONSOLE_MODULE,
   "/admin/flags/": CONSOLE_MODULE,
   "/admin/invites/": CONSOLE_MODULE,
   "/admin/audit/": CONSOLE_MODULE,

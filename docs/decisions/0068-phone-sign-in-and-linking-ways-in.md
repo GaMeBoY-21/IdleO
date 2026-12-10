@@ -75,7 +75,11 @@ The button sets it, and so do a change of a way in, a suspension or a ban, and a
 **Recycled numbers.** A phone sign-in to an account none of whose ways in or API keys were used for 90 days
 (`identity.phone.recheck-unused-for`): with a verified email, the account asks for one email sign-in first (403
 `number-check-required`; any later non-phone sign-in clears it); without one, it lets the person in but holds top-ups,
-payouts and changes to ways in (`account-check-required`) until support clears it (audited).
+payouts and changes to ways in (`account-check-required`) until support decides, from the console's number checks queue
+(a `WorkQueue` on `AdminListing`, due within two days). Support asks the person what only the owner would know, then
+clears the check, or refuses the number: every sign-in ends, the API keys made since the check began are revoked, and a
+phone sign-in to the account is refused (403 `number-refused`) until support clears it or the account's number is removed
+or changed; its other ways in still sign in. Each decision is audited and in the security log.
 
 **No account enumeration.** Asking for a code answers the same for a number with an account and one without; the words
 on screen are the same for every number.
@@ -99,6 +103,7 @@ loosen how its owner signs in.
 - **Our own limits only.** They don't stop a script that calls the provider directly with the public API key; the
   region policy and reCAPTCHA SMS defense do, and they're the provider's. Ours keep the bill and the people in check.
 - **Refusing a recycled number outright.** It would lock out the real owner who simply hadn't signed in for a while.
+  Support refuses one only after asking the person.
 
 ## Consequences
 
@@ -111,5 +116,5 @@ loosen how its owner signs in.
 - Open question: a change made straight at the provider (`verifyBeforeUpdateEmail` called with a stolen session) can't be
   refused by us; we sign out every device, log it and tell the person, and the provider emails the old address. A
   blocking function at the provider would refuse it outright.
-- Open question: the old-number check asks support to clear a phone-only account; the console has the action, but no queue
-  lists the accounts waiting for it yet.
+- The new holder of a refused number can't make an account with it: the number stays on the old account until its owner
+  removes it there. They sign up with Google or an email link.

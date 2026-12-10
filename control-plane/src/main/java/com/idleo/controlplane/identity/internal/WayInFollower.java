@@ -167,6 +167,16 @@ class WayInFollower {
             if (updated == 0) {
                 return;
             }
+            if (!Objects.equals(phone, known.phone())) {
+                // A number support refused (ADR 0068) was removed or changed: the account's new number isn't refused.
+                int cleared = jdbc.sql("""
+                                update identity.users set number_check = null, number_check_since = null
+                                where id = :id and number_check = 'refused'
+                                """).param("id", userId).update();
+                if (cleared == 1) {
+                    security.record(SecurityLog.Kind.NUMBER_CHECK_CLEARED, userId, "number_changed");
+                }
+            }
             if (!sameEmail && known.email() != null) {
                 security.record(SecurityLog.Kind.EMAIL_CHANGED, userId);
             }

@@ -90,6 +90,9 @@ class SignInService {
             if (signedOut(identity, claims)) {
                 return new SignInOutcome.SignedOut(identity.userId());
             }
+            if (NumberChecks.REFUSED.equals(identity.numberCheck()) && WaysIn.PHONE.equals(claims.provider())) {
+                return new SignInOutcome.NumberRefused(identity.userId());
+            }
             touch(identity);
             var checkStarted = signedIn(identity, claims);
             if (identity.status() != UserStatus.ERASED) {

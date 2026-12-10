@@ -24,6 +24,8 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
     static final String EMAIL_NOT_VERIFIED =
             "Your email address must be verified with the sign-in provider before you can use this account.";
 
+    static final String NUMBER_REFUSED = "Support found this number isn't this account's any more.";
+
     static final String NUMBER_CHECK =
             "This number hasn't signed in here for a while. To check it's still yours, sign in once with this account's"
                     + " email";
@@ -78,6 +80,10 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
                 yield IdentityAuthenticationToken.denied(
                         Problem.NUMBER_CHECK_REQUIRED,
                         NUMBER_CHECK + (check.maskedEmail().isEmpty() ? "." : ", " + check.maskedEmail() + "."));
+            }
+            case SignInOutcome.NumberRefused refused -> {
+                security.record(SecurityLog.Kind.SIGN_IN_REFUSED, refused.userId(), "number_refused");
+                yield IdentityAuthenticationToken.denied(Problem.NUMBER_REFUSED, NUMBER_REFUSED);
             }
             case SignInOutcome.EmailNotVerified _ -> {
                 security.record(SecurityLog.Kind.SIGN_IN_REFUSED, null, "email_not_verified");

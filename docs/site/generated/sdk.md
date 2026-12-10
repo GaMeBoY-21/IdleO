@@ -393,6 +393,7 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `NumberCheckRequired` | `number-check-required` | 403 | 1 |
 | `EmailRequired` | `email-required` | 403 | 1 |
 | `AccountCheckRequired` | `account-check-required` | 403 | 1 |
+| `NumberRefused` | `number-refused` | 403 | 1 |
 | `LastWayIn` | `last-way-in` | 409 | 1 |
 | `EmailKept` | `email-kept` | 409 | 1 |
 | `PhoneCodesPaused` | `phone-codes-paused` | 503 | 1 |

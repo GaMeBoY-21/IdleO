@@ -159,6 +159,12 @@ export function WaysIn({ me }: { me: Me }) {
           Write to us from Help.
         </Banner>
       )}
+      {me.signIn.numberCheck === "refused" && (
+        <Banner tone="warning">
+          Support found the phone number on this account isn&apos;t yours any more, so it can&apos;t sign in
+          here. Remove it, or change it to your number.
+        </Banner>
+      )}
       {error && (
         <div className="flex flex-col gap-2 py-2">
           <Banner tone="danger">{error}</Banner>

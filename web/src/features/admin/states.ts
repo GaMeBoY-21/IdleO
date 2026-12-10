@@ -117,6 +117,12 @@ const CONSOLE_STATES = {
     cleared: { label: "Someone else", tone: "neutral" },
     confirmed: { label: "Confirmed", tone: "danger" },
   },
+  /** A recycled phone number's check (ADR 0068). */
+  numberCheck: {
+    support: { label: "To check", tone: "warning" },
+    refused: { label: "Refused", tone: "danger" },
+    email: { label: "Waiting for email", tone: "neutral" },
+  },
   flag: {
     running: { label: "On", tone: "success" },
     paused: { label: "Paused", tone: "danger" },

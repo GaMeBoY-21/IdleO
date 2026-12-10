@@ -40,8 +40,13 @@ public interface SecurityLog {
         WAY_IN_CHANGED,
         /** A phone sign-in reached an account unused for long: {@code email} or {@code support} must clear it. */
         NUMBER_CHECK_STARTED,
-        /** It was cleared: by an email sign-in ({@code email}) or by support ({@code support}). */
+        /**
+         * It was cleared: by an email sign-in ({@code email}), by support ({@code support}), or, once refused, by the
+         * account's number being removed or changed ({@code number_changed}).
+         */
         NUMBER_CHECK_CLEARED,
+        /** Support found the number isn't the account's: every sign-in ended, and phone sign-ins are refused. */
+        NUMBER_CHECK_REFUSED,
         PASSKEY_ADDED,
         PASSKEY_REMOVED,
         /** A passkey tap stood in for signing in again, before something that needs a fresh sign-in. */

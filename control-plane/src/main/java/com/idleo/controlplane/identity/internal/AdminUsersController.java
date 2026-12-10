@@ -129,7 +129,7 @@ class AdminUsersController {
             @ArraySchema(schema = @Schema(allowableValues = {"google", "email", "phone"}))
             List<String> waysIn,
 
-            @Schema(allowableValues = {"email", "support"}) @Nullable
+            @Schema(allowableValues = {"email", "support", "refused"}) @Nullable
             String numberCheck) {}
 
     /**
@@ -251,8 +251,9 @@ class AdminUsersController {
     }
 
     /**
-     * Clears the recycled-number hold (ADR 0068) once support has checked the person on the phone is the account's: its
-     * top-ups, payouts and ways in carry on. 409 {@code action-refused} when there's none to clear.
+     * Clears the recycled-number hold (ADR 0068), or a refusal, once support has checked the person on the phone is the
+     * account's: its top-ups, payouts, ways in and phone sign-in carry on. 409 {@code action-refused} when there's none
+     * to clear.
      */
     @RequiresPermission(value = AdminPermission.USERS_UNSUSPEND, record = "user")
     @PostMapping("/{id}/number-check/clear")
@@ -263,6 +264,24 @@ class AdminUsersController {
         find(id);
         if (!numberChecks.clear(id, request.reason(), audit.admin(admin))) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, "This account has no number check for support to clear.");
+        }
+        return find(id);
+    }
+
+    /**
+     * Refuses a recycled number (ADR 0068) when support found the person on the phone isn't the account's: every sign-in
+     * ends, the API keys made since the check began are revoked, and the number can't sign in to the account until a
+     * clear. 409 {@code action-refused} when there's no hold to refuse.
+     */
+    @RequiresPermission(value = AdminPermission.USERS_SUSPEND, record = "user")
+    @PostMapping("/{id}/number-check/refuse")
+    AdminUser refuseNumberCheck(
+            @AuthenticationPrincipal CurrentUser admin,
+            @PathVariable UUID id,
+            @Valid @RequestBody AdminReason request) {
+        find(id);
+        if (!numberChecks.refuse(id, request.reason(), audit.admin(admin))) {
+            throw ApiProblem.of(Problem.ACTION_REFUSED, "This account has no number check waiting for support.");
         }
         return find(id);
     }

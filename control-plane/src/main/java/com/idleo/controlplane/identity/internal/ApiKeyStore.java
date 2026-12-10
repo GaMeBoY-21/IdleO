@@ -173,6 +173,25 @@ class ApiKeyStore {
                 == 1;
     }
 
+    /**
+     * Revokes every key of the person's made at or after {@code since}, in the caller's transaction: those a recycled
+     * number's new holder could have made (ADR 0068). How many it revoked.
+     */
+    int revokeMadeSince(UUID userId, Instant since) {
+        int revoked = jdbc.sql("""
+                        update identity.api_keys set revoked_at = :now
+                        where user_id = :user and created_at >= :since and revoked_at is null
+                        """)
+                .param("now", Timestamp.from(Instant.now(clock)))
+                .param("user", userId)
+                .param("since", Timestamp.from(since))
+                .update();
+        for (int i = 0; i < revoked; i++) {
+            security.record(SecurityLog.Kind.API_KEY_REVOKED, userId);
+        }
+        return revoked;
+    }
+
     /** The key behind a bearer value, if it's one that isn't revoked; marks it used, at most once a minute. */
     Optional<Use> use(String secret) {
         var found = jdbc.sql("""

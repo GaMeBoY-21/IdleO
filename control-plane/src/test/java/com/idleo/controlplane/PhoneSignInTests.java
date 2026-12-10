@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,6 +29,9 @@ class PhoneSignInTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    MutableClock clock;
+
     private final TestIssuers issuers = TestIssuers.get();
 
     private static String number() {
@@ -34,7 +39,12 @@ class PhoneSignInTests {
     }
 
     private String phoneToken(String subject, String number) {
+        return phoneToken(subject, number, Instant.now());
+    }
+
+    private String phoneToken(String subject, String number, Instant signedInAt) {
         return issuers.token(claims -> claims.subject(subject)
+                .claim("auth_time", signedInAt.getEpochSecond())
                 .claim("email", null)
                 .claim("email_verified", null)
                 .claim("phone_number", number)
@@ -123,5 +133,42 @@ class PhoneSignInTests {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("/problems/country-not-open"));
         askForCode("98765 43210", "device-" + UUID.randomUUID()).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void supportRefusingARecycledNumberEndsItsSignInsAndKeepsTheNumberOut() throws Exception {
+        var subject = UUID.randomUUID().toString();
+        var number = number();
+        var phone = phoneToken(subject, number);
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + phone)).andExpect(status().isOk());
+        var user = jdbc.queryForObject(
+                "select user_id from identity.external_identities where subject = ?", UUID.class, subject);
+        jdbc.update(
+                "update identity.users set number_check = 'support', number_check_since = now() where id = ?", user);
+
+        var admin = TestAdmins.signIn(mvc, jdbc, clock);
+        mvc.perform(admin.as(get("/admin/v1/number-checks").param("state", "support")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checks[?(@.userId == '" + user + "')].state")
+                        .value("support"));
+        mvc.perform(admin.as(post("/admin/v1/users/" + user + "/number-check/refuse"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"the caller couldn't say what the account was used for\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numberCheck").value("refused"));
+
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + phone)).andExpect(status().isUnauthorized());
+        var ended = jdbc.queryForObject(
+                        "select tokens_valid_after from identity.users where id = ?", Timestamp.class, user)
+                .toInstant();
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + phoneToken(subject, number, ended)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/number-refused"));
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from identity.audit_log where action = 'user.number_check_refused'"
+                                + " and target_id = ?",
+                        Integer.class,
+                        user.toString()))
+                .isEqualTo(1);
     }
 }

@@ -27,6 +27,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       held until support clears it, audited.
  * </ul>
  *
+ * <p>Support decides a held account from the console's queue: cleared, the number is the account's and everything carries
+ * on; refused ({@code refused}), it isn't, so every sign-in ends and no phone sign-in reaches the account until support
+ * clears it or the account's number is removed or changed, while its other ways in still sign in. Each is audited and in
+ * the security log.
+ *
  * "Unused" is the latest of the account's sign-ins' last requests and its API keys' last use, before this sign-in. This is
  * the only step added to anyone's sign-in, and only in this rare case.
  */
@@ -35,11 +40,13 @@ class NumberChecks {
 
     static final String EMAIL = "email";
     static final String SUPPORT = "support";
+    static final String REFUSED = "refused";
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final SecurityLog security;
     private final SignOuts signOuts;
+    private final ApiKeyStore apiKeys;
     private final AuditTrail audit;
     private final IdentityProperties properties;
     private final Clock clock;
@@ -49,6 +56,7 @@ class NumberChecks {
             TransactionTemplate transactions,
             SecurityLog security,
             SignOuts signOuts,
+            ApiKeyStore apiKeys,
             AuditTrail audit,
             IdentityProperties properties,
             Clock clock) {
@@ -56,6 +64,7 @@ class NumberChecks {
         this.transactions = transactions;
         this.security = security;
         this.signOuts = signOuts;
+        this.apiKeys = apiKeys;
         this.audit = audit;
         this.properties = properties;
         this.clock = clock;
@@ -158,30 +167,67 @@ class NumberChecks {
                 .single();
     }
 
-    /** Support clears the hold, with why, audited. False when there was none. */
+    /**
+     * Support clears the hold, or a refusal, with why, audited: the number is the account's after all. False when there was
+     * neither.
+     */
     boolean clear(UUID userId, String reason, AuditTrail.Actor admin) {
+        return decide(userId, null, reason, admin);
+    }
+
+    /**
+     * Support refuses the number: it isn't the account's. Every sign-in ends, the API keys made since the check began are
+     * revoked, and a phone sign-in is refused until support clears it (ADR 0068). False when the account had no hold to
+     * refuse.
+     */
+    boolean refuse(UUID userId, String reason, AuditTrail.Actor admin) {
+        return decide(userId, REFUSED, reason, admin);
+    }
+
+    private boolean decide(UUID userId, @Nullable String to, String reason, AuditTrail.Actor admin) {
         return Boolean.TRUE.equals(transactions.execute(status -> {
-            int cleared = jdbc.sql("""
-                            update identity.users set number_check = null, number_check_since = null,
-                                updated_at = :now, version = version + 1
-                            where id = :id and number_check = 'support'
+            var now = Instant.now(clock);
+            var open = jdbc.sql("""
+                            select number_check, number_check_since from identity.users
+                            where id = :id and number_check in ('support', 'refused') for update
                             """)
-                    .param("now", Timestamp.from(Instant.now(clock)))
                     .param("id", userId)
-                    .update();
-            if (cleared == 0) {
+                    .query((rs, n) -> new Held(
+                            rs.getString("number_check"),
+                            rs.getTimestamp("number_check_since").toInstant()))
+                    .optional();
+            if (open.isEmpty() || (to != null && !open.get().check().equals(SUPPORT))) {
                 return false;
             }
-            security.record(SecurityLog.Kind.NUMBER_CHECK_CLEARED, userId, SUPPORT);
+            var from = open.get().check();
+            jdbc.sql("""
+                            update identity.users set number_check = :to, number_check_since = :since,
+                                updated_at = :now, version = version + 1
+                            where id = :id
+                            """)
+                    .param("to", to)
+                    .param("since", to == null ? null : Timestamp.from(now))
+                    .param("now", Timestamp.from(now))
+                    .param("id", userId)
+                    .update();
+            if (to == null) {
+                security.record(SecurityLog.Kind.NUMBER_CHECK_CLEARED, userId, SUPPORT);
+            } else {
+                signOuts.endAllNow(userId);
+                apiKeys.revokeMadeSince(userId, open.get().since());
+                security.record(SecurityLog.Kind.NUMBER_CHECK_REFUSED, userId, SUPPORT);
+            }
             audit.record(new AuditTrail.Entry(
                     admin,
-                    "user.number_check_cleared",
+                    to == null ? "user.number_check_cleared" : "user.number_check_refused",
                     "user",
                     userId.toString(),
                     reason.strip(),
-                    Map.of("numberCheck", SUPPORT),
-                    Map.of()));
+                    Map.of("numberCheck", from),
+                    to == null ? Map.of() : Map.of("numberCheck", to)));
             return true;
         }));
     }
+
+    private record Held(String check, Instant since) {}
 }

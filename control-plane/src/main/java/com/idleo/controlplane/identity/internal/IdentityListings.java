@@ -14,6 +14,11 @@ class IdentityListings {
     }
 
     @Bean
+    AdminListing numberChecksListing() {
+        return AdminNumberChecksController.LIST;
+    }
+
+    @Bean
     AdminListing auditListing() {
         return AuditLogController.LIST;
     }

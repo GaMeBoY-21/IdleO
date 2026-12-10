@@ -113,7 +113,8 @@ class MeController {
      *
      * @param phoneNumber the number the provider proved, in E.164; none until one is added
      * @param waysIn {@code google}, {@code email} and {@code phone}, as the provider last said
-     * @param numberCheck {@code support} while top-ups, payouts and the ways in wait for support to check the account
+     * @param numberCheck {@code support} while top-ups, payouts and the ways in wait for support to check the account;
+     *     {@code refused} once support found the number isn't the account's, so it can't sign in to it
      */
     record AccountWaysIn(
             @Nullable String phoneNumber,
@@ -121,7 +122,8 @@ class MeController {
             @ArraySchema(schema = @Schema(allowableValues = {"google", "email", "phone"}))
             List<String> waysIn,
 
-            @Nullable @Schema(allowableValues = {"support"}) String numberCheck) {}
+            @Nullable @Schema(allowableValues = {"support", "refused"})
+            String numberCheck) {}
 
     private AccountWaysIn ways(UUID userId) {
         return jdbc.sql("select phone_number, ways_in, number_check from identity.users where id = :id")

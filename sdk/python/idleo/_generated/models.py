@@ -37,6 +37,7 @@ class AccountRegion(BaseModel):
 
 class NumberCheck(Enum):
     support = "support"
+    refused = "refused"
 
 
 class WaysInEnum(Enum):
@@ -1195,6 +1196,7 @@ class Type(Enum):
     field_problems_number_check_required = "/problems/number-check-required"
     field_problems_email_required = "/problems/email-required"
     field_problems_account_check_required = "/problems/account-check-required"
+    field_problems_number_refused = "/problems/number-refused"
     field_problems_last_way_in = "/problems/last-way-in"
     field_problems_email_kept = "/problems/email-kept"
     field_problems_phone_codes_paused = "/problems/phone-codes-paused"

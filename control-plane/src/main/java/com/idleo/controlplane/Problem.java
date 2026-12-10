@@ -101,6 +101,13 @@ public enum Problem {
             "Support has to check the account",
             "The account was signed in to by a phone number that had been unused for a long time, and it has no email "
                     + "to check with. Top-ups, payouts and changes to the ways in wait until support has checked it."),
+    NUMBER_REFUSED(
+            "number-refused",
+            HttpStatus.FORBIDDEN,
+            "This number can't sign in to this account",
+            "Support checked the account this number signed in to and found the number isn't the account's any more, so "
+                    + "it can't sign in to it. If the account is yours, sign in with its other way in, or write to "
+                    + "support from the Contact page."),
     LAST_WAY_IN(
             "last-way-in",
             HttpStatus.CONFLICT,
