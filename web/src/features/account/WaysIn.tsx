@@ -28,6 +28,7 @@ import { formatDay } from "@/lib/time";
 import { toast } from "@/lib/toast";
 import { appLink } from "@/lib/site-links";
 import { passkeysAvailable } from "@/lib/webauthn";
+import { UNDELIVERABLE } from "./words";
 import { ROW } from "./NameRow";
 
 const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
@@ -178,8 +179,15 @@ export function WaysIn({ me }: { me: Me }) {
       <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
         {WAYS.map((way) => {
           const has = ways.includes(way);
+          // The account's email is said here, and only here: on its own row, or on Google's when that's how it came.
           const detail =
-            way === "email" ? me.email : way === "phone" ? (me.signIn.phoneNumber ?? null) : null;
+            way === "email"
+              ? me.email
+              : way === "phone"
+                ? (me.signIn.phoneNumber ?? null)
+                : ways.includes("email")
+                  ? null
+                  : (me.email ?? null);
           return (
             <div key={way} className={ROW}>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -187,6 +195,9 @@ export function WaysIn({ me }: { me: Me }) {
                 <p className="text-small break-all text-ink-muted">
                   {has ? (detail ?? "Linked") : "Not added"}
                 </p>
+                {has && detail === me.email && me.emailUndeliverable && (
+                  <p className="text-small text-danger">{UNDELIVERABLE}</p>
+                )}
               </div>
               {!EDITS ? null : has ? (
                 <div className="flex shrink-0 gap-2">

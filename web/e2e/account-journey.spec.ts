@@ -60,7 +60,11 @@ test("a new account enters its invite code, edits its account and signs out", as
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
-  await expect(page.getByRole("main").getByText(`${who}@example.com`, { exact: true })).toBeVisible();
+  // The email is said once, among the ways to sign in.
+  await expect(page.getByRole("main").getByText(`${who}@example.com`, { exact: true })).toHaveCount(1);
+  await expect(
+    page.getByRole("region", { name: "Signing in" }).getByText(`${who}@example.com`, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("An email link", { exact: true })).toBeVisible();
   await expect(page.getByRole("switch")).toHaveCount(32);
   for (const title of ["Stopped for credit or cap", "Host lost", "Laptop offline"]) {

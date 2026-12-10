@@ -70,11 +70,6 @@ export function Account() {
                     : (kept?.displayName ?? kept?.emailName ?? "You")
                 }
               />
-              <Fact
-                label="Email"
-                value={me.data ? (me.data.email ?? "No email on file") : undefined}
-                note={me.data?.emailUndeliverable ? UNDELIVERABLE : undefined}
-              />
               <RegionRow region={me.data?.region ?? kept?.region} />
               {(!me.data || methods !== "") && (
                 <Fact label="Signed in with" value={me.data ? methods : undefined} />
@@ -110,7 +105,7 @@ export function Account() {
               role="status"
               aria-label="Loading your account"
             >
-              {[0, 1, 2, 3].map((key) => (
+              {[0, 1, 2].map((key) => (
                 <div key={key} className={ROW}>
                   <div className="flex flex-1 flex-col gap-1">
                     <SkeletonLine size="caption" width="w-16" />
@@ -235,7 +230,7 @@ function WaysInSkeleton() {
 }
 
 /** What Account says once mail to the person's address hard-bounced (ADR 0036); it goes when the address changes. */
-export const UNDELIVERABLE = "We couldn't email you: check your address";
+export { UNDELIVERABLE } from "./words";
 
 const STACKED_ROW = "flex min-h-16 flex-col items-start gap-2 py-4 md:flex-row md:items-center md:gap-4";
 
