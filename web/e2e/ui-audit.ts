@@ -292,7 +292,8 @@ export async function audit(
       if (headings.length !== 1) {
         add("one-page-title", "P1", `${headings.length} visible h1 headings`);
       }
-      const front = location.pathname === "/" && document.title.includes(":");
+      // The home page, in English or in a language of its own (/de/, /en-XA/).
+      const front = /^\/([a-z]{2}(-[A-Z]{2})?\/)?$/.test(location.pathname) && document.title.includes(":");
       if (!document.title.trim() || (!front && !/[—–|·-]/.test(document.title))) {
         add("tab-title-names-the-page", "P1", `the tab title "${document.title}" doesn't name the page`);
       }

@@ -10,7 +10,7 @@ const NAMES =
 
 /** A date in the made-up English is an English one: the right-to-left language's are Arabic, where one written by hand shows. */
 const DATES =
-  /\b(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|August|September|October|November|December|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi;
+  /\b(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|August|September|October|November|December|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|India|Germany|Japan|Bahrain|United States)\b/gi;
 
 /** Keeps every piece of text the API has answered with, for telling it from ours. */
 export class Given {
@@ -50,7 +50,7 @@ export async function untranslated(page: Page, given: Given, english: boolean): 
       const ours = (element: Element | null) =>
         element !== null &&
         !element.closest("code,pre,kbd,samp,script,style,noscript,textarea,svg,[translate=no]") &&
-        !element.closest(".docs");
+        !element.closest(".docs,[data-docs]");
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const element = walker.currentNode.parentElement;
@@ -65,7 +65,10 @@ export async function untranslated(page: Page, given: Given, english: boolean): 
           }
         }
       }
-      found.push(document.title);
+      // A docs page's title is the docs' own (docs/site/, in English).
+      if (!document.title.includes(" · Docs · ")) {
+        found.push(document.title);
+      }
       return found;
     })
     .catch(() => [] as string[]);
