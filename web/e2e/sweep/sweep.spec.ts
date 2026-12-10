@@ -175,17 +175,22 @@ for (const { place, state } of cases) {
     const began = Date.now();
     const given = new Given();
     if (state === "pseudo" || state === "rtl") {
+      // Every answer read before the page is, so what the API said is never taken for words of ours.
+      const reading = new Set<Promise<void>>();
       page.on("response", (response) => {
         if (response.url().startsWith(API) && response.request().method() !== "OPTIONS") {
-          void response.json().then(
+          const read: Promise<void> = response.json().then(
             (body: unknown) => given.add(body),
             () => undefined,
           );
+          reading.add(read);
+          void read.finally(() => reading.delete(read));
         }
       });
       swept.onDrawn = async () => {
-        for (const text of await untranslated(page, given, state === "pseudo")) {
-          swept.tell("words", `not translated: "${text.slice(0, 120)}"`, swept.doing);
+        await Promise.allSettled([...reading]);
+        for (const { text, where } of await untranslated(page, given, state === "pseudo")) {
+          swept.tell("words", `not translated: "${text.slice(0, 120)}" in ${where}`, swept.doing);
         }
       };
     }

@@ -39,14 +39,21 @@ export class Given {
   }
 }
 
-export async function untranslated(page: Page, given: Given, english: boolean): Promise<string[]> {
+/** Each text found in English, and the element it's in (its tag, and its parent's), to find what skipped the language layer. */
+export async function untranslated(
+  page: Page,
+  given: Given,
+  english: boolean,
+): Promise<{ text: string; where: string }[]> {
   // Signed out, nobody's language is known.
   if (new URL(page.url()).pathname.startsWith("/sign-in/")) {
     return [];
   }
   const shown = await page
     .evaluate(() => {
-      const found: string[] = [];
+      const found: [string, string][] = [];
+      const where = (element: Element, attribute = "") =>
+        `${element.parentElement?.tagName.toLowerCase() ?? ""} > ${element.tagName.toLowerCase()}${attribute ? `[${attribute}]` : ""}`;
       const ours = (element: Element | null) =>
         element !== null &&
         !element.closest("code,pre,kbd,samp,script,style,noscript,textarea,svg,[translate=no]") &&
@@ -55,43 +62,46 @@ export async function untranslated(page: Page, given: Given, english: boolean): 
       while (walker.nextNode()) {
         const element = walker.currentNode.parentElement;
         if (ours(element) && element!.getClientRects().length > 0) {
-          found.push(walker.currentNode.textContent ?? "");
+          found.push([walker.currentNode.textContent ?? "", where(element!)]);
         }
       }
       for (const element of document.querySelectorAll("[aria-label],[title],[placeholder],[alt]")) {
         if (ours(element)) {
           for (const name of ["aria-label", "title", "placeholder", "alt"]) {
-            found.push(element.getAttribute(name) ?? "");
+            found.push([element.getAttribute(name) ?? "", where(element, name)]);
           }
         }
       }
       // A docs page's title is the docs' own (docs/site/, in English).
       if (!document.title.includes(" · Docs · ")) {
-        found.push(document.title);
+        found.push([document.title, "title"]);
       }
       return found;
     })
-    .catch(() => [] as string[]);
-  return [
-    ...new Set(
-      shown
-        // An id is cut to its end, "…0000cccc".
-        .map((text) =>
-          text
-            .replace(/…[0-9a-f]+/g, "")
-            .replace(/\s+/g, " ")
-            .trim(),
-        )
-        // A pseudo-sentence, whole or a piece of one around an element, has marks on its letters.
-        .filter((text) => /[A-Za-z]{3}/.test(text) && text.normalize("NFD") === text && !/[[\]~]/.test(text))
-        .filter((text) =>
-          /[a-z]{3}/i.test(
-            given
-              .without(text)
-              .replace(NAMES, " ")
-              .replace(english ? DATES : /$^/, " "),
-          ),
+    .catch(() => [] as [string, string][]);
+  const seen = new Set<string>();
+  return (
+    shown
+      // An id is cut to its end, "…0000cccc".
+      .map(([text, at]) => ({
+        text: text
+          .replace(/…[0-9a-f]+/g, "")
+          .replace(/\s+/g, " ")
+          .trim(),
+        where: at,
+      }))
+      // A pseudo-sentence, whole or a piece of one around an element, has marks on its letters.
+      .filter(
+        ({ text }) => /[A-Za-z]{3}/.test(text) && text.normalize("NFD") === text && !/[[\]~]/.test(text),
+      )
+      .filter(({ text }) =>
+        /[a-z]{3}/i.test(
+          given
+            .without(text)
+            .replace(NAMES, " ")
+            .replace(english ? DATES : /$^/, " "),
         ),
-    ),
-  ];
+      )
+      .filter(({ text }) => !seen.has(text) && Boolean(seen.add(text)))
+  );
 }
