@@ -66,7 +66,7 @@ def everything_else(client: Client, s: Session) -> None:
     template = client.templates.get("long-run")
     assert template.id in [one.id for one in client.templates.list()]
     upload = client.uploads.list(limit=1)[0]
-    assert client.uploads.get(upload.id).id == upload.id
+    assert client.uploads.get(upload.id).upload.id == upload.id
     assert next(client.uploads.iter()).id == upload.id
     scrap = Path(tempfile.mkdtemp()) / "scrap.txt"
     scrap.write_text("scrap")
