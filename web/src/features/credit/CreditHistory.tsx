@@ -79,9 +79,7 @@ export function CreditHistory() {
         {entries ? (
           <div className="flex flex-col gap-4">
             {entries.length === 0 ? (
-              <EmptyState title="No credit yet">
-                Credit you receive, and what your sessions are charged, will be listed here.
-              </EmptyState>
+              <EmptyState title="No credit yet">Credit and charges show here.</EmptyState>
             ) : (
               <DataTable
                 caption="Credit history, newest first"

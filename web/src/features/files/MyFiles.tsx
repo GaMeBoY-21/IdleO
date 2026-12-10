@@ -34,8 +34,7 @@ export function MyFiles() {
     <>
       {since !== null && <StaleNotice updatedAt={since} />}
       <p className="text-body text-ink-subtle">
-        What you upload when you book is kept here, to use again. Each is deleted 30 days after a session last
-        used it; you can delete it sooner.
+        Kept to use again. Each is deleted 30 days after its last use.
       </p>
       {uploads ? (
         uploads.length === 0 ? (
@@ -47,7 +46,7 @@ export function MyFiles() {
               </Link>
             }
           >
-            Your model, data or code, uploaded when you book a GPU, stays here for your next session.
+            Files you upload when you book stay here.
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-4">
@@ -151,7 +150,7 @@ function UseAgain() {
       <SectionHeader id="use-again-title">Use them again</SectionHeader>
       <ol className="flex list-decimal flex-col gap-2 ps-4 text-small text-ink-subtle">
         <li>On Book, choose From My files for an input: nothing is uploaded again.</li>
-        <li>On a finished session, Run again starts from the same setup and the same files.</li>
+        <li>Run again on a finished session reuses its setup and files.</li>
         <li>On Home, Book again does the same for your last setup.</li>
       </ol>
       <p className="text-small text-ink-subtle">

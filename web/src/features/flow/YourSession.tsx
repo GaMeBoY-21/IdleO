@@ -33,8 +33,7 @@ export function YourSession({
     },
     {
       title: "It runs, saving as it goes",
-      detail:
-        "It saves checkpoints as it runs. If a host drops, another carries on and you don't pay for lost time.",
+      detail: "It checkpoints as it runs. If a host drops, another carries on; lost time is free.",
       state: "next",
     },
     { title: "Your outputs", detail: "Ready to download when it's done", state: "end" },

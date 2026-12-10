@@ -31,8 +31,7 @@ export function MyImages() {
     <AccountFrame trail={[{ label: "Account", href: "/account/" }]} title="My images">
       {since !== null && <StaleNotice updatedAt={since} />}
       <p className="max-w-prose text-small text-ink-subtle">
-        Your own container images, checked before they can reach anyone&apos;s laptop. Book one from Book, Run
-        your code, Use my own image.
+        Your own images, checked before they reach a laptop.
       </p>
       {images.data && !images.data.canUse && (
         <Banner tone="info">
@@ -51,9 +50,7 @@ export function MyImages() {
         <SectionHeader id="images-title">Your images</SectionHeader>
         {images.data ? (
           images.data.images.length === 0 ? (
-            <EmptyState title="No images yet">
-              Check one from Book, Run your code, Use my own image. It will be listed here.
-            </EmptyState>
+            <EmptyState title="No images yet">Add one in Book: Run your code, Use my own image.</EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-hairline">
               {images.data.images.map((image) => (

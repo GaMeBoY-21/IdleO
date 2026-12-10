@@ -247,7 +247,7 @@ function PaymentLine({
 /** Why a payment couldn't start: the server's own detail for the limits, which says what the renter can add. */
 function problemWords(error: unknown): string {
   if (error instanceof CheckoutUnavailable) {
-    return "Razorpay's payment window couldn't be loaded. Check your connection, then reload this page.";
+    return "Razorpay couldn't load. Check your connection and reload.";
   }
   if (
     error instanceof ApiError &&

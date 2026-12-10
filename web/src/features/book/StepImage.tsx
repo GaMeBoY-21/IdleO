@@ -194,7 +194,7 @@ export function StepImage({ number }: { number: number | null }) {
       <StepTitle
         id={ID}
         number={number}
-        help="We check your image before it reaches anyone's laptop, then run it in the same sandbox as every job."
+        help="Checked before it reaches a laptop, then sandboxed like every job."
       >
         Your image
       </StepTitle>

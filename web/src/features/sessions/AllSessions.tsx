@@ -61,7 +61,7 @@ export function AllSessions() {
             >
               {ended
                 ? "Sessions that have ended are listed here, with what each one cost."
-                : "Sessions that are finding a GPU or running are listed here, with their cost so far."}
+                : "Sessions finding a GPU or running show here."}
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">

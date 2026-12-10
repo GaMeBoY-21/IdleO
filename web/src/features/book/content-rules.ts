@@ -12,8 +12,7 @@ type Rule = Input["mustContain"][number];
  */
 
 /** What the renter reads when a zip can't be read; the control plane's words for the same case. */
-export const UNREADABLE_ZIP =
-  "We couldn't read that zip. Check that it opens on your computer, then upload it again.";
+export const UNREADABLE_ZIP = "We couldn't read that zip. Check it opens, then upload it again.";
 
 /** Whether the rule looks for the file at `path` (relative, with forward slashes). */
 export function matches(rule: Rule, path: string): boolean {

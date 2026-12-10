@@ -11,8 +11,7 @@ export function Banners({ session }: { session: Session }) {
   if (isLive(session) && session.lowCredit) {
     banners.push(
       <Banner key="low" tone="warning">
-        Your credit is running low. When it runs out, the session saves a checkpoint and stops, and
-        you&apos;re charged only up to then.
+        Credit is low. When it runs out, the session checkpoints and stops; you pay only up to then.
       </Banner>,
     );
   }

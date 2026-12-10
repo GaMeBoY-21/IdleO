@@ -41,9 +41,7 @@ export function Reports() {
         {rows ? (
           <div className="flex flex-col gap-4">
             {rows.length === 0 ? (
-              <EmptyState title="No reports">
-                If a session goes wrong, open it and choose Report a problem. It will be listed here.
-              </EmptyState>
+              <EmptyState title="No reports">Report one from a session's screen.</EmptyState>
             ) : (
               <ul className="flex flex-col divide-y divide-hairline">
                 {rows.map((dispute) => (

@@ -81,8 +81,7 @@ export function Home() {
               {since !== null && <StaleNotice updatedAt={since} />}
               {live.some((session) => session.lowCredit) && (
                 <Banner tone="warning">
-                  Your credit is running low. A running session stops, after a last checkpoint, when it runs
-                  out.
+                  Credit is low. A running session checkpoints and stops when it runs out.
                 </Banner>
               )}
               {!templates.data && (
@@ -125,7 +124,7 @@ export function Home() {
       )}
       {live.some((session) => session.lowCredit) && (
         <Banner tone="warning">
-          Your credit is running low. A running session stops, after a last checkpoint, when it runs out.
+          Credit is low. A running session checkpoints and stops when it runs out.
         </Banner>
       )}
       {!newcomer && (live.length > 0 || !templates.data) && (

@@ -204,7 +204,7 @@ test.describe("home", () => {
       }),
     );
     await signIn(page, "asha");
-    await expect(page.getByText("Your credit is running low.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Credit is low.", { exact: false })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "home-low-credit");
   });

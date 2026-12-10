@@ -99,7 +99,7 @@ export function Advanced({
               step={moneyStep()}
               min={moneyStep()}
               placeholder="We pick"
-              hint="Leave it empty and we match the best free GPU. Set it, and only GPUs at this price or less."
+              hint="Empty: the best free GPU. Set: only GPUs at this price or less."
               error={errors.maxPerHour?.message}
               {...form.register("maxPerHour")}
             />

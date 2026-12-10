@@ -56,9 +56,7 @@ export function Logs({
   const body = log.data ? (
     total === 0 ? (
       <Quiet>
-        {log.data.complete
-          ? "This session didn't write anything to its log."
-          : "No log lines yet. They show here a few seconds after the session writes them."}
+        {log.data.complete ? "This session didn't write anything to its log." : "No log lines yet."}
       </Quiet>
     ) : (
       <LogPanel id={id} log={log.data} title={laptop ? title : null} live={!settled} />

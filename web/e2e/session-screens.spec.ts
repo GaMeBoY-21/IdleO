@@ -140,9 +140,7 @@ test.describe("a session", () => {
     await signIn(page, "asha", open(data.running));
     await page.getByRole("button", { name: "Stop session" }).click();
     const dialog = page.getByRole("dialog", { name: "Stop this session?" });
-    await expect(dialog).toContainText(
-      "It saves a checkpoint, then stops. Nothing more is charged once it has stopped",
-    );
+    await expect(dialog).toContainText("It saves a checkpoint and stops. Charging ends");
     // On a phone the dialog's button opens under the finger that pressed Stop: hovered, it must keep its contrast.
     await dialog.getByRole("button", { name: "Stop the session" }).hover();
     await expectAccessible(page);
@@ -238,7 +236,7 @@ test.describe("a session", () => {
   test("with credit running low", async ({ page }, info) => {
     await fakeApi(page, api(data.lowCreditRunning, { "/v1/wallet": { json: data.low.wallet } }));
     await signIn(page, "asha", open(data.lowCreditRunning));
-    await expect(page.getByText("Your credit is running low.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Credit is low.", { exact: false })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-low-credit");
   });
