@@ -251,7 +251,7 @@ test("Trust & Safety: linked accounts, the ladder, and an appeal another admin d
 
   await page.getByRole("tab", { name: "Enforcement" }).click();
   // Nobody has taken a step yet: the panel says so, and counts nothing.
-  await expect(page.getByText("Nothing yet")).toBeVisible();
+  await expect(page.getByText("No enforcement yet")).toBeVisible();
   await page.getByRole("button", { name: "Take a step" }).click();
   await page.getByLabel("Step", { exact: true }).selectOption("warn");
   await confirm(page, "Take it", "A first warning about how they use the service");

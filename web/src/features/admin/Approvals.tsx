@@ -11,7 +11,7 @@ import { actionWords, approvalValue, shortIds } from "./words";
 import { useMe } from "@/api/queries";
 import { ListBar } from "./Lists";
 import { useListView } from "./listView";
-import { AdminPage, Cell, Empty, PagedView, Row, Section, SmallSelect, Table, Problem } from "./ui";
+import { AdminPage, Cell, Empty, PagedView, Row, Section, SmallSelect, Table, Problem, countOf } from "./ui";
 
 /** A change, as the approver reads it. */
 function Changes({ request }: { request: AdminApproval }) {
@@ -75,7 +75,7 @@ export function Approvals() {
     }
   };
   return (
-    <AdminPage title="Approvals">
+    <AdminPage title="Approvals" count={countOf(requests, (page) => page.requests)}>
       <Section
         title="Requests"
         action={
@@ -101,7 +101,7 @@ export function Approvals() {
           query={requests}
           what="the approvals"
           items={(page) => page.requests}
-          empty={<Empty title="Nothing here">Actions that need a second admin wait here.</Empty>}
+          empty={<Empty title="No requests waiting" />}
         >
           {(rows) => (
             <Table

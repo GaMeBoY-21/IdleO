@@ -74,7 +74,7 @@ export function Tax() {
           query={exports}
           what="the packs made"
           isEmpty={(found) => found.packs.length === 0}
-          empty={<Empty title="No pack yet">Ask for a month&apos;s CA pack above.</Empty>}
+          empty={<Empty title="No pack yet" />}
         >
           {(found) => (
             <Table caption="Packs made" columns={PACK_COLUMNS}>

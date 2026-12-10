@@ -70,7 +70,7 @@ export function Timeline({ subject, id }: { subject: Subject; id: string }) {
         query={events}
         what="the timeline"
         items={(page) => page.events}
-        empty={<Empty title="Nothing yet">What happens to this will be listed here.</Empty>}
+        empty={<Empty title="Nothing yet" />}
       >
         {(rows) => (
           <ol aria-label="Timeline" className="flex flex-col">

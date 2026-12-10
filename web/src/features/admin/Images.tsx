@@ -6,7 +6,8 @@ import { RelativeTime } from "@/components/ui/Time";
 import { imageSize } from "@/lib/images";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminImage } from "./api";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallSelect, Table } from "./ui";
+import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallSelect, Table, countOf } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
 import { PlainRecord } from "./Records";
 import { ListBar } from "./Lists";
@@ -21,17 +22,22 @@ type Acting = { image: AdminImage; action: "block" | "unblock" };
  */
 export function Images() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? (
-    <PlainRecord
-      title="Image"
-      back="/admin/images/"
-      backLabel="Images"
-      page="image"
+  return (
+    <ListAndRecord
       id={id}
-      read={() => adminData(adminApi.GET("/admin/v1/images/{id}", { params: { path: { id } } }))}
+      label="Image"
+      list={<ImageList />}
+      record={(open) => (
+        <PlainRecord
+          title="Image"
+          back="/admin/images/"
+          backLabel="Images"
+          page="image"
+          id={open}
+          read={() => adminData(adminApi.GET("/admin/v1/images/{id}", { params: { path: { id: open } } }))}
+        />
+      )}
     />
-  ) : (
-    <ImageList />
   );
 }
 
@@ -54,7 +60,7 @@ function ImageList() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Images">
+    <AdminPage title="Images" count={countOf(images, (page) => page.items)}>
       <Section title="Renters' own images">
         <div className="flex">
           <SmallSelect
@@ -75,7 +81,7 @@ function ImageList() {
           query={images}
           what="the images"
           items={(page) => page.items}
-          empty={<Empty title="Nothing here">An image a renter submits is listed here.</Empty>}
+          empty={<Empty title="No images" />}
         >
           {(rows) => (
             <Table

@@ -156,8 +156,8 @@ export function ActionSheet({
         <div className="flex flex-col gap-4">
           <Banner tone="info">
             {asked.solo
-              ? `Nobody else can approve this, so it waits and runs at ${formatDateTime(asked.runAfter ?? asked.expiresAt)} unless it's cancelled. The Owner has been told.`
-              : "It's waiting for another admin with this permission to approve it. Nothing has changed yet."}
+              ? `Nobody else can approve this: it runs at ${formatDateTime(asked.runAfter ?? asked.expiresAt)} unless cancelled. The Owner has been told.`
+              : "Waiting for another admin to approve it. Nothing has changed yet."}
           </Banner>
           <div className="flex justify-end">
             <Button onClick={() => close(false)}>Done</Button>
@@ -226,9 +226,9 @@ export function ActionSheet({
           )}
           {stale && (
             <Banner tone="warning">
-              This changed since you opened it, and nothing was done.{" "}
-              {changes.length > 0 ? `Now: ${changes.join("; ")}.` : "It has been read again."} Check it, then
-              confirm again if you still want to.
+              This changed since you opened it; nothing was done.{" "}
+              {changes.length > 0 ? `Now: ${changes.join("; ")}.` : "It has been read again."} Check it and
+              confirm again.
             </Banner>
           )}
           <Problem error={error} />

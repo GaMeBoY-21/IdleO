@@ -26,21 +26,26 @@ import {
   SmallSelect,
   Table,
   Timeline,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { usePaletteActions } from "./Palette";
 import { SessionTabs } from "./Records";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
-import { useListParams, useListView } from "./listView";
+import { useListParams, useListView, useDraft } from "./listView";
 
 /** Sessions (ADR 0027): find them; one opens with its timeline and attempts, and can be stopped while it runs. */
 export function Sessions() {
   const search = new URLSearchParams(useSearch());
   const id = search.get("id");
-  return id ? (
-    <SessionRecord id={id} />
-  ) : (
-    <SessionSearch user={search.get("user") ?? ""} host={search.get("host") ?? ""} />
+  return (
+    <ListAndRecord
+      id={id}
+      label="Session"
+      list={<SessionSearch user={search.get("user") ?? ""} host={search.get("host") ?? ""} />}
+      record={(open) => <SessionRecord id={open} />}
+    />
   );
 }
 
@@ -72,7 +77,7 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
     served: "",
     since: "",
   });
-  const [form, setForm] = useState(asked);
+  const [form, setForm] = useDraft(asked);
   const view = useListView();
   const set = (field: keyof typeof form) => (value: string) => setForm({ ...form, [field]: value });
   const sessions = useInfiniteQuery({
@@ -104,33 +109,7 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Sessions">
-      <ListBar
-        list="sessions"
-        filters={{ session: "id", user: "user", host: "host" }}
-        extra={{
-          ...(asked.state ? { state: asked.state.toUpperCase() } : {}),
-          ...(asked.since || (midnight(asked.from) ?? "")
-            ? { from: asked.since || (midnight(asked.from) ?? "") }
-            : {}),
-          ...(dayEnd(asked.to) ? { to: dayEnd(asked.to)! } : {}),
-          ...(asked.demandClass ? { demandClass: asked.demandClass } : {}),
-          ...(asked.demandHour ? { demandHour: asked.demandHour } : {}),
-          ...(asked.served ? { served: asked.served } : {}),
-        }}
-      />
-      {asked.demandClass && (
-        <p role="status" className="flex flex-wrap items-center gap-2 text-small">
-          Bookings for a {Math.round(Number(asked.demandClass) / 1_000)} GB GPU asked from{" "}
-          {hourHere(Number(asked.demandHour)).label}, over the last 7 days.
-          <Link
-            href="/admin/sessions/"
-            className="inline-flex min-h-touch items-center underline underline-offset-4 md:min-h-9"
-          >
-            Show every session
-          </Link>
-        </p>
-      )}
+    <AdminPage title="Sessions" count={countOf(sessions, (page) => page.sessions)}>
       <FilterBar
         onSubmit={() =>
           setAsked({ ...form, session: form.session.trim(), user: form.user.trim(), host: form.host.trim() })
@@ -148,13 +127,37 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
         <SmallField label="Booked from" type="date" value={form.from} onChange={set("from")} width="w-40" />
         <SmallField label="Booked before" type="date" value={form.to} onChange={set("to")} width="w-40" />
       </FilterBar>
+      {asked.demandClass && (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-small">
+          Bookings for a {Math.round(Number(asked.demandClass) / 1_000)} GB GPU asked from{" "}
+          {hourHere(Number(asked.demandHour)).label}, over the last 7 days.
+          <Link
+            href="/admin/sessions/"
+            className="inline-flex min-h-touch items-center underline underline-offset-4 md:min-h-9"
+          >
+            Show every session
+          </Link>
+        </p>
+      )}
+      <ListBar
+        list="sessions"
+        filters={{ session: "id", user: "user", host: "host" }}
+        extra={{
+          ...(asked.state ? { state: asked.state.toUpperCase() } : {}),
+          ...(asked.since || (midnight(asked.from) ?? "")
+            ? { from: asked.since || (midnight(asked.from) ?? "") }
+            : {}),
+          ...(dayEnd(asked.to) ? { to: dayEnd(asked.to)! } : {}),
+          ...(asked.demandClass ? { demandClass: asked.demandClass } : {}),
+          ...(asked.demandHour ? { demandHour: asked.demandHour } : {}),
+          ...(asked.served ? { served: asked.served } : {}),
+        }}
+      />
       <PagedView
         query={sessions}
         what="sessions"
         items={(page) => page.sessions}
-        empty={
-          <Empty title="No sessions match">Change the filters, or clear them to see every session.</Empty>
-        }
+        empty={<Empty title="No sessions match" />}
       >
         {(rows) => (
           <Table
@@ -300,7 +303,7 @@ function SessionRecord({ id }: { id: string }) {
               </Section>
               <Section title="Attempts">
                 {found.attempts.length === 0 ? (
-                  <Empty title="No attempts">It never reached a host.</Empty>
+                  <Empty title="It never reached a host" />
                 ) : (
                   <Table
                     caption="Attempts"

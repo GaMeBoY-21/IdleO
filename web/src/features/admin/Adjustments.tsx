@@ -345,7 +345,7 @@ function Posted() {
         query={adjustments}
         what="the adjustments"
         items={(page) => page.adjustments}
-        empty={<Empty title="No adjustments">None has been approved and posted yet.</Empty>}
+        empty={<Empty title="No adjustments" />}
       >
         {(rows) => (
           <Table

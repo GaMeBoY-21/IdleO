@@ -21,10 +21,11 @@ import {
   SmallSelect,
   Table,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
 import { PaymentRecord } from "./Records";
 import { ListBar } from "./Lists";
-import { ListScope, useListParams, useListQuery, useListView } from "./listView";
+import { ListScope, useListParams, useListQuery, useListView, useDraft } from "./listView";
 
 const MISMATCH_COLUMNS = ["Found", "Kind", "Razorpay's id", "Renter", "Ours", "Razorpay's", "Detail", ""];
 
@@ -45,12 +46,17 @@ export const MISMATCH_WORDS: Record<string, string> = {
  */
 export function Payments() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? (
-    <AdminPage title="Payment" trail={[{ label: "Payments", href: "/admin/payments/" }]}>
-      <PaymentRecord id={id} />
-    </AdminPage>
-  ) : (
-    <PaymentSearch />
+  return (
+    <ListAndRecord
+      id={id}
+      label="Payment"
+      list={<PaymentSearch />}
+      record={(open) => (
+        <AdminPage title="Payment" trail={[{ label: "Payments", href: "/admin/payments/" }]}>
+          <PaymentRecord id={open} />
+        </AdminPage>
+      )}
+    />
   );
 }
 
@@ -67,7 +73,7 @@ function PaymentSearch() {
 
 function Search() {
   const [{ query: asked }, setAsked] = useListParams({ query: "" });
-  const [typed, setTyped] = useState(asked);
+  const [typed, setTyped] = useDraft(asked);
   const view = useListView();
   const found = useInfiniteQuery({
     queryKey: [ADMIN, "payments", asked, view],
@@ -89,10 +95,6 @@ function Search() {
   });
   return (
     <Section title="Find a payment">
-      <ListBar
-        list="payments"
-        extra={asked ? { [/^[0-9a-f-]{36}$/i.test(asked) ? "id" : "razorpay"]: asked } : {}}
-      />
       <FilterBar onSubmit={() => setAsked({ query: typed.trim() })}>
         <SmallField
           label="Renter's id, top-up id, order or payment id"
@@ -101,6 +103,10 @@ function Search() {
           width="w-96"
         />
       </FilterBar>
+      <ListBar
+        list="payments"
+        extra={asked ? { [/^[0-9a-f-]{36}$/i.test(asked) ? "id" : "razorpay"]: asked } : {}}
+      />
       {asked === "" && view.tag === undefined ? (
         <Empty title="Look a payment up">
           Give a renter&apos;s id, or Razorpay&apos;s order or payment id.
@@ -110,7 +116,7 @@ function Search() {
           query={found}
           what="the payments"
           items={(page) => page.payments}
-          empty={<Empty title="Nothing found">No top-up matches that.</Empty>}
+          empty={<Empty title="No top-up matches" />}
         >
           {(rows) => (
             <Table

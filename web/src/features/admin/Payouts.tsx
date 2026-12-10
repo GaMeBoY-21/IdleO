@@ -22,6 +22,7 @@ import {
   SmallSelect,
   Table,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
 import { PlainRecord } from "./Records";
 import { ListBar } from "./Lists";
@@ -57,17 +58,22 @@ export function Payouts() {
       </AdminPage>
     );
   }
-  return id ? (
-    <PlainRecord
-      title="Payout"
-      back="/admin/payouts/"
-      backLabel="Payouts"
-      page="payout"
+  return (
+    <ListAndRecord
       id={id}
-      read={() => adminData(adminApi.GET("/admin/v1/payouts/{id}", { params: { path: { id } } }))}
+      label="Payout"
+      list={<PayoutList />}
+      record={(open) => (
+        <PlainRecord
+          title="Payout"
+          back="/admin/payouts/"
+          backLabel="Payouts"
+          page="payout"
+          id={open}
+          read={() => adminData(adminApi.GET("/admin/v1/payouts/{id}", { params: { path: { id: open } } }))}
+        />
+      )}
     />
-  ) : (
-    <PayoutList />
   );
 }
 
@@ -210,11 +216,7 @@ function RunsAndPayouts() {
               query={list}
               what="the payouts"
               items={(page) => page.payouts}
-              empty={
-                <Empty title="No payouts">
-                  Payouts made by the weekly run, a retry or a deletion are listed here.
-                </Empty>
-              }
+              empty={<Empty title="No payouts" />}
             >
               {(rows) => (
                 <Table

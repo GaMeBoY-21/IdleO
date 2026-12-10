@@ -29,7 +29,9 @@ import {
   Section,
   SmallSelect,
   Table,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
 import { ListScope, useListQuery, useListParam, useListView } from "./listView";
@@ -62,7 +64,14 @@ const STATE: Record<string, string> = { open: "Open", confirmed: "Confirmed", cl
  */
 export function Abuse() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <AbuseRecord id={id} /> : <AbuseQueue />;
+  return (
+    <ListAndRecord
+      id={id}
+      label="Abuse review"
+      list={<AbuseQueue />}
+      record={(open) => <AbuseRecord id={open} />}
+    />
+  );
 }
 
 function StatePill({ item }: { item: Pick<AbuseSummary, "state" | "banned"> }) {
@@ -91,7 +100,7 @@ function AbuseQueue() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Abuse">
+    <AdminPage title="Abuse" count={countOf(items, (page) => page.items)}>
       <div className="flex flex-wrap gap-2">
         <ListBar list="abuse" extra={state === "all" ? {} : { state }} />
         <SmallSelect
@@ -110,12 +119,7 @@ function AbuseQueue() {
         query={items}
         what="the abuse reviews"
         items={(page) => page.items}
-        empty={
-          <Empty title="Nothing to look at">
-            Sessions a host&apos;s runner flags or stops for software that isn&apos;t allowed show here,
-            oldest first.
-          </Empty>
-        }
+        empty={<Empty title="No flagged sessions" />}
       >
         {(rows) => (
           <Table
@@ -267,11 +271,7 @@ function WaitingBuilds() {
         query={additions}
         what="the blocklist additions"
         isEmpty={(data) => data.additions.length === 0}
-        empty={
-          <Empty title="Nothing waiting">
-            A build you add from a confirmed review shows here until the signed blocklist names it.
-          </Empty>
-        }
+        empty={<Empty title="Nothing waiting" />}
       >
         {(data) => (
           <Table

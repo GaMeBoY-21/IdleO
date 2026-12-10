@@ -72,9 +72,7 @@ function BroadcastList() {
         query={list}
         what="broadcasts"
         items={(page) => page.items}
-        empty={
-          <Empty title="No broadcasts yet">A broadcast reaches many at once, in the app and by email.</Empty>
-        }
+        empty={<Empty title="No broadcasts yet" />}
       >
         {(rows) => (
           <Table caption="Broadcasts" list="broadcasts" columns={["Subject", "To", "When", "State", ""]}>

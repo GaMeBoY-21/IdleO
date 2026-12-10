@@ -219,11 +219,7 @@ function Items() {
         query={items}
         what="the settlement items"
         items={(page) => page.items}
-        empty={
-          <Empty title="Nothing disagrees">
-            Every item of every settlement matches the ledger, or is resolved.
-          </Empty>
-        }
+        empty={<Empty title="Nothing disagrees" />}
       >
         {(rows) => (
           <Table

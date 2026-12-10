@@ -22,7 +22,9 @@ import {
   Section,
   SmallSelect,
   Table,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
 
@@ -39,7 +41,14 @@ const dueSoon = (chargeback: AdminChargeback, now: number) =>
  */
 export function Chargebacks() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <ChargebackRecord id={id} /> : <ChargebackList />;
+  return (
+    <ListAndRecord
+      id={id}
+      label="Chargeback"
+      list={<ChargebackList />}
+      record={(open) => <ChargebackRecord id={open} />}
+    />
+  );
 }
 
 function OutcomePill({ chargeback }: { chargeback: AdminChargeback }) {
@@ -66,7 +75,7 @@ function ChargebackList() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Chargebacks">
+    <AdminPage title="Chargebacks" count={countOf(chargebacks, (page) => page.chargebacks)}>
       <div className="flex">
         <SmallSelect
           label="Show"
@@ -83,9 +92,7 @@ function ChargebackList() {
         query={chargebacks}
         what="the chargebacks"
         items={(page) => page.chargebacks}
-        empty={
-          <Empty title="No chargebacks">When a renter&apos;s bank disputes a payment, it arrives here.</Empty>
-        }
+        empty={<Empty title="No chargebacks" />}
       >
         {(rows) => (
           <Table
@@ -224,7 +231,7 @@ function ChargebackRecord({ id }: { id: string }) {
             </Section>
             <Section title="Sessions it paid for">
               {found.sessions.length === 0 ? (
-                <Empty title="None">None of this payment&apos;s credit was spent on a session.</Empty>
+                <Empty title="None of its credit was spent" />
               ) : (
                 <Table caption="Sessions paid from this payment" columns={["Session", "Paid from it", ""]}>
                   {found.sessions.map((session) => (

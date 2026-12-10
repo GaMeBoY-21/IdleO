@@ -373,7 +373,7 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
         query={notes}
         what="the notes"
         isEmpty={(found) => found.notes.length === 0}
-        empty={<Empty title="No notes">Anything worth remembering about this goes here.</Empty>}
+        empty={<Empty title="No notes" />}
       >
         {(found) => (
           <ul aria-label="Notes" className="flex flex-col">

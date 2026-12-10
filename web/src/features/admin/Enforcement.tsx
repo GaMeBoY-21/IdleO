@@ -28,7 +28,9 @@ import {
   SmallField,
   SmallSelect,
   Table,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 
 type Step = Schemas["AdminEnforcement"];
 
@@ -77,7 +79,7 @@ export function UserEnforcement({ id }: { id: string }) {
         query={steps}
         what="the steps taken"
         isEmpty={(found) => found.enforcements.length === 0}
-        empty={<Empty title="Nothing yet">Warnings, limits, suspensions and bans show here, with why.</Empty>}
+        empty={<Empty title="No enforcement yet" />}
       >
         {(found) => (
           <>
@@ -202,7 +204,14 @@ const APPEAL_COLUMNS = ["Sent", "Person", "State", "Who decided", ""];
 /** Appeals (ADR 0053): each with the step it's about and the person's history, decided by someone else. */
 export function Appeals() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <AppealRecord id={id} /> : <AppealList />;
+  return (
+    <ListAndRecord
+      id={id}
+      label="Appeal"
+      list={<AppealList />}
+      record={(open) => <AppealRecord id={open} />}
+    />
+  );
 }
 
 function AppealList() {
@@ -220,7 +229,7 @@ function AppealList() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Appeals">
+    <AdminPage title="Appeals" count={countOf(appeals, (page) => page.appeals)}>
       <div className="flex">
         <SmallSelect
           label="Show"
@@ -238,7 +247,7 @@ function AppealList() {
         query={appeals}
         what="the appeals"
         items={(page) => page.appeals}
-        empty={<Empty title="No appeals here">A person appeals from the link we send with a decision.</Empty>}
+        empty={<Empty title="No appeals here" />}
       >
         {(rows) => (
           <Table

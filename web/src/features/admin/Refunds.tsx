@@ -8,7 +8,8 @@ import { formatMoney, parseMoney, moneyInput, currencySign } from "@/lib/money";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminCreditRefund } from "./api";
 import { refundProblem } from "./rules";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, SmallField, SmallSelect, Table } from "./ui";
+import { AdminPage, Cell, Empty, Id, PagedView, Row, SmallField, SmallSelect, Table, countOf } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
 import { PlainRecord } from "./Records";
 import { ListBar } from "./Lists";
@@ -21,17 +22,22 @@ import { useListParam, useListView } from "./listView";
  */
 export function Refunds() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? (
-    <PlainRecord
-      title="Refund"
-      back="/admin/refunds/"
-      backLabel="← All refunds"
-      page="refund"
+  return (
+    <ListAndRecord
       id={id}
-      read={() => adminData(adminApi.GET("/admin/v1/refunds/{id}", { params: { path: { id } } }))}
+      label="Refund"
+      list={<RefundList />}
+      record={(open) => (
+        <PlainRecord
+          title="Refund"
+          back="/admin/refunds/"
+          backLabel="← All refunds"
+          page="refund"
+          id={open}
+          read={() => adminData(adminApi.GET("/admin/v1/refunds/{id}", { params: { path: { id: open } } }))}
+        />
+      )}
     />
-  ) : (
-    <RefundList />
   );
 }
 
@@ -57,7 +63,7 @@ function RefundList() {
     setRupees("");
   };
   return (
-    <AdminPage title="Refunds">
+    <AdminPage title="Refunds" count={countOf(refunds, (page) => page.refunds)}>
       <div className="flex">
         <SmallSelect
           label="Show"

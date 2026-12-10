@@ -24,24 +24,28 @@ import {
   SmallSelect,
   Table,
   Id,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { usePaletteActions } from "./Palette";
 import { ActionButton, useCan } from "./permissions";
 import { UserTabs } from "./Records";
 import { Reveal } from "./Reveal";
 import { ListBar } from "./Lists";
-import { useListQuery, useListParams, useListView } from "./listView";
+import { useListQuery, useListParams, useListView, useDraft } from "./listView";
 
 /** Users (ADR 0027): find them by email, name or id; one opens with what can be done to it. */
 export function Users() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <UserRecord id={id} /> : <UserSearch />;
+  return (
+    <ListAndRecord id={id} label="User" list={<UserSearch />} record={(open) => <UserRecord id={open} />} />
+  );
 }
 
 function UserSearch() {
   const [asked, setAsked] = useListParams({ query: "", status: "" });
-  const [query, setQuery] = useState(asked.query);
-  const [status, setStatus] = useState(asked.status);
+  const [query, setQuery] = useDraft(asked.query);
+  const [status, setStatus] = useDraft(asked.status);
   const view = useListView();
   const users = useInfiniteQuery({
     queryKey: [ADMIN, "users", asked, view],
@@ -62,8 +66,7 @@ function UserSearch() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Users">
-      <ListBar list="users" filters={{ query: "query", status: "status" }} />
+    <AdminPage title="Users" count={countOf(users, (page) => page.users)}>
       <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
         <SmallField label="Email, name or id" value={query} onChange={setQuery} width="w-72" />
         <SmallSelect
@@ -78,6 +81,7 @@ function UserSearch() {
           ]}
         />
       </FilterBar>
+      <ListBar list="users" filters={{ query: "query", status: "status" }} />
       <PagedView
         query={users}
         what="users"
@@ -388,11 +392,7 @@ function UserRecord({ id }: { id: string }) {
             query={grants}
             what="their credit grants"
             isEmpty={(list) => list.grants.length === 0}
-            empty={
-              <Empty title="No grants yet">
-                Free credit granted to them shows here, with who granted it and why.
-              </Empty>
-            }
+            empty={<Empty title="No grants yet" />}
           >
             {(list) => (
               <Table

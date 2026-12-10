@@ -110,7 +110,7 @@ function Headlines() {
         query={report}
         what="the money report"
         isEmpty={(found) => found.rows.length === 0 && found.currencies.length < 2}
-        empty={<Empty title="Nothing in these days">No entry is dated between these days.</Empty>}
+        empty={<Empty title="Nothing in these days" />}
       >
         {(found) => (
           <>

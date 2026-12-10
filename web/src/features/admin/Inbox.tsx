@@ -164,11 +164,7 @@ export function Inbox() {
         query={items}
         what="the inbox"
         isEmpty={(found) => found.items.length === 0}
-        empty={
-          <Empty title={listView === "mine" ? "Nothing on you" : "Nothing waiting"}>
-            What needs an admin arrives here by itself, from every part of the service.
-          </Empty>
-        }
+        empty={<Empty title={listView === "mine" ? "Nothing on you" : "Nothing waiting"} />}
       >
         {(found) => (
           <Table
@@ -435,7 +431,7 @@ function Macros() {
         query={macros}
         what="the macros"
         isEmpty={(found) => found.macros.length === 0}
-        empty={<Empty title="No macros yet">A reply you send often, with its changes, in one step.</Empty>}
+        empty={<Empty title="No macros yet" />}
       >
         {(found) => (
           <Table caption="Macros" list="macros" columns={["Name", "Kind", "Version", "Says", ""]}>

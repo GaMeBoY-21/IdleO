@@ -5,7 +5,7 @@ import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminClawback } from "./api";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallSelect, Table } from "./ui";
+import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallSelect, Table, countOf } from "./ui";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
@@ -32,7 +32,7 @@ export function Clawbacks() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Clawbacks">
+    <AdminPage title="Clawbacks" count={countOf(clawbacks, (page) => page.clawbacks)}>
       <Section title="Refunds of earnings already paid out">
         <div className="flex">
           <SmallSelect
@@ -52,11 +52,7 @@ export function Clawbacks() {
           query={clawbacks}
           what="the clawbacks"
           items={(page) => page.clawbacks}
-          empty={
-            <Empty title="Nothing here">
-              A report refunded after its session was paid out is listed here.
-            </Empty>
-          }
+          empty={<Empty title="No clawbacks" />}
         >
           {(rows) => (
             <Table

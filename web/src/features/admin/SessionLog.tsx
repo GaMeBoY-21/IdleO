@@ -47,7 +47,7 @@ export function SessionLog({ sessionId, purpose }: { sessionId: string; purpose:
           query={log}
           what="the session's log"
           items={(page) => page.chunks}
-          empty={<Empty title="Nothing in it">The job wrote nothing to its log.</Empty>}
+          empty={<Empty title="The log is empty" />}
         >
           {(chunks) => (
             <pre className="max-h-96 overflow-auto rounded-control bg-canvas p-4 text-caption whitespace-pre-wrap">

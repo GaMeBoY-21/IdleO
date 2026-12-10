@@ -112,7 +112,7 @@ function Lots({
   }[];
 }) {
   return lots.length === 0 ? (
-    <Empty title="No credit lots">Credit they&apos;re given or buy is listed here.</Empty>
+    <Empty title="No credit lots" />
   ) : (
     <Table caption="Credit lots" columns={["Kind", "From", "Amount", "Left", "Expires", "Made"]}>
       {lots.map((lot) => (
@@ -535,7 +535,7 @@ function HostPresence({ id }: { id: string }) {
       query={query}
       what="this host's presence"
       isEmpty={(presence) => presence.changes.length === 0}
-      empty={<Empty title="No presence yet">It shows here once the host's agent has connected.</Empty>}
+      empty={<Empty title="No presence yet" />}
     >
       {(presence) => (
         <div className="flex flex-col gap-6">
@@ -579,7 +579,7 @@ function HostHistory({ id }: { id: string }) {
         <div className="flex flex-col gap-6">
           <Section title="Score, a day">
             {history.scores.length === 0 ? (
-              <Empty title="No score yet">A host is scored once it has run or tested.</Empty>
+              <Empty title="No score yet" />
             ) : (
               <Table caption="Score, a day" columns={["Day", "Reliability", "Bandwidth", "Penalty"]}>
                 {history.scores.map((score) => (
@@ -940,7 +940,7 @@ export function PaymentRecord({ id }: { id: string }) {
                   needs: "payments.read",
                   render: () =>
                     payment.refunds.length === 0 ? (
-                      <Empty title="No refunds">None of this payment has gone back.</Empty>
+                      <Empty title="No refunds" />
                     ) : (
                       <Table caption="Refunds" columns={["Refund", "Amount", "Razorpay's", "Status"]}>
                         {payment.refunds.map((part) => (
@@ -964,7 +964,7 @@ export function PaymentRecord({ id }: { id: string }) {
                   needs: "payments.read",
                   render: () =>
                     payment.documents.length === 0 ? (
-                      <Empty title="No documents">A paid top-up gets one.</Empty>
+                      <Empty title="No documents" />
                     ) : (
                       <Table caption="Invoices" columns={["Number", "Kind"]}>
                         {payment.documents.map((document) => (
@@ -984,7 +984,7 @@ export function PaymentRecord({ id }: { id: string }) {
                   needs: "payments.read",
                   render: () =>
                     payment.chargebacks.length === 0 ? (
-                      <Empty title="No chargebacks">None against this payment.</Empty>
+                      <Empty title="No chargebacks" />
                     ) : (
                       <Table caption="Chargebacks" columns={["Chargeback", "Amount", "Status"]}>
                         {payment.chargebacks.map((back) => (
@@ -1007,9 +1007,7 @@ export function PaymentRecord({ id }: { id: string }) {
                   needs: "payments.read",
                   render: () =>
                     payment.findings.length === 0 ? (
-                      <Empty title="Nothing found">
-                        The reconciliation has no finding about this payment.
-                      </Empty>
+                      <Empty title="No reconciliation finding" />
                     ) : (
                       <Table caption="Reconciliation" columns={["Found", "State"]}>
                         {payment.findings.map((finding) => (

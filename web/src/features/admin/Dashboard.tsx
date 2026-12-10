@@ -313,7 +313,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
                 Alerts in Grafana
               </a>
             ) : (
-              "Alerts are in Grafana Cloud (docs/runbooks/monitoring.md)."
+              "Alerts: Grafana Cloud"
             )}
           </p>
         </Panel>
@@ -368,11 +368,7 @@ function within(count: number, signedUp: number, whole: boolean): string {
  */
 function Cohorts({ rows }: { rows: CohortStep[] }) {
   if (rows.length === 0) {
-    return (
-      <Empty title="No sign-ups in the last 12 weeks">
-        Each week's cohort shows here once someone joins.
-      </Empty>
-    );
+    return <Empty title="No sign-ups in the last 12 weeks" />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -449,11 +445,7 @@ function Demand({ cells }: { cells: DemandCell[] }) {
   const now = useNow("half-minute");
   const since = new Date(now - 7 * 24 * 3_600_000).toISOString();
   if (cells.length === 0) {
-    return (
-      <Empty title="No bookings in the last 7 days">
-        What was asked for shows here by GPU class and hour.
-      </Empty>
-    );
+    return <Empty title="No bookings in the last 7 days" />;
   }
   const worstFirst = [...cells].sort(
     (one, other) => other.gap - one.gap || other.asked - one.asked || one.hour - other.hour,
@@ -597,15 +589,13 @@ function Installs() {
         what="the installs"
         skeleton={<Skeleton className="h-40 w-full" />}
         isEmpty={(data: AdminInstalls) => data.opened === 0}
-        empty={
-          <Empty title="No installs yet">The setup app's measurements show here once someone opens it.</Empty>
-        }
+        empty={<Empty title="No installs yet" />}
       >
         {(data) => (
           <div className="flex flex-col gap-4">
             <p className="text-body">
-              <span className="tabular font-semibold">{minutes(data.medianMinutes)}</span> median from opening
-              setup to listed, over {data.listed} of {data.opened} installs in the last 30 days.
+              <span className="tabular font-semibold">{minutes(data.medianMinutes)}</span> from setup to
+              listed (median, {data.listed} of {data.opened} installs, 30 days)
             </p>
             <Table
               caption="Recent installs"

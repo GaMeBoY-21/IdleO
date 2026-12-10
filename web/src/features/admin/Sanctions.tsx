@@ -8,7 +8,7 @@ import { ADMIN, adminApi, adminData } from "./api";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
 import { ActionButton } from "./permissions";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallSelect, Table } from "./ui";
+import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallSelect, Table, countOf } from "./ui";
 
 type Match = components["schemas"]["AdminSanctionsMatch"];
 
@@ -33,7 +33,7 @@ export function Sanctions() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Sanctions">
+    <AdminPage title="Sanctions" count={countOf(matches, (page) => page.matches)}>
       <Section title="Names on a sanctions list">
         <div className="flex">
           <SmallSelect

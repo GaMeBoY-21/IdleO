@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/money";
 import { exactly } from "@/lib/time";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminReviewMinute } from "./api";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, RowLink, SmallSelect, Table } from "./ui";
+import { AdminPage, Cell, Empty, Id, PagedView, Row, RowLink, SmallSelect, Table, countOf } from "./ui";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
@@ -42,7 +42,7 @@ export function Review() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Review queue">
+    <AdminPage title="Review queue" count={countOf(minutes, (page) => page.minutes)}>
       <div className="flex">
         <SmallSelect
           label="Show"

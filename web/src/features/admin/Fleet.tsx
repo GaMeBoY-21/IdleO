@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { ListBar } from "./Lists";
-import { ListScope, useListParams, useListView } from "./listView";
+import { ListScope, useListParams, useListView, useDraft } from "./listView";
 import { ActionButton } from "./permissions";
 import {
   AdminPage,
@@ -281,7 +281,7 @@ const FILTERS: Record<FleetFilter, string> = {
 function Hosts() {
   const client = useQueryClient();
   const [asked, setAsked] = useListParams({ ...FILTERS });
-  const [draft, setDraft] = useState<Record<FleetFilter, string>>({ ...asked });
+  const [draft, setDraft] = useDraft<Record<FleetFilter, string>>({ ...asked });
   const [notifying, setNotifying] = useState<string[] | null>(null);
   const [subject, setSubject] = useState("Please update the IdleO app");
   const view = useListView();
@@ -307,17 +307,6 @@ function Hosts() {
   ];
   return (
     <Section title="Hosts">
-      <ListBar
-        list="fleet"
-        filters={{
-          agentVersion: "agentVersion",
-          distroVersion: "distroVersion",
-          gpuModel: "gpuModel",
-          driverVersion: "driverVersion",
-          blocklistVersion: "blocklistVersion",
-          offline: "offline",
-        }}
-      />
       <FilterBar onSubmit={() => setAsked({ ...draft })}>
         <SmallField
           label="Agent version"
@@ -358,6 +347,17 @@ function Hosts() {
           ]}
         />
       </FilterBar>
+      <ListBar
+        list="fleet"
+        filters={{
+          agentVersion: "agentVersion",
+          distroVersion: "distroVersion",
+          gpuModel: "gpuModel",
+          driverVersion: "driverVersion",
+          blocklistVersion: "blocklistVersion",
+          offline: "offline",
+        }}
+      />
       <div className="flex justify-end">
         <ActionButton
           permission="notices.publish"
@@ -373,7 +373,7 @@ function Hosts() {
         query={hosts}
         what="hosts"
         items={(page) => page.hosts}
-        empty={<Empty title="No hosts match">Clear a filter, or pick a value from the counts above.</Empty>}
+        empty={<Empty title="No hosts match" />}
       >
         {(rows) => (
           <Table

@@ -70,7 +70,7 @@ export function Markets() {
           {(list) => {
             const rows = list.items.filter(matches);
             return rows.length === 0 ? (
-              <Empty title="No country matches">Type part of its name, or its two-letter code.</Empty>
+              <Empty title="No country matches" />
             ) : (
               <Table caption="Countries, what's open there and what each uses" columns={COLUMNS}>
                 {rows.map((market) => (

@@ -35,7 +35,9 @@ import {
   SmallSelect,
   Table,
   Timeline,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton, useCan } from "./permissions";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
@@ -49,7 +51,14 @@ import { useListParam, useListView } from "./listView";
  */
 export function Disputes() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <DisputeRecord id={id} /> : <DisputeQueue />;
+  return (
+    <ListAndRecord
+      id={id}
+      label="Report"
+      list={<DisputeQueue />}
+      record={(open) => <DisputeRecord id={open} />}
+    />
+  );
 }
 
 const stateWords = (dispute: Pick<AdminDisputeSummary, "state">) =>
@@ -74,7 +83,7 @@ function DisputeQueue() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Reports">
+    <AdminPage title="Reports" count={countOf(disputes, (page) => page.disputes)}>
       <div className="flex flex-wrap gap-2">
         <ListBar list="reports" extra={state === "all" ? {} : { open: String(state === "open") }} />
         <SmallSelect

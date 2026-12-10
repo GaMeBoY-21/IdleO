@@ -138,9 +138,7 @@ function PanReviews({
         query={reviews}
         what="the PANs"
         isEmpty={(found) => found.pans.length === 0}
-        empty={
-          <Empty title="No PAN to check">PANs hosts and renters give wait here for you to confirm.</Empty>
-        }
+        empty={<Empty title="No PAN to check" />}
       >
         {(found) => (
           <Table

@@ -8,11 +8,12 @@ import { parseMoney, currencySign } from "@/lib/money";
 import { formatDay } from "@/lib/time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminInvoice } from "./api";
-import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallField, Table } from "./ui";
+import { AdminPage, Cell, Empty, Id, PagedView, Row, Section, SmallField, Table, countOf } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
 import { PlainRecord } from "./Records";
 import { ListBar } from "./Lists";
-import { useListParams, useListView } from "./listView";
+import { useListParams, useListView, useDraft } from "./listView";
 
 /** Saves one document's PDF, fetched with the admin session when asked. */
 export async function downloadAdminInvoice(id: string, number: string): Promise<void> {
@@ -41,24 +42,29 @@ export async function downloadAdminInvoice(id: string, number: string): Promise<
  */
 export function Invoices() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? (
-    <PlainRecord
-      title="Invoice"
-      back="/admin/invoices/"
-      backLabel="Invoices"
-      page="invoice"
+  return (
+    <ListAndRecord
       id={id}
-      read={() => adminData(adminApi.GET("/admin/v1/invoices/{id}", { params: { path: { id } } }))}
+      label="Invoice"
+      list={<InvoiceSearch />}
+      record={(open) => (
+        <PlainRecord
+          title="Invoice"
+          back="/admin/invoices/"
+          backLabel="Invoices"
+          page="invoice"
+          id={open}
+          read={() => adminData(adminApi.GET("/admin/v1/invoices/{id}", { params: { path: { id: open } } }))}
+        />
+      )}
     />
-  ) : (
-    <InvoiceSearch />
   );
 }
 
 function InvoiceSearch() {
   const client = useQueryClient();
   const [asked, setAsked] = useListParams({ number: "", userId: "" });
-  const [form, setForm] = useState(asked);
+  const [form, setForm] = useDraft(asked);
   const view = useListView();
   const [noting, setNoting] = useState<AdminInvoice | null>(null);
   const [rupees, setRupees] = useState("");
@@ -82,8 +88,7 @@ function InvoiceSearch() {
     enabled: asked.number !== "" || asked.userId !== "" || view.tag !== undefined,
   });
   return (
-    <AdminPage title="Invoices">
-      <ListBar list="invoices" filters={{ number: "number", userId: "user" }} />
+    <AdminPage title="Invoices" count={countOf(found, (page) => page.invoices)}>
       <FilterBar onSubmit={() => setAsked({ number: form.number.trim(), userId: form.userId.trim() })}>
         <SmallField
           label="Number"
@@ -99,6 +104,7 @@ function InvoiceSearch() {
           width="w-80"
         />
       </FilterBar>
+      <ListBar list="invoices" filters={{ number: "number", userId: "user" }} />
       {asked.number === "" && asked.userId === "" && view.tag === undefined ? (
         <Empty title="Look a document up">Give its number, or the renter&apos;s id for all of theirs.</Empty>
       ) : (
@@ -107,7 +113,7 @@ function InvoiceSearch() {
             query={found}
             what="the invoices"
             items={(page) => page.invoices}
-            empty={<Empty title="Nothing found">No document matches that.</Empty>}
+            empty={<Empty title="No document matches" />}
           >
             {(rows) => (
               <Table

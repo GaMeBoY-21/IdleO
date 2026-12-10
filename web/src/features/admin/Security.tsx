@@ -196,7 +196,7 @@ function Sessions({
         what={title.toLowerCase()}
         skeleton={<TableSkeleton what={title.toLowerCase()} rows={2} />}
         isEmpty={(found) => found.sessions.length === 0}
-        empty={<Empty title="No live session">Nobody is signed in.</Empty>}
+        empty={<Empty title="No live session" />}
       >
         {(found) => (
           <Table

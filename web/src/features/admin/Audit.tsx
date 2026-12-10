@@ -21,6 +21,7 @@ import {
   Table,
   QueryView,
   Problem,
+  countOf,
 } from "./ui";
 import { Reveal } from "./Reveal";
 import { actionWords, changeWords } from "./words";
@@ -64,7 +65,7 @@ export function Audit() {
   });
   const columns = ["When", "Who", "Action", "Target", "Reason", "Before", "After", "From"];
   return (
-    <AdminPage title="Audit log">
+    <AdminPage title="Audit log" count={countOf(entries, (page) => page.entries)}>
       <Standing />
       <FilterBar
         onSubmit={() =>
@@ -109,11 +110,7 @@ export function Audit() {
           query={entries}
           what="the audit log"
           items={(page) => page.entries}
-          empty={
-            <Empty title="Nothing matches">
-              Every admin action, operator command and certificate change is here.
-            </Empty>
-          }
+          empty={<Empty title="No entries match" />}
         >
           {(rows) => (
             <Table
@@ -269,11 +266,7 @@ function AccessLog() {
         query={entries}
         what="the access log"
         items={(page) => page.entries}
-        empty={
-          <Empty title="Nothing matches">
-            Each time an admin opens a person or reveals a value, it&apos;s here.
-          </Empty>
-        }
+        empty={<Empty title="No entries match" />}
       >
         {(rows) => (
           <Table

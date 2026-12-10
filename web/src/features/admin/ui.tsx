@@ -2,8 +2,8 @@ import { Moment } from "@/components/ui/Time";
 import { useQueryClient, type UseInfiniteQueryResult, type UseQueryResult } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { PageHeader, SectionHeader, type Crumb } from "@/components/ui/Headers";
-import { useId, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -24,10 +24,17 @@ export { ErrorState };
  * why it's empty, what went wrong with a retry, and a line when the figures shown are stale.
  */
 
+/** A record's frame while it's in the panel beside its list (Split.tsx); null on its own page. */
+export const InPanel = createContext<
+  | ((record: { kind: string; name?: string | null; action?: ReactNode; children: ReactNode }) => ReactNode)
+  | null
+>(null);
+
 export function AdminPage({
   title,
   name,
   description,
+  count,
   trail,
   action,
   children,
@@ -39,13 +46,20 @@ export function AdminPage({
    * holds the name's line, so nothing moves when it arrives.
    */
   name?: string | null;
+  /** What the page is for: behind the title's "?", never a paragraph on the page. */
   description?: ReactNode;
+  /** How many the list holds so far (`countOf`), beside its title. */
+  count?: string | null;
   /** The pages above a record's: its list, as breadcrumbs. */
   trail?: Crumb[];
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const panel = useContext(InPanel);
   const record = name !== undefined;
+  if (panel && (record || trail)) {
+    return panel({ kind: title, name, action, children });
+  }
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -63,12 +77,25 @@ export function AdminPage({
         tabTitle={record ? `${name ?? title} · ${title} · Admin` : `${title} · Admin`}
         crumb={record ? (name ?? title) : title}
         description={description}
+        count={count}
         trail={trail}
         action={action}
       />
       {children}
     </div>
   );
+}
+
+/** How many a paged list holds so far, for its title: "12", or "50+" while there are more pages to read. */
+export function countOf<P>(
+  query: UseInfiniteQueryResult<{ pages: P[] }>,
+  items: (page: P) => unknown[],
+): string | null {
+  if (query.data === undefined) {
+    return null;
+  }
+  const shown = query.data.pages.reduce((sum, page) => sum + items(page).length, 0);
+  return query.hasNextPage ? `${shown}+` : `${shown}`;
 }
 
 export function Section({
@@ -219,19 +246,38 @@ export function Problem({ error }: { error: unknown }) {
   return error === null || error === undefined ? null : <Banner tone="danger">{refusal(error)}</Banner>;
 }
 
-export function Empty({ title, children }: { title: string; children: ReactNode }) {
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return <EmptyState title={title}>{children}</EmptyState>;
 }
 
-/** A row's link to its record: a 44 px target, like every control (web/DESIGN.md "Shapes and space"). */
+/** A row's record address that keeps the list as it stands (its filters and order), so the record opens beside it. */
+function besideTheList(href: string, path: string, search: string): string {
+  const [to, query = ""] = href.split("?");
+  if (to !== path) {
+    return href;
+  }
+  const next = new URLSearchParams(search);
+  next.delete("tab");
+  new URLSearchParams(query).forEach((value, key) => next.set(key, value));
+  return `${to}?${next.toString()}`;
+}
+
+/**
+ * A row's link to its record: a 44 px target, like every control (web/DESIGN.md "Shapes and space"), shown as the
+ * pointer comes over its row (`row-action`); a press anywhere on the row follows it. On a laptop the record opens in the
+ * panel beside the list (`ListAndRecord`).
+ */
 export function RowLink({ href, children }: { href: string; children: ReactNode }) {
   const ask = usePrefetchRecord(href);
+  const [path] = useLocation();
+  const search = useSearch();
   return (
     <Link
-      href={href}
+      href={besideTheList(href, path, search)}
+      state={{ panel: true }}
       onPointerEnter={ask}
       onFocus={ask}
-      className="inline-flex min-h-touch items-center font-semibold underline-offset-4 hover:underline"
+      className="row-action inline-flex min-h-touch items-center font-semibold underline-offset-4 hover:underline"
     >
       {children}
     </Link>

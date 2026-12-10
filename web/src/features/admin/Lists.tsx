@@ -2,12 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useLocation } from "wouter";
 import { ApiError } from "@/api/errors";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
 import { useAddress, useListName } from "./listView";
 import { useCan } from "./permissions";
-import { Problem } from "./ui";
+import { Problem, isId } from "./ui";
+import { word } from "./words";
 
 /** What a list's export gives: the filters in the address, under the names the server's list knows them by. */
 function filtersFromAddress(
@@ -29,9 +31,27 @@ function filtersFromAddress(
   return filters;
 }
 
+/** A filter's value as its chip says it: a code in words, an id by its end, anything typed in quotes. */
+function shownValue(value: string): string {
+  if (isId(value)) {
+    return `…${value.trim().slice(-8)}`;
+  }
+  return /^[a-z0-9]+(_[a-z0-9]+)*$/.test(value) ? word(value) : `“${value}”`;
+}
+
+/** A filter's name as its chip says it: "query" is the search, "userId" is "User id". */
+function shownName(param: string): string {
+  if (param === "query") {
+    return "Search";
+  }
+  const spaced = param.replace(/([A-Z])/g, " $1").toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 /**
- * Above every list: which tag, a saved view, and a CSV of what it shows. The export goes through the same
- * action sheet as any action, with its reason, step-up and approval; the server decides what comes of it.
+ * Under every list's filters (ADR 0057): the filters it is narrowed by, each a chip that takes it off, then, quieter, which
+ * tag, a saved view, and a CSV of what it shows. The export goes through the same action sheet as any action, with its
+ * reason, step-up and approval; the server decides what comes of it.
  */
 export function ListBar({
   list,
@@ -98,12 +118,30 @@ export function ListBar({
     }
   };
   const mine = views.data?.views ?? [];
+  const active = Object.keys(filters).filter((param) => (params.get(param) ?? "") !== "");
   return (
-    <div className="flex flex-wrap items-end gap-2 text-small">
-      {tags && can("notes.read") && (vocabulary.data?.tags.length ?? 0) > 0 && (
-        <label className="flex flex-col gap-1 text-caption text-ink-subtle">
-          Tag
+    <div className="flex flex-wrap items-center gap-2 text-small">
+      {active.length > 0 && (
+        <ul aria-label="Filters" className="flex flex-wrap items-center gap-2">
+          {active.map((param) => (
+            <li key={param}>
+              <button
+                type="button"
+                aria-label={`Remove the filter ${shownName(param)}`}
+                onClick={() => write((next) => next.delete(param))}
+                className="list-chip"
+              >
+                {shownName(param)}: {shownValue(params.get(param) ?? "")}
+                <X aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="ms-auto flex flex-wrap items-center gap-2">
+        {tags && can("notes.read") && (vocabulary.data?.tags.length ?? 0) > 0 && (
           <select
+            aria-label="Tag"
             value={params.get(name("tag")) ?? ""}
             onChange={(event) =>
               write((next) => {
@@ -114,93 +152,99 @@ export function ListBar({
                 }
               })
             }
-            className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
+            className="list-select"
           >
-            <option value="">Any</option>
+            <option value="">Any tag</option>
             {vocabulary.data?.tags.map((tag) => (
               <option key={tag.id} value={tag.id}>
                 {tag.label}
               </option>
             ))}
           </select>
-        </label>
-      )}
-      <label className="flex flex-col gap-1 text-caption text-ink-subtle">
-        Saved view
-        <select
-          value=""
-          onChange={(event) => {
-            const view = mine.find((candidate) => candidate.id === event.target.value);
-            if (view) {
-              navigate(view.query ? `${path}?${view.query}` : path);
-            }
-          }}
-          className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
-        >
-          <option value="">Choose…</option>
-          {mine.map((view) => (
-            <option key={view.id} value={view.id}>
-              {view.name}
-              {view.shared ? " (shared)" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      {mine
-        .filter((view) => view.mine)
-        .slice(0, 1)
-        .map((view) => (
-          <Button key={view.id} variant="quiet" onClick={() => void remove(view.id)}>
-            Delete “{view.name}”
-          </Button>
-        ))}
-      {/* Saving a view is now and then: behind its own line, so the list's toolbar stays one row on a phone. */}
-      <details className="group" open={saveOpen} onToggle={(event) => setSaveOpen(event.currentTarget.open)}>
-        <summary className="inline-flex min-h-touch cursor-pointer items-center font-semibold text-ink-subtle hover:text-ink md:min-h-9">
-          Save this view…
-        </summary>
-        {/* Only while open: a closed fold's fields would be in the page but out of the keyboard's reach. */}
-        {saveOpen && (
-          <form
-            className="flex flex-wrap items-end gap-2 pt-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (saving.trim() !== "") {
-                void save();
+        )}
+        {mine.length > 0 && (
+          <select
+            aria-label="Saved view"
+            value=""
+            onChange={(event) => {
+              const view = mine.find((candidate) => candidate.id === event.target.value);
+              if (view) {
+                navigate(view.query ? `${path}?${view.query}` : path);
               }
             }}
+            className="list-select"
           >
-            <label htmlFor={id} className="flex flex-col gap-1 text-caption text-ink-subtle">
-              Save this view as
-              <input
-                id={id}
-                value={saving}
-                maxLength={80}
-                onChange={(event) => setSaving(event.target.value)}
-                className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
-              />
-            </label>
-            <label className="flex min-h-touch items-center gap-2 md:min-h-9">
-              <input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} />
-              Share it
-            </label>
-            <Button type="submit" variant="quiet">
-              Save
-            </Button>
-          </form>
+            <option value="">Saved views</option>
+            {mine.map((view) => (
+              <option key={view.id} value={view.id}>
+                {view.name}
+                {view.shared ? " (shared)" : ""}
+              </option>
+            ))}
+          </select>
         )}
-      </details>
-      {can("export.create") && (
-        <Button variant="ghost" onClick={() => setExporting(true)}>
-          Export CSV
-        </Button>
-      )}
+        {mine
+          .filter((view) => view.mine)
+          .slice(0, 1)
+          .map((view) => (
+            <Button key={view.id} variant="quiet" onClick={() => void remove(view.id)}>
+              Delete “{view.name}”
+            </Button>
+          ))}
+        {/* Saving a view is now and then: behind its own line, so the list's toolbar stays one row on a phone. */}
+        <details
+          className="group"
+          open={saveOpen}
+          onToggle={(event) => setSaveOpen(event.currentTarget.open)}
+        >
+          <summary className="list-fold">Save view</summary>
+          {/* Only while open: a closed fold's fields would be in the page but out of the keyboard's reach. */}
+          {saveOpen && (
+            <form
+              className="flex flex-wrap items-end gap-2 pt-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (saving.trim() !== "") {
+                  void save();
+                }
+              }}
+            >
+              <label htmlFor={id} className="flex flex-col gap-1 text-caption text-ink-subtle">
+                View name
+                <input
+                  id={id}
+                  value={saving}
+                  maxLength={80}
+                  onChange={(event) => setSaving(event.target.value)}
+                  className="list-select"
+                />
+              </label>
+              <label className="flex min-h-touch items-center gap-2 md:min-h-control">
+                <input
+                  type="checkbox"
+                  checked={shared}
+                  onChange={(event) => setShared(event.target.checked)}
+                />
+                Shared
+              </label>
+              <Button type="submit" variant="secondary">
+                Save
+              </Button>
+            </form>
+          )}
+        </details>
+        {can("export.create") && (
+          <Button variant="ghost" onClick={() => setExporting(true)}>
+            Export CSV
+          </Button>
+        )}
+      </div>
       <Problem error={problem} />
       <ActionSheet
         open={exporting}
         onOpenChange={setExporting}
         title="Export this list"
-        change="A CSV of what this list shows, with personal data masked, at most 50,000 rows. If it holds personal data, another admin approves it first."
+        change="A CSV of this list, at most 50,000 rows, personal data masked. With personal data in it, another admin approves it first."
         confirm="Export"
         onConfirm={async (reason) => {
           await fetchExport(

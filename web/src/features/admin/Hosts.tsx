@@ -24,17 +24,21 @@ import {
   SmallField,
   SmallSelect,
   Table,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { usePaletteActions } from "./Palette";
 import { HostTabs } from "./Records";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
-import { useListParams, useListView } from "./listView";
+import { useListParams, useListView, useDraft } from "./listView";
 
 /** Hosts (ADR 0027): find them; one opens with its history, GPUs, certificates and telemetry, and what can be done. */
 export function Hosts() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <HostRecord id={id} /> : <HostSearch />;
+  return (
+    <ListAndRecord id={id} label="Host" list={<HostSearch />} record={(open) => <HostRecord id={open} />} />
+  );
 }
 
 const STATUSES: [string, string][] = [
@@ -48,8 +52,8 @@ const STATUSES: [string, string][] = [
 
 function HostSearch() {
   const [asked, setAsked] = useListParams({ query: "", status: "" });
-  const [query, setQuery] = useState(asked.query);
-  const [status, setStatus] = useState(asked.status);
+  const [query, setQuery] = useDraft(asked.query);
+  const [status, setStatus] = useDraft(asked.status);
   const view = useListView();
   const hosts = useInfiniteQuery({
     queryKey: [ADMIN, "hosts", asked, view],
@@ -70,12 +74,12 @@ function HostSearch() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Hosts">
-      <ListBar list="hosts" filters={{ query: "query", status: "status" }} />
+    <AdminPage title="Hosts" count={countOf(hosts, (page) => page.hosts)}>
       <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
         <SmallField label="Name, host id or owner id" value={query} onChange={setQuery} width="w-72" />
         <SmallSelect label="Status" value={status} onChange={setStatus} options={STATUSES} />
       </FilterBar>
+      <ListBar list="hosts" filters={{ query: "query", status: "status" }} />
       <PagedView
         query={hosts}
         what="hosts"
@@ -449,7 +453,7 @@ function HostRecord({ id }: { id: string }) {
             </Section>
             <Section title="GPUs">
               {found.gpus.length === 0 ? (
-                <Empty title="No GPU reported">Its agent reports its GPUs when it first connects.</Empty>
+                <Empty title="No GPU reported" />
               ) : (
                 <Table caption="GPUs" columns={["Model", "Memory", "Driver", "First seen", "Gone"]}>
                   {found.gpus.map((gpu) => (
@@ -468,7 +472,7 @@ function HostRecord({ id }: { id: string }) {
             </Section>
             <Section title="Certificates">
               {found.certificates.length === 0 ? (
-                <Empty title="No certificates">It gets one when its agent enrols with a code.</Empty>
+                <Empty title="No certificates" />
               ) : (
                 <Table caption="Certificates" columns={["Serial", "Issued", "Expires", "Revoked"]}>
                   {found.certificates.map((certificate) => (
@@ -490,9 +494,7 @@ function HostRecord({ id }: { id: string }) {
             </Section>
             <Section title="Status history">
               {found.statusHistory.length === 0 ? (
-                <Empty title="No changes yet">
-                  Every activation, suspension and removal shows here, with who and why.
-                </Empty>
+                <Empty title="No changes yet" />
               ) : (
                 <Table caption="Status history" columns={["Change", "Why", "By", "When"]}>
                   {found.statusHistory.map((change) => (

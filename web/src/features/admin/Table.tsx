@@ -275,6 +275,32 @@ export function Table({
         return false;
     }
   };
+  // A press anywhere on a row opens it, as its own link would (ui.tsx RowLink), unless it's on something of its own to
+  // press or it ends a selection of the row's text.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) {
+      return undefined;
+    }
+    const open = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        !target ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        target.closest("a, button, input, label, select, summary, textarea") ||
+        (window.getSelection()?.toString() ?? "") !== ""
+      ) {
+        return;
+      }
+      target.closest("tr")?.querySelector<HTMLAnchorElement>("a.row-action")?.click();
+    };
+    element.addEventListener("click", open);
+    return () => element.removeEventListener("click", open);
+  }, []);
   const pressRef = useRef(press);
   useEffect(() => {
     pressRef.current = press;

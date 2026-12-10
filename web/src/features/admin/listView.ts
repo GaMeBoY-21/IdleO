@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useMemo } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 /**
@@ -169,4 +169,19 @@ export function useTableView(): {
     [name, write],
   );
   return { hidden, sort, sortBy, toggleColumn };
+}
+
+/**
+ * A filter form's draft, starting from what the address asks: it follows the address whenever that changes (a chip
+ * taken off, a saved view, Back), so a field never shows a filter the list no longer has.
+ */
+export function useDraft<T>(asked: T): [T, (next: T) => void] {
+  const [draft, setDraft] = useState(asked);
+  const key = JSON.stringify(asked);
+  const [seen, setSeen] = useState(key);
+  if (seen !== key) {
+    setSeen(key);
+    setDraft(asked);
+  }
+  return [draft, setDraft];
 }

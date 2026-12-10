@@ -5,7 +5,18 @@ import { Button } from "@/components/ui/Button";
 import { RelativeTime } from "@/components/ui/Time";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
-import { AdminPage, Cell, Empty, PagedView, Row, Section, SmallField, SmallSelect, Table } from "./ui";
+import {
+  AdminPage,
+  Cell,
+  Empty,
+  PagedView,
+  Row,
+  Section,
+  SmallField,
+  SmallSelect,
+  Table,
+  countOf,
+} from "./ui";
 import { ActionButton } from "./permissions";
 import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
@@ -54,7 +65,7 @@ export function Invites() {
   const howMany = Number.parseInt(count, 10);
   const expiry = days.trim() === "" ? null : Number.parseInt(days, 10);
   return (
-    <AdminPage title="Invites">
+    <AdminPage title="Invites" count={countOf(invites, (page) => page.invites)}>
       <ActionButton
         permission="invites.create"
         variant="ghost"
@@ -165,7 +176,7 @@ export function Invites() {
           query={invites}
           what="invite codes"
           items={(page) => page.invites}
-          empty={<Empty title="No codes here">Make some, and they show here with who used each.</Empty>}
+          empty={<Empty title="No codes" />}
         >
           {(rows) => (
             <Table

@@ -24,7 +24,9 @@ import {
   Section,
   SmallSelect,
   Table,
+  countOf,
 } from "./ui";
+import { ListAndRecord } from "./Split";
 import { ActionButton, useCan } from "./permissions";
 import { Reveal } from "./Reveal";
 import { ListBar } from "./Lists";
@@ -57,7 +59,14 @@ const asStatus = (value: string): TicketStatus => STATUSES.find((status) => stat
  */
 export function Tickets() {
   const id = new URLSearchParams(useSearch()).get("id");
-  return id ? <TicketRecord id={id} /> : <TicketQueue />;
+  return (
+    <ListAndRecord
+      id={id}
+      label="Ticket"
+      list={<TicketQueue />}
+      record={(open) => <TicketRecord id={open} />}
+    />
+  );
 }
 
 function TicketQueue() {
@@ -86,7 +95,7 @@ function TicketQueue() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <AdminPage title="Tickets">
+    <AdminPage title="Tickets" count={countOf(tickets, (page) => page.tickets)}>
       <ListBar
         list="tickets"
         filters={{ topic: "topic", status: "status" }}
@@ -121,7 +130,7 @@ function TicketQueue() {
         query={tickets}
         what="tickets"
         items={(page) => page.tickets}
-        empty={<Empty title="No tickets here">Messages from the Contact page and Help show here.</Empty>}
+        empty={<Empty title="No tickets" />}
       >
         {(rows) => (
           <Table

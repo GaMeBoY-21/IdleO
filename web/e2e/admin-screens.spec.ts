@@ -1211,7 +1211,7 @@ test.describe("abuse reviews", () => {
 
   test("shows an empty queue in words", async ({ page }) => {
     await open(page, "/admin/abuse/", { "/admin/v1/abuse": { json: { items: [], nextCursor: null } } });
-    await expect(page.getByText("Nothing to look at")).toBeVisible();
+    await expect(page.getByText("No flagged sessions")).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -1421,7 +1421,7 @@ test.describe("renters' own images", () => {
 
   test("says when no image has been submitted", async ({ page }) => {
     await open(page, "/admin/images/", { "/admin/v1/images": { json: { items: [], nextCursor: null } } });
-    await expect(page.getByText("Nothing here")).toBeVisible();
+    await expect(page.getByText("No images")).toBeVisible();
     await expectAccessible(page);
   });
 });

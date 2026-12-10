@@ -127,8 +127,7 @@ function Enrol() {
     return (
       <GateFrame title="Save your recovery codes">
         <p className="text-small text-ink-subtle">
-          Each works once, instead of a code, if you lose your phone. You won&apos;t see them again: copy them
-          somewhere safe now.
+          Each works once if you lose your phone. Copy them now: you won&apos;t see them again.
         </p>
         <ol
           className="tabular grid grid-cols-2 gap-2 rounded-card border border-hairline bg-surface-1 p-4 text-body"
@@ -167,10 +166,7 @@ function Enrol() {
 
   return (
     <GateFrame title="Set up your authenticator">
-      <p className="text-small text-ink-subtle">
-        The admin console needs a second factor. Scan this with an authenticator app, then type the code it
-        shows.
-      </p>
+      <p className="text-small text-ink-subtle">Scan this with an authenticator app, then type its code.</p>
       {secret.data ? (
         <div className="flex flex-col items-start gap-2">
           <QrCode value={secret.data.otpauthUri} label="QR code of your authenticator secret" />

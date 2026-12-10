@@ -334,7 +334,7 @@ function Entries({ initial }: { initial: EntryFilters }) {
           query={entries}
           what="the ledger"
           items={(page) => page.entries}
-          empty={<Empty title="No entries">Nothing in the ledger matches.</Empty>}
+          empty={<Empty title="No entries" />}
         >
           {(rows) => (
             <Table
