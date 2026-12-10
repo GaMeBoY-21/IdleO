@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { StatusChip, Tag } from "@/components/ui/StatusChip";
@@ -276,7 +277,7 @@ function Ask() {
             {legs.map((leg, index) => (
               <span key={index}>
                 {index > 0 ? "; " : ""}
-                {leg.direction} {word(leg.account)}
+                {leg.direction === "debit" ? say("debit") : say("credit")} {word(leg.account)}
                 {leg.ownerId ? ` of ${leg.ownerId.slice(0, 8)}` : ""}{" "}
                 {formatMoney(parseMoney(leg.rupees, currency) ?? 0, currency)}
               </span>
@@ -374,7 +375,7 @@ function Posted() {
                   <ul className="flex flex-col gap-1 text-small">
                     {adjustment.legs.map((leg, index) => (
                       <li key={index} className="tabular">
-                        {leg.direction} {word(leg.account)}{" "}
+                        {leg.direction === "debit" ? say("debit") : say("credit")} {word(leg.account)}{" "}
                         <Paise paise={leg.amountPaise} currency={adjustment.currency} />
                       </li>
                     ))}

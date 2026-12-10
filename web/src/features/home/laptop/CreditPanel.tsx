@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { Plus } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Wallet } from "@/api/queries";
@@ -16,9 +17,9 @@ export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
   const data = wallet.data;
   const parts = data
     ? [
-        { paise: data.reservedPaise, what: "on hold" },
-        { paise: data.boughtPaise, what: "bought" },
-        { paise: data.freePaise, what: "free credit" },
+        { paise: data.reservedPaise, what: say("on hold") },
+        { paise: data.boughtPaise, what: say("bought") },
+        { paise: data.freePaise, what: say("free credit") },
       ].filter((part) => part.paise > 0)
     : [];
   return (

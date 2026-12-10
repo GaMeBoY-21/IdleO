@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { KeyValueList } from "@/components/ui/KeyValues";
@@ -186,7 +187,7 @@ function TicketRecord({ id }: { id: string }) {
         {({ ticket, messages }) => (
           <>
             <Section
-              title={`${ticketNumber(ticket.number)} · ${TOPICS.find(([code]) => code === ticket.topic)?.[1] ?? ticket.topic}`}
+              title={`${ticketNumber(ticket.number)} · ${say(TOPICS.find(([code]) => code === ticket.topic)?.[1] ?? ticket.topic)}`}
             >
               <KeyValueList
                 items={[

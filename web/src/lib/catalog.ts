@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { formatMoney, formatMoneyRange } from "./money";
 import type { components } from "@/api/schema.gen";
 
@@ -64,7 +65,7 @@ export function serviceTime(catalog: Catalog, serviceId: string): string {
   const typical = templatesOf(catalog, serviceId)
     .map((template) => template.typicalRuntimeSeconds)
     .find((seconds) => seconds != null);
-  return aboutRuntime(typical) ?? "you choose the time limit";
+  return aboutRuntime(typical) ?? say("you choose the time limit");
 }
 
 /** How long a service's jobs typically run, in minutes: its questions' options, else its template's typical runtime. */
