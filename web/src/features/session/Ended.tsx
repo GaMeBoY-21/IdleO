@@ -101,7 +101,9 @@ export function Ended({
         <PageTitle variant="panel">{done ? "Done" : (HEADLINES[session.state] ?? "Ended")}</PageTitle>
         <p className="text-small text-ink-subtle">
           {templateName}
-          {ran && ` · ${ran}`}
+          {/* "ran 2 min" is a sentence of its own, apart from the dot before it. */}
+          {ran && " · "}
+          {ran && <span>{ran}</span>}
           {session.endedAt && (
             <>
               {" · "}
