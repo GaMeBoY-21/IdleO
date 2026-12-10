@@ -1,0 +1,5 @@
+# Reviewed false positives, one exact finding each (commit:file:rule:line), never a path or a rule.
+#
+# The "valkey/valkey sha256" false positive: a public image digest after a name ending in "key", read by generic-api-key
+# as a key. The line was rewritten as valkey/valkey@sha256:… in a09b9b7d, which the rule doesn't match.
+31b44b7b3852877c442fea36b44451b2f587cecc:.github/workflows/copy-images.yml:generic-api-key:49
