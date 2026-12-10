@@ -387,6 +387,22 @@ vulnerabilities:
     purls: ["pkg:apk/alpine/sqlite-libs@3.53.4-r0"]
     statement: in Flux kustomize-controller v1.10.2's Alpine base, its latest release; unreachable behind flux-system's default-deny network
     expired_at: 2027-01-08
+  # glibc's CVE-2026-136270 (fixed in Debian's 2.41-12+deb13u6) in three vendor images whose latest release doesn't
+  # carry the fix yet: Valkey 9.1.4 (9.1.5, 2026-12-09, has it too), and CloudNativePG's PostgreSQL 18.6-minimal-trixie
+  # (18.7's newest build, 2026-12-07, has it too) and Barman Cloud sidecar v0.16.0, its latest. None is reachable from
+  # outside: the namespace denies all traffic by default; Valkey takes connections only from pods labelled
+  # idleo.in/valkey-client (the control plane), and PostgreSQL only from its database clients, its own instances,
+  # CloudNativePG's operator and Prometheus; the sidecar runs in the database's pods under the same rules and reaches only
+  # the backup store (deploy/helm/idleo/templates/valkey.yaml, database.yaml, network.yaml). No ingress or service leads to
+  # them. Taken in the update round that brings each image with deb13u6.
+  - id: CVE-2026-136270
+    purls: ["pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u5", "pkg:deb/debian/libc6@2.41-12%2Bdeb13u5"]
+    statement: in Valkey 9.1.4's Debian base, and in 9.1.5; reachable only from the control plane inside a default-deny namespace
+    expired_at: 2027-01-09
+  - id: CVE-2026-136270
+    purls: ["pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4", "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4", "pkg:deb/debian/libc-l10n@2.41-12%2Bdeb13u4", "pkg:deb/debian/locales@2.41-12%2Bdeb13u4"]
+    statement: in CloudNativePG's PostgreSQL 18.6 and Barman Cloud sidecar v0.16.0, both their latest builds; reachable only from the database's own clients inside a default-deny namespace
+    expired_at: 2027-01-09
 secrets:
   # CloudNativePG's PostgreSQL image (ghcr.io/cloudnative-pg/postgresql) ships Debian's ssl-cert snakeoil key, made when
   # the image was built and so the same in every copy. Nothing uses it: CloudNativePG serves the certificates it issues.
