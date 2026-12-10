@@ -127,7 +127,7 @@ function BroadcastList() {
         open={writing}
         onOpenChange={setWriting}
         title="Write a broadcast"
-        change="Another admin approves it; it goes at its time to everyone it's for, once, in the app and by email if you ask."
+        change="Another admin approves. It goes once, at its time, in the app and by email if chosen."
         extra={
           <div className="flex flex-col gap-2">
             <SmallField

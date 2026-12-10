@@ -230,8 +230,7 @@ function Reconciliation() {
           <>
             {found.mismatches.length === 0 ? (
               <Empty title={state === "open" ? "Nothing open" : "Nothing here"}>
-                Each night at 03:15 in India, yesterday&apos;s payments and refunds are compared with the
-                ledger; anything that disagrees is listed here.
+                Checked against the ledger nightly at 03:15 IST.
               </Empty>
             ) : (
               <Table
@@ -321,7 +320,7 @@ function Reconciliation() {
         open={running}
         onOpenChange={setRunning}
         title="Compare a day with Razorpay now?"
-        change="It lists that day's payments and refunds from Razorpay and compares each with the ledger, as the nightly run does. A captured payment nobody credited is credited by the same check as every payment; nothing else moves money. Running a day again adds nothing it found before."
+        change="Compares that day's Razorpay payments and refunds with the ledger. Only an uncredited captured payment moves money. Safe to run again."
         confirm="Run it"
         extra={<SmallField label="Day in India, empty for today" takes="day" value={day} onChange={setDay} />}
         onConfirm={async (reason) => {

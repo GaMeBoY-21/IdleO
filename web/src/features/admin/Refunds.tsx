@@ -84,12 +84,7 @@ function RefundList() {
         query={refunds}
         what="the refunds"
         items={(page) => page.refunds}
-        empty={
-          <Empty title="Nothing here">
-            A renter asks from Credit, Refund unused credit; it arrives here and as a money message in
-            Tickets.
-          </Empty>
-        }
+        empty={<Empty title="Nothing here">Renters ask from Credit. Each also appears in Tickets.</Empty>}
       >
         {(rows) => (
           <Table

@@ -631,7 +631,7 @@ function Targets() {
         title="Change this target?"
         change={
           changing?.legal
-            ? "A law sets this one. Change it only with a lawyer's say: running timers follow it on the next pass."
+            ? "Set by law: change it only with a lawyer. Running timers follow on the next pass."
             : "Running timers follow it on the next pass."
         }
         confirm="Change it"

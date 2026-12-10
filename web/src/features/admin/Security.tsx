@@ -104,11 +104,10 @@ function Passkeys() {
     }
   };
   return (
-    <Section title="Passkeys">
-      <p className="max-w-prose text-small text-ink-subtle">
-        A passkey signs you in with your fingerprint, face or device PIN, and can&apos;t be phished. Your
-        authenticator app and recovery codes stay as the fallback.
-      </p>
+    <Section
+      title="Passkeys"
+      help="Sign in with your fingerprint, face or PIN; it can't be phished. Your app and codes stay as a fallback."
+    >
       <QueryView
         query={passkeys}
         what="your passkeys"

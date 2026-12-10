@@ -102,15 +102,18 @@ export function Section({
   title,
   children,
   action,
+  help,
 }: {
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  /** What the section is about, behind a "?" beside its title. */
+  help?: ReactNode;
 }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
-      <SectionHeader id={id} action={action}>
+      <SectionHeader id={id} action={action} description={help}>
         {title}
       </SectionHeader>
       {children}

@@ -407,10 +407,7 @@ export function LinkedAccounts({ id }: { id: string }) {
     >
       {(found) => (
         <div className="flex flex-col gap-2">
-          <p className="text-caption text-ink-subtle">
-            These are signals to look at, not findings. Nothing happens to an account because it&apos;s listed
-            here.
-          </p>
+          <p className="text-caption text-ink-subtle">Signals, not findings: being listed changes nothing.</p>
           {found.unanswered > 0 && (
             <p className="text-caption text-ink-subtle">
               Some signals didn&apos;t answer in time, so there may be more.

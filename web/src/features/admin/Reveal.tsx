@@ -23,7 +23,7 @@ export function Reveal({ field, id, masked }: { field: string; id: string; maske
         open={asking}
         onOpenChange={setAsking}
         title="Read this whole?"
-        change="You'll see this one value in full. Who you are, whose it is and why go into the access log, and the person can see it in their export."
+        change="Shows this value in full. It's logged with your reason, and the person sees it in their export."
         confirm="Show it"
         reasonRule={revealReasonProblem}
         onConfirm={async (reason) => {

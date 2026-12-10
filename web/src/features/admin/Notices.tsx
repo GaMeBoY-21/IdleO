@@ -28,11 +28,10 @@ export function Notices() {
 
   return (
     <AdminPage title="Notices">
-      <Section title="Tell people what happened">
-        <p className="max-w-prose text-small text-ink-subtle">
-          For a breach: what happened, what it means for them, what we've done and what they should do. Follow
-          docs/runbooks/breach.md, and keep a copy of the words.
-        </p>
+      <Section
+        title="Tell people what happened"
+        help="For a breach: what happened, what it means for them, what we've done and what they should do. Follow docs/runbooks/breach.md and keep a copy."
+      >
         <TextArea
           label="Account ids, one per line"
           rows={4}

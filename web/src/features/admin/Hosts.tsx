@@ -132,10 +132,7 @@ function HostScore({ score }: { score: AdminScore | null }) {
   return (
     <Section title="Host score">
       {score === null ? (
-        <Empty title="No score yet">
-          It is worked out each night and after each of its sessions ends. Until then it counts as average
-          (0.5).
-        </Empty>
+        <Empty title="No score yet">Worked out nightly and after each session. New hosts count as 0.5.</Empty>
       ) : (
         <KeyValueList
           items={[

@@ -366,8 +366,7 @@ function Reconciliation() {
           <>
             {found.mismatches.length === 0 ? (
               <Empty title={state === "open" ? "Nothing open" : "Nothing here"}>
-                Each night at 03:45 in India, yesterday&apos;s payouts are compared with RazorpayX&apos;s;
-                anything that disagrees is listed here.
+                Checked against RazorpayX nightly at 03:45 IST.
               </Empty>
             ) : (
               <Table
@@ -452,7 +451,7 @@ function Reconciliation() {
         open={running}
         onOpenChange={setRunning}
         title="Compare a day with RazorpayX now?"
-        change="It lists that day's payouts from RazorpayX and compares each with ours, as the nightly run does. A payout ours was only behind on is moved on; nothing else moves money. Running a day again adds nothing it found before."
+        change="Compares that day's RazorpayX payouts with ours. Only a payout we were behind on moves on. Safe to run again."
         confirm="Run it"
         extra={
           <SmallField label="Day in India, empty for yesterday" takes="day" value={day} onChange={setDay} />

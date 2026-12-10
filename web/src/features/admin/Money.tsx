@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { Link } from "wouter";
 import { Money as Paise } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
 import { ActionSheet } from "./ActionSheet";
@@ -18,13 +17,6 @@ export function Money() {
       <ListScope.Provider value="runs">
         <Reconciliation />
       </ListScope.Provider>
-      <p className="text-small text-ink-subtle">
-        The ledger itself, its accounts, entries and trial balance, is on{" "}
-        <Link href="/admin/ledger/" className="underline">
-          Ledger
-        </Link>
-        .
-      </p>
     </AdminPage>
   );
 }
@@ -126,7 +118,7 @@ function Reconciliation() {
         open={running}
         onOpenChange={setRunning}
         title="Run the ledger's checks now?"
-        change="Every one of the ledger's checks, as the nightly run does: transactions balance, every wallet, hold and lot agrees with its entries, payouts and refunds were posted once, no minute was billed without both witnesses. It reads in a read-only snapshot, keeps what it finds and moves no money."
+        change="Runs the nightly ledger checks now, read-only. It moves no money."
         confirm="Run the checks"
         onConfirm={async (reason) => {
           await adminData(adminApi.POST("/admin/v1/reconciliation", { body: { reason } }));

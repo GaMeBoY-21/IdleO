@@ -53,9 +53,7 @@ export function Sanctions() {
           what="the matches"
           items={(page) => page.matches}
           empty={
-            <Empty title="Nobody to check">
-              Everyone we pay is compared with the OFAC, UN and EU lists each day. A match is listed here.
-            </Empty>
+            <Empty title="Nobody to check">Payees checked daily against the OFAC, UN and EU lists.</Empty>
           }
         >
           {(rows) => (

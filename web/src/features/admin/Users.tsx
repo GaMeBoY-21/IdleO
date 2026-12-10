@@ -291,7 +291,7 @@ function UserRecord({ id }: { id: string }) {
               onOpenChange={setSigningOut}
               record={found}
               title={`Sign ${found.email ?? "this person"} out everywhere?`}
-              change="Every sign-in of theirs ends from their next request, on every device; they sign in again to come back. Their API keys keep working: suspend the account to stop those too."
+              change="Every sign-in ends, on every device. API keys keep working: suspend the account to stop those."
               confirm="Sign out everywhere"
               onConfirm={async (reason) => {
                 await adminData(

@@ -369,7 +369,7 @@ function TicketRecord({ id }: { id: string }) {
                 open={exporting}
                 onOpenChange={setExporting}
                 title="Start their export"
-                change="A file of everything we hold about this person is made in the background and emailed to them when it's ready, as if they'd asked in Account. One a day."
+                change="Everything we hold about them, emailed when ready. One a day."
                 confirm="Start the export"
                 onConfirm={async (reason) => {
                   await adminData(
@@ -428,8 +428,7 @@ function PrivacyRequest({ userId, onExport }: { userId: string; onExport: () => 
         ]}
       />
       <p className="text-small text-ink-subtle">
-        The person deletes their account themselves, in Account, Your data. Its wait can&apos;t be skipped
-        from here.
+        They delete it themselves in Account, Your data. The wait can&apos;t be skipped.
       </p>
     </Section>
   );

@@ -417,7 +417,7 @@ function Hosts() {
         open={notifying !== null}
         onOpenChange={(open) => !open && setNotifying(null)}
         title={`Notify ${notifying?.length ?? 0} owners?`}
-        change="They're emailed this notice from the hosts listed. More than 20 people goes to another admin first."
+        change="Emailed to the hosts listed. Over 20 needs another admin."
         extra={<SmallField label="Subject" value={subject} onChange={setSubject} width="w-72" />}
         confirm="Send the notice"
         onConfirm={async (reason) => {

@@ -103,12 +103,7 @@ function SettlementList() {
         query={settlements}
         what="the settlements"
         items={(page) => page.settlements}
-        empty={
-          <Empty title="No settlements yet">
-            Razorpay&apos;s and Stripe&apos;s settlements are fetched every night; fetch a day now to see one
-            sooner.
-          </Empty>
-        }
+        empty={<Empty title="No settlements yet">Fetched nightly. Fetch a day to see it sooner.</Empty>}
       >
         {(rows) => (
           <Table
@@ -164,7 +159,7 @@ function SettlementList() {
         open={fetching}
         onOpenChange={setFetching}
         title="Fetch a day's settlements now?"
-        change="Each payment provider's settlements of the day and every item they carried, matched with the ledger, as the nightly run does. Fetching a day again adds nothing twice."
+        change="Fetches that day's settlements and matches each item with the ledger. Safe to run again."
         confirm="Fetch"
         extra={<SmallField label="Day, empty for today" takes="day" value={day} onChange={setDay} />}
         onConfirm={async (reason) => {

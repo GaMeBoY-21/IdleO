@@ -302,8 +302,7 @@ function AppealRecord({ id }: { id: string }) {
               {found.appeal.attachments.length > 0 && (
                 <div className="flex flex-col gap-1 text-small">
                   <p className="text-ink-subtle">
-                    Files they attached. They aren&apos;t checked for malware: each opens as a download, and
-                    each opening is logged.
+                    Not checked for malware. Each opens as a download and is logged.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {found.appeal.attachments.map((file, index) => (

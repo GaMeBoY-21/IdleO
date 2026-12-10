@@ -103,8 +103,7 @@ function DisputeQueue() {
         items={(page) => page.disputes}
         empty={
           <Empty title={state === "resolved" ? "Nothing resolved yet" : "No reports to answer"}>
-            Reports renters send from a session&apos;s screen arrive here, oldest first. Each is answered
-            within 2 days.
+            Oldest first. Answer each within 2 days.
           </Empty>
         }
       >

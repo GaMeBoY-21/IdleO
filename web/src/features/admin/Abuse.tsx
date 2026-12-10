@@ -195,10 +195,7 @@ function LearnableBuilds({ found, itemId }: { found: AbuseDetail; itemId: string
   if (builds.length === 0) {
     return (
       <Section title="Blocklist">
-        <Empty title="No build to add">
-          The runner couldn&apos;t read the executable of the program it flagged, so there&apos;s no hash to
-          list.
-        </Empty>
+        <Empty title="No build to add">No hash: the runner couldn&apos;t read the program.</Empty>
       </Section>
     );
   }
@@ -230,7 +227,7 @@ function LearnableBuilds({ found, itemId }: { found: AbuseDetail; itemId: string
           onOpenChange={(next) => !next && setAdding(null)}
           record={found.item}
           title={`Add ${adding.name}'s build to the blocklist?`}
-          change={`From the next signed blocklist, a session whose program has this exact build (${adding.sha256.slice(0, 12)}…) is stopped, whatever it is called. The file is signed offline with the release key and published by an operator; until then it is waiting.`}
+          change={`From the next signed blocklist, a session whose program has this exact build (${adding.sha256.slice(0, 12)}…) is stopped, whatever its name. It waits until an operator signs and publishes the list.`}
           confirm="Add to the blocklist"
           extra={<SmallSelect label="What it is" value={kind} onChange={setKind} options={KINDS} />}
           onConfirm={async (reason) => {
@@ -313,7 +310,7 @@ function WaitingBuilds() {
           title={`Take ${removing.name}'s build off the blocklist?`}
           change={
             removing.published
-              ? "It is in the published list. The next signed list leaves it out once an operator publishes again, and every agent takes that list like any newer one."
+              ? "It leaves the list the next time an operator publishes one."
               : "It is not published yet: it is simply left out of the next signed list."
           }
           confirm="Take it back"
@@ -379,7 +376,7 @@ function AbuseRecord({ id }: { id: string }) {
               title={deciding === "ban" ? "Confirm and ban this account?" : "Keep the suspension?"}
               change={
                 deciding === "ban"
-                  ? "The account is banned: refused like a suspension, and lifted only by clearing this review. The person is told the same either way, and can still see their data, delete the account and write to us."
+                  ? "The account is banned until this review is cleared. They can still see their data, delete the account and write to us."
                   : "The suspension stays. Nothing else changes; you can ban the account later."
               }
               confirm={deciding === "ban" ? "Confirm and ban" : "Keep the suspension"}
@@ -542,9 +539,8 @@ function Summary({ found }: { found: AbuseDetail }) {
             ))}
           </Table>
           <p className="text-caption text-ink-subtle">
-            The last 60 minutes. A miner works the GPU hard with little of its memory, next to nothing over
-            the bus and a small steady trickle over the network; training and rendering don&apos;t look like
-            that. These numbers only ever tell you to look: they stop no one.
+            The last 60 minutes. A miner runs the GPU hard on little memory, bus and network; training
+            doesn&apos;t. These numbers only prompt a look.
           </p>
         </Section>
       )}

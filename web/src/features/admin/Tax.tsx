@@ -32,17 +32,13 @@ export function Tax() {
     <AdminPage title="Tax">
       <Section
         title="The CA's files"
+        help="Quarterly files cover the month's quarter. Send them to the CA through the company's secure channel, never email. The formats wait on the CA's confirmation (CA(confirm))."
         action={
           <ActionButton permission="tax.export" onClick={() => setAsking("ca-pack")}>
             Ask for the month&apos;s CA pack
           </ActionButton>
         }
       >
-        <p className="max-w-prose text-small text-ink-subtle">
-          A quarterly file covers the quarter that holds the month. Send them to the CA through the
-          company&apos;s secure channel, never email. The formats wait on the CA&apos;s confirmation
-          (CA(confirm)).
-        </p>
         <div className="flex">
           <SmallField label="Month" takes="month" required value={month} onChange={setMonth} />
         </div>

@@ -68,7 +68,7 @@ export function Review() {
         empty={
           <Empty title={state === "open" ? "Nothing to review" : "No minutes here"}>
             {state === "open"
-              ? "Every minute both witnesses saw has been charged. Minutes only one saw arrive here once their session closes."
+              ? "Minutes only one witness saw, once their session closes."
               : "Decided minutes show here, with who decided and why."}
           </Empty>
         }
