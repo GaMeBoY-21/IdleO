@@ -19,7 +19,7 @@ const ACCOUNT: Record<string, { says: string; button: string }> = {
     button: "See it at Stripe",
   },
   needs_more: {
-    says: "Stripe needs something more from you before it can pay you.",
+    says: "Stripe needs more from you.",
     button: "Give it to Stripe",
   },
   ready: {

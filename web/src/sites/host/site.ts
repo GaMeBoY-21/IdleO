@@ -12,7 +12,7 @@ export const nav: SiteNav = {
   side: "hosting",
   locked: {
     title: "Hosting isn't open for your account yet",
-    body: "Your account can rent GPUs, and hosting a laptop is unlocked by its own invite code. Enter one to start earning.",
+    body: "Hosting needs its own invite code.",
   },
   destinations: [
     { href: HOST_PATHS.home, label: "Home" },
@@ -46,14 +46,12 @@ export const nav: SiteNav = {
     {
       href: HOST_PATHS.payoutDetails,
       label: "Payout details",
-      detail: "Your PAN and the UPI ID payouts go to",
     },
     {
       href: "/account/data/",
       label: "Your data",
-      detail: "What we hold, download it, or delete your account",
     },
-    { href: "/account/help/", label: "Help", detail: "Write to us, and read our answers" },
+    { href: "/account/help/", label: "Help" },
   ],
   menuItems: [],
   otherSite: { href: appLink("/"), label: "Rent a GPU" },

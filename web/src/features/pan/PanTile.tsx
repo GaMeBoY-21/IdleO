@@ -13,7 +13,7 @@ type PanView = components["schemas"]["PanView"];
 
 const PAN_STATE: Record<string, string> = {
   verified: "Verified",
-  review: "We're checking it. You'll be paid once it's verified.",
+  review: "We're checking it.",
   rejected: "Not accepted",
 };
 

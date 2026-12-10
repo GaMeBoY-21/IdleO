@@ -68,7 +68,7 @@ describe("where a host outside India is paid", () => {
         <ConnectTile details={details} />
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Stripe needs something more from you");
+    expect(screen.getByRole("status")).toHaveTextContent("Stripe needs more from you");
     expect(screen.getByLabelText("Your full name, or your business's")).toHaveValue("Jürgen Müller");
     expect(screen.getByLabelText("VAT number, if you're a registered business")).toHaveValue("");
     expect(screen.getByText(/ends in 6789/)).toBeInTheDocument();

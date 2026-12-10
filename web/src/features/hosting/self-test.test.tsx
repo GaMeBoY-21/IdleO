@@ -68,9 +68,9 @@ describe("Reliability on the laptop page", () => {
     expect(screen.getByText(/^Reliability:/)).toHaveTextContent("Reliability: Fair");
     const lowers = within(screen.getByRole("list", { name: "What lowers it" })).getAllByRole("listitem");
     expect(lowers.map((item) => item.textContent)).toEqual([
-      "2 sessions were lost here in the last 30 days (the app went offline or stopped).",
-      "1 self-test in the last 30 days had a check that failed.",
-      "Renters' reports about sessions here counted against it.",
+      "2 sessions lost in the last 30 days.",
+      "1 failed self-test in the last 30 days.",
+      "Renters' reports counted against it.",
     ]);
   });
 
@@ -81,7 +81,7 @@ describe("Reliability on the laptop page", () => {
       "New",
     ]);
     expect(reliabilityLowers([{ kind: "sessions_lost", count: 1 }])).toEqual([
-      "1 session was lost here in the last 30 days (the app went offline or stopped).",
+      "1 session lost in the last 30 days.",
     ]);
   });
 });
@@ -167,9 +167,7 @@ describe("Run self-test", () => {
 
   it("says in words when the app wouldn't run it", () => {
     panel(data.selfTestRefused);
-    expect(
-      screen.getByText(/^A renter's session started on this laptop, so the app didn't run it\./),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^A renter's session started, so it didn't run\./)).toBeInTheDocument();
   });
 
   it("tells the person when pressing it was refused", () => {

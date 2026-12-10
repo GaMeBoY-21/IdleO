@@ -12,7 +12,7 @@ export const nav: SiteNav = {
   side: "renting",
   locked: {
     title: "Renting isn't open for your account yet",
-    body: "Your account can host, and renting GPUs is unlocked by its own invite code. Enter one to book.",
+    body: "Renting needs its own invite code.",
   },
   destinations: [
     { href: "/", label: "Home" },
@@ -33,19 +33,17 @@ export const nav: SiteNav = {
   isFlow: (pathname) => pathname.startsWith("/book") || pathname === "/session/",
   accountSections: [
     { href: "/account/", label: "Profile and notifications" },
-    { href: "/account/keys/", label: "API keys", detail: "For the command line, scripts and the SDK" },
+    { href: "/account/keys/", label: "API keys" },
     {
       href: "/account/data/",
       label: "Your data",
-      detail: "What we hold, download it, or delete your account",
     },
-    { href: "/account/help/", label: "Help", detail: "Write to us, and read our answers" },
+    { href: "/account/help/", label: "Help" },
     {
       href: "/account/images/",
       label: "My images",
-      detail: "Your own container images, and what their checks found",
     },
-    { href: "/account/reports/", label: "Reports", detail: "Problems you've reported, and what we decided" },
+    { href: "/account/reports/", label: "Reports" },
   ],
   menuItems: [],
   otherSite: { href: hostLink("/"), label: "Earn with your laptop" },

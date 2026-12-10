@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { cn } from "@/lib/cn";
 import { useTitle } from "@/lib/title";
+import { Hint } from "./Hint";
 
 /**
  * The page header and the section header (web/DESIGN.md "Page headers"): one pattern on every page of every site.
  *
- * A page: its breadcrumbs (a page under another), its title (the page's one h1), one line on what it's for, its one
- * primary action at the top right, then its filters. It names the browser tab too, so no page sets its own. The console's
- * is `dense`: the same order, smaller type.
+ * A page: its breadcrumbs (a page under another), its title (the page's one h1) with what it's for behind a "?" beside it,
+ * never a paragraph under it, its one primary action at the top right, then its filters. It names the browser tab too, so
+ * no page sets its own. The console's is `dense`: the same order, smaller type.
  */
 export interface Crumb {
   label: string;
@@ -98,6 +99,7 @@ export function PageHeader({
   action,
   kicker,
   crumb,
+  count,
   dense = false,
   hideTitle = false,
   id,
@@ -108,8 +110,10 @@ export function PageHeader({
   crumb?: string;
   /** The tab's name for this page, when the title isn't plain words (a name that's still loading: null). */
   tabTitle?: string | null;
-  /** One line on what the page is for. */
+  /** What the page is for: behind the title's "?", never on the page (web/DESIGN.md "Text"). */
   description?: ReactNode;
+  /** A count beside the title ("Users 50+"), in quiet tabular figures. */
+  count?: ReactNode;
   /** The pages above this one: breadcrumbs, ending at this page's title. */
   trail?: Crumb[];
   /** The page's one primary action, at the top right. */
@@ -137,10 +141,15 @@ export function PageHeader({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className={cn("flex min-w-0 flex-col gap-2", hideTitle && "sr-only")}>
           {kicker && <p className="text-small text-ink-subtle">{kicker}</p>}
-          <PageTitle id={id} tabTitle={named} variant={dense ? "dense" : "page"}>
-            {title}
-          </PageTitle>
-          {description && <p className="max-w-prose text-small text-ink-subtle">{description}</p>}
+          <div className="flex min-w-0 items-center gap-2">
+            <PageTitle id={id} tabTitle={named} variant={dense ? "dense" : "page"}>
+              {title}
+            </PageTitle>
+            {description && <Hint about={named ?? "this page"}>{description}</Hint>}
+            {count !== undefined && count !== null && (
+              <span className="tabular text-button font-medium text-ink-subtle">{count}</span>
+            )}
+          </div>
         </div>
         {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
@@ -150,8 +159,8 @@ export function PageHeader({
 }
 
 /**
- * A section's header: its title (an h2, or an h3 under another section), one line on it, and its action at the end.
- * A panel's title is one too.
+ * A section's header: its title (an h2, or an h3 under another section), what it's about behind a "?" beside it, and its
+ * action at the end. A panel's title is one too.
  */
 export function SectionHeader({
   children,
@@ -171,11 +180,13 @@ export function SectionHeader({
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <div className={cn("flex min-h-control items-center justify-between gap-4", className)}>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 items-center gap-1">
         <Heading id={id} className={level === 2 ? "text-section" : "text-card"}>
           {children}
         </Heading>
-        {description && <p className="max-w-prose text-small text-ink-subtle">{description}</p>}
+        {description && (
+          <Hint about={typeof children === "string" ? children : "this section"}>{description}</Hint>
+        )}
       </div>
       {action}
     </div>

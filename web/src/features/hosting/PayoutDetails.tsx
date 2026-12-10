@@ -115,8 +115,8 @@ function FormsSkeleton() {
 
 const UPI_STATE: Record<string, string> = {
   active: "Payouts go here",
-  suspect: "A payout to it came back from your bank. Check it again to be paid.",
-  review: "We're checking the name on it. You'll be paid once it's approved.",
+  suspect: "A payout to it came back. Check it again.",
+  review: "We're checking its name.",
 };
 
 function UpiTile({ details }: { details: Details }) {

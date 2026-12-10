@@ -246,11 +246,7 @@ test.describe("a session", () => {
   test("when its live updates stop", async ({ page }, info) => {
     await fakeApi(page, api(data.running, { "/v1/sessions/[^/]+/events": { status: 503 } }));
     await signIn(page, "asha", open(data.running));
-    await expect(
-      page.getByText(
-        /Live updates stopped\. Showing figures from .*, checked every 5 seconds\. Reconnecting…/,
-      ),
-    ).toBeVisible();
+    await expect(page.getByText(/Live updates stopped · updated .* · reconnecting…/)).toBeVisible();
     await expect(page.getByText(/Live, updated/)).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "session-stream-down");

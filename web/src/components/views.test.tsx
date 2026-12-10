@@ -37,7 +37,7 @@ describe("the credit card", () => {
         wallet={queryResult({ isError: true, error: new ApiError(503, null, null, null), refetch })}
       />,
     );
-    expect(screen.getByText(/problem on our side/)).toBeInTheDocument();
+    expect(screen.getByText(/went wrong on our side/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalled();
   });

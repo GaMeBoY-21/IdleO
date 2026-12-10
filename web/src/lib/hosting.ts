@@ -74,8 +74,8 @@ export const SELF_TEST_CHECKS: ReadonlyArray<readonly [name: string, label: stri
 /** Why the app wouldn't run a requested self-test, from its code. */
 export function selfTestRefusal(code: string | null | undefined): string {
   return code === "session_running"
-    ? "A renter's session started on this laptop, so the app didn't run it."
-    : "The app was already running one.";
+    ? "A renter's session started, so it didn't run."
+    : "One was already running.";
 }
 
 /**
@@ -92,14 +92,14 @@ export function reliabilityLowers(lowers: Host["reliability"]["lowers"]): string
     switch (entry.kind) {
       case "sessions_lost":
         return count === 1
-          ? "1 session was lost here in the last 30 days (the app went offline or stopped)."
-          : `${count} sessions were lost here in the last 30 days (the app went offline or stopped).`;
+          ? "1 session lost in the last 30 days."
+          : `${count} sessions lost in the last 30 days.`;
       case "self_tests_failed":
         return count === 1
-          ? "1 self-test in the last 30 days had a check that failed."
-          : `${count} self-tests in the last 30 days had a check that failed.`;
+          ? "1 failed self-test in the last 30 days."
+          : `${count} failed self-tests in the last 30 days.`;
       default:
-        return "Renters' reports about sessions here counted against it.";
+        return "Renters' reports counted against it.";
     }
   });
 }
@@ -110,18 +110,16 @@ export function reliabilityLowers(lowers: Host["reliability"]["lowers"]): string
  */
 export function reliabilityRaisers(reliability: Host["reliability"]): string[] {
   if (reliability.label === "new") {
-    return ["Finishing renters' sessions, and passing its self-test, raises it from New."];
+    return ["Finished sessions and a passed self-test raise it."];
   }
   const raisers = reliability.lowers.map((entry) =>
     entry.kind === "sessions_lost"
-      ? "Keep it online and the app running through a session: each lost one counts for 30 days."
+      ? "Keep it online through each session."
       : entry.kind === "self_tests_failed"
-        ? "Fix what its last self-test found, then run it again from the laptop's page."
-        : "Sessions that finish without a report raise it again.",
+        ? "Fix what its self-test found, then run it again."
+        : "Sessions without a report raise it again.",
   );
-  return raisers.length > 0
-    ? raisers
-    : ["Nothing holds it down. Keeping it online when renters want it keeps it so."];
+  return raisers.length > 0 ? raisers : ["Nothing holds it down."];
 }
 
 /** The temperature limit's range, as the API takes it. */
@@ -333,10 +331,10 @@ export function appLine(host: Pick<Host, "agentVersion" | "updateRequired" | "up
  */
 export function uploadLine(uploadCapKbps: number | null | undefined): string {
   if (!uploadCapKbps) {
-    return "Jobs use only a little of your upload until the host app has checked your connection's speed.";
+    return "Jobs use a little of your upload until the app checks your line.";
   }
   const mbit = uploadCapKbps / 1_000;
-  return `Jobs use at most ${Number.isInteger(mbit) ? mbit : mbit.toFixed(1)} Mbit/s of your upload, so your own internet stays usable.`;
+  return `Jobs use at most ${Number.isInteger(mbit) ? mbit : mbit.toFixed(1)} Mbit/s of your upload.`;
 }
 
 /** "v0.2.0 · 9.8 MB": the Download button's version and the setup program's size. */

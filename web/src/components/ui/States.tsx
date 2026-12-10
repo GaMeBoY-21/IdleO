@@ -1,24 +1,29 @@
-import { RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { ApiError } from "@/api/errors";
-import { formatTime } from "@/lib/time";
-import { Banner } from "./Banner";
 import { Button } from "./Button";
+import { Hint } from "./Hint";
+import { RelativeTime } from "./Time";
 
-/** The empty state: why there's nothing, and the one thing to do about it (web/DESIGN.md "States"). */
+/**
+ * The empty state (web/DESIGN.md "States"): one short line and the one thing to do about it. Anything more it would say
+ * is behind a "?" beside the line, never on the page.
+ */
 export function EmptyState({
   title,
   children,
   action,
 }: {
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="flex flex-col items-start gap-2 py-2">
-      <p className="text-body font-medium">{title}</p>
-      <p className="max-w-prose text-small text-ink-subtle">{children}</p>
+      <div className="flex items-center gap-1">
+        <p className="text-body font-medium">{title}</p>
+        {children && <Hint about={title}>{children}</Hint>}
+      </div>
       {action}
     </div>
   );
@@ -39,15 +44,15 @@ export function InShape({ shape, children }: { shape: ReactNode; children: React
   );
 }
 
-/** What went wrong, in a sentence, and a way to try again. Never a raw status code. */
+/** What went wrong, in one sentence, beside the button that tries again. Never a raw status code. */
 export function errorSentence(error: unknown, what: string): string {
   if (error instanceof ApiError && error.status === 404) {
-    return `We couldn't find ${what}. It may have been removed, or the link is wrong.`;
+    return `We couldn't find ${what}. Check the link.`;
   }
   if (error instanceof ApiError && error.status >= 500) {
-    return `We couldn't load ${what} because of a problem on our side. Try again in a moment.`;
+    return `We couldn't load ${what}: something went wrong on our side.`;
   }
-  return `We couldn't load ${what}. Check your connection and try again.`;
+  return `We couldn't load ${what}. Check your connection.`;
 }
 
 export function ErrorState({
@@ -84,23 +89,17 @@ export function staleSince(
 }
 
 /**
- * The partial state: the figures shown are from an earlier refresh, and the app is retrying. `stream`: a live
- * view's stream dropped, and the figures are read every few seconds until it's back.
+ * The partial state, one quiet line: the figures shown are from an earlier refresh, and the app is retrying. `stream`:
+ * a live view's stream dropped, and the figures are read every few seconds until it's back.
  */
 export function StaleNotice({ updatedAt, stream = false }: { updatedAt: number; stream?: boolean }) {
   return (
-    <Banner tone="warning">
-      {stream ? (
-        <>
-          Live updates stopped. Showing figures from <span className="tabular">{formatTime(updatedAt)}</span>,
-          checked every 5 seconds. Reconnecting…
-        </>
-      ) : (
-        <>
-          Couldn&apos;t refresh. Showing figures from <span className="tabular">{formatTime(updatedAt)}</span>
-          . Retrying…
-        </>
-      )}
-    </Banner>
+    <p role="status" className="flex items-center gap-2 text-small text-ink-subtle">
+      <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-warning" strokeWidth={1.75} />
+      <span>
+        {stream ? "Live updates stopped" : "Couldn't refresh"} · updated{" "}
+        <RelativeTime value={new Date(updatedAt).toISOString()} /> · {stream ? "reconnecting…" : "retrying…"}
+      </span>
+    </p>
   );
 }

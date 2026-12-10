@@ -24,9 +24,19 @@ export function TopBar() {
   const mac = useSyncExternalStore(noChange, onMac, () => false);
   useEffect(() => {
     const open = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setSearching(true);
+      } else if (event.key === "/" && !target.closest("input,textarea,select,[contenteditable]")) {
+        // `/` goes to the page's search, or the palette where a page has none.
+        event.preventDefault();
+        const search = document.querySelector<HTMLInputElement>("[role=search] input");
+        if (search) {
+          search.focus();
+        } else {
+          setSearching(true);
+        }
       }
     };
     window.addEventListener("keydown", open);
@@ -57,7 +67,7 @@ export function TopBar() {
           onClick={() => setSearching(true)}
           onPointerEnter={() => void loadPalette()}
           onFocus={() => void loadPalette()}
-          aria-keyshortcuts="Meta+K Control+K"
+          aria-keyshortcuts="Meta+K Control+K /"
           className="flex min-h-control items-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
         >
           <Search aria-hidden="true" className="size-4" strokeWidth={1.75} />

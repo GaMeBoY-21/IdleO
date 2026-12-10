@@ -23,9 +23,7 @@ function Paused() {
       {paused.map((item) => (
         <Banner key={item.flag} tone="warning">
           {item.until ? `${item.what}: we expect to be back by ${formatDateTime(item.until)}.` : item.message}
-          {item.flag === "maintenance" && (
-            <span className="block">You can look at everything; changes wait until we're done.</span>
-          )}
+          {item.flag === "maintenance" && <span className="block">Changes wait until we're back.</span>}
         </Banner>
       ))}
     </div>

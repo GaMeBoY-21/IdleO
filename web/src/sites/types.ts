@@ -18,7 +18,7 @@ export interface SiteNav {
   /** Screens that are flows on a phone: full screen, with their own back button instead of the bars. */
   isFlow: (pathname: string) => boolean;
   /** Account's sections: the rail's on a laptop; on a phone, those with `detail` are rows on Account. */
-  accountSections: ReadonlyArray<{ href: string; label: string; detail?: string }>;
+  accountSections: ReadonlyArray<{ href: string; label: string }>;
   /** The user menu's items between Account and Sign out, on this site. */
   menuItems: ReadonlyArray<{ href: string; label: string; icon: LucideIcon }>;
   /** The quiet link to the other site, in the account menu ("Earn with your laptop", "Rent a GPU"). */

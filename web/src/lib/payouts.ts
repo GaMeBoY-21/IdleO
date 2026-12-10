@@ -20,22 +20,22 @@ export function payoutStatus(status: string) {
 
 /** Why the next payout can't be made, and the link that fixes it. */
 export const BLOCKED: Record<string, string> = {
-  "payouts-off": "Payouts aren't switched on yet. What you earn is kept for you until they are.",
+  "payouts-off": "Payouts aren't on yet. Your earnings are kept until they are.",
   "no-pan": "Add your PAN and a UPI ID to be paid.",
-  "pan-in-review": "We're checking your PAN. You'll be paid once it's verified.",
+  "pan-in-review": "We're checking your PAN.",
   "no-upi": "Add a UPI ID to be paid.",
-  "upi-in-review": "We're checking the name on your UPI ID. You'll be paid once it's approved.",
-  "upi-suspect": "A payout came back from your bank. Check your UPI ID again to be paid.",
+  "upi-in-review": "We're checking your UPI ID's name.",
+  "upi-suspect": "A payout came back. Check your UPI ID again.",
   // Outside India (ADR 0066), how the host's account at Stripe stands.
-  "no-account": "Say where you're paid, and Stripe sets it up with you.",
-  started: "Finish setting up with Stripe to be paid.",
-  in_review: "Stripe is checking your details. You'll be paid once it's done.",
-  needs_more: "Stripe needs something more from you before it can pay you.",
+  "no-account": "Set up payouts with Stripe.",
+  started: "Finish your Stripe setup.",
+  in_review: "Stripe is checking your details.",
+  needs_more: "Stripe needs more from you.",
   "on-hold": "Your UPI ID changed recently, so payouts wait 48 hours.",
 };
 
 export function blockedWords(blockedBy: string | null | undefined): string | null {
-  return blockedBy ? (BLOCKED[blockedBy] ?? "You can't be paid yet: check Payout details.") : null;
+  return blockedBy ? (BLOCKED[blockedBy] ?? "Check your payout details.") : null;
 }
 
 /** The next payout's day, as `day` writes it; no day is promised while payouts are off. */

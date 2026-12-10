@@ -76,23 +76,18 @@ export function Account() {
               {(!me.data || methods !== "") && (
                 <Fact label="Signed in with" value={me.data ? methods : undefined} />
               )}
-              {nav.accountSections.flatMap(({ href, label, detail }) =>
-                detail
-                  ? [
-                      <Link key={href} href={href} className={`${ROW} hover:bg-surface-2 md:hidden`}>
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <p className="text-card font-semibold">{label}</p>
-                          <p className="text-small text-ink-subtle">{detail}</p>
-                        </div>
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="size-5 shrink-0 text-ink-subtle"
-                          strokeWidth={1.75}
-                        />
-                      </Link>,
-                    ]
-                  : [],
-              )}
+              {nav.accountSections
+                .filter(({ href }) => href !== "/account/")
+                .map(({ href, label }) => (
+                  <Link key={href} href={href} className={`${ROW} hover:bg-surface-2 md:hidden`}>
+                    <p className="min-w-0 flex-1 text-card font-semibold">{label}</p>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-ink-subtle"
+                      strokeWidth={1.75}
+                    />
+                  </Link>
+                ))}
             </div>
           ) : me.isError ? (
             <ErrorState

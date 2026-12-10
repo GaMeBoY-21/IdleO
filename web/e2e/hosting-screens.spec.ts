@@ -190,9 +190,7 @@ test.describe("one laptop", () => {
       page.getByText("Renters never see who you are, and their work never touches your files."),
     ).toBeVisible();
     // How much of the owner's upload a job may use (ADR 0038): half of what the host app measured.
-    await expect(
-      page.getByText("Jobs use at most 25 Mbit/s of your upload, so your own internet stays usable."),
-    ).toBeVisible();
+    await expect(page.getByText("Jobs use at most 25 Mbit/s of your upload.")).toBeVisible();
     await expect(page.getByRole("link", { name: /Price and limits/ })).toContainText(
       "₹10.80 an hour · stops above 85°C",
     );
@@ -208,9 +206,9 @@ test.describe("one laptop", () => {
     await page.goto(at(hosting.hostOffline));
     await expect(page.getByText(/^Reliability: Fair/)).toBeVisible();
     const lowers = page.getByRole("list", { name: "What lowers it" });
-    await expect(lowers).toContainText("2 sessions were lost here in the last 30 days");
-    await expect(lowers).toContainText("1 self-test in the last 30 days had a check that failed");
-    await expect(lowers).toContainText("Renters' reports about sessions here counted against it");
+    await expect(lowers).toContainText("2 sessions lost in the last 30 days");
+    await expect(lowers).toContainText("1 failed self-test in the last 30 days");
+    await expect(lowers).toContainText("Renters' reports counted against it");
     await page.goto(at(hosting.hostNew));
     await expect(page.getByText(/^Reliability: New/)).toBeVisible();
     await expectAccessible(page);
@@ -323,7 +321,7 @@ test.describe("one laptop", () => {
     // Too few ratings to show an average.
     await expect(page.getByText("Ratings appear after 5 sessions.")).toBeVisible();
     // No speed check has reached the server yet for this one.
-    await expect(page.getByText(/Jobs use only a little of your upload/)).toBeVisible();
+    await expect(page.getByText(/Jobs use a little of your upload/)).toBeVisible();
     await expect(
       page.getByText(/Paused until 6 pm\. A session that's running finishes first\./),
     ).toBeVisible();

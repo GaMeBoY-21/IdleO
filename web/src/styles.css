@@ -234,3 +234,59 @@
   min-height: 1.5rem;
   align-items: center;
 }
+
+/* A hint's popover (components/ui/Hint.tsx) opens under its "?", flipping to stay on the screen; a browser that can't
+   anchor one keeps its own place for a popover, the middle of the screen. */
+.hint-anchor {
+  anchor-name: var(--hint-anchor);
+  @apply inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-hairline-strong text-caption font-medium text-ink-subtle hover:bg-surface-2 hover:text-ink;
+}
+.hint-popover {
+  @apply max-w-80 rounded-card border border-hairline bg-surface-2 p-4 text-small tracking-normal text-ink-muted shadow-menu;
+  font-weight: 400;
+}
+@supports (anchor-name: --a) {
+  .hint-popover {
+    position-anchor: var(--hint-anchor);
+    inset: auto;
+    margin: 0.5rem 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+/* A row's own actions (features/admin/ui.tsx RowLink) show as a mouse comes over the row, or as the keyboard reaches it;
+   on a touch screen they're always there. Still in the page either way, for screen readers and tests. */
+@media (pointer: fine) {
+  .admin-table tr .row-action {
+    opacity: 0;
+    transition: opacity var(--duration-press, 150ms) ease-out;
+  }
+  .admin-table tr:hover .row-action,
+  .admin-table tr:focus-within .row-action,
+  .admin-table tr[aria-current] .row-action {
+    opacity: 1;
+  }
+  .admin-table tr:has(.row-action) {
+    cursor: pointer;
+  }
+}
+
+/* A list and the record it opened, side by side on a laptop (features/admin/ui.tsx ListAndRecord). */
+@utility cols-split {
+  grid-template-columns: minmax(0, 1fr);
+  @media (width >= 75rem) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(24rem, 1fr);
+  }
+}
+
+/* A list's filter chip and its quiet choices (features/admin/Lists.tsx). */
+.list-chip {
+  @apply inline-flex min-h-touch items-center gap-1 rounded-full border border-hairline bg-surface-2 ps-4 pe-2 text-caption text-ink transition-colors duration-press hover:bg-surface-3 md:min-h-control;
+}
+.list-select {
+  @apply min-h-touch max-w-full rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink transition-colors duration-press hover:bg-surface-2 md:min-h-control;
+}
+.list-fold {
+  @apply inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 font-medium text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink md:min-h-control;
+}

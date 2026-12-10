@@ -3,16 +3,32 @@ import { useId, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/lib/cn";
+import { commands } from "@site/commands";
 import { nav } from "@site/site";
+import { signOut } from "@/auth";
+import { config } from "@/config";
+import { applyThemeChoice } from "@/design/theme";
+
+/** One of a palette's actions: a page it opens, or what it does there and then. */
+export type Command = { label: string } & ({ href: string } | { run: () => void });
+
+/** What every site's palette can do: its theme, and signing out. */
+const everywhere: Command[] = [
+  { label: "Light theme", run: () => applyThemeChoice("light", config.siteUrl) },
+  { label: "Dark theme", run: () => applyThemeChoice("dark", config.siteUrl) },
+  { label: "Match my device's theme", run: () => applyThemeChoice("system", config.siteUrl) },
+  { label: "Sign out", run: () => void signOut() },
+];
 
 interface Place {
-  href: string;
+  href?: string;
+  run?: () => void;
   label: string;
   group: string;
   icon?: LucideIcon | undefined;
 }
 
-/** Everywhere the palette can take you on this site: its destinations, then Account's sections. */
+/** Everywhere the palette can take you on this site, its destinations then Account's sections, and what it can do. */
 function places(): Place[] {
   const icons = new Map(nav.phoneDestinations.map((destination) => [destination.href, destination.icon]));
   const go = nav.destinations.map(({ href, label }) => ({
@@ -27,12 +43,13 @@ function places(): Place[] {
       .filter(({ href }) => href !== "/account/")
       .map(({ href, label }) => ({ href, label, group: "Account" })),
   ];
-  return [...go, ...account];
+  const actions = [...commands, ...everywhere].map((command) => ({ ...command, group: "Do" }));
+  return [...go, ...actions, ...account];
 }
 
 /**
- * The command palette (web/DESIGN.md "Navigation"), ⌘K or Ctrl-K anywhere: type to find a page of this site, the arrow
- * keys to choose, Enter to go. Its code arrives only when it's first opened.
+ * The command palette (web/DESIGN.md "Navigation"), ⌘K or Ctrl-K anywhere: type to find a page of this site or a common
+ * action, the arrow keys to choose, Enter to go. Its code arrives only when it's first opened.
  */
 export function CommandPalette({
   open,
@@ -61,7 +78,11 @@ function PaletteBox({ close }: { close: () => void }) {
   const go = (place: Place | undefined) => {
     if (place) {
       close();
-      navigate(place.href);
+      if (place.run) {
+        place.run();
+      } else if (place.href) {
+        navigate(place.href);
+      }
     }
   };
   return (
@@ -73,8 +94,8 @@ function PaletteBox({ close }: { close: () => void }) {
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={found[active] ? `${listId}-${active}` : undefined}
-          aria-label="Find a page"
-          placeholder="Find a page…"
+          aria-label="Find a page or an action"
+          placeholder="Go to or do…"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -98,10 +119,10 @@ function PaletteBox({ close }: { close: () => void }) {
       <div
         id={listId}
         role="listbox"
-        aria-label="Pages"
+        aria-label="Pages and actions"
         className="flex min-h-0 flex-col gap-1 overflow-y-auto"
       >
-        {found.length === 0 && <p className="px-2 py-4 text-small text-ink-subtle">No page called that.</p>}
+        {found.length === 0 && <p className="px-2 py-4 text-small text-ink-subtle">Nothing called that.</p>}
         {groupsOf(found).map((group) => (
           <div key={group.name} role="group" aria-label={group.name} className="flex flex-col gap-1">
             <span aria-hidden="true" className="px-2 pt-2 pb-1 text-caption font-medium text-ink-subtle">
@@ -111,7 +132,7 @@ function PaletteBox({ close }: { close: () => void }) {
               const Icon = place.icon;
               return (
                 <button
-                  key={place.href}
+                  key={place.label}
                   type="button"
                   id={`${listId}-${index}`}
                   role="option"
