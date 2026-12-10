@@ -42,7 +42,7 @@ export function createQueryClient(): QueryClient {
   // then stays, rather than sending it back to where it came from.
   const onError = (error: unknown) => {
     // Only the renter app has phone sign-in (ADR 0068), so only it can be asked for the email.
-    if ((import.meta.env.IDLEO_WEB_SITE ?? "app") === "app") {
+    if ((import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin") {
       sendToEmailSignIn(error, () => authStore.signOut("signed-out"));
     }
     if (sendToInviteStep(error)) {

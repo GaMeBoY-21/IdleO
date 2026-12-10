@@ -23,9 +23,10 @@ export interface SiteFacts {
   /** The module drawn inside the home's own when it has one: the console's control room, inside the console's frame. */
   homeScreen?: string;
   /**
-   * Its first load's budget, gzipped, sign-in adapter included (web/README.md "The budgets"): 150 KB for the renter app
-   * and the host site; 190 KB for the admin site, which only staff open, on laptops (the product owner's say, Nov 11:
-   * the console's frame and control room with its tables were 186.3 KB).
+   * Its first load's budget, gzipped, sign-in adapter included (web/README.md "The budgets"): 150 KB for the renter app;
+   * 151.5 KB for the host site, for phone sign-in only (the product owner's say, Dec 10: Firebase's phone code shares a
+   * module with the rest of its sign-in, 150.8 KB with it); 190 KB for the admin site, which only staff open, on laptops
+   * (the product owner's say, Nov 11: the console's frame and control room with its tables were 186.3 KB).
    */
   firstLoadKb: number;
   /**
@@ -68,7 +69,7 @@ export const SITE_FACTS: Record<SiteName, SiteFacts> = {
     port: 3003,
     urlSetting: "IDLEO_HOST_URL",
     home: "/",
-    firstLoadKb: 150,
+    firstLoadKb: 151.5,
     lazyDeps: LAZY_SHARED,
   },
   // The console keeps its /admin/ addresses on its own site, so every link to one only changes its host.

@@ -16,7 +16,7 @@ const actions = async () => (await authStore.adapterNow()).waysIn();
 export const waysIn = {
   /** Texts a code to sign in with (ADR 0068): the caller has asked our own limits first (`/v1/public/phone-codes`). */
   async signInWithPhone(phoneNumber: string): Promise<PhoneCodeSent> {
-    return (await actions()).sendPhoneCode(phoneNumber);
+    return (await (await authStore.adapterNow()).phone()).sendPhoneCode(phoneNumber);
   },
   async addGoogle(loginHint: string | null = null): Promise<void> {
     await (await actions()).linkGoogle(loginHint);

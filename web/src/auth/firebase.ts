@@ -13,6 +13,7 @@ import {
   type AuthAdapter,
   type AuthState,
   type CompletedSignIn,
+  type PhoneSignIn,
   type WaysInActions,
 } from "./types";
 
@@ -48,7 +49,8 @@ function rememberedEmail(): string | null {
   }
 }
 
-/** Whether this site has phone sign-in and linking (ADR 0068); written in by the build, so the others leave them out. */
+/** Which sites have phone sign-in and Account's ways in (ADR 0068); written in by the build, so the others leave them out. */
+const PHONE = (import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin";
 const WAYS_IN = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
 
 export function createFirebaseAdapter(): AuthAdapter {
@@ -58,9 +60,11 @@ export function createFirebaseAdapter(): AuthAdapter {
     projectId: config.firebase.projectId,
   });
   const auth: Auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
-  // Phone codes and linking load only when someone uses them (ADR 0068), and only the renter app has them for now: Firebase's
-  // phone code shares a module with the rest of its sign-in, so a site that imports it carries about 2.6 KB more on every first
-  // load, which the host site's and the admin site's budgets haven't room for (web/README.md "The budgets").
+  // Phone codes and linking load only when someone uses them (ADR 0068). Phone sign-in is on the renter app and the host
+  // site, linking on the renter app only: Firebase's phone code shares a module with the rest of its sign-in, so a site that
+  // offers it carries about 1 KB more on every first load (the host site's budget was raised for it), and linking more again.
+  // The admin site has neither.
+  let phone: Promise<PhoneSignIn> | null = null;
   let waysIn: Promise<WaysInActions> | null = null;
 
   return {
@@ -99,6 +103,11 @@ export function createFirebaseAdapter(): AuthAdapter {
       await completeEmailLink(auth, address, url);
       rememberEmail(null);
       return { kind: "signed-in" };
+    },
+    phone() {
+      return PHONE
+        ? (phone ??= import("./firebase-phone").then((module) => module.firebasePhone(auth)))
+        : Promise.reject(new AuthError("unknown"));
     },
     waysIn() {
       return WAYS_IN

@@ -74,7 +74,7 @@ export function createOidcAdapter(): AuthAdapter {
       await redirect(GOOGLE_USER, { sign_in: "google" });
     },
     // Phone sign-in works locally (any six-digit code); linking ways in is the provider's, which the local server hasn't.
-    waysIn: () =>
+    phone: () =>
       Promise.resolve({
         sendPhoneCode(phoneNumber) {
           if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
@@ -89,6 +89,9 @@ export function createOidcAdapter(): AuthAdapter {
             },
           });
         },
+      }),
+    waysIn: () =>
+      Promise.resolve({
         linkGoogle: notHere,
         linkEmail: notHere,
         completeLinkEmail: notHere,

@@ -72,10 +72,13 @@ export interface TakenWayIn {
 /** A `taken` refusal with its proof, when the provider gave one back (only the ways-in module makes these). */
 export type TakenError = AuthError & { readonly taken: TakenWayIn };
 
-/** What the provider does to add, change or remove a way in, and to text a sign-in code (ADR 0068). */
-export interface WaysInActions {
+/** What the provider does to text a sign-in code, and to add, change or remove a way in (ADR 0068). */
+export interface PhoneSignIn {
   /** Texts a code to an E.164 number (ADR 0068); our own limits were asked first. */
   sendPhoneCode(phoneNumber: string): Promise<PhoneCodeSent>;
+}
+
+export interface WaysInActions {
   /** Links another way in to the signed-in account; `taken` comes back as a TakenError when the provider proves it. */
   linkGoogle(loginHint: string | null): Promise<void>;
   linkEmail(email: string, returnUrl: string): Promise<EmailLinkRequest>;
@@ -102,9 +105,11 @@ export interface AuthAdapter {
   completeSignIn(url: string, email: string | null): Promise<CompletedSignIn>;
   /** Whether this URL is one the provider sent back to finish signing in. */
   isSignInReturn(url: string): boolean;
+  /** Phone sign-in (ADR 0068), loaded only when first used; refused on the admin site, which never offers it. */
+  phone(): Promise<PhoneSignIn>;
   /**
-   * Phone codes and linking ways in (ADR 0068), loaded only when first used; refused on a site that hasn't them (only the
-   * renter app has them for now: the host's and the admin's first loads haven't room).
+   * Adding, changing and removing ways in (ADR 0068), loaded only when first used; refused on a site without Account's
+   * ways in (only the renter app has them: the host's and the admin's first loads haven't room).
    */
   waysIn(): Promise<WaysInActions>;
   /** The current ID token, refreshed first when `forceRefresh` or when it's about to expire; null if signed out. */

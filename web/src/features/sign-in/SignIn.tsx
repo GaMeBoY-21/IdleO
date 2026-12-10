@@ -21,7 +21,7 @@ const PhoneSignIn = lazy(() => import("./PhoneSignIn").then((module) => ({ defau
  * A phone code signs in on the renter app (ADR 0068), never on the admin site; the host site's first-load budget hasn't room
  * for it yet (src/auth/firebase.ts). Written in by the build, so the other sites leave the form out.
  */
-const PHONE = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
+const PHONE = (import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin";
 
 /**
  * Sign in with Google, with a link sent by email (ADR 0009), or with a code texted to a phone (ADR 0068). The email

@@ -14,6 +14,7 @@ function fakeAdapter() {
     sendEmailLink: vi.fn(),
     completeSignIn: vi.fn(),
     isSignInReturn: () => false,
+    phone: vi.fn(),
     waysIn: vi.fn(),
     getIdToken: vi.fn(async () => "token"),
     signOut: vi.fn(async () => listener({ status: "signed-out", reason: null })),

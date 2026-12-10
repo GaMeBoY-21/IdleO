@@ -14,7 +14,6 @@ import {
   PhoneAuthProvider,
   sendSignInLinkToEmail,
   signInWithCredential,
-  signInWithPhoneNumber,
   unlink,
   updatePhoneNumber,
   verifyBeforeUpdateEmail,
@@ -149,13 +148,6 @@ export function firebaseWaysIn(auth: Auth): WaysInActions {
   };
 
   return {
-    sendPhoneCode(phoneNumber: string): Promise<PhoneCodeSent> {
-      return coded(null, async () => {
-        const result = await signInWithPhoneNumber(auth, phoneNumber);
-        return (code) => result.confirm(code);
-      });
-    },
-
     async linkGoogle(loginHint: string | null): Promise<void> {
       const provider = new GoogleAuthProvider();
       if (loginHint !== null) {
