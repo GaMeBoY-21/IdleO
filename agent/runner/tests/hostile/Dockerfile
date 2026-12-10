@@ -4,7 +4,7 @@
 # the runner starts it as 10001:10001 whatever the image says.
 #
 # FOR TESTS ONLY, never published: scripts/ never pushes it anywhere but the development registry.
-FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+FROM ghcr.io/gameboy-21/ci-images:ubuntu-24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends python3 iproute2 iptables util-linux kmod; \

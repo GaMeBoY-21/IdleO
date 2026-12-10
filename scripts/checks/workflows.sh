@@ -8,7 +8,7 @@ quiet_entry workflows "$@"
 set -- ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 cd "$(dirname "$0")/../.."
 
-actionlint=mirror.gcr.io/rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+actionlint=ghcr.io/gameboy-21/ci-images:actionlint-1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 zizmor=ghcr.io/zizmorcore/zizmor:1.16.3@sha256:f09cee55087d54e7a162fc255ffe82ef942f68e683f967c8a6471ffe35e7ec64
 
 docker run --rm -v "$PWD:/repo:ro" -w /repo "$actionlint" -color=false

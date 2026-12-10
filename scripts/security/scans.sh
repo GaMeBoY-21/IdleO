@@ -17,7 +17,7 @@ cd "$root"
 mode="${1:-}"
 [[ "$mode" == fuzz || "$mode" == zap ]] || { echo "usage: $0 fuzz|zap" >&2; exit 2; }
 
-schemathesis=mirror.gcr.io/schemathesis/schemathesis:4.4.4@sha256:c7296e1b2f6f4877ede9014328d4f8331fd8200499047786a9cba29a9a44015d
+schemathesis=ghcr.io/gameboy-21/ci-images:schemathesis-4.4.4@sha256:c7296e1b2f6f4877ede9014328d4f8331fd8200499047786a9cba29a9a44015d
 zap=ghcr.io/zaproxy/zaproxy:2.16.1@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab
 out="$root/private/security/scans/$mode"
 rm -rf "$out" && mkdir -p "$out" && chmod a+rwx "$out"

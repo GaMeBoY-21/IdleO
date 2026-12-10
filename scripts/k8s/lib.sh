@@ -6,13 +6,13 @@ k8s_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cluster=idleo
 namespace=idleo
 # k3s pinned by digest: the release the server runs too (S5), and kubeconform's schemas (scripts/checks/deploy.sh).
-k3s_image='mirror.gcr.io/rancher/k3s:v1.36.4-k3s1@sha256:edad48e12bf81c3a09ac1c05c0c0ffaaa22145980b989d6fae84543a76b83657'
+k3s_image='ghcr.io/gameboy-21/ci-images:k3s-v1.36.4-k3s1@sha256:edad48e12bf81c3a09ac1c05c0c0ffaaa22145980b989d6fae84543a76b83657'
 cert_manager_version=v1.21.3
 # The cluster's own registry: pushed to from this machine as localhost:<port>, pulled from inside as <name>:<port>.
 registry_name=k3d-idleo-registry
 registry_port=5050
-# The registry's own image, pinned, from Docker Hub's mirror (k3d would take an unpinned one from Docker Hub).
-registry_image='mirror.gcr.io/library/registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373'
+# The registry's own image, pinned, from the repository's ci-images package (k3d would take an unpinned one from Docker Hub).
+registry_image='ghcr.io/gameboy-21/ci-images:registry-2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373'
 # This machine's ports, which the cluster's addresses carry (deploy/helm/idleo/values-local.yaml): HTTPS for the
 # website, the app and the API; HTTP, which only redirects; the agents' gRPC; and the development sign-in server,
 # object storage and mail catcher. None clashes with ./start.sh's stack.

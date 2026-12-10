@@ -29,7 +29,7 @@ cd "$(dirname "$0")/../.."
 root="$(pwd)"
 
 # helm-unittest's image carries Helm itself (4.3.0), so it lints and renders too.
-helm_image=mirror.gcr.io/helmunittest/helm-unittest:4.3.0-1.2.1@sha256:28ea86c3e0b07f501f0c2e9c08b9f41e240f4a4b571cb5106b36cf0f0607e989
+helm_image=ghcr.io/gameboy-21/ci-images:helm-unittest-4.3.0-1.2.1@sha256:28ea86c3e0b07f501f0c2e9c08b9f41e240f4a4b571cb5106b36cf0f0607e989
 kubeconform_image=ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
 # The Flux CLI of the Flux the clusters run (deploy/flux), for flux build.
 flux_image=ghcr.io/fluxcd/flux-cli:v2.10.1@sha256:0253c5c82a8d98858f33dfe722afdfde83aa17dce05571f5846c26ea40d71b50

@@ -29,7 +29,7 @@ fail() { printf 'FAIL  %s\n' "$1" >&2; shift; for line in "$@"; do printf '     
 if $dev; then
   image=idleo-pytorch:dev
   platform=linux/arm64
-  build_args=(--build-arg BASE=ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+  build_args=(--build-arg BASE=ghcr.io/gameboy-21/ci-images:ubuntu-24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
     --build-arg LOCK=requirements.dev.lock --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu)
 else
   image=idleo-pytorch:test

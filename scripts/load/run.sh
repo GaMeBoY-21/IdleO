@@ -17,8 +17,9 @@ fail() { printf 'load: FAIL: %s\n' "$*" >&2; exit 1; }
 . "$(dirname "$0")/../k8s/lib.sh"
 cd "$k8s_root"
 
-k6_image='mirror.gcr.io/grafana/k6:2.1.0@sha256:65c920dc067d5e2e00befbf982af6ad6ad0117034e8b1c65817c7975c52d4669'
-rust_image='rust:1.99-slim-trixie'
+k6_image='ghcr.io/gameboy-21/ci-images:k6-2.1.0@sha256:65c920dc067d5e2e00befbf982af6ad6ad0117034e8b1c65817c7975c52d4669'
+rust_image='ghcr.io/gameboy-21/ci-images:rust-1.99-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7'
+debian_image='ghcr.io/gameboy-21/ci-images:debian-trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0'
 scale=1 keep_data=false only=both
 while (($# > 0)); do
   case "$1" in
@@ -61,7 +62,7 @@ if [[ "$only" != api ]]; then
     sh -c 'RUSTUP_TOOLCHAIN= CARGO_TARGET_DIR=/target cargo build --release --locked -p swarm && cp /target/release/idleo-swarm /out/' \
     >"$out/swarm-build.log" 2>&1 || fail "the swarm didn't build; see ${out#"$k8s_root"/}/swarm-build.log"
 fi
-swarm() { docker run --rm --network "$network" --ulimit nofile=200000:200000 --name "$1" -v "$state:/load" debian:trixie-slim /load/idleo-swarm "${@:2}"; }
+swarm() { docker run --rm --network "$network" --ulimit nofile=200000:200000 --name "$1" -v "$state:/load" "$debian_image" /load/idleo-swarm "${@:2}"; }
 
 if [[ "$keep_data" == false ]]; then
   # The fleet's certificates, from the CA the cluster's control plane trusts: the local Secret's, development's own.
@@ -136,7 +137,7 @@ trap cleanup EXIT
 
 # Whether the machine itself ran out of memory since the run began, rather than a pod reaching its own limit: the kernel then
 # kills whatever it likes, and the run measured the machine, not the service.
-kernel() { docker run --rm --privileged --pid=host debian:trixie-slim "$@"; }
+kernel() { docker run --rm --privileged --pid=host "$debian_image" "$@"; }
 began="$(kernel cut -d. -f1 /proc/uptime)"
 machine_ran_out() {
   kernel dmesg | python3 -c '
