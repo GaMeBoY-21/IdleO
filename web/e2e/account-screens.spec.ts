@@ -520,10 +520,10 @@ test.describe("the account", () => {
     );
     await signIn(page, "asha", "/account/");
     await page.getByRole("button", { name: "Edit your name" }).click();
-    await expect(page.getByLabel("Name")).toBeFocused();
+    await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
     await expectAccessible(page);
     await capture(page, info, "account-edit-name");
-    await page.getByLabel("Name").fill("  Asha Rao ");
+    await page.getByLabel("Name", { exact: true }).fill("  Asha Rao ");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("main").getByText("Asha Rao", { exact: true }).first()).toBeVisible();
     expect(patched).toEqual({ displayName: "Asha Rao", ifMatch: '"3"' });
@@ -542,7 +542,7 @@ test.describe("the account", () => {
     );
     await signIn(page, "asha", "/account/");
     await page.getByRole("button", { name: "Edit your name" }).click();
-    await page.getByLabel("Name").fill("Asha Rao");
+    await page.getByLabel("Name", { exact: true }).fill("Asha Rao");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("alert")).toHaveText(
       "This changed since you opened it. Reload to see the latest, then try again.",

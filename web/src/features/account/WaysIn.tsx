@@ -26,16 +26,14 @@ import { likelyCountry } from "@/lib/countries";
 import { problemMessage } from "@/lib/problems";
 import { formatDay } from "@/lib/time";
 import { toast } from "@/lib/toast";
-import { appLink } from "@/lib/site-links";
 import { passkeysAvailable } from "@/lib/webauthn";
 import { UNDELIVERABLE } from "./words";
 import { ROW } from "./NameRow";
+import { ChangeThemElsewhere, EDITS, PasskeysIntro } from "./WaysInParts";
 
 const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
 const WAYS: readonly WayIn[] = ["google", "email", "phone"];
 const GMAIL = /@(gmail|googlemail)\.com$/i;
-/** Ways in are added, changed and removed on the renter app only (ADR 0068); the other sites list them. */
-const EDITS = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
 
 type Panel =
   | { kind: "add-phone" | "change-phone" | "add-email" | "change-email" }
@@ -246,15 +244,7 @@ export function WaysIn({ me }: { me: Me }) {
           );
         })}
       </div>
-      {!EDITS && (
-        <p className="text-small py-4 text-ink-muted">
-          To add, change or remove a way to sign in, use{" "}
-          <a className="underline" href={appLink("/account/")}>
-            your account on the IdleO app
-          </a>
-          .
-        </p>
-      )}
+      {!EDITS && <ChangeThemElsewhere />}
       {EDITS && panel && (
         <div className="flex flex-col gap-4 border-t border-hairline py-4">
           <PanelBody
@@ -475,14 +465,11 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
 
   return (
     <div className="flex flex-col gap-2 border-t border-hairline pt-4">
-      <p className="text-button text-ink">Passkeys</p>
-      <p className="max-w-prose text-small text-ink-muted">
-        When something asks you to sign in again, a passkey on this device does instead. It doesn&apos;t sign
-        you in.
-      </p>
+      <PasskeysIntro />
       {passkeys.isPending ? (
+        // As tall as "No passkeys yet.", what most accounts see.
         <div role="status" aria-label="Loading your passkeys">
-          <SkeletonLine size="card" width="w-1/2" />
+          <SkeletonLine size="small" width="w-1/2" />
         </div>
       ) : passkeys.isError ? (
         <ErrorState

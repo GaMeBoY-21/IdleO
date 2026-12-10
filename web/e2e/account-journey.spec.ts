@@ -75,7 +75,7 @@ test("a new account enters its invite code, edits its account and signs out", as
 
   // A name, saved and still there after a reload.
   await page.getByRole("button", { name: "Edit your name" }).click();
-  await page.getByLabel("Name").fill("  Asha Rao ");
+  await page.getByLabel("Name", { exact: true }).fill("  Asha Rao ");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Edit your name" })).toBeVisible();
   await expect(page.getByRole("main").getByText("Asha Rao", { exact: true })).toBeVisible();

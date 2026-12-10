@@ -14,6 +14,7 @@ export function Skeleton({ className, tile = false }: { className?: string; tile
 const lines = {
   caption: ["h-4.5", "h-3"],
   small: ["h-5", "h-3"],
+  button: ["h-5", "h-3"],
   body: ["h-6", "h-4"],
   card: ["h-6", "h-4"],
   section: ["h-6.5", "h-5"],
@@ -46,6 +47,7 @@ export function SkeletonLine({
 const mdLines = {
   caption: ["md:h-4.5", "md:h-3"],
   small: ["md:h-5", "md:h-3"],
+  button: ["md:h-5", "md:h-3"],
   body: ["md:h-6", "md:h-4"],
   card: ["md:h-6", "md:h-4"],
   section: ["md:h-6.5", "md:h-5"],

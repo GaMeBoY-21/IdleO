@@ -12,12 +12,14 @@ import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
+import { passkeysAvailable } from "@/lib/webauthn";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { nav } from "@site/site";
 import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
 import { RegionRow } from "./RegionRow";
+import { ChangeThemElsewhere, EDITS, PasskeysIntro } from "./WaysInParts";
 
 const METHODS: Record<string, string> = {
   google: "Google",
@@ -208,23 +210,46 @@ export function Account() {
   );
 }
 
-/** The ways in's three rows while they load: their own height, so nothing below moves. */
+/**
+ * Signing in while WaysIn loads, drawn as WaysIn draws it for most accounts: its three rows, then its passkeys with
+ * none yet and the form to add one. Each line is its text's own height and the words are WaysIn's, so nothing below
+ * moves when it arrives.
+ */
 function WaysInSkeleton() {
   return (
-    <div
-      className="flex flex-col divide-y divide-hairline border-t border-hairline"
-      role="status"
-      aria-label="Loading how you sign in"
-    >
-      {[0, 1, 2].map((key) => (
-        <div key={key} className={ROW}>
-          <div className="flex flex-1 flex-col gap-1">
-            <SkeletonLine size="card" width="w-24" />
-            <SkeletonLine size="small" width="w-1/2" />
+    <div className="flex flex-col">
+      <div
+        className="flex flex-col divide-y divide-hairline border-t border-hairline"
+        role="status"
+        aria-label="Loading how you sign in"
+      >
+        {[0, 1, 2].map((key) => (
+          <div key={key} className={ROW}>
+            <div className="flex flex-1 flex-col gap-1">
+              <SkeletonLine size="button" width="w-24" />
+              <SkeletonLine size="small" width="w-1/2" />
+            </div>
+            {EDITS && <Skeleton className="h-control pointer-coarse:h-touch w-16" />}
           </div>
-          <Skeleton className="h-control pointer-coarse:h-touch w-16" />
-        </div>
-      ))}
+        ))}
+      </div>
+      {!EDITS && <ChangeThemElsewhere />}
+      <div className="flex flex-col gap-2 border-t border-hairline pt-4">
+        <PasskeysIntro />
+        <SkeletonLine size="small" width="w-1/2" />
+        {passkeysAvailable() ? (
+          // The name field, with the line under it kept for its message, and Add a passkey: beside it from md.
+          <div className="flex flex-col gap-2 md:flex-row md:items-start">
+            <div className="flex flex-col gap-2 md:flex-1">
+              <Skeleton className="h-control pointer-coarse:h-touch" />
+              <div className="h-4.5" />
+            </div>
+            <Skeleton className="h-control pointer-coarse:h-touch w-32" />
+          </div>
+        ) : (
+          <SkeletonLine size="small" width="w-1/2" />
+        )}
+      </div>
     </div>
   );
 }

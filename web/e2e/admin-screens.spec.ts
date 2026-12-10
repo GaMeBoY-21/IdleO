@@ -123,7 +123,7 @@ test.describe("the console", () => {
     if (await menu.isVisible()) {
       await menu.click();
     }
-    await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveCount(34);
+    await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveCount(35);
     await expect(page.getByRole("table", { name: "Money, tied to the ledger" })).toContainText("₹3,100");
     const now = page.getByRole("list", { name: "The marketplace now" }).getByRole("listitem");
     await expect(now.filter({ hasText: "Sessions running" })).toContainText(

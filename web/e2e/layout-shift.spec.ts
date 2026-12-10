@@ -168,6 +168,7 @@ for (const screen of screens) {
       ...hostingApi(),
       "/v1/me": { json: data.me() },
       "/v1/me/notifications": { json: data.notificationChoices() },
+      "/v1/me/passkeys": { json: { passkeys: [] } },
       "/v1/api-keys": { json: data.apiKeys() },
       "/v1/notifications": { json: data.inbox() },
       "/v1/cli-logins": { json: data.pendingCliLogin() },
