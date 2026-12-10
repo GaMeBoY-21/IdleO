@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { ApiError } from "@/api/errors";
 import { useApproveCliLogin, useCliLogin } from "@/api/keys";
+import { useMe } from "@/api/queries";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -27,6 +28,9 @@ export function CliLogin() {
 }
 
 function Approval() {
+  // Drawn without the app's frame, which is what asks for the account: asked here, so the page reads in the account's
+  // language (ADR 0066) on a browser that has never opened the app.
+  useMe();
   const code = new URLSearchParams(useSearch()).get("code");
   const login = useCliLogin(code);
   const approve = useApproveCliLogin();
@@ -105,7 +109,11 @@ function Approval() {
             </p>
           )}
         </div>
-        <p className="rounded-control bg-surface-2 p-6 text-title tabular" aria-label="The code to compare">
+        <p
+          className="rounded-control bg-surface-2 p-6 text-title tabular"
+          aria-label="The code to compare"
+          translate="no"
+        >
           {code.toUpperCase()}
         </p>
         {approve.isError && <Banner tone="danger">{problemMessage(approve.error)}</Banner>}

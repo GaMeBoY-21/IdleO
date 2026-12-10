@@ -1,5 +1,6 @@
 import { Link, useSearch } from "wouter";
 import { useConfirmDeletion, useDeletion } from "@/api/privacy";
+import { useMe } from "@/api/queries";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -23,6 +24,8 @@ export function ConfirmDeletion() {
 }
 
 function ConfirmStep() {
+  // Drawn without the app's frame, which is what asks for the account: asked here, so the page reads in its language.
+  useMe();
   const params = new URLSearchParams(useSearch());
   const requestId = params.get("request") ?? "";
   const token = params.get("token") ?? "";
