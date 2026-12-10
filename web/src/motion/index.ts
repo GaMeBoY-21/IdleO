@@ -59,9 +59,13 @@ function stylesheet(): Promise<void> {
   });
 }
 
+/**
+ * The still frame, drawn once its module arrives. One that never does (the reader went on to another page first, which
+ * Firefox ends the download for) leaves the page as it was built: whole, without the picture.
+ */
 async function still(host: HTMLElement, mode: FieldMode): Promise<void> {
-  const { drawStill } = await import("./still");
-  drawStill(host, mode);
+  const loaded = await import("./still").catch(() => null);
+  loaded?.drawStill(host, mode);
 }
 
 /**
@@ -166,7 +170,10 @@ function feelOnFirstMove(options: MotionOptions): void {
     for (const move of moves) {
       removeEventListener(move, go);
     }
-    void import("./feel").then(({ startFeel }) => startFeel(options));
+    void import("./feel").then(
+      ({ startFeel }) => startFeel(options),
+      () => undefined,
+    );
   };
   for (const move of moves) {
     addEventListener(move, go, { passive: true });
