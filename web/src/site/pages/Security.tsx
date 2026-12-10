@@ -9,7 +9,7 @@ const list = `${muted} flex max-w-prose list-disc flex-col gap-2 ps-6`;
  */
 export function Security() {
   const mail = (
-    <a className={link} href={`mailto:${brand.securityContact}`}>
+    <a className={link} href={`mailto:${brand.securityContact}`} translate="no">
       {brand.securityContact}
     </a>
   );

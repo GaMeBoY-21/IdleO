@@ -633,7 +633,7 @@ function HostEarnings({ id }: { id: string }) {
                 <Money key="charged" paise={part.chargedPaise} currency={part.currency} />,
               ],
               [
-                `The host's share${found.earned.length > 1 ? `, ${part.currency}` : ""}`,
+                found.earned.length > 1 ? `The host's share, ${part.currency}` : "The host's share",
                 <Money key="share" paise={part.hostSharePaise} currency={part.currency} />,
               ],
             ]),

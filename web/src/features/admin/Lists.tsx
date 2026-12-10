@@ -114,7 +114,7 @@ export function ListBar({
                 }
               })
             }
-            className="min-h-touch rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
+            className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
           >
             <option value="">Any</option>
             {vocabulary.data?.tags.map((tag) => (
@@ -135,7 +135,7 @@ export function ListBar({
               navigate(view.query ? `${path}?${view.query}` : path);
             }
           }}
-          className="min-h-touch rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
+          className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
         >
           <option value="">Choose…</option>
           {mine.map((view) => (
@@ -177,7 +177,7 @@ export function ListBar({
                 value={saving}
                 maxLength={80}
                 onChange={(event) => setSaving(event.target.value)}
-                className="min-h-touch rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
+                className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
               />
             </label>
             <label className="flex min-h-touch items-center gap-2 md:min-h-9">

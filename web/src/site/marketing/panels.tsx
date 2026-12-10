@@ -189,7 +189,9 @@ export function ResultsPanel() {
             key={name}
             className="flex items-center justify-between gap-4 bg-surface-1 px-4 py-2 text-small"
           >
-            <span className="mk-mono truncate">{name}</span>
+            <span className="mk-mono truncate" translate="no">
+              {name}
+            </span>
             <span className="flex shrink-0 items-center gap-4">
               <span className="tabular text-ink-subtle">{size}</span>
               <span

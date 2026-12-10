@@ -119,7 +119,9 @@ export function Approvals() {
                     </span>
                   </Cell>
                   <Cell className="font-medium">
-                    <span title={request.kind}>{actionWords(request.kind)}</span>
+                    <span title={request.kind} translate="no">
+                      {actionWords(request.kind)}
+                    </span>
                   </Cell>
                   <Cell className="max-w-64">
                     <Changes request={request} />

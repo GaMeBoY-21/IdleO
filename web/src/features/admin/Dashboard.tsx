@@ -653,7 +653,9 @@ function InstallRow({ install }: { install: Install }) {
         </Cell>
         <Cell className="tabular">{minutes(install.minutes)}</Cell>
         <Cell className="tabular">{install.clicks}</Cell>
-        <Cell>{word(install.stoppedAt)}</Cell>
+        <Cell>
+          <span translate="no">{word(install.stoppedAt)}</span>
+        </Cell>
         <Cell>{install.gpuModel ?? "—"}</Cell>
         <Cell className="tabular">{install.windowsBuild ?? "—"}</Cell>
         <Cell>

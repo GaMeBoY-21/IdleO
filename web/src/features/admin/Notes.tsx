@@ -140,7 +140,7 @@ function Tags({ subject, id }: { subject: NoteSubject; id: string }) {
                   );
                 }
               }}
-              className="min-h-touch rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
+              className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
             >
               <option value="">Choose…</option>
               {others.map((tag) => (
@@ -345,7 +345,7 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
                       setMentions([...mentions, who]);
                     }
                   }}
-                  className="min-h-touch rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
+                  className="min-h-touch max-w-full rounded-control bg-surface-3 px-2 text-small text-ink md:min-h-9"
                 >
                   <option value="">Someone…</option>
                   {(mentionable.data?.admins ?? []).map((admin) => (

@@ -132,7 +132,9 @@ export function Audit() {
                     <span className="block text-caption text-ink-subtle">{entry.actorKind}</span>
                   </Cell>
                   <Cell className="font-medium">
-                    <span title={entry.action}>{actionWords(entry.action)}</span>
+                    <span title={entry.action} translate="no">
+                      {actionWords(entry.action)}
+                    </span>
                   </Cell>
                   <Cell>
                     {entry.targetType}
@@ -144,8 +146,12 @@ export function Audit() {
                     </span>
                   </Cell>
                   <Cell className="max-w-64">{entry.reason}</Cell>
-                  <Cell className="max-w-64 text-caption break-words">{changeWords(entry.before)}</Cell>
-                  <Cell className="max-w-64 text-caption break-words">{changeWords(entry.after)}</Cell>
+                  <Cell className="max-w-64 text-caption break-words">
+                    <span translate="no">{changeWords(entry.before)}</span>
+                  </Cell>
+                  <Cell className="max-w-64 text-caption break-words">
+                    <span translate="no">{changeWords(entry.after)}</span>
+                  </Cell>
                   <Cell className="tabular max-w-48 text-caption break-all">
                     {entry.ip ? <Reveal field="audit_ip" id={entry.id} masked={entry.ip} /> : "—"}
                     {entry.requestId && (

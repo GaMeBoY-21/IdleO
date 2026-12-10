@@ -298,7 +298,8 @@ function PayoutRow({ payout, onRetry }: { payout: AdminPayout; onRetry: () => vo
         <StatusChip size="sm" domain="payout" state={payout.status} />
         {(payout.statusDescription ?? payout.lastError) && (
           <span className="block text-caption text-ink-subtle">
-            {payout.statusReason ? `${word(payout.statusReason ?? "")}: ` : ""}
+            {payout.statusReason && <span>{word(payout.statusReason)}</span>}
+            {payout.statusReason && ": "}
             {payout.statusDescription ?? payout.lastError}
           </span>
         )}

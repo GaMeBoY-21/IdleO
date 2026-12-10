@@ -137,7 +137,8 @@ function Chart() {
                   <Cell>
                     {account.type}
                     <span className="block text-caption text-ink-subtle">
-                      raised by {account.normalSide}s{account.owned ? ", owned" : ""}
+                      {account.normalSide === "debit" ? "raised by debits" : "raised by credits"}
+                      {account.owned && ", owned"}
                     </span>
                   </Cell>
                   <Cell className="max-w-prose text-small">{account.description}</Cell>

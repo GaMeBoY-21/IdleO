@@ -380,7 +380,7 @@ export function SmallSelect({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex max-w-full min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-caption font-medium">
         {label}
       </label>
@@ -389,7 +389,7 @@ export function SmallSelect({
         value={value}
         required={required}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-touch rounded-control border border-hairline bg-surface-1 px-4 text-small text-ink"
+        className="min-h-touch max-w-full rounded-control border border-hairline bg-surface-1 px-4 text-small text-ink"
       >
         {options.map(([option, text]) => (
           <option key={option} value={option}>

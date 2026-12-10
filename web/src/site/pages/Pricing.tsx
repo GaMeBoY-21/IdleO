@@ -52,7 +52,9 @@ export function Pricing({ context }: { context: SiteContext }) {
               data-gb={example.gpuMemoryGb}
               data-label={example.label}
             >
-              <p className="text-card">{example.label}</p>
+              <p className="text-card" translate="no">
+                {example.label}
+              </p>
               <p className="text-small text-ink-subtle">About {example.minutes} minutes, typical</p>
               <p data-role="cost" className="tabular h-6 text-body text-ink">
                 {exampleCost(example, typicalRows(context.typical))}
