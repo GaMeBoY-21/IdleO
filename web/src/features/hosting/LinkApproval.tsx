@@ -293,7 +293,7 @@ function Done({ link }: { link: HostLink }) {
       </h2>
       <p className="max-w-prose text-body text-ink">
         {link.awaitsActivation
-          ? "We check every new laptop before it goes live. It shows as live on its page as soon as it is, and nothing is rented from it until then."
+          ? "We check every new laptop first. Nothing is rented from it until its page says live."
           : "Your laptop is linked and starts earning once it's connected."}
       </p>
       <p className="text-small text-ink">You can close this tab; the laptop finishes linking by itself.</p>

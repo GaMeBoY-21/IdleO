@@ -10,7 +10,7 @@ import { releaseLine } from "@/lib/hosting";
 import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
 
-const LEDE = "One download, one click to approve, and then it earns. No code to copy, no terminal.";
+const LEDE = "One download, one approval, then it earns. No terminal.";
 
 const STEPS = [
   {
@@ -21,12 +21,12 @@ const STEPS = [
   {
     icon: MonitorCheck,
     title: "Open it: it sets everything up",
-    text: "It checks your laptop and sets up the safe space renters' jobs run in. Nothing for you to install by hand.",
+    text: "It checks your laptop and sets up the sandbox jobs run in.",
   },
   {
     icon: MousePointerClick,
     title: "Approve the link in your browser",
-    text: "The app opens this page's link for you. Check it's your laptop, confirm the price, and press Approve.",
+    text: "The app opens a link here. Check it's your laptop, confirm the price, press Approve.",
   },
 ] as const;
 

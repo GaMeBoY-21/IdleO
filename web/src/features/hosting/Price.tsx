@@ -21,7 +21,7 @@ export function Price() {
       back={back}
       backLabel={host.data?.name ?? "Hosting"}
       title="Price and limits"
-      lede="What a renter pays an hour on this laptop, and when it stops to keep your GPU cool. You can change it any time."
+      lede="What renters pay an hour, and when it pauses to keep your GPU cool."
     >
       {id === null ? (
         <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>

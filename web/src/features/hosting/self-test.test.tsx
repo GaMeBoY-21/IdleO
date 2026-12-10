@@ -160,7 +160,7 @@ describe("Run self-test", () => {
     failed.unmount();
 
     panel(data.selfTestTimedOut);
-    expect(screen.getByText(/The app didn't answer in time/)).toBeInTheDocument();
+    expect(screen.getByText(/The app didn't answer\. Open IdleO/)).toBeInTheDocument();
     const items = within(screen.getByRole("list", { name: "Checks" })).getAllByRole("listitem");
     expect(items.filter((item) => item.textContent.includes("not run"))).toHaveLength(9);
   });

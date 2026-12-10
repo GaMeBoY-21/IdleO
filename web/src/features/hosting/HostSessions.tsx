@@ -32,7 +32,7 @@ export function HostSessions() {
       back={back}
       backLabel={host.data?.name ?? "Hosting"}
       title="Sessions it ran"
-      lede="What ran here, when, for how long and what each earned. Renters are never named."
+      lede="What ran here and what each earned. Renters are never named."
     >
       {since !== null && <StaleNotice updatedAt={since} />}
       {id === null ? (
@@ -40,7 +40,7 @@ export function HostSessions() {
       ) : sessions ? (
         sessions.length === 0 ? (
           <EmptyState title="Nothing has run here yet">
-            Sessions that run on this laptop are listed here, with what each earned. Renters are never named.
+            What each earns shows here. Renters are never named.
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-4">

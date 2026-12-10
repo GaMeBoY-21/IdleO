@@ -155,8 +155,7 @@ export function NoPayouts() {
     <Tile as="section" aria-labelledby="no-payouts-title" className="flex flex-col gap-2">
       <SectionHeader id="no-payouts-title">We can&apos;t pay hosts in your country yet</SectionHeader>
       <p className="text-small text-ink-subtle">
-        Nobody we work with pays people there, so a laptop there can&apos;t be listed. There&apos;s nothing
-        for you to set up until that changes.
+        We can&apos;t pay people there yet, so laptops there can&apos;t be listed.
       </p>
     </Tile>
   );

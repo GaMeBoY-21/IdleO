@@ -725,7 +725,7 @@ test.describe("linking a laptop", () => {
       gpuTempCapC: 85,
       keepFreeGb: 20,
     });
-    await expect(page.getByText(/We check every new laptop before it goes live/)).toBeVisible();
+    await expect(page.getByText(/We check every new laptop first/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Open your laptop" })).toHaveAttribute(
       "href",
       `/laptop/?id=${hosting.hostNew.id}`,

@@ -94,9 +94,7 @@ export function HostHelp() {
         </SectionHeader>
         {inbox.data ? (
           latest.length === 0 ? (
-            <p className="min-h-touch content-center text-small text-ink-subtle">
-              Nothing new. When a laptop goes offline or a payout is made, it&apos;s here and in your email.
-            </p>
+            <p className="min-h-touch content-center text-small text-ink-subtle">Nothing new.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-hairline">
               {latest.map((item) => (

@@ -160,7 +160,7 @@ describe("a link that is over", () => {
     mocks.link.data = { ...pending, state: "approved", hostId: "01a14b00-0000-7000-8000-0000000000aa" };
     render(<LinkApproval id={pending.id} />);
     expect(screen.getByText("Linked")).toBeInTheDocument();
-    expect(screen.getByText(/We check every new laptop before it goes live/)).toBeInTheDocument();
+    expect(screen.getByText(/We check every new laptop first/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open your laptop" })).toHaveAttribute(
       "href",
       "/laptop/?id=01a14b00-0000-7000-8000-0000000000aa",

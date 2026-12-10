@@ -188,7 +188,7 @@ export function ListingFields({
               </>
             )
           ) : band.isError || draft.noBand ? (
-            "We can't suggest a price until the host app has connected. A lower price gets picked more often."
+            "We suggest a price once the host app connects. Lower prices get picked more often."
           ) : (
             "Looking up what others charge…"
           )}

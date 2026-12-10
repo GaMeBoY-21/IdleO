@@ -146,7 +146,7 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   const approving = Date.now();
   await page.getByRole("button", { name: "Approve and start earning" }).click();
   await expect(page.getByRole("heading", { name: "Linked" })).toBeVisible();
-  await expect(page.getByText(/We check every new laptop before it goes live/)).toBeVisible();
+  await expect(page.getByText(/We check every new laptop first/)).toBeVisible();
   // The agent's poll gets its ticket and finishes linking by itself.
   expect(await finished).toBe(0);
   const linked = Date.now();

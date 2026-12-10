@@ -178,8 +178,8 @@ export function Pitch() {
         Earn from the GPU you aren&apos;t using
       </h2>
       <p className="max-w-prose text-body text-ink-subtle">
-        Add a gaming laptop or desktop with an NVIDIA RTX GPU. Renters&apos; jobs run in a locked box, never
-        in your files, and you set the price. Pause or take it back whenever you like.
+        Add a laptop or desktop with an NVIDIA RTX GPU. Jobs run sandboxed, away from your files. You set the
+        price and can pause any time.
       </p>
       <Link href={HOST_PATHS.add} className={buttonClasses("primary", true, true)}>
         Add a laptop
