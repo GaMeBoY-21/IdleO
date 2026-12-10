@@ -72,7 +72,9 @@ export function RunningTile({
       <div className="flex flex-col gap-2">
         <ProgressBar percent={percent} label="Cost so far against your spending cap" />
         <p className="text-caption text-ink-subtle tabular">
-          Stops at <Money paise={session.maxSpendPaise} />
+          <span>
+            Stops at <Money paise={session.maxSpendPaise} />
+          </span>
           {price && <> · {price} an hour</>}
           {laptop && " · charged per started minute"}
         </p>

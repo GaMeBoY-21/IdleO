@@ -37,8 +37,8 @@ function sentence(children: ReactNode[]): ReactNode[] {
     .join("");
   const said = sayText(english);
   if (said === english) {
-    // No sentence of its own: each piece of text by itself.
-    return children.map((part) => (typeof part === "string" ? sayText(part) : part));
+    // No sentence of its own: each piece of text by itself, a component's children (a button's icon and words) included.
+    return parts.map((part) => (typeof part === "string" ? sayText(part) : part));
   }
   return said
     .split(/([-])/)

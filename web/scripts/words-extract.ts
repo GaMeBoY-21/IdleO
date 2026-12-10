@@ -13,7 +13,7 @@ const reads = (text: string): boolean =>
   /\p{L}{2}/u.test(text) &&
   !/=>|[{}]\s|[:)]\s?\S*;|;$|\bvar\(|^https?:/.test(text.replace(/\{\d\}/g, "0")) &&
   (/^(\{\d\} ?)?\p{Lu}(\p{Ll}|\s)/u.test(text) ||
-    /^\p{Lu}[\p{Lu}\d]+ (?=.*\p{Ll})[\p{L}(]/u.test(text) ||
+    /^\p{Lu}[\p{Lu}\d]+s? (?=.*\p{Ll})[\p{L}(]/u.test(text) ||
     (/\{\d\}/.test(text) && /^(· )?(\{\d\}|\p{L}+)((,|:| ·)? (\{\d\}|\p{L}+))+$/u.test(text)) ||
     /^\p{Lu}{2,}s$/u.test(text) ||
     // A few small words, told from a class list by the ones only a sentence has: "not yet", "their tickets".
@@ -93,11 +93,18 @@ const CODE = new Set([
 ]);
 const decode = (text: string) =>
   text.replace(
-    /&apos;|&rsquo;|&quot;|&amp;|&nbsp;|&larr;|&rarr;/g,
+    /&apos;|&rsquo;|&lsquo;|&ldquo;|&rdquo;|&quot;|&amp;|&nbsp;|&larr;|&rarr;|&hellip;|&mdash;|&ndash;|&middot;/g,
     (entity) =>
       ({
         "&apos;": "'",
         "&rsquo;": "’",
+        "&lsquo;": "‘",
+        "&ldquo;": "“",
+        "&rdquo;": "”",
+        "&hellip;": "…",
+        "&mdash;": "—",
+        "&ndash;": "–",
+        "&middot;": "·",
         "&quot;": '"',
         "&amp;": "&",
         "&nbsp;": " ",

@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Wallet } from "@/api/queries";
 import { Money } from "@/components/ui/Money";
@@ -81,9 +82,9 @@ function freeNote(wallet: Wallet): string {
 /** The parts of the balance worth naming, in the order a renter reads them. */
 function parts(wallet: Wallet): { paise: number; what: string }[] {
   return [
-    { paise: wallet.reservedPaise, what: "on hold" },
-    { paise: wallet.boughtPaise, what: "bought" },
-    { paise: wallet.freePaise, what: "free" },
+    { paise: wallet.reservedPaise, what: say("on hold") },
+    { paise: wallet.boughtPaise, what: say("bought") },
+    { paise: wallet.freePaise, what: say("free") },
   ].filter((part) => part.paise > 0);
 }
 

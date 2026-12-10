@@ -94,7 +94,7 @@ document.addEventListener("click", (event) => {
   const label = button.getAttribute("aria-label");
   const tell = (words: string, name: string | null) => {
     button.textContent = say(words);
-    button.setAttribute("aria-label", name ?? words);
+    button.setAttribute("aria-label", name ?? say(words));
   };
   navigator.clipboard.writeText(lines.length ? lines.join("\n") : source.textContent.trim()).then(
     () => {
