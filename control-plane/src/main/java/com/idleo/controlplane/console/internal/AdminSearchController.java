@@ -16,7 +16,6 @@ import java.util.concurrent.Callable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,7 +30,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/v1/search")
 @ConditionalOnWebApplication
 @EnableConfigurationProperties(ConsoleSearchProperties.class)
-@Validated
 class AdminSearchController {
 
     private static final int SHORTEST = 2;
