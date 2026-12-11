@@ -32,7 +32,7 @@ sign_in_url="http://signin.idleo.localhost:$sign_in_port/idleo-local"
 # come from, the database's passwords and the logs. Gitignored, under private/.
 k8s_state="$k8s_root/private/k8s"
 export KUBECONFIG="$k8s_state/kubeconfig"
-# IDLEO_CLUSTER=production: production's own cluster instead, over the private network (scripts/go-online/kubectl.sh opens
+# IDLEO_CLUSTER=production: production's own cluster instead, over the private network (scripts/go-online/cluster.sh opens
 # the way; docs/runbooks/going-online.md). Only a script that sets on_production before it sources this may run on it:
 # most of these break things on purpose.
 if [[ "${IDLEO_CLUSTER:-}" == production ]]; then

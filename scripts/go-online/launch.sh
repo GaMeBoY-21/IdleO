@@ -1,0 +1,301 @@
+#!/usr/bin/env bash
+# Puts production online (ADR 0069, docs/runbooks/going-online.md): run it once preflight.sh says ready. It does each step
+# in order, stops at the first that fails and says what to do, and ends with what's left to do by hand. Every step can
+# run again: what's already done is left as it is.
+#
+#   scripts/go-online/launch.sh              every step, about two hours
+#   scripts/go-online/launch.sh --from 4     from a step, after fixing what stopped it
+#   scripts/go-online/launch.sh --dry-run    what each step would do; it needs no account and changes nothing
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+cd "$root"
+dry_run=false
+from=1
+while (($#)); do
+  case "$1" in
+    --dry-run) dry_run=true ;;
+    --from) from="${2:-}"; shift ;;
+    *) sed -n '2,9p' "$0"; exit 2 ;;
+  esac
+  shift
+done
+steps=(preflight server deploy security backups sites alerts smoke)
+[[ "$from" =~ ^[0-9]+$ ]] && ((from >= 1 && from <= ${#steps[@]})) || stop "--from takes a step, 1 to ${#steps[@]}"
+name="$(domain)"
+export KUBECONFIG="$server_kubeconfig" IDLEO_CLUSTER=production
+will() { printf '    - %s\n' "$*"; }
+# Waits up to $2 seconds for the rest to succeed; $1 is what it's waiting for.
+wait_until() {
+  local what="$1" deadline=$((SECONDS + $2))
+  shift 2
+  until "$@" >/dev/null 2>&1; do
+    ((SECONDS < deadline)) || stop "$what: not yet, after waiting"
+    sleep 10
+  done
+}
+in_tofu() { "$root/scripts/go-online/tofu.sh" "$@"; }
+
+# --- 1. Everything it needs ---------------------------------------------------------------------------------------
+
+step_preflight() {
+  will "check every account, key and tool (scripts/go-online/preflight.sh), and stop if any is missing"
+  if $dry_run; then return; fi
+  scripts/go-online/preflight.sh || stop "preflight isn't ready: do what it says first"
+}
+
+# --- 2. The server ------------------------------------------------------------------------------------------------
+
+# Applies infra/, unless it would delete or replace something, which is only ever done by hand.
+apply_infrastructure() {
+  in_tofu plan -input=false -no-color -out=/state/launch.plan "$@" >"$online/tofu/plan.log" 2>&1 ||
+    { tail -30 "$online/tofu/plan.log" >&2; stop "OpenTofu couldn't plan; the whole of it is in private/go-online/tofu/plan.log"; }
+  local losing
+  losing="$(in_tofu show -json /state/launch.plan |
+    jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | .address')"
+  [[ -z "$losing" ]] || stop "this would delete or replace: $(paste -sd' ' - <<<"$losing"). Read private/go-online/tofu/plan.log; if it's meant, run scripts/go-online/tofu.sh apply yourself"
+  grep -E '^(Plan:|No changes)' "$online/tofu/plan.log" || true
+  in_tofu apply -input=false -no-color /state/launch.plan >"$online/tofu/apply.log" 2>&1 ||
+    { tail -30 "$online/tofu/apply.log" >&2; stop "OpenTofu stopped partway; running launch.sh again carries on from there"; }
+}
+reach_publicly() { ssh "${ssh_options[@]}" "root@$public_address" "$@"; }
+reach_privately() { [[ -n "$(server_private_address)" ]] && on_server true; }
+shut_the_door() {
+  trap - EXIT
+  say "closing SSH to the internet again"
+  apply_infrastructure -var 'setup_from=[]'
+}
+# The first time there's no private way in yet, so SSH is opened to this machine's own address, and closed again whatever
+# happens.
+first_way_in() {
+  local here
+  here="$(curl -4 -sf -m 20 https://cloudflare.com/cdn-cgi/trace | sed -n 's/^ip=//p')"
+  [[ "$here" =~ ^[0-9.]+$ ]] || stop "this machine's own internet address couldn't be read"
+  trap shut_the_door EXIT
+  say "making the server; SSH is open to this machine's address alone until it's on the private network"
+  apply_infrastructure -var "setup_from=[\"$here/32\"]"
+  public_address="$(in_tofu output -raw server_address)"
+  wait_until "SSH to the new server" 300 reach_publicly true
+  say "the server is setting itself up (about five minutes)"
+  wait_until "the server setting itself up (ssh in and read /var/log/cloud-init-output.log)" 900 \
+    reach_publicly test -e /etc/idleo/set-up-finished
+  # The key goes over SSH, into memory, and is gone once used.
+  key TAILSCALE_AUTH_KEY | reach_publicly "umask 077; cat >/run/idleo-tailscale-key; tailscale up --auth-key=file:/run/idleo-tailscale-key --hostname=$server_name; done=\$?; rm -f /run/idleo-tailscale-key; exit \$done" ||
+    stop "the server couldn't join the private network: is TAILSCALE_AUTH_KEY used up or expired? Make a new one"
+  wait_until "the server on the private network" 120 reach_privately
+  shut_the_door
+}
+step_server() {
+  will "make what infra/ says: the droplet, its firewall, the DNS, Cloudflare's rules, Pages' projects and R2's buckets"
+  will "wait for the server to set itself up with k3s, hardened, and put it on the private network"
+  will "check it (scripts/go-online/check-server.sh), then the k3s CIS benchmark (scripts/k8s/kube-bench.sh)"
+  will "check from here that only what should be open is"
+  if $dry_run; then in_tofu check; return; fi
+  mkdir -p "$online/tofu"
+  if reach_privately; then
+    apply_infrastructure -var 'setup_from=[]'
+  else
+    first_way_in
+  fi
+  public_address="$(in_tofu output -raw server_address)"
+  on_server bash -s <scripts/go-online/check-server.sh || stop "the server isn't as it should be: each FAIL above says what"
+  (umask 077 && on_server cat /etc/rancher/k3s/k3s.yaml | sed "s|https://127.0.0.1:6443|https://127.0.0.1:$tunnel_port|" >"$server_kubeconfig")
+  open_tunnel
+  scripts/k8s/kube-bench.sh || stop "the CIS benchmark found something new (private/k8s/logs/kube-bench.txt)"
+  local port
+  for port in 22 80 443 6443 10250; do
+    ! nc -z -w 5 "$public_address" "$port" 2>/dev/null ||
+      stop "port $port of the server is open to the internet: look at its firewall in DigitalOcean, and at infra/firewall.tf"
+  done
+  say "only Cloudflare and the agents can reach the server"
+}
+
+# --- 3. The release -----------------------------------------------------------------------------------------------
+
+flux() { kubectl -n flux-system "$@"; }
+# What Flux is doing, a line a Kustomization; nothing once each is Ready at the newest commit it has read.
+flux_waiting() {
+  local revision
+  revision="$(flux get gitrepository flux-system -o jsonpath='{.status.artifact.revision}')"
+  flux get kustomizations -o json | jq -r --arg revision "$revision" '
+    (["flux-system", "infrastructure", "policies", "idleo"] - [.items[].metadata.name] | .[] | "\(.): not there yet"),
+    (.items[] | (.status.conditions // [] | map(select(.type == "Ready")) | first) as $ready |
+      select($ready.status != "True" or .status.lastAppliedRevision != $revision) |
+      "\(.metadata.name): \($ready.message // "starting")")'
+}
+wait_for_release() {
+  local deadline=$((SECONDS + 3600)) waiting="" before=""
+  while true; do
+    waiting="$(flux_waiting 2>/dev/null || echo "the cluster isn't answering")"
+    [[ -n "$waiting" ]] || break
+    [[ "$waiting" == "$before" ]] || printf '%s\n' "$waiting" | cut -c1-160
+    before="$waiting"
+    ((SECONDS < deadline)) || stop "the release isn't up after an hour; docs/runbooks/deploying.md, \"A failed canary\", says where to look"
+    sleep 15
+  done
+  local pinned running
+  pinned="$(sed -n 's/^ *control-plane: \(sha256:[0-9a-f]*\)$/\1/p' deploy/clusters/production/idleo/release.yaml)"
+  running="$(kubectl -n idleo get deployment idleo-control-plane-primary -o jsonpath='{.spec.template.spec.containers[0].image}')"
+  say "production runs ${running##*/} (this checkout pins ${pinned:0:19}…)"
+}
+step_deploy() {
+  will "write deploy/clusters/production/server.env and the encrypted Secrets (scripts/go-online/secrets.sh)"
+  will "commit them and push to main, after scripts/check-changed.sh --fast"
+  will "give the cluster its age key, start Flux on it, and wait for the pinned release and its canary"
+  will "wait for the API's certificate, and for the API to answer at https://api.$name"
+  if $dry_run; then kubectl kustomize --load-restrictor LoadRestrictionsNone deploy/clusters/production >/dev/null; return; fi
+  open_tunnel
+  local address
+  address="$(in_tofu output -raw server_address)"
+  sed -i.bak "s/^IDLEO_SERVER_ADDRESS=.*/IDLEO_SERVER_ADDRESS=$address/" deploy/clusters/production/server.env
+  rm -f deploy/clusters/production/server.env.bak
+  scripts/go-online/secrets.sh
+  git add deploy/clusters/production/server.env deploy/clusters/production/secrets
+  if ! git diff --cached --quiet -- deploy/clusters/production; then
+    git commit -q -m "give production its server's address and its secrets" -- deploy/clusters/production
+  fi
+  git fetch -q origin main
+  git rebase -q origin/main || stop "this checkout doesn't rebase onto main: settle it by hand (git status), then run this again"
+  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+    scripts/check-changed.sh --fast || stop "a check failed, so nothing was pushed"
+    git push -q origin HEAD:main || stop "main moved meanwhile: run this again"
+  fi
+  kubectl apply --server-side --force-conflicts -k deploy/flux >/dev/null
+  flux wait --for=condition=Available deployment --all --timeout=5m >/dev/null || stop "Flux didn't start: kubectl -n flux-system get pods"
+  flux create secret generic sops-age --from-file=age.agekey=private/age/production.agekey --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl apply -f deploy/clusters/production/flux-system/sync.yaml >/dev/null
+  say "Flux is putting the release in (the first time takes about twenty minutes)"
+  wait_for_release
+  wait_until "the API's certificate from Let's Encrypt (kubectl -n idleo describe certificate)" 900 \
+    kubectl -n idleo wait certificate --all --for=condition=Ready --timeout=10s
+  wait_until "https://api.$name answering" 600 curl -sf -m 10 "https://api.$name/actuator/health/readiness"
+  say "the API answers at https://api.$name"
+}
+
+# --- 4. The attacks -----------------------------------------------------------------------------------------------
+
+step_security() {
+  will "attack the cluster as from a broken-into pod (scripts/k8s/security-test.sh): nothing may get through"
+  will "it kills pods on purpose, the database's primary among them, so it runs before anyone uses production"
+  if $dry_run; then return; fi
+  open_tunnel
+  scripts/k8s/security-test.sh --no-up --verbose || stop "an attack got through, or something didn't come back: each FAIL above says which. Don't open production until it passes"
+}
+
+# --- 5. The backups -----------------------------------------------------------------------------------------------
+
+backed_up() {
+  [[ -n "$(kubectl -n idleo get backups.postgresql.cnpg.io -o jsonpath='{.items[?(@.status.phase=="completed")].metadata.name}')" ]]
+}
+step_backups() {
+  will "wait for the database's first backup to reach R2"
+  will "restore it beside the live database (ops/backup/restore.sh), timed, and check its money (ops/backup/verify-ledger.sh)"
+  will "remove the restored copy"
+  if $dry_run; then return; fi
+  open_tunnel
+  wait_until "the database's first backup (kubectl -n idleo get backups)" 900 backed_up
+  local copy
+  copy="rehearsal-$(date -u +%Y%m%d%H%M%S)"
+  ops/backup/restore.sh --to latest --name "$copy" | tee "$online/last-restore.txt"
+  ops/backup/verify-ledger.sh --cluster "idleo-restore-$copy" || stop "the restored database's money doesn't add up: docs/runbooks/backups.md"
+  kubectl -n idleo delete cluster.postgresql.cnpg.io "idleo-restore-$copy" >/dev/null
+  kubectl -n idleo delete networkpolicy "idleo-restore-$copy" >/dev/null
+  say "a backup restores, and its money adds up"
+}
+
+# --- 6. The sites -------------------------------------------------------------------------------------------------
+
+repository=GaMeBoY-21/IdleO
+step_sites() {
+  will "give GitHub what it uploads the sites with: a Pages-only token (a secret) and the sites' public settings (variables)"
+  will "build the four sites on GitHub and upload them (.github/workflows/pages.yml)"
+  will "check the four sites, the API and the agents' address over HTTPS (scripts/go-online/smoke.sh sites)"
+  if $dry_run; then return; fi
+  in_tofu output -raw pages_token | gh secret set CLOUDFLARE_PAGES_TOKEN --repo "$repository"
+  local setting
+  for setting in CLOUDFLARE_ACCOUNT_ID FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID; do
+    gh variable set "$setting" --repo "$repository" --body "$(key "$setting")"
+  done
+  gh variable set IDLEO_RELEASE_FEED_URL --repo "$repository" --body "https://releases.$name"
+  gh variable set PAGES_READY --repo "$repository" --body true
+  local before run
+  before="$(gh run list --repo "$repository" --workflow pages.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+  gh workflow run pages.yml --repo "$repository" --ref main
+  run="$before"
+  local deadline=$((SECONDS + 120))
+  while [[ "$run" == "$before" ]]; do
+    ((SECONDS < deadline)) || stop "GitHub didn't start the pages workflow: look at it under Actions"
+    sleep 5
+    run="$(gh run list --repo "$repository" --workflow pages.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+  done
+  say "GitHub is building and uploading the sites (about five minutes)"
+  gh run watch "$run" --repo "$repository" --exit-status --interval 15 >/dev/null ||
+    stop "the sites weren't uploaded: gh run view $run --log-failed"
+  # Cloudflare makes each new site's certificate in its own time.
+  deadline=$((SECONDS + 1200))
+  until scripts/go-online/smoke.sh sites >"$online/sites.log" 2>&1; do
+    ((SECONDS < deadline)) || { cat "$online/sites.log"; stop "not every site answers as it should; docs/runbooks/going-online.md, \"If a step stops\""; }
+    sleep 20
+  done
+  cat "$online/sites.log"
+}
+
+# --- 7. The alerts ------------------------------------------------------------------------------------------------
+
+step_alerts() {
+  will "turn production's alerts on in Grafana Cloud and send a test alert (ops/grafana/apply-rules.sh)"
+  if $dry_run; then return; fi
+  PRE_LAUNCH=off GRAFANA_URL="$(key GRAFANA_URL)" GRAFANA_TOKEN="$(key GRAFANA_RULES_TOKEN)" ALERTS_TO="$(key ALERTS_TO)" \
+    ops/grafana/apply-rules.sh --test || stop "Grafana didn't take the alerts: what it said is above"
+  say "a test alert is on its way to $(key ALERTS_TO)"
+}
+
+# --- 8. The smoke test --------------------------------------------------------------------------------------------
+
+step_smoke() {
+  will "sign in on each site, and run a job on a machine of GitHub's (scripts/go-online/smoke.sh)"
+  if $dry_run; then return; fi
+  scripts/go-online/smoke.sh || stop "the smoke test failed: each FAIL above says what"
+}
+
+checklist() {
+  cat <<LIST
+
+Production is online. What's left is yours (docs/runbooks/going-online.md, "By hand, once it's up"):
+
+  [ ] The test alert: it came to $(key ALERTS_TO)
+  [ ] A real page: stop the control plane for five minutes, and see it arrive
+  [ ] Yourself as the first admin: sign in at https://admin.$name, then give yourself the Owner role
+  [ ] The uptime check: UptimeRobot on https://api.$name, https://$name and https://app.$name
+  [ ] Grafana's dashboards: import ops/grafana/dashboards/*.json
+  [ ] The Windows app: publish its first release to https://releases.$name
+  [ ] A laptop on another network: install it, rent it out, run a job on it
+  [ ] Put away: private/age/production.agekey, private/go-online/made.env and private/go-online/ca/root.key
+  [ ] Take the Grafana alert token (GRAFANA_RULES_TOKEN) away again; it's an admin's
+
+LIST
+}
+
+current=""
+finish() {
+  local status=$?
+  close_tunnel
+  ((status == 0)) || [[ -z "$current" ]] || say "stopped in step $current. Once that's put right: scripts/go-online/launch.sh --from $current"
+}
+trap finish EXIT
+if ! $dry_run; then
+  private_folder
+  umask 022
+fi
+for ((number = 1; number <= ${#steps[@]}; number++)); do
+  ((number >= from)) || continue
+  current="$number"
+  step="${steps[number - 1]}"
+  printf '\n== %d of %d: %s\n' "$number" "${#steps[@]}" "$step"
+  # In a shell of its own, so that a step's own clean-up on the way out is never another's.
+  (set -e; "step_$step")
+done
+current=""
+if $dry_run; then
+  printf '\nThen it prints what is left to do by hand:\n'
+fi
+checklist
