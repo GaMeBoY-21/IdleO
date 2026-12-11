@@ -14,6 +14,7 @@ locals {
     audit_policy  = file("${local.k3s}/audit-policy.yaml")
     firewall      = file("${path.module}/server/idleo.nft")
     firewall_unit = file("${path.module}/server/idleo-firewall.service")
+    sshd          = file("${path.module}/server/sshd.conf")
     set_up        = file("${path.module}/server/set-up.sh")
   })
 }

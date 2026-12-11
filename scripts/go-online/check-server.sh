@@ -24,7 +24,8 @@ check "Secrets encrypted at rest" "$(k3s secrets-encrypt status 2>/dev/null | se
 check "the API's audit log" "$([[ -s /var/lib/rancher/k3s/server/logs/audit.log ]] && echo written)" written
 check "the admin kubeconfig's mode" "$(stat -c %a /etc/rancher/k3s/k3s.yaml)" 600
 check "the kernel's settings, the kubelet insisting" "$(sysctl -n vm.overcommit_memory kernel.panic kernel.panic_on_oops | paste -sd' ' -)" "1 10 1"
-check "SSH by password" "$(sshd -T 2>/dev/null | sed -n 's/^passwordauthentication //p')" no
+mkdir -p /run/sshd # which sshd wants to see even to print its settings; systemd makes it only while one runs
+check "SSH by password" "$(/usr/sbin/sshd -T | sed -n 's/^passwordauthentication //p')" no
 
 # A namespace that says nothing of its own is held to Pod Security "restricted".
 namespace=idleo-server-check

@@ -15,6 +15,7 @@ write_files:
   "/etc/sysctl.d/90-kubelet.conf" = { text = sysctl, mode = "0644" }
   "/etc/idleo/idleo.nft" = { text = firewall, mode = "0644" }
   "/etc/systemd/system/idleo-firewall.service" = { text = firewall_unit, mode = "0644" }
+  "/etc/ssh/sshd_config.d/10-idleo.conf" = { text = sshd, mode = "0644" }
   "/usr/local/sbin/idleo-set-up" = { text = set_up, mode = "0755" }
 } ~}
   - path: ${path}
