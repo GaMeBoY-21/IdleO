@@ -33,7 +33,8 @@ jobs:
           cloud-init schema -c user-data.yaml
           # The droplet gets its files and commands from cloud-init; so does this machine, by the same modules.
           sudo cp user-data.yaml /root/user-data.yaml
-          sudo cloud-init --file /root/user-data.yaml single --name cc_write_files --frequency always
+          sudo cloud-init single --name cc_write_files --frequency always --file /root/user-data.yaml
+          sudo test -x /usr/local/sbin/idleo-set-up
           sudo sh -c 'apt-get install -y -qq curl gnupg nftables >/dev/null'
           sudo /usr/local/sbin/idleo-set-up
       - name: It is as it should be
