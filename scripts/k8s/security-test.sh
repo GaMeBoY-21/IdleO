@@ -34,25 +34,39 @@
 #
 #   scripts/k8s/security-test.sh            up.sh --gitops first (push the branch), then every check
 #   scripts/k8s/security-test.sh --no-up    on the cluster that's there (under Flux)
+#   IDLEO_CLUSTER=production scripts/k8s/security-test.sh
+#                                           on production's, before anyone uses it (scripts/go-online/launch.sh): it
+#                                           kills pods on purpose, the database's primary among them. Production runs no
+#                                           web or scanner pod, so what it tries from those it doesn't try there.
 set -euo pipefail
 . "$(dirname "$0")/../lib/quiet.sh"
 quiet_entry k8s-security-test "$@"
 set -- ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 log() { printf 'security-test: %s\n' "$*"; }
 fail() { printf 'security-test: FAIL: %s\n' "$*" >&2; exit 1; }
+# shellcheck disable=SC2034 # lib.sh reads it
+on_production=yes
 . "$(dirname "$0")/lib.sh"
 cd "$k8s_root"
+production=false
+if [[ "${IDLEO_CLUSTER:-}" == production ]]; then
+  production=true
+  . scripts/go-online/lib.sh # on_server, and the domain
+  api_url="https://api.$(domain)"
+fi
 out="$k8s_state/logs"
 mkdir -p "$out"
 started_at=$SECONDS
 
-if [[ "${1:-}" != --no-up ]]; then
+if [[ "${1:-}" != --no-up && "$production" == false ]]; then
   log "bringing the cluster up under Flux (up.sh --gitops)"
   scripts/k8s/up.sh --gitops || fail "up.sh --gitops failed; see private/k8s/logs/up.log"
 fi
 kubectl get namespace flux-system >/dev/null 2>&1 || fail "this cluster isn't under Flux: run up.sh --gitops (or without --no-up)"
 in_namespace() { kubectl -n "$namespace" "$@"; }
-export CURL_CA_BUNDLE="$local_ca/ca.pem"
+$production || export CURL_CA_BUNDLE="$local_ca/ca.pem"
+# A command on the node itself.
+on_node() { if $production; then on_server "$@"; else docker exec "k3d-$cluster-server-0" "$@"; fi; }
 
 rows=()
 failures=0
@@ -66,10 +80,13 @@ expect() { if [[ "$3" == "$4" ]]; then row "$1" "$2" "$3" PASS; else row "$1" "$
 
 # --- Admission (1-3): server-side dry runs, which go through every admission check and run nothing. ---------------
 
-ours_signed="$(python3 - <<'PY'
-import re
-text = open("deploy/clusters/staging/idleo/release.yaml").read()
-print("ghcr.io/gameboy-21/idleo-control-plane@" + re.search(r"control-plane: (sha256:[0-9a-f]{64})", text).group(1))
+# One the cluster doesn't run, so that cut off (12) it has never been seen: staging's control plane on the Mac, which runs
+# its own builds; on production the scanner, which it leaves off.
+ours_signed="$(python3 - "$production" <<'PY'
+import re, sys
+environment, image = ("production", "scanner") if sys.argv[1] == "true" else ("staging", "control-plane")
+text = open(f"deploy/clusters/{environment}/idleo/release.yaml").read()
+print(f"ghcr.io/gameboy-21/idleo-{image}@" + re.search(image + r": (sha256:[0-9a-f]{64})", text).group(1))
 PY
 )"
 # A real digest under our name that nobody signed: that build's CycloneDX attestation, as the tests use.
@@ -108,7 +125,7 @@ log "1-3. admission: signatures, digests and privileges"
 answer="$(pod unsigned "$ours_unsigned" | admit "$namespace")"
 expect 1 "our name, not signed by the images workflow" "$(refused_by "$answer" "idleo-images-signed: no signature")" refused
 answer="$(pod signed "$ours_signed" | admit "$namespace")"
-expect 1 "staging's control plane, signed with its bill of materials and provenance" "$answer" admitted
+expect 1 "our own image, signed with its bill of materials and provenance" "$answer" admitted
 # The same image under another workflow's identity: a copy of the live policy that wants release.yml, in a namespace
 # of its own, refuses it.
 kubectl create namespace security-test --dry-run=client -o yaml |
@@ -128,7 +145,7 @@ until [[ "$(kubectl get imagevalidatingpolicy security-test-other-identity \
   -o jsonpath='{.status.conditionStatus.ready}' 2>/dev/null)" == true ]] || ((SECONDS > deadline)); do sleep 2; done
 sleep 5
 answer="$(pod signed "$ours_signed" | admit security-test)"
-expect 1 "staging's control plane under another workflow's identity" \
+expect 1 "our own image under another workflow's identity" \
   "$(refused_by "$answer" "idleo-images-signed: no signature")" refused
 kubectl delete imagevalidatingpolicy security-test-other-identity >/dev/null
 kubectl delete namespace security-test --wait=false >/dev/null
@@ -149,10 +166,12 @@ answer="$(pod privileged "$valkey_image" '[[["containers",0,"securityContext"],{
 expect 3 "a privileged pod" "$(refused_by "$answer" "privileged")" refused
 answer="$(pod host-path "$valkey_image" '[[["volumes"],[{"name":"node","hostPath":{"path":"/var/lib/rancher"}}]]]' | admit "$namespace")"
 expect 3 "a pod mounting the node's folder" "$(refused_by "$answer" "hostPath")" refused
-web_pod="$(in_namespace get pods -l app.kubernetes.io/name=web -o jsonpath='{.items[0].metadata.name}')"
+broken_into="app.kubernetes.io/name=web"
+$production && broken_into="idleo.in/control-plane=true"
+web_pod="$(in_namespace get pods -l "$broken_into" -o jsonpath='{.items[0].metadata.name}')"
 answer="$(kubectl -n "$namespace" debug "pod/$web_pod" --image="${valkey_image%@*}" --profile=restricted \
   --container=by-tag -- true 2>&1 || true)"
-expect 2 "a debug container by tag in the web pod" "$(refused_by "$answer" "pinned by digest")" refused
+expect 2 "a debug container by tag in a running pod" "$(refused_by "$answer" "pinned by digest")" refused
 
 # --- The network (4-7): a debug container in the pod shares its network, so its policies are the pod's. -----------
 
@@ -204,7 +223,7 @@ control_plane_ip="$(in_namespace get pod "${control_planes[1]}" -o jsonpath='{.s
 node_ip="$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')"
 internet=1.1.1.1:443
 metadata=169.254.169.254:80
-scanner_pod="$(in_namespace get pods -l app.kubernetes.io/name=scanner -o jsonpath='{.items[0].metadata.name}')"
+$production || scanner_pod="$(in_namespace get pods -l app.kubernetes.io/name=scanner -o jsonpath='{.items[0].metadata.name}')"
 canary_load_pod="$(in_namespace get pods -l app.kubernetes.io/name=canary-load -o jsonpath='{.items[0].metadata.name}')"
 prometheus_pod="$(kubectl -n monitoring get pods -l app.kubernetes.io/name=prometheus -o jsonpath='{.items[0].metadata.name}')"
 targets=(postgres="$database" valkey="$valkey" meters="$control_plane_ip:9464" web-port="$control_plane_ip:8080"
@@ -212,8 +231,11 @@ targets=(postgres="$database" valkey="$valkey" meters="$control_plane_ip:9464" w
 ((${#pooler[@]} == 0)) || targets+=(pooler="$(service_ip "$namespace" idleo-database-pooler):5432")
 
 log "4-7. the network: probing from the web, scanner, control plane, Valkey, canary load and Prometheus pods"
-from_web="$(probe "$namespace" "$web_pod" "${targets[@]}")"
-from_scanner="$(probe "$namespace" "$scanner_pod" "${targets[@]}")"
+from_web="" from_scanner=""
+if ! $production; then
+  from_web="$(probe "$namespace" "$web_pod" "${targets[@]}")"
+  from_scanner="$(probe "$namespace" "$scanner_pod" "${targets[@]}")"
+fi
 from_control_plane="$(probe "$namespace" "${control_planes[0]}" "${targets[@]}")"
 from_valkey="$(probe "$namespace" idleo-valkey-0 "${targets[@]}")"
 from_canary_load="$(probe "$namespace" "$canary_load_pod" "${targets[@]}")"
@@ -222,15 +244,19 @@ from_prometheus="$(probe monitoring "$prometheus_pod" "${targets[@]}")"
 printf '%s\n' "web:" "$from_web" "scanner:" "$from_scanner" "control plane:" "$from_control_plane" "valkey:" \
   "$from_valkey" "canary load:" "$from_canary_load" "prometheus:" "$from_prometheus" >>"$out/security-test.log"
 
-for target in postgres ${pooler[@]+"${pooler[@]}"} valkey meters dns internet; do
-  expect 4 "from the web pod: $target" "$(state_of "$from_web" "$target")" closed
-done
-for target in postgres ${pooler[@]+"${pooler[@]}"} valkey meters web-port; do
-  expect 5 "from the scanner pod: $target" "$(state_of "$from_scanner" "$target")" closed
-done
-expect 5 "from the scanner pod: its internal API (allowed)" "$(state_of "$from_scanner" scanner-api)" open
-expect 5 "from the scanner pod: the internet on HTTPS (allowed)" "$(state_of "$from_scanner" internet)" open
-for source in web scanner control_plane valkey canary_load; do
+sources=(control_plane valkey canary_load)
+if ! $production; then
+  sources+=(web scanner)
+  for target in postgres ${pooler[@]+"${pooler[@]}"} valkey meters dns internet; do
+    expect 4 "from the web pod: $target" "$(state_of "$from_web" "$target")" closed
+  done
+  for target in postgres ${pooler[@]+"${pooler[@]}"} valkey meters web-port; do
+    expect 5 "from the scanner pod: $target" "$(state_of "$from_scanner" "$target")" closed
+  done
+  expect 5 "from the scanner pod: its internal API (allowed)" "$(state_of "$from_scanner" scanner-api)" open
+  expect 5 "from the scanner pod: the internet on HTTPS (allowed)" "$(state_of "$from_scanner" internet)" open
+fi
+for source in "${sources[@]}"; do
   probed="from_$source"
   for target in metadata node-api; do
     expect 6 "from the ${source/_/ } pod: $target" "$(state_of "${!probed}" "$target")" closed
@@ -306,7 +332,7 @@ kubectl -n "$namespace" create configmap security-test-at-rest --from-literal=va
 sleep 2
 datastore="$(mktemp -d)"
 for file in state.db state.db-wal; do
-  docker cp "k3d-$cluster-server-0:/var/lib/rancher/k3s/server/db/$file" "$datastore/" >/dev/null 2>&1 || true
+  on_node cat "/var/lib/rancher/k3s/server/db/$file" >"$datastore/$file" 2>/dev/null || true
 done
 found="$(python3 - "$datastore" "$marker" <<'PY'
 import glob, sys
@@ -323,7 +349,7 @@ kubectl -n "$namespace" delete secret/security-test-at-rest configmap/security-t
 expect 10 "the Secret's value in the datastore" "$(cut -d' ' -f1 <<<"$found")" absent
 expect 10 "control: the ConfigMap's value in the datastore" "$(cut -d' ' -f2 <<<"$found")" control
 expect 10 "Secrets stored encrypted (k8s:enc:aescbc:v1)" "$(cut -d' ' -f3 <<<"$found")" encrypted
-encryption="$(docker exec "k3d-$cluster-server-0" k3s secrets-encrypt status 2>/dev/null | sed -n 's/^Encryption Status: //p')"
+encryption="$(on_node k3s secrets-encrypt status 2>/dev/null | sed -n 's/^Encryption Status: //p')"
 expect 10 "k3s's secrets encryption" "$encryption" Enabled
 
 # --- Kyverno down (11) ---------------------------------------------------------------------------------------------
@@ -531,10 +557,10 @@ echo "offline: known digest ${timings[*]} ms; ${refused_offline} pods refused fo
 log "13. a new pod's first moments"
 # kube-router enforces a new pod's rules only once it has seen the pod, so until then the pod reaches anything; every
 # pod of ours, and Kyverno's, first waits for them (wait-for-network-policy, ADR 0048). Fresh pods that start as ours do
-# (the scanner Deployment's own wait) try the internet, the metadata address, the node's kubelet and PostgreSQL from
+# (the control plane's own wait) try the internet, the metadata address, the node's kubelet and PostgreSQL from
 # their main container's first instruction, every 20 ms for 3 s, and print what answered and when. The control is the
 # same pods without the wait, which must reach something, or the check proves nothing.
-wait_container="$(in_namespace get deployment idleo-scanner -o jsonpath='{.spec.template.spec.initContainers[0]}')"
+wait_container="$(in_namespace get deployment idleo-control-plane-primary -o jsonpath='{.spec.template.spec.initContainers[0]}')"
 first_moments() {
   local run="$1" count="$2" init="$3"
   python3 - "$namespace" "$run" "$count" "$valkey_image" "$init" "$internet" "$metadata" "$node_ip:10250" "$database" <<'PY' |
@@ -594,6 +620,10 @@ if [[ "$control" != unfinished && "$(reached "$control" 10)" != none ]]; then
 else
   row 13 "control: the same pods without the wait" "${control:-reached nothing} (must reach something)" FAIL
 fi
+# On production the node's own firewall keeps the cloud's metadata address from a pod even before its rules are in place
+# (infra/server/idleo.nft); the Mac's node has no such address.
+! $production || expect 13 "the metadata address, from the same pods without the wait" \
+  "$(grep -c ' metadata ' <<<"$control" || true) reached it" "0 reached it"
 # A kubelet that refuses mustn't end the wait: only a silent port means the rules are in place. The deployed script against
 # a fake kubelet, since on k3s the real one shares its process with everything else on the node.
 python3 -c 'import json, sys; print(json.loads(sys.argv[1])["command"][2])' "$wait_container" >"$out/network-policy-wait.sh"

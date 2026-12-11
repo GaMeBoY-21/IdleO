@@ -62,9 +62,15 @@ ssh_options=(-i "$ssh_key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTime
   -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$online/ssh/known_hosts" -o HostKeyAlias="$server_name")
 on_server() {
   local address
+  # The rehearsal's server is a container on this machine.
+  if [[ -n "${IDLEO_SERVER_EXEC:-}" ]]; then
+    $IDLEO_SERVER_EXEC "$@"
+    return
+  fi
   address="$(server_private_address)"
   [[ -n "$address" ]] || stop "the server isn't on this machine's Tailscale network: is Tailscale on here, and signed in?"
-  ssh "${ssh_options[@]}" "root@$address" "$@"
+  # Quoted for the server's shell, so that it reads the same words.
+  ssh "${ssh_options[@]}" "root@$address" "$(printf '%q ' "$@")"
 }
 
 # The Kubernetes API, which listens to the private network alone, through SSH. Everything after uses this kubeconfig.

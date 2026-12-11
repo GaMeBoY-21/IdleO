@@ -6,7 +6,7 @@ name: server
 on:
   push:
     branches: [main]
-    paths: ["infra/**", "deploy/k3s/**", "deploy/domain.env", "scripts/go-online/check-server.sh", "scripts/go-online/tofu.sh", "scripts/go-online/lib.sh", ".github/workflows/server.yml"]
+    paths: ["infra/**", "deploy/k3s/**", "deploy/domain.env", "scripts/go-online/check-server.sh", "scripts/go-online/tofu.sh", "scripts/go-online/lib.sh", "scripts/k8s/kube-bench.sh", ".github/workflows/server.yml"]
   workflow_dispatch:
 
 concurrency:

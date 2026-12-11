@@ -24,6 +24,12 @@ check "Secrets encrypted at rest" "$(k3s secrets-encrypt status 2>/dev/null | se
 check "the API's audit log" "$([[ -s /var/lib/rancher/k3s/server/logs/audit.log ]] && echo written)" written
 check "the admin kubeconfig's mode" "$(stat -c %a /etc/rancher/k3s/k3s.yaml)" 600
 check "the kernel's settings, the kubelet insisting" "$(sysctl -n vm.overcommit_memory kernel.panic kernel.panic_on_oops | paste -sd' ' -)" "1 10 1"
+# What the API server was started with, as k3s logged it: kube-bench can't see k3s's own flags (ADR 0048).
+flags="$(journalctl -u k3s --no-pager -o cat | grep -o 'Running kube-apiserver .*' | tail -1 || true)"
+for flag in --anonymous-auth=false --authorization-mode=Node,RBAC --profiling=false \
+  --audit-policy-file=/etc/rancher/k3s/audit-policy.yaml --admission-control-config-file=/etc/rancher/k3s/pod-security.yaml; do
+  check "the API server's ${flag%%=*}" "$(grep -o -- "${flag%%=*}=[^ \"]*" <<<"$flags" | tail -1)" "$flag"
+done
 mkdir -p /run/sshd # which sshd wants to see even to print its settings; systemd makes it only while one runs
 check "SSH by password" "$(/usr/sbin/sshd -T | sed -n 's/^passwordauthentication //p')" no
 

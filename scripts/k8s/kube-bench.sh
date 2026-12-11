@@ -43,3 +43,14 @@ kubectl -n kube-system logs job/kube-bench >"$report"
 kubectl -n kube-system delete job kube-bench >/dev/null
 log "the report is in private/k8s/logs/kube-bench.txt:"
 grep -E '^\[(FAIL|WARN)\]|checks (PASS|FAIL|WARN|INFO)' "$report" || true
+# Each of these is accepted in ADR 0048, with why: the benchmark looks for files and processes k3s doesn't have, or for
+# what k3s does another way. Anything else that fails is new.
+accepted="1.1.9 1.1.10 1.1.20 1.2.1 1.2.4 1.2.5 1.2.6 1.2.7 1.2.8 1.2.10 1.2.14 1.2.15 1.2.22 1.2.24 1.2.25 1.2.26 1.2.29
+  1.3.2 1.3.3 1.3.4 1.3.5 1.4.1 1.4.2 4.2.4 5.1.1 5.1.3 5.1.5 5.1.6"
+grep -q 'checks PASS' "$report" || fail "kube-bench didn't finish its checks; its report says why"
+new=""
+for check in $(sed -n 's/^\[FAIL\] \([0-9.]*\) .*/\1/p' "$report" | sort -u); do
+  grep -qw -- "${check//./\\.}" <<<"$accepted" || new="$new $check"
+done
+[[ -z "$new" ]] || fail "checks that ADR 0048 doesn't accept:$new"
+log "every check that failed is one ADR 0048 accepts"
