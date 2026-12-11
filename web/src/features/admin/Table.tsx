@@ -5,6 +5,7 @@ import {
   cloneElement,
   createContext,
   isValidElement,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -338,27 +339,27 @@ export function Table({
     window.addEventListener("pointerup", done);
   };
 
+  const tick = useCallback(
+    (rowKey: string, index: number) => {
+      anchor.current = index;
+      toggle(rowKey);
+    },
+    [toggle],
+  );
   const wrap = (child: ReactNode, index: number) => {
     const rowKey = keys[index] ?? null;
     return (
-      <ThisRow.Provider
+      <RowPlace
         key={rowKey ?? index}
-        value={{
-          rowKey,
-          index,
-          active: index === active,
-          selectable,
-          selected: rowKey !== null && selected.has(rowKey),
-          toggle: () => {
-            if (rowKey !== null) {
-              anchor.current = index;
-              toggle(rowKey);
-            }
-          },
-        }}
+        rowKey={rowKey}
+        index={index}
+        active={index === active}
+        selectable={selectable}
+        selected={rowKey !== null && selected.has(rowKey)}
+        tick={tick}
       >
         {child}
-      </ThisRow.Provider>
+      </RowPlace>
     );
   };
 
@@ -499,6 +500,34 @@ export function Table({
     </div>
   );
 }
+
+/** Where a row is in its table. Memoized, so a frame of scrolling draws only the rows that came into view. */
+const RowPlace = memo(function RowPlace({
+  children,
+  rowKey,
+  index,
+  active,
+  selectable,
+  selected,
+  tick,
+}: Omit<RowState, "toggle"> & { children: ReactNode; tick: (rowKey: string, index: number) => void }) {
+  const place = useMemo<RowState>(
+    () => ({
+      rowKey,
+      index,
+      active,
+      selectable,
+      selected,
+      toggle: () => {
+        if (rowKey !== null) {
+          tick(rowKey, index);
+        }
+      },
+    }),
+    [rowKey, index, active, selectable, selected, tick],
+  );
+  return <ThisRow.Provider value={place}>{children}</ThisRow.Provider>;
+});
 
 export function Row({ children, className }: { children: ReactNode; className?: string }) {
   const { order, pins, numeric } = useContext(TableShape);

@@ -127,7 +127,7 @@ export function ListBar({
             <li key={param}>
               <button
                 type="button"
-                aria-label={`Remove the filter ${shownName(param)}`}
+                title="Remove this filter"
                 onClick={() => write((next) => next.delete(param))}
                 className="list-chip"
               >
