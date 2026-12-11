@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The nightly scans of the running stack (ADR 0062), on the local stack only, never on anyone else's systems:
 #
-#   scripts/security/scans.sh fuzz   Schemathesis over every operation in api/openapi.yaml, signed in as a renter: no
-#                                    request may make the API answer 5xx (a crash, or input it didn't expect)
+#   scripts/security/scans.sh fuzz   Schemathesis over every operation in api/openapi.yaml: no request may make the API
+#                                    answer 5xx (a crash, or input it didn't expect). As a renter in India over all of
+#                                    it, then over /v1 as one in Japan, opened on this stack (yen have no decimals), and
+#                                    one in the US, which is closed (ADR 0066), then over /admin/v1 as an Owner
 #   scripts/security/scans.sh zap    ZAP's baseline (passive) scan of the app, the host site, the admin site and the
 #                                    website: no alert of Medium risk or above, but the ones accepted in
 #                                    scripts/security/zap-accepted.tsv, each with its finding and reason
@@ -54,23 +56,83 @@ fi
 
 if [[ "$mode" == fuzz ]]; then
   . scripts/lib/stack.sh
+  compose_project=idleo-e2e operator_name=scans sign_in_port=8099
+  sql() {
+    COMPOSE_PROJECT_NAME="$compose_project" docker compose -f control-plane/compose.yaml exec -T postgres \
+      psql -U controlplane -d controlplane -v ON_ERROR_STOP=1 -qtA -c "$1"
+  }
+  # A full API key, which outlives the run (a sign-in's token lasts minutes): the calls only a browser may make answer
+  # 403 to it, as they should.
+  key_of() {
+    curl -sf -X POST "$api/v1/api-keys" -H "Authorization: Bearer $1" -H "Idempotency-Key: $(uuidgen)" \
+      -H 'Content-Type: application/json' -d '{"name":"fuzz","scope":"full"}' | json_field key
+  }
+  # Every operation whose path matches $2, with the headers after it; $1 names the run and its report.
+  failed=()
+  fuzz() {
+    local name="$1" paths="$2" status=0
+    shift 2
+    log "Schemathesis over $paths, as $name"
+    docker run --rm ${network[@]+"${network[@]}"} -v "$root/api:/spec:ro" -v "$out:/out" "$schemathesis" run /spec/openapi.yaml \
+      --url "http://$here:8080" --include-path-regex "$paths" "$@" \
+      --checks not_a_server_error --max-examples 25 --request-timeout 15 --suppress-health-check filter_too_much \
+      --report junit --report-junit-path "/out/$name.xml" >"$out/$name.txt" 2>&1 || status=$?
+    tail -30 "$out/$name.txt"
+    grep -q "Schemathesis v" "$out/$name.txt" || fail "Schemathesis didn't run: $out/$name.txt"
+    # Each run has its say before any fails the scan.
+    # A request with no answer in time fails it too, but isn't a 5xx: say which it was.
+    local what="no answer in time to some requests"
+    grep -q -- "- Server error" "$out/$name.txt" && what="answered 5xx"
+    [[ "$status" == 0 ]] || failed+=("$name: $what (exit $status): $out/$name.txt")
+  }
+
   # The stack's own renter, activated and with credit (agent-online.sh --keep-running's account): access is by invite.
   token="$(stack_token nikki)"
   [[ -n "$token" ]] || fail "no token from the development sign-in server"
-  # A full API key, which outlives the run (a sign-in's token lasts minutes): the calls only a browser may make answer
-  # 403 to it, as they should.
-  key="$(curl -sf -X POST "$api/v1/api-keys" -H "Authorization: Bearer $token" -H "Idempotency-Key: $(uuidgen)" \
-    -H 'Content-Type: application/json' -d '{"name":"fuzz","scope":"full"}' | json_field key)"
+  key="$(key_of "$token")"
   [[ -n "$key" ]] || fail "no API key for the run"
-  log "Schemathesis over every operation, as a renter"
-  status=0
-  docker run --rm ${network[@]+"${network[@]}"} -v "$root/api:/spec:ro" -v "$out:/out" "$schemathesis" run /spec/openapi.yaml \
-    --url "http://$here:8080" -H "Authorization: Bearer $key" \
-    --checks not_a_server_error --max-examples 25 --request-timeout 15 --suppress-health-check filter_too_much \
-    --report junit --report-dir /out >"$out/run.txt" 2>&1 || status=$?
-  tail -30 "$out/run.txt"
-  grep -q "Schemathesis v" "$out/run.txt" || fail "Schemathesis didn't run: $out/run.txt"
-  [[ "$status" == 0 ]] || fail "the API answered 5xx to a request (exit $status): $out/run.txt"
+  fuzz india '^/' -H "Authorization: Bearer $key"
+
+  run="fuzz-$(date +%s)"
+  ops create-invites --count 3 --note "'fuzz'" --expires 1d || fail "create-invites failed: $out/ops.log"
+  codes=($(grep -o 'IDLE-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$out/ops.log" | tail -n 3))
+  ((${#codes[@]} == 3)) || fail "create-invites didn't print 3 codes: $out/ops.log"
+  activate() {
+    curl -sf -o /dev/null -X POST "$api/v1/me/activate" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
+      -d "{\"code\":\"$2\"}" || fail "an account couldn't be activated with its invite code"
+  }
+  # Someone in country $2, active and signed up while it was open; prints their key.
+  key_in() {
+    local person
+    person="$(stack_token "$1")"
+    activate "$person" "$3"
+    curl -sf -o /dev/null -X PUT "$api/v1/me/region" -H "Authorization: Bearer $person" -H 'Content-Type: application/json' \
+      -d "{\"country\":\"$2\"}" || fail "an account couldn't be moved to $2"
+    key_of "$person"
+  }
+  # This stack's database alone, on India's draft texts: a real country opens in the console, with two admins.
+  sql "update markets.markets set renting = true, hosting = true, legal_texts = 'in' where country in ('JP', 'US')"
+  japan="$(key_in "$run-jp" JP "${codes[0]}")"
+  states="$(key_in "$run-us" US "${codes[1]}")"
+  sql "update markets.markets set renting = false, hosting = false where country = 'US'"
+  [[ -n "$japan" && -n "$states" ]] || fail "no API key for a renter outside India"
+  # Japan's payments are Stripe's, which this stack hasn't, so creating a top-up there is the catalog's 503
+  # payments-unavailable before any yen amount is read; only this database edit opens Japan without it.
+  fuzz japan '^/v1/' --exclude-operation-id topUpCreate -H "Authorization: Bearer $japan"
+  fuzz closed-country '^/v1/' -H "Authorization: Bearer $states"
+
+  # Last, since an Owner can stop the rest. Its own session and second factor are left alone, or it would sign itself out.
+  token="$(stack_token "$run-admin")"
+  activate "$token" "${codes[2]}"
+  ops grant-admin "$run-admin@example.com" --reason "'Fuzzing the local stack'" --role owner || fail "grant-admin failed: $out/ops.log"
+  session="$(python3 scripts/e2e/admin-session.py "$api" "$token")" || fail "no admin session for the run"
+  fuzz owner '^/admin/v1/' --exclude-path-regex '^/admin/v1/(session|second-factor)(/|$)' \
+    -H "Authorization: Bearer $token" -H "Admin-Session: $session"
+
+  if ((${#failed[@]})); then
+    printf 'scans: FAIL: %s\n' "${failed[@]}" >&2
+    exit 1
+  fi
   log "PASS: no request made the API answer 5xx"
   exit 0
 fi
