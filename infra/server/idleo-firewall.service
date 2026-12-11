@@ -1,0 +1,14 @@
+[Unit]
+Description=No pod reaches the cloud's metadata address
+Before=k3s.service
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/idleo/idleo.nft
+
+[Install]
+# k3s doesn't start without it.
+RequiredBy=k3s.service
+WantedBy=multi-user.target

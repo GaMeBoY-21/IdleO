@@ -1,0 +1,28 @@
+#cloud-config
+# What production's server does as it first boots (server.tf fills in the files; ADR 0069). It holds no secret, and nothing
+# that depends on one: user data stays readable from the metadata address for the droplet's whole life.
+package_update: true
+package_upgrade: true
+packages: [curl, gnupg, nftables]
+ssh_pwauth: false
+
+write_files:
+%{ for path, file in {
+  "/etc/rancher/k3s/config.yaml" = { text = k3s_config, mode = "0600" }
+  "/etc/rancher/k3s/pod-security.yaml" = { text = pod_security, mode = "0600" }
+  "/etc/rancher/k3s/audit-policy.yaml" = { text = audit_policy, mode = "0600" }
+  "/var/lib/rancher/k3s/server/manifests/traefik-config.yaml" = { text = traefik, mode = "0600" }
+  "/etc/sysctl.d/90-kubelet.conf" = { text = sysctl, mode = "0644" }
+  "/etc/idleo/idleo.nft" = { text = firewall, mode = "0644" }
+  "/etc/systemd/system/idleo-firewall.service" = { text = firewall_unit, mode = "0644" }
+  "/usr/local/sbin/idleo-set-up" = { text = set_up, mode = "0755" }
+} ~}
+  - path: ${path}
+    permissions: "${file.mode}"
+    owner: root:root
+    encoding: b64
+    content: ${base64encode(file.text)}
+%{ endfor ~}
+
+runcmd:
+  - [/usr/local/sbin/idleo-set-up]

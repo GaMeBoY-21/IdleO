@@ -4,6 +4,7 @@
 set -euo pipefail
 log() { printf 'k8s: %s\n' "$*"; }
 fail() { printf 'k8s: FAIL: %s\n' "$*" >&2; exit 1; }
+on_production=yes # lib.sh reads it
 . "$(dirname "$0")/lib.sh"
 cluster_exists || fail "there's no cluster; scripts/k8s/up.sh makes it"
 kubectl -n "$namespace" get pods -o wide

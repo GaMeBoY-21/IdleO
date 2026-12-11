@@ -10,6 +10,7 @@
 set -euo pipefail
 log() { printf 'k8s: %s\n' "$*" >&2; }
 fail() { printf 'k8s: FAIL: %s\n' "$*" >&2; exit 1; }
+on_production=yes # lib.sh reads it
 . "$(dirname "$0")/lib.sh"
 cd "$k8s_root"
 (($# > 0)) || fail "usage: $0 <command> [arguments]"

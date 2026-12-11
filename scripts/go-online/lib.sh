@@ -1,0 +1,83 @@
+# What the scripts that put production online share (docs/runbooks/going-online.md): where its keys and state are, and how
+# to reach its server. Source it; don't run it.
+# shellcheck shell=bash
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# Everything secret about production that this machine holds: the keys file, OpenTofu's encrypted state, the certificates
+# and the server's SSH key. Gitignored, and read by these scripts alone. The rehearsal (rehearse.sh) has its own.
+online="${IDLEO_ONLINE:-$root/private/go-online}"
+keys_file="$online/keys.env"
+# Where the server's folder of the repository is: a copy, in the rehearsal.
+cluster_folder="$root/deploy/clusters/production"
+
+say() { printf 'go-online: %s\n' "$*"; }
+stop() { printf 'go-online: STOPPED: %s\n' "$*" >&2; exit 1; }
+
+# The domain, from the one place it's written (ADR 0069).
+domain() { sed -n 's/^IDLEO_DOMAIN=//p' "$root/deploy/domain.env"; }
+
+# The value of $1 in the file $2 (the keys file when not given), without the quotes round it; nothing if it isn't there. The
+# file is read, never run.
+key() {
+  local file="${2:-$keys_file}"
+  [[ -f "$file" ]] || return 0
+  sed -n "s/^[[:space:]]*$1=//p" "$file" | tail -1 |
+    sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
+# This machine's own made-up secrets (passwords, sealing keys): $1, made by the command in the rest the first time and kept.
+# They are in production's Secrets once launch.sh has run; losing the file loses nothing the cluster doesn't hold.
+made() {
+  local name="$1" value file="$online/made.env"
+  shift
+  value="$(key "$name" "$file")"
+  if [[ -z "$value" ]]; then
+    value="$("$@")" || return 1
+    (umask 077 && printf '%s=%s\n' "$name" "$value" >>"$file")
+  fi
+  printf '%s\n' "$value"
+}
+
+# Before anything secret is written there.
+private_folder() {
+  mkdir -p "$online"
+  chmod 700 "$online"
+  [[ -n "${IDLEO_ONLINE:-}" ]] || git -C "$root" check-ignore -q "$online/probe" ||
+    stop "refusing to write keys: $online isn't gitignored"
+}
+
+# The server over the private network. Its name there is the droplet's own.
+server_name=idleo-production
+tailscale_cli() {
+  local candidate
+  for candidate in tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale; do
+    command -v "$candidate" >/dev/null 2>&1 && { "$candidate" "$@"; return; }
+  done
+  return 127
+}
+server_private_address() { tailscale_cli ip -4 "$server_name" 2>/dev/null | head -1; }
+
+ssh_key="$online/ssh/server"
+ssh_options=(-i "$ssh_key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10
+  -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$online/ssh/known_hosts" -o HostKeyAlias="$server_name")
+on_server() {
+  local address
+  address="$(server_private_address)"
+  [[ -n "$address" ]] || stop "the server isn't on this machine's Tailscale network: is Tailscale on here, and signed in?"
+  ssh "${ssh_options[@]}" "root@$address" "$@"
+}
+
+# The Kubernetes API, which listens to the private network alone, through SSH. Everything after uses this kubeconfig.
+server_kubeconfig="$online/kubeconfig"
+tunnel_port="${IDLEO_TUNNEL_PORT:-16443}"
+tunnel_socket="/tmp/idleo-production-$(id -u).ssh"
+open_tunnel() {
+  local address
+  ssh -S "$tunnel_socket" -O check "$server_name" >/dev/null 2>&1 && return 0
+  address="$(server_private_address)"
+  [[ -n "$address" ]] || stop "the server isn't on this machine's Tailscale network: is Tailscale on here, and signed in?"
+  ssh "${ssh_options[@]}" -f -N -M -S "$tunnel_socket" -o ExitOnForwardFailure=yes \
+    -L "127.0.0.1:$tunnel_port:127.0.0.1:6443" "root@$address" ||
+    stop "no SSH to the server at its private address"
+}
+close_tunnel() { ssh -S "$tunnel_socket" -O exit "$server_name" >/dev/null 2>&1 || true; }

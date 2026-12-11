@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs kube-bench's CIS benchmark for k3s against the Mac's cluster (ADR 0048), as a one-off Job in kube-system (the one
+# Runs kube-bench's CIS benchmark for k3s against the Mac's cluster (ADR 0048), or production's
+# (IDLEO_CLUSTER=production), as a one-off Job in kube-system (the one
 # namespace that may read the node's own files and processes, which is what the benchmark checks), and writes its
 # report to private/k8s/logs/kube-bench.txt. What it found, what was fixed and why the rest stays, is in ADR 0048; the
 # server's k3s flags are deploy/k3s/server/config.yaml.
@@ -9,6 +10,7 @@
 set -euo pipefail
 log() { printf 'kube-bench: %s\n' "$*"; }
 fail() { printf 'kube-bench: FAIL: %s\n' "$*" >&2; exit 1; }
+on_production=yes # lib.sh reads it
 . "$(dirname "$0")/lib.sh"
 cd "$k8s_root"
 cluster_exists || fail "there's no cluster; scripts/k8s/up.sh makes it"

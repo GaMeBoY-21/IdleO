@@ -32,6 +32,13 @@ sign_in_url="http://signin.idleo.localhost:$sign_in_port/idleo-local"
 # come from, the database's passwords and the logs. Gitignored, under private/.
 k8s_state="$k8s_root/private/k8s"
 export KUBECONFIG="$k8s_state/kubeconfig"
+# IDLEO_CLUSTER=production: production's own cluster instead, over the private network (scripts/go-online/kubectl.sh opens
+# the way; docs/runbooks/going-online.md). Only a script that sets on_production before it sources this may run on it:
+# most of these break things on purpose.
+if [[ "${IDLEO_CLUSTER:-}" == production ]]; then
+  [[ "${on_production:-}" == yes ]] || { echo "this is for the Mac's cluster only, never production's" >&2; exit 2; }
+  export KUBECONFIG="${IDLEO_ONLINE:-$k8s_root/private/go-online}/kubeconfig"
+fi
 local_ca="$k8s_state/ca"
 # The local age key: the one deploy/clusters/local/secrets/ is encrypted for (scripts/deploy/age-key.sh local).
 export SOPS_AGE_KEY_FILE="$k8s_state/age/local.agekey"
@@ -48,7 +55,10 @@ openssl3() {
   fail "needs OpenSSL 3 (macOS ships LibreSSL): brew install openssl@3"
 }
 
-cluster_exists() { k3d cluster list -o json 2>/dev/null | grep -q "\"name\":\"$cluster\""; }
+cluster_exists() {
+  [[ "${IDLEO_CLUSTER:-}" != production ]] || { kubectl get --raw /readyz >/dev/null 2>&1; return; }
+  k3d cluster list -o json 2>/dev/null | grep -q "\"name\":\"$cluster\""
+}
 
 # The tools the scripts drive. On a Mac with Homebrew a missing one is installed, and said; elsewhere (CI) it must be
 # there already.

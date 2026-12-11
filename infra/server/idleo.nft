@@ -1,0 +1,11 @@
+# The node's own firewall (ADR 0069), beside DigitalOcean's: no pod reaches the cloud's metadata address, whatever its
+# network policy says and before it has one. kube-router's rules come a moment after a pod starts (ADR 0048); these are there
+# before k3s is. Its own table, so neither k3s nor kube-router ever clears it.
+table inet idleo
+delete table inet idleo
+table inet idleo {
+	chain forward {
+		type filter hook forward priority -200; policy accept;
+		ip saddr 10.42.0.0/16 ip daddr 169.254.0.0/16 counter drop
+	}
+}
