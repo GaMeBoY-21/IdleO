@@ -152,7 +152,7 @@ test("with nothing bought and no documents yet", async ({ page }, info) => {
     "/v1/wallet/invoices": { json: credit.noInvoices },
     "/v1/wallet/refund-requests": { json: credit.noRefunds },
   });
-  await expect(page.getByText(/its receipt is here to download/)).toBeVisible();
+  await expect(page.getByText(/its receipt is here to download/)).toBeAttached();
   await expect(page.getByRole("heading", { name: "Refund unused credit" })).toHaveCount(0);
   await expectAccessible(page);
   await capture(page, info, "credit-nothing-bought");

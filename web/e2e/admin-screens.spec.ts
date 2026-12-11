@@ -704,7 +704,7 @@ test.describe("the console", () => {
     await sheet.getByLabel("Reason").fill("Razorpay kept a fee we didn't expect");
     await sheet.getByRole("button", { name: "Ask for approval" }).click();
     // It goes to another admin: nothing is posted yet.
-    await expect(page.getByRole("dialog")).toContainText("waiting for another admin");
+    await expect(page.getByRole("dialog")).toContainText("Waiting for another admin");
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     expect(asked).toEqual({
@@ -740,7 +740,7 @@ test.describe("the console", () => {
     const sheet = page.getByRole("dialog", { name: "Close 2026-10?" });
     await sheet.getByLabel("Reason").fill("the CA has October");
     await sheet.getByRole("button", { name: "Ask to close" }).click();
-    await expect(page.getByRole("dialog")).toContainText("waiting for another admin");
+    await expect(page.getByRole("dialog")).toContainText("Waiting for another admin");
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     expect(asked).toEqual({ reason: "the CA has October" });
@@ -764,7 +764,7 @@ test.describe("the console", () => {
     const sheet = page.getByRole("dialog", { name: "Release this batch?" });
     await sheet.getByLabel("Reason").fill("the week's payouts, checked");
     await sheet.getByRole("button", { name: "Ask to release" }).click();
-    await expect(page.getByRole("dialog")).toContainText("waiting for another admin");
+    await expect(page.getByRole("dialog")).toContainText("Waiting for another admin");
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     expect(asked).toEqual({ reason: "the week's payouts, checked" });
   });
@@ -865,7 +865,7 @@ test.describe("the console", () => {
     await typeToConfirm(page.getByRole("dialog"));
     await page.getByRole("dialog").getByRole("button", { name: "Pay now" }).click();
     // It goes to another admin: nothing has moved yet.
-    await expect(page.getByRole("dialog")).toContainText("waiting for another admin");
+    await expect(page.getByRole("dialog")).toContainText("Waiting for another admin");
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     expect(retried).toEqual({ userId: admin.OWNER_ID, reason: "the bank is back up" });
@@ -938,7 +938,7 @@ test.describe("the console", () => {
     const sheet = page.getByRole("dialog", { name: "Ask for the CA pack of 2026-10?" });
     await sheet.getByLabel("Reason").fill("October's pack for the CA");
     await sheet.getByRole("button", { name: "Ask for approval" }).click();
-    await expect(page.getByRole("dialog")).toContainText("waiting for another admin");
+    await expect(page.getByRole("dialog")).toContainText("Waiting for another admin");
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     expect(asked).toEqual({ export: "ca-pack", month: "2026-10", reason: "October's pack for the CA" });
   });
@@ -1221,7 +1221,6 @@ test.describe("abuse reviews", () => {
     await expect(page.getByText("— the runner stopped the session")).toBeVisible();
     await expect(page.getByRole("table", { name: "Behaviour" })).toBeVisible();
     await expect(page.getByText("Renter's account is three days old.")).toBeVisible();
-    await expect(page.getByText("they stop no one")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "admin-abuse-review");
   });

@@ -406,7 +406,7 @@ test.describe("the account", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
     // On a laptop the rail names the person too, so the first of them in the screen.
     await expect(page.getByRole("main").getByText("asha@example.com", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Google", { exact: true })).toBeVisible();
+    await expect(page.getByText("Google", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(data.notificationChoices().items.length * 2);
     for (const title of ["Host lost", "Payout sent or failed"]) {
       await expect(page.getByRole("switch", { name: `${title}: email` })).toBeDisabled();

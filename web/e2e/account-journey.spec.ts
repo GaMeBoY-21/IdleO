@@ -66,7 +66,7 @@ test("a new account enters its invite code, edits its account and signs out", as
     page.getByRole("region", { name: "Signing in" }).getByText(`${who}@example.com`, { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("An email link", { exact: true })).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(32);
+  await expect(page.getByRole("switch")).toHaveCount(34);
   for (const title of ["Stopped for credit or cap", "Host lost", "Laptop offline"]) {
     await expect(page.getByRole("switch", { name: `${title}: email` })).toBeDisabled();
     await expect(page.getByRole("switch", { name: `${title}: in the app` })).toBeChecked();

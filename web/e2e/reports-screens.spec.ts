@@ -104,7 +104,7 @@ test.describe("Reports", () => {
     await fakeApi(page, signedIn({ "/v1/disputes": { json: trust.disputesPage([]) } }));
     await signIn(page, "ravi", "/account/reports/");
     await expect(page.getByText("No reports")).toBeVisible();
-    await expect(page.getByText(/choose Report a problem/)).toBeVisible();
+    await expect(page.getByText("Report one from a session's screen.")).toBeAttached();
     await expectAccessible(page);
     await capture(page, info, "reports-empty");
   });

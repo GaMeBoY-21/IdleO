@@ -183,7 +183,7 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await expect(sheet).toContainText("₹1.25 of free credit is added to their wallet.");
     await sheet.getByLabel("Reason").fill("end-to-end admin grant");
     await sheet.getByRole("button", { name: "Grant credit" }).click();
-    await expect(sheet).toContainText("waiting for another admin");
+    await expect(sheet).toContainText("Waiting for another admin");
     await sheet.getByRole("button", { name: "Done" }).click();
     // Nothing has moved yet, and whoever asked can't approve it.
     await expect(page.getByRole("table", { name: "Credit grants" })).not.toContainText(

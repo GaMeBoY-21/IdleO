@@ -59,6 +59,8 @@ function instrument(): void {
     },
   });
   addEventListener("storage", note);
+  // A popover opening or closing changes nothing the observer sees.
+  addEventListener("toggle", note, { capture: true });
 }
 
 export class Swept {

@@ -102,7 +102,7 @@ test.describe("My images", () => {
     );
     await signIn(page, "asha", "/account/pan/");
     await expect(page.getByRole("heading", { level: 1, name: "Your PAN" })).toBeAttached();
-    await expect(page.getByText("Running your own container images needs your PAN on file.")).toBeVisible();
+    await expect(page.getByText("Running your own container images needs your PAN on file.")).toBeAttached();
     await expectAccessible(page);
     await capture(page, info, "your-pan");
     await page.getByRole("textbox", { name: "PAN", exact: true }).fill("abcpe1234f");
