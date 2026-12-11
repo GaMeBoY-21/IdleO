@@ -6,7 +6,8 @@
 Every workflow a push to main ran, on <commit> and on each commit after --since up to it (the release that
 runs now), is judged by its newest run in that range: a later run of the same workflow saw the earlier commits too, and a
 workflow a commit didn't touch ran on an earlier one. Each must have succeeded. The images workflow isn't judged: its
-build is the release itself, published only once its scan passed, and verify-release.sh checks its signatures.
+build is the release itself, published only once its scan passed, and verify-release.sh checks its signatures. Nor is the
+pages workflow: it uploads the sites of a release that's already out.
 
 Exit 0: every one passed. 1: one failed, or is still running (after --wait, it waits that long first), or none ran.
 2: one was cancelled, which on main means a newer push started it again: that commit's own deploy follows.
@@ -21,7 +22,7 @@ import sys
 import time
 
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "GaMeBoY-21/IdleO")
-NOT_JUDGED = {".github/workflows/images.yml"}
+NOT_JUDGED = {".github/workflows/images.yml", ".github/workflows/pages.yml"}
 
 
 def git(*arguments):

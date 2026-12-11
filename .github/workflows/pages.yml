@@ -1,0 +1,80 @@
+name: pages
+
+# Production's four sites, on Cloudflare Pages (ADR 0069): built from the commit production's release pins and uploaded, a
+# project each (infra/pages.tf). On each deploy of production, once Flux says its release is up, so that a site never asks
+# the API for what it can't answer yet; and by hand, which scripts/go-online/launch.sh does the first time. Until
+# launch.sh has set the repository's settings (PAGES_READY, the account, Firebase's, and the upload token) it does nothing.
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/clusters/production/idleo/release.yaml"]
+  workflow_dispatch:
+
+# One at a time, the newest last.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    name: the four sites
+    if: vars.PAGES_READY == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Up to 45 minutes for the release's canary, then the builds.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Wait for production's release to be up
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Flux's word on this deploy, or on a commit since: it follows main's newest (notifications.yaml).
+          for _ in $(seq 90); do
+            for commit in "$GITHUB_SHA" $(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq '.commits[].sha'); do
+              state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/status" \
+                --jq '[.statuses[] | select(.context | startswith("kustomization/idleo/")) | .state][0] // ""')"
+              [[ "$state" != success ]] || exit 0
+              [[ "$state" != failure && "$state" != error ]] || { echo "::error::production's release of ${commit:0:7} failed: the sites stay as they were"; exit 1; }
+            done
+            sleep 30
+          done
+          echo "::error::Flux hasn't said production's release is up in 45 minutes: the sites stay as they were"
+          exit 1
+      - name: The commit production runs
+        run: git checkout --detach "$(scripts/deploy/release.py commit production)"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+      - name: Build the four sites
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: scripts/go-online/build-sites.sh
+      # The admin site and the host site before the renter app, which sends its old addresses to them.
+      - name: Upload them
+        working-directory: web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          upload() { pnpm dlx wrangler@4.173.1 pages deploy "$2" --project-name "idleo-$1" --branch main --commit-hash "$(git rev-parse HEAD)"; }
+          upload admin dist-admin
+          upload host dist-host
+          upload app dist
+          upload website dist-website
