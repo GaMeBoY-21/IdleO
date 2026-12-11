@@ -304,7 +304,7 @@ def run_job(host_owner, renter, machine, said=print):
         wait_for("the test machine connecting over gRPC", 300, lambda: host_owner.ask("GET", f"/v1/hosts/{host}")["online"])
         said("smoke: PASS the agent dials in over gRPC and is online", flush=True)
         operator("activate-host", "--host", host, "--reason", "Production's smoke test")
-        operator("grant-credits", "--user", renter.id, "--paise", "500", "--reason", "Production's smoke test", "--key", f"smoke-{time.strftime('%Y%m')}")
+        operator("grant-credits", "--user", renter.id, "--paise", "500", "--reason", "Production's smoke test", "--key", f"smoke-{time.strftime('%Y%m')}-{renter.id}")
         booked = renter.ask("POST", "/v1/sessions",
                             {"templateId": "cuda-smoke-test", "maxPricePaisePerMin": PRICE_PAISE_A_MINUTE, "maxSpendPaise": 50},
                             key=f"smoke-{secrets.token_hex(8)}")["id"]
@@ -314,7 +314,7 @@ def run_job(host_owner, renter, machine, said=print):
             return session if session["endedAt"] else None
 
         session = wait_for(f"session {booked} ending", 420, ended)
-        expect(session["state"] == "completed", f"session {booked} ended {session['state']} ({session['errorCode']})")
+        expect(session["state"] == "COMPLETED", f"session {booked} ended {session['state']} ({session['errorCode']})")
         expect(session["hostId"] == host, f"session {booked} ran on another machine")
         files = renter.ask("GET", f"/v1/sessions/{booked}/outputs")["files"]
         link = next((f["url"] for f in files if f["path"] == "result.json"), None)
