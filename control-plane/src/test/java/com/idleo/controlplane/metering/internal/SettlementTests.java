@@ -139,6 +139,15 @@ class SettlementTests {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> work.run());
     }
 
+    /** Gives the session its turn, once the context's own metering tick, which skips a row another holds, lets go of it. */
+    private void turn(MeteringJobs jobs, UUID sessionId) {
+        tx(() -> {
+            jdbcTemplate.queryForList(
+                    "select 1 from metering.metered_sessions where session_id = ? for update", sessionId);
+            jobs.meter(sessionId);
+        });
+    }
+
     private static final SessionMilestones NO_MILESTONES = new SessionMilestones() {
         @Override
         public void settled(UUID sessionId) {}
@@ -242,8 +251,7 @@ class SettlementTests {
                 fixture.sessionId());
         minutes(fixture.sessionId(), 0, 10, true, true);
         var jobs = jobs();
-        Runnable turn = () -> new TransactionTemplate(transactionManager)
-                .executeWithoutResult(status -> jobs.meter(fixture.sessionId()));
+        Runnable turn = () -> turn(jobs, fixture.sessionId());
 
         turn.run();
         assertThat(settledPaise(fixture)).isZero();
@@ -287,7 +295,7 @@ class SettlementTests {
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
-            new TransactionTemplate(transactionManager).executeWithoutResult(status -> jobs.meter(fixture.sessionId()));
+            turn(jobs, fixture.sessionId());
         };
 
         CompletableFuture.allOf(CompletableFuture.runAsync(settler), CompletableFuture.runAsync(settler))
@@ -307,7 +315,7 @@ class SettlementTests {
                 Thread.sleep(50);
             }
         } while (settled == 0 && System.nanoTime() < deadline);
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> jobs.meter(fixture.sessionId()));
+        turn(jobs, fixture.sessionId());
         assertThat(jdbcTemplate.queryForObject(
                         "select coalesce(sum(amount_paise), 0) from metering.settlements where session_id = ?",
                         Long.class,
@@ -379,7 +387,7 @@ class SettlementTests {
         var jobs = jobs();
 
         long started = System.nanoTime();
-        tx(() -> jobs.meter(fixture.sessionId()));
+        turn(jobs, fixture.sessionId());
         var took = Duration.ofNanos(System.nanoTime() - started);
 
         assertThat(jdbcTemplate
@@ -404,7 +412,7 @@ class SettlementTests {
                 fixture.sessionId());
         var jobs = jobs();
 
-        tx(() -> jobs.meter(fixture.sessionId()));
+        turn(jobs, fixture.sessionId());
 
         assertThat(jdbcTemplate.queryForObject(
                         "select closed_at is not null from metering.metered_sessions where session_id = ?",
@@ -428,7 +436,7 @@ class SettlementTests {
                 fixture.sessionId());
         var jobs = jobs();
 
-        tx(() -> jobs.meter(fixture.sessionId()));
+        turn(jobs, fixture.sessionId());
 
         assertThat(wallet(fixture.renterId()))
                 .containsEntry("balance_paise", 10_000L - 6)
