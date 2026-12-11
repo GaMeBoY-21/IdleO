@@ -72,11 +72,7 @@ def everything_else(client: Client, s: Session) -> None:
     scrap.write_text("scrap")
     made = client.uploads.upload(scrap, progress=False)
     client.uploads.delete(made)
-    try:
-        client.uploads.get(made)
-        raise AssertionError("a deleted upload was found")
-    except errors.NotFound:
-        pass
+    assert client.uploads.get(made).upload.status.value == "deleted", "a deleted upload isn't marked deleted"
 
     assert client.sessions.get(s.id).id == s.id
     assert s.id in [one.id for one in client.sessions.list(limit=10)]
