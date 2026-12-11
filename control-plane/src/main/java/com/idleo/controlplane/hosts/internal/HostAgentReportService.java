@@ -59,6 +59,14 @@ class HostAgentReportService implements HostAgentReports {
     }
 
     @Override
+    public boolean isTestMachine(UUID hostId) {
+        return jdbc.sql("select exists (select 1 from hosts.hosts where id = :hostId and test_renter_id is not null)")
+                .param("hostId", hostId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    @Override
     public void recordSelfTest(UUID hostId, SelfTest selfTest) {
         var now = Timestamp.from(Instant.now(clock));
         jdbc.sql("""

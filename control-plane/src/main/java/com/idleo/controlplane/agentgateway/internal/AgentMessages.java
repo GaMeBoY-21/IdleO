@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.Nullable;
 
 /** Validation of agent messages, following the proto comments ("Empty is invalid…"). */
@@ -44,9 +45,10 @@ final class AgentMessages {
 
     /**
      * Validates a Hello. Unless {@code allowDevelopmentHosts}, a Mac or a fake GPU is refused: neither can
-     * ever be rented out.
+     * ever be rented out. A fake GPU is also let in on our own test machine (ADR 0069), which {@code testMachine} says when
+     * asked: it's asked only of a host that reports one.
      */
-    static HelloResult validate(Hello hello, boolean allowDevelopmentHosts) {
+    static HelloResult validate(Hello hello, boolean allowDevelopmentHosts, BooleanSupplier testMachine) {
         var version = SemanticVersion.parse(hello.getAgentVersion());
         if (version.isEmpty()) {
             return new HelloResult.Invalid("agent_version must be a semantic version");
@@ -76,7 +78,7 @@ final class AgentMessages {
             if (!uuids.add(gpu.getUuid())) {
                 return new HelloResult.Invalid("a GPU uuid appears twice");
             }
-            if (gpu.getUuid().startsWith(FAKE_GPU_PREFIX) && !allowDevelopmentHosts) {
+            if (gpu.getUuid().startsWith(FAKE_GPU_PREFIX) && !allowDevelopmentHosts && !testMachine.getAsBoolean()) {
                 return new HelloResult.Invalid("fake GPUs are for development only");
             }
             gpus.add(new ReportedGpu(

@@ -139,7 +139,10 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 return;
             }
         }
-        switch (AgentMessages.validate(request.getHello(), services.properties().allowDevelopmentHosts())) {
+        switch (AgentMessages.validate(
+                request.getHello(),
+                services.properties().allowDevelopmentHosts(),
+                () -> services.reports().isTestMachine(hostId))) {
             case AgentMessages.HelloResult.Invalid invalid -> {
                 log.warn("Invalid Hello from host {}: {}", hostId, invalid.reason());
                 close(

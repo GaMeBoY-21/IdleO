@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** The shared view of the fleet (ADR 0065): read once for everyone, and never trusted for a "none" or an offer. */
@@ -70,6 +71,10 @@ class FleetTests {
     }
 
     private SchedulableHosts.Candidate host(int price) {
+        return host(price, null);
+    }
+
+    private SchedulableHosts.Candidate host(int price, @Nullable UUID testRenterId) {
         var host = new SchedulableHosts.Candidate(
                 UUID.randomUUID(),
                 TestRates.inr(price),
@@ -82,7 +87,8 @@ class FleetTests {
                 false,
                 0.5,
                 0.5,
-                "572.16");
+                "572.16",
+                testRenterId);
         listed.add(host);
         return host;
     }
@@ -151,9 +157,36 @@ class FleetTests {
         busy.add(booked.hostId());
         listed.remove(dearer);
         listed.add(new SchedulableHosts.Candidate(
-                dearer.hostId(), TestRates.inr(21), "IN", 80, "GPU-1", 8192, "RTX 4060", 0, false, 0.5, 0.5, "572.16"));
+                dearer.hostId(),
+                TestRates.inr(21),
+                "IN",
+                80,
+                "GPU-1",
+                8192,
+                "RTX 4060",
+                0,
+                false,
+                0.5,
+                0.5,
+                "572.16",
+                null));
 
         assertThat(finder.stillFree(booking(20), List.of(candidate(booked), candidate(dearer), candidate(still))))
                 .containsExactly(candidate(still));
+    }
+
+    @Test
+    void ourTestMachineIsOfferedOnlyToItsOwnAccount() {
+        var real = host(10);
+        var booking = booking(20);
+        var ours = host(10, booking.renterId());
+
+        assertThat(finder.look()).extracting(CandidateFinder.Looked::candidate).containsExactly(real);
+        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+                .containsExactly(real);
+        assertThat(finder.stillFree(booking(20), List.of(candidate(real), candidate(ours))))
+                .containsExactly(candidate(real));
+        assertThat(finder.stillFree(booking, List.of(candidate(real), candidate(ours))))
+                .containsExactly(candidate(real), candidate(ours));
     }
 }

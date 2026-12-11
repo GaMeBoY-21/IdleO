@@ -71,6 +71,38 @@ class HostActivation {
         return change(hostId, HostStatus.SUSPENDED, reason, actor);
     }
 
+    /**
+     * Makes a host our own test machine (ADR 0069): it may connect with a simulated GPU, and only {@code renterId}'s jobs are
+     * ever offered to it. Only a host no agent has connected from yet: a real machine is never made one.
+     */
+    void makeTestMachine(UUID hostId, UUID renterId, String reason, AuditTrail.Actor actor) {
+        if (reason.isBlank()) {
+            throw new Refused("a reason is required");
+        }
+        transactions.executeWithoutResult(status -> {
+            int marked = jdbc.sql("""
+                            update hosts.hosts h set test_renter_id = :renterId, updated_at = :now, version = version + 1
+                            where h.id = :hostId and h.status = 'pending' and h.last_seen_at is null
+                              and not exists (select 1 from hosts.host_gpus g where g.host_id = h.id)
+                            """)
+                    .param("renterId", renterId)
+                    .param("now", Timestamp.from(Instant.now(clock)))
+                    .param("hostId", hostId)
+                    .update();
+            if (marked == 0) {
+                throw new Refused("there is no host " + hostId + " that's new and has never connected");
+            }
+            audit.record(new AuditTrail.Entry(
+                    actor,
+                    "host.test-machine",
+                    "host",
+                    hostId.toString(),
+                    reason,
+                    Map.of(),
+                    Map.of("testRenter", renterId.toString())));
+        });
+    }
+
     private Change change(UUID hostId, HostStatus to, String reason, AuditTrail.Actor actor) {
         if (reason == null || reason.isBlank()) {
             throw new Refused("a reason is required");

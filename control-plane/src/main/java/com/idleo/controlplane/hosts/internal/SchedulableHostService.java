@@ -49,7 +49,7 @@ class SchedulableHostService implements SchedulableHosts {
         }
         var query = jdbc.sql("""
                         select distinct on (h.id) h.id, h.country, l.price_per_hour, l.currency, h.gpu_temp_cap_c, g.gpu_uuid,
-                               g.vram_mb, g.model, g.driver_version, h.keep_free_gb,
+                               g.vram_mb, g.model, g.driver_version, h.keep_free_gb, h.test_renter_id,
                                h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
                                coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
                         from hosts.hosts h
@@ -76,7 +76,8 @@ class SchedulableHostService implements SchedulableHosts {
                         rs.getBoolean("paused"),
                         rs.getDouble("reliability"),
                         rs.getDouble("bandwidth"),
-                        rs.getString("driver_version")))
+                        rs.getString("driver_version"),
+                        rs.getObject("test_renter_id", UUID.class)))
                 .list();
     }
 

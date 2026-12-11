@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Profile;
  * <pre>
  * activate-host --host &lt;host id&gt; --reason "&lt;text&gt;"
  * suspend-host --host &lt;host id&gt; --reason "&lt;text&gt;"
+ * test-machine --host &lt;host id&gt; --renter &lt;user id&gt; --reason "&lt;text&gt;"
  * </pre>
  */
 @Configuration(proxyBeanMethods = false)
@@ -34,6 +35,35 @@ class HostCommands {
                 "suspend-host",
                 (args, operator) ->
                         activation.suspend(args.id("host"), args.text("reason"), AuditTrail.Actor.operator(operator)));
+    }
+
+    /** Our own test machine, for the smoke test (ADR 0069). */
+    @Bean
+    OperatorCommand testMachine(HostActivation activation) {
+        return new OperatorCommand() {
+            @Override
+            public String name() {
+                return "test-machine";
+            }
+
+            @Override
+            public String usage() {
+                return "--host <host id> --renter <user id> --reason \"<text>\"";
+            }
+
+            @Override
+            public void run(Arguments args, String operator, PrintStream out) {
+                refusing(() -> {
+                    activation.makeTestMachine(
+                            args.id("host"),
+                            args.id("renter"),
+                            args.text("reason"),
+                            AuditTrail.Actor.operator(operator));
+                    return true;
+                });
+                out.println("host " + args.id("host") + " is a test machine, for " + args.id("renter") + " alone");
+            }
+        };
     }
 
     private interface Action {

@@ -81,7 +81,8 @@ class PriceBandController {
                     Problem.VALIDATION_FAILED, "gpuModel is 1 to 100 characters and vramMb 1 to 1,000,000.");
         }
         var peers = hosts.listedForBatch().stream()
-                .filter(candidate -> candidate.gpuModel().equals(gpuModel))
+                .filter(candidate ->
+                        candidate.openTo(null) && candidate.gpuModel().equals(gpuModel))
                 .toList();
         return band(user.id(), peers, vramMb);
     }
@@ -96,7 +97,8 @@ class PriceBandController {
                 .orElseThrow(() -> ApiProblem.of(
                         Problem.HOST_NO_GPU, "This host's agent hasn't reported a GPU yet; connect it first."));
         var peers = hosts.listedForBatch().stream()
-                .filter(candidate -> !candidate.hostId().equals(hostId)
+                .filter(candidate -> candidate.openTo(null)
+                        && !candidate.hostId().equals(hostId)
                         && candidate.gpuModel().equals(gpu.model()))
                 .toList();
         return band(user.id(), peers, gpu.vramMb());

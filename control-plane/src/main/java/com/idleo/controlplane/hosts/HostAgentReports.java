@@ -17,6 +17,12 @@ public interface HostAgentReports {
     void recordHello(UUID hostId, AgentHello hello);
 
     /**
+     * Whether the host is our own test machine (ADR 0069), the one kind that may connect with a simulated GPU to a control
+     * plane that isn't a development one: only the account it was marked for is ever offered it.
+     */
+    boolean isTestMachine(UUID hostId);
+
+    /**
      * Records that the host's agent was seen now. Writes at most once a minute per host. Returns false when the
      * owner has removed the host (ADR 0023) or an admin has revoked its certificates (ADR 0027), so a stream held by
      * another instance closes within a minute.

@@ -23,19 +23,27 @@ class AgentMessagesTests {
 
     @Test
     void byDefaultAMacIsRefused() {
-        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_MACOS, REAL_GPU), false))
+        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_MACOS, REAL_GPU), false, () -> false))
                 .isEqualTo(new AgentMessages.HelloResult.Invalid("macOS hosts are for development only"));
     }
 
     @Test
     void byDefaultAFakeGpuIsRefused() {
-        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_LINUX, FAKE_GPU), false))
+        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_LINUX, FAKE_GPU), false, () -> false))
                 .isEqualTo(new AgentMessages.HelloResult.Invalid("fake GPUs are for development only"));
     }
 
     @Test
+    void aFakeGpuIsAcceptedOnOurOwnTestMachine() {
+        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_LINUX, FAKE_GPU), false, () -> true))
+                .isInstanceOf(AgentMessages.HelloResult.Valid.class);
+        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_MACOS, FAKE_GPU), false, () -> true))
+                .isInstanceOf(AgentMessages.HelloResult.Invalid.class);
+    }
+
+    @Test
     void withDevelopmentHostsAllowedBothAreAccepted() {
-        var result = AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_MACOS, FAKE_GPU), true);
+        var result = AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_MACOS, FAKE_GPU), true, () -> false);
 
         assertThat(result)
                 .isInstanceOfSatisfying(
@@ -45,7 +53,8 @@ class AgentMessagesTests {
 
     @Test
     void realHostsAreAcceptedEitherWay() {
-        assertThat(AgentMessages.validate(hello(OperatingSystem.OPERATING_SYSTEM_WINDOWS, REAL_GPU), false))
+        assertThat(AgentMessages.validate(
+                        hello(OperatingSystem.OPERATING_SYSTEM_WINDOWS, REAL_GPU), false, () -> false))
                 .isInstanceOf(AgentMessages.HelloResult.Valid.class);
     }
 }

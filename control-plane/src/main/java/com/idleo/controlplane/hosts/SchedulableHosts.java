@@ -19,6 +19,7 @@ public interface SchedulableHosts {
      * @param reliability its host score's reliability, 0 to 1; 0.5 until it has one
      * @param bandwidth its line's speed against the fleet's 90th percentile, 0 to 1; 0.5 until its speed is measured
      * @param gpuDriverVersion that GPU's NVIDIA driver, as its agent reported it ({@code 572.16}); null if it hasn't
+     * @param testRenterId the one account our own test machine may be offered to (ADR 0069); null for every real host
      */
     record Candidate(
             UUID hostId,
@@ -32,7 +33,14 @@ public interface SchedulableHosts {
             boolean paused,
             double reliability,
             double bandwidth,
-            @org.jspecify.annotations.Nullable String gpuDriverVersion) {}
+            @org.jspecify.annotations.Nullable String gpuDriverVersion,
+            @org.jspecify.annotations.Nullable UUID testRenterId) {
+
+        /** Whether this renter's jobs may run on it: anyone's on a real host, one account's on our test machine. */
+        public boolean openTo(@org.jspecify.annotations.Nullable UUID renterId) {
+            return testRenterId == null || testRenterId.equals(renterId);
+        }
+    }
 
     /**
      * Every active host listed for batch work that has a GPU, at any price and GPU size. The one query behind matching,

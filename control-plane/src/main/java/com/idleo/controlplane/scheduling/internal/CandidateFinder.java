@@ -58,14 +58,16 @@ class CandidateFinder {
 
     /**
      * What a session needs of a host; {@code cudaNeeded} null when any driver runs it, {@code maxPrice} when any price does.
-     * {@code terms} turn its price into the renter's currency and keep it where they chose (ADR 0066).
+     * {@code terms} turn its price into the renter's currency and keep it where they chose (ADR 0066). {@code renterId} is who
+     * it's for, null for a price nobody has booked at yet.
      */
     private record Needs(
             @Nullable HourlyPrice maxPrice,
             int vramMb,
             int diskMb,
             @Nullable String cudaNeeded,
-            RenterTerms terms) {
+            RenterTerms terms,
+            @Nullable UUID renterId) {
 
         static Needs of(SessionBookings.BookingRequest request) {
             return new Needs(
@@ -73,21 +75,26 @@ class CandidateFinder {
                     request.vramNeededMb(),
                     request.diskNeededMb(),
                     request.cudaNeeded(),
-                    request.terms());
+                    request.terms(),
+                    request.renterId());
         }
 
         boolean met(SchedulableHosts.Candidate candidate) {
-            return terms.allow(candidate.price(), candidate.country())
+            return candidate.openTo(renterId)
+                    && terms.allow(candidate.price(), candidate.country())
                     && (maxPrice == null || terms.priceOf(candidate.price()).compareTo(maxPrice) <= 0)
                     && candidate.gpuVramMb() >= vramMb
                     && (cudaNeeded == null || CudaDrivers.supports(candidate.gpuDriverVersion(), cudaNeeded));
         }
     }
 
-    /** Each listed host, with whether it's online and free for the smallest session. */
+    /** Each listed host anyone may rent, with whether it's online and free for the smallest session. */
     List<Looked> look() {
         var view = fleet.recent();
-        return view.hosts().stream().map(host -> look(view, host, 0)).toList();
+        return view.hosts().stream()
+                .filter(host -> host.candidate().openTo(null))
+                .map(host -> look(view, host, 0))
+                .toList();
     }
 
     private static Looked look(Fleet.View view, Fleet.Host host, int diskNeededMb) {
@@ -119,7 +126,7 @@ class CandidateFinder {
             int diskNeededMb,
             @Nullable String cudaNeeded,
             RenterTerms terms) {
-        var needs = new Needs(maxPrice, vramNeededMb, diskNeededMb, cudaNeeded, terms);
+        var needs = new Needs(maxPrice, vramNeededMb, diskNeededMb, cudaNeeded, terms, null);
         return freeNow(needs, Set.of()).hosts().stream().map(Looked::candidate).toList();
     }
 
