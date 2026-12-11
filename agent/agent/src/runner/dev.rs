@@ -2,7 +2,7 @@
 //! session flow runs on a machine without a GPU, against real object storage through the job's
 //! grants.
 //!
-//! It runs for the duration in the spec's arguments (`--duration 20s`), writing a checkpoint every
+//! It runs for the duration in the spec's arguments (`--duration 20s`; 30 seconds when they say none), writing a checkpoint every
 //! `checkpoint_interval`: a numbered folder holding `state.json`, then its `_COMPLETE` manifest,
 //! written last. On resume it reads the `resume_from` checkpoint through the read grant and carries
 //! on from the time it records. At the end it writes `outputs/result.json`, naming the attempt and
@@ -127,8 +127,9 @@ impl SessionRunner for DevRunner {
     }
 }
 
-/// How long the development runner simulates a renter's own image for.
-const OWN_IMAGE_DURATION: Duration = Duration::from_secs(30);
+/// How long the development runner simulates a job whose arguments don't say: a renter's own image, or a template of
+/// production's, whose arguments are its real program's (the smoke test, ADR 0069).
+const PLAIN_DURATION: Duration = Duration::from_secs(30);
 
 /// How long to run, and which service's simulation, from the spec's arguments. A renter's own image (ADR 0042) has their
 /// command, not ours: simulated as a plain job, its image checked for real on our server all the same.
@@ -136,10 +137,14 @@ fn what_to_simulate(job: &Job) -> Result<(Duration, Option<Kind>), Stop> {
     let invalid_args = |message| Stop::Failed { code: "invalid_args", message };
     if job.spec.own_image {
         job.logs.line(format!("idleo development runner: simulating the renter's own image {}", job.spec.image));
-        return Ok((OWN_IMAGE_DURATION, None));
+        return Ok((PLAIN_DURATION, None));
     }
+    let duration = match arg_value(&job.spec.args, "--duration") {
+        Some(_) => duration_from_args(&job.spec.args).map_err(invalid_args)?,
+        None => PLAIN_DURATION,
+    };
     Ok((
-        duration_from_args(&job.spec.args).map_err(invalid_args)?,
+        duration,
         arg_value(&job.spec.args, "--simulate").map(str::parse::<Kind>).transpose().map_err(invalid_args)?,
     ))
 }

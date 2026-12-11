@@ -1,0 +1,85 @@
+name: smoke
+
+# Production's smoke test's machine (ADR 0069): an agent from this commit, on GitHub's network and not ours, that links to
+# production and runs one simulated job. scripts/go-online/smoke.sh starts it, approves its link and books the job; by
+# hand it does nothing useful. Production lets its made-up GPU in only because smoke.sh marks that one host as our own
+# test machine. It holds no key: its link is approved by someone signed in, and its certificate is its own.
+run-name: smoke ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: What smoke.sh calls this run, to find it by
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  machine:
+    name: the test machine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IDLEO_LOG: info
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the agent
+        working-directory: agent
+        run: |
+          rustup toolchain install
+          cargo build --release --locked -p agent
+      - name: Ask production to link it
+        run: |
+          domain="$(sed -n 's/^IDLEO_DOMAIN=//p' deploy/domain.env)"
+          cat >"$RUNNER_TEMP/agent.toml" <<TOML
+          ca_root = "$GITHUB_WORKSPACE/deploy/clusters/production/agents-root.pem"
+          data_dir = "$RUNNER_TEMP/agent"
+          log_format = "text"
+          api_url = "https://api.$domain"
+
+          [control_plane]
+          host = "agents.$domain"
+          port = 9443
+          TOML
+          nohup agent/target/release/idleo-agent --config "$RUNNER_TEMP/agent.toml" link --no-browser --fake-gpu 1 \
+            --name "Smoke test" >"$RUNNER_TEMP/link.log" 2>&1 &
+          for _ in $(seq 60); do
+            link="$(sed -n 's/^Open this link on any device to approve: //p' "$RUNNER_TEMP/link.log")"
+            [[ -z "$link" ]] || break
+            sleep 1
+          done
+          [[ -n "$link" ]] || { cat "$RUNNER_TEMP/link.log"; echo "::error::the agent got no link from production"; exit 1; }
+          printf '%s\n' "$link" >"$RUNNER_TEMP/link.txt"
+      # Where smoke.sh reads the link to approve. Whoever else approved it would only have a machine of ours they can't use.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: link
+          path: ${{ runner.temp }}/link.txt
+          retention-days: 1
+      - name: Wait for it to be approved, then run until smoke.sh has its answer
+        run: |
+          for _ in $(seq 600); do
+            [[ ! -s "$RUNNER_TEMP/agent/host.crt" ]] || break
+            sleep 1
+          done
+          [[ -s "$RUNNER_TEMP/agent/host.crt" ]] || { cat "$RUNNER_TEMP/link.log"; echo "::error::nobody approved the link"; exit 1; }
+          # Refused until smoke.sh has marked the host as our test machine, so it tries afresh every 20 seconds until it's in.
+          for _ in $(seq 30); do
+            agent/target/release/idleo-agent --config "$RUNNER_TEMP/agent.toml" run --fake-gpu 1 --dev-runner >"$RUNNER_TEMP/run.log" 2>&1 &
+            agent=$!
+            sleep 20
+            if grep -q ' connected' "$RUNNER_TEMP/run.log"; then
+              echo "connected to production"
+              tail -f "$RUNNER_TEMP/run.log" --pid="$agent"
+              exit 0
+            fi
+            kill "$agent" 2>/dev/null || true
+            wait "$agent" 2>/dev/null || true
+          done
+          cat "$RUNNER_TEMP/run.log"
+          echo "::error::production never let the test machine in"
+          exit 1
