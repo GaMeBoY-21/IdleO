@@ -94,7 +94,7 @@ class HostActivation {
             }
             audit.record(new AuditTrail.Entry(
                     actor,
-                    "host.test-machine",
+                    "host.test_machine",
                     "host",
                     hostId.toString(),
                     reason,
