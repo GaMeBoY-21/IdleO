@@ -1,4 +1,4 @@
-//! Bakes the release key into the build (ADR 0034).
+//! Bakes the release key (ADR 0034), and the production domain from `deploy/domain.env` (ADR 0069), into the build.
 //!
 //! - With `--features prod-keys`: `agent/release-keys/release.pub`, the production key. The build fails while it's
 //!   empty, so a release can never ship without one.
@@ -36,6 +36,14 @@ fn main() {
         None
     };
     let out = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("release_key.rs");
+    let domain_file = crate_dir.join("../../deploy/domain.env");
+    println!("cargo:rerun-if-changed={}", domain_file.display());
+    let domain = std::fs::read_to_string(&domain_file)
+        .unwrap_or_default()
+        .lines()
+        .find_map(|line| line.strip_prefix("IDLEO_DOMAIN=").map(|value| value.trim().to_ascii_lowercase()))
+        .filter(|domain| !domain.is_empty())
+        .expect("deploy/domain.env names IDLEO_DOMAIN");
     let key = key.map_or_else(|| "None".to_owned(), |bytes| format!("Some({bytes:?})"));
     std::fs::write(
         out,
@@ -43,7 +51,10 @@ fn main() {
             "/// The release key baked into this build, the raw Ed25519 public key.\n\
              pub const RELEASE_KEY: Option<[u8; 32]> = {key};\n\
              /// True for a normal build (the development key), false for a release build (`prod-keys`).\n\
-             pub const DEV_BUILD: bool = {};\n",
+             pub const DEV_BUILD: bool = {};\n\
+             /// The domain of the production control plane. A development build refuses it, so a build signed with the\n\
+             /// development key can never talk to production.\n\
+             pub const PRODUCTION_DOMAIN: &str = {domain:?};\n",
             !prod
         ),
     )

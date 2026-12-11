@@ -133,7 +133,7 @@ root = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] 
 yaml.safe_dump(root, open(sys.argv[2], "w"))
 PY
   {
-    flux_build flux-system "$clusters" "$clusters/flux-system/root.yaml"
+    flux_build flux-system "$clusters" "$clusters/flux-system/root.yaml" | tee "$work/$environment-root.yaml"
     echo ---
     flux_build infrastructure "$infrastructure_path" "$clusters/infrastructure.yaml"
     echo ---
@@ -149,18 +149,25 @@ helm_run() {
   docker run --rm --entrypoint helm -v "$root/deploy/helm/idleo:/apps:ro" -v "$work:/work:ro" -w /apps "$helm_image" "$@"
 }
 for environment in staging production; do
-  python3 - "$work/$environment-idleo.yaml" "$work/values-$environment.yaml" "$environment" <<'PY'
-import re, sys, yaml
-built, out, environment = sys.argv[1:]
+  python3 - "$work/$environment-idleo.yaml" "$work/values-$environment.yaml" "$environment" "$work/$environment-root.yaml" <<'PY'
+import os, re, sys, yaml
+built, out, environment, root = sys.argv[1:]
 documents = [d for d in yaml.safe_load_all(open(built)) if d]
 find = lambda kind, name: next(d for d in documents if d["kind"] == kind and d["metadata"]["name"] == name)
 release = find("HelmRelease", "idleo")
 chart = find("OCIRepository", "idleo-chart")
+# What Flux fills in from the ConfigMap idleo-environment (deploy/domain.env, ../server.env), which a dry run leaves.
+# IDLEO_DOMAIN in the environment tries another domain (ADR 0069).
+filled = dict(next((d.get("data") or {} for d in yaml.safe_load_all(open(root)) if d and d["kind"] == "ConfigMap"
+                    and d["metadata"]["name"] == "idleo-environment"), {}))
+if os.environ.get("IDLEO_DOMAIN"):
+    filled["IDLEO_DOMAIN"] = os.environ["IDLEO_DOMAIN"]
+fill = lambda text: re.sub(r"\$\{(\w+)\}", lambda m: filled.get(m[1], m[0]), text)
 digest = re.compile(r"^sha256:[0-9a-f]{64}$")
 problems = []
 if not digest.match(str(chart["spec"].get("ref", {}).get("digest", ""))):
     problems.append("the chart isn't pinned by digest (OCIRepository idleo-chart's ref.digest)")
-values = yaml.safe_load(find("ConfigMap", "idleo-values")["data"]["values.yaml"]) or {}
+values = yaml.safe_load(fill(find("ConfigMap", "idleo-values")["data"]["values.yaml"])) or {}
 def merge(into, more):
     for key, value in more.items():
         if isinstance(value, dict) and isinstance(into.get(key), dict):

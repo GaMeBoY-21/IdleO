@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { domain } from "./scripts/domain.ts";
 import { words } from "./scripts/words-plugin.ts";
 
 /**
@@ -16,7 +17,10 @@ export default defineConfig({
   // The fonts are the app's own, copied beside every build by the app's build; nothing else is public.
   publicDir: false,
   // The release real visits' vitals and errors name (ADR 0036).
-  define: { "import.meta.env.IDLEO_RELEASE": JSON.stringify(process.env.IDLEO_RELEASE ?? "development") },
+  define: {
+    "import.meta.env.IDLEO_RELEASE": JSON.stringify(process.env.IDLEO_RELEASE ?? "development"),
+    "import.meta.env.IDLEO_DOMAIN": JSON.stringify(domain()),
+  },
   build: {
     outDir: process.env.IDLEO_SITE_DIST ?? "dist-site",
     target: "es2022",

@@ -6,6 +6,7 @@ describe("security.txt", () => {
 
   it("says where to write and where the policy is, in RFC 9116's fields", () => {
     const text = securityTxt({
+      contact: "security@idleo.in",
       policy: "https://idleo.in/security/",
       canonical: "https://idleo.in/.well-known/security.txt",
       now,
@@ -22,6 +23,8 @@ describe("security.txt", () => {
 
   it("runs out inside a year, as the RFC asks", () => {
     expect(SECURITY_TXT_LIFE_DAYS).toBeLessThan(365);
-    expect(securityTxt({ policy: "https://idleo.in/security/", now })).not.toContain("Canonical:");
+    expect(
+      securityTxt({ contact: "security@idleo.in", policy: "https://idleo.in/security/", now }),
+    ).not.toContain("Canonical:");
   });
 });

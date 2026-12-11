@@ -18,6 +18,11 @@
 # The scanner (768/2048 Mi), when renters' own images are on, borrows from the spare: its limit is what one image check
 # needs (ADR 0042); its request is what it idles at.
 
+# The domain everything is on (deploy/domain.env, ADR 0069): the website is at it, and the app, the host site, the admin
+# site and the API at app., host., admin. and api. under it. The control plane's addresses come from it too
+# (templates/configmap.yaml). Empty, gateway.hosts must name every address, and controlPlane.settings the control plane's.
+domain: ""
+
 # Who goes last on a full node (ADR 0048; deploy/infrastructure/base/priority-classes.yaml): the platform (Kyverno,
 # Traefik, CloudNativePG's operator, Flux), then the control plane and the database (this class), then the rest.
 priorityClasses:
@@ -230,15 +235,11 @@ gateway:
   httpsPort: 8443
   # The port HTTP is redirected to, when the public HTTPS port isn't 443.
   redirectPort: null
-  hosts:
-    api: api.idleo.in
-    app: app.idleo.in
-    host: host.idleo.in
-    admin: admin.idleo.in
-    site: idleo.in
+  # The addresses, by name (api, app, host, admin, site), where one isn't the domain's own.
+  hosts: {}
 
 tls:
-  # The cert-manager issuer for the Gateway's certificate. Production's (Let's Encrypt) is made with the server.
+  # The cert-manager issuer for the Gateway's certificate. Production's is Let's Encrypt (deploy/clusters/production/idleo/).
   issuer:
     kind: ClusterIssuer
     name: letsencrypt
@@ -262,7 +263,7 @@ networkPolicy:
   # "The internet" for the pods allowed it: every address but these, which are the private ranges (the server's
   # networks, and the cluster's pods 10.42/16 and Services 10.43/16), link-local (the cloud's metadata address,
   # 169.254.169.254), carrier-grade NAT (Tailscale's addresses) and loopback. An environment adds its server's own
-  # public address (S5).
+  # public address (deploy/clusters/production/server.env).
   internetExcept: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8]
   # SMTP submission, to the mail server (application-prod.yaml's MAIL_PORT).
   mailPort: 587

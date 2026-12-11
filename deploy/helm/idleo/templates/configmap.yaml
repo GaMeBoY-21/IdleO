@@ -21,6 +21,29 @@ data:
   {{- with .Values.development.catalog }}
   SESSIONS_TEMPLATES_CATALOG: file:/etc/idleo/catalog/development.yaml
   {{- end }}
+  {{- with .Values.domain }}
+  # Where everything is (deploy/domain.env): who may call the API, where its emails and redirects lead, whom they're from,
+  # and the domain an admin's passkeys belong to. ProductionSettingsGuard refuses any that's missing or on this machine.
+  {{- $site := printf "https://%s" (include "idleo.host" (list $ "site")) }}
+  {{- $app := printf "https://%s" (include "idleo.host" (list $ "app")) }}
+  {{- $host := printf "https://%s" (include "idleo.host" (list $ "host")) }}
+  {{- $admin := printf "https://%s" (include "idleo.host" (list $ "admin")) }}
+  {{- $addresses := dict
+    "WEB_ALLOWED_ORIGINS" (join "," (list $app $host $site))
+    "WEB_ADMIN_ORIGINS" $admin
+    "IDENTITY_WEB_APP_URL" $app
+    "HOSTS_LINK_WEB_APP_URL" $host
+    "NOTIFICATIONS_WEB_APP_URL" $app
+    "NOTIFICATIONS_HOST_SITE_URL" $host
+    "NOTIFICATIONS_ADMIN_SITE_URL" $admin
+    "NOTIFICATIONS_EMAIL_FROM" (printf "IdleO <notifications@mail.%s>" .)
+    "IDENTITY_ADMIN_PASSKEYS_RP_ID" . }}
+  {{- range $name, $value := $addresses }}
+  {{- if not (hasKey $.Values.controlPlane.settings $name) }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
   {{- range $name, $value := .Values.controlPlane.settings }}
   {{ $name }}: {{ $value | toString | quote }}
   {{- end }}

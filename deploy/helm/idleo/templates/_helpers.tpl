@@ -115,6 +115,32 @@ env:
         key: password
 {{- end }}
 
+{{/*
+Where one of the addresses is (api, app, host, admin or site): gateway.hosts' if it says, or the domain's own. Called with
+(list $ name).
+*/}}
+{{- define "idleo.host" -}}
+{{- $root := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $given := index ($root.Values.gateway.hosts | default dict) $name | default "" -}}
+{{- if $given -}}
+{{- $given -}}
+{{- else -}}
+{{- $domain := required (printf "domain is required (or gateway.hosts.%s)" $name) $root.Values.domain -}}
+{{- ternary $domain (printf "%s.%s" $name $domain) (eq $name "site") -}}
+{{- end -}}
+{{- end }}
+
+{{/* The addresses this cluster answers for: the API's, and with the web server on, the four sites' (they're Pages' in production). */}}
+{{- define "idleo.servedHosts" -}}
+{{- if .Values.web.enabled }}
+{{- range list "site" "app" "host" "admin" }}
+- {{ include "idleo.host" (list $ .) }}
+{{- end }}
+{{- end }}
+- {{ include "idleo.host" (list . "api") }}
+{{- end }}
+
 {{/* The ingress's pods (Traefik), as a network policy's peer: the only way in for browsers and API clients. */}}
 {{- define "idleo.ingressPeer" -}}
 - namespaceSelector:

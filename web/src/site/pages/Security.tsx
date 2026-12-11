@@ -1,6 +1,10 @@
 import { brand } from "@/brand/brand";
 import { band, column, heading, link, muted, sectionTitle } from "../ui";
 
+/** The domain the sites are on (scripts/domain.ts, written in by vite.site.config.ts). */
+const domain = import.meta.env.IDLEO_DOMAIN;
+const contact = `security@${domain}`;
+
 const list = `${muted} flex max-w-prose list-disc flex-col gap-2 ps-6`;
 
 /**
@@ -9,8 +13,8 @@ const list = `${muted} flex max-w-prose list-disc flex-col gap-2 ps-6`;
  */
 export function Security() {
   const mail = (
-    <a className={link} href={`mailto:${brand.securityContact}`} translate="no">
-      {brand.securityContact}
+    <a className={link} href={`mailto:${contact}`} translate="no">
+      {contact}
     </a>
   );
   return (
@@ -72,7 +76,7 @@ export function Security() {
       <div className="flex flex-col gap-4">
         <h2 className={sectionTitle}>What&apos;s covered</h2>
         <p className={`${muted} max-w-prose`}>
-          idleo.in, app.idleo.in, host.idleo.in, admin.idleo.in and api.idleo.in; the {brand.name} host app
+          {domain}, app.{domain}, host.{domain}, admin.{domain} and api.{domain}; the {brand.name} host app
           for Windows; and the idleo command line and Python SDK. Not covered: a scanner&apos;s report with
           nothing shown to be at risk, a missing header that changes nothing, and anything that needs a device
           already broken into.

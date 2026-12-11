@@ -18,6 +18,7 @@ import {
   securityHeaders,
 } from "../src/security/headers.ts";
 import { SECURITY_POLICY_PATH, securityTxt } from "../src/security/security-txt.ts";
+import { securityContact } from "./domain.ts";
 
 const site = siteOf(process.env);
 const distName = distOf(site, process.env.IDLEO_DIST);
@@ -138,6 +139,7 @@ mkdirSync(`${dist}.well-known`, { recursive: true });
 writeFileSync(
   `${dist}.well-known/security.txt`,
   securityTxt({
+    contact: securityContact(),
     policy: `${addresses.site}${SECURITY_POLICY_PATH}`,
     canonical: `${addresses[site]}/.well-known/security.txt`,
     now: new Date(),

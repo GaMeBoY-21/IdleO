@@ -6,6 +6,7 @@
 !locales
 !control-plane/src/main/resources/application.yaml
 !docs/site
+!deploy/domain.env
 !web/package.json
 !web/pnpm-lock.yaml
 !web/pnpm-workspace.yaml

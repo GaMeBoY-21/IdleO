@@ -1,0 +1,18 @@
+# Let's Encrypt (ADR 0069), for the API's certificate: the one address this cluster serves (the four sites are Cloudflare
+# Pages'). HTTP-01, through the Gateway's plain-HTTP listener: Let's Encrypt reads a page cert-manager's solver serves, by
+# way of Cloudflare, whose redirect to HTTPS leaves that path alone (infra/cloudflare.tf). DNS-01 would need a token for
+# the domain's DNS in the cluster, which is more to lose.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - { group: gateway.networking.k8s.io, kind: Gateway, name: idleo, namespace: idleo, sectionName: http }

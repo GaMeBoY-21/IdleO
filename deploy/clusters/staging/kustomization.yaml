@@ -9,3 +9,11 @@ resources:
   - policies.yaml
   - idleo.yaml
   - notifications.yaml
+# What Flux fills into the release's values (idleo.yaml): IDLEO_DOMAIN.
+configMapGenerator:
+  - name: idleo-environment
+    namespace: flux-system
+    envs:
+      - ../../domain.env
+    options:
+      disableNameSuffixHash: true

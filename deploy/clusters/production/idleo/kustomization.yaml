@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ../../../apps/idleo
   - ../secrets/idleo
+  - letsencrypt.yaml
 patches:
   - path: release.yaml
 configMapGenerator:

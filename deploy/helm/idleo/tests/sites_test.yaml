@@ -4,32 +4,33 @@
 suite: the sites
 set:
   images.tag: test
+  domain: example.test
   web.enabled: true
 templates:
   - templates/gateway.yaml
   - templates/web.yaml
 tests:
-  - it: puts every site's address on the certificate, production's by default
+  - it: puts every address it serves on the certificate
     template: templates/gateway.yaml
     documentSelector: { path: kind, value: Certificate }
     asserts:
-      - equal: { path: spec.dnsNames, value: [idleo.in, app.idleo.in, host.idleo.in, admin.idleo.in, api.idleo.in] }
+      - equal: { path: spec.dnsNames, value: [example.test, app.example.test, host.example.test, admin.example.test, api.example.test] }
   - it: sends plain HTTP on to HTTPS for every site
     template: templates/gateway.yaml
     documentSelector: { path: metadata.name, value: idleo-https-redirect }
     asserts:
-      - equal: { path: spec.hostnames, value: [idleo.in, app.idleo.in, host.idleo.in, admin.idleo.in, api.idleo.in] }
+      - equal: { path: spec.hostnames, value: [example.test, app.example.test, host.example.test, admin.example.test, api.example.test] }
   - it: routes the host site to its own server block
     template: templates/gateway.yaml
     documentSelector: { path: metadata.name, value: idleo-host }
     asserts:
-      - equal: { path: spec.hostnames, value: [host.idleo.in] }
+      - equal: { path: spec.hostnames, value: [host.example.test] }
       - equal: { path: "spec.rules[0].backendRefs[0]", value: { name: idleo-web, port: 8082 } }
   - it: routes the admin site to its own server block
     template: templates/gateway.yaml
     documentSelector: { path: metadata.name, value: idleo-admin }
     asserts:
-      - equal: { path: spec.hostnames, value: [admin.idleo.in] }
+      - equal: { path: spec.hostnames, value: [admin.example.test] }
       - equal: { path: "spec.rules[0].backendRefs[0]", value: { name: idleo-web, port: 8083 } }
   - it: lets the ingress reach all four server blocks, and nothing else
     template: templates/web.yaml

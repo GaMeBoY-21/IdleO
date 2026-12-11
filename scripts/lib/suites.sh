@@ -44,6 +44,8 @@ suites_for_path() {
     # ./start.sh's PostgreSQL (WAL-G); its first start makes the database's two users, which the control plane's tests
     # check.
     ops/postgres/*) echo ops control-plane ;;
+    # The domain every build is made for (ADR 0069).
+    deploy/domain.env) echo deploy agent web ;;
     deploy/* | .sops.yaml) echo deploy k8s gitops security ;;
     scripts/deploy/* | scripts/images/trivyignore.yaml | scripts/images/scan-gate*) echo deploy ;;
     scripts/k8s/*) echo k8s gitops security ;;

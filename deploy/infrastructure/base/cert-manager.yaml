@@ -1,5 +1,5 @@
 # cert-manager v1.21.3 (ADR 0045), its chart pinned by digest: the Gateway's certificate, from the local CA on the Mac
-# and from Let's Encrypt on the server (its ClusterIssuers come with the server, S5).
+# and from Let's Encrypt on the server (deploy/clusters/production/idleo/letsencrypt.yaml).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -52,6 +52,11 @@ spec:
   values:
     crds:
       enabled: true
+    # Let's Encrypt's checks go through our Gateway (an HTTPRoute, deploy/clusters/production/idleo/letsencrypt.yaml).
+    config:
+      apiVersion: controller.config.cert-manager.io/v1alpha1
+      kind: ControllerConfiguration
+      enableGatewayAPI: true
     # Every image pinned by digest (deploy/policies); cert-manager's are signed with a key whose published half
     # doesn't verify them, so the digest is what holds them (ADR 0048).
     image:

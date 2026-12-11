@@ -20,9 +20,12 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-  # The backups' R2 address and bucket, for the release's values (idleo/values.yaml).
+  # The domain (and production's server's address), and the backups' R2 address and bucket, for the release's values
+  # (idleo/values.yaml).
   postBuild:
     substituteFrom:
+      - kind: ConfigMap
+        name: idleo-environment
       - kind: Secret
         name: r2-backups
   # The migration Job, then a canary of about ten minutes (four steps of two).

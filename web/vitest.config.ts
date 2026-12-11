@@ -21,7 +21,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    env: { VITE_AUTH: "oidc-mock" },
+    env: { VITE_AUTH: "oidc-mock", IDLEO_DOMAIN: "idleo.in" },
     testTimeout: 30_000,
     css: false,
     projects: [

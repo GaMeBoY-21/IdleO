@@ -12,6 +12,7 @@ import { brand } from "../src/brand/brand.ts";
 import { themeBootScript } from "../src/design/theme.ts";
 import { contentSecurityPolicy, securityHeaders } from "../src/security/headers.ts";
 import { securityTxt } from "../src/security/security-txt.ts";
+import { securityContact } from "./domain.ts";
 import type { PageDef, SiteContext } from "../src/site/context.ts";
 import { OLD_LANDING, LANDING, SECURITY, type EntryLinks } from "../src/site/paths.ts";
 import { writePagesConfig } from "./pages-config.ts";
@@ -263,6 +264,7 @@ mkdirSync(`${dist}.well-known`, { recursive: true });
 writeFileSync(
   `${dist}.well-known/security.txt`,
   securityTxt({
+    contact: securityContact(),
     policy: `${siteUrl}${SECURITY}`,
     canonical: `${siteUrl}/.well-known/security.txt`,
     now: new Date(),

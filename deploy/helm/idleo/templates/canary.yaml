@@ -41,7 +41,7 @@ spec:
     # The scanner's API, the agents' and the meters' ports too, on every Service Flagger makes.
     portDiscovery: true
     hosts:
-      - {{ .Values.gateway.hosts.api | quote }}
+      - {{ include "idleo.host" (list . "api") | quote }}
     gatewayRefs:
       - name: idleo
         namespace: {{ .Release.Namespace }}

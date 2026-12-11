@@ -4,6 +4,7 @@
 suite: production's defaults
 set:
   images.tag: test
+  domain: example.test
 templates:
   - templates/configmap.yaml
   - templates/development.yaml
@@ -19,6 +20,23 @@ tests:
       - equal: { path: data.SPRING_PROFILES_ACTIVE, value: "prod,cluster" }
       - notExists: { path: data.IMAGES_ENABLED }
       - notExists: { path: data.SESSIONS_TEMPLATES_CATALOG }
+  - it: gives the control plane every address from the domain, and leaves one the environment sets alone
+    template: templates/configmap.yaml
+    set:
+      controlPlane.settings.IDENTITY_WEB_APP_URL: https://elsewhere.test
+    asserts:
+      - equal: { path: data.WEB_ALLOWED_ORIGINS, value: "https://app.example.test,https://host.example.test,https://example.test" }
+      - equal: { path: data.WEB_ADMIN_ORIGINS, value: "https://admin.example.test" }
+      - equal: { path: data.HOSTS_LINK_WEB_APP_URL, value: "https://host.example.test" }
+      - equal: { path: data.NOTIFICATIONS_EMAIL_FROM, value: "IdleO <notifications@mail.example.test>" }
+      - equal: { path: data.IDENTITY_ADMIN_PASSKEYS_RP_ID, value: example.test }
+      - equal: { path: data.IDENTITY_WEB_APP_URL, value: "https://elsewhere.test" }
+  - it: asks Let's Encrypt for the API's address alone, since the sites are Cloudflare Pages'
+    template: templates/gateway.yaml
+    documentSelector: { path: kind, value: Certificate }
+    asserts:
+      - equal: { path: spec.dnsNames, value: [api.example.test] }
+      - equal: { path: spec.issuerRef, value: { kind: ClusterIssuer, name: letsencrypt } }
   - it: has no development services, scanner or web server
     templates: [templates/development.yaml, templates/scanner.yaml, templates/web.yaml]
     asserts:
@@ -34,7 +52,7 @@ tests:
       - equal: { path: "spec.analysis.metrics[0].thresholdRange.max", value: 1 }
       - equal: { path: "spec.analysis.metrics[1].thresholdRange.max", value: 800 }
       - equal: { path: "spec.analysis.metrics[2].name", value: session-start-drop-points }
-      - equal: { path: "spec.service.hosts[0]", value: api.idleo.in }
+      - equal: { path: "spec.service.hosts[0]", value: api.example.test }
   - it: leaves the count, the API's Service and its route to Flagger
     templates: [templates/control-plane.yaml, templates/gateway.yaml]
     asserts:

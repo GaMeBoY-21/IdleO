@@ -1,0 +1,23 @@
+# k3s's own Traefik on the server (ADR 0045): /var/lib/rancher/k3s/server/manifests/traefik-config.yaml, in place before k3s
+# first starts, so it applies as the cluster boots. The Gateway API provider on, and the usual ports, 80 (which only
+# redirects) and 443. The Mac's copy (../local/traefik.yaml) differs only in its ports.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    providers:
+      kubernetesGateway:
+        enabled: true
+    # Our Gateway is the idleo chart's; Traefik's chart makes only the class.
+    gateway:
+      enabled: false
+    gatewayClass:
+      enabled: true
+      name: traefik
+    service:
+      spec:
+        # The client's own address reaches Traefik (no hop through another node), and from it X-Forwarded-For.
+        externalTrafficPolicy: Local

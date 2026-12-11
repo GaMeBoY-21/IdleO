@@ -2,11 +2,38 @@
 # images stay off (no scanner, and IMAGES_ENABLED unset) until the scanner is measured on the real server (ADR 0042),
 # and the prod profile refuses every development setting (ProductionSettingsGuard). The release itself, the chart's
 # and the images' digests, is release.yaml.
+#
+# Flux fills in the variables (idleo.yaml): the domain from deploy/domain.env, the server's address from ../server.env,
+# and the backups' R2 address and bucket from the Secret r2-backups.
+domain: ${IDLEO_DOMAIN}
+
 controlPlane:
   profiles: prod,cluster
+  # Beside the addresses the domain gives (the chart's configmap.yaml); every secret is in idleo-control-plane.
+  settings:
+    IDLEO_ENVIRONMENT: production
+    # Resend on 2587: DigitalOcean blocks 25, 465 and 587 (docs.digitalocean.com/support/why-is-smtp-blocked).
+    MAIL_HOST: smtp.resend.com
+    MAIL_PORT: "2587"
+    MAIL_USERNAME: resend
+    # The API is behind Cloudflare, which writes the caller's own address in this header, whatever the caller put there.
+    # Nobody else can set it: the firewall lets only Cloudflare's addresses reach the web ports (infra/firewall.tf).
+    SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER: CF-Connecting-IP
+    MARKETS_COUNTRY_HEADER: CF-IPCountry
 
-# The database's backups (ADR 0047) in R2: its address and bucket come from the Secret r2-backups (flux-system), which
-# Flux substitutes here (idleo.yaml); the keys are the Secret idleo-backup-storage. Both are made with the server (S5).
+networkPolicy:
+  mailPort: 2587
+  # The chart's, and the server's own public address.
+  internetExcept:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 169.254.0.0/16
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - ${IDLEO_SERVER_ADDRESS}/32
+
+# The database's backups (ADR 0047) in R2; the keys are the Secret idleo-backup-storage.
 database:
   backups:
     endpoint: ${R2_BACKUPS_ENDPOINT}
