@@ -143,10 +143,7 @@ fn what_to_simulate(job: &Job) -> Result<(Duration, Option<Kind>), Stop> {
         Some(_) => duration_from_args(&job.spec.args).map_err(invalid_args)?,
         None => PLAIN_DURATION,
     };
-    Ok((
-        duration,
-        arg_value(&job.spec.args, "--simulate").map(str::parse::<Kind>).transpose().map_err(invalid_args)?,
-    ))
+    Ok((duration, arg_value(&job.spec.args, "--simulate").map(str::parse::<Kind>).transpose().map_err(invalid_args)?))
 }
 
 async fn run(job: &Job, reports: &mpsc::UnboundedSender<Report>) -> Result<(), Stop> {
