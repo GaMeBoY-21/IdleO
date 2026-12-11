@@ -123,11 +123,14 @@ services:
 
   observability:
     # Metrics, traces and logs in development (ADR 0036): Grafana, Prometheus, Loki and Tempo in one container, behind
-    # an OpenTelemetry collector on 4317 and 4318, which the local profile finds by this image and sends to. Prometheus
+    # an OpenTelemetry collector on 4317 and 4318, which the local profile finds by its label and sends to. Prometheus
     # evaluates ops/alerts and tells alertmanager; Grafana shows ops/grafana's dashboards. Only ./start.sh runs it
     # (profile observability); the end-to-end stack leaves it out.
     image: ghcr.io/gameboy-21/ci-images:otel-lgtm-0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
     profiles: [observability]
+    labels:
+      # Spring Boot knows the collector by its image's name, and the copy in ci-images has another.
+      org.springframework.boot.service-connection: grafana/otel-lgtm
     environment:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
     volumes:
