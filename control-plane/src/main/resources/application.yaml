@@ -42,6 +42,9 @@ spring:
     # V1 creates one schema per module.
     default-schema: flyway
     schemas: flyway
+    placeholders:
+      # Whether a new database starts with every country closed (V119; production's launch.sh --closed).
+      markets-start-closed: ${IDLEO_MARKETS_START_CLOSED:false}
   modulith:
     events:
       jdbc:

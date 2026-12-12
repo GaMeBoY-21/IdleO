@@ -1,6 +1,6 @@
 # Opening a country
 
-A country is open for renting, for hosting, for both or for neither (ADR 0066). India is open for both, and every other one is off. Two admins open one in the console; nothing in code changes.
+A country is open for renting, for hosting, for both or for neither (ADR 0066). India is open for both, and every other one is off, except in a production launched with `launch.sh --closed` (ADR 0069), whose database starts with every country closed: there India opens here too, once its legal texts are final. Two admins open one in the console; nothing in code changes.
 
 ## Before you open one
 

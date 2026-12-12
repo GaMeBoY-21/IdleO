@@ -3,8 +3,9 @@
 # sign-in on each site in a real browser, and one short job on a machine of GitHub's that dials in over gRPC, its output
 # downloaded. About ten minutes, most of it GitHub building the agent.
 #
-#   scripts/go-online/smoke.sh              everything
-#   scripts/go-online/smoke.sh sites        one part: sites, sign-in or job
+#   scripts/go-online/smoke.sh                     everything
+#   scripts/go-online/smoke.sh sites               one part: sites, sign-in or job
+#   scripts/go-online/smoke.sh sites sign-in closed   with every country closed (launch.sh --closed)
 #
 # The job takes two bookings an hour at most: the smoke test's own account is held to a new renter's limit for its first day.
 set -euo pipefail

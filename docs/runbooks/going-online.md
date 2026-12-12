@@ -139,7 +139,9 @@ India's IT Rules and the DPDP Act need a named grievance officer on Contact and 
 
 ## The legal texts
 
-Production refuses to start while India's legal texts are drafts, because people would be agreeing to placeholders. The rehearsal on the Mac's cluster stopped exactly there, and on nothing else. India's set needs four pages, each a lawyer's text: the terms, the privacy notice, the host terms and the refund policy. Put each in `docs/site/legal/in/` and set its version in the control plane's settings, as docs/site/legal/README.md says. Everyone is then asked to accept them once. LEGAL(confirm)
+Production refuses to start while an open country's legal texts are drafts, because people would be agreeing to placeholders. The rehearsal on the Mac's cluster stopped exactly there, and on nothing else. India's set needs four pages, each a lawyer's text: the terms, the privacy notice, the host terms and the refund policy. Put each in `docs/site/legal/in/` and set its version in the control plane's settings, as docs/site/legal/README.md says. Everyone is then asked to accept them once. LEGAL(confirm)
+
+They can come after launch: `launch.sh --closed` puts production online with every country closed, so every step is proven on the real server while the lawyer finishes. Preflight then lists them as **later** (`preflight.sh --closed`). Once they're in and pushed, open India in the console (**Platform → Countries**, markets.md), which refuses while they're drafts, and run `scripts/go-online/smoke.sh` for a job end to end.
 
 ## Production's own keys
 
@@ -154,8 +156,11 @@ Three, made on this Mac, each once:
 With preflight saying ready, on a network that lets Tailscale through:
 
 ```sh
-caffeinate -dimsu scripts/go-online/launch.sh
+caffeinate -dimsu scripts/go-online/launch.sh            # India open from the start: its legal texts must be final
+caffeinate -dimsu scripts/go-online/launch.sh --closed   # every country closed until two admins open India
 ```
+
+With `--closed`, production's database starts with every country closed (`IDLEO_MARKETS_START_CLOSED` in `deploy/clusters/production/server.env`, read once, when the database is made), so the drafts don't stop it. Every step below runs just the same; only the smoke test differs, as the table says.
 
 It runs eight steps in order. Each can run again, and anything already done is left as it is. A step that fails stops it and says what to do, and where to carry on from.
 
@@ -163,12 +168,12 @@ It runs eight steps in order. Each can run again, and anything already done is l
 | --- | --- | --- |
 | 1. preflight | Everything above, once more | 1 min |
 | 2. server | OpenTofu makes the droplet, its firewall, the DNS, HTTPS, WAF and rate rules, the Pages projects and the R2 buckets with their tokens. It shows the plan first, and refuses one that deletes or replaces anything. The server sets itself up as a hardened k3s server. SSH is open to this Mac's address alone until the server joins Tailscale, then closed again. Then it checks the server's settings (`check-server.sh`), runs the CIS benchmark (`kube-bench.sh`), and checks from outside that only 80, 443 and 9443 answer | 15 min |
-| 3. deploy | Writes the server's address and the encrypted Secrets (`secrets.sh`), commits them and pushes to main after the fast checks. It gives the cluster its age key and starts Flux, then waits for the pinned release, its canary, the API's certificate from Let's Encrypt, and `https://api.<domain>` answering | 30 min |
-| 4. security | `security-test.sh`: attacks from a broken-into pod, which must all fail. It kills pods on purpose, so it runs before anyone uses production | 20 min |
+| 3. deploy | Writes the server's address, whether its countries start closed and the encrypted Secrets (`secrets.sh`), commits them and pushes to main after the fast checks. It gives the cluster its age key and starts Flux, then waits for the pinned release, its canary, Flux's report of it on the commit on GitHub, the API's certificate from Let's Encrypt, and `https://api.<domain>` answering | 30 min |
+| 4. security | `security-test.sh`: attacks from a broken-into pod, which must all fail. Every check must pass, the signed-image checks among them, and nothing is excused: a run with a rehearsal's settings (`IDLEO_SERVER_EXEC`, `IDLEO_ONLINE`, `CURL_HOME`) is refused before any step. It kills pods on purpose, so it runs before anyone uses production. The table is kept in `private/go-online/security-test.txt` | 20 min |
 | 5. backups | Waits for the database's first backup in R2, restores it beside the live one, timed, checks its money adds up (`verify-ledger.sh`), and removes the copy | 20 min |
 | 6. sites | Gives GitHub the Pages token and the sites' public settings, then runs `pages.yml`, which builds and uploads the four sites. It then checks each site, the API and the agents' address over HTTPS | 15 min |
 | 7. alerts | Turns production's alerts on in Grafana Cloud (`PRE_LAUNCH=off`) and sends a test alert to `ALERTS_TO` | 1 min |
-| 8. smoke | `smoke.sh`: signs in on each site, then runs a short job on a test machine of GitHub's and downloads its output | 15 min |
+| 8. smoke | `smoke.sh`: signs in on each site, then runs a short job on a test machine of GitHub's and downloads its output. With `--closed`, it signs in on each site and checks that someone signed in is told India isn't open and can't start; the job waits until India opens | 15 min |
 
 `scripts/go-online/launch.sh --dry-run` prints what each step would do, checks infra/ and production's folder, and needs no account. `--from <step>` carries on from a step.
 
@@ -183,6 +188,7 @@ It printed what failed and what to do, and the step to carry on from: `scripts/g
 - **2, it couldn't join Tailscale:** the auth key was used or expired. Make a new one, put it in the keys file, and run step 2 again.
 - **2, a port is open that shouldn't be:** look at the droplet's firewall in DigitalOcean (**Networking → Firewalls → idleo-production**), and at `infra/firewall.tf`.
 - **3, the release isn't up:** `scripts/go-online/cluster.sh kubectl -n flux-system get kustomizations`, then deploying.md, "A failed canary".
+- **3, Flux hasn't reported to GitHub:** `scripts/go-online/cluster.sh kubectl -n flux-system describe alert github` and `… logs deploy/notification-controller`. Usually the token in `GITHUB_STATUS_TOKEN` can't write commit statuses (above).
 - **3, no certificate:** `scripts/go-online/cluster.sh kubectl -n idleo describe certificate`. Let's Encrypt reaches `http://api.<domain>/.well-known/acme-challenge/` through Cloudflare, so check the DNS record for `api` is there and proxied.
 - **4, an attack got through:** each FAIL names it, and ADR 0048's runbooks say what it means. Don't open production until it passes.
 - **5, the money doesn't add up:** backups.md. Don't open production.
@@ -202,9 +208,10 @@ It printed what failed and what to do, and the step to carry on from: `scripts/g
 5. **Grafana's dashboards:** import `ops/grafana/dashboards/*.json` (monitoring.md, step 3).
 6. **Tailscale's key expiry** off for `idleo-production` (above).
 7. **The Windows app's first release** (below).
-8. **A laptop on another network:** invite a host (`ops.sh create-invites`, invites.md), install the app from `https://host.<domain>`, rent it out, and run a job on it from a renter account.
-9. **Put away:** `private/age/production.agekey`, `private/go-online/made.env`, `private/go-online/tofu/` and `private/go-online/ca/root.key`, each in the password manager or on the USB drives, then delete the age key and the root key here.
-10. **Delete the Grafana rules token** (`alert-rules` → its token → Delete). Make another for the next change to the alerts.
+8. **With `--closed`, India,** once its lawyer's texts are in and pushed: **Platform → Countries → India → Open**, for renting and for hosting (markets.md). Another admin approves, or it waits a day. Then `scripts/go-online/smoke.sh`, for a job end to end.
+9. **A laptop on another network:** invite a host (`ops.sh create-invites`, invites.md), install the app from `https://host.<domain>`, rent it out, and run a job on it from a renter account.
+10. **Put away:** `private/age/production.agekey`, `private/go-online/made.env`, `private/go-online/tofu/` and `private/go-online/ca/root.key`, each in the password manager or on the USB drives, then delete the age key and the root key here.
+11. **Delete the Grafana rules token** (`alert-rules` → its token → Delete). Make another for the next change to the alerts.
 
 ## Checking it works
 

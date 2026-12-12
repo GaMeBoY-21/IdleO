@@ -3,9 +3,13 @@
 # and the prod profile refuses every development setting (ProductionSettingsGuard). The release itself, the chart's
 # and the images' digests, is release.yaml.
 #
-# Flux fills in the variables (idleo.yaml): the domain from deploy/domain.env, the server's address from ../server.env,
-# and the backups' R2 address and bucket from the Secret r2-backups.
+# Flux fills in the variables (idleo.yaml): the domain from deploy/domain.env, the server's address and whether its
+# database starts with every country closed from ../server.env, and the backups' R2 address and bucket from the Secret
+# r2-backups.
 domain: ${IDLEO_DOMAIN}
+
+markets:
+  startClosed: "${IDLEO_MARKETS_START_CLOSED}"
 
 controlPlane:
   profiles: prod,cluster

@@ -5,7 +5,11 @@
   smoke.py sign-in    signing in on the renter app, the host site and the admin site, in a real browser
   smoke.py job        a machine on GitHub's network links to production over gRPC, runs one short job, and the job's
                       output comes back
-  smoke.py            all three
+  smoke.py closed     with every country closed (launch.sh --closed): someone signed in can't start, and is told why
+  smoke.py            sites, sign-in and job
+
+With closed among the parts, sign-in leaves the person at the terms, which nobody can agree to while every country is
+closed.
 
 It prints a line for each check and exits 1 if any failed. It signs in as two people of its own, whose addresses are the
 alerts' address with +idleo-smoke-renter and +idleo-smoke-host added, through Firebase's service account, so no email is
@@ -44,6 +48,8 @@ class Failed(Exception):
 
 
 failures = []
+# Every country closed (launch.sh --closed): nobody gets past the terms.
+CLOSED = "closed" in sys.argv[1:]
 
 
 def check(what, test):
@@ -240,7 +246,8 @@ def invite():
 def sign_in():
     def everywhere():
         firebase = Firebase()
-        Person(firebase.sign_in("renter")).let_in(invite)
+        if not CLOSED:
+            Person(firebase.sign_in("renter")).let_in(invite)
         visits = [{"site": site, "url": firebase.link("renter", site), "email": firebase.email("renter")} for site in ("app", "host", "admin")]
         done = subprocess.run(["node", "scripts/live-sign-in.ts"], cwd=os.path.join(ROOT, "web"), input=json.dumps(visits),
                               capture_output=True, text=True)
@@ -252,6 +259,23 @@ def sign_in():
         expect(done.returncode == 0, done.stderr)
 
     check("signing in on each site", everywhere)
+
+
+# --- Every country closed ---
+
+
+def closed():
+    def refused():
+        renter = Person(Firebase().sign_in("renter"))
+        notices = renter.ask("GET", "/v1/me")["notices"]
+        status, answer = accounts.call(API + "/v1/me/notices", {
+            "termsVersion": notices["termsVersion"], "privacyVersion": notices["privacyVersion"], "ageConfirmed": True,
+            "country": "IN"}, accounts.bearer(renter.token), "POST")
+        expect(status == 403 and answer.get("type", "").endswith("/country-not-open"),
+               f"agreeing to the terms in India answered {status} {answer.get('type', '')}, not country-not-open")
+        return "India is closed: someone signed in is told so, and can't start"
+
+    check("every country closed", refused)
 
 
 # --- A job ---
@@ -346,8 +370,8 @@ def job():
 
 
 def main():
-    parts = {"sites": sites, "sign-in": sign_in, "job": job}
-    wanted = sys.argv[1:] or list(parts)
+    parts = {"sites": sites, "sign-in": sign_in, "job": job, "closed": closed}
+    wanted = sys.argv[1:] or ["sites", "sign-in", "job"]
     for part in wanted:
         if part not in parts:
             raise SystemExit(__doc__)

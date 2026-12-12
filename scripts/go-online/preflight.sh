@@ -4,8 +4,15 @@
 # file the keys go in.
 #
 #   scripts/go-online/preflight.sh
+#   scripts/go-online/preflight.sh --closed   for launch.sh --closed: India's legal texts can come later
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+closed=false
+case "${1:-}" in
+  "") ;;
+  --closed) closed=true ;;
+  *) sed -n '2,7p' "$0"; exit 2 ;;
+esac
 private_folder
 runbook=docs/runbooks/going-online.md
 left=0
@@ -63,7 +70,11 @@ for page in terms privacy host-terms refunds; do
 done
 grep -qE '^ +(terms|privacy|host-terms|refund-policy)-version: .*draft' "$root/control-plane/src/main/resources/application.yaml" &&
   problems+=("each text's own version in place of the drafts', in legal.texts.in and legal.notices (control-plane/src/main/resources/application.yaml)")
-if ((${#problems[@]} == 0)); then ready "India's terms, privacy notice, host terms and refund policy"; else
+if ((${#problems[@]} == 0)); then ready "India's terms, privacy notice, host terms and refund policy"
+elif $closed; then
+  # With every country closed nobody agrees to anything yet, and the console won't open India until these are in.
+  printf '  later  %s  (%s#%s)\n' "India's terms, privacy notice, host terms and refund policy, before India opens" "$runbook" the-legal-texts
+else
   to_do "India's terms, privacy notice, host terms and refund policy" the-legal-texts "${problems[@]}"
 fi
 
@@ -91,7 +102,7 @@ echo
 echo "Not needed yet: Razorpay. Production runs on free credit and refuses Razorpay's test keys; going-live-payments.md says"
 echo "what live payments need. Their webhook will be https://api.$(domain)/v1/payments/razorpay/webhook"
 echo
-if ((left == 0)); then say "ready: run scripts/go-online/launch.sh"; else
+if ((left == 0)); then say "ready: run scripts/go-online/launch.sh$($closed && echo ' --closed')"; else
   say "not ready yet: the first TO DO is the next thing to do"
   exit 1
 fi

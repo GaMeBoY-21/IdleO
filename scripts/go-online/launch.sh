@@ -4,24 +4,36 @@
 # run again: what's already done is left as it is.
 #
 #   scripts/go-online/launch.sh              every step, about two hours
+#   scripts/go-online/launch.sh --closed     the same, with every country closed: India's legal texts can wait, and two
+#                                            admins open it in the console once they're final (docs/runbooks/markets.md)
 #   scripts/go-online/launch.sh --from 4     from a step, after fixing what stopped it
 #   scripts/go-online/launch.sh --dry-run    what each step would do; it needs no account and changes nothing
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$root"
 dry_run=false
+closed=false
 from=1
 while (($#)); do
   case "$1" in
     --dry-run) dry_run=true ;;
+    --closed) closed=true ;;
     --from) from="${2:-}"; shift ;;
-    *) sed -n '2,9p' "$0"; exit 2 ;;
+    *) sed -n '2,11p' "$0"; exit 2 ;;
   esac
   shift
 done
+# What a rehearsal on this Mac sets, to stand in for the server, never for the real one: with any of them, nothing here
+# would be proven on it.
+if ! $dry_run; then
+  for rehearsal in IDLEO_SERVER_EXEC IDLEO_ONLINE CURL_HOME; do
+    [[ -z "${!rehearsal:-}" ]] || stop "$rehearsal is set, which only a rehearsal does: unset it, since this is the real server"
+  done
+fi
 steps=(preflight server deploy security backups sites alerts smoke)
 [[ "$from" =~ ^[0-9]+$ ]] && ((from >= 1 && from <= ${#steps[@]})) || stop "--from takes a step, 1 to ${#steps[@]}"
 name="$(domain)"
+repository=GaMeBoY-21/IdleO
 export KUBECONFIG="$server_kubeconfig" IDLEO_CLUSTER=production
 will() { printf '    - %s\n' "$*"; }
 # Waits up to $2 seconds for the rest to succeed; $1 is what it's waiting for.
@@ -38,9 +50,13 @@ in_tofu() { "$root/scripts/go-online/tofu.sh" "$@"; }
 # --- 1. Everything it needs ---------------------------------------------------------------------------------------
 
 step_preflight() {
-  will "check every account, key and tool (scripts/go-online/preflight.sh), and stop if any is missing"
+  will "check every account, key and tool (scripts/go-online/preflight.sh$($closed && echo ' --closed')), and stop if any is missing"
   if $dry_run; then return; fi
-  scripts/go-online/preflight.sh || stop "preflight isn't ready: do what it says first"
+  if $closed; then
+    scripts/go-online/preflight.sh --closed || stop "preflight isn't ready: do what it says first"
+  else
+    scripts/go-online/preflight.sh || stop "preflight isn't ready: do what it says first"
+  fi
 }
 
 # --- 2. The server ------------------------------------------------------------------------------------------------
@@ -137,21 +153,28 @@ wait_for_release() {
   running="$(kubectl -n idleo get deployment idleo-control-plane-primary -o jsonpath='{.spec.template.spec.containers[0].image}')"
   say "production runs ${running##*/} (this checkout pins ${pinned:0:19}…)"
 }
+# Whether Flux's status for the idleo Kustomization on commit $1 says it succeeded (notifications.yaml).
+reported_on_github() {
+  [[ "$(gh api "repos/$repository/commits/$1/statuses" \
+    --jq '[.[] | select(.context | startswith("kustomization/idleo/"))][0].state')" == success ]]
+}
 step_deploy() {
-  will "write deploy/clusters/production/server.env and the encrypted Secrets (scripts/go-online/secrets.sh)"
+  will "write deploy/clusters/production/server.env, with every country $($closed && echo closed || echo 'as the migrations open them (India)') when the database is made, and the encrypted Secrets (scripts/go-online/secrets.sh)"
   will "commit them and push to main, after scripts/check-changed.sh --fast"
   will "give the cluster its age key, start Flux on it, and wait for the pinned release and its canary"
+  will "wait for Flux to report the release on its commit on GitHub"
   will "wait for the API's certificate, and for the API to answer at https://api.$name"
   if $dry_run; then kubectl kustomize --load-restrictor LoadRestrictionsNone deploy/clusters/production >/dev/null; return; fi
   open_tunnel
   local address
   address="$(in_tofu output -raw server_address)"
-  sed -i.bak "s/^IDLEO_SERVER_ADDRESS=.*/IDLEO_SERVER_ADDRESS=$address/" deploy/clusters/production/server.env
+  sed -i.bak -e "s/^IDLEO_SERVER_ADDRESS=.*/IDLEO_SERVER_ADDRESS=$address/" \
+    -e "s/^IDLEO_MARKETS_START_CLOSED=.*/IDLEO_MARKETS_START_CLOSED=$closed/" deploy/clusters/production/server.env
   rm -f deploy/clusters/production/server.env.bak
   scripts/go-online/secrets.sh
   git add deploy/clusters/production/server.env deploy/clusters/production/secrets
   if ! git diff --cached --quiet -- deploy/clusters/production; then
-    git commit -q -m "give production its server's address and its secrets" -- deploy/clusters/production
+    git commit -q -m "give production its server's address, its secrets and how its countries start" -- deploy/clusters/production
   fi
   git fetch -q origin main
   git rebase -q origin/main || stop "this checkout doesn't rebase onto main: settle it by hand (git status), then run this again"
@@ -167,6 +190,11 @@ step_deploy() {
   kubectl apply -f deploy/clusters/production/flux-system/sync.yaml >/dev/null
   say "Flux is putting the release in (the first time takes about twenty minutes)"
   wait_for_release
+  local revision
+  revision="$(flux get gitrepository flux-system -o jsonpath='{.status.artifact.revision}')"
+  wait_until "Flux's report of the release on GitHub (commit ${revision##*:}; kubectl -n flux-system describe alert github)" 600 \
+    reported_on_github "${revision##*:}"
+  say "Flux reported the release on its commit on GitHub"
   wait_until "the API's certificate from Let's Encrypt (kubectl -n idleo describe certificate)" 900 \
     kubectl -n idleo wait certificate --all --for=condition=Ready --timeout=10s
   wait_until "https://api.$name answering" 600 curl -sf -m 10 "https://api.$name/actuator/health/readiness"
@@ -176,11 +204,13 @@ step_deploy() {
 # --- 4. The attacks -----------------------------------------------------------------------------------------------
 
 step_security() {
-  will "attack the cluster as from a broken-into pod (scripts/k8s/security-test.sh): nothing may get through"
+  will "attack the cluster as from a broken-into pod (scripts/k8s/security-test.sh): every check must pass, none excused"
   will "it kills pods on purpose, the database's primary among them, so it runs before anyone uses production"
   if $dry_run; then return; fi
   open_tunnel
-  scripts/k8s/security-test.sh --no-up --verbose || stop "an attack got through, or something didn't come back: each FAIL above says which. Don't open production until it passes"
+  scripts/k8s/security-test.sh --no-up --verbose | tee "$online/security-test.txt" ||
+    stop "an attack got through, or something didn't come back: each FAIL above says which. Don't open production until it passes"
+  say "$(sed -n 's/^security-test: \([0-9]* checks\), 0 failed.*/\1, every one passed/p' "$online/security-test.txt")"
 }
 
 # --- 5. The backups -----------------------------------------------------------------------------------------------
@@ -206,7 +236,6 @@ step_backups() {
 
 # --- 6. The sites -------------------------------------------------------------------------------------------------
 
-repository=GaMeBoY-21/IdleO
 step_sites() {
   will "give GitHub what it uploads the sites with: a Pages-only token (a secret) and the sites' public settings (variables)"
   will "build the four sites on GitHub and upload them (.github/workflows/pages.yml)"
@@ -254,6 +283,12 @@ step_alerts() {
 # --- 8. The smoke test --------------------------------------------------------------------------------------------
 
 step_smoke() {
+  if $closed; then
+    will "sign in on each site, and check that nobody can start while every country is closed (scripts/go-online/smoke.sh)"
+    if $dry_run; then return; fi
+    scripts/go-online/smoke.sh sites sign-in closed || stop "the smoke test failed: each FAIL above says what"
+    return
+  fi
   will "sign in on each site, and run a job on a machine of GitHub's (scripts/go-online/smoke.sh)"
   if $dry_run; then return; fi
   scripts/go-online/smoke.sh || stop "the smoke test failed: each FAIL above says what"
@@ -273,6 +308,10 @@ Production is online. What's left is yours (docs/runbooks/going-online.md, "By h
   [ ] The uptime check: UptimeRobot on https://api.$name, https://$name and https://app.$name
   [ ] Grafana's dashboards: import ops/grafana/dashboards/*.json
   [ ] The Windows app: publish its first release to https://releases.$name
+$(if $closed; then
+    echo "  [ ] India, once its lawyer's texts are final: put them in, push, then open it in the console (docs/runbooks/markets.md)"
+    echo "  [ ] Then the whole smoke test, a job end to end: scripts/go-online/smoke.sh"
+  fi)
   [ ] A laptop on another network: install it, rent it out, run a job on it
   [ ] Put away: private/age/production.agekey, private/go-online/made.env and private/go-online/ca/root.key
   [ ] Take the Grafana alert token (GRAFANA_RULES_TOKEN) away again; it's an admin's
@@ -284,7 +323,8 @@ current=""
 finish() {
   local status=$?
   close_tunnel
-  ((status == 0)) || [[ -z "$current" ]] || say "stopped in step $current. Once that's put right: scripts/go-online/launch.sh --from $current"
+  ((status == 0)) || [[ -z "$current" ]] ||
+    say "stopped in step $current. Once that's put right: scripts/go-online/launch.sh$($closed && echo ' --closed') --from $current"
 }
 trap finish EXIT
 if ! $dry_run; then
