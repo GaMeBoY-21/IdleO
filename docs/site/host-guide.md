@@ -30,6 +30,8 @@ Hosting opens after our safety tests on real Windows laptops. These are the prot
 3. The app opens a page in your browser: **Link this laptop to your account?** It shows your laptop as the app described it. Check that it is yours, give it a name, look at the price (already filled in from what others with your GPU charge, and yours to change) and press **Approve and start earning**. There is no code to copy.
 4. New laptops are checked before they go live; an operator activates yours once it has passed, and its page shows it live.
 
+During the invited pilot, Windows may say "Windows protected your PC" about an unknown publisher, because the app isn't signed with a publisher's certificate yet: if we invited you, press **More info**, then **Run anyway**.
+
 The Windows app is still being finished: until it is, the Add a laptop page says so and offers no download. A developer can link a laptop from a terminal with `idleo-agent link`, which opens the same page.
 
 ## Your price and limits
