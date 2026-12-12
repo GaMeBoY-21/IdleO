@@ -133,7 +133,7 @@ def main() -> None:
     each("templates", ())
     each("templates show", ("fine-tune-simulated",), ("custom-image",))
     each("gpus", ())
-    each("quote", ("long-run",), ("long-run", "--max-spend", "12.50", "--max-price", "30", "--max-runtime", "10m"))
+    each("quote", ("long-run", "--max-spend", "20"), ("long-run", "--max-spend", "12.50", "--max-price", "30", "--max-runtime", "10m"))
     each("ls", (), ("--all",), ("--all", "--state", "completed", "--limit", "1"))
     each("status", (session,))
     each("logs", (session,), (session, "--follow"))
@@ -183,6 +183,7 @@ def main() -> None:
     refuses(1, "images", "submit", "docker.io/library/python:3.13")
     refuses(2, "rate", session, "6")
     refuses(2, "quote", "no-such-template")
+    refuses(2, "quote", "long-run")  # it has no usual budget, so it needs --max-spend
     refuses(2, "quote", "long-run", "--max-spend", "lots")
     refuses(2, "quote", "long-run", "--max-runtime", "soon")
     refuses(2, "quote", "long-run", "--param", "nonsense")
