@@ -103,8 +103,8 @@ async function open(page: Page, swept: Swept, place: Place, state: SweepState): 
     await signIn(page, "asha", "/", ORIGIN[place.site]);
     if (before !== state) {
       await swept.settle();
-      await page.unroute(`${API}/v1/**`);
-      await page.unroute(`${API}/admin/v1/**`);
+      // The newer answers go in over the older, which Playwright asks last: taking the older away first left a moment
+      // when a request reached the real port, where nothing listens.
       await answer(state);
     }
   }
@@ -189,7 +189,14 @@ for (const { place, state } of cases) {
       });
       swept.onDrawn = async () => {
         await Promise.allSettled([...reading]);
-        for (const { text, where } of await untranslated(page, given, state === "pseudo")) {
+        let found = await untranslated(page, given, state === "pseudo");
+        // An answer that arrived while the page was being read is drawn before it's read here: read it, then look again.
+        for (let tries = 0; tries < 3 && found.length > 0; tries++) {
+          await page.waitForTimeout(250);
+          await Promise.allSettled([...reading]);
+          found = await untranslated(page, given, state === "pseudo");
+        }
+        for (const { text, where } of found) {
           swept.tell("words", `not translated: "${text.slice(0, 120)}" in ${where}`, swept.doing);
         }
       };

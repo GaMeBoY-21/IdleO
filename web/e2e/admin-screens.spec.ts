@@ -382,9 +382,8 @@ test.describe("the console", () => {
     await open(page, `/admin/hosts/?id=${admin.PENDING_HOST_ID}`, {
       [`/admin/v1/hosts/${admin.PENDING_HOST_ID}/activate`]: { status: 409, problem: "action-refused" },
     });
-    await expect(
-      page.getByRole("complementary", { name: "Host" }).getByText("Pending", { exact: true }),
-    ).toBeVisible();
+    // Its status, wherever the record opens: in the panel beside the list, or as its own page.
+    await expect(page.getByRole("definition").getByText("Pending", { exact: true })).toBeVisible();
     await expect(page.getByRole("table", { name: "Certificates" })).toBeVisible();
     // Its self-test sits beside Activate: the pilot's admin decides with it in front of them.
     await expect(page.getByRole("table", { name: /^Self-test failed/ })).toContainText(

@@ -146,9 +146,8 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await page.getByRole("button", { name: "Search" }).click();
     await page.getByRole("link", { name: /^Open/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Host" })).toBeVisible();
-    await expect(
-      page.getByRole("complementary", { name: "Host" }).getByText("Pending", { exact: true }),
-    ).toBeVisible();
+    // Its status, wherever the record opens: in the panel beside the list, or as its own page.
+    await expect(page.getByRole("definition").getByText("Pending", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Activate" }).click();
     const sheet = page.getByRole("dialog", { name: /^Activate / });
     await sheet.getByLabel("Reason").fill("ok");
