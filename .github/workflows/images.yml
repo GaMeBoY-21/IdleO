@@ -51,6 +51,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The control plane's dependencies, fetched here, with waits when Maven Central refuses, and handed to its build.
+      # Never from GitHub's cache: what is published and signed is built only from what this run downloaded.
+      - if: matrix.image == 'control-plane'
+        uses: ./.github/actions/maven-repository
+        with:
+          cache: ""
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -62,6 +68,7 @@ jobs:
           build-args: |
             VERSION=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
             REVISION=${{ github.sha }}
+          build-contexts: ${{ matrix.image == 'control-plane' && format('maven-repository={0}', env.IDLEO_MAVEN_REPOSITORY) || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
       # Trivy's report: CRITICAL and HIGH vulnerabilities that have a fix, and secrets. Nothing on our own images is ever

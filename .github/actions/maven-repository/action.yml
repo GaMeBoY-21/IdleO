@@ -1,8 +1,16 @@
 name: Maven's repository for the image build
 description: >
-  Gives the control plane's image build (scripts/k8s/up.sh) the dependencies it needs from GitHub's cache, so that a
-  runner asks Maven Central only for what the cache lacks. Central answers a runner's whole download with 429 when
-  too many share its address; a build that asked it for everything failed the night it did. Java 25 is set up too.
+  Fills Maven's repository on the runner with what the control plane's image build needs, and has the build take it
+  (scripts/k8s/up.sh, and the images workflow's build-contexts), rather than download everything inside the build, which
+  has no way to wait. Maven Central answers a runner's whole download with 429 when too many share its address; a build
+  that asked it for everything failed the nights it did. The cluster suites start from GitHub's cache, so Central sees
+  only what the cache lacks; the images workflow, which publishes and signs what it builds, takes nothing from a cache.
+  Java 25 is set up too.
+inputs:
+  cache:
+    description: "maven to start from GitHub's cache of this pom's dependencies; empty for none"
+    required: false
+    default: maven
 runs:
   using: composite
   steps:
@@ -10,18 +18,18 @@ runs:
       with:
         distribution: temurin
         java-version: "25"
-        cache: maven
+        cache: ${{ inputs.cache }}
         cache-dependency-path: control-plane/pom.xml
-    # Whatever the cache lacks, asked for again after a wait if Central refuses; the repository this fills is what the
-    # cache keeps when it had nothing under this pom's key.
+    # Whatever is missing, asked for again after a wait if Central refuses; with the cache on, the repository this fills is
+    # what the cache keeps when it had nothing under this pom's key.
     - name: The dependencies the image build needs
       shell: bash
       working-directory: control-plane
       run: |
-        for attempt in 1 2 3; do
+        for attempt in 1 2 3 4; do
           ./mvnw -B -q dependency:go-offline -DexcludeReactor=true && break
-          [[ $attempt == 3 ]] && exit 1
-          echo "Maven Central refused (attempt $attempt); trying again in $((attempt * 60)) s"
-          sleep $((attempt * 60))
+          [[ $attempt == 4 ]] && exit 1
+          echo "Maven Central refused (attempt $attempt); trying again in $((attempt * 90)) s"
+          sleep $((attempt * 90))
         done
         echo "IDLEO_MAVEN_REPOSITORY=$HOME/.m2/repository" >>"$GITHUB_ENV"
