@@ -157,7 +157,9 @@ step_deploy() {
   git rebase -q origin/main || stop "this checkout doesn't rebase onto main: settle it by hand (git status), then run this again"
   if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
     scripts/check-changed.sh --fast || stop "a check failed, so nothing was pushed"
-    git push -q origin HEAD:main || stop "main moved meanwhile: run this again"
+    # A push whose answer never comes (some networks drop it) is given up on after a minute; what GitHub says main is settles it.
+    git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=60 push -q origin HEAD:main || true
+    [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$(git rev-parse HEAD)" ]] || stop "main moved meanwhile: run this again"
   fi
   kubectl apply --server-side --force-conflicts -k deploy/flux >/dev/null
   flux wait --for=condition=Available deployment --all --timeout=5m >/dev/null || stop "Flux didn't start: kubectl -n flux-system get pods"
@@ -264,7 +266,8 @@ Production is online. What's left is yours (docs/runbooks/going-online.md, "By h
 
   [ ] The test alert: it came to $(key ALERTS_TO)
   [ ] A real page: stop the control plane for five minutes, and see it arrive
-  [ ] Yourself as the first admin: sign in at https://admin.$name, then give yourself the Owner role
+  [ ] Tailscale: turn off key expiry for $server_name (Machines, its ⋯ menu), or it leaves the private network in 180 days
+  [ ] Yourself as the first admin: grant-admin with --role owner (the runbook has the line), then sign in at https://admin.$name
   [ ] The uptime check: UptimeRobot on https://api.$name, https://$name and https://app.$name
   [ ] Grafana's dashboards: import ops/grafana/dashboards/*.json
   [ ] The Windows app: publish its first release to https://releases.$name

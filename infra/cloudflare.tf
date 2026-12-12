@@ -150,11 +150,11 @@ resource "cloudflare_ruleset" "waf" {
   rules = [
     {
       ref         = "internal"
-      description = "The API's own management and documentation, which the server doesn't serve here either"
-      expression = join(" or ", [
-        for path in ["/actuator", "/v3/api-docs", "/swagger-ui", "/internal/"] :
-        "starts_with(lower(http.request.uri.path), \"${path}\")"
-      ])
+      description = "The API's own management and documentation, but the two health checks the uptime check asks for"
+      expression = join(" or ", concat(
+        ["(starts_with(lower(http.request.uri.path), \"/actuator\") and not http.request.uri.path in {\"/actuator/health/liveness\" \"/actuator/health/readiness\"})"],
+        [for path in ["/v3/api-docs", "/swagger-ui", "/internal/"] : "starts_with(lower(http.request.uri.path), \"${path}\")"],
+      ))
       action = "block"
     },
     {

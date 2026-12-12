@@ -1,0 +1,254 @@
+# Going online (by the product owner)
+
+How production goes online, start to finish (ADR 0069): one DigitalOcean server in Bangalore running k3s, the four sites on Cloudflare Pages, and the files in R2. You do the parts that need an account, a key or a payment. You type each key yourself into the gitignored files named below. One command does the rest:
+
+```sh
+scripts/go-online/preflight.sh     # what's still missing, in order; run it as often as you like
+scripts/go-online/launch.sh        # once preflight says ready: about two hours
+```
+
+**Nothing from this runbook is ever committed** except the three public files it names (`.sops.yaml`, `deploy/clusters/production/agents-root.pem` and `agent/release-keys/release.pub`). Keys go in `private/go-online/` (gitignored), and then in your password manager. Nobody ever asks you for a key in chat.
+
+**What it costs:** the droplet, $48 a month (Basic, 4 vCPU, 8 GB, 160 GB in BLR1; digitalocean.com/pricing/droplets, read 2026-12-10), plus the domain. Everything else runs on free plans: Cloudflare (DNS, Pages, the WAF, R2 up to 10 GB), Tailscale, Firebase (up to 50,000 monthly users), Resend (100 emails a day), Grafana Cloud and UptimeRobot.
+
+**The order:**
+
+1. The domain, and Cloudflare's keys.
+2. DigitalOcean's token.
+3. Tailscale's key.
+4. Firebase's authorised domains and the service account's key.
+5. Resend's domain and key.
+6. Grafana Cloud's tokens and where alerts go.
+7. GitHub's token.
+8. The grievance officer.
+9. Production's own keys, made on this Mac.
+10. `launch.sh`.
+11. What's left by hand.
+
+Each section below is one of preflight's lines: when preflight says TO DO, it names the section.
+
+**The domain is one setting.** It's `IDLEO_DOMAIN` in `deploy/domain.env`, and every address, build, certificate and DNS record reads it from there. If you buy another name than the one written there, change that line, commit it and push it before anything else.
+
+## This Mac
+
+- **The tools:** `brew install kubectl helm sops age jq gh openssl@3`, and Docker Desktop, running. OpenTofu runs from its own image, so there's nothing to install for it.
+- **GitHub's command line**, signed in as you: `gh auth login`.
+- **Tailscale**, from tailscale.com/download, open and signed in (the next sections make the account).
+- **This checkout** on `main`, with nothing uncommitted, and the same as GitHub's: `git checkout main && git pull`.
+- **A network that lets Tailscale through.** The Mac's usual network resets every connection to Tailscale's addresses (tailscale.com, login.tailscale.com and controlplane.tailscale.com; found 2026-12-10). Preflight checks it. If it says so, use another network, such as your phone's hotspot, for Tailscale's setup and for all of launch day.
+
+## Cloudflare's keys
+
+1. **Buy the domain** at any registrar. Cloudflare Registrar sells at cost, and its domains need no nameserver change.
+2. **Put it on Cloudflare**, on the Free plan: in the dashboard (dash.cloudflare.com), **Domains → Onboard a domain** (older screens say "Add a domain"). Type the bare name (`idleo.in`), let it scan for records, and choose **Free**. Delete any records it found that point at the registrar's parking page.
+3. **Change the nameservers** at the registrar to the two Cloudflare shows, exactly as written. Turn DNSSEC off at the registrar first, if it's on. It can take some hours; Cloudflare emails when the domain is active. Preflight waits for it.
+4. **Turn on R2:** in the dashboard, **R2 Object Storage → Overview**, then accept the free plan. It asks for a card even though the free plan costs nothing.
+5. **The account id:** on the domain's **Overview** page, in the API box on the right, "Account ID". Copy it into `CLOUDFLARE_ACCOUNT_ID`.
+6. **The API token:** **Manage account → Account API tokens → Create token → Create Custom Token**. If you don't see "Account API tokens", your user isn't the account's Super Administrator. Name it `idleo-opentofu` and give it these permissions:
+
+   | Scope | Permission | Level |
+   | --- | --- | --- |
+   | Account | Cloudflare Pages | Edit |
+   | Account | Workers R2 Storage | Edit |
+   | Account | Account API Tokens | Edit (OpenTofu makes each bucket's own token with it) |
+   | Zone | DNS | Edit |
+   | Zone | Zone Settings | Edit |
+   | Zone | SSL and Certificates | Edit |
+   | Zone | Zone WAF | Edit |
+   | Zone | Single Redirect | Edit |
+   | Zone | Config Rules | Edit |
+
+   Under **Zone Resources**, choose **Include → Specific zone →** your domain. Leave the IP filter empty and set no expiry, or put a reminder in your calendar for the day it expires. Copy the token, which is shown once, into `CLOUDFLARE_API_TOKEN`.
+
+Preflight checks each permission by asking Cloudflare for what it would need it for.
+
+## The server's account
+
+1. **Make the account** at digitalocean.com and add a card. The droplet is billed by the hour, up to $48 a month.
+2. **The token:** in the control panel, **API** in the left menu (cloud.digitalocean.com/account/api/tokens) → **Tokens → Generate New Token**. Name it `idleo-opentofu`, choose an expiry (90 days at most is sensible: a new token is a new line in the keys file), and choose **Custom Scopes**:
+   - **droplet:** create, read, update, delete. It adds the read scopes it needs, such as regions, sizes, actions, images, snapshots and VPCs: leave them on;
+   - **firewall:** create, read, update, delete;
+   - **ssh_key:** create, read, update, delete;
+   - **project:** create, read, update, delete;
+   - **tag:** create, read, delete.
+
+   A token's scopes can't be changed later; make a new one instead. Copy it, which is shown once (`dop_v1_…`), into `DIGITALOCEAN_TOKEN`.
+
+The droplet gets no root password and no SSH from the internet. If you ever need to get in with Tailscale down, see "In an emergency" below.
+
+## The private network
+
+SSH and the Kubernetes API are closed to the internet. You reach them over Tailscale, free for up to 100 devices.
+
+1. **Make the account** at tailscale.com, with the same Google account you use for the rest, and install Tailscale on this Mac (above).
+2. **The key the server joins with:** in the admin console, the **Keys** page (login.tailscale.com/admin/settings/keys) → **Generate auth key**. Leave Reusable off and Ephemeral off. Set its expiry to the days until launch, and turn on Pre-approved if it's offered (only shown when device approval is on). Copy it (`tskey-auth-…`) into `TAILSCALE_AUTH_KEY`. It's used once, and only ever sent to the server over SSH.
+3. **After launch** (it's on the checklist): in **Machines**, open `idleo-production`'s **⋯** menu, then **Disable key expiry**. Otherwise the server drops off the private network after 180 days, and only the Recovery Console reaches it.
+
+## Sign-in
+
+Sign-in is your Google Cloud project's Identity Platform (Firebase), as for the local stack (identity-provider-setup.md).
+
+1. **The web app's three settings:** the same project's API key, auth domain and project id as in identity-provider-setup.md, section 7. They go in `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` and `FIREBASE_PROJECT_ID`.
+2. **The authorised domains:** Firebase console → **Authentication → Settings → Authorized domains → Add domain**. Add the domain, `app.<domain>`, `host.<domain>` and `admin.<domain>`, and keep `localhost`.
+3. **Email-link sign-in** on: **Authentication → Sign-in method → Email/Password**, with **Email link (passwordless sign-in)** turned on and password sign-in off.
+4. **Google sign-in for everyone:** on the OAuth consent screen (Google Auth Platform → **Audience**), press **Publish app**, so it's "In production". While it's in Testing, only the test users you listed can sign in with Google. With only the basic scopes we use (email, profile, openid), Google doesn't review it.
+5. **The service account's key:** make one as identity-provider-setup.md section 12 says (`idleo-erasure`, the role Identity Toolkit Admin and nothing else). Save the downloaded JSON file as `private/go-online/firebase-admin.json` and delete the download. Production uses it to erase accounts, and the smoke test uses it to sign in its two test people by email link, without a mailbox.
+6. **Phone sign-in** is optional. If you want it, set it up as ADR 0068 says: SMS to India only, reCAPTCHA on Enforce, and a budget alert. Each text costs money.
+
+## Email
+
+Resend, as email.md says, on `mail.<domain>`.
+
+1. **Domains → Add domain:** `mail.<domain>`, region nearest India.
+2. **Its DNS records** in Cloudflare: **DNS → Records → Add record**, each exactly as Resend shows it, **DNS only** (the grey cloud). Don't add a DMARC record: OpenTofu makes `_dmarc.<domain>` itself, and a second one would stop it. Then press **Verify** on Resend's page.
+3. **API Keys → Create API key:** Sending access, domain `mail.<domain>` only. Copy it (`re_…`) into `RESEND_API_KEY`.
+4. **Webhooks → Add endpoint:** `https://api.<domain>/v1/email-events/resend`, events `email.bounced` and `email.complained`. It's fine that the address doesn't answer yet. Copy its signing secret (`whsec_…`) into `RESEND_WEBHOOK_SECRET`.
+
+DigitalOcean blocks the usual mail ports (25, 465 and 587), so production sends on Resend's port 2587 (`deploy/clusters/production/idleo/values.yaml`). Preflight logs in there with the key.
+
+## Alerts
+
+Grafana Cloud, as monitoring.md, "In production", says, in a stack in the region nearest India.
+
+| Key | Where it comes from |
+| --- | --- |
+| `GRAFANA_URL` | The stack's address, `https://<stack>.grafana.net` |
+| `GRAFANA_RULES_TOKEN` | In the stack: **Administration → Users and access → Service accounts → Add service account**, named `alert-rules`, role **Admin**; then **Add service account token**, expiring a week after launch day (`glsa_…`). The checklist says to delete it once alerts are on |
+| `ALERTS_TO` | The address pages go to (yours) |
+| `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_AUTHORIZATION` | grafana.com → your stack → **OpenTelemetry → Configure**: the endpoint (ending `/otlp`), and `Basic ` followed by the base64 of `<instance id>:<token>` (monitoring.md, step 2) |
+| `GRAFANA_PROMETHEUS_URL`, `_USER` and `_TOKEN` | grafana.com → your stack → **Prometheus → Details**: the remote-write endpoint (ending `/api/prom/push`) and the username (a number). Then make a token there (an access policy token with `metrics:write` alone, `glc_…`) |
+
+Then set up the outside check, UptimeRobot, as monitoring.md, "From outside: the uptime check", says. It can wait until after launch: it's on the checklist.
+
+## GitHub
+
+Flux shows each deploy's outcome beside its commit on GitHub, with a token that can do that and nothing else.
+
+GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**:
+- resource owner: the repository's owner;
+- **Only select repositories →** IdleO;
+- **Repository permissions → Commit statuses: Read and write**, and nothing else;
+- an expiry of a year.
+
+Copy it (`github_pat_…`) into `GITHUB_STATUS_TOKEN`.
+
+## The grievance officer
+
+India's IT Rules and the DPDP Act need a named grievance officer on Contact and in the privacy notice (breach.md). Type the name, email and postal address into `GRIEVANCE_NAME`, `GRIEVANCE_EMAIL` and `GRIEVANCE_POSTAL_ADDRESS`. Production refuses development's placeholders. Who it is, and the address shown, is a legal choice: LEGAL(confirm).
+
+## Production's own keys
+
+Three, made on this Mac, each once:
+
+1. **The age key** SOPS encrypts production's Secrets for: `scripts/deploy/age-key.sh production`. Put the contents of `private/age/production.agekey` in the password manager. Commit `.sops.yaml` and push it. `launch.sh` gives the key to the cluster, and the checklist says when to delete the file (deploying.md, "Secrets").
+2. **The agents' certificates:** `scripts/go-online/certificates.sh`. It makes our own root, the intermediate and the certificate `agents.<domain>` shows the agents (ADR 0010), and asks you for the root key's passphrase. Put that passphrase in the password manager. Commit `deploy/clusters/production/agents-root.pem` (public) and push it. Afterwards, copy `private/go-online/ca/root.key` to two USB drives kept in two places, and delete it here (certificate-authority.md). The server's certificate is good for 90 days: `scripts/go-online/certificates.sh renew`, then `scripts/go-online/secrets.sh`, commit and push.
+3. **The Windows app's release key:** `scripts/release/new-release-key.sh <a file on a USB drive>`. Commit `agent/release-keys/release.pub` and push it. The private half never leaves the drive.
+
+## Launching
+
+With preflight saying ready, on a network that lets Tailscale through:
+
+```sh
+caffeinate -dimsu scripts/go-online/launch.sh
+```
+
+It runs eight steps in order. Each can run again, and anything already done is left as it is. A step that fails stops it and says what to do, and where to carry on from.
+
+| Step | What it does | About |
+| --- | --- | --- |
+| 1. preflight | Everything above, once more | 1 min |
+| 2. server | OpenTofu makes the droplet, its firewall, the DNS, HTTPS, WAF and rate rules, the Pages projects and the R2 buckets with their tokens. It shows the plan first, and refuses one that deletes or replaces anything. The server sets itself up as a hardened k3s server. SSH is open to this Mac's address alone until the server joins Tailscale, then closed again. Then it checks the server's settings (`check-server.sh`), runs the CIS benchmark (`kube-bench.sh`), and checks from outside that only 80, 443 and 9443 answer | 15 min |
+| 3. deploy | Writes the server's address and the encrypted Secrets (`secrets.sh`), commits them and pushes to main after the fast checks. It gives the cluster its age key and starts Flux, then waits for the pinned release, its canary, the API's certificate from Let's Encrypt, and `https://api.<domain>` answering | 30 min |
+| 4. security | `security-test.sh`: attacks from a broken-into pod, which must all fail. It kills pods on purpose, so it runs before anyone uses production | 20 min |
+| 5. backups | Waits for the database's first backup in R2, restores it beside the live one, timed, checks its money adds up (`verify-ledger.sh`), and removes the copy | 20 min |
+| 6. sites | Gives GitHub the Pages token and the sites' public settings, then runs `pages.yml`, which builds and uploads the four sites. It then checks each site, the API and the agents' address over HTTPS | 15 min |
+| 7. alerts | Turns production's alerts on in Grafana Cloud (`PRE_LAUNCH=off`) and sends a test alert to `ALERTS_TO` | 1 min |
+| 8. smoke | `smoke.sh`: signs in on each site, then runs a short job on a test machine of GitHub's and downloads its output | 15 min |
+
+`scripts/go-online/launch.sh --dry-run` prints what each step would do, checks infra/ and production's folder, and needs no account. `--from <step>` carries on from a step.
+
+**What launch.sh writes** (all gitignored, in `private/go-online/`): `made.env`, the values it made up (database passwords, sealing keys, OpenTofu's state passphrase); `tofu/`, OpenTofu's state, encrypted; `ssh/`, the key that signs in to the server; and the logs. Copy `made.env` and `tofu/` to the password manager once it's done.
+
+## If a step stops
+
+It printed what failed and what to do, and the step to carry on from: `scripts/go-online/launch.sh --from <step>`. By step:
+
+- **2, OpenTofu refused or stopped partway:** the whole of it is in `private/go-online/tofu/plan.log` or `apply.log`. A refused permission names the token that lacks it (above). Running it again carries on.
+- **2, the server didn't finish setting itself up:** `scripts/go-online/cluster.sh ssh` (or, before Tailscale, the Recovery Console), then `less /var/log/cloud-init-output.log`.
+- **2, it couldn't join Tailscale:** the auth key was used or expired. Make a new one, put it in the keys file, and run step 2 again.
+- **2, a port is open that shouldn't be:** look at the droplet's firewall in DigitalOcean (**Networking → Firewalls → idleo-production**), and at `infra/firewall.tf`.
+- **3, the release isn't up:** `scripts/go-online/cluster.sh kubectl -n flux-system get kustomizations`, then deploying.md, "A failed canary".
+- **3, no certificate:** `scripts/go-online/cluster.sh kubectl -n idleo describe certificate`. Let's Encrypt reaches `http://api.<domain>/.well-known/acme-challenge/` through Cloudflare, so check the DNS record for `api` is there and proxied.
+- **4, an attack got through:** each FAIL names it, and ADR 0048's runbooks say what it means. Don't open production until it passes.
+- **5, the money doesn't add up:** backups.md. Don't open production.
+- **6, a site doesn't answer:** a new site's certificate can take Cloudflare up to 20 minutes, and step 6 waits that long. Check the custom domains in **Workers & Pages → <project> → Custom domains**. If `/hosting/machine/?id=1` loses its query, follow deployment.md's fallback (Single Redirect rules).
+- **7, Grafana refused:** the rules token expired, or isn't an Admin's.
+- **8, the smoke test failed:** each FAIL says what. The test machine's own run is `gh run list --workflow smoke.yml`.
+
+## By hand, once it's up
+
+`launch.sh` ends with this list:
+
+1. **The test alert** came to `ALERTS_TO`.
+2. **A real page:** stop the control plane for five minutes and see `ControlPlaneSilent` arrive, then resolve (monitoring.md, "Test it"):
+   `scripts/go-online/cluster.sh kubectl -n idleo scale deploy/idleo-control-plane-primary --replicas=0`, wait, then `--replicas=2`.
+3. **Yourself as the first admin:** `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh grant-admin <your address> --reason "runs the pilot" --role owner`. Then sign in at `https://admin.<domain>/` and set up your authenticator (admin.md).
+4. **The uptime check:** UptimeRobot on the API's liveness, the website and the renter app (monitoring.md).
+5. **Grafana's dashboards:** import `ops/grafana/dashboards/*.json` (monitoring.md, step 3).
+6. **Tailscale's key expiry** off for `idleo-production` (above).
+7. **The Windows app's first release** (below).
+8. **A laptop on another network:** invite a host (`ops.sh create-invites`, invites.md), install the app from `https://host.<domain>`, rent it out, and run a job on it from a renter account.
+9. **Put away:** `private/age/production.agekey`, `private/go-online/made.env`, `private/go-online/tofu/` and `private/go-online/ca/root.key`, each in the password manager or on the USB drives, then delete the age key and the root key here.
+10. **Delete the Grafana rules token** (`alert-rules` → its token → Delete). Make another for the next change to the alerts.
+
+## Checking it works
+
+Any time, from this Mac:
+
+```sh
+scripts/go-online/smoke.sh                # all of it: the sites, sign-in on each, and a job on a test machine
+scripts/go-online/smoke.sh sites          # only the four sites, the API and the agents' address, over HTTPS
+```
+
+It runs from this Mac, because it signs its two test people in with the service account's key, which never goes to GitHub; only its test machine runs on GitHub (`.github/workflows/smoke.yml`). Run it after any change you're unsure of. On the cluster itself: `scripts/go-online/cluster.sh scripts/k8s/status.sh`.
+
+## Reaching the cluster
+
+Over Tailscale only:
+
+```sh
+scripts/go-online/cluster.sh kubectl -n idleo get pods                              # any command, with a tunnel to the API
+OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh <operator command>  # credits, invites, hosts, admins
+scripts/go-online/cluster.sh ssh                                                    # a root shell on the server
+```
+
+The operator commands' runbooks (granting-credits.md, invites.md, hosts.md, admin.md) work the same way through `cluster.sh`.
+
+## The Windows app
+
+The app finds production through its signed release feed, `https://releases.<domain>` (ADR 0034), which OpenTofu put on the releases bucket. To publish a release, with the release key's USB drive in:
+
+```sh
+IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/release-app.sh --version 0.1.0 --rollout 100
+gh workflow run release.yml -f version=0.1.0
+```
+
+`release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. The workflow then attests the files on GitHub. Later releases roll out as rolling-out-an-agent-release.md says.
+
+Until we have a code-signing certificate (`IDLEO_SIGN_CERT`, `IDLEO_SIGN_KEY`), Windows says "Windows protected your PC" and names an unknown publisher. We accept that for invited pilot hosts only, and the host guide tells them so.
+
+## Changing the server
+
+The droplet is never made again by OpenTofu: what it was told as it first booted reaches only a new server.
+
+- **Its firewall, DNS, Cloudflare's rules, Pages or R2:** change `infra/`, push, then `scripts/go-online/launch.sh --from 2`. It shows the plan and applies it, and refuses anything that deletes or replaces.
+- **k3s's settings** (`deploy/k3s/server/`): after pushing, copy the changed file to `/etc/rancher/k3s/` on the server (`scripts/go-online/cluster.sh ssh`), then `systemctl restart k3s`. Then check it: `scripts/go-online/cluster.sh scripts/k8s/kube-bench.sh`.
+- **k3s's version:** change it and its checksums in `infra/server/set-up.sh`, push, copy the script to `/usr/local/sbin/idleo-set-up` on the server and run it. It installs that version in place and waits for the node.
+- **Ubuntu's own updates** install by themselves (unattended-upgrades). A kernel update needs a reboot: `reboot` from the server's shell, at a quiet hour. The whole service is down for a few minutes, longer than a batch lease (2 minutes), so running jobs stop: turn maintenance mode on first, wait for the running sessions to end, and turn it off once it's back (maintenance-mode.md).
+- **A bigger droplet:** `droplet_size` in `infra/variables.tf`. DigitalOcean resizes it in place, with the server off for a few minutes. Choose a CPU-and-RAM-only resize to keep the option to go back.
+
+## In an emergency
+
+If Tailscale is down, or the server is off it: DigitalOcean's control panel → the droplet → **Settings → Recovery Console → Launch Console**. It works whatever the network does. It asks for root's password, which the droplet doesn't have until you press **Reset Root** under the same Settings; DigitalOcean emails one. Change it at once, and once you're back in over Tailscale, lock it again (`passwd -l root`).
+
+If the server is lost: make a new one (`launch.sh --from 2` after taking the old droplet out of OpenTofu's state, `scripts/go-online/tofu.sh state rm digitalocean_droplet.production`), and restore the database from R2 (backups.md, "Restoring"). Then run `launch.sh --from 3`.
