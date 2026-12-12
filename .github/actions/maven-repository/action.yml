@@ -21,15 +21,25 @@ runs:
         cache: ${{ inputs.cache }}
         cache-dependency-path: control-plane/pom.xml
     # Whatever is missing, asked for again after a wait if Central refuses; with the cache on, the repository this fills is
-    # what the cache keeps when it had nothing under this pom's key.
+    # what the cache keeps when it had nothing under this pom's key. A runner whose address Central refuses for longer
+    # (Maven itself as well, which the wrapper fetches first) asks Google's copy of Central from the third attempt: the
+    # same files, Maven checked against the wrapper's sha256.
     - name: The dependencies the image build needs
       shell: bash
       working-directory: control-plane
       run: |
+        mirror=https://maven-central.storage-download.googleapis.com/maven2
+        cat >"$RUNNER_TEMP/central-mirror.xml" <<EOF
+        <settings><mirrors><mirror><id>google-central</id><mirrorOf>central</mirrorOf><url>$mirror</url></mirror></mirrors></settings>
+        EOF
         for attempt in 1 2 3 4; do
-          ./mvnw -B -q dependency:go-offline -DexcludeReactor=true && break
+          if ((attempt <= 2)); then
+            ./mvnw -B -q dependency:go-offline -DexcludeReactor=true && break
+          else
+            MVNW_REPOURL=$mirror ./mvnw -B -q -s "$RUNNER_TEMP/central-mirror.xml" dependency:go-offline -DexcludeReactor=true && break
+          fi
           [[ $attempt == 4 ]] && exit 1
-          echo "Maven Central refused (attempt $attempt); trying again in $((attempt * 90)) s"
+          echo "Maven's download failed (attempt $attempt); trying again in $((attempt * 90)) s$( ((attempt >= 2)) && echo ", from Google's copy of Central")"
           sleep $((attempt * 90))
         done
         echo "IDLEO_MAVEN_REPOSITORY=$HOME/.m2/repository" >>"$GITHUB_ENV"
