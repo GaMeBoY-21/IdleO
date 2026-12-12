@@ -21,9 +21,10 @@ scripts/go-online/launch.sh        # once preflight says ready: about two hours
 6. Grafana Cloud's tokens and where alerts go.
 7. GitHub's token.
 8. The grievance officer.
-9. Production's own keys, made on this Mac.
-10. `launch.sh`.
-11. What's left by hand.
+9. The legal texts.
+10. Production's own keys, made on this Mac.
+11. `launch.sh`.
+12. What's left by hand.
 
 Each section below is one of preflight's lines: when preflight says TO DO, it names the section.
 
@@ -136,6 +137,10 @@ Copy it (`github_pat_…`) into `GITHUB_STATUS_TOKEN`.
 
 India's IT Rules and the DPDP Act need a named grievance officer on Contact and in the privacy notice (breach.md). Type the name, email and postal address into `GRIEVANCE_NAME`, `GRIEVANCE_EMAIL` and `GRIEVANCE_POSTAL_ADDRESS`. Production refuses development's placeholders. Who it is, and the address shown, is a legal choice: LEGAL(confirm).
 
+## The legal texts
+
+Production refuses to start while India's legal texts are drafts, because people would be agreeing to placeholders. The rehearsal on the Mac's cluster stopped exactly there, and on nothing else. India's set needs four pages, each a lawyer's text: the terms, the privacy notice, the host terms and the refund policy. Put each in `docs/site/legal/in/` and set its version in the control plane's settings, as docs/site/legal/README.md says. Everyone is then asked to accept them once. LEGAL(confirm)
+
 ## Production's own keys
 
 Three, made on this Mac, each once:
@@ -245,7 +250,7 @@ The droplet is never made again by OpenTofu: what it was told as it first booted
 - **k3s's settings** (`deploy/k3s/server/`): after pushing, copy the changed file to `/etc/rancher/k3s/` on the server (`scripts/go-online/cluster.sh ssh`), then `systemctl restart k3s`. Then check it: `scripts/go-online/cluster.sh scripts/k8s/kube-bench.sh`.
 - **k3s's version:** change it and its checksums in `infra/server/set-up.sh`, push, copy the script to `/usr/local/sbin/idleo-set-up` on the server and run it. It installs that version in place and waits for the node.
 - **Ubuntu's own updates** install by themselves (unattended-upgrades). A kernel update needs a reboot: `reboot` from the server's shell, at a quiet hour. The whole service is down for a few minutes, longer than a batch lease (2 minutes), so running jobs stop: turn maintenance mode on first, wait for the running sessions to end, and turn it off once it's back (maintenance-mode.md).
-- **A bigger droplet:** `droplet_size` in `infra/variables.tf`. DigitalOcean resizes it in place, with the server off for a few minutes. Choose a CPU-and-RAM-only resize to keep the option to go back.
+- **A bigger droplet:** `droplet_size` in `infra/variables.tf`, then `launch.sh --from 2`. DigitalOcean resizes it in place, with the server off for a few minutes, and its disk grows too (the provider's `resize_disk`), which can't be undone: there's no going back to a smaller size. The database's volumes are folders on that disk, so they grow with it. Leave `database.storage` as it is: local-path can't resize a claim, and CloudNativePG would stop at the failed resize and make no new standby after a failover (the rehearsal on the Mac found it).
 
 ## In an emergency
 

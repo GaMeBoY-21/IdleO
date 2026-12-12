@@ -260,11 +260,13 @@ step_smoke() {
 }
 
 checklist() {
+  local alerts_to
+  alerts_to="$(key ALERTS_TO)"
   cat <<LIST
 
 Production is online. What's left is yours (docs/runbooks/going-online.md, "By hand, once it's up"):
 
-  [ ] The test alert: it came to $(key ALERTS_TO)
+  [ ] The test alert: it came to ${alerts_to:-the address in ALERTS_TO}
   [ ] A real page: stop the control plane for five minutes, and see it arrive
   [ ] Tailscale: turn off key expiry for $server_name (Machines, its ⋯ menu), or it leaves the private network in 180 days
   [ ] Yourself as the first admin: grant-admin with --role owner (the runbook has the line), then sign in at https://admin.$name

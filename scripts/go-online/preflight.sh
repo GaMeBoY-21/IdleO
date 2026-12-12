@@ -54,6 +54,20 @@ echo "Accounts and keys (typed in private/go-online/keys.env)"
 python3 "$root/scripts/go-online/accounts.py" check "$keys_file" || left=$((left + 1))
 
 echo
+echo "The legal texts"
+# Production refuses to start while an open country's texts are drafts (OpenMarketsGuard): India's four pages, each with
+# its version in legal.texts.in (docs/site/legal/README.md).
+problems=()
+for page in terms privacy host-terms refunds; do
+  [[ -s "$root/docs/site/legal/in/$page.md" ]] || problems+=("a lawyer's text for docs/site/legal/in/$page.md")
+done
+grep -qE '^ +(terms|privacy|host-terms|refund-policy)-version: .*draft' "$root/control-plane/src/main/resources/application.yaml" &&
+  problems+=("each text's own version in place of the drafts', in legal.texts.in and legal.notices (control-plane/src/main/resources/application.yaml)")
+if ((${#problems[@]} == 0)); then ready "India's terms, privacy notice, host terms and refund policy"; else
+  to_do "India's terms, privacy notice, host terms and refund policy" the-legal-texts "${problems[@]}"
+fi
+
+echo
 echo "Made on this Mac"
 if [[ -s "$root/private/age/production.agekey" ]] && grep -q 'deploy/clusters/production/secrets' "$root/.sops.yaml"; then
   ready "production's age key"

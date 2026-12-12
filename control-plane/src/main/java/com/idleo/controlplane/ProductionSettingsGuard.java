@@ -318,7 +318,13 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             } else if (isDevelopmentIssuer(url)) {
                 problems.add(signal.getKey() + " " + url + " is plain HTTP or on this machine");
             }
-            if (!binder.bind(signal.getValue(), Boolean.class).orElse(true)) {
+            // An operator command (the ops profile) runs for seconds and serves nothing: it sends no meters, whose
+            // series
+            // would end at once, but its traces and logs still go out.
+            boolean commandsMeters =
+                    environment.matchesProfiles("ops") && signal.getKey().startsWith("management.otlp.metrics");
+            if (!commandsMeters
+                    && !binder.bind(signal.getValue(), Boolean.class).orElse(true)) {
                 problems.add(signal.getValue() + " is false");
             }
         }

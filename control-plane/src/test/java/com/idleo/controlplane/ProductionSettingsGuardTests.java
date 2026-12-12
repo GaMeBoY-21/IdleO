@@ -392,6 +392,27 @@ class ProductionSettingsGuardTests {
     }
 
     @Test
+    void anOperatorCommandOnProductionSendsNoMetersButStillItsTracesAndLogs() {
+        // As application-ops.yaml sets it: every operator command on production was refused before.
+        prod("identity.issuers[0].issuer-uri=" + GOOGLE, "management.otlp.metrics.export.enabled=false")
+                .withInitializer(context -> context.getEnvironment().setActiveProfiles("prod", "ops"))
+                .run(context -> assertThat(context).hasNotFailed());
+        for (var enabled :
+                new String[] {"management.tracing.export.otlp.enabled", "management.logging.export.otlp.enabled"}) {
+            prod("identity.issuers[0].issuer-uri=" + GOOGLE, enabled + "=false")
+                    .withInitializer(context -> context.getEnvironment().setActiveProfiles("prod", "ops"))
+                    .run(context ->
+                            assertThat(context).hasFailed().getFailure().hasMessageContaining(enabled + " is false"));
+        }
+        // The server itself still sends all three.
+        prod("identity.issuers[0].issuer-uri=" + GOOGLE, "management.otlp.metrics.export.enabled=false")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("management.otlp.metrics.export.enabled is false"));
+    }
+
+    @Test
     void prodRefusesToStartWithoutSomewhereToSendMetricsTracesAndLogs() {
         ProductionSettingsGuard.OTLP_ENDPOINTS.forEach((endpoint, enabled) -> {
             for (var setting : new String[][] {
