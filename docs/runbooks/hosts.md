@@ -50,6 +50,19 @@ OPERATOR=<handle> <control plane> --spring.profiles.active=<prod or local>,ops \
 - It prints `host <id>: pending -> active, by nikki`, or `host <id> is already active; nothing changed`.
 - Exit codes are 0 done, 2 a bad command line, and 3 refused (with what's missing).
 
+## Our own test machine (ADR 0069)
+
+The smoke test (`scripts/go-online/smoke.sh`) proves production end to end with a machine of GitHub's and a simulated GPU, which production otherwise refuses. Before that machine first connects, the smoke test marks its host as our own test machine:
+
+```
+OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh \
+  test-machine --host <host id> --renter <user id> --reason "<why>"
+```
+
+- Only a host that's pending, has never connected and has no GPUs can be marked, so a real laptop never becomes one.
+- Its simulated GPU is let in, and only the jobs of the account named by `--renter` are ever offered to it.
+- It's an audit row (`host.test_machine`), like activating. The smoke test removes the host again at the end.
+
 ## Suspending
 
 A suspended host gets no new work, and its agent is refused (`PERMISSION_DENIED`) at its next connection, after which it retries every 10 minutes (ADR 0011, ADR 0012). To bring it back, activate it again: the same checks apply.

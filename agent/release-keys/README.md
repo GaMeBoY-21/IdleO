@@ -9,4 +9,4 @@ the private half only to a path she chooses. The private key is never in this re
 ship, and only ever passed to `idleo-release sign --key <path>`.
 
 A normal build bakes in the development key from `private/release-dev/` (`scripts/release/dev-key.sh`) instead, says
-"Development build" in its windows, and refuses any control plane on `idleo.in`.
+"Development build" in its windows, and refuses any control plane on production's domain (`deploy/domain.env`).

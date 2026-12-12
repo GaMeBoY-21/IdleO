@@ -27,7 +27,7 @@ We keep SMTP (`spring.mail.*`), so any provider with an SMTP relay works with no
 | Variable | What |
 | --- | --- |
 | `MAIL_HOST` | `smtp.resend.com` ([resend.com/docs/send-with-smtp](https://resend.com/docs/send-with-smtp)) |
-| `MAIL_PORT` | `587` (STARTTLS, which production requires) |
+| `MAIL_PORT` | `587` (STARTTLS, which production requires); `2587` on production's server, since DigitalOcean blocks 25, 465 and 587 (`deploy/clusters/production/idleo/values.yaml`) |
 | `MAIL_USERNAME` | `resend` |
 | `MAIL_PASSWORD` | The API key from step 3 |
 | `NOTIFICATIONS_EMAIL_FROM` | `IdleO <notifications@mail.<domain>>`: on the web app's domain or under it, which the prod profile checks |
