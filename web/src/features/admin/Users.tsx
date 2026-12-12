@@ -405,8 +405,13 @@ function UserRecord({ id }: { id: string }) {
                     <Cell>
                       <Money paise={grant.amountPaise} currency={grant.currency} />
                     </Cell>
-                    <Cell>{grant.reason}</Cell>
-                    <Cell>{grant.grantedBy}</Cell>
+                    {/* An admin's own words and handle: never translated. */}
+                    <Cell>
+                      <span translate="no">{grant.reason}</span>
+                    </Cell>
+                    <Cell>
+                      <span translate="no">{grant.grantedBy}</span>
+                    </Cell>
                     <Cell>
                       <RelativeTime value={grant.createdAt} />
                     </Cell>

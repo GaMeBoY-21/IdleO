@@ -1,0 +1,27 @@
+name: Maven's repository for the image build
+description: >
+  Gives the control plane's image build (scripts/k8s/up.sh) the dependencies it needs from GitHub's cache, so that a
+  runner asks Maven Central only for what the cache lacks. Central answers a runner's whole download with 429 when
+  too many share its address; a build that asked it for everything failed the night it did. Java 25 is set up too.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      with:
+        distribution: temurin
+        java-version: "25"
+        cache: maven
+        cache-dependency-path: control-plane/pom.xml
+    # Whatever the cache lacks, asked for again after a wait if Central refuses; the repository this fills is what the
+    # cache keeps when it had nothing under this pom's key.
+    - name: The dependencies the image build needs
+      shell: bash
+      working-directory: control-plane
+      run: |
+        for attempt in 1 2 3; do
+          ./mvnw -B -q dependency:go-offline -DexcludeReactor=true && break
+          [[ $attempt == 3 ]] && exit 1
+          echo "Maven Central refused (attempt $attempt); trying again in $((attempt * 60)) s"
+          sleep $((attempt * 60))
+        done
+        echo "IDLEO_MAVEN_REPOSITORY=$HOME/.m2/repository" >>"$GITHUB_ENV"

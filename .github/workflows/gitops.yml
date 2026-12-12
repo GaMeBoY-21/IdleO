@@ -28,6 +28,8 @@ jobs:
           persist-credentials: false
           # The whole history, for the previous release's agent.
           fetch-depth: 0
+      # The control plane's image build takes Maven's dependencies from GitHub's cache, not all from Maven Central.
+      - uses: ./.github/actions/maven-repository
       - name: Install the pinned Rust toolchain
         working-directory: agent
         run: rustup toolchain install

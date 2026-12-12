@@ -10,11 +10,18 @@
 
 # The build: Temurin's JDK 25 with the Maven release ./mvnw pins (.mvn/wrapper/maven-wrapper.properties; the pom's
 # enforcer refuses any other).
+# What the build already has of Maven's repository: nothing, unless a build passes its own as the context
+# maven-repository (scripts/k8s/up.sh on a runner, from GitHub's cache), so that it asks Maven Central only for what
+# that lacks. The image is the same either way.
+FROM scratch AS maven-repository
+
 FROM maven:3.10.0-eclipse-temurin-25-noble@sha256:a5e81a8c9b3ff0e745d8f208d9733ad542cf7d9c83d29fd79b4a5f2467274746 AS build
 WORKDIR /src/control-plane
 COPY control-plane/pom.xml ./
 # Dependencies first, in their own cached step, so a source change doesn't download them again.
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline -DexcludeReactor=true
+RUN --mount=type=cache,target=/root/.m2 --mount=type=bind,from=maven-repository,target=/seed \
+    mkdir -p /root/.m2/repository && cp -an /seed/. /root/.m2/repository/ \
+    && mvn -B -q dependency:go-offline -DexcludeReactor=true
 COPY proto /src/proto
 COPY templates/catalog.yaml /src/templates/catalog.yaml
 COPY locales /src/locales

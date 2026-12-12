@@ -9,7 +9,7 @@ import { ADMIN, adminApi, adminData } from "./api";
 import { useAddress, useListName } from "./listView";
 import { useCan } from "./permissions";
 import { Problem, isId } from "./ui";
-import { word } from "./words";
+import { WORDS } from "./words";
 
 /** What a list's export gives: the filters in the address, under the names the server's list knows them by. */
 function filtersFromAddress(
@@ -32,21 +32,34 @@ function filtersFromAddress(
 }
 
 /** A filter's value as its chip says it: a code in words, an id by its end, anything typed in quotes. */
-function shownValue(value: string): string {
-  if (isId(value)) {
-    return `…${value.trim().slice(-8)}`;
+/** What a filter's chip says it narrows by: a code in words when it is one, otherwise what was typed, untranslated. */
+function ShownValue({ value }: { value: string }) {
+  if (Object.hasOwn(WORDS, value)) {
+    return <>{WORDS[value]}</>;
   }
-  return /^[a-z0-9]+(_[a-z0-9]+)*$/.test(value) ? word(value) : `“${value}”`;
+  return <span translate="no">{isId(value) ? `…${value.trim().slice(-8)}` : `“${value}”`}</span>;
 }
 
-/** A filter's name as its chip says it: "query" is the search, "userId" is "User id". */
-function shownName(param: string): string {
-  if (param === "query") {
-    return "Search";
-  }
-  const spaced = param.replace(/([A-Z])/g, " $1").toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
+/** Each filter's name, as its chip says it. A list's `filters` may name only these, so every chip's name is translated. */
+const FILTER_NAMES = {
+  query: "Search",
+  status: "Status",
+  state: "State",
+  topic: "Topic",
+  number: "Number",
+  user: "User",
+  userId: "User",
+  session: "Session",
+  host: "Host",
+  agentVersion: "Agent version",
+  distroVersion: "Distro version",
+  gpuModel: "GPU model",
+  driverVersion: "Driver version",
+  blocklistVersion: "Blocklist version",
+  offline: "Offline",
+} as const;
+
+export type FilterName = keyof typeof FILTER_NAMES;
 
 /**
  * Under every list's filters (ADR 0057): the filters it is narrowed by, each a chip that takes it off, then, quieter, which
@@ -62,7 +75,7 @@ export function ListBar({
   /** The server's name for this list. */
   list: string;
   /** From a filter's name in the address to its name on the server, for the export. */
-  filters?: Record<string, string>;
+  filters?: Partial<Record<FilterName, string>>;
   /** Filters the screen works out itself, by their names on the server: a date range, say. */
   extra?: Record<string, string>;
   tags?: boolean;
@@ -118,7 +131,7 @@ export function ListBar({
     }
   };
   const mine = views.data?.views ?? [];
-  const active = Object.keys(filters).filter((param) => (params.get(param) ?? "") !== "");
+  const active = (Object.keys(filters) as FilterName[]).filter((param) => (params.get(param) ?? "") !== "");
   return (
     <div className="flex flex-wrap items-center gap-2 text-small">
       {active.length > 0 && (
@@ -131,7 +144,7 @@ export function ListBar({
                 onClick={() => write((next) => next.delete(param))}
                 className="list-chip"
               >
-                {shownName(param)}: {shownValue(params.get(param) ?? "")}
+                {FILTER_NAMES[param]}: <ShownValue value={params.get(param) ?? ""} />
                 <X aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
               </button>
             </li>

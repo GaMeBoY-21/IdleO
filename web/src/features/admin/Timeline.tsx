@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "wouter";
 import { Moment, RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
@@ -7,8 +7,27 @@ import { ADMIN, adminApi, adminData } from "./api";
 import { recordHref } from "./links";
 import { Empty, PagedView } from "./ui";
 
-/** A kind's name, as the filter shows it. */
-const shown = (kind: string) => kind.replace(/_/g, " ");
+/** Each kind's name, as the filter and its events show it: the kinds the modules give the timeline (AdminTimeline.of). */
+const KINDS: Record<string, string> = {
+  abuse: "Abuse",
+  admin_action: "Admin action",
+  host: "Host",
+  host_status: "Host status",
+  invoice: "Invoice",
+  note: "Note",
+  payout: "Payout",
+  razorpay: "Razorpay",
+  refund: "Refund",
+  report: "Report",
+  security: "Security",
+  session: "Session",
+  session_step: "Session step",
+  ticket: "Ticket",
+  top_up: "Top-up",
+};
+
+/** A kind's name; one the console doesn't know yet is shown as the server names it, untranslated. */
+const shown = (kind: string) => KINDS[kind] ?? <span translate="no">{kind.replace(/_/g, " ")}</span>;
 
 type Subject = "user" | "host" | "session" | "payment";
 
@@ -63,7 +82,16 @@ export function Timeline({ subject, id }: { subject: Subject; id: string }) {
       )}
       {unanswered.length > 0 && (
         <p className="text-caption text-ink-subtle">
-          These didn&apos;t answer in time, so there may be more: {unanswered.map(shown).join(", ")}.
+          These didn&apos;t answer in time, so there may be more:{" "}
+          <span>
+            {unanswered.map((kind, index) => (
+              <Fragment key={kind}>
+                {index > 0 && ", "}
+                {shown(kind)}
+              </Fragment>
+            ))}
+          </span>
+          .
         </p>
       )}
       <PagedView

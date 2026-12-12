@@ -147,7 +147,12 @@ for image in "${images[@]}"; do
   esac
   log "building idleo-$image"
   started=$SECONDS
-  docker build -f "$dockerfile" -t "localhost:$registry_port/idleo-$image:$tag" \
+  # On a runner, the control plane's build takes Maven's repository from GitHub's cache
+  # (.github/actions/maven-repository) rather than asking Maven Central for all of it.
+  seed=()
+  [[ "$image" != control-plane || -z "${IDLEO_MAVEN_REPOSITORY:-}" ]] ||
+    seed=(--build-context "maven-repository=$IDLEO_MAVEN_REPOSITORY")
+  docker build -f "$dockerfile" -t "localhost:$registry_port/idleo-$image:$tag" ${seed[@]+"${seed[@]}"} \
     --build-arg VERSION="$tag" --build-arg REVISION="$(git rev-parse HEAD)" "$context" >"$logs/build-$image.log" 2>&1 ||
     fail "idleo-$image didn't build; see private/k8s/logs/build-$image.log"
   local_push "idleo-$image:$tag" >"$k8s_state/digest-$image" 2>>"$logs/build-$image.log" ||

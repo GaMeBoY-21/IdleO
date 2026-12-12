@@ -32,13 +32,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: agent
-      # The S1 privilege test the smoke test runs against the cluster's database (ApplicationRoleTests).
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
-          cache-dependency-path: control-plane/pom.xml
+      # Java for the S1 privilege test the smoke test runs against the cluster's database (ApplicationRoleTests), and
+      # Maven's dependencies from GitHub's cache for the control plane's image build, not all from Maven Central.
+      - uses: ./.github/actions/maven-repository
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         with:
           version: v4.3.1
