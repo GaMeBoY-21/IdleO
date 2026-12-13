@@ -16,6 +16,10 @@ locals {
     firewall_unit = file("${path.module}/server/idleo-firewall.service")
     sshd          = file("${path.module}/server/sshd.conf")
     set_up        = file("${path.module}/server/set-up.sh")
+    keep_logs     = file("${path.module}/server/keep-logs.py")
+    logs_unit     = file("${path.module}/server/idleo-keep-logs.service")
+    logs_timer    = file("${path.module}/server/idleo-keep-logs.timer")
+    journald      = file("${path.module}/server/journald.conf")
   })
 }
 

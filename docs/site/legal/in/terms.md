@@ -38,4 +38,4 @@ You can delete your account at any time in Account. We can close an account that
 
 ## Questions and complaints
 
-Write to our grievance officer (details on the [Contact page](/contact/)). We answer within 28 days. These terms are governed by the laws of India.
+Write to our grievance officer (details on the [Contact page](/contact/)). We acknowledge a complaint within 24 hours and resolve it within 15 days. These terms are governed by the laws of India.

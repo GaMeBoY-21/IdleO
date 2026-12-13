@@ -118,10 +118,11 @@ public record LegalSettings(
             @NotNull Duration registryTokens) {}
 
     /**
-     * How soon a privacy request or a grievance is answered, whatever the setting: within the shortest of every law's times (ADR
-     * 0066). GDPR and the UK's give one month, whose shortest is 28 days; California's 45 days; India's DPDP rules 90.
+     * How soon a privacy request or a grievance is resolved, whatever the setting: within the shortest of every law's times (ADR
+     * 0066, ADR 0070). India's IT Rules give a grievance 15 days; GDPR and the UK's one month; California's 45 days; India's
+     * DPDP rules 90.
      */
-    public record Support(@NotNull @DurationMax(days = 28) Duration responseDue) {}
+    public record Support(@NotNull @DurationMax(days = 15) Duration responseDue) {}
 
     /** The grievance officer, as the Contact and Privacy pages name them. */
     public record Grievance(

@@ -2,7 +2,7 @@
 
 The Kubernetes API server keeps an audit log (ADR 0048) of who read or changed a Secret, opened a shell, a port or a debug container into a pod, or changed who may do what (roles, bindings, service-account tokens). It records the request's metadata only: who (a person's kubeconfig user, or a service account), what (verb, resource, namespace, name), when, from which address, and the answer. Never a body, so never a Secret's value. Everything else is left out. The policy is `deploy/k3s/audit-policy.yaml`.
 
-On the server it's `/var/lib/rancher/k3s/server/logs/audit.log`, rotated by k3s at 50 MB, four old files kept, none older than 30 days (`deploy/k3s/server/config.yaml`): at most 250 MB. On the Mac's cluster it's the same path inside the k3d node container.
+On the server it's `/var/lib/rancher/k3s/server/logs/audit.log`, rotated by k3s at 100 MB and compressed, kept 180 days as CERT-In asks (docs/runbooks/server-logs.md), at most 100 old files (`deploy/k3s/server/config.yaml`): about 1 GB. On the Mac's cluster it's the same path inside the k3d node container.
 
 It holds operators' usernames and addresses: personal data (docs/reference/personal-data-map.md), read only for an incident or a review, and never copied off the server except into the incident's own private record.
 

@@ -1,0 +1,19 @@
+# The server's system and access logs, kept 180 days (keep-logs.py, docs/runbooks/server-logs.md); idleo-keep-logs.timer
+# runs it each minute.
+[Unit]
+Description=Keep the server's system and access logs for 180 days
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/idleo-keep-logs
+LogsDirectory=idleo
+LogsDirectoryMode=0700
+StateDirectory=idleo-logs
+StateDirectoryMode=0700
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes

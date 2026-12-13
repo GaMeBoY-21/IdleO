@@ -1,0 +1,11 @@
+# Each minute: kubelet rotates a busy pod's log at 10 MB, and what it rotates twice is gone (keep-logs.py).
+[Unit]
+Description=Keep the server's system and access logs, each minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

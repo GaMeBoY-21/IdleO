@@ -25,6 +25,13 @@ Sign-up is invite-only, as production always is (`identity.invite-only`, held by
 
 **The pilot's own texts.** India's terms, privacy notice, host terms and refund policy are short, honest texts for the pilot, version `pilot-2026-12`: an invite-only free pilot, what we keep and why, how to delete it, earnings paid later, and the grievance officer as the contact. They aren't drafts, so the check that refuses draft texts stays as it is. The officer's name and address come from production's settings at run time, never from the texts.
 
+**What the texts promise, the service does.**
+
+- **Complaints:** acknowledged at once by email and resolved within 15 days, as India's IT Rules ask of a grievance; `legal.support.response-due` is 15 days and can't be set longer (it was 28, the GDPR's month), the shortest any law gives.
+- **A nominee:** someone to use a person's rights if they die or can't (section 14 of the DPDP Act), named by writing to the grievance officer and kept as a pinned note on the person's record, which lasts as long as the account and is in their download.
+- **Processing outside India:** Firebase, Resend, Cloudflare and Grafana Cloud may process data outside India, which the notice says.
+- **Logs for CERT-In:** the server in Bengaluru keeps its system journal and every pod's output, Traefik's access log among them (each request's time, client address, host, method and status; never the path, a query or a header), for 180 days under `/var/log/idleo/` (`infra/server/keep-logs.py`, each minute), and the Kubernetes audit log for 180 days by k3s's own rotation. They never leave the server, so the free plans' limits don't apply; Grafana Cloud's 14 days stay as they are. The database logs errors without their details, which could quote a value.
+
 ## Alternatives considered
 
 - **Test keys in production, so the providers count as set up.** Production refuses Razorpay's test keys on purpose (ADR 0039): a renter could pay into a test account. Rejected.

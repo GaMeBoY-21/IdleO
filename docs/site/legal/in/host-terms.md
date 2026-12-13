@@ -19,4 +19,4 @@ The {{product}} app for Windows sets up the sandbox and talks to our servers. Du
 
 ## Ending
 
-You can remove a machine, or delete your account, at any time. Earnings already recorded stay recorded until they're paid or you give them up. Questions and complaints go to our grievance officer, named on the [Contact page](/contact/).
+You can remove a machine, or delete your account, at any time. Earnings already recorded stay recorded until they're paid or you give them up. Questions and complaints go to our grievance officer, named on the [Contact page](/contact/). We acknowledge a complaint within 24 hours and resolve it within 15 days.

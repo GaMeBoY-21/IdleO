@@ -95,7 +95,7 @@ export function Grievance({ apiUrl, className = "" }: { apiUrl: string | null; c
       <p className="min-h-12 text-body whitespace-pre-line" data-role="address">
         &nbsp;
       </p>
-      <p className={`${muted} min-h-6 text-small`} data-role="days">
+      <p className={`${muted} min-h-12 text-small`} data-role="days">
         &nbsp;
       </p>
     </aside>

@@ -11,6 +11,21 @@ spec:
     providers:
       kubernetesGateway:
         enabled: true
+    # The access log (docs/runbooks/server-logs.md): each request's time, client address, host, method, router, status,
+    # sizes and duration, in JSON on Traefik's output, which the server keeps 180 days (infra/server/keep-logs.py). Never
+    # the path, whose query can hold a search for an email address, nor any header.
+    logs:
+      access:
+        enabled: true
+        format: json
+        fields:
+          general:
+            defaultmode: keep
+            names:
+              RequestPath: drop
+              ClientUsername: drop
+          headers:
+            defaultmode: drop
     # Our Gateway is the idleo chart's; Traefik's chart makes only the class.
     gateway:
       enabled: false

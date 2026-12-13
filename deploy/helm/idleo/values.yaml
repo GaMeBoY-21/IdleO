@@ -190,6 +190,10 @@ database:
       limits: { memory: 128Mi }
   parameters:
     max_connections: "100"
+    # An error's DETAIL can quote a row's values (a duplicate key's email address), and the server keeps every pod's
+    # output 180 days (docs/runbooks/server-logs.md): errors are logged without it. A failed statement is logged as the
+    # driver sent it, with placeholders, never its values.
+    log_error_verbosity: terse
     shared_buffers: 256MB
     effective_cache_size: 512MB
     work_mem: 4MB

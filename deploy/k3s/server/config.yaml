@@ -15,13 +15,15 @@ write-kubeconfig-mode: "0600"
 kube-apiserver-arg:
   # Pod Security "restricted" for any namespace that doesn't say otherwise; kube-system as k3s ships it.
   - admission-control-config-file=/etc/rancher/k3s/pod-security.yaml
-  # The audit log (docs/runbooks/audit-log.md): metadata of Secrets, exec and RBAC, at most 50 MB a file, four old
-  # files kept, none older than 30 days: at most 250 MB of the disk.
+  # The audit log (docs/runbooks/audit-log.md): metadata of Secrets, exec and RBAC, kept 180 days as CERT-In asks
+  # (docs/runbooks/server-logs.md): 100 MB a file, compressed once rotated, at most 100 old files: 10 GB of log before
+  # compression, about 1 GB of the disk.
   - audit-policy-file=/etc/rancher/k3s/audit-policy.yaml
   - audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log
-  - audit-log-maxsize=50
-  - audit-log-maxbackup=4
-  - audit-log-maxage=30
+  - audit-log-maxsize=100
+  - audit-log-maxbackup=100
+  - audit-log-maxage=180
+  - audit-log-compress=true
   # A service account's token is refused once the account is gone.
   - service-account-lookup=true
 

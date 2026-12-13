@@ -17,6 +17,10 @@ write_files:
   "/etc/systemd/system/idleo-firewall.service" = { text = firewall_unit, mode = "0644" }
   "/etc/ssh/sshd_config.d/10-idleo.conf" = { text = sshd, mode = "0644" }
   "/usr/local/sbin/idleo-set-up" = { text = set_up, mode = "0755" }
+  "/usr/local/sbin/idleo-keep-logs" = { text = keep_logs, mode = "0755" }
+  "/etc/systemd/system/idleo-keep-logs.service" = { text = logs_unit, mode = "0644" }
+  "/etc/systemd/system/idleo-keep-logs.timer" = { text = logs_timer, mode = "0644" }
+  "/etc/systemd/journald.conf.d/90-idleo.conf" = { text = journald, mode = "0644" }
 } ~}
   - path: ${path}
     permissions: "${file.mode}"

@@ -19,7 +19,7 @@ One schema per module. Backups hold the same data for 30 days (see "Backups").
 
 | Table | Columns (personal in bold) | Whose | Export | Why | Kept | On erasure |
 | --- | --- | --- | --- | --- | --- | --- |
-| `console.notes` | id, subject_kind, subject_id, subject_user_id, author_id, **body**, pinned, open_investigation, created_at, edited_at, version | `subject_user_id = :user` | account: staffNotes | Notes by staff about a person, or their host, session or payment (ADR 0052). In their export, LEGAL(confirm), except one written for a fraud investigation while it's open, LEGAL(confirm) | Until they go, or the record does | Deleted |
+| `console.notes` | id, subject_kind, subject_id, subject_user_id, author_id, **body**, pinned, open_investigation, created_at, edited_at, version | `subject_user_id = :user` | account: staffNotes | Notes by staff about a person, or their host, session or payment (ADR 0052), and a person's nominee under section 14 of the DPDP Act, pinned: the nominee's **name** and **email** (docs/runbooks/alerts.md, Privacy request due). In their export, LEGAL(confirm), except one written for a fraud investigation while it's open, LEGAL(confirm) | Until they go, or the record does | Deleted |
 | `console.tags` | id, label, colour, created_at | — | — | The Owner's vocabulary of tags (ADR 0052) | Kept: no person | Kept: no person |
 | `console.saved_views` | id, owner_id, list_name, name, shared, **query**, created_at | `owner_id = :user` | — | An admin's saved views of a list (ADR 0052): the query is the list's filters, which an admin can type a name into. Not about the person who saved them, so not in their export | Until they delete it, or they go | Deleted |
 | `console.rollups` | part, body, took_ms, computed_at | — | — | The live dashboard's rollups (ADR 0056): counts, sums and figures by GPU model, about no one person | Replaced each turn | Kept: no person |
@@ -289,7 +289,8 @@ Only state that may expire; never anything financial (ADR 0013).
 | Metrics (Prometheus) | Labels are codes only: no user, host, session or file in any label (`TelemetryPrivacyTests`) | 14 days |
 | Traces (Tempo) | Span attributes: the HTTP method, route template and status; the URL path, which holds ids; no query string, header, body or IP (`TelemetryPrivacyTests`) | 14 days |
 | The audit log's off-site copy (ADR 0051; R2, `audit/<year>/<day>.ndjson.gz`, docs/runbooks/audit-chain.md) | Each audit row as in `identity.audit_log`: ids, an admin's free-text reason, the admin's or owner's **address** and **browser** | `legal.retention.audit-log`, 8 years, LEGAL(confirm); locked, so it can't be shortened | Kept: ids only |
-| The Kubernetes API's audit log (ADR 0048; `/var/lib/rancher/k3s/server/logs/audit.log` on the server, docs/runbooks/audit-log.md) | Operators only, never a renter or host: the **kubeconfig user's name** and the **source address** of each read of a Secret, shell or port into a pod, and RBAC change. Metadata only, never a body or a Secret's value | Rotated by k3s: 50 MB a file, four kept, none older than 30 days (`deploy/k3s/server/config.yaml`); never copied off the server but into an incident's private record |
+| The Kubernetes API's audit log (ADR 0048; `/var/lib/rancher/k3s/server/logs/audit.log` on the server, docs/runbooks/audit-log.md) | Operators only, never a renter or host: the **kubeconfig user's name** and the **source address** of each read of a Secret, shell or port into a pod, and RBAC change. Metadata only, never a body or a Secret's value | Rotated by k3s: 100 MB a file, compressed, kept 180 days for CERT-In, at most 100 files (`deploy/k3s/server/config.yaml`); never copied off the server but into an incident's private record |
+| The server's system and access logs (`/var/log/idleo/` on the server in Bengaluru, `infra/server/keep-logs.py`, docs/runbooks/server-logs.md) | The system journal (SSH sign-ins with the operator's **address**, the firewall's refusals with the sender's **address**) and every pod's output: Traefik's access log, each request's **client address**, host, method, status, sizes and duration (never the path, a query or a header); the control plane's own lines, ids only | 180 days, as CERT-In asks, then deleted; root only; never copied off the server but into an incident's private record |
 | Browser vitals and errors (`/v1/vitals`) | Route and release as codes; an error's message with anything shaped like an email, a token or a path removed | As logs and metrics |
 | The agent's logs on a host | The agent's own lines, ids only | On the host, rotated |
 | The job's logs on a host | Uploaded to `logs/` above; the file nerdctl keeps of what a job prints is on the session's encrypted scratch disk too (ADR 0038), so it goes with it | Session end |
@@ -328,9 +329,10 @@ One way of working meets all four laws (ADR 0066): the shortest time any of them
 
 | Law | A request is answered within | What we do |
 | --- | --- | --- |
-| GDPR (EU and EEA) and UK GDPR | One month | 28 days (`legal.support.response-due`, which can't be set longer) |
-| CCPA (California) | 45 days | The same 28 |
-| DPDP Act (India) | 90 days at most, for a grievance | The same 28 |
+| GDPR (EU and EEA) and UK GDPR | One month | 15 days (`legal.support.response-due`, which can't be set longer) |
+| CCPA (California) | 45 days | The same 15 |
+| DPDP Act (India) | 90 days at most, for a grievance | The same 15 |
+| IT Rules 2021 (India) | Acknowledged in 24 hours, resolved in 15 days, for a grievance | Acknowledged at once by email; the same 15 |
 
 - **A copy of your data:** "Download my data" makes it at once, in JSON, without asking us. That is also the GDPR's portability.
 - **Deletion:** done by the person, after a wait of 7 days to change their mind (`legal.erasure.waiting-period`, at most 14). A host's last earnings are paid first. Backups are gone 30 days later.

@@ -74,8 +74,8 @@ if ! cluster_exists; then
     --kube-apiserver-arg=admission-control-config-file=/etc/rancher/k3s/pod-security.yaml \
     --kube-apiserver-arg=audit-policy-file=/etc/rancher/k3s/audit-policy.yaml \
     --kube-apiserver-arg=audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log \
-    --kube-apiserver-arg=audit-log-maxsize=50 --kube-apiserver-arg=audit-log-maxbackup=4 \
-    --kube-apiserver-arg=audit-log-maxage=30; do
+    --kube-apiserver-arg=audit-log-maxsize=100 --kube-apiserver-arg=audit-log-maxbackup=100 \
+    --kube-apiserver-arg=audit-log-maxage=180 --kube-apiserver-arg=audit-log-compress=true; do
     server_args+=(--k3s-arg "$arg@server:0")
   done
   k3d cluster create "$cluster" --image "$k3s_image" --servers 1 --agents 0 \

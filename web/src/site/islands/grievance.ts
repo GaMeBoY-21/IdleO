@@ -42,7 +42,10 @@ export function showGrievance(root: HTMLElement): void {
       set("name", details.grievanceOfficer.name);
       set("email", details.grievanceOfficer.email);
       set("address", details.grievanceOfficer.postalAddress);
-      set("days", `We answer a grievance within ${details.responseDays} days.`);
+      set(
+        "days",
+        `We acknowledge a grievance within 24 hours and resolve it within ${details.responseDays} days.`,
+      );
     });
 }
 

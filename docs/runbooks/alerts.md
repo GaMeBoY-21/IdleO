@@ -319,11 +319,11 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 ## Privacy request due
 
-**Means:** a ticket on the topic "A privacy request" or "A grievance" isn't resolved, and its due date is within 7 days or has passed. The due date is `legal.support.response-due` (28 days, LEGAL(confirm)) after it arrived, and can't be set longer: the GDPR gives one month.
+**Means:** a ticket on the topic "A privacy request" or "A grievance" isn't resolved, and its due date is within 7 days or has passed. The due date is `legal.support.response-due` (15 days, LEGAL(confirm)) after it arrived, and can't be set longer: India's IT Rules give a grievance 15 days.
 
 **Check first:** the admin console's Tickets, which lists open tickets by due date, overdue first, highlighted. `support_tickets_overdue` says how many are past due.
 
-**Do:** answer it. A request to see or download one's data: the ticket's "Start an export" (the person gets it by email). A request to delete: tell them Account, Your data, Delete my account, or what stops it (the ticket shows where their deletion stands); never skip the wait unless a legal order says so. A correction we can't make in the app (an email address): make it, and say so. Then resolve the ticket with the answer.
+**Do:** answer it. A request to see or download one's data: the ticket's "Start an export" (the person gets it by email). A request to delete: tell them Account, Your data, Delete my account, or what stops it (the ticket shows where their deletion stands); never skip the wait unless a legal order says so. A correction we can't make in the app (an email address): make it, and say so. A nomination (section 14 of the DPDP Act: someone to use the person's rights if they die or can't), sent from the account's own email: add a pinned note on the person's record, "Nominee: <name>, <email>, from ticket #<number>", replace it when they change it and delete it when they withdraw it; a request from a nominee is met only against that note and proof of the death or incapacity, LEGAL(confirm). Then resolve the ticket with the answer.
 
 ## Image check backlog
 

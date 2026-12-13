@@ -379,7 +379,9 @@ test.describe("contact", () => {
     });
     await page.goto("/contact/");
     await expect(page.getByText("Grievance Officer (development placeholder)")).toBeVisible();
-    await expect(page.getByText("We answer a grievance within 28 days.")).toBeVisible();
+    await expect(
+      page.getByText("We acknowledge a grievance within 24 hours and resolve it within 15 days."),
+    ).toBeVisible();
     await page.getByLabel("What it's about").selectOption("account");
     await page.getByLabel("Your message").fill("Please change my email address.");
     await page.getByLabel("Your email, for our answer").fill("asha@example.com");

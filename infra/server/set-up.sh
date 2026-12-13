@@ -16,6 +16,9 @@ fetch() { curl --fail --silent --show-error --location --retry 5 --retry-all-err
 sysctl --quiet -p /etc/sysctl.d/90-kubelet.conf
 systemctl daemon-reload
 systemctl enable --now idleo-firewall.service
+# The system and access logs, kept 180 days from the first boot (keep-logs.py), the journal on disk until they're copied.
+systemctl restart systemd-journald.service
+systemctl enable --now idleo-keep-logs.timer
 
 # k3s itself, checked against the release's own checksums; its installer only writes the service.
 download="$(mktemp -d)"

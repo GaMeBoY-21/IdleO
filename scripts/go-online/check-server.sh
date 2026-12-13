@@ -22,6 +22,13 @@ check "its own firewall" "$(systemctl is-active idleo-firewall || true)" active
 check "Tailscale's service" "$(systemctl is-active tailscaled || true)" active
 check "Secrets encrypted at rest" "$(k3s secrets-encrypt status 2>/dev/null | sed -n 's/^Encryption Status: //p')" Enabled
 check "the API's audit log" "$([[ -s /var/lib/rancher/k3s/server/logs/audit.log ]] && echo written)" written
+# The system and access logs, kept 180 days (CERT-In; docs/runbooks/server-logs.md): one turn now, and today's files.
+check "the logs kept 180 days" "$(systemctl is-active idleo-keep-logs.timer || true)" active
+systemctl start idleo-keep-logs.service
+day="$(date -u +%F)"
+check "the journal kept" "$([[ -s /var/log/idleo/journal/$day.log ]] && echo written)" written
+check "the pods' logs kept" "$([[ -s /var/log/idleo/pods/$day.log ]] && echo written)" written
+check "the kept logs' mode" "$(stat -c %a /var/log/idleo)" 700
 check "the admin kubeconfig's mode" "$(stat -c %a /etc/rancher/k3s/k3s.yaml)" 600
 check "the kernel's settings, the kubelet insisting" "$(sysctl -n vm.overcommit_memory kernel.panic kernel.panic_on_oops | paste -sd' ' -)" "1 10 1"
 # What the API server was started with, as k3s logged it: kube-bench can't see k3s's own flags (ADR 0048).
