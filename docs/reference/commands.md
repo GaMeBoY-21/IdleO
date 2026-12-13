@@ -46,6 +46,24 @@ Everything at once, from the repository root (docs/runbooks/local-stack.md):
 - The sealed Linux image for Windows laptops (agent/distro/, README there): a Dockerfile from a digest-pinned Ubuntu 24.04, every Ubuntu package from the archive as it stood at `agent/distro/SNAPSHOT` (snapshot.ubuntu.com; `scripts/bump-distro-snapshot.sh` moves it forward monthly, with the pins and `VERSION`), with pinned containerd and NVIDIA container toolkit, no sshd, compiler or sudo, an `idleo` user, `wsl.conf` and `verify-lockdown.sh` (the one copy; phase0 reads them from here), and `idleo-runner`. scripts/build-distro.sh makes `dist/idleo-distro-<version>.tar.gz` with its SHA-256 and a manifest signed by the release key (scripts/release/sign-distro.sh); agent/distro/test.sh checks it (`--quick` skips the second build).
 - In CI, web browser and e2e run as parallel jobs behind one check each (`web browser`, `agent-online`). By hand, `E2E_PARTS="payouts" scripts/e2e/agent-online.sh` runs some of the e2e scenarios (sessions, hosting, account, privacy, payments, cli, admin, queues, payouts; admin needs privacy and payments, and privacy needs hosting), and `E2E_WEB_SHARD=1/4 E2E_SCREENS_ONLY=1 scripts/e2e/agent-online.sh --web` a part of the screens.
 - scripts/check-all.sh [suite…]: every workflow's checks on this machine (agent, cli, control-plane, ops, drill, distro, proto, sdk, web, web-browser, e2e), with a summary; `--no-distro` leaves out the sealed Linux image's build (it needs Docker and a few minutes), `--no-drill` the restore drill; for a machine without CI or a doubt only a full local run settles. Before every push run `scripts/check-changed.sh --fast` (types, lint and the unit tests of what changed, a few minutes); CI runs the fast suites on the push and the long ones nightly (CLAUDE.md, "Pushing to main"; `scripts/nightly-status.sh` reads the night's results). Each suite's steps are scripts/checks/<suite>.sh, which the workflows call too; change a check there, once
+- The long suites' time budgets: what a green run on GitHub's runners takes, measured from the green runs of 2026-11-29 to 2026-12-13 (workflow wall time, first job start to last job end; the web browser's per job). A run past its budget is a problem to find, though it doesn't fail: runners differ by up to 2× (capacity.md). The job's `timeout-minutes` is the hard stop. A suite that grows past its budget brings its new number here with the reason, in the same commit.
+
+  | Suite | Green runs (min, median, max) | Budget | Timeout |
+  |---|---|---|---|
+  | e2e (every part in parallel) | 17, 22, 24 min | 30 min | 35 min a part |
+  | web browser, a shard of four | 12, 14, 23 min | 25 min | 30 min |
+  | web browser, Lighthouse | 37, 39, 42 min | 50 min | 80 min |
+  | k8s | 13, 17, 23 min | 30 min | 60 min |
+  | gitops | 38, 41, 47 min | 55 min | 90 min |
+  | security | 15, 16, 25 min | 30 min | 60 min |
+  | failover | 23, 25, 30 min | 40 min | 90 min |
+  | races | 1, 1, 2 min | 5 min | 30 min |
+  | sweep | 25 min (one green night) | 35 min | 90 min |
+  | scan | 13, 17, 18 min | 25 min | 75 min |
+  | api-scans | 24, 27 min (one 114 min outlier) | 35 min | 120 min |
+  | hostile (weekly) | 6, 8, 24 min | 25 min | 60 min |
+  | load (weekly) | 33, 38 min | 50 min | 120 min |
+  | budgets (weekly) | 4, 4, 5 min | 10 min | 30 min |
 - The steps start.sh and the e2e script share are scripts/lib/stack.sh (and scripts/lib/real-services.sh, --real's settings, which run-local.sh leaves alone; scripts/real/, its checks of each service, its bucket's 7-day rule and what its tunnel leads to; scripts/lib/toolchains.sh, which finds the pinned Java, Node, pnpm and Rust, also used by check-all.sh): add a shared step there, never a copy in one script
 - Every workflow cancels a superseded run (concurrency); agent and cli run macOS and Windows only weekly and by hand. The repository's protections (ADR 0044): CodeQL (`codeql.yml`), gitleaks (`gitleaks.yml`) and Scorecard (`scorecard.yml`) workflows, GitHub's vulnerability alerts (no bot updates anything: ADR 0064), and a ruleset on main that refuses force pushes and deletion. The release workflow (`release.yml`, by hand after `scripts/release/publish.sh`) attests the published files and attaches their CycloneDX bills of materials (`scripts/release/sbom.py`, tested by `sbom-test.sh`)
 
