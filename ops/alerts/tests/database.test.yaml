@@ -134,3 +134,96 @@ tests:
             exp_annotations:
               summary: 'Requests have been waiting 6 s for a database connection at the pooler.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database
+  # The primary's connections reach 90 of the 97 allowed: 4 minutes of it is fine, 6 aren't.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_connections_used{job="database", pod="idleo-database-1"}'
+        values: '40x2 90x8'
+      - series: 'cnpg_connections_allowed{job="database", pod="idleo-database-1"}'
+        values: '97x10'
+      - series: 'cnpg_connections_used{job="database", pod="idleo-database-2"}'
+        values: '5x10'
+      - series: 'cnpg_connections_allowed{job="database", pod="idleo-database-2"}'
+        values: '97x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: DatabaseConnectionsNearLimit
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: DatabaseConnectionsNearLimit
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, pod: idleo-database-1}
+            exp_annotations:
+              summary: 'The database has 92.78% of its connections open.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+  # A transaction left open: past 5 minutes old, it pages 5 minutes later.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_oldest_transaction_seconds{job="database", pod="idleo-database-1"}'
+        values: '0+60x15'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: DatabaseLongTransaction
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: DatabaseLongTransaction
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'A database transaction has been open for 11m 0s.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+  # Eight connections queue behind one lock; a moment of it is fine, 2 minutes aren't.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_connections_waiting_on_locks{job="database", pod="idleo-database-1"}'
+        values: '0 8 0 8x4'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DatabaseLockQueue
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: DatabaseLockQueue
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: '8 database connections are queued behind a lock.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+  # Freezing is stuck: 1.2 billion transactions old, for over an hour.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_transaction_ids_age{job="database", pod="idleo-database-1"}'
+        values: '200000000x9 1200000000x80'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: DatabaseTransactionIdsAging
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: DatabaseTransactionIdsAging
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'The database is 1.2G transactions from its last freeze.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+  # A table a third dead rows (300,000 of them) for more than 6 hours; another with many dead rows but a small share
+  # never fires.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_dead_rows_share{job="database", pod="idleo-database-1", schema="metering", table="usage_minutes"}'
+        values: '0.33x450'
+      - series: 'cnpg_dead_rows_count{job="database", pod="idleo-database-1", schema="metering", table="usage_minutes"}'
+        values: '300000x450'
+      - series: 'cnpg_dead_rows_share{job="database", pod="idleo-database-1", schema="billing", table="ledger_entries"}'
+        values: '0.05x450'
+      - series: 'cnpg_dead_rows_count{job="database", pod="idleo-database-1", schema="billing", table="ledger_entries"}'
+        values: '500000x450'
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: DatabaseDeadRowsPiling
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: DatabaseDeadRowsPiling
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest, schema: metering, table: usage_minutes}
+            exp_annotations:
+              summary: 'metering.usage_minutes is 33% dead rows.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health

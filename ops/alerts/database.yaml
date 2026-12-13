@@ -70,3 +70,66 @@ groups:
         annotations:
           summary: 'Requests have been waiting {{ $value }} s for a database connection at the pooler.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database
+
+      - alert: DatabaseConnectionsNearLimit
+        # More than 85% of the connections an ordinary user may open are open, for 5 minutes, on either instance: the
+        # next ones are refused, and with them the migration Job and operator commands.
+        expr: |
+          max by (pod) (cnpg_connections_used{job="database"} / cnpg_connections_allowed{job="database"}) > 0.85
+        for: 5m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'The database has {{ $value | humanizePercentage }} of its connections open.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+
+      - alert: DatabaseLongTransaction
+        # A transaction open for more than 5 minutes, for 5 more: autovacuum can clear no row it might still see, and a
+        # migration waiting on its locks would queue every statement behind it.
+        expr: max(cnpg_oldest_transaction_seconds{job="database"}) > 300
+        for: 5m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'A database transaction has been open for {{ $value | humanizeDuration }}.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+
+      - alert: DatabaseLockQueue
+        # More than 5 connections queued behind another's lock, for 2 minutes: writes are stalling behind one holder.
+        expr: max(cnpg_connections_waiting_on_locks{job="database"}) > 5
+        for: 2m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: '{{ $value }} database connections are queued behind a lock.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+
+      - alert: DatabaseTransactionIdsAging
+        # More than a billion transactions since a database was last frozen, for an hour. Autovacuum freezes at 200
+        # million on its own, so it's stuck (a long transaction, or a replication slot held); PostgreSQL stops taking
+        # writes near 2.1 billion.
+        expr: max(cnpg_transaction_ids_age{job="database"}) > 1e9
+        for: 1h
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'The database is {{ $value | humanize }} transactions from its last freeze.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health
+
+      - alert: DatabaseDeadRowsPiling
+        # A table more than a fifth dead rows, and over 100,000 of them, for 6 hours: autovacuum isn't keeping up with
+        # it, so its reads slow and it grows. A digest: it costs speed, not service.
+        expr: |
+          max by (schema, table) (cnpg_dead_rows_share{job="database"}) > 0.2
+            and max by (schema, table) (cnpg_dead_rows_count{job="database"}) > 100000
+        for: 6h
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: '{{ $labels.schema }}.{{ $labels.table }} is {{ $value | humanizePercentage }} dead rows.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-health

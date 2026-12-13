@@ -139,6 +139,64 @@ data:
         - timeline_id:
             usage: GAUGE
             description: The timeline this instance is on; a failover starts a new one
+    # The database's health (ops/alerts/database.yaml), each a handful of series at most (Grafana Cloud's free tier is
+    # 10,000): connections in use against those allowed and those queued on a lock, the oldest open transaction, how
+    # near transaction IDs are to wrapping round, and the ten tables with most dead rows autovacuum hasn't cleared.
+    connections:
+      query: |
+        SELECT count(*) FILTER (WHERE backend_type = 'client backend') AS used,
+               current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int
+                 - current_setting('reserved_connections')::int AS allowed,
+               count(*) FILTER (WHERE wait_event_type = 'Lock') AS waiting_on_locks
+        FROM pg_stat_activity
+      metrics:
+        - used:
+            usage: GAUGE
+            description: Client connections open
+        - allowed:
+            usage: GAUGE
+            description: The most client connections an ordinary user can open
+        - waiting_on_locks:
+            usage: GAUGE
+            description: Connections queued behind another's lock
+    oldest_transaction:
+      query: |
+        SELECT coalesce(max(extract(epoch FROM now() - xact_start)), 0) AS seconds
+        FROM pg_stat_activity
+        WHERE backend_type = 'client backend' AND xact_start IS NOT NULL
+      metrics:
+        - seconds:
+            usage: GAUGE
+            description: How long the oldest open transaction has been open, idle in it or not
+    transaction_ids:
+      query: "SELECT max(age(datfrozenxid)) AS age FROM pg_database"
+      metrics:
+        - age:
+            usage: GAUGE
+            description: Transactions since the oldest database was last frozen; writes stop near 2.1 billion
+    dead_rows:
+      primary: true
+      target_databases: [{{ $db.name | quote }}]
+      query: |
+        SELECT schemaname AS "schema", relname AS "table", n_dead_tup AS "count",
+               n_dead_tup::float / greatest(n_live_tup + n_dead_tup, 1) AS "share"
+        FROM pg_stat_user_tables
+        WHERE n_dead_tup >= 10000
+        ORDER BY n_dead_tup DESC
+        LIMIT 10
+      metrics:
+        - schema:
+            usage: LABEL
+            description: The table's schema
+        - table:
+            usage: LABEL
+            description: The table
+        - count:
+            usage: GAUGE
+            description: Dead rows autovacuum hasn't cleared yet
+        - share:
+            usage: GAUGE
+            description: Dead rows as a share of the table's rows
 {{- if $backups.enabled }}
 ---
 # Where the backups go (ADR 0047): every WAL segment as it's done (at least every archive_timeout), and the daily base

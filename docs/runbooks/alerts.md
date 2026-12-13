@@ -202,6 +202,33 @@ Three alerts share this section.
 
 **Do:** docs/runbooks/database.md, "A failover": find out why the old primary went, and check the standby streams again and archiving carries on.
 
+## Database health
+
+Five alerts share this section, each from the database's own queries (the chart's `idleo-database-monitoring`, read by CloudNativePG on each instance).
+
+**DatabaseConnectionsNearLimit means:** an instance has more than 85% of the connections an ordinary user may open in use, for 5 minutes. The next are refused: the pooler's, a control plane's direct ones, the migration Job and operator commands.
+
+**DatabaseLongTransaction means:** a transaction has been open for more than 5 minutes, for 5 more. Autovacuum can't clear any row it might still see, and a migration that needs a lock its tables hold waits, with every statement after it queued behind.
+
+**DatabaseLockQueue means:** more than 5 connections have been queued behind another's lock for 2 minutes: writes stall behind one holder.
+
+**DatabaseTransactionIdsAging means:** a database is more than a billion transactions from its last freeze, for an hour. Autovacuum freezes at 200 million by itself, so something stops it; PostgreSQL refuses writes near 2.1 billion.
+
+**DatabaseDeadRowsPiling means (a digest):** a table has been more than a fifth dead rows, and over 100,000, for 6 hours: autovacuum isn't keeping up with it, so its reads slow and it grows.
+
+**Check first,** on the primary (`scripts/k8s/ops.sh` or `kubectl -n idleo exec -it <primary> -- psql controlplane`):
+- Who holds what: `select pid, usename, application_name, state, now() - xact_start as open_for, wait_event_type, left(query, 80) from pg_stat_activity where backend_type = 'client backend' order by xact_start nulls last;`
+- Who blocks whom: `select pid, pg_blocking_pids(pid), now() - query_start, left(query, 80) from pg_stat_activity where cardinality(pg_blocking_pids(pid)) > 0;`
+- Freezing: `select datname, age(datfrozenxid) from pg_database;`, then the replication slots (`select slot_name, active, xmin, catalog_xmin from pg_replication_slots;`) and prepared transactions (`select * from pg_prepared_xacts;`): each holds the horizon back like a long transaction.
+- Dead rows: `select schemaname, relname, n_live_tup, n_dead_tup, last_autovacuum, autovacuum_count from pg_stat_user_tables order by n_dead_tup desc limit 10;`
+
+**Do:**
+- A long or blocking transaction: if it's an operator command or a person's session, end it (`select pg_terminate_backend(pid)`); if it's the control plane's, its trace says which job, and the job is the bug (no transaction waits on something outside the database, ADR 0072). Ending one is safe: it rolls back, and every write we make is idempotent.
+- A migration that met it: it waits a second at most and fails, and the Job tries again; the release waits, the one before serves on (ADR 0074). Clear the holder; deploying.md, "Locks a migration takes", says how to run a failed upgrade again.
+- Connections near the limit: the pooler's are counted (database.md, "The pooler"); a control plane holding more than its share means a job holds connections while it waits. Never raise `max_connections` past what the instance's memory holds (capacity.md).
+- Transaction IDs: clear whatever holds the horizon (above), then `vacuum (freeze, verbose)` the oldest tables (`select relname, age(relfrozenxid) from pg_class where relkind = 'r' order by 2 desc limit 10;`) and watch the age fall.
+- Dead rows: a horizon held (above) first. If nothing holds it, the table changes faster than autovacuum's default pace: give it its own (`alter table <t> set (autovacuum_vacuum_scale_factor = 0.02)`) in a migration, and `vacuum (verbose) <t>` once by hand. Index bloat follows table bloat: `reindex index concurrently <index>` clears it without a lock that stops writes.
+
 ## Browser errors
 
 **Means:** more than 10 JavaScript errors in 15 minutes from one release of the app or the website: something it shipped breaks for visitors.
