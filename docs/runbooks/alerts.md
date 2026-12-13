@@ -23,7 +23,7 @@ Before reopening after any restore of the database: `ops/backup/verify-ledger.sh
 
 ## API errors
 
-**Means:** more than 2% of API requests (health probes not counted) answered with a 5xx for 5 minutes, with at least 10 requests in the window.
+**Means:** API requests (health probes and the scanner's internal API not counted) are answering with a 5xx fast enough to spend the month's error budget early (ADR 0076: 99.9% answer without one). ApiErrorBudgetBurning pages when 2% of the budget went in the last hour, or 5% in the last six, and it's still going; ApiErrorBudgetDraining is a digest when three days' errors would spend more than the month's. docs/reference/service-levels.md says how much is left.
 
 **Check first:** Platform health, "Server errors by route": one route or all of them? Then Loki, `{service_name="control-plane"} | json | log_level="ERROR"` (or `level="ERROR"`), for the exception.
 
@@ -34,7 +34,7 @@ Before reopening after any restore of the database: `ops/backup/verify-ledger.sh
 
 ## Slow API
 
-**Means:** the 95th percentile of API requests (event streams and health probes not counted) above 1 s for 10 minutes.
+**Means:** more API requests than the budget allows take over a second (ADR 0076: 99% answer within 1 s; event streams, health probes and the internal API not counted). ApiLatencyBudgetBurning pages on a fast burn, ApiLatencyBudgetDraining is the three-day digest, as for [API errors](#api-errors).
 
 **Check first:** Platform health, "Slowest routes, p95", and "Database pool" (waiting connections) and "CPU". A slow trace in Tempo shows where the time went.
 
@@ -109,6 +109,17 @@ Three alerts share this section.
 **Check first:** which one: the alert's `certificate` label (`root`, `intermediate`, or a bundle's certificate).
 
 **Do:** follow docs/runbooks/certificate-authority.md: issue a new intermediate from the offline root, or a new server certificate, set the environment variables, and restart the control plane. Agents keep their own certificates (30 days, renewed after 20) and trust the root, so a new intermediate under the same root changes nothing for them.
+
+## GPU wait budget
+
+**Means:** more sessions than the budget allows waited over 2 minutes from booking to a host taking them (ADR 0076: 95% within 2 minutes, `sessions.time-to-gpu`). GpuWaitBudgetBurning pages on a fast burn (with at least 5 sessions in the hour, or 10 in six); GpuWaitBudgetDraining is the three-day digest. Bookings that never reached a GPU aren't in it: [Sessions failing](#sessions-failing) counts those.
+
+**Check first:** the Fleet dashboard: how many hosts are online and free, and the matcher's outcomes (`scheduling_match_outcome_total`, `scheduling_no_host_free_total`). Then a slow session's trace from booking to the host's answer, and the admin console's session timeline: did offers go unanswered, or did no host fit?
+
+**Do:**
+- No host free, or none that fits: it's supply, not a fault. Tell the product owner; the budget is spent on our side only if hosts were free and didn't get the offer.
+- Offers sent but unanswered: the agents' streams, see [Agents dropped](#agents-dropped), and the agent gateway's log around the offers' times for their replies.
+- The matcher slow (`scheduling_match_duration_seconds`): its query plan, as for [Slow API](#slow-api).
 
 ## Sessions failing
 

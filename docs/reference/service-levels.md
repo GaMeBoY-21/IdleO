@@ -1,0 +1,58 @@
+# Service levels
+
+What IdleO promises itself about being up, being fast and not losing data (ADR 0076), how each is measured, and what alerts when it slips. The alerts are `ops/alerts/slo.yaml`; what to do is in docs/runbooks/alerts.md.
+
+## Objectives
+
+Each objective is counted over a rolling 30 days. Its error budget is what it leaves over: 99.9% leaves 0.1% of requests that may fail.
+
+| Objective | Target | Error budget | Measured by | Not counted |
+|---|---|---|---|---|
+| API available | 99.9% of API requests answer without a server error (5xx) | 0.1%, about 43 minutes of everything failing | `http_server_requests_seconds_count` by `status` | Health probes (`/actuator`), the scanner's internal API (`/internal`) |
+| API fast | 99% of API requests answer within 1 s | 1% | `http_server_requests_seconds_bucket{le="1.0"}` against the count | The same, and the two streams that stay open by design: a session's events and the control room's |
+| GPU in time | 95% of sessions that reach a GPU do within 2 minutes of booking | 5% | `sessions_time_to_gpu_seconds_bucket{le="120.0"}` against the count | Bookings that never reached a GPU (SessionsFailing counts those) |
+
+Requests that never reach the control plane, for example because Cloudflare or the load balancer is down, aren't in these meters. The outside uptime check sees those (docs/runbooks/monitoring.md, "From outside: the uptime check").
+
+**Alerts.** Each objective has two:
+
+- **…BudgetBurning pages** when 2% of the month's budget went in the last hour, or 5% in the last six, and the last 5 or 30 minutes still burn as fast. A burst that has stopped doesn't page.
+- **…BudgetDraining is a digest** when three days' rate would spend more than the month's budget, and the last six hours agree.
+
+A floor of requests or sessions in the long window keeps a quiet night's handful from paging.
+
+**How much budget is left,** for API availability, in Grafana Cloud's Explore (the others are alike):
+
+```promql
+1 - (
+  sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[30d]))
+  / sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[30d]))
+) / 0.001
+```
+
+1 is a whole budget, and 0 or less means it's spent.
+
+**When a budget is spent:** the next work on that area is what spent it, before new features there. The product owner can decide otherwise for a given month, and says so in the release's notes.
+
+## Money
+
+Money isn't an objective with a budget: it is right every time.
+
+- The ledger balances: the database refuses an unbalanced transaction, and LedgerUnbalanced pages if one is ever found.
+- A minute is billed only on two witnesses (ADR 0017).
+- The nightly checks page when they fail or go silent (ops/alerts/ledger.yaml).
+- Payouts are in test mode. Their objective, paid on the host's own Monday, comes with live payouts (ADR 0040).
+
+## Data loss and recovery
+
+The RPO is the most data a loss can cost. The RTO is how long until people can use IdleO again. Measured figures are from ADR 0047's drills on this Mac's cluster.
+
+| What's lost | RPO target | RTO target | Measured | How |
+|---|---|---|---|---|
+| A control plane, or one database instance | 0 | 1 minute | Writes refused for 16 to 25 s while the standby is promoted | The standby has every commit (synchronous while it's there) and the operator promotes it (docs/runbooks/database.md) |
+| The database: both instances and their disks | 1 minute | 1 hour | 5.6 to 29.5 s lost; restored in 52 to 55 s at the drill's size | Point-in-time restore from R2: WAL archived at least every 30 s, a base backup daily, 30 days kept (docs/runbooks/backups.md) |
+| A mistake in the data, such as a bad script or a wrong deletion | Restored to the moment before it | 1 hour | As above | The same restore, to a chosen moment |
+| The whole server | 1 minute | 4 hours | Not yet: it needs a drill on a server of its own | A new droplet from `infra/` (OpenTofu, cloud-init), Flux from git, the database restored from R2 (docs/runbooks/going-online.md) |
+| A bad release | 0 | 15 minutes | A canary rolls back by itself; a revert takes as long as a release | Flagger, and reverting the "deploy" commit (docs/runbooks/deploying.md) |
+
+The restore drill (`ops/backup/drill.sh`) runs on the Mac's cluster and records both figures each time (backups.md). The RTO grows with the data: re-measure it once production's database passes 10 GB.

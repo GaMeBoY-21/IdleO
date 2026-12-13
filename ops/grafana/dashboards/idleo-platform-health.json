@@ -58,7 +58,7 @@
     {
       "type": "stat",
       "title": "5xx share, 5 min",
-      "description": "Alert ApiErrors above 2% for 5 minutes.",
+      "description": "The error budget's alerts, ApiErrorBudgetBurning and ApiErrorBudgetDraining (ADR 0076): 99.9% of requests without a server error over 30 days.",
       "id": 2,
       "datasource": {
         "type": "prometheus",
@@ -407,7 +407,7 @@
     {
       "type": "timeseries",
       "title": "API latency",
-      "description": "Alert SlowApi when p95 is above 1 s for 10 minutes. Event streams stay open by design and are left out.",
+      "description": "The latency budget's alerts, ApiLatencyBudgetBurning and ApiLatencyBudgetDraining (ADR 0076): 99% of requests within 1 s over 30 days. Event streams stay open by design and are left out.",
       "id": 9,
       "datasource": {
         "type": "prometheus",

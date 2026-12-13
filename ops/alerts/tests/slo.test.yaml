@@ -1,0 +1,110 @@
+# promtool test rules: the error budgets' burn alerts (scripts/checks/ops.sh).
+rule_files:
+  - ../slo.yaml
+evaluation_interval: 1m
+tests:
+  # 5% of 100 requests a minute fail, 50 times the budget: a page within minutes. Health probes failing don't count.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions", status="200"}'
+        values: '0+95x30'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions", status="500"}'
+        values: '0+5x30'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/actuator/health/{*path}", status="503"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ApiErrorBudgetBurning
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiErrorBudgetBurning
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'API server errors are spending the month''s error budget fast (5% of requests).'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#api-errors
+
+  # A quiet night: one request in three fails, but there are too few to say anything about the month.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/me", status="200"}'
+        values: '0+0.2x400'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/me", status="500"}'
+        values: '0+0.1x400'
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: ApiErrorBudgetBurning
+        exp_alerts: []
+
+  # 0.2% of requests fail for days: twice the budget's pace, never a page, a digest after an hour.
+  - interval: 10m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions", status="200"}'
+        values: '0+998x600'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions", status="500"}'
+        values: '0+2x600'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ApiErrorBudgetBurning
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ApiErrorBudgetDraining
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: 'API server errors over three days (0.2%) would spend more than the month''s error budget.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#api-errors
+
+  # Every request takes 2 s: a page. A session's event stream is open for minutes by design and isn't counted.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="control-plane", uri="/v1/sessions", le="1.0"}'
+        values: '0x30'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions", status="200"}'
+        values: '0+60x30'
+      - series: 'http_server_requests_seconds_bucket{job="control-plane", uri="/v1/sessions/{id}/events", le="1.0"}'
+        values: '0x30'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions/{id}/events", status="200"}'
+        values: '0+600x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiLatencyBudgetBurning
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'Slow API requests are spending the month''s error budget fast (100% take over 1 s).'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#slow-api
+
+  # Requests within 1 s but for one in 200, under the budget's pace: nothing.
+  - interval: 10m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="control-plane", uri="/v1/sessions", le="1.0"}'
+        values: '0+995x600'
+      - series: 'http_server_requests_seconds_count{job="control-plane", uri="/v1/sessions", status="200"}'
+        values: '0+1000x600'
+    alert_rule_test:
+      - eval_time: 4d
+        alertname: ApiLatencyBudgetDraining
+        exp_alerts: []
+      - eval_time: 4d
+        alertname: ApiLatencyBudgetBurning
+        exp_alerts: []
+
+  # Ten sessions an hour reach a GPU, every one after more than 2 minutes: a page once five have.
+  - interval: 1m
+    input_series:
+      - series: 'sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}'
+        values: '0x60'
+      - series: 'sessions_time_to_gpu_seconds_count{job="control-plane"}'
+        values: '0+0.1667x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: GpuWaitBudgetBurning
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: GpuWaitBudgetBurning
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'Sessions are slow to reach a GPU: 100% took over 2 minutes.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#gpu-wait-budget

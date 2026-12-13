@@ -1,0 +1,158 @@
+# The service level objectives (ADR 0076, docs/reference/service-levels.md), each over 30 days, alerted on how fast its
+# error budget burns (multiwindow, multi-burn-rate): a page when 2% of the month's budget goes in an hour or 5% in six
+# hours, each still burning over a window a twelfth as long (so a burst that's over clears it); a digest when the
+# budget is going faster than it lasts the month, over three days and still over six hours. Same format and rules as
+# platform.yaml.
+#
+#   API available   99.9% of API requests answer without a server error   (budget 0.001: 14.4x 0.0144, 6x 0.006)
+#   API fast        99% of them answer within 1 s, streams left out          (budget 0.01:  14.4x 0.144,  6x 0.06)
+#   GPU in time     95% of sessions that reach a GPU do within 2 minutes     (budget 0.05:  14.4x 0.72,   6x 0.3)
+#
+# Health probes, the scanner's internal API and the two long-lived streams aren't requests anyone waits on. A floor of
+# requests or sessions in the long window keeps a handful from paging on a quiet night.
+groups:
+  - name: slo
+    rules:
+      - alert: ApiErrorBudgetBurning
+        expr: |
+          (
+            (
+              sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[1h]))
+              / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[1h])) > 0.0144
+              and
+              sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[5m]))
+              / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[5m])) > 0.0144
+              and
+              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[1h])) >= 200
+            )
+            or
+            (
+              sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[6h]))
+              / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[6h])) > 0.006
+              and
+              sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[30m]))
+              / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[30m])) > 0.006
+              and
+              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[6h])) >= 500
+            )
+          )
+        for: 2m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'API server errors are spending the month''s error budget fast ({{ $value | humanizePercentage }} of requests).'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#api-errors
+
+      - alert: ApiErrorBudgetDraining
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[3d]))
+          / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[3d])) > 0.001
+          and
+          sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*", status=~"5.."}[6h]))
+          / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[6h])) > 0.001
+          and
+          sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*"}[3d])) >= 1000
+        for: 1h
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: 'API server errors over three days ({{ $value | humanizePercentage }}) would spend more than the month''s error budget.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#api-errors
+
+      - alert: ApiLatencyBudgetBurning
+        expr: |
+          (
+            (
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[1h]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[1h])) > 0.144
+              and
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[5m]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[5m])) > 0.144
+              and
+              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[1h])) >= 200
+            )
+            or
+            (
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[6h]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[6h])) > 0.06
+              and
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[30m]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[30m])) > 0.06
+              and
+              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[6h])) >= 500
+            )
+          )
+        for: 2m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Slow API requests are spending the month''s error budget fast ({{ $value | humanizePercentage }} take over 1 s).'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#slow-api
+
+      - alert: ApiLatencyBudgetDraining
+        expr: |
+          1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[3d]))
+            / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[3d])) > 0.01
+          and
+          1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[6h]))
+            / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[6h])) > 0.01
+          and
+          sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[3d])) >= 1000
+        for: 1h
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: 'Slow API requests over three days ({{ $value | humanizePercentage }}) would spend more than the month''s error budget.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#slow-api
+
+      - alert: GpuWaitBudgetBurning
+        expr: |
+          (
+            (
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[1h]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[1h])) > 0.72
+              and
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[5m]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[5m])) > 0.72
+              and
+              sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane"}[1h])) >= 5
+            )
+            or
+            (
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[6h]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[6h])) > 0.3
+              and
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[30m]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[30m])) > 0.3
+              and
+              sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane"}[6h])) >= 10
+            )
+          )
+        for: 2m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Sessions are slow to reach a GPU: {{ $value | humanizePercentage }} took over 2 minutes.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#gpu-wait-budget
+
+      - alert: GpuWaitBudgetDraining
+        expr: |
+          1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[3d]))
+            / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[3d])) > 0.05
+          and
+          1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[6h]))
+            / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[6h])) > 0.05
+          and
+          sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane"}[3d])) >= 20
+        for: 1h
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: 'Over three days {{ $value | humanizePercentage }} of sessions took over 2 minutes to reach a GPU, more than the month''s budget.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#gpu-wait-budget
