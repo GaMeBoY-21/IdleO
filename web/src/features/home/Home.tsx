@@ -27,8 +27,7 @@ const NO_CATALOG = { services: [], templates: [] };
 
 /** The tile grid (web/DESIGN.md "Shapes and space"): two columns of 88 px rows on a phone, four of 112 px from 768 px. */
 const GRID = "grid grid-cols-2 auto-rows-tile gap-2 md:grid-cols-4 md:auto-rows-tile-lg md:gap-4";
-const PHONE_FRAME =
-  "mx-auto flex w-full max-w-content flex-col gap-2 px-4 pt-1 pb-4 md:gap-4 md:px-6 md:pt-2";
+const PHONE_FRAME = "mx-auto flex w-full max-w-page flex-col gap-2 px-4 pt-1 pb-4 md:gap-4 md:px-6 md:pt-2";
 
 /**
  * The renter's home (approved reference `AppHome`): tiles on a grid, each a thing to check or to start. A dark

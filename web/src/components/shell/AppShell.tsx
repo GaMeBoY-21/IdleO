@@ -13,6 +13,7 @@ import { NotificationBell } from "./NotificationBell";
 import { StatusBanners } from "./StatusBanners";
 import { Sidebar } from "./Sidebar";
 import { sidebarPush, useSidebarCollapsed } from "./sidebar-state";
+import { FRAME } from "./Layout";
 import { TopBar } from "./TopBar";
 import { UserMenuButton } from "./UserMenuButton";
 
@@ -106,11 +107,11 @@ export function ShellSkeleton({ children }: { children?: ReactNode }) {
 
 /**
  * A list screen's content (Notifications; Account and the lists use their own frames on a laptop): one column the
- * width of a form, left-aligned in the frame like every page, with the page margins; its headline big.
+ * width of a form, at the start of the page's one content width, with the page margins; its headline big.
  */
 export function Page({ title, trail, children }: { title: string; trail?: Crumb[]; children: ReactNode }) {
   return (
-    <div className="w-full px-4 pt-4 pb-8 md:px-8 md:pt-8 xl:px-10 md:pb-12">
+    <div className={cn(FRAME, "pt-4 pb-8 md:pt-8 md:pb-12")}>
       <div className="flex w-full max-w-form flex-col gap-6">
         <PageHeader title={title} trail={trail} />
         {children}

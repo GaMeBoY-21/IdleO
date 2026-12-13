@@ -2,14 +2,14 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import Lenis from "lenis";
-import { layers, layout, marketing } from "@/design/tokens";
+import { layout, marketing } from "@/design/tokens";
 import type { MotionOptions } from "./index";
 
 /**
  * How the marketing pages feel (web/DESIGN.md "Marketing expression"), when motion isn't reduced: Lenis's smooth scroll in
  * step with GSAP's ScrollTrigger; headlines revealed line by line and blocks rising as they enter; the hero parting as you
- * leave it and parallax depth; the story and the sandbox pinned on a wide screen; the code typing itself in; the custom
- * cursor and the magnetic buttons under a fine pointer. Everything moves by transform and opacity. A part already on the
+ * leave it and parallax depth; the story and the sandbox pinned on a wide screen; the code typing itself in; under a fine
+ * pointer, the panels and the calls to action catching the light where it is. The pointer is always the system's. Everything moves by transform and opacity. A part already on the
  * screen when this starts is left as it is, and pinning, which makes a section taller, is only switched on for a section
  * below the screen, so nothing the reader sees ever moves.
  */
@@ -23,9 +23,6 @@ const below = (element: Element, margin = 0.92) => element.getBoundingClientRect
 
 /** A wide, landscape screen tall enough for a pinned section's steps: the story and the sandbox pin. */
 const wide = () => innerWidth >= layout.breakpoints.md && innerWidth > innerHeight && innerHeight >= 700;
-
-/** Frame-rate independent easing: the share of the gap closed in `dt` seconds at a rate per 60 fps frame. */
-const follow = (rate: number, dt: number) => 1 - Math.pow(1 - rate, dt * 60);
 
 function smoothScroll(): void {
   const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
@@ -221,55 +218,14 @@ function typing(): void {
   }
 }
 
-/** The cursor: a dot and a ring that follow with easing, grow over what can be pressed and soften over panels. */
-function cursor(): void {
-  const root = document.createElement("div");
-  root.className = "mk-cursor";
-  root.setAttribute("aria-hidden", "true");
-  root.style.zIndex = String(layers.above);
-  const ring = document.createElement("div");
-  ring.className = "mk-cursor-ring";
-  const dot = document.createElement("div");
-  dot.className = "mk-cursor-dot";
-  root.append(ring, dot);
-  document.body.appendChild(root);
-  document.documentElement.classList.add("has-cursor");
-
-  let x = innerWidth / 2;
-  let y = innerHeight / 2;
-  let ringX = x;
-  let ringY = y;
-  let dotX = x;
-  let dotY = y;
+/**
+ * The panels' hairlines and the calls to action catch the light where the pointer is (--mx and --my on a panel, with
+ * data-lit; --gx and --gy on a call to action). The pointer itself is the system's: nothing follows it or pulls toward it.
+ */
+function glints(): void {
   let lit: HTMLElement | null = null;
-  window.addEventListener(
-    "pointermove",
-    (event) => {
-      if (event.pointerType !== "mouse") {
-        return;
-      }
-      x = event.clientX;
-      y = event.clientY;
-      root.dataset.visible = "";
-      if (lit) {
-        const rect = lit.getBoundingClientRect();
-        lit.style.setProperty("--mx", `${x - rect.left}px`);
-        lit.style.setProperty("--my", `${y - rect.top}px`);
-      }
-    },
-    { passive: true },
-  );
-  document.documentElement.addEventListener("pointerleave", () => delete root.dataset.visible);
-  window.addEventListener("pointerdown", () => (root.dataset.down = ""));
-  window.addEventListener("pointerup", () => delete root.dataset.down);
   document.addEventListener("pointerover", (event) => {
-    const target = event.target as Element;
-    const typing = target.closest(
-      "input:not([type=radio]):not([type=range]), textarea, select, [contenteditable=true]",
-    );
-    const pressable = target.closest("a, button, summary, label, [role=button]");
-    const panel = target.closest<HTMLElement>("[data-cursor=panel]");
-    root.dataset.state = typing ? "text" : pressable ? "press" : panel ? "panel" : "";
+    const panel = (event.target as Element).closest<HTMLElement>("[data-cursor=panel]");
     if (panel !== lit) {
       lit?.removeAttribute("data-lit");
       lit?.style.removeProperty("--mx");
@@ -277,47 +233,30 @@ function cursor(): void {
       lit?.setAttribute("data-lit", "");
     }
   });
-  gsap.ticker.add((_, delta) => {
-    const dt = delta / 1000;
-    const ease = follow(marketing.cursorFollow, dt);
-    ringX += (x - ringX) * ease;
-    ringY += (y - ringY) * ease;
-    dotX += (x - dotX) * follow(0.6, dt);
-    dotY += (y - dotY) * follow(0.6, dt);
-    ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
-    dot.style.transform = `translate3d(${dotX}px, ${dotY}px, 0)`;
-  });
-}
-
-/** Primary buttons lean toward the pointer, and spring back. */
-function magnetic(): void {
-  for (const button of document.querySelectorAll<HTMLElement>("[data-magnetic]")) {
-    const toX = gsap.quickTo(button, "x", { duration: 0.6, ease: "power3.out" });
-    const toY = gsap.quickTo(button, "y", { duration: 0.6, ease: "power3.out" });
-    let centre = { x: 0, y: 0 };
-    button.addEventListener("pointerenter", () => {
-      const rect = button.getBoundingClientRect();
-      centre = {
-        x: rect.left + rect.width / 2 - Number(gsap.getProperty(button, "x")),
-        y: rect.top + rect.height / 2 - Number(gsap.getProperty(button, "y")),
-      };
-    });
-    button.addEventListener("pointermove", (event) => {
-      toX((event.clientX - centre.x) * 0.3);
-      toY((event.clientY - centre.y) * 0.4);
-      const rect = button.getBoundingClientRect();
-      button.style.setProperty("--gx", `${event.clientX - rect.left}px`);
-      button.style.setProperty("--gy", `${event.clientY - rect.top}px`);
-    });
-    button.addEventListener("pointerleave", () => {
-      toX(0);
-      toY(0);
-    });
-  }
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType !== "mouse") {
+        return;
+      }
+      if (lit) {
+        const rect = lit.getBoundingClientRect();
+        lit.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+        lit.style.setProperty("--my", `${event.clientY - rect.top}px`);
+      }
+      const cta = (event.target as Element).closest<HTMLElement>(".mk-cta");
+      if (cta) {
+        const rect = cta.getBoundingClientRect();
+        cta.style.setProperty("--gx", `${event.clientX - rect.left}px`);
+        cta.style.setProperty("--gy", `${event.clientY - rect.top}px`);
+      }
+    },
+    { passive: true },
+  );
 }
 
 /**
- * The closing headline (`[data-lit]`), its letters lit in volt where the cursor is and lifted a little toward it: the one
+ * The closing headline (`[data-lit]`), its letters lit in volt where the pointer is and lifted a little toward it: the one
  * place on the site that does it. The heading keeps its words for screen readers; the letters are only drawn.
  */
 function lit(): void {
@@ -384,9 +323,8 @@ export async function startFeel(options: MotionOptions): Promise<void> {
   await breathe();
   depth();
   typing();
-  if (options.cursor) {
-    cursor();
-    magnetic();
+  if (options.pointer) {
+    glints();
     lit();
   }
   await breathe();

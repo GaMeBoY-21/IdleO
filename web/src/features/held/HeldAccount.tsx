@@ -48,7 +48,7 @@ export function HeldShell({ children }: { children: ReactNode }) {
 export function HeldAccount() {
   useTitle("Your account is suspended");
   return (
-    <div className="w-full px-4 pt-2 md:px-8 md:pt-8 xl:px-10">
+    <div className={`${FRAME} pt-2 md:pt-8`}>
       <div className="mx-auto flex w-full max-w-card flex-col gap-6">
         <PageTitle>Your account is suspended</PageTitle>
         <Tile as="section" aria-labelledby="held-says" className="flex flex-col gap-4 md:p-6 xl:p-8">

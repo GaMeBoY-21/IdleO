@@ -6,13 +6,13 @@ import type { FieldMode } from "./india";
  * The marketing pages' motion (web/DESIGN.md "Marketing expression"), its own build (vite.motion.config.ts), loaded by
  * src/site/islands/motion.ts once the page has painted, as a module script that starts as soon as it runs. It draws each night band's light field (three.js, its own chunk)
  * or, for reduced motion and weak GPUs, its still frame, and, unless motion is reduced, the smooth scroll, the reveals,
- * the pinned story and sandbox, the typing and the cursor (GSAP and Lenis, another chunk, on the visitor's first move). It only adds to a page that is
+ * the pinned story and sandbox, the typing and the pointer's glints (GSAP and Lenis, another chunk, on the visitor's first move). It only adds to a page that is
  * whole without it.
  */
 export interface MotionOptions {
   reduced: boolean;
-  /** A fine pointer, and motion not reduced: the custom cursor. */
-  cursor: boolean;
+  /** A fine pointer, and motion not reduced: the panels and the calls to action catch the light where it is. */
+  pointer: boolean;
   /** What the GPU is worth: the live field with the pointer (`full`), without it and lighter (`lite`), or the still frame. */
   tier: "full" | "lite" | "still";
 }
@@ -25,7 +25,7 @@ export interface MotionOptions {
 function capability(): MotionOptions {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const options: MotionOptions = { reduced, cursor: fine && !reduced, tier: "still" };
+  const options: MotionOptions = { reduced, pointer: fine && !reduced, tier: "still" };
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   if (
     reduced ||
@@ -160,7 +160,7 @@ function art(host: HTMLElement, options: MotionOptions): void {
 }
 
 /**
- * The feel (smooth scroll, pinning, reveals, the cursor) matters only once the visitor moves, so it loads on the first
+ * The feel (smooth scroll, pinning, reveals, the glints) matters only once the visitor moves, so it loads on the first
  * scroll, wheel or pointer movement: a visit that only reads, or a lab measuring the page, never pays for it. None of
  * these is an interaction that waits on the page (a tap or a key), so its loading never delays one.
  */

@@ -56,6 +56,10 @@
   textarea {
     resize: vertical;
   }
+  /* The system's pointer, with the hand on whatever can be pressed. */
+  :is(button, summary, select, label:has(input), [role="button"]):not(:disabled) {
+    cursor: pointer;
+  }
   [hidden]:where(:not([hidden="until-found"])) {
     display: none !important;
   }
@@ -317,7 +321,7 @@
     font-family: var(--font-mono);
   }
   /* A panel: a surface whose 1 px hairline catches the light, from the top edge at rest and from the pointer when the
-     cursor is over it (--mx and --my, and data-lit, set by the motion build). */
+     pointer is over it (--mx and --my, and data-lit, set by the motion build). */
   .mk-panel {
     position: relative;
     border: 1px solid transparent;
@@ -965,7 +969,7 @@ nav[aria-label="Docs"] [aria-current="page"] {
   }
 }
 
-/* The marketing pages' calls to action: 48 px, magnetic (feel.ts), with a glow that follows the cursor across them.
+/* The marketing pages' calls to action: 48 px, with a glow that follows the pointer across them (feel.ts).
    Outside the layers, so they outrank the button's own height utilities. */
 .mk-cta {
   position: relative;

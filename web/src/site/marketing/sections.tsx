@@ -10,7 +10,7 @@ import { CurrencyChoice } from "./countries";
 /**
  * The marketing pages' sections (web/DESIGN.md "Marketing expression"), shared by the home page, Rent and Earn. Each is
  * whole as plain HTML: the motion build (src/motion/) only adds the light field, the smooth scroll, the pinned story, the
- * exploded view's movement, the typing and the cursor, and the page's small scripts fill in the live figures.
+ * exploded view's movement, the typing and the pointer's glints, and the page's small scripts fill in the live figures.
  */
 
 /** The index a part of the load sequence or of a stack takes, for its delay or its place. */
@@ -21,15 +21,15 @@ export interface Action {
   label: string;
 }
 
-/** The volt primary and the secondary beside it: 48 px, magnetic under a fine pointer, lit where the cursor is. */
+/** The volt primary and the secondary beside it: 48 px, lit where the pointer is. */
 export function Actions({ primary, secondary }: { primary: Action; secondary?: Action }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <a href={primary.href} className={`${primaryButton} mk-cta`} data-magnetic="">
+      <a href={primary.href} className={`${primaryButton} mk-cta`}>
         {primary.label}
       </a>
       {secondary && (
-        <a href={secondary.href} className={`${secondaryButton} mk-cta`} data-magnetic="">
+        <a href={secondary.href} className={`${secondaryButton} mk-cta`}>
           {secondary.label}
         </a>
       )}
@@ -571,7 +571,7 @@ export function Faq({ id, questions }: { id: string; questions: readonly Questio
 }
 
 /**
- * The last word, on the left, its letters lighting under the cursor (src/motion/feel.ts, the one place they do), beside
+ * The last word, on the left, its letters lighting under the pointer (src/motion/feel.ts, the one place they do), beside
  * a calm Earth: the home page's journey at rest (`stop`), or a calm light field of its own on Rent and Earn.
  */
 export function FinalCall({

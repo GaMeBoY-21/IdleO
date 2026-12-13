@@ -31,7 +31,11 @@ const reviewProjects = process.env.UI_REVIEW_DIR
         use:
           width < 768
             ? { ...phone, viewport: { width, height: 844 }, deviceScaleFactor: 1, colorScheme: theme }
-            : { viewport: { width, height: 900 }, deviceScaleFactor: 1, colorScheme: theme },
+            : {
+                viewport: { width, height: width >= 1920 ? 1080 : 900 },
+                deviceScaleFactor: 1,
+                colorScheme: theme,
+              },
       })),
     )
   : [];

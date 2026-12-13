@@ -1,4 +1,4 @@
-/* The motion build's styles (web/DESIGN.md "Marketing expression"), loaded with it: the custom cursor, Lenis's few rules,
+/* The motion build's styles (web/DESIGN.md "Marketing expression"), loaded with it: Lenis's few rules,
    the light field's canvas, and the pinned story and sandbox. Every colour and size is a token from the page's own style sheet. Nothing here applies
    until the motion build has started (html[data-motion="on"]) or added the class it styles. */
 
@@ -15,7 +15,7 @@
 .mk-art[data-ready] > canvas {
   opacity: 1;
 }
-/* The panel the pinned story, or the cursor, is on: its hairline lit in volt. */
+/* The panel the pinned story, or the pointer, is on: its hairline lit in volt. */
 .mk-panel[data-lit] {
   --glint: var(--volt);
 }
@@ -33,77 +33,6 @@ html.lenis body {
 }
 .lenis.lenis-stopped {
   overflow: clip;
-}
-
-/* The cursor: the system's is hidden everywhere but where text is typed. */
-html.has-cursor,
-html.has-cursor * {
-  cursor: none;
-}
-html.has-cursor
-  :is(input:not([type="radio"]):not([type="range"]), textarea, select, [contenteditable="true"]) {
-  cursor: auto;
-}
-.mk-cursor {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--duration-reveal) var(--ease-marketing);
-}
-.mk-cursor[data-visible] {
-  opacity: 1;
-}
-.mk-cursor[data-state="text"] {
-  opacity: 0;
-}
-.mk-cursor-ring,
-.mk-cursor-dot {
-  position: absolute;
-  top: 0;
-  left: 0;
-  will-change: transform;
-}
-.mk-cursor-ring::before,
-.mk-cursor-dot::before {
-  content: "";
-  position: absolute;
-  border-radius: var(--radius-full);
-  transform: translate(-50%, -50%) scale(var(--scale, 1));
-  transition:
-    transform var(--duration-reveal) var(--ease-marketing),
-    opacity var(--duration-reveal) var(--ease-marketing),
-    background-color var(--duration-reveal) var(--ease-marketing);
-}
-.mk-cursor-ring::before {
-  width: var(--spacing-9);
-  height: var(--spacing-9);
-  border: 1px solid color-mix(in oklab, var(--ink) 55%, transparent);
-  box-shadow: 0 0 24px color-mix(in oklab, var(--volt) 0%, transparent);
-}
-.mk-cursor-dot::before {
-  width: var(--spacing-1\.5);
-  height: var(--spacing-1\.5);
-  background: var(--volt);
-}
-/* Over what can be pressed: the ring grows into a soft volt glow and the dot steps back. */
-.mk-cursor[data-state="press"] .mk-cursor-ring::before {
-  --scale: 1.6;
-  border-color: var(--volt);
-  background-color: color-mix(in oklab, var(--volt) 12%, transparent);
-  box-shadow: 0 0 32px color-mix(in oklab, var(--volt) 45%, transparent);
-}
-.mk-cursor[data-state="press"] .mk-cursor-dot::before {
-  --scale: 0;
-}
-/* Over a panel: a wide, faint lens. */
-.mk-cursor[data-state="panel"] .mk-cursor-ring::before {
-  --scale: 2.6;
-  border-color: color-mix(in oklab, var(--volt) 35%, transparent);
-  background-color: color-mix(in oklab, var(--volt) 4%, transparent);
-}
-.mk-cursor[data-down] .mk-cursor-ring::before {
-  --scale: 0.8;
 }
 
 /* The story, pinned: one tall section, its steps and panels held on the screen while scrolling walks through them. */

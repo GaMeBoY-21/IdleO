@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { MailCheck, Smartphone } from "lucide-react";
+import { Info, MailCheck, Smartphone } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { authProvider, signIn, useAuth } from "@/auth";
@@ -22,8 +22,19 @@ const PhoneSignIn = lazy(() => import("./PhoneSignIn").then((module) => ({ defau
  * for it yet (src/auth/firebase.ts). Written in by the build, so the other sites leave the form out, as does a build with
  * IDLEO_PHONE_SIGN_IN=off (production's pilot, ADR 0070).
  */
-const PHONE =
-  (import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin" && import.meta.env.IDLEO_PHONE_SIGN_IN !== "off";
+const SITE = import.meta.env.IDLEO_WEB_SITE ?? "app";
+const PHONE = SITE !== "admin" && import.meta.env.IDLEO_PHONE_SIGN_IN !== "off";
+
+/** The one muted line under the title: what this site is for. */
+function Lede() {
+  return SITE === "host" ? (
+    <>Earn from your laptop&apos;s idle GPU.</>
+  ) : SITE === "admin" ? (
+    <>The admin console.</>
+  ) : (
+    <>Rent a GPU by the minute.</>
+  );
+}
 
 /**
  * Sign in with Google, with a link sent by email (ADR 0009), or with a code texted to a phone (ADR 0068). The email
@@ -63,8 +74,8 @@ export function SignIn() {
 
   if (sentTo) {
     return (
-      <SignInFrame title="Check your email" collage back>
-        <div className="flex flex-col gap-4">
+      <SignInFrame title="Check your email" plain back>
+        <div className="flex flex-col items-center gap-4 text-center">
           <MailCheck aria-hidden="true" className="size-8 text-live" strokeWidth={1.75} />
           <p className="text-body">
             We sent a sign-in link to <strong className="font-semibold break-all">{sentTo}</strong>.
@@ -73,7 +84,7 @@ export function SignIn() {
             Open it on this device or another one. It works once, within an hour. If it hasn&apos;t arrived in
             a minute, check your spam folder.
           </p>
-          <Button variant="ghost" large block onClick={() => setSentTo(null)}>
+          <Button variant="secondary" large block onClick={() => setSentTo(null)}>
             Use a different email
           </Button>
         </div>
@@ -82,8 +93,7 @@ export function SignIn() {
   }
 
   return (
-    <SignInFrame title={start ? "Create your account" : "Sign in"} collage back>
-      <p className="mb-8 text-body text-ink-subtle">Rent a GPU by the minute.</p>
+    <SignInFrame title={start ? "Create your account" : "Sign in"} lede={<Lede />} plain back>
       <div className="flex flex-col gap-6">
         {search.get("check") === "email" && (
           <Banner tone="warning">
@@ -100,13 +110,8 @@ export function SignIn() {
         {search.get("expired") && (
           <Banner tone="warning">Your sign-in has expired. Sign in again to carry on.</Banner>
         )}
-        {authProvider === "oidc-mock" && (
-          <Banner tone="info">
-            Local sign-in: any @example.com address signs in at once, and no email is sent.
-          </Banner>
-        )}
         {error && <Banner tone="danger">{error}</Banner>}
-        <Button variant="ghost" large block busy={google} onClick={() => void withGoogle()}>
+        <Button variant="secondary" large block busy={google} onClick={() => void withGoogle()}>
           {!google && <GoogleMark />}
           Continue with Google
         </Button>
@@ -122,7 +127,7 @@ export function SignIn() {
             >
               <PhoneSignIn />
             </Suspense>
-            <Button variant="ghost" large block onClick={() => setPhone(false)}>
+            <Button variant="secondary" large block onClick={() => setPhone(false)}>
               Use email instead
             </Button>
           </>
@@ -144,14 +149,14 @@ export function SignIn() {
               }}
             />
             {PHONE && (
-              <Button variant="ghost" large block onClick={() => setPhone(true)}>
+              <Button variant="secondary" large block onClick={() => setPhone(true)}>
                 <Smartphone aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Use a phone number
               </Button>
             )}
           </>
         )}
-        <p className="text-caption text-ink-subtle">
+        <p className="text-center text-caption text-ink-subtle">
           By continuing you agree to the{" "}
           <a href={siteLink("/terms/")} className="underline">
             terms
@@ -162,6 +167,13 @@ export function SignIn() {
           </a>
           .
         </p>
+        {/* A development build's sign-in server: one quiet line, never in a deployed build. */}
+        {authProvider === "oidc-mock" && (
+          <p className="flex items-center justify-center gap-1 text-caption text-ink-tertiary">
+            <Info aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
+            Local sign-in: any @example.com address works, and no email is sent.
+          </p>
+        )}
       </div>
     </SignInFrame>
   );

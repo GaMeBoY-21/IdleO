@@ -362,6 +362,8 @@ export const layout = {
   prose: "68ch",
   /** A page's content: 1280 px inside its 40 px gutters, left-aligned beside the sidebar, never a centred column. */
   content: 1360,
+  /** Every app page's one content width: 1200 px inside its 40 px gutters, centred beside the sidebar. */
+  page: 1280,
   /** The website's frame, as drawn: 1280 px with 32 px at the sides. */
   site: 1280,
   /** The laptop's left panel: the question, the choices and the one button. */
@@ -374,8 +376,10 @@ export const layout = {
   request: 460,
   /** Menus and popovers. */
   menu: 256,
-  /** Single-card screens: sign-in and welcome. */
+  /** Single-card screens: welcome, the invite step, a wrong link. */
   narrow: 384,
+  /** Sign-in's one calm column. */
+  signin: 400,
   /** The hero's text, as drawn. */
   lede: 560,
   /** Book's price beside the GPU card ("≈ ₹5–8", "₹7.20–10.80/h"), reserved so it never moves as it arrives. */
@@ -400,7 +404,7 @@ export const motion = {
 /**
  * The marketing expression (web/DESIGN.md "Marketing expression"): the website's home, Rent and Earn pages go further
  * than the app, with the same colours and fonts. Headlines larger than `display`, one long-settling curve for every reveal
- * and hand-over, a load sequence that never holds back the text, the cursor's follow, and how strongly volt glows and the
+ * and hand-over, a load sequence that never holds back the text, and how strongly volt glows and the
  * film grain shows. The app never uses these.
  */
 export const marketing = {
@@ -409,14 +413,12 @@ export const marketing = {
     statement: { size: 72, lineHeight: 72, tracking: -2.9 },
     poster: { size: 120, lineHeight: 108, tracking: -5.4 },
   },
-  /** Fast out, long settle (an exponential ease-out): reveals, panels, the cursor's growth. */
+  /** Fast out, long settle (an exponential ease-out): reveals and panels. */
   ease: "cubic-bezier(0.16, 1, 0.3, 1)",
   /** A reveal on scroll, ms. */
   reveal: 900,
   /** The whole page-load sequence, ms: under 1.2 s, and the headline is painted from its first frame. */
   load: 1_100,
-  /** How much of the gap to the pointer the custom cursor closes each frame (at 60 fps). */
-  cursorFollow: 0.2,
   /** Volt's glow behind a night band: its opacity. */
   glow: 0.18,
   /** The film grain's opacity. */

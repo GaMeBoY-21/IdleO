@@ -151,6 +151,8 @@ ${Object.entries(radii)
   --container-form: ${px(layout.form)};
   --container-request: ${px(layout.request)};
   --container-content: ${px(layout.content)};
+  --container-page: ${px(layout.page)};
+  --container-signin: ${px(layout.signin)};
   --container-site: ${px(layout.site)};
   --container-lede: ${px(layout.lede)};
   --container-menu: ${px(layout.menu)};

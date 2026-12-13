@@ -81,7 +81,7 @@ export function Earn({
         lede={`Rent it out while you're away. You set the price and keep ${HOST_SHARE}%.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <a href={links.startHosting} className={`${primaryButton} ${largeButton}`} data-magnetic="">
+            <a href={links.startHosting} className={`${primaryButton} ${largeButton}`}>
               Start hosting
             </a>
             <WindowsDownload apiUrl={apiUrl} />
