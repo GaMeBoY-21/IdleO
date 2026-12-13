@@ -80,5 +80,5 @@ own origin, so every site's CSP stays as it is.
 - Two builds to keep in step: `build-site.ts` fails the build if the motion manifest has no entry.
 - The live field's smoothness depends on the visitor's GPU; it is measured by hand (Chrome on the Mac, and DevTools with 4×
   CPU throttling), not in CI, where headless Chrome has no GPU and gets the still frame.
-- 2026-12-13, the product owner: the custom cursor and the magnetic buttons are gone; the pointer is the system's, with the
-  hand on links and buttons. The panels' hairlines and the calls to action still catch the light where it is.
+- 2026-12-13, the product owner: the custom cursor and the magnetic buttons are gone; the pointer is the system's, as the
+  browser draws it (the hand on links). The panels' hairlines and the calls to action still catch the light where it is.

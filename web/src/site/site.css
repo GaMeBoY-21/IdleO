@@ -56,10 +56,6 @@
   textarea {
     resize: vertical;
   }
-  /* The system's pointer, with the hand on whatever can be pressed. */
-  :is(button, summary, select, label:has(input), [role="button"]):not(:disabled) {
-    cursor: pointer;
-  }
   [hidden]:where(:not([hidden="until-found"])) {
     display: none !important;
   }
