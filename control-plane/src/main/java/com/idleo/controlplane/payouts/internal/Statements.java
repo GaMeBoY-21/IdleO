@@ -2,12 +2,12 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
-import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
-import com.idleo.controlplane.PdfStyle;
-import com.idleo.controlplane.PdfText;
 import com.idleo.controlplane.Words;
+import com.idleo.controlplane.billing.FinancialYear;
+import com.idleo.controlplane.billing.PdfStyle;
+import com.idleo.controlplane.billing.PdfText;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;

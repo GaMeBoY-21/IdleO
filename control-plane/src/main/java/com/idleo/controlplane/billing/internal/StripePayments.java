@@ -2,8 +2,8 @@ package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
-import com.idleo.controlplane.StripeApi;
-import com.idleo.controlplane.StripeProperties;
+import com.idleo.controlplane.billing.StripeApi;
+import com.idleo.controlplane.billing.StripeProperties;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

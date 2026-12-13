@@ -11,7 +11,6 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
-import com.idleo.controlplane.TaxIdentity;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers;
@@ -19,6 +18,7 @@ import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
 import com.idleo.controlplane.billing.internal.TestCredit;
 import com.idleo.controlplane.billing.internal.TestExchangeRates;
+import com.idleo.controlplane.payouts.TaxIdentity;
 import com.idleo.controlplane.payouts.internal.Payees.Owner;
 import com.idleo.controlplane.stripe.FakeStripe;
 import java.util.List;
@@ -200,7 +200,7 @@ class StripePayoutTests {
                 .andExpect(jsonPath("$.blockedBy").value("needs_more"));
         assertThat(context.getBean(Statements.class)
                         .pdf(context.getBean(Statements.class)
-                                .of(owner.id(), com.idleo.controlplane.FinancialYear.of(clock.instant()))))
+                                .of(owner.id(), com.idleo.controlplane.billing.FinancialYear.of(clock.instant()))))
                 .isNotEmpty();
     }
 

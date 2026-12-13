@@ -1,4 +1,4 @@
-package com.idleo.controlplane;
+package com.idleo.controlplane.billing;
 
 import java.time.Instant;
 import java.time.LocalDate;

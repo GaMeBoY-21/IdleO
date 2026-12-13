@@ -3,8 +3,8 @@ package com.idleo.controlplane.payouts.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
-import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.billing.FinancialYear;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;

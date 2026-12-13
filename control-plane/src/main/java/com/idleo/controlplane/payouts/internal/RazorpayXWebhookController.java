@@ -3,7 +3,7 @@ package com.idleo.controlplane.payouts.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.OpenDuringMaintenance;
 import com.idleo.controlplane.Problem;
-import com.idleo.controlplane.RazorpayWebhookSignature;
+import com.idleo.controlplane.billing.RazorpayWebhookSignature;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import org.slf4j.Logger;

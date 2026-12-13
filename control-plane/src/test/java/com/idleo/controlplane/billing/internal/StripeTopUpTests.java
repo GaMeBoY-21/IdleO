@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MutableClock;
-import com.idleo.controlplane.StripeApi;
 import com.idleo.controlplane.TestRazorpayConfiguration;
 import com.idleo.controlplane.TestUsers.TestUser;
+import com.idleo.controlplane.billing.StripeApi;
 import com.idleo.controlplane.billing.TaxExport;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.stripe.FakeStripe;

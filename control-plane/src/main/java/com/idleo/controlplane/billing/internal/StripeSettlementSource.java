@@ -4,7 +4,7 @@ import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
-import com.idleo.controlplane.StripeApi;
+import com.idleo.controlplane.billing.StripeApi;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;

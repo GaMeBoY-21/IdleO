@@ -3,7 +3,7 @@ package com.idleo.controlplane.payouts.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.OpenDuringMaintenance;
 import com.idleo.controlplane.Problem;
-import com.idleo.controlplane.StripeApi;
+import com.idleo.controlplane.billing.StripeApi;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.sql.Timestamp;

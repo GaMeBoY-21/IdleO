@@ -1,4 +1,4 @@
-package com.idleo.controlplane;
+package com.idleo.controlplane.payouts;
 
 import java.util.List;
 import java.util.Locale;

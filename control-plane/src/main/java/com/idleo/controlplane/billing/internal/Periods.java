@@ -1,7 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.AfterCommit;
-import com.idleo.controlplane.FinancialYear;
+import com.idleo.controlplane.billing.FinancialYear;
 import com.idleo.controlplane.billing.MonthCloseCheck;
 import com.idleo.controlplane.identity.AuditTrail;
 import io.micrometer.core.instrument.Counter;

@@ -435,7 +435,7 @@ class Invoices {
 
     /** The financial year, April to March in India's time: {@code 2026-27} for any day from 1 April 2026 to 31 March 2027. */
     static String financialYear(Instant at) {
-        return com.idleo.controlplane.FinancialYear.of(at).name();
+        return com.idleo.controlplane.billing.FinancialYear.of(at).name();
     }
 
     private ObjectNode document(

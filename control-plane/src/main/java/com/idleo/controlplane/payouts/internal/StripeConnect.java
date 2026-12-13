@@ -3,7 +3,7 @@ package com.idleo.controlplane.payouts.internal;
 import com.idleo.controlplane.Countries;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Money;
-import com.idleo.controlplane.StripeApi;
+import com.idleo.controlplane.billing.StripeApi;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;

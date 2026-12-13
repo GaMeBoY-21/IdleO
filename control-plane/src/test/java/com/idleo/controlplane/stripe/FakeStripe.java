@@ -1,6 +1,6 @@
 package com.idleo.controlplane.stripe;
 
-import com.idleo.controlplane.StripeApi;
+import com.idleo.controlplane.billing.StripeApi;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

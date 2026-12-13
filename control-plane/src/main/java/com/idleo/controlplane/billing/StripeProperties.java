@@ -1,4 +1,4 @@
-package com.idleo.controlplane;
+package com.idleo.controlplane.billing;
 
 import java.net.URI;
 import java.time.Duration;
@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Stripe (ADR 0066), for the markets whose payments or payouts go through it: from the environment, never in code or
- * settings files. With no secret key Stripe is off, and no country that needs it can open. Test mode only for now: {@link
+ * settings files. With no secret key Stripe is off, and no country that needs it can open. Test mode only for now: {@code
  * ProductionSettingsGuard} refuses a live key everywhere.
  *
  * @param apiUrl Stripe's API; the tests point it at the fake (a development setting the prod profile refuses)

@@ -1,7 +1,7 @@
 package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.Csv;
-import com.idleo.controlplane.FinancialYear;
+import com.idleo.controlplane.billing.FinancialYear;
 import com.idleo.controlplane.billing.TaxExport;
 import java.io.IOException;
 import java.io.OutputStream;

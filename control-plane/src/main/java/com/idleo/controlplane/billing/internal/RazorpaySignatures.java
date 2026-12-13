@@ -1,6 +1,6 @@
 package com.idleo.controlplane.billing.internal;
 
-import com.idleo.controlplane.RazorpayWebhookSignature;
+import com.idleo.controlplane.billing.RazorpayWebhookSignature;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 

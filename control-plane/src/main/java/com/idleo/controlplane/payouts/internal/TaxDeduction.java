@@ -1,9 +1,9 @@
 package com.idleo.controlplane.payouts.internal;
 
-import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.billing.FinancialYear;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;

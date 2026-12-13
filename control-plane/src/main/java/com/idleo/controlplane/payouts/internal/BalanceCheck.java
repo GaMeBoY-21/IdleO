@@ -2,8 +2,8 @@ package com.idleo.controlplane.payouts.internal;
 
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.OneAtATime;
-import com.idleo.controlplane.Paydays;
 import com.idleo.controlplane.billing.HostPayouts;
+import com.idleo.controlplane.billing.Paydays;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;

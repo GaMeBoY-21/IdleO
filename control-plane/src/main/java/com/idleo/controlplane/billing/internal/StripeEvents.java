@@ -1,7 +1,7 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.LogText;
-import com.idleo.controlplane.StripeApi;
+import com.idleo.controlplane.billing.StripeApi;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,5 +1,8 @@
-package com.idleo.controlplane;
+package com.idleo.controlplane.billing;
 
+import com.idleo.controlplane.Money;
+import com.idleo.controlplane.OutsideService;
+import com.idleo.controlplane.OutsideServices;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;

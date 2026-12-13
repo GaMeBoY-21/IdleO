@@ -4,8 +4,8 @@ import static org.mockito.Mockito.mock;
 
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
-import com.idleo.controlplane.FinancialYear;
 import com.idleo.controlplane.Words;
+import com.idleo.controlplane.billing.FinancialYear;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;

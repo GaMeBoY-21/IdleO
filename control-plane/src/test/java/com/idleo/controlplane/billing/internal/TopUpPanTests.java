@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
-import com.idleo.controlplane.FinancialYear;
+import com.idleo.controlplane.billing.FinancialYear;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
