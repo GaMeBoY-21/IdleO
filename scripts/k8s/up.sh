@@ -45,9 +45,12 @@ if [[ "$gitops" == true ]]; then
   [[ -n "$branch" ]] || fail "HEAD isn't on a branch; check one out (or set GITOPS_BRANCH)"
   [[ -z "$(git status --porcelain -- deploy .sops.yaml templates/development.yaml control-plane/local-sign-in.json)" ]] ||
     fail "deploy/ has changes that aren't committed: Flux reads the cluster from GitHub, so commit and push them first"
-  remote="$(git ls-remote "$flux_repository" "refs/heads/$branch" | cut -f1)"
-  [[ "$remote" == "$commit" ]] ||
-    fail "$branch on GitHub is ${remote:-missing}, not this commit ($commit): push it first (Flux reads the cluster from there)"
+  # On the branch, not necessarily its newest: Flux clones a pinned commit with the branch's whole history, so a push
+  # during a run (a deploy commit, another change) doesn't fail it.
+  git fetch --quiet "$flux_repository" "refs/heads/$branch" 2>/dev/null ||
+    fail "$branch isn't on GitHub: push it first (Flux reads the cluster from there)"
+  git merge-base --is-ancestor "$commit" FETCH_HEAD ||
+    fail "this commit ($commit) isn't on $branch on GitHub: push it first (Flux reads the cluster from there)"
 fi
 
 if [[ -f private/local/control-plane.pid ]] && kill -0 "$(cat private/local/control-plane.pid)" 2>/dev/null; then
