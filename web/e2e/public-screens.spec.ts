@@ -347,7 +347,7 @@ test.describe("the way into the app", () => {
     await page.getByRole("link", { name: "terms" }).click();
     await expect(page).toHaveURL(`${SITE}/terms/`);
     await expect(page.getByRole("heading", { level: 1, name: "Terms" })).toBeVisible();
-    await expect(page.getByText("Being drafted.")).toBeVisible();
+    await expect(page.getByText(/^Version pilot-2026-12\./)).toBeVisible();
   });
 
   test("the old landing page redirects to the front door, and neither build serves the other's pages", async ({

@@ -38,6 +38,11 @@ export interface BuildEnv {
   VITE_FIREBASE_API_KEY?: string | undefined;
   VITE_FIREBASE_AUTH_DOMAIN?: string | undefined;
   VITE_FIREBASE_PROJECT_ID?: string | undefined;
+  /**
+   * Whether a phone code signs in, and can be added as a way in (ADR 0068): `on` (the default), or `off` where nobody has
+   * set up texting codes, as production's invite-only pilot hasn't (ADR 0070).
+   */
+  IDLEO_PHONE_SIGN_IN?: string | undefined;
 }
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
@@ -138,6 +143,9 @@ export function buildSettingsProblems(env: BuildEnv): string[] {
     problems.push(
       "a production build enforces the Credit page's policy; IDLEO_CHECKOUT_CSP=report-only is for staging",
     );
+  }
+  if (!["on", "off"].includes(env.IDLEO_PHONE_SIGN_IN ?? "on")) {
+    problems.push(`IDLEO_PHONE_SIGN_IN must be on or off, not ${env.IDLEO_PHONE_SIGN_IN}`);
   }
   problems.push(...siteSettingsProblems(env));
   if (auth === "oidc-mock" && (!env.VITE_OIDC_ISSUER || !env.VITE_OIDC_CLIENT_ID)) {

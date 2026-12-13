@@ -243,6 +243,11 @@ def sign_in(keys, folder):
         problems.append(
             "Firebase's email-link sign-in is off (Authentication > Sign-in method > Email/Password > Email link)"
         )
+    status, google = call(
+        f"{base}/admin/v2/projects/{account['project_id']}/defaultSupportedIdpConfigs/google.com", headers=bearer(token)
+    )
+    if status == 404 or (status == 200 and not google.get("enabled")):
+        problems.append("Firebase's Google sign-in is off (Authentication > Sign-in method > Google)")
     return problems
 
 

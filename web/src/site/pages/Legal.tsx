@@ -10,6 +10,15 @@ export const LEGAL_TITLES: Record<LegalPage["page"], string> = {
   refunds: "Refunds",
 };
 
+/** What each page says, for search results and links, once it has a text. */
+export const LEGAL_DESCRIPTIONS: Record<LegalPage["page"], (name: string) => string> = {
+  terms: (name) => `The terms for using ${name}: who may use it, what isn't allowed, and what we promise.`,
+  privacy: (name) => `What ${name} keeps about you, why, for how long, and how to see it or delete it.`,
+  "host-terms": (name) =>
+    `What hosts agree to when ${name} runs renters' jobs on their machines, and how earnings work.`,
+  refunds: (name) => `When ${name} gives credit back for a session, and how refunds work.`,
+};
+
 const NOTE: Record<LegalPage["page"], string> = {
   terms: "The terms will be here before the first outside tester signs in.",
   privacy: "The privacy notice will be here before the first outside tester signs in.",

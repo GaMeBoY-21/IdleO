@@ -9,7 +9,7 @@ resources:
   - policies.yaml
   - idleo.yaml
   - notifications.yaml
-# What Flux fills into the release's values (idleo.yaml): IDLEO_DOMAIN, IDLEO_SERVER_ADDRESS and IDLEO_MARKETS_START_CLOSED.
+# What Flux fills into the release's values (idleo.yaml): IDLEO_DOMAIN, IDLEO_SERVER_ADDRESS, IDLEO_MARKETS_START_CLOSED and IDLEO_PILOT.
 configMapGenerator:
   - name: idleo-environment
     namespace: flux-system

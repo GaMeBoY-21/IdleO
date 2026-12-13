@@ -32,6 +32,8 @@ import { ROW } from "./NameRow";
 import { ChangeThemElsewhere, EDITS, PasskeysIntro } from "./WaysInParts";
 
 const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
+/** Phone only where the build offers it (IDLEO_PHONE_SIGN_IN): one already linked is still shown, to be removed. */
+const PHONE_OFFERED = import.meta.env.IDLEO_PHONE_SIGN_IN !== "off";
 const WAYS: readonly WayIn[] = ["google", "email", "phone"];
 const GMAIL = /@(gmail|googlemail)\.com$/i;
 
@@ -175,7 +177,7 @@ export function WaysIn({ me }: { me: Me }) {
         </div>
       )}
       <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
-        {WAYS.map((way) => {
+        {WAYS.filter((way) => PHONE_OFFERED || way !== "phone" || ways.includes(way)).map((way) => {
           const has = ways.includes(way);
           // The account's email is said here, and only here: on its own row, or on Google's when that's how it came.
           const detail =

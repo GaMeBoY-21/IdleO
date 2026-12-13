@@ -45,6 +45,8 @@ spring:
     placeholders:
       # Whether a new database starts with every country closed (V119; production's launch.sh --closed).
       markets-start-closed: ${IDLEO_MARKETS_START_CLOSED:false}
+      # Whether a new database starts the invite-only pilot, with top-ups and payouts paused (V120; production's pilot).
+      pilot: ${IDLEO_PILOT:false}
   modulith:
     events:
       jdbc:
@@ -830,19 +832,20 @@ legal:
   # even an admin, shortens it but a legal order (audited). LEGAL(confirm)
   erasure:
     waiting-period: 7d
-  # Each set of legal pages, by the markets that use it (ADR 0066, LegalTexts). A version with "draft" in it isn't a lawyer's
-  # text yet: no country opens on one, and the prod profile refuses to start while an open country has one. LEGAL(confirm)
+  # Each set of legal pages, by the markets that use it (ADR 0066, LegalTexts). A version with "draft" in it isn't final
+  # yet: no country opens on one, and the prod profile refuses to start while an open country has one. India's are the
+  # pilot's own short texts (ADR 0070), until a lawyer's replace them. LEGAL(confirm)
   texts:
     in:
       terms-version: ${LEGAL_TEXTS_IN_TERMS:${legal.notices.terms-version}}
       privacy-version: ${LEGAL_TEXTS_IN_PRIVACY:${legal.notices.privacy-version}}
-      host-terms-version: ${LEGAL_TEXTS_IN_HOST_TERMS:2026-12-draft}
-      refund-policy-version: ${LEGAL_TEXTS_IN_REFUND_POLICY:2026-12-draft}
-  # The Terms and the privacy notice in force (their text is the lawyer's; the pages say "Being drafted." until then).
+      host-terms-version: ${LEGAL_TEXTS_IN_HOST_TERMS:pilot-2026-12}
+      refund-policy-version: ${LEGAL_TEXTS_IN_REFUND_POLICY:pilot-2026-12}
+  # The Terms and the privacy notice in force (their text is docs/site/legal/<set>/; a page with none says "Being drafted.").
   # A person accepts both, once, before anything else; changing a version here makes the app ask everyone once more
   # on their next visit. LEGAL(confirm)
   notices:
-    terms-version: 2026-10-draft
-    privacy-version: 2026-10-draft
+    terms-version: pilot-2026-12
+    privacy-version: pilot-2026-12
     # Who may have an account: the person confirms they are this old, once, with their first acceptance. LEGAL(confirm)
     minimum-age: 18

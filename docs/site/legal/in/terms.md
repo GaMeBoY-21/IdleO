@@ -1,0 +1,41 @@
+Version pilot-2026-12. These terms are for {{product}}'s invite-only pilot in India. They are short on purpose: the pilot is small, free and still being built. When it changes into a paid service, we'll write new terms and ask you to accept them before anything changes for you.
+
+## What the pilot is
+
+{{product}} lets people rent time on other people's NVIDIA RTX laptops and desktops to run their own jobs, such as training or fine-tuning a model. During the pilot:
+
+- **It's by invitation.** You need an invite code to use it, and we may stop inviting people at any time.
+- **It's free.** Everyone runs on free credit we give. You can't pay us, and nobody is charged real money. Free credit has no cash value, can't be swapped for money or moved to someone else, and runs out 90 days after we give it.
+- **Hosts aren't paid yet.** What a host earns is recorded and paid out later (the host terms say how).
+- **It's run by one person.** {{product}} is not a company yet. Our grievance officer, named on the [Contact page](/contact/), is the person responsible for it.
+
+## Who may use it
+
+You must be at least 18, live in India, and use {{product}} for yourself or for work you're allowed to do. One account per person. Keep your sign-in to yourself: what's done from your account is your responsibility.
+
+## What you may not do
+
+Don't use {{product}} to break the law or to harm anyone, including the hosts whose machines run your jobs. In particular, don't:
+
+- run anything that attacks, scans or tries to get out of the sandbox, the host's machine or network, or ours;
+- mine cryptocurrency, send spam, or run anything that hides what it is;
+- process material that's illegal, that abuses children, or that you have no right to use;
+- try to find out who a host or another renter is.
+
+We watch for this. We may stop a session, hold an account or close it, and we keep the records the [privacy notice](/privacy/) describes. If we act against your account you can ask us to look again, and someone who didn't make the decision will.
+
+## Your work
+
+Your files, code and results stay yours. We use them only to run your jobs: your inputs are sent to the machine that runs the job and deleted from it when the session ends, and your results are kept for 30 days so you can download them. Keep your own copies of anything that matters.
+
+## No guarantees
+
+The pilot is offered as it is, for free. Machines go offline, jobs fail, and we may change or pause features, or end the pilot, at any time; we'll tell you by email before we end it. As far as the law allows, we aren't responsible for lost work, lost time or anything that follows from them.
+
+## Ending
+
+You can delete your account at any time in Account. We can close an account that breaks these terms. Either way, the privacy notice says what we keep and for how long.
+
+## Questions and complaints
+
+Write to our grievance officer (details on the [Contact page](/contact/)). We answer within 28 days. These terms are governed by the laws of India.

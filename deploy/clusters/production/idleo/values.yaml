@@ -11,6 +11,8 @@ domain: ${IDLEO_DOMAIN}
 markets:
   startClosed: "${IDLEO_MARKETS_START_CLOSED}"
 
+pilot: "${IDLEO_PILOT}"
+
 controlPlane:
   profiles: prod,cluster
   # Beside the addresses the domain gives (the chart's configmap.yaml); every secret is in idleo-control-plane.

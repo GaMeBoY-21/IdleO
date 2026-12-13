@@ -9,6 +9,8 @@ scripts/go-online/launch.sh        # once preflight says ready: about two hours
 
 **Nothing from this runbook is ever committed** except the three public files it names (`.sops.yaml`, `deploy/clusters/production/agents-root.pem` and `agent/release-keys/release.pub`). Keys go in `private/go-online/` (gitignored), and then in your password manager. Nobody ever asks you for a key in chat.
 
+**The pilot (ADR 0070)** is the first one or two months: invited friends, on free credit, with no money in or out. So production doesn't need Razorpay, RazorpayX, phone sign-in or a code-signing certificate yet, and preflight doesn't ask for them. `IDLEO_PILOT=true` in `deploy/clusters/production/server.env` makes its database start with top-ups and payouts paused, which can't run again until their provider's keys are set, and builds the sites without phone sign-in. Sign-up is invite-only, as production always is. The console says what's off beside India ("Free credit only · payouts off"); renters' Credit page and hosts' Earnings say it in their own words. going-live-payments.md is what ends it.
+
 **What it costs:** the droplet, $48 a month (Basic, 4 vCPU, 8 GB, 160 GB in BLR1; digitalocean.com/pricing/droplets, read 2026-12-10), plus the domain. Everything else runs on free plans: Cloudflare (DNS, Pages, the WAF, R2 up to 10 GB), Tailscale, Firebase (up to 50,000 monthly users), Resend (100 emails a day), Grafana Cloud and UptimeRobot.
 
 **The order:**
@@ -91,10 +93,10 @@ Sign-in is your Google Cloud project's Identity Platform (Firebase), as for the 
 
 1. **The web app's three settings:** the same project's API key, auth domain and project id as in identity-provider-setup.md, section 7. They go in `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` and `FIREBASE_PROJECT_ID`.
 2. **The authorised domains:** Firebase console → **Authentication → Settings → Authorized domains → Add domain**. Add the domain, `app.<domain>`, `host.<domain>` and `admin.<domain>`, and keep `localhost`.
-3. **Email-link sign-in** on: **Authentication → Sign-in method → Email/Password**, with **Email link (passwordless sign-in)** turned on and password sign-in off.
-4. **Google sign-in for everyone:** on the OAuth consent screen (Google Auth Platform → **Audience**), press **Publish app**, so it's "In production". While it's in Testing, only the test users you listed can sign in with Google. With only the basic scopes we use (email, profile, openid), Google doesn't review it.
+3. **Email-link sign-in** on (preflight checks it, and Google's below): **Authentication → Sign-in method → Email/Password**, with **Email link (passwordless sign-in)** turned on and password sign-in off.
+4. **Google sign-in for everyone:** **Authentication → Sign-in method → Google** turned on, and on the OAuth consent screen (Google Auth Platform → **Audience**), press **Publish app**, so it's "In production". While it's in Testing, only the test users you listed can sign in with Google. With only the basic scopes we use (email, profile, openid), Google doesn't review it.
 5. **The service account's key:** make one as identity-provider-setup.md section 12 says (`idleo-erasure`, the role Identity Toolkit Admin and nothing else). Save the downloaded JSON file as `private/go-online/firebase-admin.json` and delete the download. Production uses it to erase accounts, and the smoke test uses it to sign in its two test people by email link, without a mailbox.
-6. **Phone sign-in** is optional. If you want it, set it up as ADR 0068 says: SMS to India only, reCAPTCHA on Enforce, and a budget alert. Each text costs money.
+6. **Phone sign-in** isn't in the pilot: its sites are built without it (`IDLEO_PILOT`). After the pilot, set it up as ADR 0068 says (SMS to India only, reCAPTCHA on Enforce, and a budget alert; each text costs money), then set `IDLEO_PILOT=false` so the next build offers it.
 
 ## Email
 
@@ -139,9 +141,9 @@ India's IT Rules and the DPDP Act need a named grievance officer on Contact and 
 
 ## The legal texts
 
-Production refuses to start while an open country's legal texts are drafts, because people would be agreeing to placeholders. The rehearsal on the Mac's cluster stopped exactly there, and on nothing else. India's set needs four pages, each a lawyer's text: the terms, the privacy notice, the host terms and the refund policy. Put each in `docs/site/legal/in/` and set its version in the control plane's settings, as docs/site/legal/README.md says. Everyone is then asked to accept them once. LEGAL(confirm)
+Production refuses to start while an open country's legal texts are drafts, because people would be agreeing to placeholders. India's set is four pages: the terms, the privacy notice, the host terms and the refund policy, in `docs/site/legal/in/` with their versions in the control plane's settings (docs/site/legal/README.md). For the pilot they're its own short texts, version `pilot-2026-12`: an invite-only free pilot, what we keep and why, how to delete it, earnings paid later, and the grievance officer for questions. Preflight checks they're there and not drafts. A lawyer's replace them, with new versions, before paying or payouts open; everyone is then asked to accept them once. LEGAL(confirm)
 
-They can come after launch: `launch.sh --closed` puts production online with every country closed, so every step is proven on the real server while the lawyer finishes. Preflight then lists them as **later** (`preflight.sh --closed`). Once they're in and pushed, open India in the console (**Platform → Countries**, markets.md), which refuses while they're drafts, and run `scripts/go-online/smoke.sh` for a job end to end.
+A set of texts can also come after launch: `launch.sh --closed` puts production online with every country closed, and preflight then lists the texts as **later** (`preflight.sh --closed`). Once they're in and pushed, open India in the console (**Platform → Countries**, markets.md), which refuses while they're drafts, and run `scripts/go-online/smoke.sh` for a job end to end.
 
 ## Production's own keys
 
@@ -156,7 +158,7 @@ Three, made on this Mac, each once:
 With preflight saying ready, on a network that lets Tailscale through:
 
 ```sh
-caffeinate -dimsu scripts/go-online/launch.sh            # India open from the start: its legal texts must be final
+caffeinate -dimsu scripts/go-online/launch.sh            # the pilot: India open from the start, on its pilot texts
 caffeinate -dimsu scripts/go-online/launch.sh --closed   # every country closed until two admins open India
 ```
 
@@ -208,7 +210,7 @@ It printed what failed and what to do, and the step to carry on from: `scripts/g
 5. **Grafana's dashboards:** import `ops/grafana/dashboards/*.json` (monitoring.md, step 3).
 6. **Tailscale's key expiry** off for `idleo-production` (above).
 7. **The Windows app's first release** (below).
-8. **With `--closed`, India,** once its lawyer's texts are in and pushed: **Platform → Countries → India → Open**, for renting and for hosting (markets.md). Another admin approves, or it waits a day. Then `scripts/go-online/smoke.sh`, for a job end to end.
+8. **With `--closed`, India,** once its texts are in and pushed: **Platform → Countries → India → Open**, for renting and for hosting (markets.md). Another admin approves, or it waits a day. Then `scripts/go-online/smoke.sh`, for a job end to end.
 9. **A laptop on another network:** invite a host (`ops.sh create-invites`, invites.md), install the app from `https://host.<domain>`, rent it out, and run a job on it from a renter account.
 10. **Put away:** `private/age/production.agekey`, `private/go-online/made.env`, `private/go-online/tofu/` and `private/go-online/ca/root.key`, each in the password manager or on the USB drives, then delete the age key and the root key here.
 11. **Delete the Grafana rules token** (`alert-rules` → its token → Delete). Make another for the next change to the alerts.

@@ -103,6 +103,10 @@ markets:
   # scripts/go-online/launch.sh --closed writes true in its server.env; it's read once, when the database is made.
   startClosed: false
 
+# Whether a new database starts the invite-only pilot, with top-ups and payouts paused (migration V120, ADR 0070), for the
+# migration Job. Production's server.env says true; it's read once, when the database is made.
+pilot: false
+
 scanner:
   # Renters' own images are off until the scanner is measured on the real server (ADR 0042).
   enabled: false

@@ -17,6 +17,10 @@ export IDLEO_SITE_URL="https://$domain" IDLEO_APP_URL="https://app.$domain" IDLE
 export VITE_API_URL="https://api.$domain" VITE_STORAGE_URL="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
 export VITE_CHECKOUT_URL=https://checkout.razorpay.com/v1/checkout.js VITE_AUTH=firebase
 export VITE_FIREBASE_API_KEY="$FIREBASE_API_KEY" VITE_FIREBASE_AUTH_DOMAIN="$FIREBASE_AUTH_DOMAIN" VITE_FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
+# The invite-only pilot (ADR 0070, deploy/clusters/production/server.env) signs in with Google and an email link only.
+if [[ "$(sed -n 's/^IDLEO_PILOT=//p' deploy/clusters/production/server.env)" == true ]]; then
+  export IDLEO_PHONE_SIGN_IN=off
+fi
 cd web
 pnpm install --frozen-lockfile
 pnpm build

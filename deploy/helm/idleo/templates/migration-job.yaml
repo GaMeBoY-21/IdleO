@@ -48,6 +48,8 @@ spec:
                   key: password
             - name: IDLEO_MARKETS_START_CLOSED
               value: {{ .Values.markets.startClosed | toString | quote }}
+            - name: IDLEO_PILOT
+              value: {{ .Values.pilot | toString | quote }}
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
           {{- include "idleo.containerSecurity" . | nindent 10 }}

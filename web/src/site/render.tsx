@@ -8,7 +8,7 @@ import { Earn } from "./pages/Earn";
 import { Help, laptop } from "./pages/Help";
 import { Gpus } from "./pages/Gpus";
 import { Landing } from "./pages/Landing";
-import { Legal, LEGAL_TITLES } from "./pages/Legal";
+import { Legal, LEGAL_DESCRIPTIONS, LEGAL_TITLES } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { Rent } from "./pages/Rent";
 import { Contact } from "./pages/Contact";
@@ -113,7 +113,10 @@ export function pages(context: SiteContext): PageDef[] {
   const legal = context.legal.map((page) => ({
     path: page.path,
     title: `${LEGAL_TITLES[page.page]} · ${brand.name}`,
-    description: `${LEGAL_TITLES[page.page]} of ${brand.name}${page.html === null ? ", being drafted" : ""}.`,
+    description:
+      page.html === null
+        ? `${LEGAL_TITLES[page.page]} of ${brand.name}, being drafted.`
+        : LEGAL_DESCRIPTIONS[page.page](brand.name),
     body: <Legal page={page} apiUrl={context.apiUrl} />,
     islands: page.page === "privacy" ? ["grievance" as const] : [],
   }));

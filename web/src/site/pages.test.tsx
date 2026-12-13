@@ -131,10 +131,11 @@ describe("the public pages", () => {
     expect(gpus.match(/typical/gi)?.length).toBeGreaterThanOrEqual(16);
   });
 
-  it("leave terms and privacy as placeholders, and contact as a form with the grievance officer", () => {
+  it("show India's pilot texts, each with its version, and contact as a form with the grievance officer", () => {
     for (const path of ["/terms/", "/privacy/", "/host-terms/", "/refunds/"]) {
       const html = all.find(({ page }) => page.path === path)!.html;
-      expect(text(html)).toContain("Being drafted.");
+      expect(text(html)).toContain("Version pilot-2026-12.");
+      expect(text(html)).not.toContain("Being drafted.");
     }
     const contact = all.find(({ page }) => page.path === "/contact/")!.html;
     expect(contact).toContain('name="topic"');

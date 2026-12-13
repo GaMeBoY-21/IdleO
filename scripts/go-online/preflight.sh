@@ -66,7 +66,7 @@ echo "The legal texts"
 # its version in legal.texts.in (docs/site/legal/README.md).
 problems=()
 for page in terms privacy host-terms refunds; do
-  [[ -s "$root/docs/site/legal/in/$page.md" ]] || problems+=("a lawyer's text for docs/site/legal/in/$page.md")
+  [[ -s "$root/docs/site/legal/in/$page.md" ]] || problems+=("a text for docs/site/legal/in/$page.md")
 done
 grep -qE '^ +(terms|privacy|host-terms|refund-policy)-version: .*draft' "$root/control-plane/src/main/resources/application.yaml" &&
   problems+=("each text's own version in place of the drafts', in legal.texts.in and legal.notices (control-plane/src/main/resources/application.yaml)")
@@ -99,8 +99,12 @@ if [[ -s "$root/agent/release-keys/release.pub" ]]; then ready "the Windows app'
 fi
 
 echo
-echo "Not needed yet: Razorpay. Production runs on free credit and refuses Razorpay's test keys; going-live-payments.md says"
-echo "what live payments need. Their webhook will be https://api.$(domain)/v1/payments/razorpay/webhook"
+if [[ "$(sed -n 's/^IDLEO_PILOT=//p' "$root/deploy/clusters/production/server.env")" == true ]]; then
+  echo "Not needed in the pilot (ADR 0070): Razorpay, RazorpayX, phone sign-in and a code-signing certificate. It runs on free"
+  echo "credit, top-ups and payouts paused, and its sites offer Google and an email link. going-live-payments.md ends it."
+else
+  echo "The pilot is over (IDLEO_PILOT isn't true): going-live-payments.md says what payments, payouts and phone sign-in need."
+fi
 echo
 if ((left == 0)); then say "ready: run scripts/go-online/launch.sh$($closed && echo ' --closed')"; else
   say "not ready yet: the first TO DO is the next thing to do"

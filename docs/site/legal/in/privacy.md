@@ -1,0 +1,37 @@
+Version pilot-2026-12. This notice is for {{product}}'s invite-only pilot in India: what we keep about you, why, for how long, and how you can see it or delete it. We keep as little as we can, we never sell it, and we never use it for advertising.
+
+## What we keep, and why
+
+- **Your account:** your email address, the name you give, how you sign in (Google, an email link, and any passkey you add), your country, time zone and language, and which invite code you used. We need these to let you in and to tell you what's happening with your jobs.
+- **Your jobs:** what you booked, when it ran, on which machine, what it cost in free credit, and your files: the inputs you upload and the results it makes. We need these to run the job and show you its results.
+- **Your machines, if you host:** each machine's name, its GPU and driver, its price and settings, when it was online, its self-tests, and what it earned. We need these to send it work and record its earnings.
+- **Credit:** every amount of free credit given, spent and earned, in a ledger. We keep money records like these for 8 years, because records of what was charged and earned have to be kept.
+- **Security:** a log of sign-ins and important changes to your account, with the internet address and device, and signals of misuse from running jobs. We keep it to protect you, hosts and the service.
+- **What you write to us:** support messages and our answers.
+
+We don't collect anything we don't need for these, and nothing tracks you: the sites keep only what they need to work (that you're signed in, and choices such as light or dark).
+
+## Who else handles it
+
+Only the services that run {{product}}, each for its own part:
+
+- **Google Firebase**, for signing in: your email, name and sign-in times.
+- **Resend**, to send our emails: your address and the email.
+- **DigitalOcean**, whose server in Bengaluru holds our database, and **Cloudflare**, which serves our sites and stores uploaded files and results.
+- **Grafana Cloud**, which keeps our server's logs and measurements for 14 days, with ids rather than names or email addresses.
+- **The host whose machine runs your job** gets your job's inputs while it runs, inside a sandbox, and they are deleted when the session ends. Hosts never learn who you are, and you never learn who they are.
+
+We don't take payments during the pilot, so no payment company has your details.
+
+## How long we keep it
+
+While your account is open, and then: support messages a year after they're resolved, the security log a year, results 30 days after a session ends, and money records 8 years. Backups of the database are kept for 30 days, so something deleted can stay in a backup that long before it's gone too.
+
+## What you can do
+
+- **See it:** Account > Download my data gives you a copy of everything we hold about you, at once.
+- **Correct it:** change your name, country and time zone in Account, or write to us for anything else.
+- **Delete it:** Account > Delete account. You have 7 days to change your mind, then we delete your account and everything that identifies you, except the money records the law makes us keep, which are left with no name or email on them. If you host and have earnings that haven't been paid yet, you'll be asked to choose first: wait for payouts to open, or give the earnings up.
+- **Take back your consent or complain:** write to our grievance officer, named below. We answer within 28 days. If you're not satisfied, you can complain to the Data Protection Board of India.
+
+You must be at least 18 to use {{product}}.
