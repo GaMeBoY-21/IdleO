@@ -29,6 +29,9 @@ import org.springframework.web.servlet.HandlerMapping;
  * never uses up the person's other requests, and nothing is free. Real visits' vitals ({@code POST /v1/vitals}) count
  * per address against {@code limits.vitals-per-minute} (30), apart from everything else (ADR 0036). The console's search
  * box asks as an admin types, so it counts per admin against {@code limits.admin-searches-per-minute} (120; ADR 0052).
+ * Whether a username is free is asked as a person types too, so it counts per person against {@code
+ * limits.username-checks-per-minute} (20) and {@code -per-hour} (120) as well, so names can't be listed by guessing
+ * (ADR 0077).
  *
  * <p>Which call a request is comes from the route it reached ({@link HandlerMapping#BEST_MATCHING_PATTERN_ATTRIBUTE}),
  * never from the spelling of its path, so a percent-encoded path is counted like the plain one.
@@ -47,6 +50,7 @@ class RequestLimits implements HandlerInterceptor {
     private static final String SUPPORT_TICKETS = "/v1/support/tickets";
     private static final String SUPPORT_REPLIES = "/v1/support/tickets/{id}/messages";
     private static final String WAITLIST = "/v1/public/country-waitlist";
+    private static final String USERNAME_CHECKS = "/v1/usernames/{name}/availability";
     private static final Duration MINUTE = Duration.ofMinutes(1);
     private static final Duration HOUR = Duration.ofHours(1);
 
@@ -86,6 +90,10 @@ class RequestLimits implements HandlerInterceptor {
         if (request.getMethod().equals("POST")
                 && (route.equals(SUPPORT_TICKETS) || route.equals(SUPPORT_REPLIES) || route.equals(WAITLIST))) {
             check("support:" + who, HOUR, limits.supportMessagesPerHour(), now);
+        }
+        if (route.equals(USERNAME_CHECKS)) {
+            check("username-checks:" + who, MINUTE, limits.usernameChecksPerMinute(), now);
+            check("username-checks-hourly:" + who, HOUR, limits.usernameChecksPerHour(), now);
         }
         if (request.getMethod().equals("POST") && route.equals(HOST_LINKS)) {
             check("host-links:ip:" + request.getRemoteAddr(), HOUR, limits.hostLinksPerHour(), now);

@@ -31,6 +31,18 @@ vi.mock("@/api/markets", () => ({
   useMarkets: () => ({ data: { countries: [{ country: "IN" }, { country: "DE" }] } }),
 }));
 
+vi.mock("@/api/usernames", async (actual) => ({
+  ...(await actual<typeof import("@/api/usernames")>()),
+  useUsernameCheck: () => ({ answer: undefined, checking: false, error: null }),
+  useChooseUsername: () => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+}));
+
 vi.mock("@/api/queries", () => ({
   useMeAfterPaint: () => account.me,
   useCachedMe: () => ({ displayName: "Asha" }),

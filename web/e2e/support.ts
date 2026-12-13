@@ -37,9 +37,29 @@ export async function signIn(page: Page, user: string, path = "/", origin = ""):
   await page.getByLabel("Email", { exact: true }).fill(`${user}@example.com`);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  if (new URL(page.url()).pathname === "/username/") {
+    await chooseUsername(page, user);
+  }
   if (path !== "/" || new URL(page.url()).pathname !== "/") {
     await page.goto(`${origin}${path}`);
   }
+}
+
+/**
+ * The first sign-in's username step (ADR 0077), for an account the stack hasn't named: the sign-in name made into a
+ * username, with a few letters of its own so a run beside an older one doesn't find it taken.
+ */
+export async function chooseUsername(page: Page, user: string): Promise<void> {
+  const own = Math.random().toString(36).slice(2, 6).replace(/\d/g, "x");
+  const name = `${user
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .slice(0, 14)}_${own}`;
+  await page.getByLabel("Username").fill(name);
+  await expect(page.getByText(`@${name} is free.`)).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL((url) => url.pathname !== "/username/");
 }
 
 /** How the fake API answers one path: data, a status with a problem detail, or nothing (held, to show loading). */

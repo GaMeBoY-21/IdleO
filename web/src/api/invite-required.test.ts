@@ -10,12 +10,12 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 describe("an account without an invite code", () => {
   it("is taken to the invite step, and brought back to where it was", () => {
     window.history.replaceState(null, "", "/credit/?x=1");
-    expect(sendToInviteStep(inviteRequired())).toBe(true);
+    expect(sendToInviteStep(inviteRequired())).toBe("/invite/");
     expect(window.location.pathname + window.location.search).toBe("/invite/?next=%2Fcredit%2F%3Fx%3D1");
   });
 
   it("is taken from Home to the plain invite step", () => {
-    expect(sendToInviteStep(inviteRequired())).toBe(true);
+    expect(sendToInviteStep(inviteRequired())).toBe("/invite/");
     expect(window.location.pathname + window.location.search).toBe("/invite/");
   });
 
@@ -27,9 +27,15 @@ describe("an account without an invite code", () => {
 
   it("leaves every other error alone", () => {
     window.history.replaceState(null, "", "/credit/");
-    expect(sendToInviteStep(ApiError.of(403, { type: "/problems/account-suspended" }))).toBe(false);
-    expect(sendToInviteStep(new Error("network"))).toBe(false);
+    expect(sendToInviteStep(ApiError.of(403, { type: "/problems/account-suspended" }))).toBeUndefined();
+    expect(sendToInviteStep(new Error("network"))).toBeUndefined();
     expect(window.location.pathname).toBe("/credit/");
+  });
+
+  it("is taken to choose a username when it has none (ADR 0077), and brought back after", () => {
+    window.history.replaceState(null, "", "/book/");
+    expect(sendToInviteStep(ApiError.of(403, { type: "/problems/username-required" }))).toBe("/username/");
+    expect(window.location.pathname + window.location.search).toBe("/username/?next=%2Fbook%2F");
   });
 
   it("is waiting from then on, whatever the cache said", async () => {

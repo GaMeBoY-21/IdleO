@@ -7471,6 +7471,68 @@ paths:
         idToken: []
       tags:
       - adminUsers
+  /admin/v1/users/{id}/usernames:
+    get:
+      operationId: adminUsernamesHistory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameHistory"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminUsernames
+  /admin/v1/users/{id}/usernames/reset:
+    post:
+      operationId: adminUsernamesReset
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameHistory"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminUsernames
   /admin/v1/views:
     get:
       operationId: adminSavedViewsList
@@ -9228,6 +9290,39 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+  /v1/me/username:
+    put:
+      operationId: usernameChoose
+      parameters:
+      - description: "A unique key for this create request, 1 to 255 visible ASCII\
+          \ characters. A repeat returns the first response; the same key with a different\
+          \ body is refused."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChooseUsernameRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameResponse"
+          description: The account's username now
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - username
   /v1/me/ways-in/{way}/permits:
     post:
       operationId: waysInPermit
@@ -10458,6 +10553,30 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - usage
+  /v1/usernames/{name}/availability:
+    get:
+      operationId: usernameAvailability
+      parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameAvailability"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - username
   /v1/wallet:
     get:
       operationId: walletGet
@@ -16849,6 +16968,10 @@ components:
           enum:
           - host_misconduct
           - other
+        username:
+          type:
+          - string
+          - "null"
         version:
           type: integer
           format: int64
@@ -17653,6 +17776,15 @@ components:
           minLength: 0
       required:
       - vpa
+    ChooseUsernameRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 0
+      required:
+      - username
     CompleteUploadRequest:
       type: object
       properties:
@@ -18860,6 +18992,29 @@ components:
       required:
       - code
       - name
+    HeldName:
+      type: object
+      properties:
+        claimedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        releasedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        releasedBecause:
+          type:
+          - string
+          - "null"
+          enum:
+          - renamed
+          - renamed_by_admin
+      required:
+      - claimedAt
+      - name
     HistoryEntry:
       type: object
       properties:
@@ -19965,6 +20120,15 @@ components:
         unreadNotifications:
           type: integer
           format: int32
+        username:
+          type:
+          - string
+          - "null"
+        usernameChangeableFrom:
+          type:
+          - string
+          - "null"
+          format: date-time
       required:
       - createdAt
       - emailUndeliverable
@@ -20982,6 +21146,11 @@ components:
           - /problems/terms-not-accepted
           - /problems/notices-changed
           - /problems/age-not-confirmed
+          - /problems/username-required
+          - /problems/username-taken
+          - /problems/username-reserved
+          - /problems/username-invalid
+          - /problems/username-change-too-soon
           - /problems/fresh-sign-in-required
           - /problems/number-check-required
           - /problems/email-required
@@ -22987,6 +23156,56 @@ components:
             $ref: "#/components/schemas/UserPasskey"
       required:
       - passkeys
+    UsernameAvailability:
+      type: object
+      properties:
+        detail:
+          type:
+          - string
+          - "null"
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - available
+          - yours
+          - taken
+          - reserved
+          - invalid
+        suggestions:
+          type: array
+          items:
+            type: string
+      required:
+      - name
+      - status
+      - suggestions
+    UsernameHistory:
+      type: object
+      properties:
+        names:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldName"
+        username:
+          type:
+          - string
+          - "null"
+      required:
+      - names
+    UsernameResponse:
+      type: object
+      properties:
+        changeableFrom:
+          type:
+          - string
+          - "null"
+          format: date-time
+        username:
+          type: string
+      required:
+      - username
     VramFromInputView:
       type: object
       properties:

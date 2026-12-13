@@ -204,6 +204,9 @@ limits:
   phone-codes-per-device-per-hour: 5
   phone-codes-per-address-per-hour: 10
   phone-codes-per-day: 200
+  # Checks of whether a username is free, asked as a person types (ADR 0077): per person, so names can't be listed.
+  username-checks-per-minute: 20
+  username-checks-per-hour: 120
 
 # The web app, where a CLI sign-in is approved (ADR 0025): its /cli-login/ page is the link `idleo login` shows.
 # Production sets IDENTITY_WEB_APP_URL; the prod profile refuses plain HTTP or this machine (ProductionSettingsGuard).

@@ -23,9 +23,13 @@ $$ select cast(overlay(overlay(md5(kind || n) placing lpad(to_hex(1764000000000 
                        placing '7' from 13 for 1) as uuid) $$;
 
 -- The renters: old enough for the ordinary limits, the notices accepted, both sides open, ₹5,000 of credit each.
-insert into identity.users (id, status, email, email_verified, display_name, created_at, updated_at, version)
-select pg_temp.id('load-user', n), 'active', 'load-' || n || '@example.com', true, 'Load ' || n,
-       now() - interval '90 days', now(), 1
+insert into identity.users (id, status, email, email_verified, display_name, username, username_chosen_at, created_at,
+                            updated_at, version)
+select pg_temp.id('load-user', n), 'active', 'load-' || n || '@example.com', true, 'Load ' || n, 'load' || n,
+       now() - interval '90 days', now() - interval '90 days', now(), 1
+from generate_series(0, :renters - 1) n on conflict do nothing;
+insert into identity.usernames (name, user_id, claimed_at)
+select 'load' || n, pg_temp.id('load-user', n), now() - interval '90 days'
 from generate_series(0, :renters - 1) n on conflict do nothing;
 insert into identity.external_identities (id, user_id, issuer, subject, created_at, last_sign_in_at, signed_in_at)
 select pg_temp.id('load-identity', n), pg_temp.id('load-user', n), :'issuer', 'load-' || n,

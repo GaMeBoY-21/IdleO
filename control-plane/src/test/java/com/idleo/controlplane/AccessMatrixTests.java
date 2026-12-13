@@ -87,7 +87,9 @@ class AccessMatrixTests {
             "POST /v1/host-links/{id}/deny",
             "linking by approval (ADR 0032): denying only ends the request",
             "POST /v1/me/ways-in/{way}/permits",
-            "not an id (ADR 0068): the way is google, email or phone, and only ever one of the caller's own");
+            "not an id (ADR 0068): the way is google, email or phone, and only ever one of the caller's own",
+            "GET /v1/usernames/{name}/availability",
+            "not an id (ADR 0077): a name typed, answered only available or taken, and limited per person");
 
     /** Bodies that pass validation, so a write reaches its owner check rather than stopping at a 400. */
     private static final Map<String, String> BODIES = Map.ofEntries(

@@ -46,6 +46,7 @@ describe("the kept figures", () => {
       createdAt: "2026-10-01T00:00:00Z",
       signInMethods: ["google"],
       status: "active",
+      username: "asha_k",
       unreadNotifications: 2,
       notices: {
         accepted: true,
@@ -65,6 +66,7 @@ describe("the kept figures", () => {
       "0190a1b2",
       "termsVersion",
       "minimumAge",
+      "asha_k",
     ]) {
       expect(written, `${held} isn't kept in the browser`).not.toContain(held);
     }
@@ -79,6 +81,7 @@ describe("the kept figures", () => {
       emailName: "asha",
       status: "active",
       accepted: true,
+      named: true,
       unreadNotifications: 2,
     });
 

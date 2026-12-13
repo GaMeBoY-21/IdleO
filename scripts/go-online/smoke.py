@@ -214,12 +214,16 @@ class Person:
         return answer
 
     def let_in(self, invite):
-        """Agrees to the notices and uses an invite, once; invite() makes one only when it's needed."""
+        """Agrees to the notices, chooses a username and uses an invite, once; invite() makes one only when it's needed."""
         me = self.ask("GET", "/v1/me")
         if not me["notices"]["accepted"] or not me["notices"]["ageConfirmed"]:
             me = self.ask("POST", "/v1/me/notices", {
                 "termsVersion": me["notices"]["termsVersion"], "privacyVersion": me["notices"]["privacyVersion"],
                 "ageConfirmed": True, "country": "IN"})
+        if me.get("username") is None:
+            # Every account has a username (ADR 0077); the smoke test's own, made from its id, the same every run.
+            name = "smoke" + "".join(chr(97 + int(c, 16) % 26) for c in me["id"].replace("-", "")[-12:])
+            self.ask("PUT", "/v1/me/username", {"username": name}, key=f"username-{name}")
         if not {"renting", "hosting"} <= set(me["unlocked"]):
             me = self.ask("POST", "/v1/me/activate", {"code": invite()})
         self.id = me["id"]

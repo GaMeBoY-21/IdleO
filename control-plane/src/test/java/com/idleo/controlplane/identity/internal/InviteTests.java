@@ -97,12 +97,15 @@ class InviteTests {
 
     @Test
     void aWaitingUserReachesOnlyTheirAccount() throws Exception {
-        var me = body(get("/v1/me").header("Authorization", bearer), 200);
-        assertThat(me).contains("waiting");
+        var read = mvc.perform(get("/v1/me").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse();
+        assertThat(read.getContentAsString()).contains("waiting");
 
         mvc.perform(patch("/v1/me")
                         .header("Authorization", bearer)
-                        .header("If-Match", "\"0\"")
+                        .header("If-Match", read.getHeader("ETag"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"displayName\":\"Asha\"}"))
                 .andExpect(status().isOk());
@@ -175,7 +178,10 @@ class InviteTests {
                         "POST /v1/support/tickets",
                         "GET /v1/support/tickets",
                         "GET /v1/support/tickets/{id}",
-                        "POST /v1/support/tickets/{id}/messages");
+                        "POST /v1/support/tickets/{id}/messages",
+                        // Choosing the username every account has before anything else (ADR 0077).
+                        "GET /v1/usernames/{name}/availability",
+                        "PUT /v1/me/username");
 
         // A spelling that routes to their own account is their own account; one that routes elsewhere is not.
         mvc.perform(get(java.net.URI.create("/v1/m%65")).header("Authorization", bearer))

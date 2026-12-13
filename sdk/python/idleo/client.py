@@ -12,6 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -34,6 +35,7 @@ from idleo._generated.models import (
     UploadDetail,
     UploadList,
     UploadResponse,
+    UsernameAvailability,
     WalletResponse,
 )
 from idleo._http import Transport
@@ -389,6 +391,13 @@ class Client:
     def me(self) -> MeResponse:
         """Who you're signed in as."""
         return self._transport.get("/v1/me", MeResponse)
+
+    def username_available(self, name: str) -> UsernameAvailability:
+        """Whether a username is free: `available`, `yours`, `taken` (with free names like it), `reserved` or `invalid`.
+
+        Your own is `client.me().username`. Choosing or changing it takes a browser's sign-in, in the web app's Account.
+        """
+        return self._transport.get(f"/v1/usernames/{quote(name, safe='')}/availability", UsernameAvailability)
 
     def credit(self) -> WalletResponse:
         """Your balance, what's held for running sessions, and what's available; all in paise."""

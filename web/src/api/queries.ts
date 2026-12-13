@@ -45,7 +45,7 @@ export function createQueryClient(): QueryClient {
     if ((import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin") {
       sendToEmailSignIn(error, () => authStore.signOut("signed-out"));
     }
-    if (sendToInviteStep(error)) {
+    if (sendToInviteStep(error) === "/invite/") {
       client.setQueryData<Me>(keys.me, (me) => (me ? { ...me, status: "waiting" } : me));
     }
     // A part of IdleO is paused, or it's in maintenance (ADR 0056): the frame's banner says so now.

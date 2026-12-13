@@ -94,6 +94,46 @@ class AgeNotConfirmed(IdleoError):
     title = "Age not confirmed"
 
 
+class UsernameRequired(IdleoError):
+    """Choose a username first (HTTP 403)."""
+
+    slug = "username-required"
+    status = 403
+    title = "Choose a username first"
+
+
+class UsernameTaken(IdleoError):
+    """Username taken (HTTP 409)."""
+
+    slug = "username-taken"
+    status = 409
+    title = "Username taken"
+
+
+class UsernameReserved(IdleoError):
+    """Username kept for IdleO (HTTP 422)."""
+
+    slug = "username-reserved"
+    status = 422
+    title = "Username kept for IdleO"
+
+
+class UsernameInvalid(IdleoError):
+    """Username not allowed (HTTP 422)."""
+
+    slug = "username-invalid"
+    status = 422
+    title = "Username not allowed"
+
+
+class UsernameChangeTooSoon(IdleoError):
+    """Username changed recently (HTTP 409)."""
+
+    slug = "username-change-too-soon"
+    status = 409
+    title = "Username changed recently"
+
+
 class FreshSignInRequired(IdleoError):
     """Sign in again first (HTTP 403)."""
 
@@ -930,6 +970,11 @@ __all__ = [
     "TermsNotAccepted",
     "NoticesChanged",
     "AgeNotConfirmed",
+    "UsernameRequired",
+    "UsernameTaken",
+    "UsernameReserved",
+    "UsernameInvalid",
+    "UsernameChangeTooSoon",
     "FreshSignInRequired",
     "NumberCheckRequired",
     "EmailRequired",
@@ -1047,6 +1092,11 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "terms-not-accepted": TermsNotAccepted,
     "notices-changed": NoticesChanged,
     "age-not-confirmed": AgeNotConfirmed,
+    "username-required": UsernameRequired,
+    "username-taken": UsernameTaken,
+    "username-reserved": UsernameReserved,
+    "username-invalid": UsernameInvalid,
+    "username-change-too-soon": UsernameChangeTooSoon,
     "fresh-sign-in-required": FreshSignInRequired,
     "number-check-required": NumberCheckRequired,
     "email-required": EmailRequired,

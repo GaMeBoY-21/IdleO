@@ -78,6 +78,35 @@ public enum Problem {
             "Age not confirmed",
             "An account is only for people of the minimum age in `notices.minimumAge`; confirm it with the first "
                     + "acceptance."),
+    USERNAME_REQUIRED(
+            "username-required",
+            HttpStatus.FORBIDDEN,
+            "Choose a username first",
+            "Every account has a username, which is how people on IdleO see each other (ADR 0077). Until the account "
+                    + "chooses one with PUT /v1/me/username, only the calls that set an account up are open."),
+    USERNAME_TAKEN(
+            "username-taken",
+            HttpStatus.CONFLICT,
+            "Username taken",
+            "Someone has that username, or had it: a name is never given to anyone else. `suggestions` lists free "
+                    + "names like it."),
+    USERNAME_RESERVED(
+            "username-reserved",
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "Username kept for IdleO",
+            "That name is one of ours, a word the sites use, or one nobody may have. `suggestions` lists free names."),
+    USERNAME_INVALID(
+            "username-invalid",
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "Username not allowed",
+            "A username is 3 to 20 of the letters a to z, digits, and single '.' or '_' between them, starting with a "
+                    + "letter, and holds no phone number, email address or way to pay or message. The detail says what "
+                    + "to change."),
+    USERNAME_CHANGE_TOO_SOON(
+            "username-change-too-soon",
+            HttpStatus.CONFLICT,
+            "Username changed recently",
+            "A username can change once every 30 days. `changeableFrom` says when it next can."),
     FRESH_SIGN_IN_REQUIRED(
             "fresh-sign-in-required",
             HttpStatus.FORBIDDEN,

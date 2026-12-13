@@ -8,6 +8,7 @@ export const SHARED_SCREEN_MODULES: Record<string, string> = {
   "/sign-in/finish/": "src/features/sign-in/FinishSignIn.tsx",
   "/agree/": "src/features/agree/Agree.tsx",
   "/invite/": "src/features/invite/Invite.tsx",
+  "/username/": "src/features/username/ChooseUsername.tsx",
   "/account/": "src/features/account/Account.tsx",
   "/account/security/": "src/features/account/Security.tsx",
   "/account/appeal/": "src/features/account/Appeal.tsx",

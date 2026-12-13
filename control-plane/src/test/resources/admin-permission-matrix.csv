@@ -111,6 +111,7 @@ GET /admin/v1/users/{id}/deletion,privacy.read,allow,403,allow,allow,403,allow
 GET /admin/v1/users/{id}/linked-accounts,trust.read,allow,403,403,allow,403,403
 GET /admin/v1/users/{id}/payout-details,verifications.read,allow,403,403,403,allow,allow
 GET /admin/v1/users/{id}/security-events,users.read,allow,allow,allow,allow,allow,allow
+GET /admin/v1/users/{id}/usernames,users.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/views,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/abuse/blocklist-additions/{additionId}/remove,abuse.blocklist,allow,403,403,allow,403,403
 POST /admin/v1/abuse/{id}/blocklist,abuse.blocklist,allow,403,403,allow,403,403
@@ -216,5 +217,6 @@ POST /admin/v1/users/{id}/number-check/refuse,users.suspend,allow,allow,403,allo
 POST /admin/v1/users/{id}/sign-out-everywhere,users.suspend,allow,allow,403,allow,403,403
 POST /admin/v1/users/{id}/suspend,users.suspend,allow,allow,403,allow,403,403
 POST /admin/v1/users/{id}/unsuspend,users.unsuspend,allow,403,403,allow,403,403
+POST /admin/v1/users/{id}/usernames/reset,usernames.reset,allow,403,403,allow,403,403
 POST /admin/v1/views,self,allow,allow,allow,allow,allow,allow
 PUT /admin/v1/table-settings/{table},self,allow,allow,allow,allow,allow,allow

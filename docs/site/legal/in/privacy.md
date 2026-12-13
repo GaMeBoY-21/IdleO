@@ -2,7 +2,7 @@ Version pilot-2026-12. This notice is for {{product}}'s invite-only pilot in Ind
 
 ## What we keep, and why
 
-- **Your account:** your email address, the name you give, how you sign in (Google, an email link, and any passkey you add), your country, time zone and language, and which invite code you used. We need these to let you in and to tell you what's happening with your jobs.
+- **Your account:** your email address, the name you give, the username you choose and the ones you had before (a username is never given to anyone else, so nobody can pass for you), how you sign in (Google, an email link, and any passkey you add), your country, time zone and language, and which invite code you used. We need these to let you in and to tell you what's happening with your jobs.
 - **Your jobs:** what you booked, when it ran, on which machine, what it cost in free credit, and your files: the inputs you upload and the results it makes. We need these to run the job and show you its results.
 - **Your machines, if you host:** each machine's name, its GPU and driver, its price and settings, when it was online, its self-tests, and what it earned. We need these to send it work and record its earnings.
 - **Credit:** every amount of free credit given, spent and earned, in a ledger. We keep money records like these for 8 years, because records of what was charged and earned have to be kept.
@@ -20,7 +20,7 @@ Only the services that run {{product}}, each for its own part:
 - **Resend**, to send our emails: your address and the email.
 - **DigitalOcean**, whose server in Bengaluru holds our database, and **Cloudflare**, which serves our sites and stores uploaded files and results.
 - **Grafana Cloud**, which keeps our server's logs and measurements for 14 days, with ids rather than names or email addresses.
-- **The host whose machine runs your job** gets your job's inputs while it runs, inside a sandbox, and they are deleted when the session ends. Hosts never learn who you are, and you never learn who they are.
+- **The host whose machine runs your job** gets your job's inputs while it runs, inside a sandbox, and they are deleted when the session ends. Hosts never learn who you are, and you never learn who they are: other people see you only by your username.
 
 Google Firebase, Resend, Cloudflare and Grafana Cloud may process your data outside India.
 

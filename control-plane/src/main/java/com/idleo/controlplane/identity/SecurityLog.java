@@ -52,7 +52,13 @@ public interface SecurityLog {
         /** A passkey tap stood in for signing in again, before something that needs a fresh sign-in. */
         PASSKEY_USED,
         /** An empty account was closed so its email or number could move to the person's other account. */
-        ACCOUNT_MOVED;
+        ACCOUNT_MOVED,
+        /** The account chose its first username, or a new one after Trust & Safety reset it (ADR 0077). */
+        USERNAME_CHOSEN,
+        /** The person changed their username; the old one is retired for good. */
+        USERNAME_CHANGED,
+        /** Trust & Safety reset the username: the account chooses a new one at its next request. */
+        USERNAME_RESET;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);

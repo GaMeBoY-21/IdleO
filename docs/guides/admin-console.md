@@ -106,7 +106,7 @@ Every action works the same way:
 ### People and hosts
 
 **Users** (`g u`)
-- **What you see:** search by email, name or id. Each record shows the account, sign-ins, API keys, invite, credit grants, linked accounts (signals only) and notes.
+- **What you see:** search by email, name, `@username` (one they hold or held) or id. Each record shows the account, its username and every name it has held, sign-ins, API keys, invite, credit grants, linked accounts (signals only) and notes.
 - **Actions:**
   - **Suspend** (immediate, never gated).
   - **Reinstate** (gated).
@@ -114,6 +114,8 @@ Every action works the same way:
   - **Reverse a grant** (gated).
   - **Reveal** one masked value, with a reason; it's logged and the person sees it in their export.
   - **Sign out everywhere**.
+  - **Make them choose a new name** (Trust & Safety, `usernames.reset`): for an abusive or impersonating username, with a reason. The name is retired for good, the person is told, and nothing else opens for them until they choose again.
+- **Runbook:** [usernames.md](../runbooks/usernames.md).
 
 **Hosts** (`g h`)
 - **What you see:** listing, agent, GPUs, certificates, score, status history and live telemetry.

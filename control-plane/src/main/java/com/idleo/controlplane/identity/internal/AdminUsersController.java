@@ -51,7 +51,7 @@ class AdminUsersController {
                        as api_keys,
                    (select i.note from identity.invite_codes i where i.used_by = u.id) as invite_note,
                    u.suspension_cause, u.country, u.currency, u.sign_up_country, u.phone_number,
-                   array_to_string(u.ways_in, ',') as ways_in, u.number_check
+                   array_to_string(u.ways_in, ',') as ways_in, u.number_check, u.username
             """;
 
     private static final String SELECT = "select " + SELECT_COLUMNS + " from identity.users u ";
@@ -130,7 +130,9 @@ class AdminUsersController {
             List<String> waysIn,
 
             @Schema(allowableValues = {"email", "support", "refused"}) @Nullable
-            String numberCheck) {}
+            String numberCheck,
+
+            @Nullable String username) {}
 
     /**
      * Suspending: why, in words for the audit log, and the cause, which decides whether the account's payouts are held:
@@ -160,11 +162,15 @@ class AdminUsersController {
             .sort("email", AdminListing.Type.TEXT, "coalesce(u.email, '')")
             .sort("name", AdminListing.Type.TEXT, "coalesce(u.display_name, '')")
             .sort("status", AdminListing.Type.TEXT, "u.status")
+            .sort("username", AdminListing.Type.TEXT, "coalesce(u.username, '')")
             .sortedBy("createdAt", true)
             .filter("query", """
                     u.email ilike '%' || cast(:query as text) || '%'
                     or u.phone_number = cast(:query as text)
                     or u.display_name ilike '%' || cast(:query as text) || '%'
+                    or lower(u.username) = lower(ltrim(cast(:query as text), '@'))
+                    or u.id in (select n.user_id from identity.usernames n
+                                where n.name = lower(ltrim(cast(:query as text), '@')))
                     or u.id::text = lower(cast(:query as text))""")
             .filter("status", "u.status = cast(:status as text)")
             .filter("country", "u.country = cast(:country as text)")
@@ -172,13 +178,15 @@ class AdminUsersController {
             .csv("id", "u.id")
             .csv("email", "u.email")
             .csv("displayName", "u.display_name")
+            .csv("username", "u.username")
             .csv("status", "u.status")
             .csv("createdAt", "u.created_at")
             .csv("country", "u.country")
             .build();
 
     /**
-     * {@code query} is part of an email, a name, or a whole user id; {@code status} is waiting, active or suspended;
+     * {@code query} is part of an email or a name, a whole username (with or without its @, any it held before too), or a
+     * whole user id; {@code status} is waiting, active or suspended;
      * {@code sort} is createdAt, email, name or status, with {@code :asc} or {@code :desc}.
      */
     @RequiresPermission(AdminPermission.USERS_READ)
@@ -379,6 +387,7 @@ class AdminUsersController {
                 rs.getString("ways_in").isEmpty()
                         ? List.of()
                         : List.of(rs.getString("ways_in").split(",")),
-                rs.getString("number_check"));
+                rs.getString("number_check"),
+                rs.getString("username"));
     }
 }

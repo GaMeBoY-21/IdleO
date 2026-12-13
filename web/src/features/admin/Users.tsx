@@ -32,6 +32,7 @@ import { ActionButton, useCan } from "./permissions";
 import { UserTabs } from "./Records";
 import { Reveal } from "./Reveal";
 import { ListBar } from "./Lists";
+import { UsernameSection } from "./UsernameSection";
 import { useListQuery, useListParams, useListView, useDraft } from "./listView";
 
 /** Users (ADR 0027): find them by email, name or id; one opens with what can be done to it. */
@@ -68,7 +69,7 @@ function UserSearch() {
   return (
     <AdminPage title="Users" count={countOf(users, (page) => page.users)}>
       <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
-        <SmallField label="Email, name or id" value={query} onChange={setQuery} width="w-72" />
+        <SmallField label="Email, name, @username or id" value={query} onChange={setQuery} width="w-72" />
         <SmallSelect
           label="Status"
           value={status}
@@ -86,19 +87,30 @@ function UserSearch() {
         query={users}
         what="users"
         items={(page) => page.users}
-        empty={<Empty title="No users match">Try part of an email or a name, or a whole user id.</Empty>}
+        empty={
+          <Empty title="No users match">
+            Try part of an email or a name, a whole @username, or a whole user id.
+          </Empty>
+        }
       >
         {(rows) => (
           <Table
             caption="Users"
             list="users"
-            sorts={{ Email: "email", Name: "name", Status: "status", "Signed up": "createdAt" }}
-            columns={["Email", "Name", "Status", "Signed up", "Last sign-in", ""]}
+            sorts={{
+              Email: "email",
+              Name: "name",
+              Username: "username",
+              Status: "status",
+              "Signed up": "createdAt",
+            }}
+            columns={["Email", "Name", "Username", "Status", "Signed up", "Last sign-in", ""]}
           >
             {rows.map((user) => (
               <Row key={user.id}>
                 <Cell>{user.email ?? "—"}</Cell>
                 <Cell>{user.displayName ?? "—"}</Cell>
+                <Cell>{user.username ? <span translate="no">@{user.username}</span> : "—"}</Cell>
                 <Cell>
                   <UserStatus user={user} />
                 </Cell>
@@ -208,6 +220,7 @@ function UserRecord({ id }: { id: string }) {
                   found.email ? <Reveal key="email" field="email" id={found.id} masked={found.email} /> : "—",
                 ],
                 ["Name", found.displayName ?? "—"],
+                ["Username", found.username ? <span translate="no">@{found.username}</span> : "—"],
                 ["Status", <UserStatus key="status" user={found} />],
                 ["User id", <Id key="id" value={found.id} />],
                 ["Signed up", <RelativeTime key="created" value={found.createdAt} />],
@@ -465,6 +478,7 @@ function UserRecord({ id }: { id: string }) {
           }}
         />
       )}
+      {user.data && <UsernameSection user={user.data} />}
       {user.data && <UserTabs id={id} can={can} />}
     </AdminPage>
   );

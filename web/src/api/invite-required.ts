@@ -1,22 +1,26 @@
 import { navigate } from "wouter/use-browser-location";
 import { ApiError } from "./errors";
 
+/** The step each refusal sends a person to: a waiting account to its invite code (ADR 0024), one without a name to choose it. */
+const STEPS: Record<string, string> = {
+  "/problems/invite-required": "/invite/",
+  "/problems/username-required": "/username/",
+};
+
 /**
- * A waiting account (no invite code yet) is refused everything but its own account with 403 `invite-required`
- * (ADR 0024). Whichever request meets that, the person is taken to the invite step and brought back here after.
- * Checked on the one place every query and action passes, so no screen asks first and nothing is fetched early.
- * Returns whether it was that problem.
+ * An account that hasn't finished setting up is refused everything but its own account: 403 `invite-required` until it
+ * enters an invite code (ADR 0024), 403 `username-required` until it chooses a username (ADR 0077). Whichever request
+ * meets one, the person is taken to that step and brought back here after. Checked on the one place every query and
+ * action passes, so no screen asks first and nothing is fetched early. Returns the step, if it was one.
  */
-export function sendToInviteStep(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.type !== "/problems/invite-required") {
-    return false;
-  }
+export function sendToInviteStep(error: unknown): string | undefined {
+  const step = error instanceof ApiError && error.type ? STEPS[error.type] : undefined;
   const { pathname, search } = window.location;
-  if (!pathname.startsWith("/invite/")) {
+  if (step && !pathname.startsWith(step)) {
     const here = `${pathname}${search}`;
-    navigate(here === "/" ? "/invite/" : `/invite/?next=${encodeURIComponent(here)}`, { replace: true });
+    navigate(here === "/" ? step : `${step}?next=${encodeURIComponent(here)}`, { replace: true });
   }
-  return true;
+  return step;
 }
 
 /** The sign-in screen's words for each, by its `check`. */

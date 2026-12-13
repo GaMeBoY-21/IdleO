@@ -142,6 +142,8 @@ class KeyRouteTests {
                         // The Terms, and the person's own data and account (ADR 0037).
                         "POST /v1/me/notices",
                         "PUT /v1/me/region",
+                        // The name everyone it rents with knows the account by (ADR 0077).
+                        "PUT /v1/me/username",
                         "POST /v1/me/exports",
                         "POST /v1/me/deletion",
                         "POST /v1/me/deletion/confirm",

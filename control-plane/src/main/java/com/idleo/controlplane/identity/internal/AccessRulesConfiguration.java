@@ -16,9 +16,15 @@ class AccessRulesConfiguration implements WebMvcConfigurer {
     private final IdentityProperties properties;
     private final SecurityLog security;
     private final UserSides sides;
+    private final UsernameGate usernames;
 
     AccessRulesConfiguration(
-            NoticeAcceptances notices, IdentityProperties properties, SecurityLog security, UserSides sides) {
+            NoticeAcceptances notices,
+            IdentityProperties properties,
+            SecurityLog security,
+            UserSides sides,
+            UsernameGate usernames) {
+        this.usernames = usernames;
         this.sides = sides;
         this.notices = notices;
         this.properties = properties;
@@ -27,7 +33,7 @@ class AccessRulesConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new AccessRules(notices, properties.webAppUrl(), security, sides))
+        registry.addInterceptor(new AccessRules(notices, properties.webAppUrl(), security, sides, usernames))
                 .order(Ordered.HIGHEST_PRECEDENCE);
     }
 }

@@ -19,7 +19,8 @@ class IdentitySeed implements ConsoleSeed {
         var n = "n";
         jdbc.sql("""
                         insert into identity.users
-                            (id, status, email, email_verified, display_name, created_at, updated_at, version)
+                            (id, status, email, email_verified, display_name, username, username_chosen_at, created_at,
+                             updated_at, version)
                         select %s,
                                case when n %% 50 = 0 then 'suspended' else 'active' end,
                                'seed' || n || '@seed.invalid',
@@ -27,11 +28,22 @@ class IdentitySeed implements ConsoleSeed {
                                (array['Asha','Ravi','Priya','Arjun','Meera','Kiran','Divya','Vikram'])[1 + n %% 8] || ' '
                                    || (array['Iyer','Sharma','Reddy','Nair','Gupta','Rao','Menon','Singh'])[1 + (n / 8) %% 8]
                                    || ' ' || n,
-                               %s, %s, 1
+                               'seed' || n, %s, %s, %s, 1
                         from generate_series(0, :users - 1) n
                         on conflict do nothing
                         """.formatted(
-                        ConsoleSeed.userId(n), ConsoleSeed.at(n, USER_EVERY_MS), ConsoleSeed.at(n, USER_EVERY_MS)))
+                                ConsoleSeed.userId(n),
+                                ConsoleSeed.at(n, USER_EVERY_MS),
+                                ConsoleSeed.at(n, USER_EVERY_MS),
+                                ConsoleSeed.at(n, USER_EVERY_MS)))
+                .param("users", sizes.users())
+                .update();
+        // Every name held is kept for good (ADR 0077).
+        jdbc.sql("""
+                        insert into identity.usernames (name, user_id, claimed_at)
+                        select 'seed' || n, %s, %s from generate_series(0, :users - 1) n
+                        on conflict do nothing
+                        """.formatted(ConsoleSeed.userId(n), ConsoleSeed.at(n, USER_EVERY_MS)))
                 .param("users", sizes.users())
                 .update();
         // Each person signs in a few times, from one of a few hundred networks.

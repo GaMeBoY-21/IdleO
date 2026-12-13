@@ -2,6 +2,7 @@ package com.idleo.controlplane;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nimbusds.jwt.SignedJWT;
@@ -9,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
@@ -89,11 +91,43 @@ public final class TestUsers {
         return signUp(mvc, TestIssuers.get().validToken(), false);
     }
 
+    /**
+     * A user who hasn't chosen a username yet, as an account from before usernames is (ADR 0077). Every other user here
+     * has one, as a person does at their first sign-in: the API refuses all but setting an account up until then.
+     */
+    public static TestUser signUpWithoutUsername(MockMvc mvc) throws Exception {
+        return signUp(mvc, TestIssuers.get().validToken(), true, false);
+    }
+
+    /** Gives {@code user} the username {@code name}, as the "Choose a username" step does. */
+    public static void chooseUsername(MockMvc mvc, TestUser user, String name) throws Exception {
+        mvc.perform(put("/v1/me/username")
+                        .header("Authorization", user.bearer())
+                        .header("Idempotency-Key", "\"" + UUID.randomUUID() + "\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"%s\"}".formatted(name)))
+                .andExpect(status().isOk());
+    }
+
+    /** A username nobody has: twelve random letters after a t. */
+    public static String freshUsername() {
+        var random = ThreadLocalRandom.current();
+        var name = new StringBuilder("t");
+        for (int i = 0; i < 12; i++) {
+            name.append((char) ('a' + random.nextInt(26)));
+        }
+        return name.toString();
+    }
+
     private static TestUser signUp(MockMvc mvc, String token) throws Exception {
         return signUp(mvc, token, true);
     }
 
     private static TestUser signUp(MockMvc mvc, String token, boolean acceptTerms) throws Exception {
+        return signUp(mvc, token, acceptTerms, true);
+    }
+
+    private static TestUser signUp(MockMvc mvc, String token, boolean acceptTerms, boolean username) throws Exception {
         var bearer = "Bearer " + token;
         var body = mvc.perform(get("/v1/me").header("Authorization", bearer))
                 .andExpect(status().isOk())
@@ -115,6 +149,10 @@ public final class TestUsers {
                                                     .asString())))
                     .andExpect(status().isOk());
         }
-        return new TestUser(bearer, UUID.fromString(me.get("id").asString()));
+        var user = new TestUser(bearer, UUID.fromString(me.get("id").asString()));
+        if (username && me.get("username").isNull()) {
+            chooseUsername(mvc, user, freshUsername());
+        }
+        return user;
     }
 }

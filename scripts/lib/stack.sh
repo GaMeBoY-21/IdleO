@@ -202,14 +202,16 @@ stack_await_sign_in() {
 }
 
 # A token from the development sign-in server for the user $1 (their address is $1@example.com). The account is
-# made, and agrees to the Terms and privacy notice in force as a person would on their first visit (ADR 0037), so the
-# app doesn't stop the scripts' people at that step; a journey that's about that step signs in someone new instead.
+# made, agrees to the Terms and privacy notice in force as a person would on their first visit (ADR 0037) and chooses a
+# username (ADR 0077), so the app doesn't stop the scripts' people at those steps; a journey that's about them signs in
+# someone new instead.
 stack_token() {
   local token
   token="$(curl -sf -X POST "$sign_in/token" \
     -d grant_type=client_credentials -d "client_id=$1" -d client_secret=unused -d scope=openid -d "auth_time=$(date +%s)" |
     json_field access_token)"
   stack_agree "$token"
+  stack_choose_username "$token" "$1"
   printf '%s\n' "$token"
 }
 
@@ -222,6 +224,29 @@ print(json.dumps({"termsVersion": n["termsVersion"], "privacyVersion": n["privac
     return 0
   curl -sf -o /dev/null -X POST "$api/v1/me/notices" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
     -d "$notices" || true
+}
+
+# Chooses a username for the person behind token $1 if they have none yet, as the app's first step does (ADR 0077), so
+# nothing else they call is refused for the want of one: their sign-in name ($2, "nikki-low" is nikki_low) when it can be
+# had, or else a name made from their id, the same every run.
+stack_choose_username() {
+  local me name
+  me="$(curl -sf "$api/v1/me" -H "Authorization: Bearer $1")" || return 0
+  printf '%s' "$me" | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("username") is None else 1)' ||
+    return 0
+  for name in \
+    "$(printf '%s' "${2:-}" | python3 -c 'import re, sys
+name = re.sub(r"[^a-z0-9_]", "", sys.stdin.read().strip().lower().replace("-", "_"))
+name = re.sub(r"_+", "_", re.sub(r"^[^a-z]+", "", name))[:20].strip("_")
+print(name)')" \
+    "$(printf '%s' "$me" | python3 -c 'import hashlib, json, sys
+digest = hashlib.sha256(json.load(sys.stdin)["id"].encode()).digest()
+print("t" + "".join(chr(97 + b % 26) for b in digest[:12]))')"; do
+    [[ ${#name} -ge 3 ]] || continue
+    curl -sf -o /dev/null -X PUT "$api/v1/me/username" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
+      -H "Idempotency-Key: \"username-$name\"" -d "{\"username\":\"$name\"}" && return 0
+  done
+  return 0
 }
 
 # Registers a host named $2 for the owner whose token is $1, once for the Idempotency-Key $3; prints its id.

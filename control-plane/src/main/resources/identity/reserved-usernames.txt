@@ -1,0 +1,35 @@
+# The usernames nobody may choose (ADR 0077), read by UsernameRules; each rule has its unit test in UsernameRulesTests.
+#
+# A name is first read as a word: its '.' and '_' taken out, the digits at its end dropped, and digits standing for
+# letters read as those letters (0 o, 1 i or l, 3 e, 4 a, 5 s, 7 t, 8 b), so "adm1n", "admin_" and "support24" are read
+# as "admin" and "support".
+#
+# contains: refused when the word holds one anywhere ("idleo_help", "the.official", "badminton": a few names are
+#   refused that needn't be, which is the price of nobody passing for us).
+# edges: refused when the word is one, one of the name's parts between '.' and '_' is, or the word begins or ends
+#   with one ("support_team", "supportteam", "teamsupport").
+# is: refused when the word is one, or one of the name's parts is ("help_desk", "ravi.bot"), so "helpful" and
+#   "accountant" pass.
+# route: refused when the word is exactly one: the sites' and routes' own words.
+# obscene: refused when the word holds one anywhere; short ones (four letters or fewer) only when the word or one of
+#   its parts is one, so "class", "dickens" and "scunthorpe" pass. Keep this list short and maintained: no outside service.
+#
+# Add a word to the line it belongs on, in order; a name someone already holds keeps it, and Trust & Safety can ask them
+# to rename (docs/runbooks/usernames.md).
+
+contains: idleo admin administrator official moderator grievance
+edges: support helpdesk staff system sysadmin security billing payout payouts payment payments operator operations
+edges: compliance noreply verified announcements
+is: help root secure team owner ops trust safety legal abuse report reports mod mods account accounts service
+is: services info contact news ceo founder bot
+
+route: app apps host hosts api www web site docs doc status blog mail email smtp ftp cdn assets static media files
+route: sign signin signout signup login logout register auth oauth callback session sessions book booking credit
+route: credits wallet account settings profile me you user users username usernames messages message inbox chat
+route: earn rent rental renter renters hosting home index about terms privacy cookies pricing faq contact dashboard
+route: console control null undefined true false test anonymous unknown deleted everyone all here
+
+obscene: fuck fck fuk shit cunt bitch bastard whore slut dick cock pussy twat wank porn penis vagina boob boobs tits
+obscene: nigger nigga faggot fag retard rape pedo paedo nazi hitler
+obscene: chutiya chutia chut madarchod maderchod bhenchod behenchod bhosdi bhosdike bhosda gandu gaand lund lauda
+obscene: randi haramzada harami chodu chod kutta kamina saala saali jhaat

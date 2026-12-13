@@ -11,6 +11,8 @@ export type KeptMe = {
   emailName: string | null;
   status: string;
   accepted: boolean;
+  /** Whether the account has its username (ADR 0077); missing from what an older visit kept. */
+  named?: boolean;
   unreadNotifications: number;
   /** The sides the account has unlocked (ADR 0058); missing from what an older visit kept. */
   unlocked?: string[];
@@ -25,6 +27,7 @@ export const keptMe = (me: components["schemas"]["MeResponse"]): KeptMe => ({
   emailName: me.email?.split("@")[0] ?? null,
   status: me.status,
   accepted: me.notices.accepted,
+  named: me.username != null,
   unreadNotifications: me.unreadNotifications,
   unlocked: me.unlocked,
   region: me.region,

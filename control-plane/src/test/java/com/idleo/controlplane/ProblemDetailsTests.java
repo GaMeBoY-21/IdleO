@@ -131,7 +131,7 @@ class ProblemDetailsTests {
     @Test
     void unexpectedFailureGets500InternalErrorWithoutMessageOrStackTrace() throws Exception {
         var body = mvc.perform(get(ThrowingController.PATH)
-                        .header("Authorization", "Bearer " + TestIssuers.get().validToken()))
+                        .header("Authorization", TestUsers.signUp(mvc).bearer()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("/problems/internal-error"))

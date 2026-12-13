@@ -24,7 +24,7 @@ import org.springframework.web.servlet.HandlerMapping;
  * reached (ADR 0024, ADR 0025): a waiting user reaches only {@link OpenToWaitingUsers} handlers, a held account (suspended
  * or banned, ADR 0038) only {@link OpenToHeldAccounts} ones, a handler marked {@link RequiresAcceptedTerms} only a person who
  * has accepted the Terms in force, a handler marked {@link RequiresUnlocked} only a person who has unlocked that side of
- * the account (ADR 0058), and a request made
+ * the account (ADR 0058), an account without a username only the waiting user's calls (ADR 0077), and a request made
  * with an API key is held to {@link KeyRules}. Deciding by the route, never by the spelling of the path, is what
  * makes a percent-encoded letter or a trailing slash meet the same answer as the plain path. Both fail closed: a
  * request that reaches no handler method is outside the waiting user's few calls, and is only a read for a key.
@@ -37,8 +37,10 @@ class AccessRules implements HandlerInterceptor {
     private final URI webApp;
     private final SecurityLog security;
     private final UserSides sides;
+    private final UsernameGate usernames;
 
-    AccessRules(NoticeAcceptances notices, URI webApp, SecurityLog security, UserSides sides) {
+    AccessRules(NoticeAcceptances notices, URI webApp, SecurityLog security, UserSides sides, UsernameGate usernames) {
+        this.usernames = usernames;
         this.notices = notices;
         this.webApp = webApp;
         this.security = security;
@@ -53,6 +55,8 @@ class AccessRules implements HandlerInterceptor {
     }
 
     static final String INVITE_REQUIRED = "Enter an invite code to use IdleO.";
+
+    static final String USERNAME_REQUIRED = "Choose a username to use IdleO: sign in at the app and choose one there.";
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -72,6 +76,16 @@ class AccessRules implements HandlerInterceptor {
                 security.record(SecurityLog.Kind.SIGN_IN_REFUSED, user.id(), "suspended");
             }
             throw new ClientAccessDeniedException(Problem.ACCOUNT_SUSPENDED, SignInAuthenticationConverter.SUSPENDED);
+        }
+        // Every account has a username (ADR 0077): until it chooses one, only the calls that set an account up are
+        // open,
+        // the ones open to a waiting user. The console's calls aren't the app's, and a path that's no route is a 404.
+        if (token.getPrincipal() instanceof CurrentUser user
+                && route != null
+                && !route.hasMethodAnnotation(OpenToWaitingUsers.class)
+                && !isConsole(request)
+                && !usernames.hasName(user.id())) {
+            throw new ClientAccessDeniedException(Problem.USERNAME_REQUIRED, USERNAME_REQUIRED);
         }
         token.key()
                 .flatMap(key -> KeyRules.refusal(request.getMethod(), route, pathVariables(request), key))
@@ -100,6 +114,12 @@ class AccessRules implements HandlerInterceptor {
         var base = webApp.toString().replaceAll("/+$", "");
         return "Accept the Terms and the privacy notice before you create anything: sign in at " + base
                 + "/agree/ in a browser and accept them there, then try again.";
+    }
+
+    /** Whether the request reached one of the console's routes, by the route matched, never the path's spelling. */
+    private static boolean isConsole(HttpServletRequest request) {
+        return request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern
+                && pattern.startsWith("/admin/");
     }
 
     @SuppressWarnings("unchecked")

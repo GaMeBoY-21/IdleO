@@ -171,6 +171,7 @@ export const renter = {
   apiKeys: 1,
   inviteNote: "Pune pilot students",
   suspensionCause: null as string | null,
+  username: "ravi_k" as string | null,
 };
 
 export const admin = {
@@ -181,6 +182,21 @@ export const admin = {
   admin: true,
   apiKeys: 0,
   inviteNote: null,
+  username: "asha",
+};
+
+/** The names the renter has held (ADR 0077): the one now, and the one they changed from. */
+export const renterUsernames = {
+  username: "ravi_k",
+  names: [
+    { name: "ravi_k", claimedAt: ago(3 * 24 * 60), releasedAt: null, releasedBecause: null },
+    {
+      name: "ravi.codes",
+      claimedAt: ago(9 * 24 * 60),
+      releasedAt: ago(3 * 24 * 60),
+      releasedBecause: "renamed",
+    },
+  ],
 };
 
 export const users = { users: [admin, renter], nextCursor: null };

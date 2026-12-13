@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { token } from "./journey-support";
 import { HOST_URL } from "./sites";
-import { API, expectAccessible, signIn, watchConsole } from "./support";
+import { API, chooseUsername, expectAccessible, signIn, watchConsole } from "./support";
 
 /**
  * Access by invitation and the account, on the real stack (ADR 0024, scripts/e2e/agent-online.sh): a new person signs in,
@@ -25,6 +25,11 @@ async function firstSignIn(page: Page, who: string) {
   await page.getByLabel("I agree to the Terms and the Privacy notice").check();
   await page.getByLabel("I'm 18 or older").check();
   await page.getByRole("button", { name: "Agree and continue" }).click();
+  // Then the one name others see (ADR 0077): nothing else opens until it's chosen.
+  await page.waitForURL("**/username/**");
+  await expect(page.getByRole("heading", { name: "Choose a username" })).toBeVisible();
+  await expect(page.getByText("Others you rent with will see this. Don't use your real name.")).toBeVisible();
+  await chooseUsername(page, who);
   await page.waitForURL("**/invite/**");
   await expect(page.getByRole("heading", { name: "Enter your invite code" })).toBeVisible();
 }

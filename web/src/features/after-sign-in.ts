@@ -7,7 +7,8 @@ const NEW_ACCOUNT_MS = 10 * 60_000;
 
 /**
  * Where to go once someone has signed in: first the Terms and privacy notice, until the ones in force are agreed to
- * (ADR 0037); then an account that hasn't entered an invite code goes to the invite step (ADR 0024); a brand-new
+ * (ADR 0037); then choosing a username, until the account has one (ADR 0077); then an account that hasn't entered an
+ * invite code goes to the invite step (ADR 0024); a brand-new
  * account then sees the one-screen welcome; everyone else goes where they were headed. The first GET /v1/me creates
  * the account on the server.
  */
@@ -16,9 +17,11 @@ export async function destinationAfterSignIn(client: QueryClient, next: string |
   if (!me.notices.accepted) {
     return agreeStep(next);
   }
+  if (me.username == null) {
+    return step("/username/", next);
+  }
   if (me.status === "waiting") {
-    const to = safeNext(next);
-    return to === "/" ? "/invite/" : `/invite/?next=${encodeURIComponent(to)}`;
+    return step("/invite/", next);
   }
   const isNew = Date.now() - new Date(me.createdAt).getTime() < NEW_ACCOUNT_MS;
   if (isNew && !wasWelcomed(me.id)) {
@@ -27,11 +30,14 @@ export async function destinationAfterSignIn(client: QueryClient, next: string |
   return safeNext(next);
 }
 
-/** The Terms and privacy step, coming back to `next` after. */
-export function agreeStep(next: string | null): string {
+/** A step of setting the account up (`/agree/`, `/username/`), coming back to `next` after. */
+export function step(at: string, next: string | null): string {
   const to = safeNext(next);
-  return to === "/" ? "/agree/" : `/agree/?next=${encodeURIComponent(to)}`;
+  return to === "/" ? at : `${at}?next=${encodeURIComponent(to)}`;
 }
+
+/** The Terms and privacy step, coming back to `next` after. */
+export const agreeStep = (next: string | null) => step("/agree/", next);
 
 /** Only a path in this app, never another site. */
 export function safeNext(next: string | null): string {

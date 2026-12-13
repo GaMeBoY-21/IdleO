@@ -83,8 +83,17 @@ class IdentityPersonalData implements PersonalData {
                         "account",
                         rows.one(
                                 jdbc,
-                                "select id, email, phone_number, array_to_string(ways_in, ',') as ways_in, display_name, status, created_at, updated_at"
+                                "select id, email, phone_number, array_to_string(ways_in, ',') as ways_in, display_name, username,"
+                                        + " status, created_at, updated_at"
                                         + " from identity.users where id = :user",
+                                params)),
+                new Part(
+                        "account",
+                        "usernames",
+                        rows.list(
+                                jdbc,
+                                "select name, claimed_at, released_at, released_because from identity.usernames"
+                                        + " where user_id = :user order by claimed_at",
                                 params)),
                 new Part(
                         "account",
@@ -207,9 +216,19 @@ class IdentityPersonalData implements PersonalData {
                 jdbc.sql("update identity.invite_codes set note = null where used_by = :user")
                         .param("user", userId)
                         .update();
+                // Every name it held stays retired for good, tied to no one (ADR 0077): nobody can take it and pass for
+                // them.
+                jdbc.sql("""
+                                update identity.usernames
+                                set released_at = coalesce(released_at, :now),
+                                    released_because = coalesce(released_because, 'account_deleted'),
+                                    user_id = null
+                                where user_id = :user
+                                """).param("now", now).param("user", userId).update();
                 jdbc.sql("""
                                 update identity.users
                                 set status = 'erased', email = null, display_name = null, email_verified = false,
+                                    username = null, username_chosen_at = null,
                                     phone_number = null, ways_in = '{}', number_check = null, number_check_since = null,
                                     updated_at = :now, version = version + 1
                                 where id = :user and status <> 'erased'

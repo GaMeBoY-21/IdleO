@@ -389,6 +389,11 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `TermsNotAccepted` | `terms-not-accepted` | 403 | 5 |
 | `NoticesChanged` | `notices-changed` | 409 | 1 |
 | `AgeNotConfirmed` | `age-not-confirmed` | 422 | 1 |
+| `UsernameRequired` | `username-required` | 403 | 1 |
+| `UsernameTaken` | `username-taken` | 409 | 1 |
+| `UsernameReserved` | `username-reserved` | 422 | 1 |
+| `UsernameInvalid` | `username-invalid` | 422 | 1 |
+| `UsernameChangeTooSoon` | `username-change-too-soon` | 409 | 1 |
 | `FreshSignInRequired` | `fresh-sign-in-required` | 403 | 1 |
 | `NumberCheckRequired` | `number-check-required` | 403 | 1 |
 | `EmailRequired` | `email-required` | 403 | 1 |

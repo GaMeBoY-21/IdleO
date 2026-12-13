@@ -17,6 +17,7 @@ import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
 import { RegionRow } from "./RegionRow";
 import { SettingsCard } from "./SettingsCard";
+import { UsernameRow } from "@/features/username/UsernameRow";
 
 // The sheets (Radix) aren't needed until a danger zone button is pressed: loaded with the screen, they would count against
 // its speed budget (ADR 0018).
@@ -61,6 +62,10 @@ export function Account() {
                   ? (me.data.displayName ?? me.data.email ?? "You")
                   : (kept?.displayName ?? kept?.emailName ?? "You")
               }
+            />
+            <UsernameRow
+              username={me.data ? (me.data.username ?? null) : undefined}
+              changeableFrom={me.data?.usernameChangeableFrom}
             />
             <RegionRow region={me.data?.region ?? kept?.region} />
             <AppearanceChoice />

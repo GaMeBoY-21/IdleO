@@ -76,6 +76,9 @@ class ConsoleListsTests {
             Map.entry("/admin/v1/queue/bulk/lists", "every list and what it allows: the console reads them at once"),
             Map.entry("/admin/v1/abuse/{id}", "one record"),
             Map.entry(
+                    "/admin/v1/users/{id}/usernames",
+                    "one person's names: a handful at most, one for each 30 days they've had an account"),
+            Map.entry(
                     "/admin/v1/hosts/{id}/earnings", "one host's figures: a row for each currency its renters paid in"),
             Map.entry("/admin/v1/adjustments/{id}", "one record, with its legs"),
             Map.entry("/admin/v1/payouts/batches/{id}", "one batch: its items are their own list"),

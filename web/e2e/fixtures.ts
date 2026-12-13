@@ -47,6 +47,9 @@ export const me = (
   notices: NOTICES_ACCEPTED,
   unlocked,
   region: INDIA,
+  // The one name others see (ADR 0077).
+  username: "asha",
+  usernameChangeableFrom: null,
 });
 
 /** Where an account is and how it reads (ADR 0066): India, as everyone here is. */

@@ -4,7 +4,7 @@ import { useCachedMe, useMeAfterPaint } from "@/api/queries";
 import { AppShell, ShellSkeleton } from "@/components/shell/AppShell";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { agreeStep } from "@/features/after-sign-in";
+import { agreeStep, step } from "@/features/after-sign-in";
 import { NotFound } from "@/pages/NotFound";
 import { nav } from "@site/site";
 import { screen, SIGN_IN_SCREENS, SignedOutScreen, useSiteAddresses, type Screen } from "./screen";
@@ -24,6 +24,8 @@ export { screen, type Screen } from "./screen";
 /** The screens every site with an account has, at the same paths: signing in, the Terms, an invite code, and the account. */
 export const SHARED_SCREENS = {
   ...SIGN_IN_SCREENS,
+  // Before anything else, an account chooses how others see it (ADR 0077).
+  "/username/": screen(() => import("@/features/username/ChooseUsername").then((m) => m.ChooseUsername)),
   "/account/": screen(() => import("@/features/account/Account").then((m) => m.Account)),
   "/account/security/": screen(() => import("@/features/account/Security").then((m) => m.Security)),
   "/account/appeal/": screen(() => import("@/features/account/Appeal").then((m) => m.Appeal)),
@@ -103,7 +105,7 @@ export function defineSite(definition: SiteDefinition): Site {
     `^(${signedIn.map((path) => patternOf(path).source.slice(1, -1)).join("|")})$`,
   );
   const signedOut = [...SIGNED_OUT, ...(definition.signedOut ?? [])];
-  const standalone = ["/invite/", ...(definition.standalone ?? [])];
+  const standalone = ["/invite/", "/username/", ...(definition.standalone ?? [])];
 
   function preloadScreen(path: string): Promise<unknown> {
     const own = screens[screenPath(path, screens)];
@@ -177,20 +179,28 @@ export function defineSite(definition: SiteDefinition): Site {
 }
 
 /**
- * The Terms or privacy notice changed since this person agreed (ADR 0037): they're asked once, before anything else,
- * as soon as the account says so: at once from what the screen already has, else once the screen has painted.
+ * The Terms or privacy notice changed since this person agreed (ADR 0037), or the account has no username yet (ADR 0077):
+ * they're asked once, before anything else, as soon as the account says so: at once from what the screen already has,
+ * else once the screen has painted.
  */
 function NoticesGate() {
   useMeAfterPaint();
   const me = useCachedMe();
   const [path, navigate] = useLocation();
   const search = useSearch();
-  const pending = me !== undefined && !me.accepted;
+  const here = `${path}${search ? `?${search}` : ""}`;
+  const to = !me
+    ? null
+    : !me.accepted
+      ? agreeStep(here)
+      : me.named === false
+        ? step("/username/", here)
+        : null;
   useEffect(() => {
-    if (pending) {
-      navigate(agreeStep(`${path}${search ? `?${search}` : ""}`), { replace: true });
+    if (to) {
+      navigate(to, { replace: true });
     }
-  }, [pending, path, search, navigate]);
+  }, [to, navigate]);
   return null;
 }
 

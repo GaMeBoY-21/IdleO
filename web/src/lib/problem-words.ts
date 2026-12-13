@@ -48,6 +48,12 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "notices-changed":
     "The Terms or privacy notice changed while you were reading. Reload to see the new ones.",
   "age-not-confirmed": "Confirm that you're 18 or older to carry on.",
+  "username-required": "Choose a username to carry on.",
+  "username-taken": "That username is taken. Try another, or one of the free ones shown.",
+  "username-reserved": "That name is kept for IdleO. Try another.",
+  "username-invalid":
+    "Use 3 to 20 letters, digits, dots and underscores, starting with a letter, with no contact details in it.",
+  "username-change-too-soon": "You can change your username once every 30 days.",
   "too-many-attempts": "Too many codes were tried. Wait an hour, then try again.",
   "notification-locked":
     "Messages about your money and your safety always stay on, so they can't be turned off.",

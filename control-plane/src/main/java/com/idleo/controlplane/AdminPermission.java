@@ -115,6 +115,8 @@ public enum AdminPermission {
     TAGS_MANAGE("tags.manage", false),
     /** Who might be the same person as whom (ADR 0052): shown to Trust &amp; Safety, and it never acts by itself. */
     TRUST_READ("trust.read", false),
+    /** Making someone choose a new username: an abusive or impersonating one is retired for good (ADR 0077). */
+    USERNAMES_RESET("usernames.reset", false),
     EXPORT_CREATE("export.create", true),
 
     /** The fleet: hosts by agent, distro, GPU and driver version, and the staged rollouts (ADR 0056). */

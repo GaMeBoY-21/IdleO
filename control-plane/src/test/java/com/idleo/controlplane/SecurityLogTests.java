@@ -206,8 +206,10 @@ class SecurityLogTests {
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
         mvc.perform(admin.as(get("/admin/v1/users/" + person.id() + "/security-events")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.events[0].kind").value("sign_in"))
-                .andExpect(jsonPath("$.events[0].address").value("127.0.0.0/24"));
+                // The sign-in, under the username its sign-up chose (ADR 0077).
+                .andExpect(jsonPath("$.events[0].kind").value("username_chosen"))
+                .andExpect(jsonPath("$.events[1].kind").value("sign_in"))
+                .andExpect(jsonPath("$.events[1].address").value("127.0.0.0/24"));
         mvc.perform(get("/admin/v1/users/" + person.id() + "/security-events").header("Authorization", person.bearer()))
                 .andExpect(status().isNotFound());
     }

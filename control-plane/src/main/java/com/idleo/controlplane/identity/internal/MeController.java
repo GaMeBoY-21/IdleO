@@ -66,6 +66,7 @@ class MeController {
     private final Markets markets;
     private final String countryHeader;
     private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
+    private final UsernameStore usernames;
 
     MeController(
             UserRepository users,
@@ -79,7 +80,9 @@ class MeController {
             AccountProfileStore profiles,
             @Lazy Markets markets,
             @Value("${markets.country-header}") String countryHeader,
-            org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+            org.springframework.jdbc.core.simple.JdbcClient jdbc,
+            UsernameStore usernames) {
+        this.usernames = usernames;
         this.jdbc = jdbc;
         this.profiles = profiles;
         this.markets = markets;
@@ -105,7 +108,9 @@ class MeController {
                         .map(Side::code)
                         .toList(),
                 region(user.id()),
-                ways(user.id()));
+                ways(user.id()),
+                usernames.of(user.id()).orElse(null),
+                usernames.nextChange(user.id()).orElse(null));
     }
 
     /**
@@ -251,7 +256,9 @@ class MeController {
      * suspended}; {@code signInMethods} says how this token signed in: {@code google}, {@code email-link} or {@code
      * phone}; {@code email} is the verified email, none for an account made by phone until one is added;
      * {@code emailUndeliverable} is true once mail to {@code email} hard-bounced, so the app asks the person to check
-     * their address (ADR 0036).
+     * their address (ADR 0036). {@code username} is how others see the account (ADR 0077): null until it chooses one,
+     * when the app asks for it before anything else; {@code usernameChangeableFrom} is when it can next change, null when
+     * it can now.
      */
     record MeResponse(
             UUID id,
@@ -268,7 +275,9 @@ class MeController {
             List<String> unlocked,
 
             AccountRegion region,
-            AccountWaysIn signIn) {
+            AccountWaysIn signIn,
+            @Nullable String username,
+            @Nullable Instant usernameChangeableFrom) {
 
         static MeResponse of(
                 User user,
@@ -278,7 +287,9 @@ class MeController {
                 NoticeStanding notices,
                 List<String> unlocked,
                 AccountRegion region,
-                AccountWaysIn signIn) {
+                AccountWaysIn signIn,
+                @Nullable String username,
+                @Nullable Instant usernameChangeableFrom) {
             return new MeResponse(
                     user.id(),
                     user.email(),
@@ -292,7 +303,9 @@ class MeController {
                     notices,
                     unlocked,
                     region,
-                    signIn);
+                    signIn,
+                    username,
+                    usernameChangeableFrom);
         }
     }
 

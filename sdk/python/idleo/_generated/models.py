@@ -131,6 +131,13 @@ class CheckUpi(BaseModel):
     vpa: Annotated[str, Field(max_length=100, min_length=0)]
 
 
+class ChooseUsernameRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    username: Annotated[str, Field(max_length=64, min_length=0)]
+
+
 class ConfirmDeletion(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1192,6 +1199,11 @@ class Type(Enum):
     field_problems_terms_not_accepted = "/problems/terms-not-accepted"
     field_problems_notices_changed = "/problems/notices-changed"
     field_problems_age_not_confirmed = "/problems/age-not-confirmed"
+    field_problems_username_required = "/problems/username-required"
+    field_problems_username_taken = "/problems/username-taken"
+    field_problems_username_reserved = "/problems/username-reserved"
+    field_problems_username_invalid = "/problems/username-invalid"
+    field_problems_username_change_too_soon = "/problems/username-change-too-soon"
     field_problems_fresh_sign_in_required = "/problems/fresh-sign-in-required"
     field_problems_number_check_required = "/problems/number-check-required"
     field_problems_email_required = "/problems/email-required"
@@ -2012,6 +2024,32 @@ class UserPasskeyList(BaseModel):
     passkeys: list[UserPasskey]
 
 
+class Status1(Enum):
+    available = "available"
+    yours = "yours"
+    taken = "taken"
+    reserved = "reserved"
+    invalid = "invalid"
+
+
+class UsernameAvailability(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    detail: str | None = None
+    name: str
+    status: Status1
+    suggestions: list[str]
+
+
+class UsernameResponse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    changeable_from: Annotated[AwareDatetime | None, Field(alias="changeableFrom")] = None
+    username: str
+
+
 class VramFromInputView(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2273,6 +2311,8 @@ class MeResponse(BaseModel):
     status: str
     unlocked: list[UnlockedEnum]
     unread_notifications: Annotated[int, Field(alias="unreadNotifications")]
+    username: str | None = None
+    username_changeable_from: Annotated[AwareDatetime | None, Field(alias="usernameChangeableFrom")] = None
 
 
 class MonthUsage(BaseModel):

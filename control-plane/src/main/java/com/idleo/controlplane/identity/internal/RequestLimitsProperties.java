@@ -11,7 +11,8 @@ import org.springframework.validation.annotation.Validated;
  * their own count; CLI sign-ins started an hour from one address; host links asked for an hour from one address; and
  * batches of real visits' vitals a minute from one address (ADR 0036), counted apart from everything else; and
  * messages to support an hour, from each person or address (ADR 0037), signed in or not; and SMS sign-in codes per number,
- * device and address an hour and in all a day ({@link PhoneCodes}, ADR 0068).
+ * device and address an hour and in all a day ({@link PhoneCodes}, ADR 0068); and checks of whether a username is free,
+ * a minute and an hour for each person (ADR 0077).
  */
 @ConfigurationProperties("limits")
 @Validated
@@ -26,4 +27,6 @@ record RequestLimitsProperties(
         @DefaultValue("3") @Positive int phoneCodesPerNumberPerHour,
         @DefaultValue("5") @Positive int phoneCodesPerDevicePerHour,
         @DefaultValue("10") @Positive int phoneCodesPerAddressPerHour,
-        @DefaultValue("200") @Positive int phoneCodesPerDay) {}
+        @DefaultValue("200") @Positive int phoneCodesPerDay,
+        @DefaultValue("20") @Positive int usernameChecksPerMinute,
+        @DefaultValue("120") @Positive int usernameChecksPerHour) {}
