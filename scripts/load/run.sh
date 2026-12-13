@@ -185,9 +185,16 @@ else
   sleep "$run_for"
 fi
 statements
+# How the database runs the statements that cost the most (plans.sql); report.py names a hot one that reads a whole
+# growing table.
+psql_admin -q <scripts/load/plans.sql >"$out/plans.txt" 2>&1 || log "the plans couldn't be read; see ${out#"$k8s_root"/}/plans.txt"
 python3 scripts/load/report.py "$out" | tee "$out/summary.txt"
 if killed="$(machine_ran_out)"; then
   fail "this machine ran out of memory and killed $killed, so these numbers say nothing about the service"
+fi
+# A hot statement reading a whole growing table is an index lost or never made, whatever the times say.
+if [[ ${#budgets_off[@]} == 0 ]] && python3 scripts/load/report.py --scans "$out" >/dev/null; then
+  fail "a hot statement reads a whole table that grows (above, and ${out#"$k8s_root"/}/plans.txt)"
 fi
 ((status == 0)) || fail "$([[ ${#budgets_off[@]} == 0 ]] && echo "a budget was missed (above)" || echo "k6 failed ($status)"); ${out#"$k8s_root"/} has everything"
 if [[ ${#budgets_off[@]} == 0 ]]; then log "every budget was met"; else log "measured, without the budgets"; fi

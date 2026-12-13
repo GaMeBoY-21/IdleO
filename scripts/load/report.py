@@ -4,15 +4,27 @@ agents' streams, and the most each pod used. Reads the run's folder; prints text
 
     report.py RUN                                    what one run saw
     report.py --compare CANDIDATE BASELINE CANDIDATE   a release against another on one machine (scripts/load/compare.sh)
+    report.py --scans RUN                            exits 0 if a hot statement reads a whole growing table, 1 if none does
 
 A comparison fails on a regression: a figure that both of the candidate's runs, one before the baseline's and one after,
 make more than 15% worse than the baseline's, and by more than its floor (20 ms for a time). Asking it of both cancels what
 the data the runs leave behind does to the later ones; runners differ too much for any figure to mean much on its own."""
 import json
 import pathlib
+import re
 import sys
 
 BUDGETS = {"read": 150, "write": 300, "booking": 500, "admin": 150}
+#: The tables that grow without end, or with every person, session or minute: a statement that reads one of them whole
+#: is missing an index (plans.txt, from plans.sql).
+GROWING = {
+    "ledger_entries", "reservation_changes", "reservations", "settlement_items", "credit_lots", "payment_events",
+    "agent_commands", "usage_minutes", "metered_sessions", "metered_attempts", "settlement_parts", "event_publication",
+    "notifications", "sessions", "attempts", "session_events", "session_inputs", "lease_coverage", "uploads",
+    "upload_files", "users", "external_identities", "audit_log", "security_events", "idempotency_keys", "ended_sessions",
+}
+#: A statement is hot once it cost the database this many seconds in a run.
+HOT_SECONDS = 1.0
 #: How much worse a figure must be, in both of the candidate's runs, to be a regression: a share, and a floor.
 WORSE_BY = 0.15
 FLOORS = {"ms": 20, "count": 10}
@@ -97,6 +109,21 @@ def figures(folder):
     return found
 
 
+def scans(folder):
+    """The hot statements whose plan reads a whole growing table: (the table, the statement, its header line)."""
+    path = folder / "plans.txt"
+    found, header, cost = [], "", 0.0
+    for line in path.read_text().splitlines() if path.exists() else []:
+        if line.startswith("### "):
+            header = line[4:]
+            cost = float(re.search(r"total_s=([\d.]+)", line).group(1))
+            continue
+        table = re.search(r"Seq Scan on (\w+)", line)
+        if table and table.group(1) in GROWING and cost >= HOT_SECONDS:
+            found.append((table.group(1), header.split(" | ", 1)[-1], header))
+    return found
+
+
 def compare(first, baseline, second):
     """Prints each figure of the three runs and whether the candidate made it worse; returns the regressions."""
     runs = [figures(first), figures(baseline), figures(second)]
@@ -117,14 +144,28 @@ def compare(first, baseline, second):
 
 
 def main():
+    if sys.argv[1] == "--scans":
+        found = scans(pathlib.Path(sys.argv[2]))
+        print("\n".join(f"{table}: {header}" for table, _, header in found))
+        sys.exit(0 if found else 1)
     if sys.argv[1] == "--compare":
-        regressions = compare(*(pathlib.Path(folder) for folder in sys.argv[2:5]))
-        if regressions:
-            sys.exit(f"\nWorse in both of the candidate's runs, by more than {WORSE_BY:.0%}: {', '.join(regressions)}")
-        print("\nNo regression: nothing is worse in both of the candidate's runs.")
+        first, baseline, second = (pathlib.Path(folder) for folder in sys.argv[2:5])
+        regressions = compare(first, baseline, second)
+        # A whole growing table read by the candidate but not the baseline is a lost index, whatever its time.
+        before = {(table, statement) for table, statement, _ in scans(baseline)}
+        lost = {(table, statement): header for run in (first, second) for table, statement, header in scans(run)
+                if (table, statement) not in before}
+        for (table, _), header in sorted(lost.items()):
+            print(f"\nReads the whole of {table}, which the baseline didn't: {header}")
+        if regressions or lost:
+            sys.exit(f"\nWorse in both of the candidate's runs, by more than {WORSE_BY:.0%}: {', '.join(regressions) or 'nothing'}; "
+                     f"whole growing tables newly read: {len(lost)}")
+        print("\nNo regression: nothing is worse in both of the candidate's runs, and no hot statement newly reads a whole growing table.")
         return
     folder = pathlib.Path(sys.argv[1])
-    for title, lines in (("The API", api(folder)), ("The agents", agents(folder)), ("The most each pod used, then the whole node and the generators", pods(folder))):
+    whole = [f"{table}: {header}" for table, _, header in scans(folder)] or ["None."]
+    for title, lines in (("The API", api(folder)), ("The agents", agents(folder)), ("The most each pod used, then the whole node and the generators", pods(folder)),
+                         ("Hot statements that read a whole growing table (plans.txt)", whole)):
         print(f"\n{title}\n" + "\n".join(f"  {line}" for line in lines))
 
 
