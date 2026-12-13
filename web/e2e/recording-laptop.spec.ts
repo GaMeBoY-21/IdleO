@@ -75,7 +75,7 @@ test("booking, from template to outputs", async ({ page }) => {
   await page.waitForURL((url) => url.pathname === "/");
   await page.goto("/book/");
   await slowly(page, 1200);
-  await page.getByRole("button", { name: /^Fine-tune a model/ }).click();
+  await page.getByRole("link", { name: /^Fine-tune a model/ }).click();
   await slowly(page);
   const model = page.getByRole("region", { name: "Your model", exact: true });
   await model.getByText("From My files").click();

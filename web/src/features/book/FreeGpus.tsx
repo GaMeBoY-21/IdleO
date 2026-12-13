@@ -63,7 +63,7 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
   const availability = useAvailability(enabled, AVAILABILITY_EVERY_MS);
   const rows = availability.data ? classRows(availability.data.gpus) : [];
   return (
-    <section aria-labelledby="free-gpus" className="flex min-h-0 flex-1 flex-col gap-2">
+    <section aria-labelledby="free-gpus" className="flex flex-col gap-2">
       <div className="flex min-h-control items-center justify-between gap-2">
         <h2 id="free-gpus" className="text-section">
           GPUs online now
@@ -74,7 +74,7 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
         </span>
       </div>
       {availability.data && rows.length === 0 ? (
-        <div className="flex flex-1 flex-col justify-center gap-1 text-small text-ink-subtle">
+        <div className="flex flex-col gap-1 py-4 text-small text-ink-subtle">
           <span className="text-card text-ink">No GPU is online right now</span>
           <span>
             Hosts&apos; laptops come and go through the day; this updates by itself.{" "}
@@ -87,25 +87,23 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
         <DataTable
           caption="GPUs online now, by size"
           columns={[
-            { label: "Size" },
-            { label: "Online", numeric: true },
-            { label: "Free", numeric: true },
-            { label: "Price an hour", numeric: true },
+            { label: "GPU" },
+            { label: "Online", numeric: true, width: "w-32" },
+            { label: "Free", numeric: true, width: "w-32" },
+            { label: "Price an hour", numeric: true, width: "w-48" },
           ]}
         >
           {rows.map((row) => (
             <DataRow key={row.gb} className={cn(row.free === 0 && "text-ink-subtle")}>
-              <DataCell>{row.gb} GB</DataCell>
+              <DataCell>{row.gb} GB GPUs</DataCell>
               <DataCell numeric>
                 <span className="inline-flex items-center justify-end gap-2">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-live" />
                   {row.online}
                 </span>
               </DataCell>
-              <DataCell numeric>{row.free === 0 ? "None" : row.free}</DataCell>
-              <DataCell numeric>
-                {row.range ? `${formatMoneyRange(row.range.min, row.range.max)}/h` : "—"}
-              </DataCell>
+              <DataCell numeric>{row.free}</DataCell>
+              <DataCell numeric>{row.range ? formatMoneyRange(row.range.min, row.range.max) : "—"}</DataCell>
             </DataRow>
           ))}
         </DataTable>

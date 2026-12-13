@@ -4,16 +4,17 @@ import { PageTitle } from "@/components/ui/Headers";
 import { useTemplates } from "@/api/queries";
 import { Banner } from "@/components/ui/Banner";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { ErrorState } from "@/components/ui/States";
-import { YourSession } from "@/features/flow/YourSession";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { FreeGpus } from "./FreeGpus";
 import { afterFirstScreen, useAfterPaint } from "@/lib/after-first-screen";
+import { useTypicalPrices } from "@/api/home";
+import { ServicesTile } from "@/features/home/laptop/ServicesTile";
 import { bookHref, offeredServices, serviceOf, templatesOf } from "@/lib/catalog";
 import { useLaptop } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 import { BookLayout } from "./BookLayout";
 import { ServiceHeader } from "./ServiceHeader";
-import { ServiceChoice, TemplateChoice } from "./WhatToRun";
+import { TemplateChoice } from "./WhatToRun";
 
 const loadForm = () => import("./Prepared");
 const Prepared = lazy(() => loadForm().then((module) => ({ default: module.Prepared })));
@@ -46,17 +47,14 @@ export function Book() {
   const painted = useAfterPaint(template !== undefined);
   // On the choice of a service, what's free now is asked for once the choice has painted.
   const choicePainted = useAfterPaint(catalog !== undefined && !service);
+  const prices = useTypicalPrices(choicePainted);
 
   if (!catalog || !service || !template) {
     const unknown = catalog !== undefined && (serviceId !== null || templateId !== null);
     return (
       <BookLayout
         laptop={laptop}
-        right={
-          catalog ? (
-            <YourSession data={{ detail: "Your model, data or code", done: false }} runtime={null} />
-          ) : null
-        }
+        right={null}
         left={
           <>
             <PageTitle>{QUESTION}</PageTitle>
@@ -65,12 +63,17 @@ export function Book() {
                 That isn&apos;t available any more. Choose what to run from the list.
               </Banner>
             )}
-            {catalog ? (
-              <ServiceChoice
+            {catalog && offeredServices(catalog).length === 0 ? (
+              <EmptyState title="Nothing can be booked right now">
+                The services are paused for a moment. Your sessions and files are as they were.
+              </EmptyState>
+            ) : catalog ? (
+              // Each service a large card, the whole card the way into its form (web/DESIGN.md "Book").
+              <ServicesTile
                 services={offeredServices(catalog)}
-                templatesOf={(id) => templatesOf(catalog, id)}
-                selected={null}
-                onPick={(id) => navigate(bookHref(id))}
+                catalog={catalog}
+                dropping={false}
+                prices={prices.data?.classes}
               />
             ) : templates.isError ? (
               <ErrorState
@@ -80,7 +83,10 @@ export function Book() {
                 retrying={templates.isFetching}
               />
             ) : (
-              <StepsSkeleton count={3} />
+              <div role="status" aria-label="Loading" className="grid cols-cards gap-4">
+                <Skeleton tile className="h-service-card" />
+                <Skeleton tile className="h-service-card" />
+              </div>
             )}
             {/* On a laptop, what each GPU size costs and how many are free now, to choose with. */}
             {laptop && catalog && <FreeGpus enabled={choicePainted} />}

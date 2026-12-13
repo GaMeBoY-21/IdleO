@@ -72,7 +72,14 @@ test("what to run", async ({ page }, info) => {
   await fakeApi(page, api());
   await signIn(page, "asha", "/book/");
   await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "What to run" }).getByRole("button")).toHaveCount(2);
+  // The services as two large cards, each the way into its form; no "what happens next" beside them.
+  const services = page.getByRole("region", { name: "Services" });
+  await expect(services.getByRole("link")).toHaveCount(2);
+  await expect(services.getByRole("link", { name: /^Fine-tune a model/ })).toHaveAttribute(
+    "href",
+    "/book/?service=fine-tune",
+  );
+  await expect(page.getByRole("region", { name: "What happens next" })).toHaveCount(0);
   await expectAccessible(page);
   await capture(page, info, "book-pick");
 });
