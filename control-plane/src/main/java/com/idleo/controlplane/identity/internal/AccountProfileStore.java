@@ -72,9 +72,16 @@ class AccountProfileStore implements AccountProfiles {
 
     @Override
     public Set<ZoneId> zones() {
-        return jdbc.sql("select distinct time_zone from identity.users").query(String.class).set().stream()
-                .map(ZoneId::of)
-                .collect(Collectors.toSet());
+        // A step down users_by_time_zone for each zone in use, rather than a read of every account.
+        return jdbc.sql("""
+                        with recursive zones (zone) as (
+                            (select time_zone from identity.users order by time_zone limit 1)
+                            union all
+                            select (select u.time_zone from identity.users u where u.time_zone > zones.zone
+                                    order by u.time_zone limit 1)
+                            from zones where zones.zone is not null)
+                        select zone from zones where zone is not null
+                        """).query(String.class).set().stream().map(ZoneId::of).collect(Collectors.toSet());
     }
 
     /** Whether the person has said which country they're in. */
