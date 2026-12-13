@@ -23,14 +23,16 @@ runs:
     # Whatever is missing, asked for again after a wait if Central refuses; with the cache on, the repository this fills is
     # what the cache keeps when it had nothing under this pom's key. A runner whose address Central refuses for longer
     # (Maven itself as well, which the wrapper fetches first) asks Google's copy of Central from the third attempt: the
-    # same files, Maven checked against the wrapper's sha256.
+    # same files, Maven checked against the wrapper's sha256. The mirror is named central, so the files it fetched are
+    # recorded as Central's, and a build that copies this repository without the mirror (the cluster suites' image
+    # builds) still takes them: under another name it refuses them as "present, but unavailable".
     - name: The dependencies the image build needs
       shell: bash
       working-directory: control-plane
       run: |
         mirror=https://maven-central.storage-download.googleapis.com/maven2
         cat >"$RUNNER_TEMP/central-mirror.xml" <<EOF
-        <settings><mirrors><mirror><id>google-central</id><mirrorOf>central</mirrorOf><url>$mirror</url></mirror></mirrors></settings>
+        <settings><mirrors><mirror><id>central</id><mirrorOf>central</mirrorOf><url>$mirror</url></mirror></mirrors></settings>
         EOF
         for attempt in 1 2 3 4; do
           if ((attempt <= 2)); then

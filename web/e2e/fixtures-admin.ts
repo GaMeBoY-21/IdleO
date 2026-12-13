@@ -2074,6 +2074,21 @@ export const germany: Schemas["AdminMarketDetail"] = {
   hostingWaiting: 3,
 };
 
+export const numberChecks: Schemas["AdminNumberCheckPage"] = {
+  checks: [
+    {
+      userId: OWNER_ID,
+      displayName: "Asha",
+      phoneNumber: "3210",
+      since: ago(45),
+      state: "support",
+      status: "active",
+      version: 1,
+    },
+  ],
+  nextCursor: null,
+};
+
 export const sanctionsMatches: {
   matches: Schemas["AdminSanctionsMatch"][];
   nextCursor: null;

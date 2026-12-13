@@ -2,7 +2,7 @@
 //! so a log is never read twice and a reader that starts late sees the whole of it. Every read counts against the log
 //! reads' own limit (120 a minute, ADR 0025), so a page that isn't full ends the read: there's nothing more yet.
 
-use crate::api::SessionLogPage;
+use crate::api::{LogChunk, SessionLogPage};
 use crate::client::Client;
 use crate::context::Context;
 use crate::error::Result;
@@ -28,6 +28,20 @@ impl<'a> LogReader<'a> {
     /// # Errors
     /// If the API can't be reached or refuses.
     pub async fn read(&mut self, ctx: &Context) -> Result<bool> {
+        self.each(|chunk| ctx.log(&chunk.text)).await
+    }
+
+    /// Every chunk there is now, for a script (`--json`), and whether the log is complete.
+    ///
+    /// # Errors
+    /// If the API can't be reached or refuses.
+    pub async fn all(&mut self) -> Result<SessionLogPage> {
+        let mut chunks = Vec::new();
+        let complete = self.each(|chunk| chunks.push(chunk.clone())).await?;
+        Ok(SessionLogPage { chunks, complete, next_cursor: self.cursor.clone() })
+    }
+
+    async fn each(&mut self, mut take: impl FnMut(&LogChunk)) -> Result<bool> {
         while !self.complete {
             let mut query = vec![("limit", PAGE.to_string())];
             if let Some(cursor) = &self.cursor {
@@ -35,7 +49,7 @@ impl<'a> LogReader<'a> {
             }
             let page: SessionLogPage = self.client.get(&self.path, &query).await?;
             for chunk in &page.chunks {
-                ctx.log(&chunk.text);
+                take(chunk);
             }
             self.complete = page.complete;
             let more = page.chunks.len() >= PAGE as usize;

@@ -227,7 +227,9 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await page.getByLabel("Session id").fill(runningSession!);
     await page.getByRole("button", { name: "Search" }).click();
     await page.getByRole("link", { name: /^Open/ }).click();
-    await expect(page.getByText("RUNNING").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("definition").getByText("Running", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     // Let it run past a minute first: a session is rated and its minutes are charged only once it has.
     const toWait = runningSince + 75_000 - Date.now();
     if (toWait > 0) {
@@ -235,7 +237,9 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     }
     await page.getByRole("button", { name: "Force stop" }).click();
     await confirmIn(page, "Force-stop this session?", "Force stop", "end-to-end force stop");
-    await expect(page.getByText("COMPLETED").first()).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByRole("definition").getByText("Completed", { exact: true })).toBeVisible({
+      timeout: 120_000,
+    });
     await expect(page.getByRole("region", { name: "Timeline" })).toContainText("Stopped by an operator");
     report.stopped = runningSession;
   });

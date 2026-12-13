@@ -509,6 +509,16 @@ const WRITES: Write[] = [
     },
   },
   {
+    write: "POST /users/{id}/number-check/clear",
+    screen: "/admin/number-checks/",
+    does: pressAndConfirm(/^It's theirs/),
+  },
+  {
+    write: "POST /users/{id}/number-check/refuse",
+    screen: "/admin/number-checks/",
+    does: pressAndConfirm(/^Not theirs/),
+  },
+  {
     write: "POST /sanctions-matches/{id}/clear",
     screen: "/admin/sanctions/",
     does: pressAndConfirm(/^Someone else/),

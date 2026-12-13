@@ -68,7 +68,14 @@ pub async fn logs(ctx: &Context, args: &LogsArgs) -> Result<()> {
             Outcome::Detached => Ok(()),
         };
     }
-    LogReader::new(&ctx.client, &id).read(ctx).await?;
+    let mut reader = LogReader::new(&ctx.client, &id);
+    if ctx.json {
+        // A script gets the log as the API gives it: every chunk there is now, and whether that's all of it.
+        let page = reader.all().await?;
+        ctx.result(&page, String::new);
+    } else {
+        reader.read(ctx).await?;
+    }
     Ok(())
 }
 

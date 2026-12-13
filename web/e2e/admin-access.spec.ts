@@ -148,7 +148,7 @@ test.describe("finding anything", () => {
 
     // The one timeline, by kind.
     await expect(page.getByRole("list", { name: "Timeline" })).toBeVisible();
-    await page.getByRole("button", { name: "security", exact: true }).click();
+    await page.getByRole("button", { name: "Security", exact: true }).click();
     await expect(page.getByRole("list", { name: "Timeline" }).getByText("sign in").first()).toBeVisible();
 
     // A note, pinned, shows at the top; a tag goes on and stays.
