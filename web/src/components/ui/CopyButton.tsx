@@ -7,7 +7,7 @@ export function CopyButton({ text, label, block = false }: { text: string; label
   const [copied, setCopied] = useState(false);
   return (
     <Button
-      variant="ghost"
+      variant="secondary"
       block={block}
       onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
     >

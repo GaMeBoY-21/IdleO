@@ -133,7 +133,8 @@ export function Account() {
             role="status"
             aria-label="Loading your notification choices"
           >
-            {[0, 1, 2, 3, 4].map((key) => (
+            {/* As many rows as push the danger zone under the fold, as the loaded table does, so it never moves in view. */}
+            {Array.from({ length: 12 }, (_, key) => (
               <div key={key} className={ROW}>
                 <div className="flex flex-1 flex-col gap-1">
                   <SkeletonLine size="card" width="w-2/3" />
@@ -145,33 +146,37 @@ export function Account() {
           </div>
         )}
       </SettingsCard>
-      <SettingsCard id="danger-title" title="Danger zone" danger>
-        <div className={ROW}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="text-button text-ink">Sign out everywhere</p>
-            <p className="text-small text-ink-muted">Every browser and phone, this one too.</p>
+      {/* Drawn once the choices above it have their height: added at the page's foot, it never moves anything, and
+          nothing moves it. */}
+      {(notifications.data || notifications.isError) && (
+        <SettingsCard id="danger-title" title="Danger zone" danger>
+          <div className={ROW}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-button text-ink">Sign out everywhere</p>
+              <p className="text-small text-ink-muted">Every browser and phone, this one too.</p>
+            </div>
+            <Button variant="danger" className={DANGER} onClick={() => setAsking("everywhere")}>
+              Sign out everywhere
+            </Button>
           </div>
-          <Button variant="danger" className={DANGER} onClick={() => setAsking("everywhere")}>
-            Sign out everywhere
-          </Button>
-        </div>
-        <div className={ROW}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="text-button text-ink">Delete account</p>
-            <p className="text-small text-ink-muted">
-              Your profile, files and keys, after a wait you can cancel.
-            </p>
+          <div className={ROW}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-button text-ink">Delete account</p>
+              <p className="text-small text-ink-muted">
+                Your profile, files and keys, after a wait you can cancel.
+              </p>
+            </div>
+            <Button variant="danger" className={DANGER} onClick={() => setAsking("delete")}>
+              Delete account
+            </Button>
           </div>
-          <Button variant="danger" className={DANGER} onClick={() => setAsking("delete")}>
-            Delete account
-          </Button>
-        </div>
-        <div className="py-4 md:hidden">
-          <Button variant="secondary" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
-      </SettingsCard>
+          <div className="py-4 md:hidden">
+            <Button variant="secondary" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </div>
+        </SettingsCard>
+      )}
       {asking === "everywhere" && (
         <Suspense fallback={null}>
           <SignOutEverywhereDialog

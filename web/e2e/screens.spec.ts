@@ -94,7 +94,13 @@ test.describe("home", () => {
   test("with live and recent sessions", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha");
-    await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: onPhone(info) ? "What do you want to run?" : "Home",
+        exact: true,
+      }),
+    ).toBeVisible();
     if (onPhone(info)) {
       // The live session is the dark tile: what it's doing and on which GPU, the time, and what it has cost.
       const running = page.getByRole("link", { name: /^Running now/ });
@@ -104,18 +110,20 @@ test.describe("home", () => {
       await expect(page.getByRole("link", { name: /^Book again/ })).toContainText("Fine-tuning · 6 min 10 s");
       await expect(page.getByRole("link", { name: "All sessions" }).first()).toBeVisible();
     } else {
-      // On a laptop the live session is a strip at the top, and a row of the recent sessions, with Open; Run again is
-      // only for a service that is offered (the recent sessions are where a setup is booked again).
-      await expect(page.getByRole("link", { name: /^Running now/ })).toContainText("Fine-tuning");
+      // On a laptop the live session is the first row of the recent sessions, Running, with its cost so far and Open;
+      // Run again is only for a service that is offered (the recent sessions are where a setup is booked again). Which
+      // GPUs are online is Book's, not Home's.
       const recent = page.getByRole("table", { name: "Recent sessions" });
-      const live = recent.getByRole("row").filter({ hasText: "Open" });
+      const live = recent.getByRole("row").filter({ hasText: "Running" });
       await expect(live).toContainText("RTX 4080 Laptop");
-      await expect(live).toContainText("₹3.08");
-      await expect(recent.getByRole("link", { name: "Run again" }).first()).toHaveAttribute("href", /from=/);
+      await expect(live).toContainText("₹3.08 so far");
+      await expect(live.getByRole("link", { name: /^Open/ })).toHaveAttribute("href", /\/session\/\?id=/);
+      await expect(recent.getByRole("link", { name: /^Run again/ }).first()).toHaveAttribute("href", /from=/);
       await expect(recent.getByRole("row").filter({ hasText: "Diagnostics" })).not.toContainText("Run again");
       await expect(page.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/sessions/");
-      await expect(page.getByRole("region", { name: "GPUs online now" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "GPUs online now" })).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Credit" })).toContainText("₹462.12");
+      await expect(page.getByRole("region", { name: "This month" })).toBeVisible();
     }
     // Each service opens Book at it.
     await expect(page.locator('a[href="/book/?service=fine-tune"]')).toContainText("Fine-tune a model");

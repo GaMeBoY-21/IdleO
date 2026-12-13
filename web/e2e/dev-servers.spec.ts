@@ -13,7 +13,7 @@ const SCREENS = [
     site: "the renter app",
     origin: APP_URL,
     path: "/",
-    ready: { role: "heading", name: "What do you want to run?" },
+    ready: { role: "heading", name: "Home" },
   },
   { site: "the host site", origin: HOST_URL, path: "/laptops/", ready: { role: "navigation", name: "Main" } },
   // The console loads its frame and, after its first paint, every screen's code: the QR code's and the lists' too.

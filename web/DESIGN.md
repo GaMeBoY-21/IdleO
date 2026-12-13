@@ -179,7 +179,7 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 - **Cards, depth from the ladder.** A card is `surface-1` with a 1 px `hairline` and 12 px corners (`rounded-card`), 16 px of padding on a phone, 24 to 32 on a laptop. A raised card (`surface-2`) is what matters now. A big panel (`rounded-panel`, 16 px: a dialog, a sheet, the website's framed pictures) also gets the faint top-edge highlight. There are no shadows beside the menu's and the lifted panel's.
 - **Corners:** 6 px on tags (`rounded-tag`); 8 px on buttons and inputs (`rounded-control`); 12 px on cards (`rounded-card`); 16 px on big panels (`rounded-panel`); pills (`rounded-full`) on status chips, segmented tabs and the avatar.
 - **The selected option** goes up the ladder (`surface-3`) with a stronger border and a check; the ones not selected are plain cards.
-- **Spacing is a 4 px base:** 4, 8, 12, 16, 24, 32, 48, 96 px. Padding, margins and gaps stay on the 4/8 px grid and a lint rule (`idleo/design-tokens`) refuses the off-grid half steps (2, 6, 10, 12, 14, 18, 20 px and the rest) there; they stay only for heights, line heights and a button's 14 px side padding (`px-button`). Larger steps for widths, heights and skeletons are the scale's own: 128 to 384 px.
+- **Spacing is a 4 px base:** 4, 8, 12, 16, 24, 32, 48, 96 px. Padding, margins and gaps stay on the 4/8 px grid and a lint rule (`idleo/design-tokens`) refuses the off-grid half steps (2, 6, 10, 12, 14, 18, 20 px and the rest) there; they stay only for heights and line heights. A button's side padding is 16 px (`px-button`). Larger steps for widths, heights and skeletons are the scale's own: 128 to 384 px.
   - Between sections: 24 to 32 px in the app, 96 px on the website; between a card's title and its content: 16 px; between options: 8 px.
 - **Heights:** buttons and inputs 32 px (`min-h-control`); 40 px for the large button at the foot of a flow; the top bar 48 px; table rows 44 px, and 36 px in the console. On a touch screen (`pointer-coarse`) every control is 44 px (`touch`), so a thumb always has its target, WCAG 2.5.8; what is drawn smaller (a text link on its own, a sort button) has the rest of its 44 px unseen around it (`src/design/touch.css`).
 - **Named sizes:** the finding ring 88 px on a 168 px disc (`finding-ring`, `finding`); the log panel at least 384 px (`panel`); Book's price beside its GPU card 112 px on a laptop (`price`), so it never moves as it arrives; the website's framed pictures use the same components as the app.
@@ -205,7 +205,7 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 
 ## Buttons
 
-8 px corners, 32 px tall (28 in the console's tables; 44 on a touch screen), 8 × 14 px of padding, Inter at 14 px and weight 500.
+8 px corners, 32 px tall (28 in the console's tables; 44 on a touch screen), 8 × 16 px of padding, Inter at 14 px and weight 500.
 
 - **Primary** (`primary`): volt with canvas text, a hover and a pressed shade. At most one on a screen.
 - **Secondary** (`secondary`): `surface-1` with a `hairline-strong` border, for the other choices.
@@ -337,15 +337,17 @@ From 1200 px every signed-in screen is laid out for the screen, not as the phone
 - **Tiles hold their space:** no more than about 35% of a card is empty at 1440 × 900. A card is as tall as its content, or two cards share a row's height; one with nothing to say isn't drawn (no free GPUs, a log with under two loss values, a host with no sessions). Figures are tabular and come only from the API; money is `formatMoney`.
 - **Rules that stay:** one dark primary button on a screen; touch targets of 44 px or more; no layout shift, so a skeleton is exactly its card's height; the first screen's requests are only what it needs to paint, and the cards that need more ask after the paint (`useAfterPaint`).
 
-**Home** (approved `AppHome`), a column of rows under the page padding (32 px above, 48 px below), 24 px apart:
+**Home** (the product owner, 2026-12-13), a column of rows under the page padding (32 px above, 48 px below), 32 px apart:
 
 | Row | Holds |
 | --- | --- |
-| Headline | "Or drop a folder anywhere on this page" over "What do you want to run?", and "Book a GPU" (`primary`, large) at the end. Dropping a folder anywhere opens the matching service with it |
-| Services | One accent card for each service of the catalog, in a row that wraps below 280 px each: the first raised, the others plain. Each has its typical time as a tracked label, its name in the title face and what you bring |
-| Running and credit | A raised card for each live session ("Running now", the GPU, what it is doing, the time and the cost in volt; it opens the session), and the credit card (available at 52 px, what is on hold and the last charge, "Add credit"); each at least 380 px wide |
-| Recent sessions | A panel with a table of the last four: what, GPU, ran, cost and "Run again" or "Open"; "All sessions" in the link colour |
-| Last | "GPUs free right now" (each GPU memory class with whether one is free and the live price range, drawn after the first paint; not there when it has nothing), "Book again" (a card; not there for a new renter) and the volt "For gamers" panel |
+| Header | "Home" (a new renter: "Welcome to IdleO"), and "Book a GPU" (`primary`) at the end; no "?" and no line under it |
+| Credit and this month | Two cards of one height: the credit (Available at 40 px, on hold and free on one muted line only when they say more than the number, "Add credit" as a secondary button, or a "Free credit" tag while top-ups are paused for the pilot) and this month (what was spent at 40 px, the GPU time under it, the days as bars beside it) |
+| Start a session | One card for each service of the catalog, the whole card a link to Book at it: its icon, name, what you bring, and its typical time and cost. Dropping a folder anywhere opens the matching service with it |
+| Recent sessions | A table of the last four, a live one first: What, GPU, Status (the session's chip), Ran ("22 min", one format on every row, counting on while it runs), Cost (with "so far" while it runs), and one secondary button at the row's end on hover or focus, always on a touch screen: "Run again" for a service Home offers, "Open" for the rest. "All sessions" is a secondary button beside the title |
+| From your code | The SDK snippet with Copy, the docs and API keys as secondary buttons |
+
+Which GPUs are online is Book's, not Home's; a live session is the recent sessions' first row, not a card of its own. A new renter sees the three steps to a first job, the services and their credit, and no empty tiles of zeros.
 
 **The live session** (approved `Session`): a night band across the top with 32 px corners (the state and the epoch in volt, the service's name, when it started and the live status; on the right the time, the cost so far in volt with what it stops at, and "Stop session" in `secondary`). Under it two panels side by side, 580 px at least so nothing under them moves as the log is read: the GPU's panel (its model and memory, and four small cards: busy, temperature, checkpoints, step) with the training loss under it as 20 bars in ion-deep and the latest in the running colour (drawn only when the log carries two or more loss values); and the log, a panel with a monospace body, Copy and Download. Under them the four steps of the run (uploaded, GPU found, running, outputs), each a 6 px bar, a title and a line. Finding is the raised card with the ring and the request beside it; Done is the charge, the outputs (volt, with Download), the rating and "Run again". Nothing is drawn that the log or the session doesn't carry.
 

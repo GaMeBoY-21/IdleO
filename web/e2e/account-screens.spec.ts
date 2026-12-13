@@ -386,7 +386,7 @@ test.describe("the invite step", () => {
     await signInWaiting(page);
     await page.getByLabel("Invite code").fill("IDLE-7K2Q-9XMD");
     await page.getByRole("button", { name: "Use this code" }).click();
-    await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
   });
 
   test("any screen that meets an account without a code sends it here", async ({ page }) => {

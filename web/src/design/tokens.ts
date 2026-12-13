@@ -279,8 +279,8 @@ export const spacing = {
   "80": 320,
   "96": 384,
   touch: 44,
-  /** A button's side padding, 14 px. */
-  button: 14,
+  /** A button's side padding, 16 px: on the 8 px grid. */
+  button: 16,
   /** The top bar, 48 px. */
   header: 48,
   /** A button's height (44 on a touch screen: `touch`), and a table's rows: 36 in the console, 44 elsewhere. */
@@ -316,9 +316,10 @@ export const spacing = {
   /** The live session's training-loss chart. */
   loss: 200,
   "credit-row": 216,
-  /** The renter's Home from 1200 px (ADR 0058): its row of the credit, the GPUs online and this month, one height
-   * before their figures arrive and after, so nothing under them moves. */
-  "home-panel": 256,
+  /** The renter's Home from 768 px: its top row of the credit and this month, one height before their figures arrive and
+   * after, so nothing under them moves (168 px with a card's 24 px padding, 184 px with its 32 px from 1200 px). */
+  "home-panel": 168,
+  "home-panel-xl": 184,
   /** The host's home from 1200 px: its row of the demand, the score and the last payouts, the same way. */
   "host-panel": 320,
   /** A machine's card from 1200 px, on the home and Laptops: its state, name, GPU, what it's doing and its switch, and the

@@ -1,3 +1,4 @@
+import { buttonClasses } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Tile } from "@/components/ui/Tile";
 import { siteLink } from "@/lib/site-links";
@@ -27,18 +28,12 @@ export function DevelopersPanel() {
       <pre className="rounded-control border border-hairline bg-canvas p-4 font-mono text-caption break-words whitespace-pre-wrap text-ink-muted">
         <code>{SDK_SNIPPET}</code>
       </pre>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <CopyButton text={SDK_SNIPPET} label="Copy the snippet" />
-        <a
-          href={siteLink("/docs/sdk/")}
-          className="text-small text-ink-subtle underline-offset-4 hover:text-ink hover:underline"
-        >
+        <a href={siteLink("/docs/sdk/")} className={buttonClasses("secondary")}>
           The SDK&apos;s docs
         </a>
-        <a
-          href="/account/keys/"
-          className="text-small text-ink-subtle underline-offset-4 hover:text-ink hover:underline"
-        >
+        <a href="/account/keys/" className={buttonClasses("secondary")}>
           API keys
         </a>
       </div>

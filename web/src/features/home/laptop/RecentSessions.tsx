@@ -1,11 +1,13 @@
-import { ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { isLive, type Session } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { Money } from "@/components/ui/Money";
 import { buttonClasses } from "@/components/ui/Button";
-import { Elapsed } from "@/components/ui/Time";
+import { SectionHeader } from "@/components/ui/Headers";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { cn } from "@/lib/cn";
+import { useNow } from "@/lib/clock";
 import { offeredServices, serviceOf } from "@/lib/catalog";
 import { gpuName } from "@/lib/gpu";
 import { bookFrom, costSoFar } from "@/lib/sessions";
@@ -31,39 +33,59 @@ export function sessionLabel(session: Session, catalog: Catalog): string {
   return [service ?? template?.name ?? session.templateId, chosen].filter(Boolean).join(" · ");
 }
 
+/** How long a session ran, in one format for every row ("22 min", "6 min 10 s"); a live one's counts on. */
+function Ran({ session, live }: { session: Session; live: boolean }) {
+  if (!session.startedAt) {
+    return <>—</>;
+  }
+  return live ? (
+    <Running from={session.startedAt} />
+  ) : (
+    <>{formatDuration(session.startedAt, session.endedAt ?? session.startedAt)}</>
+  );
+}
+
+function Running({ from }: { from: string }) {
+  const now = useNow("second");
+  return <>{formatDuration(from, now)}</>;
+}
+
 /**
- * "Recent sessions", a section with no box around it (web/DESIGN.md "Layout"): a table of the last few, with what each
- * was, its GPU, how long it ran and what it cost, and "Run again". A live one shows a volt dot, its time ticking and its
- * cost so far, and "Open". Run again is offered only for services Home shows. With none, Home leaves it out.
+ * "Recent sessions" (web/DESIGN.md "Home"): a table of the last few, a live one first with its time and cost so far:
+ * what each was, its GPU, its state, how long it ran and what it cost, and one action at the row's end, shown on hover
+ * or focus (always on a touch screen): "Run again" for a service Home offers, "Open" for the rest. With none, Home
+ * leaves it out.
  */
 export function RecentSessions({ sessions, catalog }: { sessions: Session[]; catalog: Catalog }) {
-  const shown = sessions.slice(0, RECENT);
+  const shown = [...sessions.filter(isLive), ...sessions.filter((session) => !isLive(session))].slice(
+    0,
+    RECENT,
+  );
   const offered = new Set(offeredServices(catalog).map((service) => service.id));
   if (shown.length === 0) {
     return null;
   }
   return (
-    <section aria-labelledby="recent-title" className="flex min-h-0 min-w-0 flex-col gap-2">
-      <div className="flex min-h-control items-center justify-between gap-2">
-        <h2 id="recent-title" className="text-section">
-          Recent sessions
-        </h2>
-        <Link
-          href="/sessions/"
-          className="inline-flex min-h-control items-center gap-1 text-small text-ink-subtle transition-colors duration-press hover:text-ink"
-        >
-          All sessions
-          <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        </Link>
-      </div>
+    <section aria-labelledby="recent-title" className="flex min-w-0 flex-col gap-2">
+      <SectionHeader
+        id="recent-title"
+        action={
+          <Link href="/sessions/" className={buttonClasses("secondary")}>
+            All sessions
+          </Link>
+        }
+      >
+        Recent sessions
+      </SectionHeader>
       <DataTable
         caption="Recent sessions"
         columns={[
           { label: "What" },
-          { label: "GPU" },
-          { label: "Ran", numeric: true },
-          { label: "Cost", numeric: true },
-          { label: "Action", hidden: true },
+          { label: "GPU", width: "w-40" },
+          { label: "Status", width: "w-32" },
+          { label: "Ran", numeric: true, width: "w-28" },
+          { label: "Cost", numeric: true, width: "w-32" },
+          { label: "Action", hidden: true, width: "w-32" },
         ]}
       >
         {shown.map((session) => {
@@ -71,51 +93,38 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
           const service = serviceOf(catalog, session.templateId);
           const again = !live && service !== undefined && offered.has(service.id);
           const label = sessionLabel(session, catalog);
+          const open = `/session/?id=${session.id}`;
           return (
-            <DataRow key={session.id}>
-              <DataCell className="w-1/2 max-w-0">
-                <Link
-                  href={`/session/?id=${session.id}`}
-                  title={label}
-                  className="flex min-w-0 items-center gap-2 text-ink hover:underline"
-                >
-                  {live && (
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full bg-live motion-safe:animate-pulse"
-                    />
-                  )}
-                  <span className="truncate">{label}</span>
+            <DataRow key={session.id} className="group">
+              <DataCell className="max-w-0">
+                <Link href={open} title={label} className="block truncate text-ink hover:underline">
+                  {label}
                 </Link>
               </DataCell>
               <DataCell className="whitespace-nowrap text-ink-muted">
                 {session.gpu ? gpuName(session.gpu.model) : "—"}
               </DataCell>
-              <DataCell numeric className="whitespace-nowrap">
-                {session.startedAt ? (
-                  live ? (
-                    <Elapsed from={session.startedAt} />
-                  ) : (
-                    formatDuration(session.startedAt, session.endedAt ?? session.startedAt)
-                  )
-                ) : (
-                  "—"
-                )}
+              <DataCell>
+                <StatusChip domain="session" state={session.state} size="sm" />
               </DataCell>
-              <DataCell numeric>
+              <DataCell numeric className="whitespace-nowrap">
+                <Ran session={session} live={live} />
+              </DataCell>
+              <DataCell numeric className="whitespace-nowrap">
                 <Money paise={live ? costSoFar(session) : session.chargedPaise} />
-                {live && <span className="sr-only"> so far</span>}
+                {live && <span className="text-ink-subtle"> so far</span>}
               </DataCell>
               <DataCell className="text-end whitespace-nowrap">
-                {live ? (
-                  <Link href={`/session/?id=${session.id}`} className={buttonClasses("ghost")}>
-                    Open
-                  </Link>
-                ) : again ? (
-                  <Link href={bookFrom(session)} className={buttonClasses("ghost")}>
-                    Run again
-                  </Link>
-                ) : null}
+                <Link
+                  href={again ? bookFrom(session) : open}
+                  className={cn(
+                    buttonClasses("secondary"),
+                    "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100",
+                  )}
+                >
+                  {again ? "Run again" : "Open"}
+                  <span className="sr-only"> {label}</span>
+                </Link>
               </DataCell>
             </DataRow>
           );

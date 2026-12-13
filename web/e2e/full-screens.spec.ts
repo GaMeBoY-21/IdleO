@@ -20,7 +20,7 @@ const ROWS = 22;
  * design, and My files is as long as what a renter keeps, four uploads in these fixtures.
  */
 const PAGES: { site: "app" | "host"; path: string; name: string; ready: string; asserted?: false }[] = [
-  { site: "app", path: "/", name: "renter home", ready: "What do you want to run?" },
+  { site: "app", path: "/", name: "renter home", ready: "Start a session" },
   { site: "app", path: "/book/", name: "book", ready: "Fine-tune a model", asserted: false },
   { site: "app", path: "/sessions/", name: "sessions", ready: "Sessions" },
   { site: "app", path: "/files/", name: "files", ready: "My files", asserted: false },

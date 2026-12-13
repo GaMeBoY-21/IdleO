@@ -325,7 +325,7 @@ test.describe("the way into the app", () => {
     await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
     await page.getByRole("button", { name: "Email me a sign-in link" }).click();
     await page.waitForURL((url) => url.origin === APP && url.pathname === "/");
-    await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
   });
 
   test("Log in goes to the app's sign-in, as a returning person", async ({ page }) => {

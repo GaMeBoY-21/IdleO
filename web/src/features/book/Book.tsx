@@ -6,7 +6,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/States";
 import { YourSession } from "@/features/flow/YourSession";
-import { FreeGpus } from "@/features/home/laptop/FreeGpus";
+import { FreeGpus } from "./FreeGpus";
 import { afterFirstScreen, useAfterPaint } from "@/lib/after-first-screen";
 import { bookHref, offeredServices, serviceOf, templatesOf } from "@/lib/catalog";
 import { useLaptop } from "@/lib/media";

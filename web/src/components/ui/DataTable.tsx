@@ -57,10 +57,10 @@ export function DataTable({
                   column.numeric ? NUMERIC : "text-start",
                   column.width,
                   column.wide && "hidden md:table-cell",
-                  column.hidden && "sr-only",
                 )}
               >
-                {column.label}
+                {/* A hidden heading keeps its cell, so its column keeps its width; only its words are hidden. */}
+                {column.hidden ? <span className="sr-only">{column.label}</span> : column.label}
               </th>
             ))}
           </tr>
