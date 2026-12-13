@@ -403,10 +403,8 @@ test.describe("the account", () => {
   test("shows who you are and the notification choices", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
-    // On a laptop the rail names the person too, so the first of them in the screen.
-    await expect(page.getByRole("main").getByText("asha@example.com", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Google", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Danger zone" })).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(data.notificationChoices().items.length * 2);
     for (const title of ["Host lost", "Payout sent or failed"]) {
       await expect(page.getByRole("switch", { name: `${title}: email` })).toBeDisabled();
@@ -424,32 +422,42 @@ test.describe("the account", () => {
     await page.getByRole("button", { name: onPhone(info) ? "More" : "Asha, account and settings" }).click();
     await page.getByRole("menuitem", { name: "Account" }).click();
     await expect(page).toHaveURL(/\/account\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
   });
 
-  test("on a laptop, has the rail: the sections, the theme and Sign out", async ({ page }, info) => {
+  test("lists the ways in, the one signed in with now marked, and the passkeys", async ({ page }, info) => {
+    await fakeApi(page, signedIn());
+    await signIn(page, "asha", "/account/security/");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign-in & security" })).toBeVisible();
+    const ways = page.getByRole("region", { name: "Ways to sign in" });
+    await expect(ways.getByText("asha@example.com", { exact: true })).toBeVisible();
+    await expect(ways.getByText("Google", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Passkeys" }).getByText("No passkeys yet.")).toBeVisible();
+    await expectAccessible(page);
+    await capture(page, info, "account-security");
+  });
+
+  test("on a laptop, has the rail: the sections, and the theme in Profile", async ({ page }, info) => {
     test.skip(onPhone(info), "the rail is from 768 px; a phone has the menu");
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
     const sections = page.getByRole("navigation", { name: "Account" });
     await expect(sections.getByRole("link")).toHaveText([
-      "Profile and notifications",
+      "Profile",
+      "Sign-in & security",
+      "Billing",
       "API keys",
       "Your data",
-      "Help",
       "My images",
       "Reports",
+      "Help",
     ]);
-    await expect(sections.getByRole("link", { name: "Profile and notifications" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(sections.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
     const theme = page.getByRole("radiogroup", { name: "Appearance" });
     await theme.getByRole("radio", { name: "Dark" }).click();
     await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await theme.getByRole("radio", { name: "Match my device" }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     await sections.getByRole("link", { name: "API keys" }).click();
     await expect(page).toHaveURL(/\/account\/keys\/$/);
   });
@@ -604,10 +612,11 @@ test.describe("the account", () => {
     await capture(page, info, "account-switch-error");
   });
 
-  test("signs out", async ({ page }) => {
+  test("signs out, from the account's menu", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.getByRole("button", { name: onPhone(info) ? "More" : "Asha, account and settings" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
     await page.waitForURL("**/sign-in/**");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   });

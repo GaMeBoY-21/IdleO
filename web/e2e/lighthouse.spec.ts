@@ -456,10 +456,12 @@ async function hostingInp(page: Page): Promise<number> {
  * this is what pressing Pay costs.
  */
 async function payInp(page: Page): Promise<number> {
-  const cdp = await measured(page, "/credit/");
+  // The state for the receipt is Account's billing, saved before Credit is measured.
+  await page.goto("/account/billing/");
   await page.getByLabel("Your state").selectOption("29");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
+  const cdp = await measured(page, "/credit/");
   await page.getByRole("button", { name: "₹1,000" }).click();
   await page.getByRole("button", { name: "Pay ₹1,000.00" }).click();
   const checkout = page.locator("[data-fake-checkout]");

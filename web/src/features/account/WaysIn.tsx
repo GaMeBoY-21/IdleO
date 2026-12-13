@@ -18,7 +18,10 @@ import { waysIn } from "@/auth/ways-in";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { Hint } from "@/components/ui/Hint";
+import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonLine } from "@/components/ui/Skeleton";
+import { Tag } from "@/components/ui/StatusChip";
 import { ErrorState } from "@/components/ui/States";
 import { PhoneForm } from "@/features/sign-in/PhoneForm";
 import { signInMessage } from "@/features/sign-in/messages";
@@ -29,13 +32,16 @@ import { toast } from "@/lib/toast";
 import { passkeysAvailable } from "@/lib/webauthn";
 import { UNDELIVERABLE } from "./words";
 import { ROW } from "./NameRow";
-import { ChangeThemElsewhere, EDITS, PasskeysIntro } from "./WaysInParts";
+import { SettingsCard } from "./SettingsCard";
+import { ChangeThemElsewhere, EDITS } from "./WaysInParts";
 
 const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
 /** Phone only where the build offers it (IDLEO_PHONE_SIGN_IN): one already linked is still shown, to be removed. */
 const PHONE_OFFERED = import.meta.env.IDLEO_PHONE_SIGN_IN !== "off";
 const WAYS: readonly WayIn[] = ["google", "email", "phone"];
 const GMAIL = /@(gmail|googlemail)\.com$/i;
+/** How this session signed in (the token's own word, `signInMethods`), as a way in. */
+const NOW: Record<string, WayIn> = { google: "google", "email-link": "email", phone: "phone" };
 
 type Panel =
   | { kind: "add-phone" | "change-phone" | "add-email" | "change-email" }
@@ -150,33 +156,44 @@ export function WaysIn({ me }: { me: Me }) {
     });
 
   const canProve = retry !== null && passkeysAvailable() && (passkeys.data?.passkeys.length ?? 0) > 0;
+  const now = new Set(me.signInMethods.flatMap((method) => (NOW[method] ? [NOW[method]] : [])));
+  const notices = held || me.signIn.numberCheck === "refused" || error !== null;
 
   return (
-    <div className="flex flex-col">
-      {held && (
-        <Banner tone="warning">
-          This account signed in with a phone number that hadn&apos;t been used for a long time. Until
-          we&apos;ve checked it&apos;s yours, adding credit, payouts and changing how you sign in are paused.
-          Write to us from Help.
-        </Banner>
-      )}
-      {me.signIn.numberCheck === "refused" && (
-        <Banner tone="warning">
-          Support found the phone number on this account isn&apos;t yours any more, so it can&apos;t sign in
-          here. Remove it, or change it to your number.
-        </Banner>
-      )}
-      {error && (
-        <div className="flex flex-col gap-2 py-2">
-          <Banner tone="danger">{error}</Banner>
-          {canProve && (
-            <Button variant="ghost" busy={busy === "passkey"} onClick={() => void proveAndRetry()}>
-              Confirm with a passkey
-            </Button>
-          )}
-        </div>
-      )}
-      <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
+    <>
+      <SettingsCard id="ways-title" title="Ways to sign in">
+        {notices && (
+          <div className="flex flex-col gap-2 py-4">
+            {held && (
+              <Banner tone="warning">
+                This account signed in with a phone number that hadn&apos;t been used for a long time. Until
+                we&apos;ve checked it&apos;s yours, adding credit, payouts and changing how you sign in are
+                paused. Write to us from Help.
+              </Banner>
+            )}
+            {me.signIn.numberCheck === "refused" && (
+              <Banner tone="warning">
+                Support found the phone number on this account isn&apos;t yours any more, so it can&apos;t
+                sign in here. Remove it, or change it to your number.
+              </Banner>
+            )}
+            {error && (
+              <>
+                <Banner tone="danger">{error}</Banner>
+                {canProve && (
+                  <Button
+                    variant="secondary"
+                    className="self-start"
+                    busy={busy === "passkey"}
+                    onClick={() => void proveAndRetry()}
+                  >
+                    Confirm with a passkey
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        )}
         {WAYS.filter((way) => PHONE_OFFERED || way !== "phone" || ways.includes(way)).map((way) => {
           const has = ways.includes(way);
           // The account's email is said here, and only here: on its own row, or on Google's when that's how it came.
@@ -191,7 +208,10 @@ export function WaysIn({ me }: { me: Me }) {
           return (
             <div key={way} className={ROW}>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="text-button text-ink">{NAMES[way]}</p>
+                <p className="flex items-center gap-2 text-button text-ink">
+                  {NAMES[way]}
+                  {now.has(way) && <Tag>Signed in now</Tag>}
+                </p>
                 <p className="text-small break-all text-ink-muted">
                   {has ? (detail ?? "Linked") : "Not added"}
                 </p>
@@ -203,7 +223,7 @@ export function WaysIn({ me }: { me: Me }) {
                 <div className="flex shrink-0 gap-2">
                   {way !== "google" && (
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       disabled={held}
                       busy={busy === `change-${way}`}
                       onClick={() => void change(way)}
@@ -213,7 +233,7 @@ export function WaysIn({ me }: { me: Me }) {
                   )}
                   {way !== "email" && (
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       disabled={held || ways.length < 2}
                       why={ways.length < 2 ? "It's your only way to sign in: add another first." : undefined}
                       busy={busy === `remove-${way}`}
@@ -225,7 +245,7 @@ export function WaysIn({ me }: { me: Me }) {
                 </div>
               ) : (
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   className="shrink-0"
                   disabled={held}
                   busy={busy === `add-${way}`}
@@ -245,25 +265,25 @@ export function WaysIn({ me }: { me: Me }) {
             </div>
           );
         })}
-      </div>
-      {!EDITS && <ChangeThemElsewhere />}
-      {EDITS && panel && (
-        <div className="flex flex-col gap-4 border-t border-hairline py-4">
-          <PanelBody
-            panel={panel}
-            onClose={() => setPanel(null)}
-            onDone={async (message) => {
-              setPanel(null);
-              await refreshMe();
-              toast({ message });
-            }}
-            onSent={(to, changing) => setPanel({ kind: "email-sent", to, change: changing })}
-            onTaken={(taken) => setPanel({ kind: "taken", taken })}
-          />
-        </div>
-      )}
+        {!EDITS && <ChangeThemElsewhere />}
+        {EDITS && panel && (
+          <div className="flex flex-col gap-4 py-4">
+            <PanelBody
+              panel={panel}
+              onClose={() => setPanel(null)}
+              onDone={async (message) => {
+                setPanel(null);
+                await refreshMe();
+                toast({ message });
+              }}
+              onSent={(to, changing) => setPanel({ kind: "email-sent", to, change: changing })}
+              onTaken={(taken) => setPanel({ kind: "taken", taken })}
+            />
+          </div>
+        )}
+      </SettingsCard>
       <Passkeys passkeys={passkeys} />
-    </div>
+    </>
   );
 }
 
@@ -458,84 +478,123 @@ function PanelBody({
   );
 }
 
-/** Passkeys: a quick way to prove it's you when something needs a fresh sign-in. Not a way to sign in (ADR 0068). */
+/**
+ * Passkeys: a quick way to prove it's you when something needs a fresh sign-in. Not a way to sign in (ADR 0068). Each
+ * device a row; Add a passkey asks for the device's name in a small dialog, then the browser makes it.
+ */
 function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
   const add = useAddPasskey();
   const removing = useRemovePasskey();
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const available = passkeysAvailable();
 
   return (
-    <div className="flex flex-col gap-2 border-t border-hairline pt-4">
-      <PasskeysIntro />
+    <SettingsCard
+      id="passkeys-title"
+      title={
+        <span className="flex items-center gap-1">
+          Passkeys
+          <Hint about="passkeys">
+            When something asks you to sign in again, a passkey on this device does instead. It doesn&apos;t
+            sign you in.
+          </Hint>
+        </span>
+      }
+      action={
+        available ? (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              add.reset();
+              setAdding(true);
+            }}
+          >
+            Add a passkey
+          </Button>
+        ) : undefined
+      }
+    >
       {passkeys.isPending ? (
         // As tall as "No passkeys yet.", what most accounts see.
-        <div role="status" aria-label="Loading your passkeys">
+        <div className={ROW} role="status" aria-label="Loading your passkeys">
           <SkeletonLine size="small" width="w-1/2" />
         </div>
       ) : passkeys.isError ? (
-        <ErrorState
-          error={passkeys.error}
-          what="your passkeys"
-          onRetry={() => void passkeys.refetch()}
-          retrying={passkeys.isFetching}
-        />
+        <div className="py-4">
+          <ErrorState
+            error={passkeys.error}
+            what="your passkeys"
+            onRetry={() => void passkeys.refetch()}
+            retrying={passkeys.isFetching}
+          />
+        </div>
       ) : passkeys.data.passkeys.length === 0 ? (
-        <p className="text-small text-ink-subtle">No passkeys yet.</p>
+        <p className={`${ROW} text-small text-ink-subtle`}>
+          {available ? "No passkeys yet." : "No passkeys yet. This browser can't make them."}
+        </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-hairline">
-          {passkeys.data.passkeys.map((passkey) => (
-            <li key={passkey.id} className={ROW}>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="text-body break-all text-ink">{passkey.name}</p>
-                <p className="text-small text-ink-muted">Added {formatDay(passkey.createdAt)}</p>
-              </div>
-              <Button
-                variant="ghost"
-                className="shrink-0"
-                busy={removing.isPending && removing.variables === passkey.id}
-                onClick={() => removing.mutate(passkey.id)}
-              >
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
+        passkeys.data.passkeys.map((passkey) => (
+          <div key={passkey.id} className={ROW}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-button break-all text-ink">{passkey.name}</p>
+              <p className="text-small text-ink-muted">Added {formatDay(passkey.createdAt)}</p>
+            </div>
+            <Button
+              variant="secondary"
+              className="shrink-0"
+              busy={removing.isPending && removing.variables === passkey.id}
+              onClick={() => removing.mutate(passkey.id)}
+            >
+              Remove
+            </Button>
+          </div>
+        ))
       )}
-      {removing.isError && <Banner tone="danger">{problemMessage(removing.error)}</Banner>}
-      {available ? (
+      {removing.isError && (
+        <div className="py-4">
+          <Banner tone="danger">{problemMessage(removing.error)}</Banner>
+        </div>
+      )}
+      <Sheet open={adding} onOpenChange={setAdding} title="Add a passkey">
         <form
           noValidate
-          className="flex flex-col gap-2 md:flex-row md:items-start"
+          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             const chosen = name.trim() || "This device";
-            add.mutate(chosen, { onSuccess: () => setName("") });
+            add.mutate(chosen, {
+              onSuccess: () => {
+                setName("");
+                setAdding(false);
+              },
+            });
           }}
         >
           <Field
-            label="Passkey name"
-            hideLabel
+            label="Device name"
             placeholder="This device"
             maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="md:flex-1"
           />
-          <Button type="submit" variant="ghost" busy={add.isPending}>
-            Add a passkey
-          </Button>
+          {add.isError && (
+            <Banner tone="danger">
+              {add.error instanceof DOMException
+                ? "No passkey was made. Try again, and choose this device when your browser asks."
+                : problemMessage(add.error)}
+            </Banner>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAdding(false)} disabled={add.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" busy={add.isPending}>
+              Add a passkey
+            </Button>
+          </div>
         </form>
-      ) : (
-        <p className="text-small text-ink-subtle">This browser can&apos;t make passkeys.</p>
-      )}
-      {add.isError && (
-        <Banner tone="danger">
-          {add.error instanceof DOMException
-            ? "No passkey was made. Try again, and choose this device when your browser asks."
-            : problemMessage(add.error)}
-        </Banner>
-      )}
-    </div>
+      </Sheet>
+    </SettingsCard>
   );
 }

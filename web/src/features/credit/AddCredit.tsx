@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { BillingDetails } from "@/api/wallet";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { SkeletonLine } from "@/components/ui/Skeleton";
-import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { currencySign, formatMoney, formatShort, parseMoney } from "@/lib/money";
 import { region } from "@/lib/region";
@@ -17,8 +17,11 @@ import { usePay, type Payment } from "./usePay";
 /** The packs offered first, until the wallet says what they are in the account's currency; any other amount can be typed. */
 const PACKS = [10_000, 50_000, 100_000, 200_000];
 
+/** Account's billing details, and the way back here once they're saved. */
+export const INVOICE_DETAILS = "/account/billing/?next=/credit/";
+
 /**
- * Add credit (ADR 0039): a pack or an amount, then Pay, which opens Razorpay's Checkout, or Stripe's page outside India. What it says under the button
+ * Add credit (ADR 0039), beside the balance in Credit's card: a pack or an amount, then Pay, which opens Razorpay's Checkout, or Stripe's page outside India. What it says under the button
  * is always the server's word: "Adding ₹500…" until the server has the captured payment, then "₹500 added". The line
  * keeps its height whatever it says, so nothing below it moves.
  */
@@ -66,19 +69,19 @@ export function AddCredit({
 
   if (freeCreditOnly) {
     return (
-      <Tile as="section" aria-labelledby="add-credit" className="flex flex-col gap-2">
+      <section aria-labelledby="add-credit" className="flex flex-col justify-center gap-2 md:h-full">
         <h2 id="add-credit" className="text-section">
-          Add credit
+          Free credit during the pilot
         </h2>
         <p className="text-body text-ink-subtle">
           IdleO is in an invite-only pilot, and everyone runs on free credit. Adding money opens later.
         </p>
-      </Tile>
+      </section>
     );
   }
 
   return (
-    <Tile as="section" aria-labelledby="add-credit" className="flex flex-col gap-4">
+    <section aria-labelledby="add-credit" className="flex flex-col gap-4">
       <h2 id="add-credit" className="text-section">
         Add credit
       </h2>
@@ -131,9 +134,9 @@ export function AddCredit({
       )}
       {details.data && !stateSet ? (
         // Not a dead button: without a state there's no invoice, so it takes the renter to the one field it needs.
-        <Button block large variant="secondary" onClick={focusState}>
+        <Link href={INVOICE_DETAILS} className={buttonClasses("secondary", true, true)}>
           Choose your state to pay
-        </Button>
+        </Link>
       ) : (
         <Button
           block
@@ -155,32 +158,16 @@ export function AddCredit({
         </Button>
       )}
       <PaymentLine payment={payment} available={available} inIndia={inIndia} />
-    </Tile>
+    </section>
   );
-}
-
-/**
- * Billing details' state field, above: scrolled to and focused, so the renter can pay once it's chosen. Its form is a file of
- * its own (BillingDetailsTile), so a quick press can come before the field: then as soon as it's drawn.
- */
-function focusState() {
-  const section = document.getElementById("billing-details")?.closest("section");
-  const focus = () => {
-    const field = section?.querySelector("select");
-    field?.scrollIntoView({ block: "center" });
-    field?.focus();
-    return !!field;
-  };
-  if (section && !focus()) {
-    const drawn = new MutationObserver(() => focus() && drawn.disconnect());
-    drawn.observe(section, { childList: true, subtree: true });
-  }
 }
 
 function chip(selected: boolean) {
   return cn(
     "flex min-h-touch items-center rounded-full px-4 text-small font-semibold transition-colors disabled:opacity-60",
-    selected ? "bg-surface-3 text-ink ring-1 ring-ink" : "bg-surface-2 text-ink-muted hover:bg-surface-3",
+    selected
+      ? "border border-ink bg-surface-3 text-ink"
+      : "border border-hairline-strong bg-surface-1 text-ink-muted hover:bg-surface-3",
   );
 }
 
@@ -206,7 +193,7 @@ function InvoiceLine({ details }: { details: UseQueryResult<BillingDetails> }) {
           {saved.gstin ? `, GSTIN ${saved.gstin}` : ""}.
         </>
       ) : (
-        <>Your state, under Billing details above, says who your invoice goes to.</>
+        <>Your state, in your invoice details, says who your invoice goes to.</>
       )}
     </p>
   );

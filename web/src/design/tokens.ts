@@ -298,9 +298,6 @@ export const spacing = {
   panel: 384,
   /** The outputs tile on a laptop: the same height loading and loaded, its files scrolling inside it. */
   outputs: 264,
-  /** Credit's invoices and receipts: three rows of 72 px and their lines, the same height loading and loaded, the rest
-   * scrolling inside it (ADR 0039). */
-  documents: 224,
   /** "Finding your GPU": the ring, and the grey disc around it. */
   "finding-ring": 88,
   finding: 168,
@@ -357,8 +354,8 @@ export const layout = {
   breakpoints: { md: 768, xl: 1200, "2xl": 1680 },
   /** The laptop's left column on the live session, Hosting's pages and Credit: the summary tile. */
   railLg: 400,
-  /** The laptop's left column on Account: the profile tile and the section navigation. */
-  railSm: 320,
+  /** The laptop's left column on Account: the section navigation. */
+  railSm: 240,
   prose: "68ch",
   /** A page's content: 1280 px inside its 40 px gutters, left-aligned beside the sidebar, never a centred column. */
   content: 1360,

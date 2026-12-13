@@ -16,9 +16,9 @@ const DetailsForm = lazy(() =>
 
 export function BillingDetailsTile({ details }: { details: UseQueryResult<BillingDetails> }) {
   return (
-    <Tile as="section" aria-labelledby="billing-details" className="flex flex-col gap-4">
+    <Tile as="section" aria-labelledby="billing-details" className="flex flex-col gap-4 px-6 pt-4 pb-6">
       <h2 id="billing-details" className="text-section">
-        Billing details
+        Invoice details
       </h2>
       {details.data ? (
         // Drawn once from what was loaded; a save updates the cache, and the form keeps its own words ("Saved.").

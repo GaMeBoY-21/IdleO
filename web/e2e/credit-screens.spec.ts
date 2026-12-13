@@ -107,13 +107,13 @@ test("goes back to the start when Checkout is closed", async ({ page }) => {
 
 test("asks for the renter's state before the first payment", async ({ page }, info) => {
   await open(page, { "/v1/wallet/billing-details": { json: credit.noBillingDetails } });
-  // Billing details come first, and Pay without a state is the way to it, never a dead button.
+  // Pay without a state is the way to it, in Account's billing, never a dead button.
   await expect(page.getByRole("button", { name: "Pay ₹500.00" })).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "Your state" })).toBeVisible();
-  await page.getByRole("button", { name: "Choose your state to pay" }).click();
-  await expect(page.getByRole("combobox", { name: "Your state" })).toBeFocused();
   await expectAccessible(page);
   await capture(page, info, "credit-no-state");
+  await page.getByRole("link", { name: "Choose your state to pay" }).click();
+  await expect(page.getByRole("combobox", { name: "Your state" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Credit" })).toBeVisible();
 });
 
 test("asks for a refund of bought credit", async ({ page }, info) => {
@@ -136,12 +136,12 @@ test("asks for a refund of bought credit", async ({ page }, info) => {
 
 test("while its tiles load, and when they can't", async ({ page }, info) => {
   await open(page, {
-    "/v1/wallet/billing-details": "hold",
+    "/v1/wallet/transactions": "hold",
     "/v1/wallet/invoices": { status: 503 },
     "/v1/wallet/refund-requests": "hold",
   });
-  await expect(page.getByRole("status", { name: "Loading your billing details" })).toBeVisible();
-  await expect(page.getByText(/couldn't load your invoices/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("status", { name: "Loading your credit history" })).toBeVisible();
+  await expect(page.getByText(/couldn't load your receipts/)).toBeVisible({ timeout: 15_000 });
   await expectAccessible(page);
   await capture(page, info, "credit-loading");
 });
@@ -152,7 +152,8 @@ test("with nothing bought and no documents yet", async ({ page }, info) => {
     "/v1/wallet/invoices": { json: credit.noInvoices },
     "/v1/wallet/refund-requests": { json: credit.noRefunds },
   });
-  await expect(page.getByText(/its receipt is here to download/)).toBeAttached();
+  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Download receipt/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Refund unused credit" })).toHaveCount(0);
   await expectAccessible(page);
   await capture(page, info, "credit-nothing-bought");

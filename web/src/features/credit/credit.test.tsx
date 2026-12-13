@@ -4,12 +4,13 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
+import type { HistoryEntry } from "@/api/queries";
 import type { BillingDetails, Invoice, RefundRequests, TopUp } from "@/api/wallet";
 import { region, setRegion } from "@/lib/region";
 import { queryResult, wallet } from "@/test/fixtures";
 import { AddCredit } from "./AddCredit";
 import { BillingDetailsTile } from "./BillingDetailsTile";
-import { Documents } from "./Documents";
+import { HistoryTable } from "./CreditHistory";
 import { RefundTile } from "./RefundTile";
 import { SLOW_AFTER_MS } from "./usePay";
 
@@ -109,8 +110,11 @@ describe("adding credit", () => {
   it("asks for the renter's state before paying: Pay becomes the way to it", () => {
     renderWith(<AddCredit details={queryResult({ data: withoutState })} />);
     expect(screen.queryByRole("button", { name: "Pay ₹500.00" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose your state to pay" })).toBeEnabled();
-    expect(screen.getByText(/under Billing details above/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Choose your state to pay" })).toHaveAttribute(
+      "href",
+      "/account/billing/?next=/credit/",
+    );
+    expect(screen.getByText(/in your invoice details/)).toBeInTheDocument();
   });
 
   it("says it's adding until the server has the captured payment, and only then that it's added", async () => {
@@ -339,7 +343,7 @@ describe("refunding unused credit", () => {
   });
 });
 
-describe("invoices and receipts", () => {
+describe("the history, with its invoices and receipts", () => {
   const receipt: Invoice = {
     id: "i1",
     number: "IDL2627-000001",
@@ -354,21 +358,51 @@ describe("invoices and receipts", () => {
     creditNoteFor: null,
   };
 
-  it("lists each document with its number, date and total, and downloads it when asked", async () => {
+  const creditNote: Invoice = {
+    ...receipt,
+    id: "i2",
+    number: "IDL2627-000002",
+    kind: "credit_note",
+    title: "Credit note",
+    issuedAt: "2026-10-25T10:00:05Z",
+    totalPaise: 10_000,
+    topUpId: null,
+    creditNoteFor: "i1",
+  };
+  const topUp: HistoryEntry = {
+    id: "e1",
+    kind: "top_up",
+    direction: "credit",
+    amountPaise: 50_000,
+    createdAt: "2026-10-23T10:00:00Z",
+    reference: { type: "topup", id: "t1" },
+  };
+  const charge: HistoryEntry = {
+    id: "e2",
+    kind: "session_charge",
+    direction: "debit",
+    amountPaise: 210,
+    createdAt: "2026-10-24T10:00:00Z",
+    reference: { type: "session", id: "s1" },
+  };
+
+  it("puts a top-up's receipt on its own row, a month to a group, and downloads it when asked", async () => {
     api.downloadInvoice.mockResolvedValue(undefined);
-    renderWith(<Documents invoices={queryResult({ data: { invoices: [receipt] } })} />);
-    const row = screen.getByText("Receipt").closest("li")!;
-    expect(within(row).getByText("IDL2627-000001")).toBeInTheDocument();
+    renderWith(<HistoryTable entries={[charge, topUp]} documents={[receipt]} complete />);
+    expect(screen.getByText("October 2026")).toBeInTheDocument();
+    const row = screen.getByText("Credit added").closest("tr")!;
     expect(within(row).getByText("₹500.00")).toBeInTheDocument();
     await userEvent.click(within(row).getByRole("button", { name: "Download receipt IDL2627-000001" }));
     expect(api.downloadInvoice).toHaveBeenCalledWith(receipt);
+    const session = screen.getByText("Session charge").closest("tr")!;
+    expect(within(session).getByRole("link", { name: "Open" })).toHaveAttribute("href", "/session/?id=s1");
   });
 
-  it("says what will be here when there's nothing yet, and has a skeleton while loading", () => {
-    const { unmount } = renderWith(<Documents invoices={queryResult({ data: { invoices: [] } })} />);
-    expect(screen.getByText(/its receipt is here to download/)).toBeInTheDocument();
-    unmount();
-    renderWith(<Documents invoices={queryResult({ isPending: true })} />);
-    expect(screen.getByLabelText("Loading your invoices")).toBeInTheDocument();
+  it("gives a document that's no row's receipt a row of its own, and a month's documents one download", async () => {
+    api.downloadInvoice.mockResolvedValue(undefined);
+    renderWith(<HistoryTable entries={[charge, topUp]} documents={[creditNote, receipt]} complete />);
+    expect(screen.getByText("Credit note").closest("tr")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Download all" }));
+    expect(api.downloadInvoice).toHaveBeenCalledTimes(2);
   });
 });

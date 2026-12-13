@@ -42,7 +42,8 @@ export const nav: SiteNav = {
     pathname.startsWith(HOST_PATHS.link) ||
     pathname === HOST_PATHS.add,
   accountSections: [
-    { href: "/account/", label: "Profile and notifications" },
+    { href: "/account/", label: "Profile" },
+    { href: "/account/security/", label: "Sign-in & security" },
     {
       href: HOST_PATHS.payoutDetails,
       label: "Payout details",

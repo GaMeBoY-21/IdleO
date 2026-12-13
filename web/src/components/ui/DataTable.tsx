@@ -14,9 +14,14 @@ export interface Column {
   numeric?: boolean;
   /** Read out, not shown (an actions column). */
   hidden?: boolean;
+  /** A fixed width (a `w-*` class), so the columns are the design's, not the browser's guess. */
+  width?: string;
+  /** Folded away on a phone: its cells take `hidden md:table-cell` too. */
+  wide?: boolean;
 }
 
-export const HEADING = "py-2 pe-4 text-start text-caption font-medium text-ink-subtle last:pe-0";
+/** A heading's own classes; its alignment is its column's (start, or end for a number), never both. */
+export const HEADING = "py-2 pe-4 text-caption font-medium text-ink-subtle last:pe-0";
 export const NUMERIC = "text-end tabular";
 
 export function DataTable({
@@ -47,7 +52,13 @@ export function DataTable({
               <th
                 key={index}
                 scope="col"
-                className={cn(HEADING, column.numeric && NUMERIC, column.hidden && "sr-only")}
+                className={cn(
+                  HEADING,
+                  column.numeric ? NUMERIC : "text-start",
+                  column.width,
+                  column.wide && "hidden md:table-cell",
+                  column.hidden && "sr-only",
+                )}
               >
                 {column.label}
               </th>
@@ -69,7 +80,7 @@ export function DataCell({
   numeric = false,
   className,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   numeric?: boolean;
   className?: string;
 }) {

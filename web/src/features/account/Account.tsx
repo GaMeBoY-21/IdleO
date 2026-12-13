@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { useNotifications, useSignOutEverywhere } from "@/api/account";
 import { useCachedMe, useMeAfterPaint } from "@/api/queries";
-import { SectionHeader } from "@/components/ui/Headers";
 import { signOut } from "@/auth";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { AppearanceChoice } from "@/components/shell/AppearanceChoice";
@@ -11,37 +12,31 @@ import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { problemMessage } from "@/lib/problems";
-import { useTitle } from "@/lib/title";
-import { passkeysAvailable } from "@/lib/webauthn";
-import { ChevronRight } from "lucide-react";
-import { Link } from "wouter";
 import { nav } from "@site/site";
 import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
 import { RegionRow } from "./RegionRow";
-import { ChangeThemElsewhere, EDITS, PasskeysIntro } from "./WaysInParts";
+import { SettingsCard } from "./SettingsCard";
 
-const METHODS: Record<string, string> = {
-  google: "Google",
-  "email-link": "An email link",
-  phone: "A phone code",
-};
-
-// Adding and removing ways in, and passkeys (ADR 0068), load once the screen has painted.
-const WaysIn = lazy(() => import("./WaysIn").then((module) => ({ default: module.WaysIn })));
-
-// The sheet (Radix) isn't needed until Sign out everywhere is pressed: loaded with the screen, it would count against
+// The sheets (Radix) aren't needed until a danger zone button is pressed: loaded with the screen, they would count against
 // its speed budget (ADR 0018).
 const SignOutEverywhereDialog = lazy(() =>
   import("./SignOutEverywhereDialog").then((module) => ({ default: module.SignOutEverywhereDialog })),
 );
+const ConfirmDialog = lazy(() =>
+  import("@/components/ui/Sheet").then((module) => ({ default: module.ConfirmDialog })),
+);
+
+/** A danger zone row's button: danger text in a danger outline, quiet until it's pressed. */
+const DANGER = "shrink-0 border border-danger";
 
 /**
- * The account: who you are, how you sign in, and what you're told about (ADR 0024). The notification choices come
- * last on purpose, so their loading skeleton, whatever height their rows turn out, moves nothing below it.
+ * Account's Profile (web/DESIGN.md "Account", ADR 0024): who you are, where and how the app reads, what you're told about,
+ * and at the foot the danger zone. Each section is a card of rows, each row's one quiet button at its end. The
+ * notification choices come after the profile on purpose, so their skeleton, whatever height their rows turn out, moves
+ * nothing above it.
  */
 export function Account() {
-  useTitle("Account");
   // The account and the choices aren't what the screen paints first (what's kept of the account draws its rows, and the rest
   // fills them), so they're asked for once it has painted: a request made before the first paint counts against the speed
   // budgets (ADR 0018).
@@ -50,140 +45,134 @@ export function Account() {
   const painted = useAfterPaint();
   const notifications = useNotifications(painted);
   const since = staleSince(me, notifications);
-  const methods = me.data?.signInMethods.map((method) => METHODS[method] ?? method).join(", ") ?? "";
-  const [ending, setEnding] = useState(false);
+  const [asking, setAsking] = useState<"everywhere" | "delete" | null>(null);
   const everywhere = useSignOutEverywhere();
+  const [, navigate] = useLocation();
 
   return (
-    <AccountFrame title="Account">
+    <AccountFrame title="Profile">
       {since !== null && <StaleNotice updatedAt={since} />}
-      <div className="flex min-w-0 flex-col gap-10">
-        <section aria-labelledby="you-title" className="flex flex-col">
-          <SectionHeader id="you-title">
-            <span className="md:hidden">You</span>
-            <span className="hidden md:inline">Profile</span>
-          </SectionHeader>
-          {me.data || (kept && !me.isError) ? (
-            <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
-              <NameRow
-                name={
-                  me.data
-                    ? (me.data.displayName ?? me.data.email ?? "You")
-                    : (kept?.displayName ?? kept?.emailName ?? "You")
-                }
-              />
-              <RegionRow region={me.data?.region ?? kept?.region} />
-              {(!me.data || methods !== "") && (
-                <Fact label="Signed in with" value={me.data ? methods : undefined} />
-              )}
-              {nav.accountSections
-                .filter(({ href }) => href !== "/account/")
-                .map(({ href, label }) => (
-                  <Link key={href} href={href} className={`${ROW} hover:bg-surface-2 md:hidden`}>
-                    <p className="min-w-0 flex-1 text-card font-semibold">{label}</p>
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="size-5 shrink-0 text-ink-subtle"
-                      strokeWidth={1.75}
-                    />
-                  </Link>
-                ))}
-            </div>
-          ) : me.isError ? (
+      <SettingsCard id="you-title" title="Your details">
+        {me.data || (kept && !me.isError) ? (
+          <>
+            <NameRow
+              name={
+                me.data
+                  ? (me.data.displayName ?? me.data.email ?? "You")
+                  : (kept?.displayName ?? kept?.emailName ?? "You")
+              }
+            />
+            <RegionRow region={me.data?.region ?? kept?.region} />
+            <AppearanceChoice />
+          </>
+        ) : me.isError ? (
+          <div className="py-4">
             <ErrorState
               error={me.error}
               what="your account"
               onRetry={() => void me.refetch()}
               retrying={me.isFetching}
             />
-          ) : (
-            <div
-              className="flex flex-col divide-y divide-hairline"
-              role="status"
-              aria-label="Loading your account"
-            >
-              {[0, 1, 2].map((key) => (
-                <div key={key} className={ROW}>
-                  <div className="flex flex-1 flex-col gap-1">
-                    <SkeletonLine size="caption" width="w-16" />
-                    <SkeletonLine size="card" width="w-1/2" />
-                  </div>
-                  {key === 0 && <Skeleton className="h-control pointer-coarse:h-touch w-16" />}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-        <section aria-labelledby="security-title" className="flex flex-col">
-          <SectionHeader id="security-title">Signing in</SectionHeader>
-          {me.data && painted ? (
-            <Suspense fallback={<WaysInSkeleton />}>
-              <WaysIn me={me.data} />
-            </Suspense>
-          ) : me.isError ? null : (
-            <WaysInSkeleton />
-          )}
-          <div className={`${ROW} border-t border-hairline`}>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-button text-ink">Sign out everywhere</p>
-              <p className="max-w-prose text-small text-ink-muted">
-                Signed in somewhere you&rsquo;re not? This signs out every browser and phone at once, this one
-                too.
-              </p>
-            </div>
-            <Button variant="danger" className="shrink-0" onClick={() => setEnding(true)}>
-              Sign out everywhere
-            </Button>
           </div>
-          <div className="pt-4 md:hidden">
-            <Button variant="ghost" onClick={() => void signOut()}>
-              Sign out
-            </Button>
-          </div>
-        </section>
-        <AppearanceChoice />
-        <section aria-labelledby="notifications-title" className="flex flex-col gap-2">
-          <SectionHeader
-            id="notifications-title"
-            description="Choose what we tell you about, by email and in the app."
+        ) : (
+          <div
+            className="flex flex-col divide-y divide-hairline"
+            role="status"
+            aria-label="Loading your account"
           >
-            Notifications
-          </SectionHeader>
-          {notifications.data ? (
-            notifications.data.items.length === 0 ? (
+            {[0, 1, 2].map((key) => (
+              <div key={key} className={ROW}>
+                <div className="flex flex-1 flex-col gap-1">
+                  <SkeletonLine size="caption" width="w-16" />
+                  <SkeletonLine size="card" width="w-1/2" />
+                </div>
+                <Skeleton className="h-control pointer-coarse:h-touch w-16" />
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingsCard>
+      {/* On a phone, the other sections are rows here; from 768 px they are the list beside the page. */}
+      <nav aria-label="Account" className="flex flex-col divide-y divide-hairline md:hidden">
+        {nav.accountSections
+          .filter(({ href }) => href !== "/account/")
+          .map(({ href, label }) => (
+            <Link key={href} href={href} className={`${ROW} hover:bg-surface-2`}>
+              <p className="min-w-0 flex-1 text-card font-semibold">{label}</p>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-5 shrink-0 text-ink-subtle"
+                strokeWidth={1.75}
+              />
+            </Link>
+          ))}
+      </nav>
+      <SettingsCard id="notifications-title" title="Notifications">
+        {notifications.data ? (
+          notifications.data.items.length === 0 ? (
+            <div className="py-4">
               <EmptyState title="Nothing to choose yet">
                 The messages we send will be listed here, each with a switch.
               </EmptyState>
-            ) : (
-              <NotificationChoices items={notifications.data.items} />
-            )
-          ) : notifications.isError ? (
+            </div>
+          ) : (
+            <NotificationChoices items={notifications.data.items} />
+          )
+        ) : notifications.isError ? (
+          <div className="py-4">
             <ErrorState
               error={notifications.error}
               what="your notification choices"
               onRetry={() => void notifications.refetch()}
               retrying={notifications.isFetching}
             />
-          ) : (
-            <div
-              className="flex flex-col divide-y divide-hairline"
-              role="status"
-              aria-label="Loading your notification choices"
-            >
-              {[0, 1, 2, 3, 4].map((key) => (
-                <div key={key} className={ROW}>
-                  <div className="flex flex-1 flex-col gap-1">
-                    <SkeletonLine size="card" width="w-2/3" />
-                  </div>
-                  <Skeleton className="h-7 w-12" />
-                  <Skeleton className="h-7 w-12" />
+          </div>
+        ) : (
+          <div
+            className="flex flex-col divide-y divide-hairline"
+            role="status"
+            aria-label="Loading your notification choices"
+          >
+            {[0, 1, 2, 3, 4].map((key) => (
+              <div key={key} className={ROW}>
+                <div className="flex flex-1 flex-col gap-1">
+                  <SkeletonLine size="card" width="w-2/3" />
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-      {ending && (
+                <Skeleton className="h-7 w-12" />
+                <Skeleton className="h-7 w-12" />
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingsCard>
+      <SettingsCard id="danger-title" title="Danger zone" danger>
+        <div className={ROW}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="text-button text-ink">Sign out everywhere</p>
+            <p className="text-small text-ink-muted">Every browser and phone, this one too.</p>
+          </div>
+          <Button variant="danger" className={DANGER} onClick={() => setAsking("everywhere")}>
+            Sign out everywhere
+          </Button>
+        </div>
+        <div className={ROW}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="text-button text-ink">Delete account</p>
+            <p className="text-small text-ink-muted">
+              Your profile, files and keys, after a wait you can cancel.
+            </p>
+          </div>
+          <Button variant="danger" className={DANGER} onClick={() => setAsking("delete")}>
+            Delete account
+          </Button>
+        </div>
+        <div className="py-4 md:hidden">
+          <Button variant="secondary" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </div>
+      </SettingsCard>
+      {asking === "everywhere" && (
         <Suspense fallback={null}>
           <SignOutEverywhereDialog
             open
@@ -193,7 +182,7 @@ export function Account() {
             }
             onOpenChange={(open) => {
               if (!open) {
-                setEnding(false);
+                setAsking(null);
                 everywhere.reset();
               }
             }}
@@ -201,51 +190,21 @@ export function Account() {
           />
         </Suspense>
       )}
+      {asking === "delete" && (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            open
+            onOpenChange={(open) => !open && setAsking(null)}
+            title="Delete your account?"
+            description="The next page says what's deleted, what we must keep and for how long, and the wait before it happens. Nothing is deleted until you confirm there and from the email we send."
+            keep="Keep my account"
+            confirm="Continue"
+            onConfirm={() => navigate("/account/delete/")}
+            busy={false}
+          />
+        </Suspense>
+      )}
     </AccountFrame>
-  );
-}
-
-/**
- * Signing in while WaysIn loads, drawn as WaysIn draws it for most accounts: its three rows, then its passkeys with
- * none yet and the form to add one. Each line is its text's own height and the words are WaysIn's, so nothing below
- * moves when it arrives.
- */
-function WaysInSkeleton() {
-  return (
-    <div className="flex flex-col">
-      <div
-        className="flex flex-col divide-y divide-hairline border-t border-hairline"
-        role="status"
-        aria-label="Loading how you sign in"
-      >
-        {[0, 1, 2].map((key) => (
-          <div key={key} className={ROW}>
-            <div className="flex flex-1 flex-col gap-1">
-              <SkeletonLine size="button" width="w-24" />
-              <SkeletonLine size="small" width="w-1/2" />
-            </div>
-            {EDITS && <Skeleton className="h-control pointer-coarse:h-touch w-16" />}
-          </div>
-        ))}
-      </div>
-      {!EDITS && <ChangeThemElsewhere />}
-      <div className="flex flex-col gap-2 border-t border-hairline pt-4">
-        <PasskeysIntro />
-        <SkeletonLine size="small" width="w-1/2" />
-        {passkeysAvailable() ? (
-          // The name field, with the line under it kept for its message, and Add a passkey: beside it from md.
-          <div className="flex flex-col gap-2 md:flex-row md:items-start">
-            <div className="flex flex-col gap-2 md:flex-1">
-              <Skeleton className="h-control pointer-coarse:h-touch" />
-              <div className="h-4.5" />
-            </div>
-            <Skeleton className="h-control pointer-coarse:h-touch w-32" />
-          </div>
-        ) : (
-          <SkeletonLine size="small" width="w-1/2" />
-        )}
-      </div>
-    </div>
   );
 }
 

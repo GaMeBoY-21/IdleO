@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { PageHeader, type Crumb } from "@/components/ui/Headers";
-import { signOut } from "@/auth";
 import { FIT_FRAME } from "@/components/shell/Layout";
 import { cn } from "@/lib/cn";
 import { nav } from "@site/site";
 
 /**
  * Account's laptop frame (web/DESIGN.md "Account"): a settings layout, the sections as a plain list on the left that
- * stays in view, Sign out at its foot, and the section's rows beside it, at most a form's width.
+ * stays in view, and the section's cards beside it, at most a form's width. Signing out is the account menu's.
  */
 export function AccountRail({
   title,
@@ -25,18 +24,11 @@ export function AccountRail({
     <div className={cn(FIT_FRAME, "grid grid-cols-1 gap-8 xl:cols-rail-sm")}>
       <div className="flex flex-col gap-4 xl:sticky xl:top-20 xl:self-start">
         <SectionNav />
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="flex min-h-control items-center rounded-control px-2 text-start text-button text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
-        >
-          Sign out
-        </button>
       </div>
       <div className="flex min-w-0 max-w-form flex-col gap-6">
         <PageHeader title={title} trail={trail} />
         {/* The screen's own layout (a grid, for some) is its content's, never the header's. */}
-        <div className={cn("flex flex-col gap-4", className)}>{children}</div>
+        <div className={cn("flex flex-col gap-6", className)}>{children}</div>
       </div>
     </div>
   );

@@ -41,12 +41,12 @@ const results: Record<string, unknown> = {};
 
 test("adds ₹500 by test UPI, said only once the server has it, with its receipt", async ({ page }) => {
   await openCredit(page);
-  // Nothing to pay with until there's a state for the receipt: the button leads to it.
-  await page.getByRole("button", { name: "Choose your state to pay" }).click();
-  await expect(page.getByLabel("Your state")).toBeFocused();
+  // Nothing to pay with until there's a state for the receipt: the button leads to it, in Account's billing, and back.
+  await page.getByRole("link", { name: "Choose your state to pay" }).click();
   await page.getByLabel("Your state").selectOption("29");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
+  await page.getByRole("link", { name: "Back to Credit" }).click();
 
   const pressed = Date.now();
   await pay(page, "₹500", "Pay with test UPI");

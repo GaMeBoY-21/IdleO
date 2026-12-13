@@ -60,7 +60,7 @@ function KnownRegion({ region }: { region: Region }) {
           </p>
         </div>
         <Button
-          variant="ghost"
+          variant="secondary"
           aria-label="Edit your country and time zone"
           onClick={() => {
             setCountry(region.country);

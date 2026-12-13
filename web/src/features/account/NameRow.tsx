@@ -49,7 +49,7 @@ export function NameRow({ name }: { name: string }) {
           <p className="text-body break-words text-ink">{name}</p>
         </div>
         <Button
-          variant="ghost"
+          variant="secondary"
           aria-label="Edit your name"
           onClick={() => {
             setDraft(name);

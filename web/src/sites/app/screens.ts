@@ -15,6 +15,7 @@ export const SCREENS: Record<string, string | null> = {
   "/book/": "src/features/book/Book.tsx",
   "/files/": "src/features/files/MyFiles.tsx",
   "/welcome/": "src/features/home/Welcome.tsx",
+  "/account/billing/": "src/features/account/Billing.tsx",
   "/account/keys/": "src/features/account/ApiKeys.tsx",
   "/account/reports/": "src/features/account/Reports.tsx",
   "/account/images/": "src/features/account/MyImages.tsx",

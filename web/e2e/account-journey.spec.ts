@@ -59,13 +59,14 @@ test("a new account enters its invite code, edits its account and signs out", as
   // Account, from the More menu.
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Account" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
-  // The email is said once, among the ways to sign in.
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
+  // The email is said once, among the ways to sign in, where the way signed in with now is marked.
+  await page.getByRole("link", { name: "Sign-in & security" }).click();
   await expect(page.getByRole("main").getByText(`${who}@example.com`, { exact: true })).toHaveCount(1);
-  await expect(
-    page.getByRole("region", { name: "Signing in" }).getByText(`${who}@example.com`, { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("An email link", { exact: true })).toBeVisible();
+  const ways = page.getByRole("region", { name: "Ways to sign in" });
+  await expect(ways.getByText(`${who}@example.com`, { exact: true })).toBeVisible();
+  await expect(ways.getByText("Signed in now")).toBeVisible();
+  await page.goBack();
   await expect(page.getByRole("switch")).toHaveCount(34);
   for (const title of ["Stopped for credit or cap", "Host lost", "Laptop offline"]) {
     await expect(page.getByRole("switch", { name: `${title}: email` })).toBeDisabled();

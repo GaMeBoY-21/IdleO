@@ -92,7 +92,7 @@ export function DetailsForm({ details }: { details: BillingDetails }) {
           : "We aren't registered for GST yet, so you get a receipt, not a tax invoice."}
       </p>
       <div className="flex items-center gap-2">
-        <Button type="submit" variant="ghost" busy={save.isPending} disabled={stateCode === ""}>
+        <Button type="submit" busy={save.isPending} disabled={stateCode === ""}>
           Save
         </Button>
         <p

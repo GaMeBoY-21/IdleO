@@ -25,6 +25,7 @@ export { screen, type Screen } from "./screen";
 export const SHARED_SCREENS = {
   ...SIGN_IN_SCREENS,
   "/account/": screen(() => import("@/features/account/Account").then((m) => m.Account)),
+  "/account/security/": screen(() => import("@/features/account/Security").then((m) => m.Security)),
   "/account/appeal/": screen(() => import("@/features/account/Appeal").then((m) => m.Appeal)),
   "/account/data/": screen(() => import("@/features/account/YourData").then((m) => m.YourData)),
   "/account/help/": screen(() => import("@/features/help/Help").then((m) => m.Help)),
@@ -44,6 +45,7 @@ export const SHARED_SCREENS = {
 /** The shared screens drawn inside the signed-in frame; the rest stand alone. */
 const SHARED_SIGNED_IN = [
   "/account/",
+  "/account/security/",
   "/account/appeal/",
   "/account/data/",
   "/account/help/",
