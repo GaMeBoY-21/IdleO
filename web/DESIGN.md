@@ -418,6 +418,17 @@ Eight groups, in the order an admin's day runs, each showing only the sections t
 | Platform | Flags, Notices, Audit log |
 | Settings | Your access |
 
+The group headings are small and muted; the page you're on is a raised row with an ink bar at its edge; the sidebar keeps to the window's height and scrolls on its own.
+
+## The admin control room
+
+(The product owner, 2026-12-13.) First a strip of up to six equal tiles, each a figure an admin acts on and, as a whole, the way to its list: sessions running, hosts online, the inbox (with what's late in the danger colour), approvals waiting, today's GMV, and reconciliation (a green or red dot: settlements and wallets agree with the ledger, or look at this). Then:
+- **Money and the marketplace** side by side: money a compact table (Today, 7 days, 30 days) with figures right-aligned; the marketplace's waiting, booked, time to match and starts that ran as tiles, or one line when nothing was booked in 24 hours, and why sessions failed.
+- **Supply and demand:** hosts by GPU model, then the heat maps: each cell only a shade, its number on hover and read out, the models' column one width so a row's name sits by its cells; a map with nothing in it is one line ("No hosts online in the last 7 days").
+- **Demand asked, served and missed,** the funnels and health (side by side from 1680 px), and the installs.
+
+The control room's tables are summaries: they have no Columns or Compact rows (`Table`'s `plain`); the console's lists keep them.
+
 ## Verbs
 
 One verb for each action, on every site, in buttons, menus and confirms. A button says what it does ("Suspend user", never "Submit" or "OK").

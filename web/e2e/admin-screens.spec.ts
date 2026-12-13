@@ -125,7 +125,9 @@ test.describe("the console", () => {
     }
     await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveCount(35);
     await expect(page.getByRole("table", { name: "Money, tied to the ledger" })).toContainText("₹3,100");
-    const now = page.getByRole("list", { name: "The marketplace now" }).getByRole("listitem");
+    // The strip at the top: each tile a figure and the way to its list.
+    const now = page.getByRole("list", { name: "At a glance" }).getByRole("listitem");
+    await expect(now.filter({ hasText: "Reconciliation" })).toContainText("Agrees");
     await expect(now.filter({ hasText: "Sessions running" })).toContainText(
       String(admin.controlRoom.marketplace.sessionsRunning),
     );
@@ -152,7 +154,8 @@ test.describe("the console", () => {
       /demandClass=12000&demandHour=14&since=.*&state=NO_HOST_FREE/,
     );
     const map = page.getByRole("table", { name: /^Missed: no host: bookings by GPU class/ });
-    await expect(map.getByRole("link", { name: /at 19:30, 12 GB/ })).toBeVisible();
+    // A cell is only its shade; its number is on hover and read out.
+    await expect(map.getByRole("link", { name: /12 GB at 19:30: 3/ })).toBeVisible();
     await page.getByLabel("Show", { exact: true }).selectOption("served");
     await expect(page.getByRole("table", { name: /^Served: bookings by GPU class/ })).toBeVisible();
     const checks = page.getByRole("list", { name: "The control plane's checks" });
@@ -296,7 +299,7 @@ test.describe("the console", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, routes());
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByRole("list", { name: "The marketplace now" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "At a glance" })).toBeVisible();
   });
 
   test("finds users", async ({ page }, info) => {

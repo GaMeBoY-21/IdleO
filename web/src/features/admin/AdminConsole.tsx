@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import "./states";
 import { Suspense, useState } from "react";
 import { Toasts } from "@/components/shell/Toasts";
@@ -7,12 +7,13 @@ import { Wordmark } from "@/brand/Wordmark";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { ADMIN, adminApi, adminData, adminSession } from "./api";
+import { ADMIN, adminApi, adminSession } from "./api";
 import { CONSOLE_SCREENS } from "./console-screens";
 import { Gate } from "./Gate";
 import { HelpButton, KeysProvider } from "./Keys";
 import { forgetRecent, PaletteButton, PaletteProvider } from "./Palette";
 import { NeedsPermission, useCan } from "./permissions";
+import { useApprovalsWaiting, useQueueCounts } from "./queueCounts";
 
 /**
  * The admin console (ADR 0027), on the admin site alone (admin.idleo.in, ADR 0058): a left navigation and dense tables,
@@ -156,18 +157,8 @@ function Layout({ children }: { children: React.ReactNode }) {
   // On a phone the sections are behind Menu, so a screen starts with its own content; going anywhere closes it.
   const [menu, setMenu] = useState<string | null>(null);
   const menuOpen = menu === path;
-  const waiting = useQuery({
-    queryKey: [ADMIN, "approvals-count"],
-    queryFn: () => adminData(adminApi.GET("/admin/v1/approvals/count")),
-    enabled: can("approvals.read"),
-    refetchInterval: 60_000,
-  });
-  const counts = useQuery({
-    queryKey: [ADMIN, "queue-counts"],
-    queryFn: () => adminData(adminApi.GET("/admin/v1/queue/counts")),
-    enabled: can("queues.read"),
-    refetchInterval: 60_000,
-  });
+  const waiting = useApprovalsWaiting();
+  const counts = useQueueCounts();
   const leave = async () => {
     await adminApi.DELETE("/admin/v1/session").catch(() => undefined);
     adminSession.clear();
@@ -182,8 +173,11 @@ function Layout({ children }: { children: React.ReactNode }) {
           href={screen.href}
           aria-current={current ? "page" : undefined}
           className={cn(
-            "flex min-h-touch items-center gap-2 rounded-control px-2 text-button whitespace-nowrap md:min-h-control",
-            current ? "bg-surface-3 text-ink" : "text-ink-subtle hover:bg-surface-2 hover:text-ink",
+            "flex min-h-touch items-center gap-2 rounded-control border-s-2 px-2 text-button whitespace-nowrap md:min-h-control",
+            // The page you're on: a raised row with an ink bar at its edge, as the app's sidebar marks it.
+            current
+              ? "border-ink bg-surface-3 font-semibold text-ink"
+              : "border-transparent text-ink-subtle hover:bg-surface-2 hover:text-ink",
           )}
         >
           {screen.label}

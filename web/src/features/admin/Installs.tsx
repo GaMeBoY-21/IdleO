@@ -48,13 +48,15 @@ export function Installs() {
               list="installs"
               sorts={{ Opened: "openedAt", Clicks: "clicks" }}
               columns={INSTALL_COLUMNS}
+              numbers={["Minutes", "Clicks", "Windows"]}
+              plain
             >
               {data.recent.map((install) => (
                 <InstallRow key={install.installId} install={install} />
               ))}
             </Table>
             {data.failures.length > 0 && (
-              <Table caption="Failures by reason" columns={["Step", "Reason", "How many"]}>
+              <Table caption="Failures by reason" columns={["Step", "Reason", "How many"]} plain>
                 {data.failures.map((failure) => (
                   <Row key={`${failure.step}-${failure.reason}`}>
                     <Cell>{failure.step}</Cell>

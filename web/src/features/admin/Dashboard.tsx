@@ -20,6 +20,8 @@ const RecordTabs = lazy(() => import("./RecordTabs").then((m) => ({ default: m.R
 // So are the installs, at its foot.
 const Installs = lazy(() => import("./Installs").then((m) => ({ default: m.Installs })));
 import { ListScope, useListParam } from "./listView";
+import { useApprovalsWaiting, useQueueCounts } from "./queueCounts";
+import { cn } from "@/lib/cn";
 
 type ControlRoom = Schemas["ControlRoomDashboard"];
 type DemandCell = Schemas["ControlRoomDemand"];
@@ -120,6 +122,7 @@ function MoneyWindows({
       <Table
         caption={`Money${currency === "INR" ? "" : ` in ${currency}`}, tied to the ledger`}
         columns={["", "Today", "7 days", "30 days"]}
+        plain
       >
         {(
           [
@@ -165,6 +168,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
   };
   return (
     <div className="flex flex-col gap-6">
+      <Strip figures={figures} />
       <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
         {figures.money && (
           <Panel title="Money" at={figures.computedAt.money} stale={stale("money")}>
@@ -176,39 +180,39 @@ function Panels({ figures }: { figures: ControlRoom }) {
         )}
         {market && (
           <Panel title="Marketplace" at={figures.computedAt.marketplace} stale={stale("marketplace")}>
-            <ul aria-label="The marketplace now" className="grid grid-cols-2 gap-2 md:grid-cols-3">
-              <Figure
-                label="Sessions running"
-                value={market.sessionsRunning}
-                href="/admin/sessions/?state=RUNNING"
-              />
-              <Figure
-                label="Waiting to match"
-                value={market.bookingsWaiting}
-                href="/admin/sessions/?state=REQUESTED"
-              />
-              <Figure label="Booked in 24 h" value={market.bookingsLastDay} href="/admin/sessions/" />
-              <Figure
-                label="Time to match"
-                value={market.matchP50Seconds == null ? "—" : `${market.matchP50Seconds} s`}
-                means={
-                  market.matchP95Seconds == null ? "none matched today" : `p95 ${market.matchP95Seconds} s`
-                }
-                href="/admin/sessions/"
-              />
-              <Figure
-                label="Starts that ran"
-                value={
-                  market.startsAttempted === 0
-                    ? "—"
-                    : `${Math.round((100 * market.startsSucceeded) / market.startsAttempted)}%`
-                }
-                means={`${market.startsSucceeded} of ${market.startsAttempted} in 24 h`}
-                href="/admin/sessions/"
-              />
-            </ul>
+            {market.bookingsLastDay === 0 && market.bookingsWaiting === 0 && market.sessionsRunning === 0 ? (
+              // Nothing booked: one line, not a row of tiles that each say "—".
+              <Empty title="No sessions in the last 24 hours" />
+            ) : (
+              <ul aria-label="The marketplace now" className="grid grid-cols-2 gap-2">
+                <Figure
+                  label="Waiting to match"
+                  value={market.bookingsWaiting}
+                  href="/admin/sessions/?state=REQUESTED"
+                />
+                <Figure label="Booked in 24 h" value={market.bookingsLastDay} href="/admin/sessions/" />
+                <Figure
+                  label="Time to match"
+                  value={market.matchP50Seconds == null ? "—" : `${market.matchP50Seconds} s`}
+                  means={
+                    market.matchP95Seconds == null ? "none matched today" : `p95 ${market.matchP95Seconds} s`
+                  }
+                  href="/admin/sessions/"
+                />
+                <Figure
+                  label="Starts that ran"
+                  value={
+                    market.startsAttempted === 0
+                      ? "—"
+                      : `${Math.round((100 * market.startsSucceeded) / market.startsAttempted)}%`
+                  }
+                  means={`${market.startsSucceeded} of ${market.startsAttempted} in 24 h`}
+                  href="/admin/sessions/"
+                />
+              </ul>
+            )}
             {market.failures.length > 0 && (
-              <Table caption="Why sessions failed, last 24 hours" columns={["Reason", "How many"]}>
+              <Table caption="Why sessions failed, last 24 hours" columns={["Reason", "How many"]} plain>
                 {market.failures.map((failure) => (
                   <Row key={failure.reason}>
                     <Cell>
@@ -229,50 +233,61 @@ function Panels({ figures }: { figures: ControlRoom }) {
       </div>
       {supply && (
         <Panel title="Supply and demand" at={figures.computedAt.supply} stale={stale("supply")}>
-          <Table
-            caption="Hosts by GPU model"
-            columns={["GPU model", "Online now", "Online GPU-hours, 24 h", "Utilisation"]}
-          >
-            {models(supply).map((model) => (
-              <Row key={model}>
-                <Cell>
-                  <Link
-                    href={`/admin/hosts/?query=${encodeURIComponent(model)}`}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {model}
-                  </Link>
-                </Cell>
-                <Cell className="tabular">
-                  {supply.online == null
-                    ? "Unknown"
-                    : (supply.online.find((row) => row.model === model)?.value ?? 0)}
-                </Cell>
-                <Cell className="tabular">
-                  {supply.onlineGpuHours.find((row) => row.model === model)?.value ?? 0}
-                </Cell>
-                <Cell className="tabular">
-                  {(() => {
-                    const ratio = figures.utilisation.find((row) => row.model === model)?.value;
-                    return ratio === undefined ? "—" : `${Math.round(ratio * 100)}%`;
-                  })()}
-                </Cell>
-              </Row>
-            ))}
-          </Table>
+          {models(supply).length === 0 ? (
+            <Empty title="No hosts online in the last 24 hours" />
+          ) : (
+            <Table
+              caption="Hosts by GPU model"
+              columns={["GPU model", "Online now", "Online GPU-hours, 24 h", "Utilisation"]}
+              plain
+            >
+              {models(supply).map((model) => (
+                <Row key={model}>
+                  <Cell>
+                    <Link
+                      href={`/admin/hosts/?query=${encodeURIComponent(model)}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {model}
+                    </Link>
+                  </Cell>
+                  <Cell className="tabular">
+                    {supply.online == null
+                      ? "Unknown"
+                      : (supply.online.find((row) => row.model === model)?.value ?? 0)}
+                  </Cell>
+                  <Cell className="tabular">
+                    {supply.onlineGpuHours.find((row) => row.model === model)?.value ?? 0}
+                  </Cell>
+                  <Cell className="tabular">
+                    {(() => {
+                      const ratio = figures.utilisation.find((row) => row.model === model)?.value;
+                      return ratio === undefined ? "—" : `${Math.round(ratio * 100)}%`;
+                    })()}
+                  </Cell>
+                </Row>
+              ))}
+            </Table>
+          )}
           <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
             <Heatmap
               caption="Demand: session-hours by hour of your day, last 7 days"
               cells={market?.demand ?? []}
+              empty="No sessions in the last 7 days"
             />
-            <Heatmap caption="Supply: hosts online by hour of your day, last 7 days" cells={supply.supply} />
+            <Heatmap
+              caption="Supply: hosts online by hour of your day, last 7 days"
+              cells={supply.supply}
+              empty="No hosts online in the last 7 days"
+            />
           </div>
         </Panel>
       )}
       <Panel title="Demand asked, served and missed" at={figures.computedAt.demand} stale={stale("demand")}>
         <Demand cells={figures.demand} />
       </Panel>
-      <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
+      {/* Side by side only where the cohorts' seven columns fit without scrolling. */}
+      <div className="grid grid-cols-1 gap-6 *:min-w-0 2xl:grid-cols-2">
         <Panel title="Funnels" at={figures.computedAt.funnels} stale={stale("funnels")}>
           <Suspense fallback={<TableSkeleton what="the funnels" />}>
             <RecordTabs
@@ -295,6 +310,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
           </Suspense>
         </Panel>
         <Panel title="Health" at={figures.computedAt.health} stale={stale("health")}>
+          {figures.health.length === 0 && <Empty title="No check has reported yet" />}
           <ul aria-label="The control plane's checks" className="flex flex-col gap-2">
             {figures.health.map((check) => (
               <li key={check.name} className="flex items-start gap-2 text-small">
@@ -342,6 +358,7 @@ function AllTime({ steps }: { steps: Schemas["ControlRoomStep"][] }) {
           key={funnel}
           caption={funnel === "renters" ? "Renters, all time" : "Hosts, all time"}
           columns={["Step", "People", "Of the step before"]}
+          plain
         >
           {steps
             .filter((step) => step.funnel === funnel)
@@ -393,6 +410,7 @@ function Cohorts({ rows }: { rows: CohortStep[] }) {
           <Table
             key={funnel}
             caption={funnel === "renters" ? "Renters by sign-up week" : "Hosts by sign-up week"}
+            plain
             columns={[
               "Week of",
               "Signed up",
@@ -467,6 +485,7 @@ function Demand({ cells }: { cells: DemandCell[] }) {
       <Heatmap
         caption={`${DEMAND_WORDS[shown]}: bookings by GPU class and hour of day, India, last 7 days`}
         cells={cells.map((cell) => ({ model: cell.gpu, hour: cell.hour, value: cell[shown] }))}
+        empty={`${DEMAND_WORDS[shown]}: none in the last 7 days`}
         href={(gpu, hour) => {
           const cell = cells.find((each) => each.gpu === gpu && each.hour === hour);
           return cell ? behind(cell, shown, since) : null;
@@ -475,10 +494,11 @@ function Demand({ cells }: { cells: DemandCell[] }) {
       <Table
         caption="Every hour with a booking, the most missed first"
         columns={["GPU class", "From", "Asked", "Served", "Missed"]}
+        plain
       >
         {worstFirst.map((cell) => (
           <Row key={`${cell.classMb}-${cell.hour}`}>
-            <Cell>{cell.gpu}</Cell>
+            <Cell>{cell.gpu} GPUs</Cell>
             <Cell className="tabular">{hourHere(cell.hour).label}</Cell>
             {(["asked", "served", "gap"] as const).map((each) => (
               <Cell key={each} className="tabular">
@@ -525,6 +545,79 @@ function models(supply: Schemas["ControlRoomSupply"]): string[] {
   return [...names].sort();
 }
 
+/** The reconciliations' checks: the strip's dot is green only while both agree with the ledger. */
+const RECONCILIATIONS = ["settlement reconciliation", "wallet reconciliation"];
+
+/**
+ * The control room's first row (web/DESIGN.md "The admin control room"): up to six equal tiles, each a figure an admin
+ * acts on and the way to its list. A tile the admin can't read isn't drawn.
+ */
+function Strip({ figures }: { figures: ControlRoom }) {
+  const can = useCan();
+  const counts = useQueueCounts();
+  const waiting = useApprovalsWaiting();
+  const online = figures.supply?.online;
+  const checks = figures.health.filter((check) => RECONCILIATIONS.includes(check.name));
+  const agrees = checks.length > 0 && checks.every((check) => check.ok);
+  return (
+    <ul
+      aria-label="At a glance"
+      className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col"
+    >
+      {figures.marketplace && (
+        <Figure
+          label="Sessions running"
+          value={figures.marketplace.sessionsRunning}
+          href="/admin/sessions/?state=RUNNING"
+        />
+      )}
+      {figures.supply && (
+        <Figure
+          label="Hosts online"
+          value={online == null ? "—" : online.reduce((sum, row) => sum + row.value, 0)}
+          means={online == null ? "unknown just now" : undefined}
+          href="/admin/hosts/"
+        />
+      )}
+      {can("queues.read") && (
+        <Figure
+          label="Inbox"
+          value={counts.data ? counts.data.mine + counts.data.unassigned : "—"}
+          means={counts.data && counts.data.breaching > 0 ? `${counts.data.breaching} late` : "none late"}
+          late={(counts.data?.breaching ?? 0) > 0}
+          href="/admin/inbox/"
+        />
+      )}
+      {can("approvals.read") && (
+        <Figure label="Approvals waiting" value={waiting.data?.pending ?? "—"} href="/admin/approvals/" />
+      )}
+      {figures.money && (
+        <Figure
+          label="GMV today"
+          value={formatMoney(figures.money.today.gmvPaise, "INR")}
+          href="/admin/money-reports/"
+        />
+      )}
+      {checks.length > 0 && (
+        <Figure
+          label="Reconciliation"
+          value={
+            <span className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={cn("size-2.5 rounded-full", agrees ? "bg-success" : "bg-danger")}
+              />
+              {agrees ? "Agrees" : "Look at this"}
+            </span>
+          }
+          means="settlements and wallets"
+          href={agrees ? "/admin/settlements/" : "/admin/money/"}
+        />
+      )}
+    </ul>
+  );
+}
+
 function Panel({
   title,
   at,
@@ -556,20 +649,29 @@ function Figure({
   label,
   value,
   means,
+  late = false,
   href,
 }: {
   label: string;
-  value: number | string;
-  means?: string;
+  value: React.ReactNode;
+  means?: string | undefined;
+  /** Its line is about something past its target: in the danger colour. */
+  late?: boolean;
   href: string;
 }) {
+  // The whole tile is the way to its list.
   return (
-    <li className="flex min-h-24 flex-col justify-between rounded-card border border-hairline bg-surface-1 p-4">
-      <Link href={href} className="min-h-6 text-small font-medium underline-offset-4 hover:underline">
-        {label}
+    <li>
+      <Link
+        href={href}
+        className="flex h-full min-h-24 flex-col justify-between gap-1 rounded-card border border-hairline bg-surface-1 p-4 transition-colors duration-press hover:bg-surface-2"
+      >
+        <span className="text-small font-medium text-ink-subtle">{label}</span>
+        <span className="tabular text-title">{value}</span>
+        <span className={cn("text-caption", late ? "text-danger" : "text-ink-subtle")}>
+          {means ?? "\u00a0"}
+        </span>
       </Link>
-      <span className="tabular text-title">{value}</span>
-      <span className="text-caption text-ink-subtle">{means ?? "\u00a0"}</span>
     </li>
   );
 }

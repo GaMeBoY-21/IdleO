@@ -80,6 +80,11 @@ function cellKind(node: ReactNode): "number" | "empty" | "other" {
     if (node.type === Money) {
       return "number";
     }
+    const props = node.props as { className?: unknown };
+    // Words for a screen reader only ("open these bookings") don't make a figure's cell words.
+    if (typeof props.className === "string" && props.className.split(" ").includes("sr-only")) {
+      return "empty";
+    }
     const children = (node.props as { children?: ReactNode }).children;
     return children === undefined ? "other" : cellKind(children);
   }
@@ -137,10 +142,16 @@ export function Table({
   columns,
   sorts,
   list,
+  plain = false,
+  numbers,
   children,
 }: {
   caption: string;
   columns: string[];
+  /** A small summary (the control room's): its columns are the design's, with no settings to change them. */
+  plain?: boolean;
+  /** Columns of numbers, by heading, for rows drawn by a component of their own, which can't be read for them. */
+  numbers?: readonly string[];
   /** A column's order on the server, by its heading: its header then sorts, and the address keeps it. */
   sorts?: Record<string, string>;
   /** The server's name for this list, when it's one of the list engine's: its bulk actions, and its settings' name. */
@@ -172,7 +183,12 @@ export function Table({
       now.size === next.size && [...next].every(([index, at]) => now.get(index) === at) ? now : next,
     );
   }, [pinned, settings.widths, rows.length]);
-  const numeric = useMemo(() => numberColumns(rows, columns.length), [rows, columns.length]);
+  const numeric = useMemo(() => {
+    const read = numberColumns(rows, columns.length);
+    return numbers
+      ? new Set([...read, ...columns.flatMap((column, index) => (numbers.includes(column) ? [index] : []))])
+      : read;
+  }, [rows, columns, numbers]);
   const shape = useMemo<Shape>(
     () => ({ order, pins: pinWidths, compact, numeric }),
     [order, pinWidths, compact, numeric],
@@ -373,7 +389,7 @@ export function Table({
       {selected.size > 0 && list !== undefined && (
         <BulkBar list={list} actions={actions} ids={[...selected]} onDone={() => setSelected(new Set())} />
       )}
-      {columns.filter((column) => column !== "").length >= 3 && (
+      {!plain && columns.filter((column) => column !== "").length >= 3 && (
         <TableControls columns={columns} settings={settings} onChange={setSettings} caption={caption} />
       )}
       <div
@@ -436,7 +452,7 @@ export function Table({
                     }}
                     className={cn(
                       "group sticky top-0 bg-surface-1 px-2 py-2 font-medium text-ink-subtle",
-                      numeric.has(index) && "text-end",
+                      numeric.has(index) ? "text-end" : "text-start",
                       pin === undefined ? "z-raised" : "z-sticky",
                     )}
                   >
