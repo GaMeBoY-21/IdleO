@@ -72,7 +72,7 @@ export async function fakeApi(
     // And the frame asks what's paused (ADR 0056): nothing, unless a test says otherwise.
     ...("/v1/public/status" in routes
       ? {}
-      : { "/v1/public/status": { json: { maintenance: false, paused: [] } } }),
+      : { "/v1/public/status": { json: { maintenance: false, paused: [], held: [] } } }),
     // And every table of the console asks how this admin arranged it (ADR 0057), and what it can do in bulk.
     ...("/admin/v1/table-settings" in routes
       ? {}

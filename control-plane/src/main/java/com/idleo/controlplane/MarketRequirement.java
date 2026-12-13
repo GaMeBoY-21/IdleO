@@ -10,4 +10,12 @@ public interface MarketRequirement {
 
     /** What's missing for people in {@code market} to rent, or to host, in a sentence for an admin; empty when nothing is. */
     Optional<String> missing(Markets.Market market, boolean hosting);
+
+    /**
+     * What people in {@code market} go without while it's open to rent, or to host, without everything this module
+     * provides there, in a few words for the console ("Free credit only"); empty when they go without nothing.
+     */
+    default Optional<String> limit(Markets.Market market, boolean hosting) {
+        return Optional.empty();
+    }
 }

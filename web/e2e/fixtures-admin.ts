@@ -1882,6 +1882,7 @@ export const flags = {
       changedBy: null,
       changedAt: null,
       version: 1,
+      held: null,
     },
     {
       id: "topups",
@@ -1897,6 +1898,7 @@ export const flags = {
       changedBy: "01980000-0000-7000-8000-00000000a001",
       changedAt: "2026-11-08T10:00:00Z",
       version: 3,
+      held: null,
     },
     {
       id: "payouts.send",
@@ -1911,6 +1913,7 @@ export const flags = {
       changedBy: null,
       changedAt: null,
       version: 1,
+      held: null,
     },
     {
       id: "maintenance",
@@ -1925,6 +1928,7 @@ export const flags = {
       changedBy: null,
       changedAt: null,
       version: 1,
+      held: null,
     },
   ],
 };
@@ -2052,6 +2056,7 @@ const market = (country: string, open: boolean, currency: string): Schemas["Admi
   taxRules: open ? "india" : "none",
   language: "en",
   legalTexts: open ? "in" : "none",
+  limits: [],
   changedAt: null,
   version: 1,
 });

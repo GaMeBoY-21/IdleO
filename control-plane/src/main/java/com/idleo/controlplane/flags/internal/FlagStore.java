@@ -5,6 +5,7 @@ import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.ResumeRequirement;
 import com.idleo.controlplane.ValkeyHints;
 import com.idleo.controlplane.identity.AdminAccess;
 import com.idleo.controlplane.identity.AdminNoticed;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.connection.Message;
@@ -54,6 +56,7 @@ class FlagStore implements Flags, ValkeyHints.Listener {
     private final Clock clock;
     private final IdGenerator ids;
     private final FlagCache cache;
+    private final ObjectProvider<ResumeRequirement> requirements;
 
     FlagStore(
             JdbcClient jdbc,
@@ -64,7 +67,8 @@ class FlagStore implements Flags, ValkeyHints.Listener {
             ApplicationEventPublisher events,
             Clock clock,
             IdGenerator ids,
-            FlagsProperties properties) {
+            FlagsProperties properties,
+            ObjectProvider<ResumeRequirement> requirements) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.redis = redis;
@@ -73,6 +77,7 @@ class FlagStore implements Flags, ValkeyHints.Listener {
         this.events = events;
         this.clock = clock;
         this.ids = ids;
+        this.requirements = requirements;
         this.cache = new FlagCache(this::readAll, clock, properties.trustFor());
         cache.reload();
     }
@@ -171,8 +176,26 @@ class FlagStore implements Flags, ValkeyHints.Listener {
         return stored(flag).orElseThrow();
     }
 
-    /** Runs {@code flag} again: once approved, or when its time is up. Nothing when it's running already. */
+    /**
+     * Why {@code flag} can't run again yet, from the modules that know ({@link ResumeRequirement}), such as top-ups while a
+     * country is open on free credit only; empty when nothing stops it.
+     */
+    Optional<String> held(Flag flag) {
+        return requirements
+                .orderedStream()
+                .map(requirement -> requirement.missing(flag))
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    /**
+     * Runs {@code flag} again: once approved, or when its time is up. Nothing when it's running already; refused while
+     * something still holds it ({@link #held}).
+     */
     void resume(Flag flag, String reason, AuditTrail.Actor actor) {
+        held(flag).ifPresent(why -> {
+            throw ApiProblem.of(Problem.ACTION_REFUSED, why);
+        });
         transactions.executeWithoutResult(status -> {
             var before = lock(flag);
             if (!before.paused()) {
@@ -213,6 +236,12 @@ class FlagStore implements Flags, ValkeyHints.Listener {
             for (var key : due) {
                 var flag = Flag.of(key).orElse(null);
                 if (flag == null) {
+                    continue;
+                }
+                var why = held(flag);
+                if (why.isPresent()) {
+                    // It stays paused past its time: what holds it is the console's to see, beside the flag.
+                    log.info("{} stays paused past its time: {}", flag.key(), why.get());
                     continue;
                 }
                 transactions.executeWithoutResult(status -> {

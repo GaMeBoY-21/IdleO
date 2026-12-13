@@ -14,6 +14,8 @@ The console lists what's missing beside the switch (**Platform → Countries →
 6. **The personal-data map, read by that lawyer:** the lawful basis of each purpose, the times we answer in, and the terms for moving data between countries (docs/reference/personal-data-map.md).
 7. **An exchange rate.** The European Central Bank publishes about thirty currencies. A country whose own currency isn't one of them uses US dollars.
 
+**Before the keys, on free credit.** A country can open before its payment or payout provider's keys are set, as India does in the pilot (ADR 0070): for renting only while top-ups are paused (**Platform → Flags → topups**), for hosting only while payouts are (**payouts.send**). The country's row then says what people go without, "Free credit only · payouts off", and neither switch can run again until that provider's keys are set: the flag says why in place of **Run again**, and a pause that was to end by itself stays on. Hosts' earnings are still recorded, and paid once payouts run.
+
 A language isn't required: without a translation, people there read English. To add one, see [locales/README.md](../../locales/README.md).
 
 ## Open it

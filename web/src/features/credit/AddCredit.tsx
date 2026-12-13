@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { currencySign, formatMoney, formatShort, parseMoney } from "@/lib/money";
 import { region } from "@/lib/region";
 import { ApiError } from "@/api/errors";
+import { useServiceStatus } from "@/api/status";
 import { problemMessage } from "@/lib/problems";
 import { CheckoutUnavailable, checkoutAvailable } from "./checkout";
 import { usePay, type Payment } from "./usePay";
@@ -53,12 +54,28 @@ export function AddCredit({
   // Outside India the provider has its own page, so there's no script for this build to name.
   const available = !inIndia || checkoutAvailable();
 
+  // In a country open on free credit only, top-ups stay paused until there's someone to take the money (ADR 0070).
+  const freeCreditOnly = useServiceStatus().data?.held.includes("topups") === true;
+
   const choose = (paise: number | null) => {
     setPack(paise);
     if (!busy) {
       reset();
     }
   };
+
+  if (freeCreditOnly) {
+    return (
+      <Tile as="section" aria-labelledby="add-credit" className="flex flex-col gap-2">
+        <h2 id="add-credit" className="text-section">
+          Add credit
+        </h2>
+        <p className="text-body text-ink-subtle">
+          IdleO is in an invite-only pilot, and everyone runs on free credit. Adding money opens later.
+        </p>
+      </Tile>
+    );
+  }
 
   return (
     <Tile as="section" aria-labelledby="add-credit" className="flex flex-col gap-4">

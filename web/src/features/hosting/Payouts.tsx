@@ -21,6 +21,7 @@ import { blockedWords, nextPayoutDay, payoutStatus } from "@/lib/payouts";
 import { region } from "@/lib/region";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { HOST_PATHS } from "@/sites/host/paths";
+import { usePayoutsLater } from "./payouts-later";
 
 /**
  * A host's payouts on Earnings (ADR 0040): what's pending (each session with the day it becomes available), what's
@@ -29,8 +30,9 @@ import { HOST_PATHS } from "@/sites/host/paths";
  */
 export function PayoutsTile({ enabled }: { enabled: boolean }) {
   const summary = usePayoutSummary(enabled);
+  const later = usePayoutsLater();
   if (summary.data) {
-    return <Summary summary={summary.data} />;
+    return <Summary summary={summary.data} later={later} />;
   }
   if (summary.isError) {
     // In the space the summary held while loading, so what's under it doesn't jump up.
@@ -48,7 +50,14 @@ export function PayoutsTile({ enabled }: { enabled: boolean }) {
   return <SummarySkeleton />;
 }
 
-export function Summary({ summary }: { summary: PayoutSummary }) {
+export function Summary({
+  summary,
+  later = false,
+}: {
+  summary: PayoutSummary;
+  /** Payouts stay paused while the country is open with payouts off (ADR 0070): earnings are paid later. */
+  later?: boolean;
+}) {
   const blocked = blockedWords(summary.blockedBy);
   const nextAvailable = summary.pending.find((session) => session.availableAt != null)?.availableAt;
   return (
@@ -66,7 +75,7 @@ export function Summary({ summary }: { summary: PayoutSummary }) {
         <StatTile label={<>Pending</>}>
           <Money paise={summary.pendingPaise} />
         </StatTile>
-        <StatTile label={<>Next payout</>}>{nextPayoutDay(summary, formatDay)}</StatTile>
+        <StatTile label={<>Next payout</>}>{later ? "Later" : nextPayoutDay(summary, formatDay)}</StatTile>
         {region().country === "IN" ? (
           <StatTile label={<>Tax deducted {summary.financialYear}</>}>
             <Money paise={summary.yearTdsPaise} />
@@ -90,6 +99,11 @@ export function Summary({ summary }: { summary: PayoutSummary }) {
           <p>
             <Money paise={summary.inFlightPaise} /> is on its way to{" "}
             {region().country === "IN" ? "your UPI ID" : "you"}.
+          </p>
+        ) : later ? (
+          <p className="text-ink-subtle">
+            Your earnings are recorded as you earn them, and paid out later: payouts aren&apos;t open yet in
+            the pilot.
           </p>
         ) : (
           <p className="text-ink-subtle">

@@ -1350,6 +1350,7 @@ class PublicStatus(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    held: list[str]
     maintenance: bool
     paused: list[Paused]
 

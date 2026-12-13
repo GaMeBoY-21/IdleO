@@ -12720,6 +12720,10 @@ components:
           type: string
         emailsOwners:
           type: boolean
+        held:
+          type:
+          - string
+          - "null"
         id:
           type: string
         owner:
@@ -13856,6 +13860,10 @@ components:
           type: string
         legalTexts:
           type: string
+        limits:
+          type: array
+          items:
+            type: string
         paymentProvider:
           type: string
         payoutProvider:
@@ -13875,6 +13883,7 @@ components:
       - hosting
       - language
       - legalTexts
+      - limits
       - paymentProvider
       - payoutProvider
       - renting
@@ -21164,6 +21173,10 @@ components:
     PublicStatus:
       type: object
       properties:
+        held:
+          type: array
+          items:
+            type: string
         maintenance:
           type: boolean
         paused:
@@ -21171,6 +21184,7 @@ components:
           items:
             $ref: "#/components/schemas/Paused"
       required:
+      - held
       - maintenance
       - paused
     QuoteConversion:

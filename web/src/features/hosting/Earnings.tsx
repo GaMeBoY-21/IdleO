@@ -16,12 +16,22 @@ import { useWide } from "@/lib/media";
 import { region } from "@/lib/region";
 import { useTitle } from "@/lib/title";
 import { WeeksBars } from "./WeekBars";
+import { usePayoutsLater } from "./payouts-later";
 import { HOST_PATHS } from "@/sites/host/paths";
 
-const payoutNote = () =>
-  region().country === "IN"
-    ? "Paid to your UPI ID every Monday, 7 days after each session."
-    : "Paid out every Monday, 7 days after each session.";
+/** When earnings are paid: later, while payouts stay paused for a country open with payouts off (ADR 0070). */
+function PayoutNote() {
+  const later = usePayoutsLater();
+  return (
+    <p className="max-w-prose text-small text-ink-subtle">
+      {later
+        ? "Your earnings are recorded as you earn them, and paid out later: payouts aren't open yet in the pilot."
+        : region().country === "IN"
+          ? "Paid to your UPI ID every Monday, 7 days after each session."
+          : "Paid out every Monday, 7 days after each session."}
+    </p>
+  );
+}
 
 const ROW = "flex min-h-18 items-center gap-2 py-4";
 
@@ -136,7 +146,7 @@ function Totals({ owner, heading = false }: { owner: OwnerEarnings; heading?: bo
         </Figure>
         <Figure label="Hours rented">{formatMinutes(owner.minutesRentedThisWeek)}</Figure>
       </StatGrid>
-      <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
+      <PayoutNote />
       {owner.machines.length > 1 && (
         <ul aria-label="Each laptop" className="flex flex-col divide-y divide-hairline-strong">
           {owner.machines.map((machine) => (
@@ -210,7 +220,7 @@ function TotalsSkeleton() {
         <div className="skeleton h-18 rounded-control" />
         <div className="skeleton h-18 rounded-control" />
       </div>
-      <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
+      <PayoutNote />
     </Tile>
   );
 }
@@ -244,7 +254,7 @@ function EarningsSkeleton() {
           <div className="skeleton h-18 rounded-control" />
           <div className="skeleton h-18 rounded-control" />
         </div>
-        <p className="max-w-prose text-small text-ink-subtle">{payoutNote()}</p>
+        <PayoutNote />
       </Tile>
       <Tile as="div" className="flex flex-col divide-y divide-hairline px-4 py-0">
         {[0, 1, 2, 3].map((key) => (

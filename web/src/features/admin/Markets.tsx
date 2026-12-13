@@ -78,6 +78,17 @@ export function Markets() {
                     <Cell>
                       <span className="font-semibold">{countryName(market.country)}</span>
                       <span className="block text-caption text-ink-subtle">{market.country}</span>
+                      {market.limits.length > 0 && (
+                        // What people there go without while it's open with no provider's keys: "Free credit only · payouts off".
+                        <span className="block text-caption font-semibold text-ink">
+                          {market.limits.map((limit, at) => (
+                            <span key={limit} className={at > 0 ? "lowercase" : undefined}>
+                              {at > 0 && " · "}
+                              {limit}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </Cell>
                     {(["renting", "hosting"] as const).map((side) => (
                       <Cell key={side}>

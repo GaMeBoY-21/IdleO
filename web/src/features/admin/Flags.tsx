@@ -58,6 +58,9 @@ export function Flags() {
                         state={item.id === "maintenance" ? "off" : "running"}
                       />
                     )}
+                    {item.paused && item.held && (
+                      <span className="block text-caption text-ink-subtle">{item.held}</span>
+                    )}
                     {item.paused && item.until && (
                       <span className="block text-caption text-ink-subtle">
                         {item.resumeAutomatically ? "runs again" : "expected back"}{" "}
@@ -89,7 +92,7 @@ export function Flags() {
                     )}
                   </Cell>
                   <Cell>
-                    {item.paused ? (
+                    {item.paused && item.held ? null : item.paused ? (
                       <ActionButton
                         permission="flags.change"
                         variant="ghost"

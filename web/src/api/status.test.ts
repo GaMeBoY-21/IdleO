@@ -20,7 +20,7 @@ describe("a refusal because part of IdleO is paused", () => {
 
   it("asks for the status again at once, so the banner says what's paused", async () => {
     const client = createQueryClient();
-    client.setQueryData(STATUS_KEY, { maintenance: false, paused: [] });
+    client.setQueryData(STATUS_KEY, { maintenance: false, paused: [], held: [] });
     await client
       .query({
         queryKey: ["a-booking"],

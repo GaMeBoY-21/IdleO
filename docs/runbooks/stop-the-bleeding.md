@@ -19,7 +19,7 @@ Pick **For how long** when you know: the switch runs again by itself then ("off 
 
 ## Running it again
 
-1. On **Flags**, **Run again**, with a reason: what was fixed.
+1. On **Flags**, **Run again**, with a reason: what was fixed. A switch held by a country open on free credit (`topups` or `payouts.send` with no provider's keys, markets.md) has no **Run again**: it says what holds it, and runs again only once those keys are set.
 2. Another admin with `flags.change` approves it on **Approvals**. With no one else to, it runs at once (a kill switch never waits out a cooling-off: ADR 0056), and the Owners are emailed.
 3. Check the thing it stopped works: a booking, a top-up, a payout sent (`payouts.send`: created payouts go within `payouts.send-every`).
 

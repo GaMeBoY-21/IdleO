@@ -60,6 +60,8 @@ class AdminFlagsController {
      * @param resumeAutomatically whether it runs again by itself at {@code until}
      * @param reason the last change's reason
      * @param changedBy the admin who made the last change; null for the system or never
+     * @param held why it can't run again yet, such as top-ups while a country is open on free credit only; null when
+     *     nothing holds it
      */
     record AdminFlag(
             String id,
@@ -73,7 +75,8 @@ class AdminFlagsController {
             @Nullable String reason,
             @Nullable UUID changedBy,
             @Nullable Instant changedAt,
-            long version) {}
+            long version,
+            @Nullable String held) {}
 
     record AdminFlags(List<AdminFlag> items) {}
 
@@ -98,8 +101,7 @@ class AdminFlagsController {
     @RequiresPermission(AdminPermission.FLAGS_READ)
     @GetMapping
     AdminFlags list() {
-        return new AdminFlags(
-                flags.stored().stream().map(AdminFlagsController::view).toList());
+        return new AdminFlags(flags.stored().stream().map(this::view).toList());
     }
 
     /** Pauses it now; pausing a paused one changes its time and reason. */
@@ -130,6 +132,9 @@ class AdminFlagsController {
         if (!stored.paused()) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, flag.key() + " is running already.");
         }
+        flags.held(flag).ifPresent(why -> {
+            throw ApiProblem.of(Problem.ACTION_REFUSED, why);
+        });
         return approvals.submit(
                 admin,
                 RESUME,
@@ -144,7 +149,7 @@ class AdminFlagsController {
         return Flag.of(id).orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such flag."));
     }
 
-    private static AdminFlag view(FlagStore.Stored stored) {
+    private AdminFlag view(FlagStore.Stored stored) {
         var flag = stored.flag();
         return new AdminFlag(
                 flag.key(),
@@ -158,6 +163,7 @@ class AdminFlagsController {
                 stored.reason(),
                 stored.changedBy(),
                 stored.changedAt(),
-                stored.version());
+                stored.version(),
+                flags.held(flag).orElse(null));
     }
 }

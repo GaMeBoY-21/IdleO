@@ -62,6 +62,8 @@ class AdminMarketsController {
      * One country.
      *
      * @param sanctioned it's under comprehensive sanctions, so it never opens
+     * @param limits what people there go without on the sides it's open for, such as "Free credit only" while it's open
+     *     with no keys for whoever takes its payments; empty when they go without nothing
      */
     record AdminMarket(
             String country,
@@ -74,6 +76,7 @@ class AdminMarketsController {
             String taxRules,
             String language,
             String legalTexts,
+            List<String> limits,
             @Nullable Instant changedAt,
             long version) {}
 
@@ -95,8 +98,7 @@ class AdminMarketsController {
     @RequiresPermission(AdminPermission.MARKETS_READ)
     @GetMapping
     AdminMarkets list() {
-        return new AdminMarkets(
-                markets.list().stream().map(AdminMarketsController::view).toList());
+        return new AdminMarkets(markets.list().stream().map(this::view).toList());
     }
 
     @RequiresPermission(AdminPermission.MARKETS_READ)
@@ -223,7 +225,7 @@ class AdminMarketsController {
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no country " + country + "."));
     }
 
-    private static AdminMarket view(MarketStore.Stored stored) {
+    private AdminMarket view(MarketStore.Stored stored) {
         var market = stored.market();
         return new AdminMarket(
                 market.country(),
@@ -236,6 +238,7 @@ class AdminMarketsController {
                 market.taxRules().code(),
                 market.language().toLanguageTag(),
                 market.legalTexts(),
+                readiness.limits(market),
                 stored.changedAt(),
                 stored.version());
     }

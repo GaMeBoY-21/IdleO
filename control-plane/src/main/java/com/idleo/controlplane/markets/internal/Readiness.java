@@ -53,4 +53,17 @@ class Readiness {
         requirements.orderedStream().forEach(one -> one.missing(market, hosting).ifPresent(missing::add));
         return List.copyOf(missing);
     }
+
+    /** What people go without on the sides the country is open for, such as "Free credit only"; empty for neither. */
+    List<String> limits(Markets.Market market) {
+        var limits = new ArrayList<String>();
+        for (boolean hosting : new boolean[] {false, true}) {
+            if (hosting ? market.hosting() : market.renting()) {
+                requirements
+                        .orderedStream()
+                        .forEach(one -> one.limit(market, hosting).ifPresent(limits::add));
+            }
+        }
+        return List.copyOf(limits);
+    }
 }

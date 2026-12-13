@@ -278,6 +278,7 @@ test.describe("what's paused", () => {
                 until: "2026-11-08T10:30:00Z",
               },
             ],
+            held: [],
           },
         },
       }),
