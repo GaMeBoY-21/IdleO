@@ -4,13 +4,16 @@ import com.idleo.controlplane.ControlRoom;
 import com.idleo.controlplane.Standby;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
  * Billing's parts of the live dashboard (ADR 0056): money, worked out by the money reports' own code over the same days
- * in India, so the two can never disagree; the renters' first top-up, for the funnel; and the settlements'
+ * in India, so the two can never disagree, and hosts' earnings not paid yet; the renters' first top-up, for the funnel; and the settlements'
  * reconciliation, for health.
  */
 @Component
@@ -27,24 +30,45 @@ class BillingControlRoom implements ControlRoom.MoneySource, ControlRoom.FunnelS
     @Override
     public ControlRoom.Money money(Instant now) {
         var today = LocalDate.ofInstant(now, Periods.INDIA);
-        var rupees = in(LedgerExplorer.RUPEES, today);
+        var unpaid = hostsUnpaid();
+        var rupees = in(LedgerExplorer.RUPEES, today, unpaid);
+        var others = new TreeSet<>(reports.currencies(today.minusDays(29)));
+        others.addAll(unpaid.keySet());
+        others.remove(LedgerExplorer.RUPEES);
         return new ControlRoom.Money(
                 rupees.today(),
                 rupees.week(),
                 rupees.month(),
-                reports.currencies(today.minusDays(29)).stream()
-                        .filter(currency -> !currency.equals(LedgerExplorer.RUPEES))
-                        .map(currency -> in(currency, today))
-                        .toList());
+                others.stream().map(currency -> in(currency, today, unpaid)).toList(),
+                rupees.hostsUnpaidPaise());
     }
 
-    private ControlRoom.MoneyElsewhere in(String currency, LocalDate today) {
+    private ControlRoom.MoneyElsewhere in(String currency, LocalDate today, Map<String, Long> unpaid) {
         var days = reports.headlines(MoneyReports.Interval.DAY, today.minusDays(29), today, currency);
         return new ControlRoom.MoneyElsewhere(
                 currency,
                 window(days, today, today),
                 window(days, today.minusDays(6), today),
-                window(days, today.minusDays(29), today));
+                window(days, today.minusDays(29), today),
+                unpaid.getOrDefault(currency, 0L));
+    }
+
+    /**
+     * Hosts' earnings recorded and not paid yet, by currency: what we owe them ({@code host_payable}) and what is on its
+     * way to them ({@code payouts_in_flight}), the two liabilities a payout moves earnings through before they're paid.
+     */
+    private Map<String, Long> hostsUnpaid() {
+        var unpaid = new HashMap<String, Long>();
+        jdbc.sql("""
+                        select currency, coalesce(sum(case direction when 'credit' then amount_paise else -amount_paise end), 0)
+                          as owed
+                        from billing.ledger_entries where account in (:accounts) group by currency
+                        """)
+                .param("accounts", List.of(Account.HOST_PAYABLE.dbValue, Account.PAYOUTS_IN_FLIGHT.dbValue))
+                .query(rs -> {
+                    unpaid.put(rs.getString("currency"), rs.getLong("owed"));
+                });
+        return unpaid;
     }
 
     private static ControlRoom.MoneyWindow window(List<MoneyReports.Row> days, LocalDate from, LocalDate to) {

@@ -635,6 +635,7 @@ export const controlRoom = {
     today: { gmvPaise: 12_000, takePaise: 2_400, refundsPaise: 0, chargebacksPaise: 0 },
     week: { gmvPaise: 84_000, takePaise: 16_800, refundsPaise: 5_000, chargebacksPaise: 0 },
     month: { gmvPaise: 310_000, takePaise: 62_000, refundsPaise: 5_000, chargebacksPaise: 5_000 },
+    hostsUnpaidPaise: 41_250,
   },
   marketplace: {
     sessionsRunning: sessions.sessions.filter((each) => each.state === "RUNNING").length,

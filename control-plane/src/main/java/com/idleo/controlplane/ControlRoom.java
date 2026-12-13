@@ -58,18 +58,27 @@ public final class ControlRoom {
      * Today, the last 7 days and the last 30, each ending today, in India: the rupee's, and each other currency's by itself
      * (ADR 0066).
      *
-     * @param elsewhere the other currencies that moved in those days; none in figures kept by a release before it
+     * @param elsewhere the other currencies that moved in those days, or that hosts are owed in; none in figures kept by a
+     *     release before it
+     * @param hostsUnpaidPaise hosts' earnings recorded and not paid yet, now: what we owe them and what is on its way to
+     *     them; none in figures kept by a release before it
      */
     @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomMoney")
     public record Money(
             MoneyWindow today,
             MoneyWindow week,
             MoneyWindow month,
-            @Nullable List<MoneyElsewhere> elsewhere) {}
+            @Nullable List<MoneyElsewhere> elsewhere,
+            @Nullable Long hostsUnpaidPaise) {}
 
-    /** The same windows in another currency's minor units. */
+    /** The same windows, and hosts' unpaid earnings, in another currency's minor units. */
     @io.swagger.v3.oas.annotations.media.Schema(name = "ControlRoomMoneyElsewhere")
-    public record MoneyElsewhere(String currency, MoneyWindow today, MoneyWindow week, MoneyWindow month) {}
+    public record MoneyElsewhere(
+            String currency,
+            MoneyWindow today,
+            MoneyWindow week,
+            MoneyWindow month,
+            @Nullable Long hostsUnpaidPaise) {}
 
     /** Billing's part. */
     public interface MoneySource {

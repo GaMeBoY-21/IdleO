@@ -112,35 +112,45 @@ function MoneyWindows({
   windows,
 }: {
   currency: string;
-  windows: Pick<NonNullable<ControlRoom["money"]>, "today" | "week" | "month">;
+  windows: Pick<NonNullable<ControlRoom["money"]>, "today" | "week" | "month" | "hostsUnpaidPaise">;
 }) {
   return (
-    <Table
-      caption={`Money${currency === "INR" ? "" : ` in ${currency}`}, tied to the ledger`}
-      columns={["", "Today", "7 days", "30 days"]}
-    >
-      {(
-        [
-          ["GMV", "gmvPaise", "/admin/money-reports/"],
-          ["Take", "takePaise", "/admin/money-reports/"],
-          ["Refunds", "refundsPaise", "/admin/refunds/"],
-          ["Chargebacks", "chargebacksPaise", "/admin/chargebacks/"],
-        ] as const
-      ).map(([label, key, href]) => (
-        <Row key={key}>
-          <Cell>
-            <Link href={href} className="font-medium underline-offset-4 hover:underline">
-              {label}
-            </Link>
-          </Cell>
-          {(["today", "week", "month"] as const).map((window) => (
-            <Cell key={window} className="tabular">
-              {formatMoney(windows[window][key], currency)}
+    <>
+      <Table
+        caption={`Money${currency === "INR" ? "" : ` in ${currency}`}, tied to the ledger`}
+        columns={["", "Today", "7 days", "30 days"]}
+      >
+        {(
+          [
+            ["GMV", "gmvPaise", "/admin/money-reports/"],
+            ["Take", "takePaise", "/admin/money-reports/"],
+            ["Refunds", "refundsPaise", "/admin/refunds/"],
+            ["Chargebacks", "chargebacksPaise", "/admin/chargebacks/"],
+          ] as const
+        ).map(([label, key, href]) => (
+          <Row key={key}>
+            <Cell>
+              <Link href={href} className="font-medium underline-offset-4 hover:underline">
+                {label}
+              </Link>
             </Cell>
-          ))}
-        </Row>
-      ))}
-    </Table>
+            {(["today", "week", "month"] as const).map((window) => (
+              <Cell key={window} className="tabular">
+                {formatMoney(windows[window][key], currency)}
+              </Cell>
+            ))}
+          </Row>
+        ))}
+      </Table>
+      {windows.hostsUnpaidPaise != null && (
+        <p className="text-small">
+          <Link href="/admin/payouts/" className="font-medium underline-offset-4 hover:underline">
+            Hosts&apos; earnings not paid yet
+          </Link>
+          : <span className="tabular">{formatMoney(windows.hostsUnpaidPaise, currency)}</span>
+        </p>
+      )}
+    </>
   );
 }
 

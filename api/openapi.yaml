@@ -17936,6 +17936,11 @@ components:
           - "null"
           items:
             $ref: "#/components/schemas/ControlRoomMoneyElsewhere"
+        hostsUnpaidPaise:
+          type:
+          - integer
+          - "null"
+          format: int64
         month:
           $ref: "#/components/schemas/ControlRoomMoneyWindow"
         today:
@@ -17951,6 +17956,11 @@ components:
       properties:
         currency:
           type: string
+        hostsUnpaidPaise:
+          type:
+          - integer
+          - "null"
+          format: int64
         month:
           $ref: "#/components/schemas/ControlRoomMoneyWindow"
         today:
