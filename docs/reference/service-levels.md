@@ -55,4 +55,6 @@ The RPO is the most data a loss can cost. The RTO is how long until people can u
 | The whole server | 1 minute | 4 hours | Not yet: it needs a drill on a server of its own | A new droplet from `infra/` (OpenTofu, cloud-init), Flux from git, the database restored from R2 (docs/runbooks/going-online.md) |
 | A bad release | 0 | 15 minutes | A canary rolls back by itself; a revert takes as long as a release | Flagger, and reverting the "deploy" commit (docs/runbooks/deploying.md) |
 
+**With three servers** (ADR 0047, "What three nodes add"), losing a whole server becomes the first row: the control planes and the database's instances sit on different nodes, so the standby on another one has every commit and is promoted. That means an RPO of 0 and an RTO of 1 minute. This holds once the database's volumes are network or replicated storage, so a rebuilt instance has somewhere to land. Losing all three, or the region, stays the database row: R2 holds the backups, and a new cluster is built from git.
+
 The restore drill (`ops/backup/drill.sh`) runs on the Mac's cluster and records both figures each time (backups.md). The RTO grows with the data: re-measure it once production's database passes 10 GB.
