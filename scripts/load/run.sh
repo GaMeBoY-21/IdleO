@@ -9,6 +9,9 @@
 #   scripts/load/run.sh --keep-data      the database as the last run left it, without seeding it again
 #   scripts/load/run.sh --only api|agents
 #
+# LOAD_BUDGETS=off measures without judging against the budgets (scripts/load/compare.sh judges a release against
+# another instead), and LOAD_RUN_NAME is added to the run's folder name.
+#
 # It needs the cluster from `scripts/k8s/up.sh --load`. The agents and k6 run as containers beside the cluster's node, on its
 # network and off its CPU accounting, so the pods' figures are only the server's.
 set -euo pipefail
@@ -46,7 +49,7 @@ node="k3d-$cluster-server-0"
 network="k3d-$cluster"
 node_ip="$(docker inspect "$node" --format "{{(index .NetworkSettings.Networks \"$network\").IPAddress}}")"
 state="$k8s_root/private/load"
-out="$state/$(date +%Y%m%d-%H%M%S)"
+out="$state/$(date +%Y%m%d-%H%M%S)${LOAD_RUN_NAME:+-$LOAD_RUN_NAME}"
 mkdir -p "$out" "$state/fleet"
 log "$hosts hosts, $steady requests/s for $steady_for then $peak for $peak_for, $renters renters; writing to ${out#"$k8s_root"/}"
 
@@ -166,6 +169,8 @@ if [[ "$only" != api ]]; then
 fi
 
 status=0
+budgets_off=()
+[[ "${LOAD_BUDGETS:-on}" == on ]] || budgets_off=(--no-thresholds)
 if [[ "$only" != agents ]]; then
   log "the API's load, for $((run_for / 60)) minutes"
   (umask 077 && scripts/load/tokens.py "$sign_in_url" "$renters" >"$state/fleet/tokens.json") || fail "the renters couldn't sign in"
@@ -174,7 +179,8 @@ if [[ "$only" != agents ]]; then
     -v "$k8s_root/scripts/load:/scripts:ro" -v "$out:/out" --user "$(id -u):$(id -g)" \
     -e API_URL="$api_url" -e ADMIN_ORIGIN="$admin_url" -e ADMIN_TOKEN="$(cat "$state/fleet/admin-token")" \
     -e STEADY_RPS="$steady" -e PEAK_RPS="$peak" -e STEADY_FOR="$steady_for" -e PEAK_FOR="$peak_for" \
-    "$k6_image" run --quiet --summary-export /out/k6.json /scripts/api.js >"$out/k6.txt" 2>&1 || status=$?
+    "$k6_image" run --quiet ${budgets_off[@]+"${budgets_off[@]}"} --summary-export /out/k6.json /scripts/api.js \
+    >"$out/k6.txt" 2>&1 || status=$?
 else
   sleep "$run_for"
 fi
@@ -183,5 +189,5 @@ python3 scripts/load/report.py "$out" | tee "$out/summary.txt"
 if killed="$(machine_ran_out)"; then
   fail "this machine ran out of memory and killed $killed, so these numbers say nothing about the service"
 fi
-((status == 0)) || fail "a budget was missed (above); ${out#"$k8s_root"/} has everything"
-log "every budget was met"
+((status == 0)) || fail "$([[ ${#budgets_off[@]} == 0 ]] && echo "a budget was missed (above)" || echo "k6 failed ($status)"); ${out#"$k8s_root"/} has everything"
+if [[ ${#budgets_off[@]} == 0 ]]; then log "every budget was met"; else log "measured, without the budgets"; fi

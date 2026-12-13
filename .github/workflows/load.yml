@@ -1,14 +1,20 @@
 name: load
 
 # The load test (ADR 0065, docs/reference/capacity.md): the server in production's shape on a runner's k3d, a launch year's
-# data, agents' streams and the API's mix of calls, against the budgets. A runner has 4 cores for the server, its database and
-# the generators together, so this holds a share of the targets, to notice a change that makes the service slower; the whole
-# targets need a larger machine (docs/runbooks/capacity.md). Weekly, and by hand at any scale.
+# data, agents' streams and the API's mix of calls. A runner has 4 cores for the server, its database and the generators
+# together, and runners differ in speed by up to two, so the weekly run judges main against itself: main's server, then the
+# server main had a week before, then main's again, on one runner with one set of data (scripts/load/compare.sh), failing on
+# a figure main made more than 15% worse. By hand, against any baseline, or with none against the absolute budgets; those are
+# measured on the rented server (docs/runbooks/capacity.md).
 on:
   schedule:
     - cron: "37 20 * * 2"
   workflow_dispatch:
     inputs:
+      baseline:
+        description: A commit to compare main against; "none" measures against the budgets instead
+        default: "a week ago"
+        required: true
       scale:
         description: What share of the targets (1 is all of them)
         default: "0.2"
@@ -25,7 +31,7 @@ on:
         default: chart
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.schedule }}-${{ github.ref }}-${{ inputs.scale }}-${{ inputs.only }}-${{ inputs.pooler }}
+  group: ${{ github.workflow }}-${{ github.event.schedule }}-${{ github.ref }}-${{ inputs.baseline }}-${{ inputs.scale }}-${{ inputs.only }}-${{ inputs.pooler }}
   cancel-in-progress: false
 
 permissions:
@@ -35,13 +41,16 @@ jobs:
   load:
     name: load test
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # A comparison is three measurements, each with its own image build and rollout (about 90 minutes).
+    timeout-minutes: 180
     env:
       LOAD_POOLER: ${{ inputs.pooler || 'chart' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The baseline is main as it was: its history, to build that commit's server.
+          fetch-depth: 0
       # The control plane's image build takes Maven's dependencies from GitHub's cache, not all from Maven Central.
       - uses: ./.github/actions/maven-repository
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
@@ -62,10 +71,9 @@ jobs:
           [[ -n "$KEY" ]] || { echo "the repository secret SOPS_AGE_KEY_LOCAL is missing (docs/runbooks/deploying.md)"; exit 1; }
           mkdir -p private/k8s/age
           (umask 077 && printf '%s\n' "$KEY" >private/k8s/age/local.agekey)
-      - name: The cluster, in production's shape
-        run: scripts/k8s/up.sh --load
       - name: The load test
         env:
+          BASELINE: ${{ inputs.baseline || 'a week ago' }}
           SCALE: ${{ inputs.scale || '0.2' }}
           ONLY: ${{ inputs.only || 'both' }}
           # A whole year's data, whatever the share of the load.
@@ -75,8 +83,15 @@ jobs:
         run: |
           set -o pipefail
           status=0
-          scripts/load/run.sh --scale "$SCALE" --only "$ONLY" 2>&1 | tee "$RUNNER_TEMP/load.txt" || status=$?
-          { echo "$SCALE of the targets, pooler: $LOAD_POOLER"; echo '```'; sed -n '/^The API/,$p' "$RUNNER_TEMP/load.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          if [[ "$BASELINE" == none ]]; then
+            { scripts/k8s/up.sh --load && scripts/load/run.sh --scale "$SCALE" --only "$ONLY"; } 2>&1 | tee "$RUNNER_TEMP/load.txt" || status=$?
+            { echo "$SCALE of the targets against the budgets, pooler: $LOAD_POOLER"; echo '```'; sed -n '/^The API/,$p' "$RUNNER_TEMP/load.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          else
+            [[ "$BASELINE" != "a week ago" ]] || BASELINE="$(git rev-list -1 --before='7 days ago' HEAD)"
+            scripts/load/compare.sh "$BASELINE" --scale "$SCALE" --only "$ONLY" 2>&1 | tee "$RUNNER_TEMP/load.txt" || status=$?
+            { echo "$(git rev-parse --short=12 HEAD) against ${BASELINE:0:12}, $SCALE of the targets, pooler: $LOAD_POOLER"; echo '```'
+              sed -n '/candidate *baseline *candidate/,$p' "$RUNNER_TEMP/load.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          fi
           exit "$status"
       - name: What the cluster said
         if: failure()
@@ -95,9 +110,9 @@ jobs:
             private/k8s/logs/
           retention-days: 30
       # To Grafana Cloud: a red run or a silent one is a ticket (ADR 0050). The weekly run and one like it by hand: another
-      # scale is a question, not the suite.
+      # baseline or scale is a question, not the suite.
       - name: Report
-        if: always() && env.LOAD_POOLER == 'chart' && (github.event_name == 'schedule' || (inputs.scale == '0.2' && inputs.only == 'both'))
+        if: always() && env.LOAD_POOLER == 'chart' && (github.event_name == 'schedule' || (inputs.baseline == 'a week ago' && inputs.scale == '0.2' && inputs.only == 'both'))
         uses: ./.github/actions/report-suite
         with:
           suite: load

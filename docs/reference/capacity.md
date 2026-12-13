@@ -10,6 +10,10 @@ The server in production's shape (`deploy/helm/idleo/values-load.yaml`): three c
 
 A run fails when a budget is missed. It is refused, whatever it says, if the machine itself ran out of memory: those numbers are the machine's.
 
+## Against itself
+
+The weekly run (`load.yml`, ADR 0071) doesn't judge a runner against the budgets: runners differ too much (below). `scripts/load/compare.sh BASELINE` measures main's server, then BASELINE's (main a week before), then main's again, on one runner with one set of data and one load. It fails on a figure that both of main's runs make more than 15% worse than the baseline's, and by more than 20 ms (a count, 10). The figures: the API's p95 for each kind at the steady rate and the peak, failed and unsent requests, the agents' ack and Welcome p95s, and streams lost. The table is in the run's summary and in `comparison.txt` in the artifact.
+
 ## Before and after
 
 On a Mac with 10 cores, Docker given 7.75 GB for everything, the generators included. 95th percentiles.

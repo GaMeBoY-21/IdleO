@@ -11,7 +11,10 @@
 #                                Flagger, Prometheus) and the release; the chart and images are this tree's, pushed to
 #                                the cluster's registry. Again after a change: what changed is released as a canary.
 #   scripts/k8s/up.sh --load     plain Helm, in production's shape for the load test (values-load.yaml: three control
-#                                planes, and only what the test uses; scripts/load/run.sh)
+#                                planes, and only what the test uses; scripts/load/run.sh). LOAD_SERVER=<checkout>
+#                                installs that checkout's control plane and chart instead of this tree's, over the
+#                                same database (scripts/load/compare.sh: an older release on a newer schema, as ADR
+#                                0046 promises)
 #   scripts/k8s/down.sh          delete it (needed to switch between the two)
 #   scripts/k8s/status.sh        what's running, and its memory
 #   scripts/k8s/smoke.sh         the proof that it works (either way)
@@ -35,6 +38,12 @@ case "${1:-}" in
   "") ;;
   *) fail "usage: $0 [--gitops | --load]" ;;
 esac
+# Where the server that's installed comes from: this tree, or with --load, LOAD_SERVER's.
+server="$k8s_root"
+if [[ -n "${LOAD_SERVER:-}" ]]; then
+  [[ "$load" == true ]] || fail "LOAD_SERVER is for --load only"
+  server="$(cd "$LOAD_SERVER" && pwd)" || fail "LOAD_SERVER ($LOAD_SERVER) isn't a folder"
+fi
 
 k8s_tools
 command -v sops >/dev/null || fail "sops isn't installed (macOS: brew install sops age)"
@@ -139,13 +148,13 @@ node_can_take_pods() {
 #    (and the time, when the tree has changes, so a rebuild always rolls out), each one's digest kept. The tag goes to
 #    Helm as a string: a commit whose short id is all digits otherwise became a number, and an image name Kubernetes
 #    couldn't parse.
-tag="$(git rev-parse --short=12 HEAD)"
-[[ -z "$(git status --porcelain)" ]] || tag="$tag-$(date +%Y%m%d%H%M%S)"
+tag="$(git -C "$server" rev-parse --short=12 HEAD)"
+[[ -z "$(git -C "$server" status --porcelain)" ]] || tag="$tag-$(date +%Y%m%d%H%M%S)"
 images=(control-plane web scanner)
 [[ "$load" == false ]] || images=(control-plane)
 for image in "${images[@]}"; do
   case "$image" in
-    control-plane | web) context=. dockerfile="$image/Dockerfile" ;;
+    control-plane | web) context="$server" dockerfile="$server/$image/Dockerfile" ;;
     scanner) context=scanner dockerfile=scanner/Dockerfile ;;
   esac
   log "building idleo-$image"
@@ -156,7 +165,7 @@ for image in "${images[@]}"; do
   [[ "$image" != control-plane || -z "${IDLEO_MAVEN_REPOSITORY:-}" ]] ||
     seed=(--build-context "maven-repository=$IDLEO_MAVEN_REPOSITORY")
   docker build -f "$dockerfile" -t "localhost:$registry_port/idleo-$image:$tag" ${seed[@]+"${seed[@]}"} \
-    --build-arg VERSION="$tag" --build-arg REVISION="$(git rev-parse HEAD)" "$context" >"$logs/build-$image.log" 2>&1 ||
+    --build-arg VERSION="$tag" --build-arg REVISION="$(git -C "$server" rev-parse HEAD)" "$context" >"$logs/build-$image.log" 2>&1 ||
     fail "idleo-$image didn't build; see private/k8s/logs/build-$image.log"
   local_push "idleo-$image:$tag" >"$k8s_state/digest-$image" 2>>"$logs/build-$image.log" ||
     fail "idleo-$image couldn't be pushed; see private/k8s/logs/build-$image.log"
@@ -170,16 +179,16 @@ if [[ "$gitops" == false ]]; then
 
   # 5. The chart. Helm waits for the migration Job (a hook); the rollouts are waited for after.
   log "installing the idleo chart ($tag)"
-  values=(-f deploy/helm/idleo/values-local.yaml)
+  values=(-f "$server/deploy/helm/idleo/values-local.yaml")
   if [[ "$load" == true ]]; then
-    values+=(-f deploy/helm/idleo/values-load.yaml)
+    values+=(-f "$server/deploy/helm/idleo/values-load.yaml")
     # LOAD_POOLER=on or off, to compare them; otherwise as the chart, and so production, has it.
     case "${LOAD_POOLER:-chart}" in
       on) values+=(--set database.pooler.enabled=true) ;;
       off) values+=(--set database.pooler.enabled=false) ;;
     esac
   fi
-  helm upgrade --install idleo deploy/helm/idleo --namespace "$namespace" "${values[@]}" \
+  helm upgrade --install idleo "$server/deploy/helm/idleo" --namespace "$namespace" "${values[@]}" \
     --set-string images.tag="$tag" --timeout 15m >>"$logs/up.log" 2>&1 ||
     fail "the chart didn't install; see private/k8s/logs/up.log and kubectl -n $namespace get pods"
   control_plane=deployment/idleo-control-plane
