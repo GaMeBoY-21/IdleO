@@ -3,6 +3,7 @@ package com.idleo.controlplane.identity.internal;
 import com.idleo.controlplane.IdTokenClock;
 import com.idleo.controlplane.identity.SignInProofs;
 import com.nimbusds.jwt.JWTParser;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Duration;
@@ -12,7 +13,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationManagerResolver;
@@ -20,12 +20,10 @@ import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * One decoder per trusted issuer, each with its own audience check. Spring's {@code
@@ -35,7 +33,8 @@ import org.springframework.web.client.RestTemplate;
  *
  * <p>Each decoder finds the issuer's signing keys through standard OIDC discovery ({@code
  * <issuer>/.well-known/openid-configuration}), lazily on first use, so startup never waits on the
- * provider. No provider SDK is involved.
+ * provider, and keeps the last keys it fetched through an outage of the provider's ({@link ProviderKeys}).
+ * No provider SDK is involved.
  */
 @Component
 @EnableConfigurationProperties(IdentityProperties.class)
@@ -50,12 +49,13 @@ class IdTokenAuthentication implements SignInProofs {
             IdentityProperties properties,
             SignInAuthenticationConverter converter,
             IdTokenClock tokenClock,
-            JdbcClient jdbc) {
+            JdbcClient jdbc,
+            MeterRegistry meters) {
         this.clock = tokenClock.clock();
         this.jdbc = jdbc;
         this.decoders = properties.issuers().stream()
                 .collect(Collectors.toUnmodifiableMap(
-                        IdentityProperties.Issuer::issuerUri, issuer -> decoder(issuer, clock)));
+                        IdentityProperties.Issuer::issuerUri, issuer -> decoder(issuer, clock, meters)));
         Map<String, AuthenticationManager> managers = decoders.entrySet().stream()
                 .collect(
                         Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> manager(entry.getValue(), converter)));
@@ -95,11 +95,12 @@ class IdTokenAuthentication implements SignInProofs {
         return resolver;
     }
 
-    private static JwtDecoder decoder(IdentityProperties.Issuer issuer, Clock clock) {
+    private static JwtDecoder decoder(IdentityProperties.Issuer issuer, Clock clock, MeterRegistry meters) {
+        // Each sign-in that used the last keys because the provider's key address failed: SignInKeysStale.
+        var stale = meters.counter("signin.keys.stale", "issuer", issuer.issuerUri());
         return new SupplierJwtDecoder(() -> {
-            var nimbus = NimbusJwtDecoder.withIssuerLocation(issuer.issuerUri())
-                    .restOperations(keys())
-                    .build();
+            var nimbus = ProviderKeys.decoder(
+                    issuer.issuerUri(), ProviderKeys.FRESH, ProviderKeys.THROUGH_AN_OUTAGE, left -> stale.increment());
             nimbus.setJwtValidator(IdTokenValidators.forIssuer(issuer.issuerUri(), issuer.audience(), clock));
             return nimbus;
         });
@@ -109,13 +110,5 @@ class IdTokenAuthentication implements SignInProofs {
         var provider = new JwtAuthenticationProvider(decoder);
         provider.setJwtAuthenticationConverter(converter);
         return new ProviderManager(provider);
-    }
-
-    /** Fetches the provider's public keys, on a request's own thread when they're due: never waiting long for them. */
-    private static RestTemplate keys() {
-        var requests = new SimpleClientHttpRequestFactory();
-        requests.setConnectTimeout(Duration.ofSeconds(2));
-        requests.setReadTimeout(Duration.ofSeconds(5));
-        return new RestTemplate(requests);
     }
 }

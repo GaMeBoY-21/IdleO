@@ -107,6 +107,18 @@ groups:
           summary: '{{ $labels.service }} has been failing for 10 minutes; what needs it is refused or waits.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#outside-service-paused
 
+      - alert: SignInKeysStale
+        # Sign-in has used the provider's last keys for an hour because fetching them fails (ProviderKeys, ADR 0072). They
+        # are kept a day after the last fetch that worked; then nobody can sign in.
+        expr: sum by (issuer) (increase(signin_keys_stale_total{job="control-plane"}[10m])) > 0
+        for: 1h
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Sign-in has used the last keys of {{ $labels.issuer }} for an hour; they last a day after the last fetch that worked.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sign-in-keys-stale
+
       - alert: AgentsWaitingToConnect
         # Agents queueing to connect for 10 minutes without a break (ConnectQueue, ADR 0065): after an outage it clears in
         # a minute or two.

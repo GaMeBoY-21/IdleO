@@ -86,6 +86,14 @@ Three alerts share this section.
 
 **Do:** their outage: nothing but wait, and pause top-ups or payouts (stop-the-bleeding.md) if people are being misled. Ours: a key rotated or revoked (secrets.md), or an egress rule (network-rules.md). It resolves by itself with the first call that succeeds.
 
+## Sign-in keys stale
+
+**Means:** for an hour, fetching the sign-in provider's public keys (the alert's `issuer`) has failed, and sign-in has gone on with the keys it fetched last (ProviderKeys, ADR 0072). Nobody notices yet. Those keys are used for a day after the last fetch that worked; after that every sign-in is refused, and a key the provider adds meanwhile isn't known, so a token signed with it is refused at once.
+
+**Check first:** the provider's status page (Firebase: status.firebase.google.com); the control plane's log for "JWK"; `signin_keys_stale_total` by `issuer`. Whether the server can reach the provider at all: `scripts/go-online/cluster.sh kubectl -n idleo exec deploy/idleo-control-plane -- wget -qO- <issuer>/.well-known/openid-configuration`.
+
+**Do:** their outage: wait, and say so on the status page if it nears a day. Ours: an egress rule (network-rules.md) or DNS. It resolves by itself with the first fetch that works.
+
 ## Agents waiting to connect
 
 **Means:** agents have been queueing to connect for 10 minutes without a break (`agents_connect_waiting`). Each instance connects 4 at a time, so that the fleet coming back after an outage doesn't take the API's database connections (ADR 0065). That clears in a minute or two. Not clearing means connecting is slow, or agents are dropping as fast as they connect.

@@ -230,6 +230,23 @@ tests:
               summary: 'razorpay has been failing for 10 minutes; what needs it is refused or waits.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#outside-service-paused
 
+  # The provider's key address failing for 20 minutes, then for good: sign-in on the last keys, an hour of it pages.
+  - interval: 1m
+    input_series:
+      - series: 'signin_keys_stale_total{job="control-plane", instance="a", issuer="https://securetoken.google.com/idleo"}'
+        values: '0 0 1+1x20 21x30 22+1x90'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: SignInKeysStale
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: SignInKeysStale
+        exp_alerts:
+          - exp_labels: {env: production, severity: page, issuer: https://securetoken.google.com/idleo}
+            exp_annotations:
+              summary: 'Sign-in has used the last keys of https://securetoken.google.com/idleo for an hour; they last a day after the last fetch that worked.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#sign-in-keys-stale
+
   # The fleet coming back after an outage, gone in 3 minutes, then a queue that doesn't clear.
   - interval: 1m
     input_series:
