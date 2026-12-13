@@ -87,16 +87,21 @@ pub async fn watch(ctx: &Context, args: &SessionId) -> Result<()> {
     }
 }
 
-/// The last line of following a settled session: what it cost, and why it ended if it didn't complete.
+/// The end of following a settled session: what it cost, and why it ended if it didn't complete; for a script, the
+/// settled session itself.
 fn finish(ctx: &Context, session: &SessionResponse) -> Result<()> {
-    ctx.say(format!(
-        "Finished: {}. Charged {}.",
-        state_words(&session.state),
-        format_money(session.charged_paise, &session.currency)
-    ));
-    if let Some(why) = why_ended(session) {
-        ctx.say(why);
-    }
+    ctx.result(session, || {
+        let mut said = format!(
+            "Finished: {}. Charged {}.",
+            state_words(&session.state),
+            format_money(session.charged_paise, &session.currency)
+        );
+        if let Some(why) = why_ended(session) {
+            said.push('\n');
+            said.push_str(&why);
+        }
+        said
+    });
     match exit_for(session) {
         crate::error::Exit::Success => Ok(()),
         exit => Err(crate::error::CliError::new(exit, String::new())),

@@ -165,7 +165,7 @@ pub async fn logout(ctx: &Context) -> Result<()> {
     }
     ctx.keys.delete();
     if source == Source::Environment {
-        ctx.say("Revoked the key in IDLEO_API_KEY. Unset it in your environment.");
+        ctx.say("Revoked the key in `IDLEO_API_KEY`. Unset it in your environment.");
     } else {
         ctx.say("Signed out. This computer's key is revoked.");
     }

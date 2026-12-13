@@ -170,7 +170,7 @@ fn with_key(request: RequestBuilder, key: Option<&str>) -> RequestBuilder {
 /// The error for no key, with what to do about it.
 #[must_use]
 pub fn not_signed_in() -> CliError {
-    CliError::not_signed_in(format!("You're not signed in. Run `{BIN_NAME} login`, or set IDLEO_API_KEY."))
+    CliError::not_signed_in(format!("You're not signed in. Run `{BIN_NAME} login`, or set `IDLEO_API_KEY`."))
 }
 
 fn build(timeout: Option<Duration>) -> Result<reqwest::Client> {

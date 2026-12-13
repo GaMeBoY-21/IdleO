@@ -35,7 +35,7 @@ pub fn config_dir(env: Option<&str>) -> Result<PathBuf> {
     }
     let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
     system_dir(var("HOME"), var("XDG_CONFIG_HOME"), var("APPDATA"))
-        .ok_or_else(|| CliError::failed("this computer has no config folder; set IDLEO_CONFIG_DIR to one"))
+        .ok_or_else(|| CliError::failed("this computer has no config folder; set `IDLEO_CONFIG_DIR` to one"))
 }
 
 /// Windows keeps it under `%APPDATA%`, macOS in the user's Library, and everything else under `$XDG_CONFIG_HOME` or

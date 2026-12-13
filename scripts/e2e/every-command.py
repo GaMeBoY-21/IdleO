@@ -70,7 +70,13 @@ def commands() -> dict[str, str]:
 
 
 def succeeds(*args: str, says: str = "") -> dict | list | None:
-    """Works for a person, and the same for a script: JSON, whole, and nothing else."""
+    """Works for a person, and the same for a script: JSON, whole, and nothing else. A command that changes something
+    can't be asked twice of one thing: it's tried with `for_a_person` and `for_a_script`, each on a thing of its own."""
+    for_a_person(*args, says=says)
+    return for_a_script(*args)
+
+
+def for_a_person(*args: str, says: str = "") -> None:
     called = "idleo " + " ".join(args)
     done = idleo(*args)
     if done.returncode != 0:
@@ -80,7 +86,13 @@ def succeeds(*args: str, says: str = "") -> dict | list | None:
         wrong(f"{called} says nothing", done)
     if says and says not in done.stdout:
         wrong(f"{called} doesn't say {says!r}", done)
+
+
+def for_a_script(*args: str) -> dict | list | None:
+    called = "idleo " + " ".join(args)
     scripted = idleo("--json", *args)
+    if scripted.returncode != 0:
+        wrong(f"{called} --json", scripted)
     try:
         return json.loads(scripted.stdout)
     except json.JSONDecodeError:
@@ -117,6 +129,17 @@ def booked(template: str) -> str:
     return json.loads(done.stdout)["id"]
 
 
+def reaches(session: str, what: str, seconds: int = 120) -> None:
+    """Waits until the session is running (`what` RUNNING) or has ended and settled (`what` settled)."""
+    for _ in range(seconds):
+        now = json.loads(idleo("--json", "status", session).stdout)
+        if (now["state"] == "RUNNING") if what == "RUNNING" else now["settled"]:
+            return
+        time.sleep(1)
+    PROBLEMS.append(f"session {session} isn't {what} after {seconds} s (it's {now['state']})")
+    sys.exit("\n".join(PROBLEMS))
+
+
 def main() -> None:
     session = sys.argv[2]
     found = commands()
@@ -145,10 +168,6 @@ def main() -> None:
     each("keys", ())
     each("images", ())
 
-    tried |= {"report", "reports"}
-    succeeds("report", session, "--reason", "slow", "--details", "Slower than last week")
-    succeeds("reports", says="low")
-
     files = succeeds("files")
     tried |= {"files", "files show", "files delete"}
     listed = files.get("uploads", []) if isinstance(files, dict) else files or []
@@ -157,15 +176,21 @@ def main() -> None:
     else:
         PROBLEMS.append("idleo files lists nothing, though a run uploaded two")
 
-    tried |= {"stop", "cancel"}
-    running = booked("long-run")
-    for _ in range(60):
-        state = json.loads(idleo("--json", "status", running).stdout)["state"]
-        if state == "RUNNING":
-            break
-        time.sleep(1)
-    refuses(1, "cancel", running)
-    succeeds("stop", running, "--no-checkpoint")
+    # Stopping and reporting change what they're asked of, so a person and a script each have a session of their own:
+    # two long runs one after the other (the second waits for the first's GPU), and the completed session and the
+    # first long run for the two reports, each one ended.
+    tried |= {"stop", "cancel", "report", "reports"}
+    stopped = booked("long-run")
+    reaches(stopped, "RUNNING")
+    refuses(1, "cancel", stopped)
+    for_a_person("stop", stopped, "--no-checkpoint")
+    reaches(stopped, "settled")
+    second = booked("long-run")
+    reaches(second, "RUNNING")
+    for_a_script("stop", second, "--no-checkpoint")
+    for_a_person("report", session, "--reason", "slow", "--details", "Slower than last week")
+    for_a_script("report", stopped, "--reason", "slow", "--details", "Stopped early")
+    succeeds("reports", says="low")
 
     # What isn't there, isn't theirs or isn't an id: plain words, and the code a script branches on.
     for name in ("status", "logs", "watch", "stop", "cancel", "outputs"):
