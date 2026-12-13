@@ -98,3 +98,25 @@ tests:
             exp_annotations:
               summary: '2 settlement items have been open for more than 3 days.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#settlement-items-stale
+  # The daily job stopped: 3 months ahead, then 2 (fine), then 1 for over an hour pages. An instance that can't read
+  # the count (NaN) changes nothing.
+  - interval: 1m
+    input_series:
+      - series: 'metering_partitions_ahead{job="control-plane", instance="a"}'
+        values: '3x19 2x20 1x80'
+      - series: 'metering_partitions_ahead{job="control-plane", instance="b"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: UsagePartitionsRunningOut
+        exp_alerts: []
+      - eval_time: 95m
+        alertname: UsagePartitionsRunningOut
+        exp_alerts: []
+      - eval_time: 105m
+        alertname: UsagePartitionsRunningOut
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'Only 1 months ahead have a partition for usage minutes.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#usage-partitions-running-out

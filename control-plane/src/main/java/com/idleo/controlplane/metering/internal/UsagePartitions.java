@@ -1,11 +1,15 @@
 package com.idleo.controlplane.metering.internal;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -17,7 +21,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * design: partitioned by month). Runs daily; one instance at a time, under an advisory lock, and creating a
  * partition that exists changes nothing. The database function {@code metering.ensure_usage_partition} makes each,
  * as its owner, since the application's own user can't create tables (ADR 0045). There's no default partition, so a
- * minute outside every partition would fail loudly: this job is what keeps that from happening.
+ * minute outside every partition would fail loudly: this job is what keeps that from happening, and {@code
+ * metering.partitions.ahead} (how many months past this one have their partition, measured at start and after each
+ * run) pages well before it would (ops/alerts/ledger.yaml, UsagePartitionsRunningOut).
  */
 @Component
 class UsagePartitions {
@@ -32,11 +38,21 @@ class UsagePartitions {
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private volatile double ahead = Double.NaN;
 
-    UsagePartitions(JdbcClient jdbc, PlatformTransactionManager transactionManager, Clock clock) {
+    UsagePartitions(
+            JdbcClient jdbc, PlatformTransactionManager transactionManager, Clock clock, MeterRegistry registry) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        Gauge.builder("metering.partitions.ahead", this, partitions -> partitions.ahead)
+                .description("Months past this one whose usage minutes have a partition to go to")
+                .register(registry);
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void atStart() {
+        measure(Instant.now(clock));
     }
 
     @Scheduled(cron = "${metering.partitions.cron}", zone = "UTC")
@@ -46,6 +62,28 @@ class UsagePartitions {
         } catch (RuntimeException e) {
             log.error("Couldn't create usage partitions ahead; it runs again tomorrow", e);
         }
+        measure(Instant.now(clock));
+    }
+
+    /** How many months after {@code now}'s have their partition, for the gauge; left as it was if it can't be read. */
+    void measure(Instant now) {
+        var next = YearMonth.from(now.atZone(ZoneOffset.UTC)).plusMonths(1);
+        try {
+            ahead = jdbc.sql("""
+                            select count(*) from pg_inherits i join pg_class c on c.oid = i.inhrelid
+                            where i.inhparent = 'metering.usage_minutes'::regclass and c.relname >= :first
+                            """)
+                    .param("first", "usage_minutes_%04d_%02d".formatted(next.getYear(), next.getMonthValue()))
+                    .query(Long.class)
+                    .single();
+        } catch (RuntimeException e) {
+            log.warn("Couldn't count the usage partitions ahead: {}", e.toString());
+        }
+    }
+
+    /** The last count {@link #measure} made. */
+    double ahead() {
+        return ahead;
     }
 
     /** This month's partition and the next three, as of {@code now}. */

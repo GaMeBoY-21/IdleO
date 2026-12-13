@@ -430,6 +430,14 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 **Do:** docs/runbooks/settlement-mismatch.md says what each kind needs and how to resolve it: an approved adjustment that names the item, or a known difference with a reason.
 
+## Usage partitions running out
+
+**Means:** fewer than 2 months past this one have a partition of `metering.usage_minutes` (ADR 0065: one a month, no catch-all). The daily job, `UsagePartitions`, keeps 3 ahead, so it has failed for a month or more. When the months run out, no session's minute can be recorded, and none billed.
+
+**Check first:** Loki, `{service_name="control-plane"} |= "Couldn't create usage partitions ahead"`: the error. On the primary: `select c.relname from pg_inherits i join pg_class c on c.oid = i.inhrelid where i.inhparent = 'metering.usage_minutes'::regclass order by 1 desc limit 5;`
+
+**Do:** fix the cause the log names (usually the function `metering.ensure_usage_partition` refused, or the job's lock was never free). Then make the months by hand through the same function, as the application's user or the migration user: `select metering.ensure_usage_partition(date_trunc('month', now() + interval '<n> month')::date);` for n from 0 to 3. The gauge reads again at the next daily run or start.
+
 ## Webhook signatures failing
 
 **Means:** more than 5 Razorpay webhooks, or Checkout answers, in 15 minutes carried a signature that isn't Razorpay's under our secret. Nothing was credited for them: a payment is credited only when its signature checks out, or when we fetched it from Razorpay ourselves.

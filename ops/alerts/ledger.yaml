@@ -53,3 +53,14 @@ groups:
         annotations:
           summary: '{{ $value | printf "%.0f" }} settlement items have been open for more than 3 days.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#settlement-items-stale
+      - alert: UsagePartitionsRunningOut
+        # Fewer than 2 months past this one have a partition for usage minutes. The daily job keeps 3 ahead, so it has
+        # failed for a month or more; when the months run out, no minute can be recorded, and none billed.
+        expr: max(metering_partitions_ahead{job="control-plane"}) < 2
+        for: 1h
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Only {{ $value | printf "%.0f" }} months ahead have a partition for usage minutes.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#usage-partitions-running-out

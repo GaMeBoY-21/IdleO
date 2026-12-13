@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -67,6 +68,17 @@ class UsagePartitionTests {
                 "insert into metering.usage_minutes (session_id, minute_index, minute_at) values (?, 0, ?)",
                 UUID.randomUUID(),
                 minuteAt);
+    }
+
+    @Test
+    void theGaugeCountsTheMonthsAheadThatHaveAPartition() {
+        partitions.measure(Instant.now());
+        assertThat(partitions.ahead()).isGreaterThanOrEqualTo(3);
+        var farOff = YearMonth.now(ZoneOffset.UTC).plusYears(40);
+        partitions.measure(farOff.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+        assertThat(partitions.ahead())
+                .as("no partition reaches forty years ahead")
+                .isZero();
     }
 
     @Test
