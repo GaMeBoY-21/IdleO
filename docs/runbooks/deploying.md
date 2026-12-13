@@ -56,6 +56,25 @@ Every migration in a release must work with that release and the one before (`sc
 
 The migrations up to V61 predate the rule and are left as they are (never edit an applied migration).
 
+## Locks a migration takes
+
+A migration runs in one transaction while the release before serves, and every write to a table it locks waits until it commits (ADR 0074). So Flyway waits at most a second for any lock, and gives up rather than queue writes behind it; the Job tries again (eight times, backing off), and the release before serves meanwhile. The same check refuses a statement that, once it holds its lock, reads or rewrites a whole table that's already there:
+
+- **An index:** built `CONCURRENTLY`, in a migration of its own that lifts the limit for itself and runs outside a transaction (`set lock_timeout = '10min'` first, `set lock_timeout = '1s'` last, and a `V<n>__<name>.sql.conf` beside it saying `executeInTransaction=false`).
+- **A foreign key or check:** added `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration (it reads the rows without stopping writes). A primary key or unique constraint: `USING INDEX` one built concurrently first. NOT NULL: a validated check first.
+- **Changing rows:** a backfill runs as a job in batches, never as an `UPDATE` or `DELETE` in a migration.
+- **Brief anyway:** a table the migration creates is exempt; for any other, a line of its own says why:
+
+  ```sql
+  -- lock: markets.markets has a row a country, fewer than 300
+  ```
+
+The migrations up to V121 predate the rule.
+
+**A migration that keeps failing on a lock** (the Job's log: `canceling statement due to lock timeout`): something holds a lock for longer than a second. DatabaseLongTransaction or DatabaseLockQueue says what (alerts.md, "Database health"); clear it, and the Job's next try goes through. If its tries ran out, the upgrade failed and Flux leaves it so (`upgrade.remediation.retries: 0`, deploy/apps/idleo/release.yaml), the release before serving on: once the holder is gone, run it again with `flux -n idleo reconcile helmrelease idleo --force` (on production, through `scripts/go-online/cluster.sh`).
+
+**A concurrent index build that failed** leaves an invalid index and a failed row in Flyway's history, and every later try stops at "Detected failed migration". On the primary, as the migration user: `drop index concurrently <the index>;`, then `delete from flyway.flyway_schema_history where version = '<n>' and not success;`. Then run the upgrade again as above; it builds the index afresh.
+
 ## Secrets
 
 Each environment's Secrets are SOPS files under `deploy/clusters/<env>/secrets/<namespace>/`. Their `data` and `stringData` are encrypted for that environment's age key (`.sops.yaml`), and Flux decrypts them in the cluster with the private key it holds as the Secret `flux-system/sops-age`. Install `sops` and `age` (`brew install sops age`). The deploy check refuses any Secret under `deploy/` that isn't encrypted for its environment's key.

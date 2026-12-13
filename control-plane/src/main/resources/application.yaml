@@ -42,6 +42,14 @@ spring:
     # V1 creates one schema per module.
     default-schema: flyway
     schemas: flyway
+    # A migration runs while the release before serves (ADR 0046), so it waits at most a second for a lock, and fails
+    # (the Job tries again) rather than queue every write to the table behind it (ADR 0074). One that builds an index
+    # concurrently waits longer, saying so in its file (scripts/checks/migrations.sh).
+    init-sqls: "set lock_timeout = '1s'"
+    # Flyway's own lock against another migrator held per session, not in a transaction: a concurrent index build waits
+    # for every open transaction, Flyway's own too.
+    postgresql:
+      transactional-lock: false
     placeholders:
       # Whether a new database starts with every country closed (V119; production's launch.sh --closed).
       markets-start-closed: ${IDLEO_MARKETS_START_CLOSED:false}
