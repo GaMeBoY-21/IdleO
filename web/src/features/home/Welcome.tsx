@@ -77,10 +77,10 @@ function WelcomeCard() {
           ))}
         </ol>
         <div className="flex flex-col gap-2">
-          <Button block large onClick={() => leave("/book/")}>
+          <Button block large data-testid="choose-what-to-run" onClick={() => leave("/book/")}>
             Choose what to run
           </Button>
-          <Button block large variant="quiet" onClick={() => leave("/")}>
+          <Button block large variant="quiet" data-testid="go-home" onClick={() => leave("/")}>
             Go to your home
           </Button>
         </div>

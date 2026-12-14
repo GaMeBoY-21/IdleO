@@ -141,6 +141,7 @@ export function AddCredit({
         <Button
           block
           large
+          data-testid="pay"
           busy={busy}
           disabled={!available || !stateSet || amountPaise === null}
           why={
@@ -238,6 +239,8 @@ function PaymentLine({
   return (
     <p
       role={problem ? "alert" : "status"}
+      data-testid="payment"
+      data-step={payment.step}
       className={cn(
         "min-h-9 text-small",
         problem ? "text-danger" : payment.step === "added" ? "font-semibold text-ink" : "text-ink-subtle",

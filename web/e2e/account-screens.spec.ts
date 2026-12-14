@@ -2,7 +2,19 @@ import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
 import * as privacy from "./fixtures-privacy";
 import * as support from "./fixtures-support";
-import { capture, expectAccessible, fakeApi, onPhone, signIn, watchConsole, type Answer } from "./support";
+import { HOST_URL } from "./sites";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  onPhone,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 /**
  * Signing in with an invite code, the Account screen, and the way sign-in links to the terms (ADR 0024), every state, light
@@ -32,10 +44,16 @@ test.afterEach(() => finish());
 /** A first sign-in of a waiting account, which lands on the invite step. */
 async function signInWaiting(page: Page) {
   await page.goto("/sign-in/");
-  await page.getByLabel("Email", { exact: true }).fill("asha-waiting@example.com");
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await emailLink(page, "asha-waiting@example.com");
   await page.waitForURL("**/invite/**");
-  await expect(page.getByRole("heading", { name: "Enter your invite code" })).toBeVisible();
+  await expect(page.getByTestId("invite-code")).toBeVisible();
+}
+
+/** Asks the sign-in screen for an email link to this address. */
+async function emailLink(page: Page, address: string) {
+  const form = page.getByTestId("email-form");
+  await form.getByRole("textbox").fill(address);
+  await form.getByRole("button").click();
 }
 
 test.describe("the Terms and privacy step", () => {
@@ -55,18 +73,17 @@ test.describe("the Terms and privacy step", () => {
       }),
     );
     await page.goto("/sign-in/");
-    await page.getByLabel("Email", { exact: true }).fill("asha-new@example.com");
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await emailLink(page, "asha-new@example.com");
     await page.waitForURL("**/agree/**");
-    await expect(page.getByRole("heading", { name: "Before you start" })).toBeVisible();
-    await page.getByRole("button", { name: "Agree and continue" }).click();
-    await expect(page.getByText("Tick both boxes to carry on")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.getByTestId("agree").click();
+    await expect(page.getByRole("alert")).not.toBeEmpty();
     expect(accepted).toBe(false);
     await expectAccessible(page);
     await capture(page, info, "agree-first");
-    await page.getByLabel("I agree to the Terms and the Privacy notice").check();
-    await page.getByLabel("I'm 18 or older").check();
-    await page.getByRole("button", { name: "Agree and continue" }).click();
+    await page.getByTestId("agree-terms").check();
+    await page.getByTestId("agree-age").check();
+    await page.getByTestId("agree").click();
     await page.waitForURL("**/invite/**");
     expect(accepted).toBe(true);
   });
@@ -86,12 +103,14 @@ test.describe("the Terms and privacy step", () => {
     );
     await signIn(page, "asha", "/files/");
     await page.waitForURL("**/agree/**");
-    await expect(page.getByText("Our Terms or Privacy notice changed since you last agreed.")).toBeVisible();
-    await expect(page.getByLabel("I'm 18 or older")).toHaveCount(0);
+    await expect(page.getByRole("main")).toContainText(
+      words("Our Terms or Privacy notice changed since you last agreed."),
+    );
+    await expect(page.getByTestId("agree-age")).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "agree-changed");
-    await page.getByLabel("I agree to the Terms and the Privacy notice").check();
-    await page.getByRole("button", { name: "Agree and continue" }).click();
+    await page.getByTestId("agree-terms").check();
+    await page.getByTestId("agree").click();
     await page.waitForURL("**/files/");
     expect(accepted).toBe(true);
   });
@@ -114,14 +133,14 @@ test.describe("your data", () => {
       }),
     );
     await signIn(page, "asha", "/account/data/");
-    await expect(page.getByRole("heading", { level: 1, name: "Your data" })).toBeVisible();
-    await expect(page.getByText(/^Sessions: 6,/)).toBeVisible();
-    await expect(page.getByText("Nothing made yet.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(region(page, "held-title")).toContainText(words(/Sessions: 6,/));
+    await expect(page.getByTestId("export")).not.toHaveAttribute("data-state");
     await expectAccessible(page);
     await capture(page, info, "your-data");
-    await page.getByRole("button", { name: "Make my file" }).click();
-    await expect(page.getByText("Being made. We'll email you when it's ready.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Make my file" })).toBeDisabled();
+    await page.getByTestId("make-export").click();
+    await expect(page.getByTestId("export")).toHaveAttribute("data-state", "requested");
+    await expect(page.getByTestId("make-export")).toBeDisabled();
     expect(asked).toBe(1);
   });
 
@@ -136,8 +155,9 @@ test.describe("your data", () => {
       }),
     );
     await signIn(page, "asha", "/account/data/");
-    await expect(page.getByText(/^Ready, .* Kept until /)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+    await expect(page.getByTestId("export")).toHaveAttribute("data-state", "ready");
+    await expect(page.getByTestId("export")).toContainText(words(/^Ready, .* Kept until /));
+    await expect(page.getByTestId("download-export")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "your-data-ready");
   });
@@ -151,7 +171,7 @@ test.describe("your data", () => {
       }),
     );
     await signIn(page, "asha", "/account/data/");
-    await expect(page.getByRole("button", { name: "Try again" }).first()).toBeVisible();
+    await expect(page.getByTestId("error").first()).toBeVisible();
     await expectAccessible(page);
   });
 });
@@ -172,21 +192,25 @@ test.describe("deleting the account", () => {
       }),
     );
     await signIn(page, "asha", "/account/delete/");
-    await expect(page.getByRole("heading", { level: 1, name: "Delete my account" })).toBeVisible();
-    await expect(page.getByText("for 8 years, under a number that no longer leads to you")).toBeVisible();
-    await expect(page.getByText(/You give up ₹500\.00 of free credit/)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("main")).toContainText(
+      words("for 8 years, under a number that no longer leads to you"),
+    );
+    await expect(page.getByRole("main")).toContainText(words(/You give up ₹500\.00 of free credit/));
     await expectAccessible(page);
     await capture(page, info, "delete-account");
-    await page.getByRole("button", { name: "Delete my account", exact: true }).click();
-    await expect(page.getByText("Check your email: we sent you a link to confirm.")).toBeVisible();
+    await page.getByTestId("delete-account").click();
+    await expect(page.getByRole("main")).toContainText(
+      words("Check your email: we sent you a link to confirm."),
+    );
     expect(asked).toBe(1);
   });
 
   test("lists what has to end first, and asks for a fresh sign-in", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/me/deletion": { json: privacy.deletionBlocked() } }));
     await signIn(page, "asha", "/account/delete/");
-    await expect(page.getByText("You have a session that hasn't ended.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Delete my account", exact: true })).toBeDisabled();
+    await expect(page.getByRole("main")).toContainText(words("You have a session that hasn't ended."));
+    await expect(page.getByTestId("delete-account")).toBeDisabled();
     await expectAccessible(page);
     await capture(page, info, "delete-account-blocked");
   });
@@ -194,8 +218,8 @@ test.describe("deleting the account", () => {
   test("an old sign-in signs in again first", async ({ page }) => {
     await fakeApi(page, signedIn({ "/v1/me/deletion": { json: privacy.deletionNone(false) } }));
     await signIn(page, "asha", "/account/delete/");
-    await expect(page.getByRole("button", { name: "Sign in again to continue" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Delete my account", exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("sign-in-again")).toBeVisible();
+    await expect(page.getByTestId("delete-account")).toHaveCount(0);
   });
 
   test("a scheduled deletion says when, and is cancelled with one click", async ({ page }, info) => {
@@ -212,11 +236,11 @@ test.describe("deleting the account", () => {
       }),
     );
     await signIn(page, "asha", "/account/delete/");
-    await expect(page.getByText(/^Your account will be deleted on /)).toBeVisible();
+    await expect(page.getByTestId("deletion-scheduled")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "delete-account-scheduled");
-    await page.getByRole("button", { name: "Don't delete my account" }).click();
-    await expect(page.getByRole("button", { name: "Delete my account", exact: true })).toBeVisible();
+    await page.getByTestId("keep-account").click();
+    await expect(page.getByTestId("delete-account")).toBeVisible();
     expect(cancelled).toBe(true);
   });
 
@@ -239,12 +263,15 @@ test.describe("deleting the account", () => {
       "asha",
       "/account/delete/confirm/?request=01a11300-0000-7000-8000-0000000d0001&token=abc",
     );
-    await expect(page.getByRole("heading", { name: "Confirm deleting your account" })).toBeVisible();
+    await expect(page.getByTestId("confirm-deletion")).toBeVisible();
     expect(confirmed).toBe(false);
     await expectAccessible(page);
     await capture(page, info, "delete-confirm");
-    await page.getByRole("button", { name: "Confirm: delete my account" }).click();
-    await expect(page.getByRole("heading", { name: "Your account will be deleted" })).toBeVisible();
+    await page.getByTestId("confirm-deletion").click();
+    await expect(page.getByTestId("confirm-deletion")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      words("Your account will be deleted"),
+    );
     expect(confirmed).toBe(true);
   });
 
@@ -258,7 +285,7 @@ test.describe("deleting the account", () => {
       },
     });
     await page.goto("/account/delete/cancel/?request=01a11300-0000-7000-8000-0000000d0001&token=abc");
-    await expect(page.getByRole("heading", { name: "Your account stays" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(words("Your account stays"));
     expect(cancelled).toBe(1);
     await expectAccessible(page);
     await capture(page, info, "delete-cancelled");
@@ -284,21 +311,23 @@ test.describe("help", () => {
         },
       }),
     );
+    const question = "Where did my ₹5 go?";
+    const address = data.me().email;
     await signIn(page, "asha", "/account/help/");
-    await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeVisible();
-    await expect(page.getByText("#1042 · A privacy request")).toBeVisible();
-    await expect(page.getByLabel("Where we answer")).toHaveValue("asha@example.com");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(region(page, "sent-title")).toContainText("#1042");
+    await expect(page.getByTestId("reply-to")).toHaveValue(address);
     await expectAccessible(page);
     await capture(page, info, "help");
-    await page.getByLabel("What it's about").selectOption("money");
-    await page.getByLabel("Your message", { exact: true }).fill("Where did my ₹5 go?");
+    await page.getByTestId("topic").selectOption("money");
+    await page.getByTestId("message").fill(question);
     await page.clock.runFor(4000);
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.getByText("Sent as #1043.")).toBeVisible();
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("sent")).toContainText("#1043");
     expect(sent).toMatchObject({
       topic: "money",
-      message: "Where did my ₹5 go?",
-      replyTo: "asha@example.com",
+      message: question,
+      replyTo: address,
     });
   });
 
@@ -316,13 +345,14 @@ test.describe("help", () => {
       }),
     );
     await signIn(page, "asha", `/account/help/ticket/?id=${support.MONEY_TICKET}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Message #1017" })).toBeVisible();
-    await expect(page.getByText("That was the hold for your running session")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("#1017");
+    await expect(region(page, "thread-title")).toContainText(support.thread().messages[1]!.body);
     await expectAccessible(page);
     await capture(page, info, "help-thread");
-    await page.getByLabel("Reply here, not by email").fill("Thank you, that makes sense.");
-    await page.getByRole("button", { name: "Send reply" }).click();
-    await expect.poll(() => replied).toBe("Thank you, that makes sense.");
+    const thanks = "Thank you, that makes sense.";
+    await page.getByTestId("reply").fill(thanks);
+    await page.getByTestId("send-reply").click();
+    await expect.poll(() => replied).toBe(thanks);
   });
 });
 
@@ -330,9 +360,8 @@ test.describe("the invite step", () => {
   test("shows one field, typed in groups", async ({ page }, info) => {
     await fakeApi(page, waiting());
     await signInWaiting(page);
-    await expect(page.getByText("Don't have a code? Ask the person who invited you.")).toBeVisible();
-    await page.getByLabel("Invite code").fill("7k2q9xmd");
-    await expect(page.getByLabel("Invite code")).toHaveValue("IDLE-7K2Q-9XMD");
+    await page.getByTestId("invite-code").fill("7k2q9xmd");
+    await expect(page.getByTestId("invite-code")).toHaveValue("IDLE-7K2Q-9XMD");
     await expectAccessible(page);
     await capture(page, info, "invite");
   });
@@ -349,9 +378,9 @@ test.describe("the invite step", () => {
       }),
     );
     await signInWaiting(page);
-    await page.getByLabel("Invite code").fill("7k2q");
-    await page.getByRole("button", { name: "Use this code" }).click();
-    await expect(page.getByText("Enter all 8 letters and numbers of your code.")).toBeVisible();
+    await page.getByTestId("invite-code").fill("7k2q");
+    await page.getByTestId("use-code").click();
+    await expect(page.getByTestId("invite-code")).toHaveAttribute("aria-invalid", "true");
     expect(sent).toBe(0);
     await expectAccessible(page);
     await capture(page, info, "invite-short");
@@ -360,13 +389,11 @@ test.describe("the invite step", () => {
   test("says plainly when the code isn't accepted", async ({ page }, info) => {
     await fakeApi(page, waiting({ "/v1/me/activate": { status: 400, problem: "invite-invalid" } }));
     await signInWaiting(page);
-    await page.getByLabel("Invite code").fill("7k2q9xmd");
-    await page.getByRole("button", { name: "Use this code" }).click();
-    await expect(
-      page.getByText(
-        "That code isn't one we can accept. Check it and try again, or ask the person who invited you.",
-      ),
-    ).toBeVisible();
+    await page.getByTestId("invite-code").fill("7k2q9xmd");
+    await page.getByTestId("use-code").click();
+    await expect(page.getByRole("main")).toContainText(
+      words("That code isn't one we can accept. Check it and try again, or ask the person who invited you."),
+    );
     await expectAccessible(page);
     await capture(page, info, "invite-invalid");
   });
@@ -374,9 +401,11 @@ test.describe("the invite step", () => {
   test("says when too many codes were tried", async ({ page }, info) => {
     await fakeApi(page, waiting({ "/v1/me/activate": { status: 429, problem: "too-many-attempts" } }));
     await signInWaiting(page);
-    await page.getByLabel("Invite code").fill("7k2q9xmd");
-    await page.getByRole("button", { name: "Use this code" }).click();
-    await expect(page.getByText("Too many codes were tried. Wait an hour, then try again.")).toBeVisible();
+    await page.getByTestId("invite-code").fill("7k2q9xmd");
+    await page.getByTestId("use-code").click();
+    await expect(page.getByRole("main")).toContainText(
+      words("Too many codes were tried. Wait an hour, then try again."),
+    );
     await expectAccessible(page);
     await capture(page, info, "invite-too-many");
   });
@@ -384,18 +413,18 @@ test.describe("the invite step", () => {
   test("an accepted code goes on to the app", async ({ page }) => {
     await fakeApi(page, waiting({ "/v1/me/activate": { json: data.me() } }));
     await signInWaiting(page);
-    await page.getByLabel("Invite code").fill("IDLE-7K2Q-9XMD");
-    await page.getByRole("button", { name: "Use this code" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
+    await page.getByTestId("invite-code").fill("IDLE-7K2Q-9XMD");
+    await page.getByTestId("use-code").click();
+    await page.waitForURL((url) => url.pathname === "/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   test("any screen that meets an account without a code sends it here", async ({ page }) => {
     await fakeApi(page, signedIn({ "/v1/sessions": { status: 403, problem: "invite-required" } }));
     await page.goto("/sign-in/");
-    await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await emailLink(page, "asha@example.com");
     await page.waitForURL("**/invite/**");
-    await expect(page.getByRole("heading", { name: "Enter your invite code" })).toBeVisible();
+    await expect(page.getByTestId("invite-code")).toBeVisible();
   });
 });
 
@@ -403,36 +432,36 @@ test.describe("the account", () => {
   test("shows who you are and the notification choices", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Danger zone" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(region(page, "danger-title")).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(data.notificationChoices().items.length * 2);
-    for (const title of ["Host lost", "Payout sent or failed"]) {
-      await expect(page.getByRole("switch", { name: `${title}: email` })).toBeDisabled();
+    for (const item of data.notificationChoices().items.filter((choice) => choice.locked)) {
+      await expect(page.getByTestId(`${item.kind}-email`)).toBeDisabled();
+      await expect(region(page, "notifications-title")).toContainText(item.lockedReason!);
     }
-    await expect(page.getByText("A lost host changes your charges.")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "account");
   });
 
   test("is reached from the More menu, or on a laptop the account's menu at the sidebar's foot", async ({
     page,
-  }, info) => {
+  }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha");
-    await page.getByRole("button", { name: onPhone(info) ? "More" : "Asha, account and settings" }).click();
-    await page.getByRole("menuitem", { name: "Account" }).click();
+    await page.getByTestId("account-menu").filter({ visible: true }).click();
+    await linkTo(page.getByRole("menu"), "/account/").click();
     await expect(page).toHaveURL(/\/account\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
+    await expect(region(page, "you-title")).toBeVisible();
   });
 
   test("lists the ways in, the one signed in with now marked, and the passkeys", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/security/");
-    await expect(page.getByRole("heading", { level: 1, name: "Sign-in & security" })).toBeVisible();
-    const ways = page.getByRole("region", { name: "Ways to sign in" });
-    await expect(ways.getByText("asha@example.com", { exact: true })).toBeVisible();
-    await expect(ways.getByText("Google", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Passkeys" }).getByText("No passkeys yet.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const ways = region(page, "ways-title");
+    await expect(ways.locator('[data-way="email"]')).toContainText(data.me().email);
+    await expect(ways.locator('[data-way="google"]')).toBeVisible();
+    await expect(region(page, "passkeys-title").getByTestId("no-passkeys")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "account-security");
   });
@@ -441,31 +470,35 @@ test.describe("the account", () => {
     test.skip(onPhone(info), "the rail is from 768 px; a phone has the menu");
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    const sections = page.getByRole("navigation", { name: "Account" });
-    await expect(sections.getByRole("link")).toHaveText([
-      "Profile",
-      "Sign-in & security",
-      "Billing",
-      "API keys",
-      "Your data",
-      "My images",
-      "Reports",
-      "Help",
+    const sections = page.getByTestId("account-rail");
+    await expect(sections.getByRole("link")).toHaveCount(8);
+    const hrefs = await sections
+      .getByRole("link")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    expect(hrefs).toEqual([
+      "/account/",
+      "/account/security/",
+      "/account/billing/",
+      "/account/keys/",
+      "/account/data/",
+      "/account/images/",
+      "/account/reports/",
+      "/account/help/",
     ]);
-    await expect(sections.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
-    const theme = page.getByRole("radiogroup", { name: "Appearance" });
-    await theme.getByRole("radio", { name: "Dark" }).click();
-    await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+    await expect(linkTo(sections, "/account/")).toHaveAttribute("aria-current", "page");
+    const theme = region(page, "theme-label");
+    await theme.locator('[value="dark"]').click();
+    await expect(theme.locator('[value="dark"]')).toHaveAttribute("aria-checked", "true");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await theme.getByRole("radio", { name: "Match my device" }).click();
-    await sections.getByRole("link", { name: "API keys" }).click();
+    await theme.locator('[value="system"]').click();
+    await linkTo(sections, "/account/keys/").click();
     await expect(page).toHaveURL(/\/account\/keys\/$/);
   });
 
   test("while the choices load", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/me/notifications": "hold" }));
     await signIn(page, "asha", "/account/");
-    await expect(page.getByRole("status", { name: "Loading your notification choices" })).toBeVisible();
+    await expect(region(page, "notifications-title").getByRole("status")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "account-loading");
   });
@@ -473,19 +506,20 @@ test.describe("the account", () => {
   test("when the choices can't be loaded, with a retry that works", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/me/notifications": { status: 503 } }));
     await signIn(page, "asha", "/account/");
-    await expect(page.getByText(/couldn't load your notification choices/)).toBeVisible({ timeout: 15_000 });
+    const notifications = region(page, "notifications-title");
+    await expect(notifications.getByTestId("error")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "account-error");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, signedIn());
-    await page.getByRole("button", { name: "Try again" }).click();
+    await notifications.getByTestId("error").getByRole("button").click();
     await expect(page.getByRole("switch")).toHaveCount(data.notificationChoices().items.length * 2);
   });
 
   test("with no kinds to choose", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/me/notifications": { json: { items: [] } } }));
     await signIn(page, "asha", "/account/");
-    await expect(page.getByText("Nothing to choose yet")).toBeVisible();
+    await expect(region(page, "notifications-title").getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "account-empty");
   });
@@ -503,7 +537,7 @@ test.describe("the account", () => {
     // The choices are fresh for 30 s; coming back to the tab later reads them again, and that read fails.
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    await expect(page.getByText(/Couldn't refresh/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("stale")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("switch")).toHaveCount(data.notificationChoices().items.length * 2);
     await expectAccessible(page);
     await capture(page, info, "account-stale");
@@ -527,15 +561,16 @@ test.describe("the account", () => {
       }),
     );
     await signIn(page, "asha", "/account/");
-    await page.getByRole("button", { name: "Edit your name" }).click();
-    await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+    const newName = "Asha Rao";
+    await page.getByTestId("edit-name").click();
+    await expect(page.getByTestId("name")).toBeFocused();
     await expectAccessible(page);
     await capture(page, info, "account-edit-name");
-    await page.getByLabel("Name", { exact: true }).fill("  Asha Rao ");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("main").getByText("Asha Rao", { exact: true }).first()).toBeVisible();
-    expect(patched).toEqual({ displayName: "Asha Rao", ifMatch: '"3"' });
-    await expect(page.getByRole("button", { name: "Edit your name" })).toBeVisible();
+    await page.getByTestId("name").fill(`  ${newName} `);
+    await page.getByTestId("save-name").click();
+    await expect(page.getByTestId("name-value")).toHaveText(newName);
+    expect(patched).toEqual({ displayName: newName, ifMatch: '"3"' });
+    await expect(page.getByTestId("edit-name")).toBeVisible();
   });
 
   test("says when the name can't be saved", async ({ page }, info) => {
@@ -549,11 +584,11 @@ test.describe("the account", () => {
       }),
     );
     await signIn(page, "asha", "/account/");
-    await page.getByRole("button", { name: "Edit your name" }).click();
-    await page.getByLabel("Name", { exact: true }).fill("Asha Rao");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByTestId("edit-name").click();
+    await page.getByTestId("name").fill("Asha Rao");
+    await page.getByTestId("save-name").click();
     await expect(page.getByRole("alert")).toHaveText(
-      "This changed since you opened it. Reload to see the latest, then try again.",
+      words("This changed since you opened it. Reload to see the latest, then try again."),
     );
     await expectAccessible(page);
     await capture(page, info, "account-name-error");
@@ -579,9 +614,9 @@ test.describe("the account", () => {
       }),
     );
     await signIn(page, "asha", "/account/");
-    await page.getByRole("switch", { name: "Low credit: email" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
-    await expect(page.getByRole("switch", { name: "Low credit: email" })).not.toBeChecked();
+    await page.getByTestId("low-credit-email").click();
+    await expect(page.getByTestId("save-state")).toHaveAttribute("data-state", "saved");
+    await expect(page.getByTestId("low-credit-email")).not.toBeChecked();
     expect(sent!.items).toHaveLength(data.notificationChoices().items.length);
     expect(sent!.items.find((item) => item.kind === "low-credit")).toEqual({
       kind: "low-credit",
@@ -603,22 +638,22 @@ test.describe("the account", () => {
       }),
     );
     await signIn(page, "asha", "/account/");
-    await page.getByRole("switch", { name: "Low credit: email" }).click();
+    await page.getByTestId("low-credit-email").click();
     await expect(page.getByRole("alert")).toHaveText(
-      "Messages about your money and your safety always stay on, so they can't be turned off.",
+      words("Messages about your money and your safety always stay on, so they can't be turned off."),
     );
-    await expect(page.getByRole("switch", { name: "Low credit: email" })).toBeChecked();
+    await expect(page.getByTestId("low-credit-email")).toBeChecked();
     await expectAccessible(page);
     await capture(page, info, "account-switch-error");
   });
 
-  test("signs out, from the account's menu", async ({ page }, info) => {
+  test("signs out, from the account's menu", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await page.getByRole("button", { name: onPhone(info) ? "More" : "Asha, account and settings" }).click();
-    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await page.getByTestId("account-menu").filter({ visible: true }).click();
+    await page.getByTestId("sign-out").click();
     await page.waitForURL("**/sign-in/**");
-    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByTestId("email-form")).toBeVisible();
   });
 });
 
@@ -631,21 +666,22 @@ test.describe("a suspended account", () => {
   }, info) => {
     await fakeApi(page, held());
     await signIn(page, "asha", "/");
-    await expect(page.getByRole("heading", { level: 1, name: "Your account is suspended" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Write to us" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Your data" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Delete my account" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Hosting" })).toHaveCount(0);
+    const main = page.getByRole("main");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(words("Your account is suspended"));
+    await expect(linkTo(main, "/account/help/")).toBeVisible();
+    await expect(linkTo(main, "/account/data/")).toBeVisible();
+    await expect(linkTo(main, "/account/delete/")).toBeVisible();
+    await expect(page.locator(`a[href^="${HOST_URL}"]`)).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "account-suspended");
     await page.goto("/book/");
-    await expect(page.getByRole("heading", { level: 1, name: "Your account is suspended" })).toBeVisible();
+    await expect(linkTo(page.getByRole("main"), "/account/delete/")).toBeVisible();
   });
 
   test("can still reach what we hold about it", async ({ page }) => {
     await fakeApi(page, held({ "/v1/me/data": { json: privacy.yourData() } }));
     await signIn(page, "asha", "/account/data/");
-    await expect(page.getByRole("heading", { level: 1, name: /your data/i })).toBeVisible();
+    await expect(region(page, "held-title")).toBeVisible();
     await expectAccessible(page);
   });
 });
@@ -654,7 +690,7 @@ test.describe("a suspended account", () => {
 test.describe("terms and privacy", () => {
   test("are linked from sign-in, in one line", async ({ page }) => {
     await page.goto("/sign-in/");
-    await page.getByRole("link", { name: "terms" }).click();
+    await page.locator('a[href$="/terms/"]').first().click();
     await expect(page).toHaveURL(/\/terms\/$/);
   });
 });

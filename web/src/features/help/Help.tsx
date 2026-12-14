@@ -173,6 +173,7 @@ function TicketForm({ painted }: { painted: boolean }) {
     >
       <Select
         label="What it's about"
+        data-testid="topic"
         value={topic}
         disabled={!contact.data}
         onChange={(event) => setTopic(event.target.value)}
@@ -219,6 +220,7 @@ function TicketForm({ painted }: { painted: boolean }) {
       </Select>
       <TextArea
         label="Your message"
+        data-testid="message"
         rows={6}
         maxLength={MAX_MESSAGE}
         value={message}
@@ -228,20 +230,21 @@ function TicketForm({ painted }: { painted: boolean }) {
       />
       <Field
         label="Where we answer"
+        data-testid="reply-to"
         type="email"
         autoComplete="email"
         value={address}
         onChange={(event) => setReplyTo(event.target.value)}
         error={missing && address.trim() === "" ? "Give an email address." : undefined}
       />
-      <p role="status" className="min-h-4.5 text-caption">
+      <p role="status" data-testid="sent" className="min-h-4.5 text-caption">
         {send.isSuccess
           ? `Sent as ${ticketNumber(send.data.number)}. We've emailed you to say we have it.`
           : send.isError
             ? problemMessage(send.error)
             : ""}
       </p>
-      <Button type="submit" busy={send.isPending} className="self-start">
+      <Button type="submit" data-testid="send" busy={send.isPending} className="self-start">
         Send
       </Button>
     </form>

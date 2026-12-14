@@ -11,15 +11,19 @@ export function Banner({
   tone,
   children,
   action,
+  testId,
 }: {
   tone: "warning" | "danger" | "info";
   children: ReactNode;
   action?: ReactNode;
+  /** The banner's `data-testid`, where a test looks for it. */
+  testId?: string;
 }) {
   const Icon = tone === "info" ? Info : AlertTriangle;
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
+      data-testid={testId}
       className="flex items-start gap-2 rounded-card border border-hairline bg-surface-1 px-4 py-4 text-small text-ink"
     >
       <Icon

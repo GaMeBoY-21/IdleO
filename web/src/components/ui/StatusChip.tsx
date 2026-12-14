@@ -6,7 +6,8 @@ import { stateOf, type StateDomain, type Tone } from "@/lib/states";
  * A state as a chip (web/DESIGN.md "States and chips"), from the one map in src/lib/states.ts: a surface-2 pill with 12 px
  * text, a dot in its tone's colour (a pulsing volt one for live) and its words, so a state never rests on colour alone.
  * `label` replaces the map's words only where a screen says more of the same state ("Paused until 6 pm"); `exact` takes
- * the console's words. A label that isn't a state is a `Tag`.
+ * the console's words. A label that isn't a state is a `Tag`. The state itself is `data-state`, which tests read in place
+ * of its words.
  */
 const DOTS: Record<Tone, string> = {
   live: "bg-live",
@@ -51,6 +52,7 @@ export function StatusChip({
   return (
     <span
       data-testid={testId}
+      data-state={state}
       data-tone={word.tone}
       className={cn(
         "inline-flex items-center gap-2 self-start rounded-full bg-surface-2 text-caption font-medium whitespace-nowrap text-ink",

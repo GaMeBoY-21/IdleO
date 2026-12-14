@@ -34,6 +34,7 @@ export function AppearanceChoice() {
             key={value}
             type="button"
             role="radio"
+            value={value}
             aria-checked={theme === value}
             onClick={() => {
               setTheme(value);

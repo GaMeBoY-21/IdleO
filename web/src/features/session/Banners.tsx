@@ -10,7 +10,7 @@ export function Banners({ session }: { session: Session }) {
   const banners: ReactNode[] = [];
   if (isLive(session) && session.lowCredit) {
     banners.push(
-      <Banner key="low" tone="warning">
+      <Banner key="low" tone="warning" testId="low-credit">
         Credit is low. When it runs out, the session checkpoints and stops; you pay only up to then.
       </Banner>,
     );

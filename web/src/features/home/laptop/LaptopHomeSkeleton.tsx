@@ -16,7 +16,7 @@ export function LaptopHomeSkeleton() {
   return (
     <div className={HOME}>
       <HomeHeader />
-      <div role="status" aria-label="Loading" className="flex flex-col gap-8">
+      <div role="status" aria-label="Loading" data-testid="loading" className="flex flex-col gap-8">
         <div className={TOP_ROW}>
           <Skeleton tile className="h-home-panel xl:h-home-panel-xl" />
           <Skeleton tile className="h-home-panel xl:h-home-panel-xl" />

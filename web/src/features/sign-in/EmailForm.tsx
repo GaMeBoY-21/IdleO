@@ -36,6 +36,7 @@ export function EmailForm({
   return (
     <form
       noValidate
+      data-testid="email-form"
       onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
       className="flex flex-col gap-2"
     >

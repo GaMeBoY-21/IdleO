@@ -67,6 +67,7 @@ export const UsernameField = forwardRef<
       <Field
         ref={ref}
         label="Username"
+        data-testid="username"
         value={value}
         autoComplete="username"
         autoCapitalize="none"
@@ -77,7 +78,13 @@ export const UsernameField = forwardRef<
         aria-busy={checking || undefined}
         error={refused ?? (said?.problem ? said.text : undefined)}
         hint={
-          said && !said.problem ? <span aria-live="polite">{said.text}</span> : "Letters, digits, . and _"
+          said && !said.problem ? (
+            <span aria-live="polite" data-testid="username-free">
+              {said.text}
+            </span>
+          ) : (
+            "Letters, digits, . and _"
+          )
         }
         onChange={(event) => onChange(event.target.value.replace(/^@+/, ""))}
       />

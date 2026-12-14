@@ -41,6 +41,7 @@ export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me)
     >
       <Field
         label="Invite code"
+        data-testid="invite-code"
         value={code}
         placeholder="IDLE-XXXX-XXXX"
         autoComplete="off"
@@ -56,7 +57,7 @@ export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me)
           }
         }}
       />
-      <Button type="submit" large block busy={activate.isPending}>
+      <Button type="submit" large block data-testid="use-code" busy={activate.isPending}>
         {label}
       </Button>
     </form>

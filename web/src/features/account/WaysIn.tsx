@@ -206,7 +206,7 @@ export function WaysIn({ me }: { me: Me }) {
                   ? null
                   : (me.email ?? null);
           return (
-            <div key={way} className={ROW}>
+            <div key={way} className={ROW} data-way={way} data-has={has || undefined}>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="flex items-center gap-2 text-button text-ink">
                   {NAMES[way]}
@@ -530,7 +530,7 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
           />
         </div>
       ) : passkeys.data.passkeys.length === 0 ? (
-        <p className={`${ROW} text-small text-ink-subtle`}>
+        <p className={`${ROW} text-small text-ink-subtle`} data-testid="no-passkeys">
           {available ? "No passkeys yet." : "No passkeys yet. This browser can't make them."}
         </p>
       ) : (

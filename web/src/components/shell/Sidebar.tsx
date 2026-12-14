@@ -46,7 +46,7 @@ export function Sidebar() {
         </Link>
         {!collapsed && toggle}
       </div>
-      <nav aria-label="Main" className="flex flex-col gap-1 pt-2">
+      <nav aria-label="Main" data-testid="sidebar-nav" className="flex flex-col gap-1 pt-2">
         {nav.destinations.map(({ href, label }) => {
           const current = nav.isCurrent(pathname, href);
           const Icon = icons.get(href);

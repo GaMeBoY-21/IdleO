@@ -19,23 +19,34 @@ export const API = process.env.API_URL ?? "http://localhost:8080";
 /** Storage's origin: the stack's (LOCAL_STORAGE_PORT, when it is moved off its usual port) or the usual one. */
 export const STORAGE = `http://localhost:${process.env.LOCAL_STORAGE_PORT ?? "9100"}`;
 
-/** Signs in through the web app's own sign-in screen, as an invented @example.com user (the local adapter). */
+/**
+ * Words whose wording is the point of a check: legal and money text, the data a screen must show (a GPU, a name, an
+ * amount), or a message whose words are what's tested. Every other check finds by role, by `data-testid` or by where a
+ * link goes (eslint-rules/no-copy-locators.js), so a copy change or a translation never breaks a test.
+ */
+export const words = <T extends string | RegExp>(text: T): T => text;
+
+/** A section, found by the id of the heading that names it (`aria-labelledby`), which no copy change moves. */
+export const region = (scope: Page | Locator, labelledBy: string): Locator =>
+  scope.locator(`[aria-labelledby="${labelledBy}"]`);
+
+/** A link, found by where it goes: the whole address as the page writes it. */
+export const linkTo = (scope: Page | Locator, href: string): Locator => scope.locator(`a[href="${href}"]`);
+
 /** Types what an action that can't be undone asks for, as the sheet shows it. */
 export async function typeToConfirm(sheet: Locator): Promise<void> {
-  const field = sheet.getByLabel(/to confirm$/);
-  const toType = await sheet
-    .locator("label", { hasText: /to confirm$/ })
-    .locator("span")
-    .textContent();
-  await field.fill(toType!);
+  const toType = await sheet.getByTestId("to-type").textContent();
+  await sheet.getByTestId("typed").fill(toType!);
 }
 
+/** Signs in through the web app's own sign-in screen, as an invented @example.com user (the local adapter). */
 export async function signIn(page: Page, user: string, path = "/", origin = ""): Promise<void> {
   recordAdminWrites(page);
   // `origin`: another site's address (e2e/sites.ts), whose sign-in is its own (ADR 0058); the baseURL's by default.
   await page.goto(`${origin}/sign-in/`);
-  await page.getByLabel("Email", { exact: true }).fill(`${user}@example.com`);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const form = page.getByTestId("email-form");
+  await form.getByRole("textbox").fill(`${user}@example.com`);
+  await form.getByRole("button").click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
   if (new URL(page.url()).pathname === "/username/") {
     await chooseUsername(page, user);
@@ -56,9 +67,9 @@ export async function chooseUsername(page: Page, user: string): Promise<void> {
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^[^a-z]+/, "")
     .slice(0, 14)}_${own}`;
-  await page.getByLabel("Username").fill(name);
-  await expect(page.getByText(`@${name} is free.`)).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByTestId("username").fill(name);
+  await expect(page.getByTestId("username-free")).toContainText(name);
+  await page.getByTestId("continue").click();
   await page.waitForURL((url) => url.pathname !== "/username/");
 }
 

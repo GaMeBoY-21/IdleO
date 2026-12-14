@@ -122,7 +122,7 @@ export function trackApiRate(page: Page): () => number {
 export async function startAt(page: Page, path: string, who = user) {
   await signIn(page, who);
   if (new URL(page.url()).pathname === "/welcome/") {
-    await page.getByRole("button", { name: "Go to your home" }).click();
+    await page.getByTestId("go-home").click();
     await page.waitForURL((url) => url.pathname === "/");
   }
   await page.goto(path);

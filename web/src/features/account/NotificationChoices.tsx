@@ -89,6 +89,7 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
                   <span className="inline-flex">
                     <SwitchBox
                       label={channel === "email" ? `${item.title}: email` : `${item.title}: in the app`}
+                      testId={`${item.kind}-${channel}`}
                       checked={item[channel]}
                       locked={item.locked}
                       disabled={save.isPending}
@@ -101,7 +102,12 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
           )),
         ])}
       </DataTable>
-      <div className="min-h-4.5 text-caption text-ink-subtle" aria-live="polite">
+      <div
+        className="min-h-4.5 text-caption text-ink-subtle"
+        aria-live="polite"
+        data-testid="save-state"
+        data-state={save.isPending ? "saving" : save.isSuccess ? "saved" : undefined}
+      >
         {save.isPending ? "Saving…" : save.isSuccess ? "Saved." : ""}
       </div>
       {save.isError && <Banner tone="danger">{problemMessage(save.error)}</Banner>}
@@ -112,12 +118,14 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
 /** A switch with no visible label of its own, since its row names it; a locked one is on, and can't be moved. */
 function SwitchBox({
   label,
+  testId,
   checked,
   locked,
   disabled,
   onChange,
 }: {
   label: string;
+  testId: string;
   checked: boolean;
   locked: boolean;
   disabled: boolean;
@@ -130,6 +138,7 @@ function SwitchBox({
           type="checkbox"
           role="switch"
           aria-label={label}
+          data-testid={testId}
           checked={checked}
           disabled={locked || disabled}
           onChange={(event) => onChange(event.target.checked)}

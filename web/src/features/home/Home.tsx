@@ -79,7 +79,7 @@ export function Home() {
             <>
               {since !== null && <StaleNotice updatedAt={since} />}
               {live.some((session) => session.lowCredit) && (
-                <Banner tone="warning">
+                <Banner tone="warning" testId="low-credit">
                   Credit is low. A running session checkpoints and stops when it runs out.
                 </Banner>
               )}
@@ -122,7 +122,7 @@ export function Home() {
         </>
       )}
       {live.some((session) => session.lowCredit) && (
-        <Banner tone="warning">
+        <Banner tone="warning" testId="low-credit">
           Credit is low. A running session checkpoints and stops when it runs out.
         </Banner>
       )}
@@ -198,7 +198,7 @@ function HomeSkeleton() {
       <PageTitle hidden tabTitle="Home">
         {QUESTION}
       </PageTitle>
-      <div role="status" aria-label="Loading" className={GRID}>
+      <div role="status" aria-label="Loading" data-testid="loading" className={GRID}>
         <Skeleton tile className="col-span-2 row-span-2" />
         <Skeleton tile />
         <Skeleton tile />

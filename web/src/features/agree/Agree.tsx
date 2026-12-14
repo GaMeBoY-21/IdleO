@@ -143,7 +143,7 @@ function AgreeStep() {
               {countries(markets.data?.countries.map((each) => each.country) ?? [country])}
             </Select>
           )}
-          <Tick checked={agreed} onChange={setAgreed}>
+          <Tick checked={agreed} onChange={setAgreed} testId="agree-terms">
             I agree to the{" "}
             <a className="underline" href={siteLink("/terms/")} target="_blank" rel="noreferrer">
               Terms
@@ -154,7 +154,7 @@ function AgreeStep() {
             </a>
           </Tick>
           {askAge ? (
-            <Tick checked={adult} onChange={setAdult}>
+            <Tick checked={adult} onChange={setAdult} testId="agree-age">
               I&apos;m {notices?.minimumAge ?? 18} or older
             </Tick>
           ) : (
@@ -163,7 +163,7 @@ function AgreeStep() {
           <p role="alert" className="min-h-4.5 text-caption text-danger">
             {error}
           </p>
-          <Button type="submit" large block busy={accept.isPending}>
+          <Button type="submit" large block data-testid="agree" busy={accept.isPending}>
             Agree and continue
           </Button>
         </form>
@@ -193,15 +193,18 @@ function Tick({
   checked,
   onChange,
   children,
+  testId,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   children: React.ReactNode;
+  testId: string;
 }) {
   return (
     <label className="flex min-h-touch cursor-pointer items-center gap-2 text-body">
       <input
         type="checkbox"
+        data-testid={testId}
         className="size-5 shrink-0 cursor-pointer accent-volt"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}

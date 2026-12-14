@@ -13,6 +13,7 @@ export function CreditChip() {
   return (
     <AppLink
       href="/credit/"
+      data-testid="credit-chip"
       aria-label={amount ? `Credit, ${amount}` : "Credit"}
       className="flex min-h-control items-center gap-2 rounded-full border border-hairline bg-surface-1 px-4 text-small text-ink-muted transition-colors duration-press hover:bg-surface-2 hover:text-ink"
     >

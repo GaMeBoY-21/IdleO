@@ -96,6 +96,7 @@ function UsernameStep() {
           />
           <Button
             type="submit"
+            data-testid="continue"
             busy={choose.isPending}
             disabled={check.answer !== undefined && check.answer.status !== "available"}
           >

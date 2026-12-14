@@ -43,6 +43,7 @@ export function LiveTile({
         <span
           className="flex items-center gap-2 text-caption font-semibold text-live"
           data-testid="state-chip"
+          data-state={session.state}
         >
           <span
             aria-hidden="true"

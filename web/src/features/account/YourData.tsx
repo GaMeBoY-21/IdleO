@@ -178,16 +178,17 @@ function ExportBox({ exports }: { exports: ReturnType<typeof useExports> }) {
       : undefined;
   return (
     <div className="flex flex-col gap-2">
-      <p className="min-h-10 text-small" aria-live="polite">
+      <p className="min-h-10 text-small" aria-live="polite" data-testid="export" data-state={latest?.state}>
         {status ?? <SkeletonLine size="small" width="w-2/3" />}
       </p>
       <div className="flex flex-wrap gap-2">
         {latest?.state === "ready" ? (
-          <Button busy={download.isPending} onClick={() => save(latest.id)}>
+          <Button data-testid="download-export" busy={download.isPending} onClick={() => save(latest.id)}>
             Download
           </Button>
         ) : (
           <Button
+            data-testid="make-export"
             disabled={!exports.data || latest?.state === "requested"}
             why={
               latest?.state === "requested"

@@ -119,6 +119,7 @@ export function CreditHistory() {
               <Button
                 variant="secondary"
                 className="self-center"
+                data-testid="show-more"
                 busy={history.isFetchingNextPage}
                 onClick={() => void history.fetchNextPage()}
               >
@@ -330,6 +331,7 @@ function DownloadOne({ document, label }: { document: Invoice; label: string }) 
       <Button
         variant="secondary"
         busy={state === "busy"}
+        data-testid="download-document"
         aria-label={`Download ${document.title.toLowerCase()} ${document.number}`}
         onClick={() => void download()}
       >

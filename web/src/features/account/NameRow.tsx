@@ -46,10 +46,13 @@ export function NameRow({ name }: { name: string }) {
       <div className={ROW}>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-small font-medium text-ink-subtle">Name</p>
-          <p className="text-body break-words text-ink">{name}</p>
+          <p className="text-body break-words text-ink" data-testid="name-value">
+            {name}
+          </p>
         </div>
         <Button
           variant="secondary"
+          data-testid="edit-name"
           aria-label="Edit your name"
           onClick={() => {
             setDraft(name);
@@ -82,6 +85,7 @@ export function NameRow({ name }: { name: string }) {
     >
       <Field
         label="Name"
+        data-testid="name"
         value={draft}
         autoComplete="name"
         ref={field}
@@ -93,7 +97,7 @@ export function NameRow({ name }: { name: string }) {
       />
       {rename.isError && <Banner tone="danger">{problemMessage(rename.error)}</Banner>}
       <div className="flex gap-2">
-        <Button type="submit" busy={rename.isPending}>
+        <Button type="submit" data-testid="save-name" busy={rename.isPending}>
           Save
         </Button>
         <Button variant="quiet" onClick={close} disabled={rename.isPending}>

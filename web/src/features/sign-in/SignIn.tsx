@@ -108,10 +108,19 @@ export function SignIn() {
           </Banner>
         )}
         {search.get("expired") && (
-          <Banner tone="warning">Your sign-in has expired. Sign in again to carry on.</Banner>
+          <Banner tone="warning" testId="expired">
+            Your sign-in has expired. Sign in again to carry on.
+          </Banner>
         )}
         {error && <Banner tone="danger">{error}</Banner>}
-        <Button variant="secondary" large block busy={google} onClick={() => void withGoogle()}>
+        <Button
+          variant="secondary"
+          large
+          block
+          data-testid="google"
+          busy={google}
+          onClick={() => void withGoogle()}
+        >
           {!google && <GoogleMark />}
           Continue with Google
         </Button>

@@ -74,6 +74,7 @@ export function HelpTicket() {
             >
               <TextArea
                 label="Reply here, not by email"
+                data-testid="reply"
                 maxLength={MAX_MESSAGE}
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
@@ -86,7 +87,7 @@ export function HelpTicket() {
                 }
                 hint="Our email address takes no replies. We email you when we answer."
               />
-              <Button type="submit" busy={reply.isPending} className="self-start">
+              <Button type="submit" data-testid="send-reply" busy={reply.isPending} className="self-start">
                 Send reply
               </Button>
             </form>

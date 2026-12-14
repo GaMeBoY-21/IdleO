@@ -203,10 +203,15 @@ export function ActionSheet({
           {typed !== undefined && (
             <div className="flex flex-col gap-2">
               <label htmlFor={`${id}-typed`} className="text-small font-medium">
-                {typedBecause} Type <span className="tabular font-semibold">{typed}</span> to confirm
+                {typedBecause} Type{" "}
+                <span className="tabular font-semibold" data-testid="to-type">
+                  {typed}
+                </span>{" "}
+                to confirm
               </label>
               <input
                 id={`${id}-typed`}
+                data-testid="typed"
                 value={typing}
                 autoComplete="off"
                 onChange={(event) => setTyping(event.target.value)}

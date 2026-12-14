@@ -48,13 +48,15 @@ export async function streamDropJourney({ page, request }: { page: Page; request
   const session = await book(request, "long-run", "web-stream-drop");
   try {
     await startAt(page, `/session/?id=${session.id}`);
-    await expect(page.getByTestId("state-chip").first()).toHaveText("Running", { timeout: 90_000 });
-    await expect(page.getByText(/Live, updated/)).toBeVisible();
+    await expect(page.getByTestId("state-chip").first()).toHaveAttribute("data-state", "RUNNING", {
+      timeout: 90_000,
+    });
+    await expect(page.getByTestId("live")).toBeVisible();
 
     refuse = true;
     sockets.forEach((socket) => socket.destroy());
-    await expect(page.getByText(/Live updates stopped/)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Live, updated/)).toHaveCount(0);
+    await expect(page.getByTestId("stale")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("live")).toHaveCount(0);
     let polls = 0;
     page.on("request", (r) => {
       if (r.url().endsWith(`/v1/sessions/${session.id}`) && r.method() === "GET") {
@@ -65,8 +67,8 @@ export async function streamDropJourney({ page, request }: { page: Page; request
     await expectAccessible(page);
 
     refuse = false;
-    await expect(page.getByText(/Live updates stopped/)).toHaveCount(0, { timeout: 45_000 });
-    await expect(page.getByText(/Live, updated/)).toBeVisible();
+    await expect(page.getByTestId("stale")).toHaveCount(0, { timeout: 45_000 });
+    await expect(page.getByTestId("live")).toBeVisible();
   } finally {
     proxy.close();
     sockets.forEach((socket) => socket.destroy());

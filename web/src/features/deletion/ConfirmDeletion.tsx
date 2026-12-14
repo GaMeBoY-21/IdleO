@@ -61,6 +61,7 @@ function ConfirmStep() {
             solid
             large
             block
+            data-testid="confirm-deletion"
             busy={confirm.isPending}
             disabled={requestId === "" || token === ""}
             onClick={() => confirm.mutate({ requestId, token })}

@@ -100,7 +100,7 @@ export function UserMenu({
               {nav.otherSite.label}
             </a>
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={item} onSelect={() => void signOut()}>
+          <DropdownMenu.Item className={item} data-testid="sign-out" onSelect={() => void signOut()}>
             <LogOut aria-hidden="true" className="size-4" strokeWidth={1.75} />
             Sign out
           </DropdownMenu.Item>

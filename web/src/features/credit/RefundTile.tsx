@@ -77,7 +77,12 @@ export function RefundTile({
       ) : (
         !open &&
         refundablePaise > 0 && (
-          <Button variant="ghost" className="self-start" onClick={() => setAsking(true)}>
+          <Button
+            variant="ghost"
+            className="self-start"
+            data-testid="ask-refund"
+            onClick={() => setAsking(true)}
+          >
             Ask for a refund
           </Button>
         )

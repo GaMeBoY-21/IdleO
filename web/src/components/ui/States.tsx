@@ -19,7 +19,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 py-2">
+    <div className="flex flex-col items-start gap-2 py-2" data-testid="empty">
       <div className="flex items-center gap-1">
         <p className="text-body font-medium">{title}</p>
         {children && <Hint about={title}>{children}</Hint>}
@@ -67,7 +67,7 @@ export function ErrorState({
   retrying?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 py-2">
+    <div className="flex flex-col items-start gap-2 py-2" data-testid="error">
       <p className="max-w-prose text-small">{errorSentence(error, what)}</p>
       <Button variant="ghost" onClick={onRetry} busy={retrying ?? false}>
         {!retrying && <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />}
@@ -94,7 +94,7 @@ export function staleSince(
  */
 export function StaleNotice({ updatedAt, stream = false }: { updatedAt: number; stream?: boolean }) {
   return (
-    <p role="status" className="flex items-center gap-2 text-small text-ink-subtle">
+    <p role="status" data-testid="stale" className="flex items-center gap-2 text-small text-ink-subtle">
       <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-warning" strokeWidth={1.75} />
       <span>
         {stream ? "Live updates stopped" : "Couldn't refresh"} · updated{" "}

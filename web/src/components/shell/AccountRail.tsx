@@ -37,7 +37,7 @@ export function AccountRail({
 function SectionNav() {
   const [pathname] = useLocation();
   return (
-    <nav aria-label="Account" className="flex flex-col gap-1">
+    <nav aria-label="Account" data-testid="account-rail" className="flex flex-col gap-1">
       {nav.accountSections.map(({ href, label }) => {
         const current = pathname === href || (href === "/account/" && pathname === "/account");
         return (

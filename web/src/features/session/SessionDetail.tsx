@@ -108,9 +108,9 @@ export function SessionDetail() {
   ) : (
     stream === "live" &&
     !stale && (
-      <>
+      <span data-testid="live">
         Live, updated <span className="tabular">{formatTime(session.dataUpdatedAt)}</span>
-      </>
+      </span>
     )
   );
 

@@ -31,6 +31,7 @@ export const MenuFace = forwardRef<
     <button
       ref={ref}
       type="button"
+      data-testid="account-menu"
       title={tab ? undefined : name}
       className={cn(
         tab

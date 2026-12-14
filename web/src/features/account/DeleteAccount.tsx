@@ -151,7 +151,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
   if (request?.state === "scheduled" && request.deleteAfter) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-card font-semibold">
+        <p className="text-card font-semibold" data-testid="deletion-scheduled">
           Your account will be deleted on {formatDay(request.deleteAfter)}.
         </p>
         <p className="text-small text-ink-subtle">
@@ -161,7 +161,12 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
         </p>
         <Waits waits={standing.waits} />
         {!request.legalOrder && (
-          <Button variant="ghost" busy={cancel.isPending} onClick={() => cancel.mutate()}>
+          <Button
+            variant="ghost"
+            data-testid="keep-account"
+            busy={cancel.isPending}
+            onClick={() => cancel.mutate()}
+          >
             Don&apos;t delete my account
           </Button>
         )}
@@ -218,6 +223,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
       {standing.freshSignIn ? (
         <Button
           variant="danger"
+          data-testid="delete-account"
           disabled={blocked}
           why="Something above stops it for now: once that's settled, you can delete it."
           busy={ask.isPending}
@@ -232,6 +238,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
           </p>
           <Button
             variant="ghost"
+            data-testid="sign-in-again"
             disabled={blocked}
             why="Something above stops it for now: once that's settled, you can delete it."
             onClick={signInAgain}

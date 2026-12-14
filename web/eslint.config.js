@@ -6,6 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import adminOneLook from "./eslint-rules/admin-one-look.js";
 import oneComponent from "./eslint-rules/one-component.js";
+import noCopyLocators from "./eslint-rules/no-copy-locators.js";
 import designTokens from "./eslint-rules/design-tokens.js";
 
 const SIGN_IN_SDKS = ["firebase", "firebase/*", "@firebase/*", "oidc-client-ts"];
@@ -57,6 +58,7 @@ export default defineConfig(
           "design-tokens": designTokens,
           "admin-one-look": adminOneLook,
           "one-component": oneComponent,
+          "no-copy-locators": noCopyLocators,
         },
       },
     },
@@ -107,5 +109,17 @@ export default defineConfig(
   {
     files: ["eslint-rules/**", "*.config.{js,ts}", "scripts/**", "e2e/**"],
     rules: { "idleo/design-tokens": "off" },
+  },
+  {
+    // Browser tests find by role and test id, never by the product's words (web/README.md "Browser tests").
+    files: [
+      "e2e/support.ts",
+      "e2e/journey-support.ts",
+      "e2e/journey-stream.ts",
+      "e2e/screens.spec.ts",
+      "e2e/credit-screens.spec.ts",
+      "e2e/account-screens.spec.ts",
+    ],
+    rules: { "idleo/no-copy-locators": "error" },
   },
 );
