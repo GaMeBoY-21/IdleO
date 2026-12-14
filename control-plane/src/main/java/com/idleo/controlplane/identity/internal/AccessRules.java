@@ -78,9 +78,10 @@ class AccessRules implements HandlerInterceptor {
             throw new ClientAccessDeniedException(Problem.ACCOUNT_SUSPENDED, SignInAuthenticationConverter.SUSPENDED);
         }
         // Every account has a username (ADR 0077): until it chooses one, only the calls that set an account up are
-        // open,
-        // the ones open to a waiting user. The console's calls aren't the app's, and a path that's no route is a 404.
+        // open, the ones open to a waiting user. The console's calls aren't the app's, and a path that's no route is a
+        // 404. A held account keeps what's open to it (reading its standing, appealing) whether or not it has a name.
         if (token.getPrincipal() instanceof CurrentUser user
+                && !token.isHeld()
                 && route != null
                 && !route.hasMethodAnnotation(OpenToWaitingUsers.class)
                 && !isConsole(request)

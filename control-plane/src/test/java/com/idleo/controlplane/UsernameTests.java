@@ -101,6 +101,19 @@ class UsernameTests {
     }
 
     @Test
+    void aHeldAccountWithoutAUsernameCanStillReadItsStandingAndAppeal() throws Exception {
+        var person = TestUsers.signUpWithoutUsername(mvc);
+        jdbc.update("update identity.users set status = 'suspended' where id = ?", person.id());
+
+        // What's open to a held account doesn't wait on a name it may never get to choose.
+        mvc.perform(get("/v1/me/enforcements").header("Authorization", person.bearer()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/v1/wallet").header("Authorization", person.bearer()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/account-suspended"));
+    }
+
+    @Test
     void namesAreUniqueWhateverTheirCase() throws Exception {
         var first = TestUsers.signUpWithoutUsername(mvc);
         var second = TestUsers.signUpWithoutUsername(mvc);
