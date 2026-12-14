@@ -99,6 +99,7 @@ export function StepImage({ number }: { number: number | null }) {
             {ready.map((image) => (
               <Option
                 key={image.id}
+                value={image.reference}
                 icon={Package}
                 title={<span className="break-all">{image.reference}</span>}
                 detail={[
@@ -117,6 +118,7 @@ export function StepImage({ number }: { number: number | null }) {
         <div role="group" className="flex flex-col gap-1" aria-label="Check an image">
           <Field
             label={ready.length > 0 ? "Or check another image" : "Your image"}
+            name="reference"
             placeholder="ghcr.io/you/train:v3"
             autoComplete="off"
             spellCheck={false}
@@ -127,6 +129,7 @@ export function StepImage({ number }: { number: number | null }) {
           <label className="flex items-center gap-2 pb-4 text-small">
             <input
               type="checkbox"
+              name="private"
               checked={isPrivate}
               onChange={(event) => setPrivate(event.target.checked)}
             />
@@ -136,12 +139,14 @@ export function StepImage({ number }: { number: number | null }) {
             <div className="flex flex-col gap-1">
               <Field
                 label="User name"
+                name="username"
                 autoComplete="off"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
               />
               <Field
                 label="Read-only token"
+                name="token"
                 type="password"
                 autoComplete="off"
                 value={token}
@@ -153,6 +158,7 @@ export function StepImage({ number }: { number: number | null }) {
           <div className="flex flex-col items-start gap-2">
             <Button
               variant="ghost"
+              data-testid="check"
               onClick={onCheck}
               busy={submit.isPending}
               disabled={reference.trim() === "" || (isPrivate && (username.trim() === "" || token === ""))}

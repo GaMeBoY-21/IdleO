@@ -107,6 +107,8 @@ function ImageItem({ image }: { image: Image }) {
           variant="ghost"
           busy={remove.isPending}
           onClick={() => (sure ? remove.mutate(image.id) : setSure(true))}
+          data-testid="remove"
+          data-state={sure ? "sure" : undefined}
         >
           {sure ? "Remove it" : "Remove"}
         </Button>

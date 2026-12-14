@@ -74,7 +74,7 @@ export function CreateKey() {
         <div className="flex flex-col gap-2 md:flex-row">
           {/* Its own each time, so a new key never starts out "Copied". */}
           <CopyButton key={made.key} text={made.key} label="Copy key" block />
-          <Button block onClick={() => setMade(null)}>
+          <Button block onClick={() => setMade(null)} data-testid="done">
             Done
           </Button>
         </div>
@@ -96,6 +96,7 @@ export function CreateKey() {
       <p className="text-card font-semibold">Create a key</p>
       <Field
         label="Name"
+        name="name"
         value={name}
         maxLength={MAX_NAME + 20}
         placeholder="CI on my laptop"

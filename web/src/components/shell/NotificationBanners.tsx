@@ -55,7 +55,12 @@ function Arrivals() {
     return null;
   }
   return (
-    <div className="flex flex-col gap-2 px-4 pt-2 md:px-8" aria-label="New notifications" role="region">
+    <div
+      className="flex flex-col gap-2 px-4 pt-2 md:px-8"
+      aria-label="New notifications"
+      role="region"
+      data-testid="banners"
+    >
       {showing.slice(0, MOST_SHOWN).map((item) => (
         <Banner
           key={item.id}

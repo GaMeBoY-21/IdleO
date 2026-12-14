@@ -139,7 +139,7 @@ export function LogPanel({
         >
           {start > 0 && (
             <div className="pb-2">
-              <button type="button" className={logButton} onClick={earlier}>
+              <button type="button" className={logButton} onClick={earlier} data-testid="earlier">
                 Show earlier
               </button>
             </div>
@@ -149,7 +149,7 @@ export function LogPanel({
           ))}
         </div>
         {!following && (
-          <Button variant="primary" className="absolute end-3 bottom-3" onClick={latest}>
+          <Button variant="primary" className="absolute end-3 bottom-3" onClick={latest} data-testid="latest">
             <ArrowDown aria-hidden="true" className="size-4" strokeWidth={1.75} />
             Jump to latest
           </Button>

@@ -65,6 +65,7 @@ export function PanTile({ pan, why }: { pan: PanView | null | undefined; why?: R
         >
           <Field
             label="PAN"
+            name="pan"
             value={number}
             autoComplete="off"
             spellCheck={false}
@@ -75,6 +76,7 @@ export function PanTile({ pan, why }: { pan: PanView | null | undefined; why?: R
           />
           <Field
             label="Name exactly as on your PAN"
+            name="name"
             value={name}
             autoComplete="name"
             maxLength={85}

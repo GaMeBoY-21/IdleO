@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
-import { capture, expectAccessible, fakeApi } from "./support";
+import { capture, expectAccessible, fakeApi, linkTo, words } from "./support";
 
 /**
  * The production sign-in adapter, Firebase (ADR 0018), in a real browser: a build with placeholder Firebase
@@ -15,6 +15,8 @@ test.use({ baseURL: firebaseWeb });
 const TOOLKIT = "https://identitytoolkit.googleapis.com/v1/accounts";
 const LINK = "/sign-in/finish/?apiKey=placeholder-not-a-key&oobCode=fixture-code&mode=signIn&lang=en";
 const EMAIL_KEY = "idleo.emailForSignIn";
+/** The address the test signs in with. */
+const EMAIL = "asha@example.com";
 
 /** Answers one Identity Toolkit call, as Google would. */
 async function toolkit(page: Page, call: string, status: number, body: unknown): Promise<void> {
@@ -53,10 +55,11 @@ test("the email is sent", async ({ page }, info) => {
     email: "asha@example.com",
   });
   await page.goto("/sign-in/");
-  await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await expect(page.getByText("asha@example.com")).toBeVisible();
+  await page.getByTestId("email-form").getByRole("textbox").fill(EMAIL);
+  await page.getByTestId("email-form").getByRole("button").click();
+  // Sent: the form gives way to the address it went to.
+  await expect(page.getByText(EMAIL)).toBeVisible();
+  await expect(page.getByTestId("email-form")).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), EMAIL_KEY)).toBe("asha@example.com");
   await expectAccessible(page);
   await capture(page, info, "sign-in-email-sent");
@@ -64,7 +67,7 @@ test("the email is sent", async ({ page }, info) => {
 
 test("a link opened on another device asks which address it was sent to", async ({ page }, info) => {
   await page.goto(LINK);
-  await expect(page.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
+  await expect(page.getByTestId("email-form")).toBeVisible();
   await expectAccessible(page);
   await capture(page, info, "sign-in-confirm-email");
 });
@@ -73,8 +76,9 @@ test("an expired link says so, and how to get a new one", async ({ page }, info)
   await page.addInitScript((key) => localStorage.setItem(key, "asha@example.com"), EMAIL_KEY);
   await toolkit(page, "signInWithEmailLink", 400, toolkitError("EXPIRED_OOB_CODE"));
   await page.goto(LINK);
-  await expect(page.getByText("This sign-in link has expired.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Send a new link" })).toBeVisible();
+  // What happened and what to do, in words: the point of this screen.
+  await expect(page.getByText(words("This sign-in link has expired."), { exact: false })).toBeVisible();
+  await expect(linkTo(page, "/sign-in/")).toBeVisible();
   await expectAccessible(page);
   await capture(page, info, "sign-in-link-expired");
 });
@@ -83,7 +87,7 @@ test("a link that was already used says so", async ({ page }) => {
   await page.addInitScript((key) => localStorage.setItem(key, "asha@example.com"), EMAIL_KEY);
   await toolkit(page, "signInWithEmailLink", 400, toolkitError("INVALID_OOB_CODE"));
   await page.goto(LINK);
-  await expect(page.getByText("already been used", { exact: false })).toBeVisible();
+  await expect(page.getByText(words("already been used"), { exact: false })).toBeVisible();
 });
 
 test("a blocked Google popup says what to do", async ({ page }, info) => {
@@ -94,9 +98,9 @@ test("a blocked Google popup says what to do", async ({ page }, info) => {
   // A press before the page has taken over from its pre-rendered frame does nothing, so a busy machine can miss
   // it: press again until the message is there.
   await expect(async () => {
-    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await page.getByTestId("google").click();
     await expect(
-      page.getByText("Your browser blocked the Google sign-in window.", { exact: false }),
+      page.getByText(words("Your browser blocked the Google sign-in window."), { exact: false }),
     ).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   await expectAccessible(page);
@@ -128,9 +132,9 @@ test("a link opened on another device signs the person in once they confirm thei
     ],
   });
   await page.goto(LINK);
-  await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeVisible();
+  await page.getByTestId("email-form").getByRole("textbox").fill(EMAIL);
+  await page.getByTestId("email-form").getByRole("button").click();
+  await expect(page.getByTestId("choose-what-to-run")).toBeVisible();
   // The header's credit chip is hidden on a phone, so the first one that is shown.
   await expect(page.getByText("₹462.12").locator("visible=true").first()).toBeVisible();
 });

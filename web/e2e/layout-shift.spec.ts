@@ -155,7 +155,7 @@ test("sign-in loads without moving, its form arriving in the space kept for it",
   });
   const shifts = await recordLayoutShifts(page);
   await page.goto("/sign-in/");
-  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("email-form").getByRole("textbox")).toBeVisible();
   await page.waitForTimeout(1000);
   const { total, sources } = await shifts();
   expect(total, `layout shifted by ${total}: ${sources.join(" | ")}`).toBe(0);

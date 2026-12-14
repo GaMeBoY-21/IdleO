@@ -39,7 +39,7 @@ function Approval() {
   if (approve.isSuccess) {
     return (
       <SignInFrame title="Signed in">
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4" data-testid="approved">
           <Check aria-hidden="true" className="size-8 text-live" strokeWidth={1.75} />
           <p className="text-body">You can close this tab. The command line has what it needs.</p>
         </div>
@@ -49,7 +49,7 @@ function Approval() {
   if (cancelled) {
     return (
       <SignInFrame title="Not signed in">
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6" data-testid="not-approved">
           <p className="text-body text-ink-subtle">
             Nothing was approved. The sign-in expires by itself in a few minutes.
           </p>
@@ -63,7 +63,7 @@ function Approval() {
   if (code === null || code === "") {
     return (
       <SignInFrame title="Sign in the command line">
-        <p className="text-body text-ink-subtle">
+        <p className="text-body text-ink-subtle" data-testid="no-code">
           Run <span className="font-semibold">idleo login</span> in a terminal and open the link it prints.
         </p>
       </SignInFrame>
@@ -73,7 +73,7 @@ function Approval() {
     const gone = login.error instanceof ApiError && login.error.status === 404;
     return (
       <SignInFrame title={gone ? "That sign-in has ended" : "We couldn't check that sign-in"}>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4" data-testid={gone ? "ended" : "error"}>
           <p className="text-body text-ink-subtle">
             {gone
               ? "It has expired, was already approved, or the code is wrong. Run idleo login again for a new one."
@@ -104,7 +104,7 @@ function Approval() {
               <SkeletonLine size="body" width="w-1/2" />
             </div>
           ) : (
-            <p className="truncate text-body font-semibold" title={device}>
+            <p className="truncate text-body font-semibold" title={device} data-testid="device">
               On {device}
             </p>
           )}
@@ -112,6 +112,7 @@ function Approval() {
         <p
           className="rounded-control bg-surface-2 p-6 text-title tabular"
           aria-label="The code to compare"
+          data-testid="code"
           translate="no"
         >
           {code.toUpperCase()}
@@ -125,10 +126,18 @@ function Approval() {
             why="Waiting for the sign-in request from your terminal."
             busy={approve.isPending}
             onClick={() => login.data && approve.mutate(login.data.id)}
+            data-testid="approve"
           >
             Approve
           </Button>
-          <Button variant="ghost" large block disabled={approve.isPending} onClick={() => setCancelled(true)}>
+          <Button
+            variant="ghost"
+            large
+            block
+            disabled={approve.isPending}
+            onClick={() => setCancelled(true)}
+            data-testid="cancel"
+          >
             Cancel
           </Button>
         </div>

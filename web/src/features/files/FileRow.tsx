@@ -45,15 +45,25 @@ export function FileRow({ upload, now }: { upload: UploadInfo; now: number }) {
         </div>
         {confirming ? (
           <span className="flex shrink-0 items-center gap-1">
-            <Button variant="quiet" onClick={() => setConfirming(false)}>
+            <Button variant="quiet" onClick={() => setConfirming(false)} data-testid="keep">
               Keep
             </Button>
-            <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
+            <Button
+              variant="danger"
+              busy={remove.isPending}
+              onClick={() => remove.mutate()}
+              data-testid="confirm"
+            >
               Delete for good
             </Button>
           </span>
         ) : (
-          <Button variant="quiet" aria-label={`Delete ${name}`} onClick={() => setConfirming(true)}>
+          <Button
+            variant="quiet"
+            aria-label={`Delete ${name}`}
+            onClick={() => setConfirming(true)}
+            data-testid="delete"
+          >
             Delete
           </Button>
         )}

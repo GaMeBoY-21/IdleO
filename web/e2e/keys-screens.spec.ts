@@ -1,6 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
-import { capture, expectAccessible, fakeApi, signIn, watchConsole, type Answer } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 /**
  * Account → API keys and the page that approves a CLI sign-in (ADR 0025), every state, light and dark, phone and
@@ -17,6 +27,14 @@ const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer
   ...overrides,
 });
 
+const cli = data.apiKeys().keys[0]!;
+const dashboard = data.apiKeys().keys[1]!;
+/** What the test names its own new key. */
+const NEW = "CI box";
+const keys = (page: Page) => region(page, "keys-title");
+const create = (page: Page) => page.getByRole("form");
+const keyRow = (page: Page, name: string) => keys(page).getByRole("listitem").filter({ hasText: name });
+
 let finish: () => void;
 test.beforeEach(async ({ page }) => {
   finish = watchConsole(page);
@@ -28,14 +46,14 @@ test.describe("API keys", () => {
   test("lists each key by its name, first characters and scope, never the key", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/keys/");
-    await expect(page.getByRole("heading", { level: 1, name: "API keys" })).toBeVisible();
-    const list = page.getByRole("list").filter({ hasText: "CLI on asha-laptop" });
-    await expect(list.getByRole("listitem")).toHaveCount(2);
-    await expect(list.getByRole("listitem").first()).toContainText("idleo_k3j9x2mq…");
-    await expect(list.getByRole("listitem").first()).toContainText("Full access");
-    await expect(list.getByRole("listitem").first()).toContainText("used 12 min ago");
-    await expect(list.getByRole("listitem").nth(1)).toContainText("Read only");
-    await expect(list.getByRole("listitem").nth(1)).toContainText("never used");
+    const items = keys(page).getByRole("listitem");
+    await expect(items).toHaveCount(2);
+    await expect(items.first()).toContainText(cli.name);
+    await expect(items.first()).toContainText(`${cli.prefix}…`);
+    await expect(items.first()).toContainText(words("Full access"));
+    await expect(items.first()).toContainText(words("used 12 min ago"));
+    await expect(items.nth(1)).toContainText(words("Read only"));
+    await expect(items.nth(1)).toContainText(words("never used"));
     await expectAccessible(page);
     await capture(page, info, "keys");
   });
@@ -43,15 +61,15 @@ test.describe("API keys", () => {
   test("is reached from Account", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await page.getByRole("link", { name: /API keys/ }).click();
+    await linkTo(page, "/account/keys/").filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/account\/keys\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "API keys" })).toBeVisible();
+    await expect(keys(page)).toBeVisible();
   });
 
   test("while the keys load", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/api-keys": "hold" }));
     await signIn(page, "asha", "/account/keys/");
-    await expect(page.getByRole("status", { name: "Loading your API keys" })).toBeVisible();
+    await expect(keys(page).getByRole("status")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "keys-loading");
   });
@@ -59,19 +77,19 @@ test.describe("API keys", () => {
   test("when the keys can't be loaded, with a retry that works", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/api-keys": { status: 503 } }));
     await signIn(page, "asha", "/account/keys/");
-    await expect(page.getByText(/couldn't load your API keys/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("error")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "keys-error");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, signedIn());
-    await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText("CLI on asha-laptop")).toBeVisible();
+    await page.getByTestId("error").getByRole("button").click();
+    await expect(page.getByText(cli.name)).toBeVisible();
   });
 
   test("with no keys yet", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/api-keys": { json: { keys: [] } } }));
     await signIn(page, "asha", "/account/keys/");
-    await expect(page.getByText("No keys yet")).toBeVisible();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "keys-empty");
   });
@@ -82,11 +100,11 @@ test.describe("API keys", () => {
       signedIn({ "/v1/api-keys": (call) => (call === 1 ? { json: data.apiKeys() } : { status: 503 }) }),
     );
     await signIn(page, "asha", "/account/keys/");
-    await expect(page.getByText("CLI on asha-laptop")).toBeVisible();
+    await expect(page.getByText(cli.name)).toBeVisible();
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    await expect(page.getByText(/Couldn't refresh/)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("CLI on asha-laptop")).toBeVisible();
+    await expect(page.getByTestId("stale")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(cli.name)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "keys-stale");
   });
@@ -109,10 +127,7 @@ test.describe("API keys", () => {
           return {
             json: made
               ? {
-                  keys: [
-                    { ...data.newApiKey("CI box", "read"), key: undefined, createdVia: "web" },
-                    ...list.keys,
-                  ],
+                  keys: [{ ...data.newApiKey(NEW, "read"), key: undefined, createdVia: "web" }, ...list.keys],
                 }
               : list,
           };
@@ -120,28 +135,32 @@ test.describe("API keys", () => {
       }),
     );
     await signIn(page, "asha", "/account/keys/");
-    await page.getByLabel("Name").fill("  CI box ");
-    await page.getByLabel("Read only").check();
+    await create(page).locator('[name="name"]').fill(`  ${NEW} `);
+    await create(page).locator('[name="scope"][value="read"]').check();
     await expectAccessible(page);
     await capture(page, info, "keys-create");
-    await page.getByRole("button", { name: "Create key" }).click();
+    await create(page).locator('button[type="submit"]').click();
 
-    await expect(page.getByTestId("new-key")).toHaveText(data.newApiKey("CI box", "read").key);
-    await expect(page.getByText("Copy it now. You won't see it again.")).toBeVisible();
-    expect(sent).toMatchObject({ name: "CI box", scope: "read" });
+    await expect(page.getByTestId("new-key")).toHaveText(data.newApiKey(NEW, "read").key);
+    // The warning that it's shown once: the words are the point.
+    await expect(page.getByText(words("Copy it now. You won't see it again."))).toBeVisible();
+    expect(sent).toMatchObject({ name: NEW, scope: "read" });
     expect(sent!.key).toMatch(/^[0-9a-f-]{36}$/);
     await expectAccessible(page);
     await capture(page, info, "keys-created");
-    await page.getByRole("button", { name: "Copy key" }).click();
-    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      data.newApiKey("CI box", "read").key,
-    );
+    const copy = page
+      .getByRole("region")
+      .filter({ has: page.getByTestId("new-key") })
+      .getByRole("button")
+      .first();
+    await copy.click();
+    await expect(copy).toHaveAttribute("data-state", "copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(data.newApiKey(NEW, "read").key);
 
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByTestId("done").click();
     await expect(page.getByTestId("new-key")).toHaveCount(0);
-    await expect(page.getByText(data.newApiKey("CI box", "read").key)).toHaveCount(0);
-    await expect(page.getByText("CI box", { exact: true })).toBeVisible();
+    await expect(page.getByText(data.newApiKey(NEW, "read").key)).toHaveCount(0);
+    await expect(page.getByText(NEW, { exact: true })).toBeVisible();
   });
 
   test("never keeps the key after the page is left", async ({ page }) => {
@@ -150,13 +169,13 @@ test.describe("API keys", () => {
       signedIn({
         "/v1/api-keys": (_call, request) =>
           request.method() === "POST"
-            ? { json: data.newApiKey("CI box", "full"), status: 201 }
+            ? { json: data.newApiKey(NEW, "full"), status: 201 }
             : { json: data.apiKeys() },
       }),
     );
     await signIn(page, "asha", "/account/keys/");
-    await page.getByLabel("Name").fill("CI box");
-    await page.getByRole("button", { name: "Create key" }).click();
+    await create(page).locator('[name="name"]').fill(NEW);
+    await create(page).locator('button[type="submit"]').click();
     await expect(page.getByTestId("new-key")).toBeVisible();
     await page.goto("/account/keys/");
     await expect(page.getByTestId("new-key")).toHaveCount(0);
@@ -181,10 +200,11 @@ test.describe("API keys", () => {
       }),
     );
     await signIn(page, "asha", "/account/keys/");
-    await page.getByLabel("Name").fill("one too many");
-    await page.getByRole("button", { name: "Create key" }).click();
+    await create(page).locator('[name="name"]').fill("one too many");
+    await create(page).locator('button[type="submit"]').click();
+    // What to do about it, in the problem's own words.
     await expect(page.getByRole("alert")).toHaveText(
-      "You have 20 API keys. Revoke one you no longer use, then create this one.",
+      words("You have 20 API keys. Revoke one you no longer use, then create this one."),
     );
     await expectAccessible(page);
     await capture(page, info, "keys-too-many");
@@ -204,8 +224,8 @@ test.describe("API keys", () => {
       }),
     );
     await signIn(page, "asha", "/account/keys/");
-    await page.getByRole("button", { name: "Create key" }).click();
-    await expect(page.getByText(/Give the key a name/)).toBeVisible();
+    await create(page).locator('button[type="submit"]').click();
+    await expect(create(page).locator('[name="name"]')).toHaveAttribute("aria-invalid", "true");
     expect(posts).toBe(0);
   });
 
@@ -227,24 +247,23 @@ test.describe("API keys", () => {
       }),
     );
     await signIn(page, "asha", "/account/keys/");
-    await page.getByRole("button", { name: "Revoke Dashboard" }).click();
-    await expect(page.getByRole("dialog")).toContainText("Revoke Dashboard?");
-    await expect(page.getByRole("dialog")).toContainText("stops working at once");
+    await keyRow(page, dashboard.name).getByRole("button").click();
+    await expect(page.getByRole("dialog")).toContainText(dashboard.name);
     await expectAccessible(page);
     await capture(page, info, "keys-revoke");
-    await page.getByRole("dialog").getByRole("button", { name: "Revoke Dashboard" }).click();
+    await page.getByRole("dialog").getByTestId("confirm").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("Dashboard", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("CLI on asha-laptop")).toBeVisible();
+    await expect(page.getByText(dashboard.name, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(cli.name)).toBeVisible();
   });
 
   test("keeping a key leaves it in the list", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/keys/");
-    await page.getByRole("button", { name: "Revoke Dashboard" }).click();
-    await page.getByRole("button", { name: "Keep it" }).click();
+    await keyRow(page, dashboard.name).getByRole("button").click();
+    await page.getByRole("dialog").getByTestId("keep").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("Dashboard", { exact: true })).toBeVisible();
+    await expect(page.getByText(dashboard.name, { exact: true })).toBeVisible();
   });
 });
 
@@ -265,13 +284,12 @@ test.describe("approving a CLI sign-in", () => {
       }),
     );
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
-    await expect(page.getByRole("heading", { name: "Sign in the command line?" })).toBeVisible();
-    await expect(page.getByText("On asha-laptop")).toBeVisible();
-    await expect(page.getByLabel("The code to compare")).toHaveText(CODE);
+    await expect(page.getByTestId("device")).toContainText(data.pendingCliLogin().deviceName);
+    await expect(page.getByTestId("code")).toHaveText(CODE);
     await expectAccessible(page);
     await capture(page, info, "cli-login");
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByText("You can close this tab.")).toBeVisible();
+    await page.getByTestId("approve").click();
+    await expect(page.getByTestId("approved")).toBeVisible();
     expect(approved).toBe(true);
     await expectAccessible(page);
     await capture(page, info, "cli-login-approved");
@@ -289,8 +307,8 @@ test.describe("approving a CLI sign-in", () => {
       }),
     );
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
-    await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByText("Nothing was approved.")).toBeVisible();
+    await page.getByTestId("cancel").click();
+    await expect(page.getByTestId("not-approved")).toBeVisible();
     expect(approved).toBe(false);
     await expectAccessible(page);
     await capture(page, info, "cli-login-cancelled");
@@ -299,7 +317,7 @@ test.describe("approving a CLI sign-in", () => {
   test("while it's looked up", async ({ page }, info) => {
     await fakeApi(page, login({ "/v1/cli-logins": "hold" }));
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
-    await expect(page.getByRole("status", { name: "Loading the sign-in" })).toBeVisible();
+    await expect(page.getByRole("status")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "cli-login-loading");
   });
@@ -307,8 +325,8 @@ test.describe("approving a CLI sign-in", () => {
   test("a sign-in that has expired or was used says so and what to do", async ({ page }, info) => {
     await fakeApi(page, login({ "/v1/cli-logins": { status: 404, problem: "not-found" } }));
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
-    await expect(page.getByRole("heading", { name: "That sign-in has ended" })).toBeVisible();
-    await expect(page.getByText(/Run idleo login again/)).toBeVisible();
+    // What to do next, in words: the point of this screen.
+    await expect(page.getByTestId("ended")).toContainText(words("Run idleo login again"));
     await expectAccessible(page);
     await capture(page, info, "cli-login-ended");
   });
@@ -316,9 +334,8 @@ test.describe("approving a CLI sign-in", () => {
   test("an error that isn't the code's, with a retry", async ({ page }, info) => {
     await fakeApi(page, login({ "/v1/cli-logins": { status: 503 } }));
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
-    await expect(page.getByRole("heading", { name: "We couldn't check that sign-in" })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(page.getByTestId("error")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("error").getByRole("button")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "cli-login-error");
   });
@@ -329,11 +346,11 @@ test.describe("approving a CLI sign-in", () => {
       login({ "/v1/cli-logins/[^/]+/approve": { status: 400, problem: "cli-login-expired" } }),
     );
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByTestId("approve").click();
     await expect(page.getByRole("alert")).toHaveText(
-      "That sign-in link has expired or was already used. Run idleo login again.",
+      words("That sign-in link has expired or was already used. Run idleo login again."),
     );
-    await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect(page.getByTestId("approve")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "cli-login-refused");
   });
@@ -341,6 +358,6 @@ test.describe("approving a CLI sign-in", () => {
   test("without a code, says how to get one", async ({ page }) => {
     await fakeApi(page, login());
     await signIn(page, "asha", "/cli-login/");
-    await expect(page.getByText(/Run idleo login in a terminal/)).toBeVisible();
+    await expect(page.getByTestId("no-code")).toContainText(words("idleo login"));
   });
 });

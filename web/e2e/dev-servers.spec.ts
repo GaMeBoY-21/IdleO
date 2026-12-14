@@ -13,9 +13,9 @@ const SCREENS = [
     site: "the renter app",
     origin: APP_URL,
     path: "/",
-    ready: { role: "heading", name: "Home" },
+    ready: "main h1",
   },
-  { site: "the host site", origin: HOST_URL, path: "/laptops/", ready: { role: "navigation", name: "Main" } },
+  { site: "the host site", origin: HOST_URL, path: "/laptops/", ready: "nav" },
   // The console loads its frame and, after its first paint, every screen's code: the QR code's and the lists' too.
   { site: "the admin site", origin: ADMIN_URL, path: "/admin/", ready: null },
 ] as const;
@@ -38,13 +38,13 @@ for (const screen of SCREENS) {
     const found = watch(page);
     await signIn(page, who, screen.path, screen.origin);
     if (screen.ready) {
-      await expect(page.getByRole(screen.ready.role, { name: screen.ready.name }).first()).toBeAttached({
+      await expect(page.locator(screen.ready).first()).toBeAttached({
         timeout: 60_000,
       });
     }
     // Every screen's code is fetched once the first has painted (src/sites/screen.tsx); a stale one would be a 504.
     await page.waitForLoadState("networkidle", { timeout: 120_000 });
-    await expect(page.getByText("Something went wrong")).toHaveCount(0);
+    await expect(page.getByTestId("crash")).toHaveCount(0);
     expect(found.stale, "modules answered 504 Outdated Optimize Dep").toEqual([]);
     expect(found.errors).toEqual([]);
   });

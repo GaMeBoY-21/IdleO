@@ -37,6 +37,7 @@ export function TemplateChoice({
             key={template.id}
             type="button"
             aria-pressed={chosen}
+            value={template.id}
             onClick={() => onPick(template.id)}
             className={cn(
               "flex flex-col gap-1 rounded-card px-4 py-4 text-start transition-colors",

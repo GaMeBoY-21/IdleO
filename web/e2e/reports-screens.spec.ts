@@ -1,7 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
 import * as trust from "./fixtures-trust";
-import { capture, expectAccessible, fakeApi, signIn, watchConsole, type Answer } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 /**
  * Account → Reports, and a refunded report in the credit history (ADR 0028), every state, light and dark, phone and
@@ -18,6 +28,10 @@ const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer
   ...overrides,
 });
 
+const reports = (page: Page) => region(page, "reports-title");
+/** Our reason for the newest report, as the fixture has it. */
+const slowReason = trust.disputeClosed.resolutionReason!;
+
 let finish: () => void;
 test.beforeEach(async ({ page }) => {
   finish = watchConsole(page);
@@ -29,15 +43,15 @@ test.describe("Reports", () => {
   test("lists each report, newest first, with where it stands and our reason", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "ravi", "/account/reports/");
-    await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
-    const items = page.getByRole("listitem").filter({ hasText: "Sent" });
+    const items = reports(page).getByRole("listitem");
     await expect(items).toHaveCount(2);
-    await expect(items.nth(0)).toContainText("It was slow");
-    await expect(items.nth(0)).toContainText("Report resolved, no refund");
-    await expect(items.nth(0)).toContainText("It ran at the speed of its GPU.");
-    await expect(items.nth(1)).toContainText("The output was wrong");
-    await expect(items.nth(1)).toContainText("Report resolved: ₹1.00 refunded");
-    await expect(items.nth(1)).toContainText("The adapter was empty");
+    // What each was about, where it stands (and what came back), and our reason.
+    await expect(items.nth(0)).toContainText(words("It was slow"));
+    await expect(items.nth(0)).toContainText(words("Report resolved, no refund"));
+    await expect(items.nth(0)).toContainText(slowReason);
+    await expect(items.nth(1)).toContainText(words("The output was wrong"));
+    await expect(items.nth(1)).toContainText(words("Report resolved: ₹1.00 refunded"));
+    await expect(items.nth(1)).toContainText(trust.disputeRefunded.resolutionReason!);
     await expectAccessible(page);
     await capture(page, info, "reports");
   });
@@ -56,7 +70,7 @@ test.describe("Reports", () => {
       }),
     );
     await signIn(page, "ravi", "/account/reports/");
-    await page.getByRole("link", { name: /The output was wrong/ }).click();
+    await linkTo(reports(page), `/session/?id=${data.reportedSession.id}`).click();
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${data.reportedSession.id}$`));
   });
 
@@ -66,8 +80,11 @@ test.describe("Reports", () => {
       signedIn({ "/v1/disputes": { json: trust.disputesPage([trust.disputeOpen(data.failed)]) } }),
     );
     await signIn(page, "ravi", "/account/reports/");
-    await expect(page.getByText("Your report is open")).toBeVisible();
-    await expect(page.getByText("A person reads every report. We'll reply within 2 days.")).toBeVisible();
+    // What we promise, word for word.
+    await expect(reports(page)).toContainText(words("Your report is open"));
+    await expect(
+      page.getByText(words("A person reads every report. We'll reply within 2 days.")),
+    ).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "reports-open");
   });
@@ -75,15 +92,15 @@ test.describe("Reports", () => {
   test("is reached from Account", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "ravi", "/account/");
-    await page.getByRole("link", { name: /Reports/ }).click();
+    await linkTo(page, "/account/reports/").filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/account\/reports\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
+    await expect(reports(page)).toBeVisible();
   });
 
   test("while the reports load", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/disputes": "hold" }));
     await signIn(page, "ravi", "/account/reports/");
-    await expect(page.getByRole("status", { name: "Loading your reports" })).toBeVisible();
+    await expect(reports(page).getByRole("status")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "reports-loading");
   });
@@ -91,20 +108,19 @@ test.describe("Reports", () => {
   test("when they can't be loaded, with a retry that works", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/disputes": { status: 503 } }));
     await signIn(page, "ravi", "/account/reports/");
-    await expect(page.getByText(/couldn't load your reports/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("error")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "reports-error");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, signedIn());
-    await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText("It was slow")).toBeVisible();
+    await page.getByTestId("error").getByRole("button").click();
+    await expect(page.getByText(slowReason)).toBeVisible();
   });
 
   test("with no reports yet", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/disputes": { json: trust.disputesPage([]) } }));
     await signIn(page, "ravi", "/account/reports/");
-    await expect(page.getByText("No reports")).toBeVisible();
-    await expect(page.getByText("Report one from a session's screen.")).toBeAttached();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "reports-empty");
   });
@@ -117,11 +133,11 @@ test.describe("Reports", () => {
       }),
     );
     await signIn(page, "ravi", "/account/reports/");
-    await expect(page.getByText("It was slow")).toBeVisible();
+    await expect(page.getByText(slowReason)).toBeVisible();
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    await expect(page.getByText(/Couldn't refresh/)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("It was slow")).toBeVisible();
+    await expect(page.getByTestId("stale")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(slowReason)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "reports-stale");
   });
@@ -136,9 +152,9 @@ test.describe("the credit history", () => {
       }),
     );
     await signIn(page, "ravi", "/credit/");
-    const link = page.getByRole("link", { name: /Refund after your report/ });
-    await expect(page.getByRole("row").filter({ has: link })).toContainText("+₹1.00");
-    await expect(link).toHaveAttribute("href", `/session/?id=${data.reportedSession.id}`);
+    const link = linkTo(page, `/session/?id=${data.reportedSession.id}`).filter({ visible: true });
+    // Its session has two rows, the charge and the refund: the refund is the one that adds.
+    await expect(page.getByRole("row").filter({ has: link }).filter({ hasText: "+₹1.00" })).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "credit-report-refund");
   });

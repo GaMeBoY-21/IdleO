@@ -1,6 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
-import { capture, expectAccessible, fakeApi, signIn, watchConsole, type Answer } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 /**
  * The bell, the list of notifications and the banners for what arrives while the app is open (ADR 0026), every
@@ -17,6 +26,11 @@ const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer
   ...overrides,
 });
 
+/** The bell: the one link to the list that says how many are unread. */
+const bell = (page: Page) => page.locator('a[href="/notifications/"][aria-label]').filter({ visible: true });
+const list = (page: Page) => region(page, "notifications-title");
+const [low, finished, failed, noHost] = data.inbox(3).items;
+
 let finish: () => void;
 test.beforeEach(async ({ page }) => {
   finish = watchConsole(page);
@@ -28,12 +42,12 @@ test.describe("the bell", () => {
   test("shows how many are unread and opens the list", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/");
-    const bell = page.getByRole("link", { name: "Notifications, 3 unread" });
-    await expect(bell).toBeVisible();
-    await expect(bell).toContainText("3");
-    await bell.click();
+    // A screen reader hears the count in the bell's name: the words are the point.
+    await expect(bell(page)).toHaveAccessibleName(words("Notifications, 3 unread"));
+    await expect(bell(page)).toContainText("3");
+    await bell(page).click();
     await expect(page).toHaveURL(/\/notifications\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+    await expect(list(page)).toBeVisible();
   });
 
   test("has no number when everything is read", async ({ page }) => {
@@ -45,15 +59,14 @@ test.describe("the bell", () => {
       }),
     );
     await signIn(page, "asha", "/");
-    const bell = page.getByRole("link", { name: "Notifications", exact: true });
-    await expect(bell).toBeVisible();
-    await expect(bell).not.toContainText(/\d/);
+    await expect(bell(page)).toBeVisible();
+    await expect(bell(page)).not.toContainText(/\d/);
   });
 
   test("says 9+ for ten or more", async ({ page }) => {
     await fakeApi(page, signedIn({ "/v1/notifications": { json: { ...data.inbox(3), unread: 14 } } }));
     await signIn(page, "asha", "/");
-    await expect(page.getByRole("link", { name: "Notifications, 14 unread" })).toContainText("9+");
+    await expect(bell(page)).toContainText("9+");
   });
 });
 
@@ -61,16 +74,16 @@ test.describe("the list", () => {
   test("shows each message with its words, newest first, unread ones in bold", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/notifications/");
-    await expect(page.getByText("3 unread")).toBeVisible();
-    const rows = page.getByRole("main").getByRole("listitem");
+    await expect(page.locator("#notifications-title")).toContainText("3");
+    const rows = list(page).getByRole("listitem");
     await expect(rows).toHaveCount(4);
-    await expect(rows.nth(0)).toContainText("Your credit is running low");
-    await expect(rows.nth(1)).toContainText("Fine-tune a model finished");
-    await expect(rows.nth(1)).toContainText("It cost ₹");
-    await expect(rows.nth(2)).toContainText("The job ran out of memory.");
-    await expect(rows.nth(3)).toContainText("No GPU was free");
-    await expect(rows.nth(0)).toContainText("Unread:");
-    await expect(rows.nth(3)).not.toContainText("Unread:");
+    await expect(rows.nth(0)).toContainText(low!.title);
+    await expect(rows.nth(1)).toContainText(finished!.title);
+    await expect(rows.nth(1)).toContainText(words("It cost ₹"));
+    await expect(rows.nth(2)).toContainText(failed!.body);
+    await expect(rows.nth(3)).toContainText(noHost!.title);
+    await expect(rows.nth(0)).toHaveAttribute("data-read", "false");
+    await expect(rows.nth(3)).toHaveAttribute("data-read", "true");
     await expectAccessible(page);
     await capture(page, info, "notifications");
   });
@@ -78,7 +91,7 @@ test.describe("the list", () => {
   test("while the list loads", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/notifications": "hold" }));
     await signIn(page, "asha", "/notifications/");
-    await expect(page.getByRole("status", { name: "Loading your notifications" })).toBeVisible();
+    await expect(list(page).getByRole("status")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "notifications-loading");
   });
@@ -86,13 +99,13 @@ test.describe("the list", () => {
   test("when it can't be loaded, with a retry that works", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/notifications": { status: 503 } }));
     await signIn(page, "asha", "/notifications/");
-    await expect(page.getByText(/couldn't load your notifications/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("error")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "notifications-error");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, signedIn());
-    await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText("Your credit is running low")).toBeVisible();
+    await page.getByTestId("error").getByRole("button").click();
+    await expect(page.getByText(low!.title)).toBeVisible();
   });
 
   test("with nothing yet", async ({ page }, info) => {
@@ -101,8 +114,8 @@ test.describe("the list", () => {
       signedIn({ "/v1/notifications": { json: { items: [], nextCursor: null, unread: 0 } } }),
     );
     await signIn(page, "asha", "/notifications/");
-    await expect(page.getByText("Nothing yet")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mark all read" })).toBeDisabled();
+    await expect(page.getByTestId("empty")).toBeVisible();
+    await expect(page.getByTestId("mark-read")).toBeDisabled();
     await expectAccessible(page);
     await capture(page, info, "notifications-empty");
   });
@@ -115,11 +128,11 @@ test.describe("the list", () => {
       }),
     );
     await signIn(page, "asha", "/notifications/");
-    await expect(page.getByText("Your credit is running low")).toBeVisible();
+    await expect(page.getByText(low!.title)).toBeVisible();
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    await expect(page.getByText(/Couldn't refresh/)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Your credit is running low")).toBeVisible();
+    await expect(page.getByTestId("stale")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(low!.title)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "notifications-stale");
   });
@@ -137,10 +150,10 @@ test.describe("the list", () => {
       }),
     );
     await signIn(page, "asha", "/notifications/");
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(4);
-    await page.getByRole("button", { name: "Show older" }).click();
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(8);
-    await expect(page.getByRole("button", { name: "Show older" })).toHaveCount(0);
+    await expect(list(page).getByRole("listitem")).toHaveCount(4);
+    await page.getByTestId("show-more").click();
+    await expect(list(page).getByRole("listitem")).toHaveCount(8);
+    await expect(page.getByTestId("show-more")).toHaveCount(0);
   });
 
   test("marks everything read, moving the bell with it", async ({ page }) => {
@@ -155,12 +168,11 @@ test.describe("the list", () => {
       }),
     );
     await signIn(page, "asha", "/notifications/");
-    await page.getByRole("button", { name: "Mark all read" }).click();
-    await expect(page.getByText("All read", { exact: true })).toBeVisible();
+    await page.getByTestId("mark-read").click();
+    await expect(list(page).locator('[data-read="false"]')).toHaveCount(0);
     await expect.poll(() => read).toEqual({ upTo: data.inbox().items[0]!.id });
-    await expect(page.getByRole("link", { name: "Notifications", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mark all read" })).toBeDisabled();
-    await expect(page.getByText("Unread:")).toHaveCount(0);
+    await expect(bell(page)).not.toContainText(/\d/);
+    await expect(page.getByTestId("mark-read")).toBeDisabled();
   });
 
   test("opening one goes to its session and marks it read", async ({ page }) => {
@@ -179,7 +191,7 @@ test.describe("the list", () => {
       }),
     );
     await signIn(page, "asha", "/notifications/");
-    await page.getByRole("link", { name: /Fine-tune a model finished/ }).click();
+    await list(page).getByRole("link").nth(1).click();
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${data.completed.id}`));
     await expect.poll(() => read).toEqual({ id: data.inbox().items[1]!.id });
   });
@@ -210,16 +222,16 @@ test.describe("what arrives while the app is open", () => {
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toBeVisible();
     await firstList;
-    await expect(page.getByRole("link", { name: "Notifications, 3 unread" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "New notifications" })).toHaveCount(0);
+    await expect(bell(page)).toContainText("3");
+    await expect(page.getByTestId("banners")).toHaveCount(0);
     const before = (await heading.boundingBox())!.y;
 
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    const banners = page.getByRole("region", { name: "New notifications" });
+    const banners = page.getByTestId("banners");
     await expect(banners).toBeVisible({ timeout: 15_000 });
-    await expect(banners).toContainText("Fine-tune a model finished");
-    await expect(page.getByRole("link", { name: "Notifications, 4 unread" })).toBeVisible();
+    await expect(banners).toContainText(data.newMessage().title);
+    await expect(bell(page)).toContainText("4");
     const banner = (await banners.boundingBox())!;
     const after = (await heading.boundingBox())!.y;
     expect(after, "the screen moved down by the banner, not under it").toBeGreaterThanOrEqual(
@@ -229,7 +241,7 @@ test.describe("what arrives while the app is open", () => {
     await expectAccessible(page);
     await capture(page, info, "notifications-banner");
 
-    await banners.getByRole("link", { name: "Fine-tune a model finished" }).click();
+    await banners.getByRole("link").first().click();
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${data.stopped.id}`));
     await expect.poll(() => read).toEqual({ id: data.newMessage().id });
   });
@@ -253,12 +265,12 @@ test.describe("what arrives while the app is open", () => {
     await firstList;
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    const banners = page.getByRole("region", { name: "New notifications" });
+    const banners = page.getByTestId("banners");
     await expect(banners).toBeVisible({ timeout: 15_000 });
-    await banners.getByRole("button", { name: /Dismiss/ }).click();
+    await banners.getByRole("button").click();
     await expect(banners).toHaveCount(0);
     expect(marked).toBe(false);
-    await expect(page.getByRole("link", { name: "Notifications, 4 unread" })).toBeVisible();
+    await expect(bell(page)).toContainText("4");
   });
 });
 
@@ -284,8 +296,10 @@ test.describe("what's paused", () => {
       }),
     );
     await signIn(page, "asha", "/");
-    const banner = page.getByRole("region", { name: "Service status" });
-    await expect(banner).toContainText("Bookings are paused: we expect to be back by 8 Nov 2026, 4:00 pm.");
+    // The server's sentence, with its time in the account's own zone: the words are the point.
+    await expect(
+      page.getByText(words("Bookings are paused: we expect to be back by 8 Nov 2026, 4:00 pm.")),
+    ).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "status-paused");
   });

@@ -9,6 +9,7 @@ export function CopyButton({ text, label, block = false }: { text: string; label
     <Button
       variant="secondary"
       block={block}
+      data-state={copied ? "copied" : undefined}
       onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
     >
       {copied ? (

@@ -82,10 +82,10 @@ test("a 10 MiB log streams in without slowing the screen", async ({ page, browse
     });
   });
 
-  // Found once: CSS and text, never a role lookup over the whole page.
+  // Found once: CSS and test ids, never a role lookup over the whole page.
   const newestBlock = panel.locator("> div[data-lines]").last();
-  const earlier = panel.locator("button", { hasText: "Show earlier" });
-  const latest = page.locator("button", { hasText: "Jump to latest" });
+  const earlier = panel.getByTestId("earlier");
+  const latest = page.getByTestId("latest");
   // While the log grows: scroll up and down with the keyboard, show earlier lines, jump back to the latest.
   let most = 0;
   // Lines in the page: each block says how many it holds (src/features/session/Logs.tsx).

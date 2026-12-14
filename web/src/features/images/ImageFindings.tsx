@@ -18,14 +18,14 @@ export function ImageFindings({
 }) {
   if (checking(image)) {
     return (
-      <p role="status" className="text-small">
+      <p role="status" className="text-small" data-state="checking">
         <StatusChip domain="image" state="scanning" label={checkLine(image)} />
       </p>
     );
   }
   const result = image.result;
   return (
-    <div className="flex flex-col gap-2 text-small">
+    <div className="flex flex-col gap-2 text-small" data-state={image.state}>
       <p className={cn("font-medium", image.state === "ready" ? "text-ink" : "text-danger")}>
         {IMAGE_STATES[image.state]}
         {image.detail && <span className="font-normal"> · {image.detail}</span>}

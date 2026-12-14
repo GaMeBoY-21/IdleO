@@ -34,7 +34,8 @@ export function UsagePanel({ enabled }: { enabled: boolean }) {
       ) : (
         // The figure and its line at the start, as the credit's beside it; the days' bars at the end, as tall as both.
         <div className="flex min-h-18 items-end gap-6">
-          <div className="flex shrink-0 flex-col gap-1 tabular">
+          {/* At least as wide as the figure's skeleton, so the bars don't move when the figure arrives. */}
+          <div className="flex min-w-40 shrink-0 flex-col gap-1 tabular">
             <span className="flex min-h-11 items-center text-hero">
               {month ? <Money paise={month.spentPaise} /> : <Skeleton className="h-10 w-40" />}
             </span>

@@ -54,6 +54,7 @@ export function Notifications() {
             why="Everything here is read already."
             busy={markRead.isPending}
             onClick={() => items[0] && markRead.mutate({ upTo: items[0].id })}
+            data-testid="mark-read"
           >
             Mark all read
           </Button>
@@ -87,6 +88,7 @@ export function Notifications() {
                 className="self-center"
                 busy={inbox.isFetchingNextPage}
                 onClick={() => void inbox.fetchNextPage()}
+                data-testid="show-more"
               >
                 Show older
               </Button>
@@ -134,7 +136,7 @@ export function Notifications() {
 /** One message; as a whole, the link to what it's about. */
 function Row({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
   return (
-    <li>
+    <li data-read={item.read}>
       <AppLink href={item.link} site={item.site} onClick={onOpen} className={cn(ROW, "hover:bg-surface-2")}>
         <span
           aria-hidden="true"

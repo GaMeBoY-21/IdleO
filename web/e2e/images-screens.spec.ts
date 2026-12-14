@@ -1,8 +1,18 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import * as data from "./fixtures";
 import * as images from "./fixtures-images";
 import * as payouts from "./fixtures-payouts";
-import { capture, expectAccessible, fakeApi, signIn, watchConsole, type Answer } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 /**
  * A renter's own images (ADR 0042), every state, light and dark, phone and laptop: Account, My images (each check's
@@ -27,6 +37,17 @@ const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer
   ...overrides,
 });
 
+const warning = (code: string) => images.readyImage.result!.warnings.find((w) => w.code === code)!.message;
+const myImages = (page: Page) =>
+  region(page, "images-title")
+    .getByRole("listitem")
+    .filter({ has: page.locator(":scope > [data-state]") });
+
+/** The token the test types: it must never be shown back. */
+const TOKEN = "ghp_readonly_secret";
+/** What an image's check found, and its state. */
+const findings = (item: Locator) => item.locator(":scope > [data-state]");
+
 let finish: () => void;
 test.beforeEach(async ({ page }) => {
   finish = watchConsole(page);
@@ -38,21 +59,19 @@ test.describe("My images", () => {
   test("lists each image with where its check stands and what it found", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/images/");
-    await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeVisible();
-    const items = page.getByRole("listitem").filter({ hasText: /ghcr\.io|nvcr\.io|docker\.io|quay\.io/ });
+    const items = myImages(page);
     await expect(items).toHaveCount(4);
-    await expect(items.nth(0)).toContainText("ghcr.io/asha/train:v3");
-    await expect(items.nth(0)).toContainText("Ready");
-    await expect(items.nth(0)).toContainText("8.4 GB");
-    await expect(items.nth(0)).toContainText(
-      "Your image seems to contain an AWS key in /app/.env. Anyone with this image can read it.",
-    );
-    await expect(items.nth(0)).toContainText("Your image runs as root.");
-    await expect(items.nth(1)).toContainText("Downloading your image · 3.1 of 8.4 GB");
-    await expect(items.nth(2)).toContainText("Blocked");
-    await expect(items.nth(2)).toContainText("isn't allowed on IdleO");
-    await expect(items.nth(3)).toContainText("Not checked");
-    await expect(items.nth(3)).toContainText("can't be booked until a check completes");
+    await expect(items.nth(0)).toContainText(images.readyImage.reference);
+    await expect(findings(items.nth(0))).toHaveAttribute("data-state", "ready");
+    await expect(items.nth(0)).toContainText(words("8.4 GB"));
+    await expect(items.nth(0)).toContainText(warning("secret"));
+    await expect(items.nth(0)).toContainText(warning("root_user"));
+    await expect(findings(items.nth(1))).toHaveAttribute("data-state", "checking");
+    await expect(items.nth(1)).toContainText(words("3.1 of 8.4 GB"));
+    await expect(findings(items.nth(2))).toHaveAttribute("data-state", "blocked");
+    await expect(items.nth(2)).toContainText(images.blockedImage.detail!);
+    await expect(findings(items.nth(3))).toHaveAttribute("data-state", "failed");
+    await expect(items.nth(3)).toContainText(images.notCheckedImage.detail!);
     await expectAccessible(page);
     await capture(page, info, "my-images");
   });
@@ -65,12 +84,12 @@ test.describe("My images", () => {
       }),
     );
     await signIn(page, "asha", `/account/images/?id=${images.readyImage.id}`);
-    await expect(page.getByRole("heading", { name: "Known vulnerabilities" })).toBeVisible();
-    await expect(page.getByText("1 critical, 1 high, 0 medium, 0 low.", { exact: false })).toBeVisible();
-    const found = page.getByRole("listitem").filter({ hasText: "CVE-" });
-    await expect(found.nth(0)).toContainText("critical · CVE-2024-0001 · openssl 3.0.2");
-    await expect(found.nth(0)).toContainText("Fixed in 3.0.13.");
-    await expect(found.nth(1)).toContainText("high · CVE-2024-0042 · zlib 1.2.11");
+    const list = region(page, "vulnerabilities-title");
+    await expect(list).toContainText(words("1 critical, 1 high, 0 medium, 0 low."));
+    const found = list.getByRole("listitem");
+    await expect(found.nth(0)).toContainText(words("critical · CVE-2024-0001 · openssl 3.0.2"));
+    await expect(found.nth(0)).toContainText(words("Fixed in 3.0.13."));
+    await expect(found.nth(1)).toContainText(words("high · CVE-2024-0042 · zlib 1.2.11"));
     await expectAccessible(page);
     await capture(page, info, "my-images-vulnerabilities");
   });
@@ -78,12 +97,10 @@ test.describe("My images", () => {
   test("without a verified PAN it says why and where to give one", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/images": { json: images.noPan } }));
     await signIn(page, "asha", "/account/images/");
-    await expect(
-      page.getByText("Your own images are for renters with a verified PAN.", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText(images.noPan.whyNot!, { exact: false })).toBeVisible();
     // In the renter app itself, not on the host site.
-    await expect(page.getByRole("link", { name: "Give your PAN" })).toHaveAttribute("href", "/account/pan/");
-    await expect(page.getByText("No images yet")).toBeVisible();
+    await expect(linkTo(page, "/account/pan/")).toBeVisible();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "my-images-no-pan");
   });
@@ -101,28 +118,28 @@ test.describe("My images", () => {
       }),
     );
     await signIn(page, "asha", "/account/pan/");
-    await expect(page.getByRole("heading", { level: 1, name: "Your PAN" })).toBeAttached();
-    await expect(page.getByText("Running your own container images needs your PAN on file.")).toBeAttached();
+    const pan = region(page, "pan-title");
+    await expect(pan).toBeAttached();
     await expectAccessible(page);
     await capture(page, info, "your-pan");
-    await page.getByRole("textbox", { name: "PAN", exact: true }).fill("abcpe1234f");
-    await page.getByLabel("Name exactly as on your PAN").fill("Asha Rao");
-    await page.getByRole("button", { name: "Save PAN" }).click();
+    await pan.locator('[name="pan"]').fill("abcpe1234f");
+    await pan.locator('[name="name"]').fill("Asha Rao");
+    await pan.locator('button[type="submit"]').click();
     await expect.poll(() => given).toEqual({ pan: "ABCPE1234F", name: "Asha Rao" });
   });
 
   test("switched off for everyone, it says so and doesn't ask for a PAN", async ({ page }) => {
     await fakeApi(page, signedIn({ "/v1/images": { json: images.notEnabled } }));
     await signIn(page, "asha", "/account/images/");
-    await expect(page.getByText("Your own images aren't available yet.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Give your PAN" })).toHaveCount(0);
+    await expect(page.getByText(images.notEnabled.whyNot!)).toBeVisible();
+    await expect(linkTo(page, "/account/pan/")).toHaveCount(0);
     await expectAccessible(page);
   });
 
   test("with nothing yet it says how to check one", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/images": { json: images.imageList([]) } }));
     await signIn(page, "asha", "/account/images/");
-    await expect(page.getByText("No images yet")).toBeVisible();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "my-images-empty");
   });
@@ -130,14 +147,14 @@ test.describe("My images", () => {
   test("loading shows the rows' own height, and an error offers a retry", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/images": "hold" }));
     await signIn(page, "asha", "/account/images/");
-    await expect(page.getByRole("status", { name: "Loading your images" })).toBeVisible();
+    await expect(region(page, "images-title").getByRole("status")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "my-images-loading");
 
     await page.unroute(/.*/);
     await fakeApi(page, signedIn({ "/v1/images": { status: 500, problem: "server-error" } }));
     await page.goto("/account/images/");
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByTestId("error").getByRole("button")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "my-images-error");
   });
@@ -162,35 +179,34 @@ test.describe("My images", () => {
       }),
     );
     await signIn(page, "asha", "/account/images/");
-    const row = page.getByRole("listitem").filter({ hasText: "ghcr.io/asha/train:v3" });
-    await row.getByRole("button", { name: "Remove" }).click();
-    await expect(row.getByRole("button", { name: "Remove it" })).toBeVisible();
-    await row.getByRole("button", { name: "Remove it" }).click();
-    await expect(page.getByText("ghcr.io/asha/train:v3")).toHaveCount(0);
+    const row = myImages(page).filter({ hasText: images.readyImage.reference });
+    await row.getByTestId("remove").click();
+    await expect(row.getByTestId("remove")).toHaveAttribute("data-state", "sure");
+    await row.getByTestId("remove").click();
+    await expect(page.getByText(images.readyImage.reference)).toHaveCount(0);
   });
 
   test("is reached from Account", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
-    await page
-      .getByRole("link", { name: /My images/ })
-      .first()
-      .click();
+    await linkTo(page, "/account/images/").filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/account\/images\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeVisible();
+    await expect(region(page, "images-title")).toBeVisible();
   });
 });
 
-const imageStep = (page: Page) => page.getByRole("region", { name: "Your image" });
+const imageStep = (page: Page) => region(page, "own-image");
+const imageOption = (page: Page, reference: string) =>
+  imageStep(page).locator(`button[value="${reference}"]`);
 
 test.describe("Book: Use my own image", () => {
   test("offers the checked images, and choosing one fills the request", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", OWN_IMAGE);
-    await expect(page.getByRole("heading", { name: "Your image" })).toBeVisible();
-    const ready = imageStep(page).getByRole("button", { name: /ghcr\.io\/asha\/train:v3/ });
-    await expect(ready).toContainText("CUDA 12.4");
-    await expect(imageStep(page).getByRole("button", { name: /nvcr\.io/ })).toHaveCount(0);
+    await expect(imageStep(page)).toBeVisible();
+    const ready = imageOption(page, images.readyImage.reference);
+    await expect(ready).toContainText(words("CUDA 12.4"));
+    await expect(imageOption(page, images.downloadingImage.reference)).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "book-own-image");
     await ready.click();
@@ -222,12 +238,12 @@ test.describe("Book: Use my own image", () => {
       }),
     );
     await signIn(page, "asha", OWN_IMAGE);
-    await imageStep(page).getByLabel("Your image").fill("nvcr.io/nvidia/pytorch:24.10-py3");
-    await imageStep(page).getByRole("button", { name: "Check it" }).click();
-    await expect(imageStep(page).getByText("Downloading your image · 3.1 of 8.4 GB")).toBeVisible();
+    await imageStep(page).locator('[name="reference"]').fill(images.downloadingImage.reference);
+    await imageStep(page).getByTestId("check").click();
+    await expect(imageStep(page).locator('[data-state="checking"]')).toContainText(words("3.1 of 8.4 GB"));
     await capture(page, info, "book-own-image-checking");
-    await expect(imageStep(page).getByText("Ready", { exact: true })).toBeVisible();
-    await expect(imageStep(page).getByText("Your image runs as root.", { exact: false })).toBeVisible();
+    await expect(imageStep(page).locator('[data-state="ready"]')).toBeVisible();
+    await expect(imageStep(page).getByText(warning("root_user"))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "book-own-image-ready");
   });
@@ -251,28 +267,26 @@ test.describe("Book: Use my own image", () => {
     );
     await signIn(page, "asha", OWN_IMAGE);
     const step = imageStep(page);
-    await step.getByLabel("Your image").fill("ghcr.io/asha/private:v1");
-    await step.getByLabel("It's in a private registry").check();
-    await step.getByLabel("User name").fill("asha");
-    await step.getByLabel("Read-only token").fill("ghp_readonly_secret");
-    await step.getByRole("button", { name: "Check it" }).click();
-    await expect(step.getByText("Downloading your image", { exact: false })).toBeVisible();
+    await step.locator('[name="reference"]').fill("ghcr.io/asha/private:v1");
+    await step.locator('[name="private"]').check();
+    await step.locator('[name="username"]').fill("asha");
+    await step.locator('[name="token"]').fill(TOKEN);
+    await step.getByTestId("check").click();
+    await expect(step.locator('[data-state="checking"]')).toBeVisible();
     expect(sent).toEqual({
       reference: "ghcr.io/asha/private:v1",
       registryUsername: "asha",
-      registryToken: "ghp_readonly_secret",
+      registryToken: TOKEN,
     });
-    await expect(page.getByText("ghp_readonly_secret")).toHaveCount(0);
-    await expect(step.getByLabel("Read-only token")).toHaveValue("");
+    await expect(page.getByText(TOKEN)).toHaveCount(0);
+    await expect(step.locator('[name="token"]')).toHaveValue("");
   });
 
   test("without a verified PAN it says why instead of offering the form", async ({ page }, info) => {
     await fakeApi(page, signedIn({ "/v1/images": { json: images.noPan } }));
     await signIn(page, "asha", OWN_IMAGE);
-    await expect(
-      imageStep(page).getByText("Your own images are for renters with a verified PAN.", { exact: false }),
-    ).toBeVisible();
-    await expect(imageStep(page).getByRole("button", { name: "Check it" })).toHaveCount(0);
+    await expect(imageStep(page).getByText(images.noPan.whyNot!, { exact: false })).toBeVisible();
+    await expect(imageStep(page).getByTestId("check")).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "book-own-image-no-pan");
   });
@@ -280,12 +294,10 @@ test.describe("Book: Use my own image", () => {
   test("Run your code has the choice between its own template and your image", async ({ page }) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/book/?service=run-code");
-    const which = page.getByRole("group", { name: "Which one" });
-    await expect(which.getByRole("button", { name: /Use my own image/ })).toContainText(
-      "Your own container image",
-    );
-    await which.getByRole("button", { name: /Use my own image/ }).click();
+    const own = region(page, "template-title").locator('button[value="custom-image"]');
+    await expect(own).toBeVisible();
+    await own.click();
     await expect(page).toHaveURL(/template=custom-image/);
-    await expect(page.getByRole("heading", { name: "Your image" })).toBeVisible();
+    await expect(imageStep(page)).toBeVisible();
   });
 });
