@@ -214,6 +214,7 @@ export const hostRunning: Host = {
     runningLabel: runningRun.run.service[1],
     startedAt: runningRun.startedAt,
     earnedSoFarPaise: earnedSoFar,
+    sessionId: runningRun.sessionId,
   },
 };
 /** Paused until 6 pm India time: 12:30 UTC. */

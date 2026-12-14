@@ -136,6 +136,7 @@ describe("a laptop's state", () => {
           runningLabel: "Fine-tuning",
           startedAt: "2026-10-07T05:00:00Z",
           earnedSoFarPaise: 273,
+          sessionId: "0190f1a2-0000-7000-8000-000000000001",
         },
       }),
       MORNING,
@@ -163,6 +164,7 @@ describe("a laptop's state", () => {
         runningLabel: "Running your code",
         startedAt: "2026-10-07T05:00:00Z",
         earnedSoFarPaise: 5,
+        sessionId: "0190f1a2-0000-7000-8000-000000000002",
       },
     });
     expect(machineState(running, MORNING).detail).toBe(
