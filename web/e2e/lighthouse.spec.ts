@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readBaseline, regressions, REGRESSION_LIMIT } from "../scripts/lighthouse-baseline";
 import { HOST_URL } from "./sites";
-import { API, signIn } from "./support";
+import { API, linkTo, region, signIn } from "./support";
 
 /**
  * The performance and accessibility budgets (ADR 0018, web/README.md), on sign-in, Home, Book, the session screen, the Hosting tab, a machine and Account. Lighthouse
@@ -121,9 +121,9 @@ test("the budgets hold on sign-in, Home, Book and the session screen", async () 
       if (name === "home") {
         await signIn(page, user);
         if (new URL(page.url()).pathname === "/welcome/") {
-          await page.getByRole("button", { name: "Go to your home" }).click();
+          await page.getByTestId("go-home").click();
         }
-        await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeAttached();
+        await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
       }
       if (name === "book") {
         // Booked after Home is measured, so Home's kept figures were its latest; then Home is opened, as a renter
@@ -440,13 +440,13 @@ async function startLink(request: APIRequestContext): Promise<string> {
 /** The owner's screens on the host site: opening a machine from its home, and choosing how long to pause it. */
 async function hostingInp(page: Page): Promise<number> {
   const cdp = await measured(page, "/", HOST_URL);
-  await page.getByRole("link", { name: /Lighthouse laptop/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Lighthouse laptop" })).toBeVisible();
-  await page.getByRole("button", { name: "Pause hosting" }).click();
-  await page.getByLabel("1 hour").check();
-  await page.getByLabel("Until I resume").check();
-  await page.getByRole("button", { name: "Keep hosting" }).click();
-  await page.getByRole("button", { name: /Rename or remove/ }).click();
+  await page.locator('a[href^="/laptop/?id="]').filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.getByTestId("pause").click();
+  await page.locator('[name="pause"][value="hour"]').check();
+  await page.locator('[name="pause"][value="resume"]').check();
+  await page.getByTestId("keep").click();
+  await page.getByTestId("manage").click();
   return finish(page, cdp);
 }
 
@@ -458,16 +458,17 @@ async function hostingInp(page: Page): Promise<number> {
 async function payInp(page: Page): Promise<number> {
   // The state for the receipt is Account's billing, saved before Credit is measured.
   await page.goto("/account/billing/");
-  await page.getByLabel("Your state").selectOption("29");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  const details = region(page, "billing-details");
+  await details.getByRole("combobox").first().selectOption("29");
+  await details.locator('button[type="submit"]').click();
+  await expect(details.getByTestId("save-state")).toHaveAttribute("data-state", "saved");
   const cdp = await measured(page, "/credit/");
-  await page.getByRole("button", { name: "₹1,000" }).click();
-  await page.getByRole("button", { name: "Pay ₹1,000.00" }).click();
+  await page.getByTestId("pack-100000").click();
+  await page.getByTestId("pay").click();
   const checkout = page.locator("[data-fake-checkout]");
   await expect(checkout).toBeVisible({ timeout: 15_000 });
-  await checkout.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText(/Paid through Razorpay/)).toBeVisible();
+  await checkout.locator('button[data-outcome="dismiss"]').click();
+  await expect(page.getByTestId("payment")).toHaveAttribute("data-step", "idle");
   return finish(page, cdp);
 }
 
@@ -528,19 +529,20 @@ async function finish(page: Page, cdp: CDPSession): Promise<number> {
  */
 async function typingInp(page: Page): Promise<number> {
   const cdp = await measured(page, "/book/?service=fine-tune");
-  await page.getByRole("button", { name: /^Quick/ }).click();
-  await page.getByRole("button", { name: "Other amount" }).click();
-  await page.getByRole("button", { name: /^Advanced/ }).click();
-  for (const [label, text] of [
-    ["Stop at, in ₹", "250"],
-    ["Learning rate (optional)", "0.0003"],
-    ["The most per hour, in ₹ (optional)", "7.20"],
+  const thoroughness = region(page, "preset-thoroughness");
+  await thoroughness.locator('button[value="quick"]').click();
+  await region(page, "budget").locator('button[value="other"]').click();
+  await page.locator('[aria-controls="advanced"]').click();
+  for (const [name, text] of [
+    ["budget", "250"],
+    ["params.learning_rate", "0.0003"],
+    ["maxPerHour", "7.20"],
   ] as const) {
-    const field = page.getByLabel(label, { exact: true });
+    const field = page.locator(`[name="${name}"]`);
     await field.fill("");
     await field.pressSequentially(text, { delay: 50 });
   }
-  await page.getByRole("button", { name: /^Thorough/ }).click();
+  await thoroughness.locator('button[value="thorough"]').click();
   return finish(page, cdp);
 }
 
@@ -548,7 +550,7 @@ async function typingInp(page: Page): Promise<number> {
 async function logsInp(page: Page, sessionId: string): Promise<number> {
   const cdp = await measured(page, `/session/?id=${sessionId}`);
   const panel = page.getByTestId("log-panel");
-  const toggle = page.getByRole("button", { name: /^Logs/ });
+  const toggle = page.locator('[aria-controls="logs-panel"]');
   // A phone's width: the logs start collapsed, under their row.
   await toggle.click({ timeout: 30_000 });
   await expect(panel).toBeVisible({ timeout: 30_000 });
@@ -567,16 +569,19 @@ async function logsInp(page: Page, sessionId: string): Promise<number> {
 /** The worst interaction latency across opening the More menu and moving between screens. */
 async function interactionToNextPaint(page: Page): Promise<number> {
   const cdp = await measured(page, "/");
-  await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeAttached();
-  await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("menuitem", { name: "Earn with your laptop" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+  await page.getByTestId("account-menu").filter({ visible: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(linkTo(menu, "/account/")).toBeVisible();
+  await expect(menu.getByTestId("sign-out")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
+  await expect(menu.getByTestId("sign-out")).toHaveCount(0);
   // Not Credit: it's a page load of its own (its own security policy, ADR 0039), which payInp measures.
-  await page.getByRole("link", { name: "Sessions" }).first().click();
-  await expect(page.getByRole("heading", { name: "Sessions", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: "Home" }).first().click();
-  await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeAttached();
+  await linkTo(page, "/sessions/").filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/sessions\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await linkTo(page, "/").filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
   return finish(page, cdp);
 }

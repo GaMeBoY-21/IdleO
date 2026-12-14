@@ -3,7 +3,15 @@ import { availability, nobodyOnline } from "./fixtures-public";
 import * as data from "./fixtures";
 import * as support from "./fixtures-support";
 import { HOST_URL } from "./sites";
-import { capture, expectAccessible, fakeApi, recordLayoutShifts, watchConsole } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  recordLayoutShifts,
+  watchConsole,
+  words,
+} from "./support";
 
 /**
  * The public pages (ADR 0029), signed out: every page with zero axe violations and no console errors, nothing moving
@@ -37,6 +45,13 @@ const SITE = process.env.SITE_URL ?? "http://localhost:3002";
 const APP = process.env.WEB_URL ?? "http://localhost:3000";
 test.use({ baseURL: SITE });
 
+/** The live prices' status line, once an answer has filled it: `loaded` or `stale`. */
+const pricesAre = (page: Page, state: "loaded" | "stale") =>
+  page.locator(`[data-live-prices] [data-role="status"][data-state="${state}"]`);
+const priceOf = (page: Page, gb: number) => page.locator(`[data-class-row="${gb}"] [data-role="price"]`);
+const field = (page: Page, id: string) => page.locator(`#${id}`);
+const contactForm = (page: Page) => page.locator("form[data-contact]");
+
 let finish: () => void;
 test.beforeEach(async ({ page }) => {
   finish = watchConsole(page);
@@ -54,10 +69,12 @@ for (const path of PAGES) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // The live figures have arrived, so axe sees the settled page.
     if (path === "/pricing/") {
-      await expect(page.getByText(/, as of \d/)).toBeVisible();
+      await expect(pricesAre(page, "loaded")).toBeVisible();
     }
     if (path === "/contact/" || path === "/privacy/") {
-      await expect(page.getByText("grievance@example.invalid")).toBeVisible();
+      await expect(page.locator('[data-grievance] [data-role="email"]')).toHaveText(
+        support.contact().grievanceOfficer.email,
+      );
     }
     await expectAccessible(page);
     await capture(page, info, `public-${path.replaceAll("/", "-").replace(/^-|-$/g, "")}`);
@@ -135,7 +152,7 @@ test.describe("what loads", () => {
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
     await page.goto("/pricing/");
-    await expect(page.getByText(/, as of \d/)).toBeVisible();
+    await expect(pricesAre(page, "loaded")).toBeVisible();
     expect(
       requests.filter((path) => path.endsWith(".js")).every((path) => path.startsWith("/site-assets/")),
     ).toBe(true);
@@ -176,22 +193,25 @@ test.describe("pricing", () => {
     await page.goto("/pricing/");
     // Nothing waits to be filled: the price table's typical figures are there from the first paint, said to be typical.
     const row = page.locator('[data-class-row="12"]');
-    await expect(row.locator('[data-role="price"]')).toHaveText(/^₹[\d.]+–[\d.]+ an hour$/);
-    await expect(row.locator('[data-role="kind"]')).toHaveText("Typical");
-    await expect(page.getByText(/^Typical prices, from our price table\./)).toBeVisible();
+    await expect(row.locator('[data-role="price"]')).toHaveText(words(/^₹[\d.]+–[\d.]+ an hour$/));
+    // Prices said to be typical, word for word, until live ones take their place.
+    await expect(row.locator('[data-role="kind"]')).toHaveText(words("Typical"));
+    await expect(page.getByText(words(/^Typical prices, from our price table\./))).toBeVisible();
     const waiting = await row.boundingBox();
 
     await page.unrouteAll();
     await fakeApi(page, { "/v1/public/availability": { json: availability(10_000) } });
     await page.reload();
-    await expect(row.getByText("₹7.20–10.80 an hour")).toBeVisible();
-    await expect(row.getByText("Live, across the hosts online")).toBeVisible();
+    await expect(priceOf(page, 12)).toHaveText(words("₹7.20–10.80 an hour"));
+    await expect(row).toHaveAttribute("data-kind", "live");
     expect(await row.boundingBox()).toEqual(waiting);
     // Under three hosts, only the typical range, and it says so.
     const eight = page.locator('[data-class-row="8"]');
-    await expect(eight.getByText("₹4.80–8.40 an hour")).toBeVisible();
-    await expect(eight.getByText(/^Typical/)).toBeVisible();
-    await expect(page.getByText("New accounts start with ₹100.00 of credit.")).toBeVisible();
+    await expect(priceOf(page, 8)).toHaveText(words("₹4.80–8.40 an hour"));
+    await expect(eight).toHaveAttribute("data-kind", "typical");
+    await expect(page.locator('[data-role="credit"]')).toContainText(
+      words("New accounts start with ₹100.00 of credit."),
+    );
   });
 
   test("works the examples from the catalog's minutes at the 12 GB class's range", async ({ page }) => {
@@ -199,16 +219,18 @@ test.describe("pricing", () => {
     await page.goto("/pricing/");
     const quick = page.locator("[data-example]").first();
     // 15 minutes at 12 to 18 paise a minute.
-    await expect(quick.getByText("₹1.80–2.70, typical")).toBeVisible();
-    await expect(page.locator("[data-example]").nth(1).getByText("₹5.40–8.10, typical")).toBeVisible();
+    await expect(quick.locator('[data-role="cost"]')).toHaveText(words("₹1.80–2.70, typical"));
+    await expect(page.locator("[data-example]").nth(1).locator('[data-role="cost"]')).toHaveText(
+      words("₹5.40–8.10, typical"),
+    );
   });
 
   test("with no host online says so for every class and shows the typical ranges", async ({ page }) => {
     await fakeApi(page, { "/v1/public/availability": { json: nobodyOnline() } });
     await page.goto("/pricing/");
-    await expect(page.getByText("None online now")).toHaveCount(4);
-    await expect(page.getByText("₹9.60–16.80 an hour")).toBeVisible();
-    await expect(page.locator("[data-class-row]").getByText(/^Typical/)).toHaveCount(4);
+    await expect(page.locator('[data-class-row][data-online="false"]')).toHaveCount(4);
+    await expect(priceOf(page, 16)).toHaveText(words("₹9.60–16.80 an hour"));
+    await expect(page.locator('[data-class-row][data-kind="typical"]')).toHaveCount(4);
     await expectAccessible(page);
   });
 
@@ -226,13 +248,13 @@ test.describe("pricing", () => {
     await page.goto("/pricing/");
     await expect.poll(() => calls).toBe(1);
     const row = page.locator('[data-class-row="12"]');
-    await expect(row.locator('[data-role="kind"]')).toHaveText("Typical");
-    await expect(page.getByText(/^Typical prices, from our price table\./)).toBeVisible();
+    await expect(row.locator('[data-role="kind"]')).toHaveText(words("Typical"));
+    await expect(page.getByText(words(/^Typical prices, from our price table\./))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "public-pricing-error");
     await page.clock.runFor(61_000);
-    await expect(page.getByText(/, as of \d/)).toBeVisible();
-    await expect(row.getByText("₹7.20–10.80 an hour")).toBeVisible();
+    await expect(pricesAre(page, "loaded")).toBeVisible();
+    await expect(priceOf(page, 12)).toHaveText(words("₹7.20–10.80 an hour"));
   });
 
   test("keeps the last figures and says when a refresh fails", async ({ page }) => {
@@ -241,10 +263,10 @@ test.describe("pricing", () => {
       "/v1/public/availability": (call) => (call === 1 ? { json: availability() } : { status: 503 }),
     });
     await page.goto("/pricing/");
-    await expect(page.getByText(/, as of \d/)).toBeVisible();
+    await expect(pricesAre(page, "loaded")).toBeVisible();
     await page.clock.runFor(61_000);
-    await expect(page.getByText(/Couldn't refresh\. Prices from \d/)).toBeVisible();
-    await expect(page.locator('[data-class-row="12"]').getByText("₹7.20–10.80 an hour")).toBeVisible();
+    await expect(pricesAre(page, "stale")).toBeVisible();
+    await expect(priceOf(page, 12)).toHaveText(words("₹7.20–10.80 an hour"));
   });
 
   for (const path of ["/rent/", "/pricing/", "/earn/"]) {
@@ -267,17 +289,20 @@ test.describe("the earnings calculator", () => {
     await fakeApi(page, { "/v1/public/availability": { json: availability() } });
     await page.goto("/earn/");
     // 12 GB: the middle of ₹7.20–10.80, then 8 hours free, 20% rented, 80% kept.
-    await expect(page.getByLabel("Your price an hour")).toHaveValue("9.00");
-    await expect(page.getByText("Hosts with a GPU this size ask: ₹7.20–10.80 an hour")).toBeVisible();
+    await expect(field(page, "calc-price")).toHaveValue("9.00");
+    await expect(field(page, "calc-price-hint")).toHaveText(
+      words("Hosts with a GPU this size ask: ₹7.20–10.80 an hour"),
+    );
     await expect(page.locator('[data-role="per-day"]')).toHaveText("₹11.52");
     await expect(page.locator('[data-role="per-month"]')).toHaveText("₹345.60");
-    await expect(page.getByText("Occupancy depends on demand; early on it may be low.")).toBeVisible();
+    // A promise about money: said word for word.
+    await expect(page.getByText(words("Occupancy depends on demand; early on it may be low."))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "public-earn-calculated");
 
-    await page.getByLabel("Share of those hours that get rented").selectOption("50");
+    await field(page, "calc-occupancy").selectOption("50");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("₹28.80");
-    await page.getByLabel("Hours a day your laptop is free to rent").fill("24");
+    await field(page, "calc-hours").fill("24");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("₹86.40");
   });
 
@@ -286,16 +311,18 @@ test.describe("the earnings calculator", () => {
   }) => {
     await fakeApi(page, { "/v1/public/availability": { json: availability() } });
     await page.goto("/earn/");
-    await expect(page.getByLabel("Your price an hour")).toHaveValue("9.00");
-    await page.getByLabel("Your price an hour").fill("6.60");
-    await page.getByLabel("Your GPU's memory").selectOption("8");
-    await expect(page.getByLabel("Your price an hour")).toHaveValue("6.60");
-    await expect(page.getByText("Typically asked for a GPU this size: ₹4.80–8.40 an hour")).toBeVisible();
-    await page.getByLabel("Your price an hour").fill("six");
+    await expect(field(page, "calc-price")).toHaveValue("9.00");
+    await field(page, "calc-price").fill("6.60");
+    await field(page, "calc-class").selectOption("8");
+    await expect(field(page, "calc-price")).toHaveValue("6.60");
+    await expect(field(page, "calc-price-hint")).toHaveText(
+      words("Typically asked for a GPU this size: ₹4.80–8.40 an hour"),
+    );
+    await field(page, "calc-price").fill("six");
     await expect(page.locator('[data-role="per-day"]')).toHaveText("–");
-    await expect(
-      page.getByText("Enter a price, 1 to 24 hours, and a share to see an estimate."),
-    ).toBeVisible();
+    await expect(page.locator('[data-role="detail"]')).toHaveText(
+      words("Enter a price, 1 to 24 hours, and a share to see an estimate."),
+    );
   });
 });
 
@@ -314,40 +341,38 @@ test.describe("the way into the app", () => {
   }) => {
     await homeIsServed(page);
     await page.goto("/");
-    await page.getByRole("link", { name: "Get started" }).first().click();
+    await linkTo(page, `${APP}/sign-in/?start=1`).first().click();
     await expect(page).toHaveURL(`${APP}/sign-in/?start=1`);
-    // A new person is told so, and can go back to the website.
-    await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to the idleo website" })).toHaveAttribute(
-      "href",
-      `${SITE}/`,
-    );
-    await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    // A new person is told so, in the screen's title, and can go back to the website.
+    await expect(page.getByRole("heading", { level: 1, name: words("Create your account") })).toBeVisible();
+    await expect(linkTo(page, `${SITE}/`)).toBeVisible();
+    const email = page.getByTestId("email-form");
+    await email.locator('[name="email"]').fill("asha@example.com");
+    await email.locator('button[type="submit"]').click();
     await page.waitForURL((url) => url.origin === APP && url.pathname === "/");
-    await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   test("Log in goes to the app's sign-in, as a returning person", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Log in" }).click();
+    await linkTo(page, `${APP}/sign-in/`).click();
     await expect(page).toHaveURL(`${APP}/sign-in/`);
-    await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: words("Sign in") })).toBeVisible();
   });
 
   test("Start hosting goes to the host site, through its sign-in", async ({ page }) => {
     await homeIsServed(page);
     await page.goto("/earn/");
-    await page.getByRole("link", { name: "Start hosting" }).first().click();
+    await linkTo(page, `${HOST_URL}/`).first().click();
     await expect(page).toHaveURL(`${HOST_URL}/sign-in/`);
   });
 
   test("the app's sign-in links to the website's terms and privacy pages", async ({ page }) => {
     await page.goto(`${APP}/sign-in/`);
-    await page.getByRole("link", { name: "terms" }).click();
+    await linkTo(page, `${SITE}/terms/`).click();
     await expect(page).toHaveURL(`${SITE}/terms/`);
-    await expect(page.getByRole("heading", { level: 1, name: "Terms" })).toBeVisible();
-    await expect(page.getByText(/^Version pilot-2026-12\./)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(words(/^Version pilot-2026-12\./))).toBeVisible();
   });
 
   test("the old landing page redirects to the front door, and neither build serves the other's pages", async ({
@@ -378,16 +403,18 @@ test.describe("contact", () => {
       },
     });
     await page.goto("/contact/");
-    await expect(page.getByText("Grievance Officer (development placeholder)")).toBeVisible();
-    await expect(
-      page.getByText("We acknowledge a grievance within 24 hours and resolve it within 15 days."),
-    ).toBeVisible();
-    await page.getByLabel("What it's about").selectOption("account");
-    await page.getByLabel("Your message").fill("Please change my email address.");
-    await page.getByLabel("Your email, for our answer").fill("asha@example.com");
+    const officer = page.locator("[data-grievance]");
+    await expect(officer.locator('[data-role="name"]')).toHaveText(support.contact().grievanceOfficer.name);
+    // What the law asks us to promise, word for word.
+    await expect(officer.locator('[data-role="days"]')).toHaveText(
+      words("We acknowledge a grievance within 24 hours and resolve it within 15 days."),
+    );
+    await field(page, "contact-topic").selectOption("account");
+    await field(page, "contact-message").fill("Please change my email address.");
+    await field(page, "contact-reply").fill("asha@example.com");
     await page.clock.runFor(5000);
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByText("Sent as #1043.")).toBeVisible();
+    await contactForm(page).locator('button[type="submit"]').click();
+    await expect(contactForm(page).locator('[data-role="outcome"]')).toContainText("#1043");
     expect(sent).toMatchObject({ topic: "account", replyTo: "asha@example.com", website: "" });
     expect((sent as unknown as { elapsedMs: number }).elapsedMs).toBeGreaterThanOrEqual(3000);
     await expectAccessible(page);
@@ -400,10 +427,13 @@ test.describe("contact", () => {
       "/v1/support/tickets": { status: 422, problem: "message-looks-automated" },
     });
     await page.goto("/contact/");
-    await page.getByLabel("What it's about").selectOption("money");
-    await page.getByLabel("Your message").fill("Hello");
-    await page.getByLabel("Your email, for our answer").fill("asha@example.com");
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByText("That was sent faster than a person writes.")).toBeVisible();
+    await field(page, "contact-topic").selectOption("money");
+    await field(page, "contact-message").fill("Hello");
+    await field(page, "contact-reply").fill("asha@example.com");
+    await contactForm(page).locator('button[type="submit"]').click();
+    // The problem's own words.
+    await expect(contactForm(page).locator('[data-role="outcome"]')).toContainText(
+      words("That was sent faster than a person writes."),
+    );
   });
 });

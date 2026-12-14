@@ -37,6 +37,8 @@ function fillRow(row: HTMLElement, data: ClassRow): void {
   show(part(row, "price"), formatRange(range));
   show(part(row, "kind"), kind === "live" ? "Live, across the hosts online" : "Typical");
   row.dataset.state = "loaded";
+  row.dataset.kind = kind;
+  row.dataset.online = String(data.online);
 }
 
 /**
@@ -69,8 +71,12 @@ function render(root: HTMLElement, outcome: Outcome): void {
   }
   const live = data.classes.some((row) => row.livePricePaisePerHour);
   const asOf = timeOfDay(new Date(data.asOf));
+  const status = part(root, "status");
+  if (status) {
+    status.dataset.state = outcome.kind;
+  }
   show(
-    part(root, "status"),
+    status,
     outcome.kind === "stale"
       ? `Couldn't refresh. Prices from ${asOf}; trying again in a minute.`
       : `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${asOf}.`,

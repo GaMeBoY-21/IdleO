@@ -51,7 +51,13 @@ export function Budget({ chips }: { chips: number[] }) {
               Stop at {formatShort(paise)}
             </button>
           ))}
-          <button type="button" aria-pressed={other} className={chip(other)} onClick={() => pick(null)}>
+          <button
+            type="button"
+            value="other"
+            aria-pressed={other}
+            className={chip(other)}
+            onClick={() => pick(null)}
+          >
             Other amount
           </button>
         </div>

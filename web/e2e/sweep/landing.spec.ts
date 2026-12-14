@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { availability } from "../fixtures-public";
 import { ORIGIN } from "../places";
-import { fakeApi, recordLayoutShifts, watchConsole } from "../support";
+import { fakeApi, linkTo, recordLayoutShifts, watchConsole } from "../support";
 
 /**
  * The marketing pages beyond what the sweep presses (web/DESIGN.md "Marketing expression"): in Safari's and Firefox's engines as
@@ -63,13 +63,16 @@ test("going between the pages and back keeps each whole", async ({ page }) => {
   const finish = watchConsole(page);
   await fakeApi(page, api());
   await page.goto("/");
-  await page.getByRole("link", { name: "Rent a GPU" }).first().click();
+  const title = page.getByRole("heading", { level: 1 });
+  const home = (await title.textContent()) ?? "";
+  await linkTo(page, "/rent/").first().click();
   await expect(page).toHaveURL(/\/rent\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Rent a GPU");
+  await expect(title).not.toHaveText(home);
+  const rent = (await title.textContent()) ?? "";
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Wake the");
+  await expect(title).toHaveText(home);
   await page.goForward();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Rent a GPU");
+  await expect(title).toHaveText(rent);
   finish();
 });
 
@@ -86,7 +89,7 @@ test("the currency: every figure changes together, stays chosen, and says the ol
     },
   });
   await page.goto("/rent/");
-  const choice = page.getByLabel("Prices in");
+  const choice = page.locator("[data-currency] select");
   await expect(choice).toBeVisible();
   await choice.selectOption("EUR");
   await expect(page.locator('[data-class-row="12"] [data-role="price"]')).toContainText("€");
@@ -119,7 +122,7 @@ test("with storage off, the currency still changes", async ({ page }) => {
     }),
   });
   await page.goto("/rent/");
-  await page.getByLabel("Prices in").selectOption("USD");
+  await page.locator("[data-currency] select").selectOption("USD");
   await expect(page.locator('[data-class-row="12"] [data-role="price"]')).toContainText("$");
   finish();
 });
