@@ -36,9 +36,7 @@ function fillRow(row: HTMLElement, data: ClassRow): void {
   show(part(row, "online"), data.online ? "Online now" : "None online now");
   show(part(row, "price"), formatRange(range));
   show(part(row, "kind"), kind === "live" ? "Live, across the hosts online" : "Typical");
-  row.dataset.state = "loaded";
-  row.dataset.kind = kind;
-  row.dataset.online = String(data.online);
+  row.dataset.state = kind;
 }
 
 /**
@@ -49,6 +47,7 @@ function render(root: HTMLElement, outcome: Outcome): void {
   if (outcome.kind === "failed") {
     return;
   }
+  root.dataset.state = outcome.kind;
   const data: PublicAvailability = outcome.data;
   for (const row of root.querySelectorAll<HTMLElement>("[data-class-row]")) {
     const found = data.classes.find((candidate) => candidate.gpuMemoryGb === Number(row.dataset.classRow));
@@ -71,12 +70,8 @@ function render(root: HTMLElement, outcome: Outcome): void {
   }
   const live = data.classes.some((row) => row.livePricePaisePerHour);
   const asOf = timeOfDay(new Date(data.asOf));
-  const status = part(root, "status");
-  if (status) {
-    status.dataset.state = outcome.kind;
-  }
   show(
-    status,
+    part(root, "status"),
     outcome.kind === "stale"
       ? `Couldn't refresh. Prices from ${asOf}; trying again in a minute.`
       : `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${asOf}.`,

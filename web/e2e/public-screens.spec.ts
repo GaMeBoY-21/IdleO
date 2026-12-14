@@ -45,9 +45,9 @@ const SITE = process.env.SITE_URL ?? "http://localhost:3002";
 const APP = process.env.WEB_URL ?? "http://localhost:3000";
 test.use({ baseURL: SITE });
 
-/** The live prices' status line, once an answer has filled it: `loaded` or `stale`. */
+/** The live prices, once an answer has filled them: `loaded` or `stale`. */
 const pricesAre = (page: Page, state: "loaded" | "stale") =>
-  page.locator(`[data-live-prices] [data-role="status"][data-state="${state}"]`);
+  page.locator(`[data-live-prices][data-state="${state}"] [data-role="status"]`);
 const priceOf = (page: Page, gb: number) => page.locator(`[data-class-row="${gb}"] [data-role="price"]`);
 const field = (page: Page, id: string) => page.locator(`#${id}`);
 const contactForm = (page: Page) => page.locator("form[data-contact]");
@@ -203,12 +203,12 @@ test.describe("pricing", () => {
     await fakeApi(page, { "/v1/public/availability": { json: availability(10_000) } });
     await page.reload();
     await expect(priceOf(page, 12)).toHaveText(words("₹7.20–10.80 an hour"));
-    await expect(row).toHaveAttribute("data-kind", "live");
+    await expect(row).toHaveAttribute("data-state", "live");
     expect(await row.boundingBox()).toEqual(waiting);
     // Under three hosts, only the typical range, and it says so.
     const eight = page.locator('[data-class-row="8"]');
     await expect(priceOf(page, 8)).toHaveText(words("₹4.80–8.40 an hour"));
-    await expect(eight).toHaveAttribute("data-kind", "typical");
+    await expect(eight).toHaveAttribute("data-state", "typical");
     await expect(page.locator('[data-role="credit"]')).toContainText(
       words("New accounts start with ₹100.00 of credit."),
     );
@@ -228,9 +228,9 @@ test.describe("pricing", () => {
   test("with no host online says so for every class and shows the typical ranges", async ({ page }) => {
     await fakeApi(page, { "/v1/public/availability": { json: nobodyOnline() } });
     await page.goto("/pricing/");
-    await expect(page.locator('[data-class-row][data-online="false"]')).toHaveCount(4);
+    await expect(page.locator("[data-class-row]").getByText(words("None online now"))).toHaveCount(4);
     await expect(priceOf(page, 16)).toHaveText(words("₹9.60–16.80 an hour"));
-    await expect(page.locator('[data-class-row][data-kind="typical"]')).toHaveCount(4);
+    await expect(page.locator('[data-class-row][data-state="typical"]')).toHaveCount(4);
     await expectAccessible(page);
   });
 
