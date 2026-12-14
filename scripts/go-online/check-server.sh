@@ -22,11 +22,16 @@ check "its own firewall" "$(systemctl is-active idleo-firewall || true)" active
 check "Tailscale's service" "$(systemctl is-active tailscaled || true)" active
 check "Secrets encrypted at rest" "$(k3s secrets-encrypt status 2>/dev/null | sed -n 's/^Encryption Status: //p')" Enabled
 check "the API's audit log" "$([[ -s /var/lib/rancher/k3s/server/logs/audit.log ]] && echo written)" written
-# The system and access logs, kept 180 days (CERT-In; docs/runbooks/server-logs.md): one turn now, and today's files.
+# The system and access logs, kept 180 days (CERT-In; docs/runbooks/server-logs.md): a file of each kept in the last day.
+# Just after midnight (UTC) today's may not be started, as yesterday's took what came before; on a server that has only just
+# set itself up the pods may not have printed yet, so the keeper turns again for up to two minutes.
 check "the logs kept 180 days" "$(systemctl is-active idleo-keep-logs.timer || true)" active
-systemctl start idleo-keep-logs.service
-# A file kept in the last day: just after midnight (UTC) today's may not be started yet, as yesterday's took what came before.
 kept() { [[ -n "$(find "/var/log/idleo/$1" -type f -size +0c -mmin -1440 -print -quit 2>/dev/null)" ]] && echo written; }
+for _ in $(seq 24); do
+  systemctl start idleo-keep-logs.service
+  [[ -n "$(kept journal)" && -n "$(kept pods)" ]] && break
+  sleep 5
+done
 check "the journal kept" "$(kept journal)" written
 check "the pods' logs kept" "$(kept pods)" written
 check "the kept logs' mode" "$(stat -c %a /var/log/idleo)" 700
