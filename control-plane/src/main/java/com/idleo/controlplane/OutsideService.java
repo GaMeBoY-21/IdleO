@@ -3,9 +3,17 @@ package com.idleo.controlplane;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
@@ -24,7 +32,7 @@ import java.util.function.Predicate;
  * </ul>
  *
  * <p>A call refused here was never sent, and fails as one that couldn't connect: {@link Unavailable} is an {@link IOException}.
- * The call itself must have a timeout. {@code outside.calls}, by {@code service} and {@code outcome} (ok, failed or refused), and
+ * The call itself must have a timeout, and one over HTTP is sent with {@link #send}, which bounds the whole answer by it. {@code outside.calls}, by {@code service} and {@code outcome} (ok, failed or refused), and
  * {@code outside.paused} (1 while it isn't called) are its meters.
  */
 public final class OutsideService {
@@ -96,6 +104,57 @@ public final class OutsideService {
             throw e;
         } finally {
             places.release();
+        }
+    }
+
+    /**
+     * Sends {@code request} and has its whole answer within the request's own timeout. {@link HttpClient}'s timeout ends when
+     * the answer's headers arrive, so a service that sends them and then stops would hold the call for ever, with its place
+     * here and anything the caller holds, such as a database connection or a job's lock. At the timeout the exchange is
+     * cancelled, which closes its connection; an answer read as it arrives ({@code ofInputStream}) is closed then, so its
+     * reader fails at the same moment.
+     *
+     * @throws HttpTimeoutException when the answer didn't come in time
+     * @throws IllegalArgumentException when the request has no timeout
+     */
+    public static <T> HttpResponse<T> send(HttpClient http, HttpRequest request, HttpResponse.BodyHandler<T> body)
+            throws IOException, InterruptedException {
+        var timeout = request.timeout()
+                .orElseThrow(() ->
+                        new IllegalArgumentException("a call outside the cluster has a timeout: " + request.uri()));
+        long deadline = System.nanoTime() + timeout.toNanos();
+        var answer = http.sendAsync(request, body);
+        HttpResponse<T> response;
+        try {
+            response = answer.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            answer.cancel(true);
+            throw new HttpTimeoutException(
+                    "no whole answer from " + request.uri().getHost() + " within " + timeout);
+        } catch (InterruptedException e) {
+            answer.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            switch (e.getCause()) {
+                case IOException failed -> throw failed;
+                case RuntimeException failed -> throw failed;
+                case Error failed -> throw failed;
+                case null, default -> throw new IOException(e);
+            }
+        }
+        if (response.body() instanceof InputStream streamed) {
+            CompletableFuture.runAsync(
+                    () -> closeQuietly(streamed),
+                    CompletableFuture.delayedExecutor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS));
+        }
+        return response;
+    }
+
+    private static void closeQuietly(InputStream streamed) {
+        try {
+            streamed.close();
+        } catch (IOException e) {
+            // It's being given up on: a failure to close changes nothing.
         }
     }
 

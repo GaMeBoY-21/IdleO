@@ -109,22 +109,20 @@ class ReferenceRates implements ExchangeRates, MarketRequirement {
 
     private byte[] download(URI url) {
         try {
+            // A larger file fails as it arrives, never read whole.
             var answer = service.call(
-                    () -> http.send(
+                    () -> OutsideService.send(
+                            http,
                             HttpRequest.newBuilder(url)
                                     .timeout(properties.timeout())
                                     .GET()
                                     .build(),
-                            HttpResponse.BodyHandlers.ofInputStream()),
+                            HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), LARGEST_FILE)),
                     read -> read.statusCode() >= 500);
-            try (var body = answer.body()) {
-                var bytes = body.readNBytes(LARGEST_FILE + 1);
-                if (answer.statusCode() != 200 || bytes.length > LARGEST_FILE) {
-                    throw new IllegalStateException(
-                            "answered " + answer.statusCode() + " with " + bytes.length + " bytes");
-                }
-                return bytes;
+            if (answer.statusCode() != 200) {
+                throw new IllegalStateException("answered " + answer.statusCode());
             }
+            return answer.body();
         } catch (IOException e) {
             throw new IllegalStateException("it can't be reached: " + e.getMessage(), e);
         } catch (InterruptedException e) {

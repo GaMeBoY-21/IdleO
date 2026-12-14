@@ -157,9 +157,11 @@ class SanctionsLists implements SanctionsScreening {
                 .equals(false);
     }
 
+    /** Reads a list as it arrives, the whole file within {@code timeout} (OutsideService.send closes it then). */
     private void download(ListName list, URI url) throws IOException, InterruptedException {
         var answer = service.call(
-                () -> http.send(
+                () -> OutsideService.send(
+                        http,
                         HttpRequest.newBuilder(url).timeout(timeout).GET().build(),
                         HttpResponse.BodyHandlers.ofInputStream()),
                 read -> read.statusCode() >= 500);

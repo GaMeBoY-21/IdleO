@@ -129,7 +129,8 @@ class ProviderAccounts implements SignInAccounts {
 
     private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
         return service.call(
-                () -> http.send(request, HttpResponse.BodyHandlers.ofString()), answer -> answer.statusCode() >= 500);
+                () -> OutsideService.send(http, request, HttpResponse.BodyHandlers.ofString()),
+                answer -> answer.statusCode() >= 500);
     }
 
     private String accessToken() throws IOException, InterruptedException {

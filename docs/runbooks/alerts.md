@@ -75,14 +75,14 @@ Three alerts share this section.
 
 ## Outside service paused
 
-**Means:** a service outside the cluster (the alert's `service`) failed five calls in a row on every instance, and has gone on failing for 10 minutes. Calls to it are held back for 15 seconds at a time, then tried by one call, so its trouble stays its own (ADR 0065). What stops:
+**Means:** a service outside the cluster (the alert's `service`) failed five calls in a row on every instance, and has gone on failing for 10 minutes. A service that takes the connection and never answers fails the same way: each call ends at its timeout (10 s for Razorpay, RazorpayX and the relay's answers), so this fires as for one that refuses, about a minute later (ADR 0072, the hang drills). Calls to it are held back for 15 seconds at a time, then tried by one call, so its trouble stays its own (ADR 0065). What stops:
 - `razorpay`: top-ups and refunds. A payment already made is credited when its webhook or the sweep reaches us.
 - `razorpayx`: UPI checks and payouts. A payout whose fate isn't known is asked about again, never sent twice.
 - `storage-credentials`: sessions starting. Each waits, queued, and starts once credentials can be made; after 3 minutes it ends without a charge.
 - `mail`: every email. Notices are in the app at once, and their emails are tried again for about two hours (email.md).
 - `sign-in-provider`: deleting the sign-in of an erased account, which is tried again. Signing in doesn't use it.
 
-**Check first:** the service's own status page; the control plane's log for its name; `outside_calls_total` by `outcome`.
+**Check first:** the service's own status page; the control plane's log for its name ("no whole answer from" means it hung rather than refused); `outside_calls_total` by `outcome`.
 
 **Do:** their outage: nothing but wait, and pause top-ups or payouts (stop-the-bleeding.md) if people are being misled. Ours: a key rotated or revoked (secrets.md), or an egress rule (network-rules.md). It resolves by itself with the first call that succeeds.
 

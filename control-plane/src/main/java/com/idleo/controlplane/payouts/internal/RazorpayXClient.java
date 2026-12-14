@@ -251,7 +251,8 @@ class RazorpayXClient implements PayoutProvider {
         HttpResponse<String> response;
         try {
             response = service.call(
-                    () -> http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)),
+                    () -> OutsideService.send(
+                            http, request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)),
                     answer -> answer.statusCode() >= 500);
         } catch (IOException e) {
             throw new Unreachable("RazorpayX couldn't be reached: " + e.getMessage(), e);

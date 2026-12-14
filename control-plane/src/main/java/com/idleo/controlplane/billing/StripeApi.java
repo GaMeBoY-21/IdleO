@@ -262,7 +262,8 @@ public class StripeApi {
         HttpResponse<String> response;
         try {
             response = service.call(
-                    () -> http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)),
+                    () -> OutsideService.send(
+                            http, request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)),
                     answer -> answer.statusCode() >= 500);
         } catch (IOException e) {
             throw new Unreachable("Stripe couldn't be reached: " + e.getMessage(), e);
