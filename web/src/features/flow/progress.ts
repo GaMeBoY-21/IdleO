@@ -54,6 +54,7 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
     given.length > 0
       ? [
           {
+            id: "data",
             title: "Uploaded",
             detail: (extras.inputs && inputsTotal(extras.inputs)) ?? "Ready",
             state: "done",
@@ -63,11 +64,12 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
   return [
     ...data,
     finding
-      ? { title: "Finding your GPU", detail: "Usually under a minute", state: "current" }
+      ? { id: "gpu", title: "Finding your GPU", detail: "Usually under a minute", state: "current" }
       : found === null
-        ? { title: "Finding your GPU", detail: "No GPU took it", state: "next" }
-        : { title: "GPU found", detail: found, state: "done" },
+        ? { id: "gpu", title: "Finding your GPU", detail: "No GPU took it", state: "next" }
+        : { id: "gpu", title: "GPU found", detail: found, state: "done" },
     {
+      id: "running",
       title: "Running",
       detail:
         saved > 0
@@ -78,6 +80,7 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
       state: running ? "current" : session.startedAt ? "done" : "next",
     },
     {
+      id: "outputs",
       title: "Outputs",
       detail: completed ? "Ready to download" : (outputsIn(session, extras) ?? "When it's done"),
       state: completed ? "done" : "end",

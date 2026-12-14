@@ -69,6 +69,7 @@ export function AllSessions() {
               {pages.hasNextPage && (
                 <Button
                   variant="ghost"
+                  data-testid="show-more"
                   className="self-center"
                   busy={pages.isFetchingNextPage}
                   onClick={() => void pages.fetchNextPage()}
@@ -91,7 +92,7 @@ export function AllSessions() {
             retrying={pages.isFetching}
           />
         ) : (
-          <div role="status" aria-label="Loading your sessions">
+          <div role="status" aria-label="Loading your sessions" data-testid="loading">
             <SessionRowsSkeleton rows={5} table={wide} />
           </div>
         )}

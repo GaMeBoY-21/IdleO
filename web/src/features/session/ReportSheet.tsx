@@ -72,7 +72,7 @@ export function ReportSheet({
     >
       {sent ? (
         <SheetClose asChild>
-          <Button variant="primary" large>
+          <Button variant="primary" large data-testid="done">
             Done
           </Button>
         </SheetClose>
@@ -88,6 +88,7 @@ export function ReportSheet({
             {REPORT_REASONS.map((option) => (
               <Option
                 key={option.value}
+                value={option.value}
                 title={option.title}
                 detail={option.detail}
                 selected={reason === option.value}

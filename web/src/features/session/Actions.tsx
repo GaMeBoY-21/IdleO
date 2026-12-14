@@ -53,7 +53,13 @@ export function StopAction({
   useEffect(() => afterFirstScreen(() => void loadStopDialog()), []);
   const button = (
     <>
-      <Button variant={inside ? "secondary" : "ghost"} large block={!inside} onClick={() => setAsking(true)}>
+      <Button
+        variant={inside ? "secondary" : "ghost"}
+        large
+        block={!inside}
+        onClick={() => setAsking(true)}
+        data-testid="stop"
+      >
         Stop session
       </Button>
       {asking && (
@@ -106,7 +112,14 @@ export function CancelAction({ session, laptop }: { session: Session; laptop: bo
   return (
     <ActionFoot laptop={laptop} note={null}>
       {cancel.isError && failed(cancel.error)}
-      <Button variant="ghost" large block busy={cancel.isPending} onClick={() => cancel.mutate()}>
+      <Button
+        variant="ghost"
+        large
+        block
+        busy={cancel.isPending}
+        onClick={() => cancel.mutate()}
+        data-testid="cancel-request"
+      >
         Cancel request
       </Button>
     </ActionFoot>

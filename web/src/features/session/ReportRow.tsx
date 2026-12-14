@@ -40,7 +40,13 @@ export function ReportRow({ sessionId, enabled }: { sessionId: string; enabled: 
           <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />
         </Link>
       ) : (
-        <button type="button" className={ROW} disabled={reports.isPending} onClick={() => setAsking(true)}>
+        <button
+          type="button"
+          className={ROW}
+          disabled={reports.isPending}
+          onClick={() => setAsking(true)}
+          data-testid="report"
+        >
           <Flag aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="text-body font-semibold">Report a problem</span>

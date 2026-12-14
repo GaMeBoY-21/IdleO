@@ -56,14 +56,15 @@ export function SessionDetail() {
       Session
     </PageTitle>
   );
-  const frame = (content: ReactNode) =>
+  // The page says which state it's in (data-state), for the browser tests.
+  const frame = (content: ReactNode, state?: string) =>
     laptop ? (
-      <div className="flex flex-1 flex-col gap-4">
+      <div data-testid="session" data-state={state} className="flex flex-1 flex-col gap-4">
         {heading}
         {content}
       </div>
     ) : (
-      <div className="flex flex-1 flex-col">
+      <div data-testid="session" data-state={state} className="flex flex-1 flex-col">
         {heading}
         <FlowHeader back="/sessions/" title="Session" />
         <div className="flex w-full flex-1 flex-col gap-2 px-4 pt-1 pb-4 md:mx-auto md:max-w-card md:px-6 md:pt-8">
@@ -163,13 +164,14 @@ export function SessionDetail() {
       {notice && (laptop ? <div className={FRAME}>{notice}</div> : notice)}
       {view}
     </>,
+    current.state,
   );
 }
 
 /** The tiles as they'll load, so nothing above the figures moves: the summary on the left, the rest on the right. */
 function DetailSkeleton({ laptop }: { laptop: boolean }) {
   return (
-    <div role="status" aria-label="Loading this session">
+    <div role="status" aria-label="Loading this session" data-testid="loading">
       {laptop ? (
         <RailColumns
           left={<Skeleton tile className="h-panel" />}

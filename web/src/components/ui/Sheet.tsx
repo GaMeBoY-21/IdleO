@@ -114,11 +114,18 @@ export function ConfirmDialog({
       {error}
       <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
         <SheetClose asChild>
-          <Button variant="ghost" large>
+          <Button variant="ghost" large data-testid="keep">
             {keep}
           </Button>
         </SheetClose>
-        <Button variant={tone} solid={tone === "danger"} large busy={busy} onClick={onConfirm}>
+        <Button
+          variant={tone}
+          solid={tone === "danger"}
+          large
+          busy={busy}
+          onClick={onConfirm}
+          data-testid="confirm"
+        >
           {confirm}
         </Button>
       </div>

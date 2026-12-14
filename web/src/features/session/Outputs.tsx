@@ -95,7 +95,12 @@ export function DownloadOutputs({ id }: { id: string }) {
       Download outputs
     </a>
   ) : (
-    <button type="button" onClick={() => void all()} className={buttonClasses("secondary", true, true)}>
+    <button
+      type="button"
+      onClick={() => void all()}
+      className={buttonClasses("secondary", true, true)}
+      data-testid="download-all"
+    >
       <Download aria-hidden="true" className="size-5" strokeWidth={1.75} />
       Download all
     </button>

@@ -1,7 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
 import * as trust from "./fixtures-trust";
-import { capture, expectAccessible, fakeApi, signIn, watchConsole, type Answer } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  onPhone,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 /**
  * The live session and All sessions in every state (web/DESIGN.md "States"), light and dark, phone and laptop. The
@@ -38,6 +49,12 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => checkConsole());
 
 const open = (session: Session) => `/session/?id=${session.id}`;
+/** The session screen says which state it's in; its headline is the state's own words. */
+const inState = (page: Page, state: string) =>
+  expect(page.getByTestId("session")).toHaveAttribute("data-state", state);
+/** "How did it go?": rated or not, open or closed. */
+const rating = (page: Page) => region(page, "rating-title");
+const star = (page: Page, stars: number) => rating(page).locator(`button[value="${stars}"]`);
 
 test.describe("a session", () => {
   test("running, live, with its logs and checkpoints", async ({ page }, info) => {
@@ -46,26 +63,27 @@ test.describe("a session", () => {
     // A phone's title says what it is doing and where; a laptop's dark tile names the service, with the GPU in its own tile.
     await expect(
       page.getByRole("heading", {
-        name: info.project.name.includes("phone") ? "Fine-tuning on an RTX 4080 Laptop" : "Fine-tune a model",
+        name: onPhone(info) ? words("Fine-tuning on an RTX 4080 Laptop") : words("Fine-tune a model"),
       }),
     ).toBeVisible();
-    await expect(page.getByText("Started 22 min ago")).toBeVisible();
+    await inState(page, "RUNNING");
+    await expect(page.getByText(words("Started 22 min ago"))).toBeVisible();
     await expect(page.locator("[data-pulse]")).toBeVisible();
-    await expect(page.getByText("of about 45 min")).toBeVisible();
-    await expect(page.getByText("₹3.08").first()).toBeVisible();
-    await expect(page.getByText("RTX 4080 Laptop · 12 GB")).toBeVisible();
-    await expect(page.getByText("97% busy · 71°C")).toBeVisible();
-    await expect(page.getByText(/^Last checkpoint saved/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Stop session" })).toBeVisible();
-    await expect(page.getByText(/Live, updated/)).toBeVisible();
-    if (info.project.name.includes("laptop")) {
-      await expect(page.getByText("GPU found")).toBeVisible();
+    await expect(page.getByText(words("of about 45 min"))).toBeVisible();
+    await expect(page.getByText(words("₹3.08")).first()).toBeVisible();
+    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
+    await expect(page.getByText(words("97% busy · 71°C"))).toBeVisible();
+    await expect(page.getByText(words(/^Last checkpoint saved/))).toBeVisible();
+    await expect(page.getByTestId("stop")).toBeVisible();
+    await expect(page.getByTestId("live")).toBeVisible();
+    if (!onPhone(info)) {
+      await expect(page.locator('[data-stop="gpu"]')).toHaveAttribute("data-state", "done");
       // The running fine-tune holds a model and its data, each 46 MB here (one answer for every upload): the route says what
       // they come to together, where it once said the first one's size.
-      await expect(page.getByText("92 MB · 2 files")).toBeVisible();
-      await expect(page.getByTestId("log-panel")).toContainText("loading the model in 4-bit");
+      await expect(page.locator('[data-stop="data"]')).toContainText(words("92 MB · 2 files"));
+      await expect(page.getByTestId("log-panel")).toContainText(words("loading the model in 4-bit"));
     } else {
-      await expect(page.getByRole("button", { name: /^Logs/ })).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator('[aria-controls="logs-panel"]')).toHaveAttribute("aria-expanded", "false");
     }
     await expectAccessible(page);
     await capture(page, info, "session-running");
@@ -83,22 +101,20 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", open(data.foundWithTwoInputs));
-    if (info.project.name.includes("laptop")) {
+    if (!onPhone(info)) {
       // Your request: a line for each input, with its own size; the route's Uploaded step, both together.
-      const request = page.getByRole("region", { name: "Your request" });
-      await expect(request).toContainText("Your model");
-      await expect(request).toContainText("my-llm · 4.2 GB · 9 files");
-      await expect(request).toContainText("Your training data");
-      await expect(request).toContainText("train.jsonl · 68 KB");
-      await expect(page.getByRole("listitem").filter({ hasText: "Uploaded" })).toContainText(
-        "4.2 GB · 10 files",
-      );
+      const request = region(page, "request-title");
+      await expect(request).toContainText(words("Your model"));
+      await expect(request).toContainText(words("my-llm · 4.2 GB · 9 files"));
+      await expect(request).toContainText(words("Your training data"));
+      await expect(request).toContainText(words("train.jsonl · 68 KB"));
+      await expect(page.locator('[data-stop="data"]')).toContainText(words("4.2 GB · 10 files"));
     } else {
       await expect(
-        page.getByRole("listitem").filter({ hasText: "Your model · 4.2 GB · 9 files" }),
+        page.getByRole("listitem").filter({ hasText: words("Your model · 4.2 GB · 9 files") }),
       ).toBeVisible();
       await expect(
-        page.getByRole("listitem").filter({ hasText: "Your training data · 68 KB" }),
+        page.getByRole("listitem").filter({ hasText: words("Your training data · 68 KB") }),
       ).toBeVisible();
     }
     await expectAccessible(page);
@@ -109,8 +125,8 @@ test.describe("a session", () => {
     test.skip(info.project.name.includes("laptop"), "the logs are open on a laptop already");
     await fakeApi(page, api(data.running));
     await signIn(page, "asha", open(data.running));
-    await page.getByRole("button", { name: /^Logs/ }).click();
-    await expect(page.getByTestId("log-panel")).toContainText("epoch 1 step");
+    await page.locator('[aria-controls="logs-panel"]').click();
+    await expect(page.getByTestId("log-panel")).toContainText(words("epoch 1 step"));
     await expectAccessible(page);
     await capture(page, info, "session-running-logs");
   });
@@ -138,33 +154,30 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", open(data.running));
-    await page.getByRole("button", { name: "Stop session" }).click();
-    const dialog = page.getByRole("dialog", { name: "Stop this session?" });
-    await expect(dialog).toContainText("It saves a checkpoint and stops. Charging ends");
+    await page.getByTestId("stop").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(words("It saves a checkpoint and stops. Charging ends"));
     // On a phone the dialog's button opens under the finger that pressed Stop: hovered, it must keep its contrast.
-    await dialog.getByRole("button", { name: "Stop the session" }).hover();
+    await dialog.getByTestId("confirm").hover();
     await expectAccessible(page);
     await page.mouse.move(0, 0);
     await capture(page, info, "session-stop-dialog");
-    await dialog.getByRole("button", { name: "Stop the session" }).click();
+    await dialog.getByTestId("confirm").click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText("Saving a last checkpoint and its outputs…")).toBeVisible();
+    await inState(page, "FINISHING");
   });
 
   test("finding its GPU", async ({ page }, info) => {
     await fakeApi(page, api(data.finding));
     await signIn(page, "asha", open(data.finding));
-    await expect(page.getByRole("heading", { name: "Finding your GPU" })).toBeVisible();
-    await expect(page.getByText("Usually under a minute.", { exact: false })).toBeVisible();
-    if (info.project.name.includes("phone")) {
-      await expect(page.getByText("File to echo · 46 MB")).toBeVisible();
+    await inState(page, "REQUESTED");
+    if (onPhone(info)) {
+      await expect(page.getByText(words("File to echo · 46 MB"))).toBeVisible();
     } else {
-      await expect(
-        page.getByRole("region", { name: "Your request" }).getByText("dataset.jsonl"),
-      ).toBeVisible();
+      await expect(region(page, "request-title")).toContainText(words("dataset.jsonl"));
     }
-    await expect(page.getByText("Nothing is charged until it runs").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cancel request" })).toBeVisible();
+    await expect(page.getByText(words("Nothing is charged until it runs")).first()).toBeVisible();
+    await expect(page.getByTestId("cancel-request")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-finding");
   });
@@ -198,14 +211,11 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", open(data.finding));
-    await page.getByRole("button", { name: "Cancel request" }).click();
-    await expect(page.getByRole("heading", { name: "Cancelled" })).toBeVisible();
-    await expect(page.getByText("You cancelled it before it started.")).toBeVisible();
-    await expect(page.getByText("Nothing was charged")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute(
-      "href",
-      /template=qlora-finetune&from=/,
-    );
+    await page.getByTestId("cancel-request").click();
+    await inState(page, "CANCELLED");
+    await expect(page.getByText(words("You cancelled it before it started."))).toBeVisible();
+    await expect(page.getByText(words("Nothing was charged"))).toBeVisible();
+    await expect(page.getByTestId("again")).toHaveAttribute("href", /template=qlora-finetune&from=/);
     await expectAccessible(page);
     await capture(page, info, "session-cancelled-while-finding");
   });
@@ -213,10 +223,9 @@ test.describe("a session", () => {
   test("its GPU found, starting", async ({ page }, info) => {
     await fakeApi(page, api(data.found));
     await signIn(page, "asha", open(data.found));
-    await expect(page.getByRole("heading", { name: "GPU found" })).toBeVisible();
-    await expect(page.getByText("RTX 4080 Laptop · 12 GB")).toBeVisible();
-    await expect(page.getByText("Starting…")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cancel request" })).toBeVisible();
+    await inState(page, "PROVISIONING");
+    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
+    await expect(page.getByTestId("cancel-request")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-found");
   });
@@ -226,7 +235,7 @@ test.describe("a session", () => {
     await signIn(page, "asha", open(data.movedLive));
     await expect(
       page.getByText(
-        /Moved to another host and resumed from checkpoint \d+\. The lost minutes aren't charged\./,
+        words(/Moved to another host and resumed from checkpoint \d+\. The lost minutes aren't charged\./),
       ),
     ).toBeVisible();
     await expectAccessible(page);
@@ -236,7 +245,7 @@ test.describe("a session", () => {
   test("with credit running low", async ({ page }, info) => {
     await fakeApi(page, api(data.lowCreditRunning, { "/v1/wallet": { json: data.low.wallet } }));
     await signIn(page, "asha", open(data.lowCreditRunning));
-    await expect(page.getByText("Credit is low.", { exact: false })).toBeVisible();
+    await expect(page.getByTestId("low-credit")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-low-credit");
   });
@@ -244,8 +253,8 @@ test.describe("a session", () => {
   test("when its live updates stop", async ({ page }, info) => {
     await fakeApi(page, api(data.running, { "/v1/sessions/[^/]+/events": { status: 503 } }));
     await signIn(page, "asha", open(data.running));
-    await expect(page.getByText(/Live updates stopped · updated .* · reconnecting…/)).toBeVisible();
-    await expect(page.getByText(/Live, updated/)).toHaveCount(0);
+    await expect(page.getByTestId("stale")).toBeVisible();
+    await expect(page.getByTestId("live")).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "session-stream-down");
   });
@@ -255,15 +264,17 @@ test.describe("a session", () => {
     const offered: Session = { ...data.completed, templateId: "qlora-finetune" };
     await fakeApi(page, api(offered));
     await signIn(page, "asha", open(offered));
-    await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /result\.json/ })).toBeVisible();
+    await inState(page, "COMPLETED");
+    const files = region(page, "outputs-title").locator("li a");
+    await expect(files).toHaveCount(data.outputs.files.length);
+    await expect(files.first()).toContainText(data.outputs.files[0]!.path);
     // Two files, so one button downloads them all, and each is a row of its own.
-    await expect(page.getByRole("button", { name: "Download all" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Run again" })).toHaveAttribute("href", /from=/);
-    await expect(page.getByText("Charged", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("download-all")).toBeVisible();
+    await expect(page.getByTestId("again")).toHaveAttribute("href", /from=/);
+    await expect(page.getByText(words("Charged"), { exact: true })).toBeVisible();
     // It ran 22 seconds: under a minute, so there's nothing to rate, though a problem can still be reported.
-    await expect(page.getByRole("heading", { name: "How did it go?" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Report a problem/ })).toBeVisible();
+    await expect(rating(page)).toHaveCount(0);
+    await expect(page.getByTestId("report")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-completed");
   });
@@ -271,9 +282,9 @@ test.describe("a session", () => {
   test("done, as a test job: outputs, and no Run again, since Book doesn't offer it", async ({ page }) => {
     await fakeApi(page, api(data.completed));
     await signIn(page, "asha", open(data.completed));
-    await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Download all" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Run again" })).toHaveCount(0);
+    await inState(page, "COMPLETED");
+    await expect(page.getByTestId("download-all")).toBeVisible();
+    await expect(page.getByTestId("again")).toHaveCount(0);
   });
 
   test("done: rated with one tap, then a comment added", async ({ page }, info) => {
@@ -302,20 +313,19 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", open(data.unreportedSession));
-    await expect(page.getByRole("heading", { name: "How did it go?" })).toBeVisible();
-    await expect(page.getByText("Optional. It helps us look after hosts.")).toBeVisible();
+    await expect(rating(page)).toHaveAttribute("data-rated", "false");
+    await expect(rating(page)).toHaveAttribute("data-state", "open");
     await expectAccessible(page);
     await capture(page, info, "session-rating");
 
-    await page.getByRole("button", { name: "4 stars" }).click();
-    await expect(page.getByRole("heading", { name: "Thanks for rating" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "4 stars" })).toHaveAttribute("aria-pressed", "true");
+    await star(page, 4).click();
+    await expect(rating(page)).toHaveAttribute("data-rated", "true");
+    await expect(star(page, 4)).toHaveAttribute("aria-pressed", "true");
     expect(posted).toEqual([{ stars: 4 }]);
-    await expect(page.getByText(/You can change it until/)).toBeVisible();
-    const comment = page.getByLabel("Comment (optional)");
+    const comment = page.locator("#rating-comment");
     await expect(comment).toBeVisible();
     await comment.fill("Started in seconds.");
-    const save = page.getByRole("button", { name: "Save comment" });
+    const save = rating(page).locator('button[type="submit"]');
     await save.click();
     // The button is disabled while the save is on its way too, so being disabled doesn't mean the server has it: wait
     // for the request itself, then for the answer (not busy, and disabled because the comment matches the server's).
@@ -326,8 +336,8 @@ test.describe("a session", () => {
     await capture(page, info, "session-rating-comment");
 
     // Changing it is another tap.
-    await page.getByRole("button", { name: "2 stars" }).click();
-    await expect(page.getByRole("button", { name: "2 stars" })).toHaveAttribute("aria-pressed", "true");
+    await star(page, 2).click();
+    await expect(star(page, 2)).toHaveAttribute("aria-pressed", "true");
     expect(posted.at(-1)).toEqual({ stars: 2, comment: "Started in seconds." });
   });
 
@@ -339,9 +349,9 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", open(data.unreportedSession));
-    await expect(page.getByRole("heading", { name: "Thanks for rating" })).toBeVisible();
-    await expect(page.getByRole("group", { name: "You gave 4 out of 5 stars" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Edit your comment" })).toBeVisible();
+    await expect(rating(page)).toHaveAttribute("data-rated", "true");
+    await expect(star(page, 4)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("edit-comment")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-rating-given");
 
@@ -352,9 +362,9 @@ test.describe("a session", () => {
       }),
     );
     await page.reload();
-    await expect(page.getByRole("heading", { name: "You rated this session" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "5 stars" })).toBeDisabled();
-    await expect(page.getByText(/It closed on/)).toBeVisible();
+    await expect(rating(page)).toHaveAttribute("data-state", "closed");
+    await expect(rating(page)).toHaveAttribute("data-rated", "true");
+    await expect(star(page, 5)).toBeDisabled();
     await expectAccessible(page);
     await capture(page, info, "session-rating-closed");
   });
@@ -376,18 +386,19 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", open(data.unreportedSession));
-    await page.getByRole("button", { name: /Report a problem/ }).click();
-    const sheet = page.getByRole("dialog", { name: "Report a problem" });
-    await expect(sheet).toContainText("We'll reply within 2 days.");
-    await expect(sheet.getByRole("button", { name: "Send report" })).toBeDisabled();
-    await sheet.getByRole("button", { name: /The output was wrong/ }).click();
-    await sheet.getByLabel("Tell us more (optional)").fill("The adapter file is empty.");
+    await page.getByTestId("report").click();
+    const sheet = page.getByRole("dialog");
+    // What we promise, word for word.
+    await expect(sheet).toContainText(words("We'll reply within 2 days."));
+    const send = sheet.locator('button[type="submit"]');
+    await expect(send).toBeDisabled();
+    await sheet.locator('button[value="wrong_output"]').click();
+    await sheet.getByRole("textbox").fill("The adapter file is empty.");
     await expectAccessible(page);
     await capture(page, info, "session-report-sheet");
-    await sheet.getByRole("button", { name: "Send report" }).click();
-    await expect(page.getByRole("dialog", { name: "Report sent" })).toContainText(
-      "We'll reply within 2 days.",
-    );
+    await send.click();
+    await expect(sheet.getByTestId("done")).toBeVisible();
+    await expect(sheet).toContainText(words("We'll reply within 2 days."));
     expect(sent).toEqual({
       sessionId: data.unreportedSession.id,
       reason: "wrong_output",
@@ -395,11 +406,10 @@ test.describe("a session", () => {
     });
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     await expectAccessible(page);
-    await page.getByRole("button", { name: "Done" }).click();
-    const row = page.getByRole("link", { name: /Your report is open/ });
+    await sheet.getByTestId("done").click();
+    const row = linkTo(page, "/account/reports/");
     await expect(row).toBeVisible();
-    await expect(row).toContainText("We'll reply within 2 days.");
-    await expect(row).toHaveAttribute("href", "/account/reports/");
+    await expect(row).toContainText(words("We'll reply within 2 days."));
     await expectAccessible(page);
     await capture(page, info, "session-report-open");
   });
@@ -413,11 +423,11 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "ravi", open(data.reportedSession));
-    const row = page.getByRole("link", { name: /Report resolved/ });
-    await expect(row).toContainText("Report resolved: ₹1.00 refunded");
-    await expect(row).toContainText("The adapter was empty because the job stopped early on our host.");
+    const row = linkTo(page, "/account/reports/");
+    await expect(row).toContainText(words("Report resolved: ₹1.00 refunded"));
+    await expect(row).toContainText(trust.disputeRefunded.resolutionReason!);
     // The charge is net of the refund: 30 minutes at 10 paise, less 100 paise.
-    await expect(page.getByText("₹2.00").first()).toBeVisible();
+    await expect(page.getByText(words("₹2.00")).first()).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-report-refunded");
   });
@@ -425,9 +435,9 @@ test.describe("a session", () => {
   test("a report can be sent for a session that failed, with nothing to rate", async ({ page }, info) => {
     await fakeApi(page, api(data.failed));
     await signIn(page, "asha", open(data.failed));
-    await expect(page.getByRole("heading", { name: "It stopped with an error" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Report a problem/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "How did it go?" })).toHaveCount(0);
+    await inState(page, "FAILED");
+    await expect(page.getByTestId("report")).toBeVisible();
+    await expect(rating(page)).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "session-failed-report");
   });
@@ -435,17 +445,18 @@ test.describe("a session", () => {
   test("a session cancelled before it ran has nothing to rate or report", async ({ page }) => {
     await fakeApi(page, api(data.cancelled));
     await signIn(page, "asha", open(data.cancelled));
-    await expect(page.getByRole("heading", { name: "Cancelled" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Report a problem/ })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "How did it go?" })).toHaveCount(0);
+    await inState(page, "CANCELLED");
+    await expect(page.getByTestId("report")).toHaveCount(0);
+    await expect(rating(page)).toHaveCount(0);
   });
 
   test("failed, with why in plain words", async ({ page }, info) => {
     await fakeApi(page, api(data.failed));
     await signIn(page, "asha", open(data.failed));
-    await expect(page.getByRole("heading", { name: "It stopped with an error" })).toBeVisible();
-    await expect(page.getByText("The job ran out of memory.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute("href", /from=/);
+    await inState(page, "FAILED");
+    // Why, in plain words: the words are what this test is for.
+    await expect(page.getByText(words("The job ran out of memory."))).toBeVisible();
+    await expect(page.getByTestId("again")).toHaveAttribute("href", /from=/);
     await expectAccessible(page);
     await capture(page, info, "session-failed");
   });
@@ -453,9 +464,9 @@ test.describe("a session", () => {
   test("when no GPU took it", async ({ page }, info) => {
     await fakeApi(page, api(data.noHostFree));
     await signIn(page, "asha", open(data.noHostFree));
-    await expect(page.getByRole("heading", { name: "No GPU was free" })).toBeVisible();
-    await expect(page.getByText("Nothing was charged")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Try again" })).toBeVisible();
+    await inState(page, "NO_HOST_FREE");
+    await expect(page.getByText(words("Nothing was charged"))).toBeVisible();
+    await expect(page.getByTestId("again")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-no-host");
   });
@@ -463,9 +474,9 @@ test.describe("a session", () => {
   test("cancelled before it started", async ({ page }, info) => {
     await fakeApi(page, api(data.cancelled));
     await signIn(page, "asha", open(data.cancelled));
-    await expect(page.getByRole("heading", { name: "Cancelled" })).toBeVisible();
-    await expect(page.getByText("You cancelled it before it started.")).toBeVisible();
-    await expect(page.getByText("Nothing was charged")).toBeVisible();
+    await inState(page, "CANCELLED");
+    await expect(page.getByText(words("You cancelled it before it started."))).toBeVisible();
+    await expect(page.getByText(words("Nothing was charged"))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-cancelled");
   });
@@ -476,7 +487,7 @@ test.describe("a session", () => {
       api(data.running, { "/v1/sessions/[^/]+": "hold", "/v1/sessions/[^/]+/events": "hold" }),
     );
     await signIn(page, "asha", open(data.running));
-    await expect(page.getByLabel("Loading this session")).toBeVisible();
+    await expect(page.getByTestId("loading")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-loading");
   });
@@ -490,7 +501,7 @@ test.describe("a session", () => {
       }),
     );
     await signIn(page, "asha", "/session/?id=01a11300-0000-7000-8000-00000000dead");
-    await expect(page.getByText(/couldn't find this session/)).toBeVisible();
+    await expect(page.getByTestId("error")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "session-not-found");
   });
@@ -514,7 +525,9 @@ test.describe("all sessions", () => {
   test("active", async ({ page }, info) => {
     await fakeApi(page, list());
     await signIn(page, "asha", "/sessions/");
-    await expect(page.getByRole("link", { name: /Fine-tune your model.*Running/ })).toBeVisible();
+    const row = linkTo(page, `/session/?id=${data.running.id}`).filter({ visible: true }).first();
+    await expect(row).toBeVisible();
+    await expect(row.locator("[data-state]")).toHaveAttribute("data-state", "RUNNING");
     await expectAccessible(page);
     await capture(page, info, "sessions-active");
   });
@@ -522,18 +535,19 @@ test.describe("all sessions", () => {
   test("ended, a page at a time", async ({ page }, info) => {
     await fakeApi(page, list());
     await signIn(page, "asha", "/sessions/?show=ended");
-    await expect(page.getByRole("button", { name: "Show more" })).toBeVisible();
+    const more = page.getByTestId("show-more");
+    await expect(more).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "sessions-ended");
-    await page.getByRole("button", { name: "Show more" }).click();
-    await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
+    await more.click();
+    await expect(more).toHaveCount(0);
     await expect(page.locator("main li")).toHaveCount(data.asha.sessions.length - 1);
   });
 
   test("with nothing running", async ({ page }, info) => {
     await fakeApi(page, list({ "/v1/sessions": { json: { sessions: [], nextCursor: null } } }));
     await signIn(page, "asha", "/sessions/");
-    await expect(page.getByText("Nothing running")).toBeVisible();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "sessions-empty");
   });
@@ -541,7 +555,7 @@ test.describe("all sessions", () => {
   test("while loading", async ({ page }, info) => {
     await fakeApi(page, list({ "/v1/sessions": "hold" }));
     await signIn(page, "asha", "/sessions/");
-    await expect(page.getByLabel("Loading your sessions")).toBeVisible();
+    await expect(page.getByTestId("loading")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "sessions-loading");
   });
@@ -549,7 +563,7 @@ test.describe("all sessions", () => {
   test("when they can't load", async ({ page }, info) => {
     await fakeApi(page, list({ "/v1/sessions": { status: 503 } }));
     await signIn(page, "asha", "/sessions/");
-    await expect(page.getByText(/couldn't load your sessions/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("error")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "sessions-error");
   });

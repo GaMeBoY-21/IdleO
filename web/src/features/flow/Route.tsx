@@ -4,6 +4,8 @@ import { cn } from "@/lib/cn";
 
 /** One stop on a session's route: done, the current one, one still to come, or where it ends. */
 export interface Stop {
+  /** Which stop it is, whatever its words: a session's progress names its own. */
+  id?: "data" | "gpu" | "running" | "outputs";
   title: ReactNode;
   detail?: ReactNode;
   state: "done" | "current" | "next" | "end";

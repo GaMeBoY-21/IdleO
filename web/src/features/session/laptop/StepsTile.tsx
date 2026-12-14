@@ -48,13 +48,15 @@ export function StepsTile({
       <ol className="grid cols-steps gap-4">
         {stops.map((stop, index) => {
           const fill = percent(stop);
-          const running = stop.title === "Running" && stop.state === "current";
+          const running = stop.id === "running" && stop.state === "current";
           const detail =
             running && signals.step ? `step ${signals.step.at} of ${signals.step.of}` : (stop.detail ?? "");
           return (
             <li
               key={index}
               aria-current={stop.state === "current" ? "step" : undefined}
+              data-stop={stop.id}
+              data-state={stop.state}
               className="flex flex-col gap-2"
             >
               <span aria-hidden="true" className="relative h-1.5 overflow-hidden rounded-full bg-hairline">

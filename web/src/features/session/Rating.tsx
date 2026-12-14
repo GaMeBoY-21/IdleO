@@ -53,7 +53,13 @@ export function Rating({
     );
 
   return (
-    <Tile as="section" aria-labelledby="rating-title" className="flex flex-col gap-1">
+    <Tile
+      as="section"
+      aria-labelledby="rating-title"
+      className="flex flex-col gap-1"
+      data-state={closed ? "closed" : "open"}
+      data-rated={hasRating}
+    >
       <h2 id="rating-title" className="text-section">
         {hasRating
           ? closed
@@ -72,7 +78,7 @@ export function Rating({
         />
         {/* In the stars' own row, so it arriving adds no height. */}
         {known && !closed && hasRating && !commentOpen && (
-          <Button variant="quiet" onClick={() => setDraft(saved)}>
+          <Button variant="quiet" onClick={() => setDraft(saved)} data-testid="edit-comment">
             {saved === "" ? "Add a comment" : "Edit your comment"}
           </Button>
         )}
@@ -123,6 +129,7 @@ function StarRow({
             disabled={disabled}
             aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
             aria-pressed={value === star}
+            value={star}
             onClick={() => onPick(star)}
             className="flex size-touch items-center justify-center rounded-control hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent"
           >

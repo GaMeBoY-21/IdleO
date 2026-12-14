@@ -120,6 +120,7 @@ export default defineConfig(
       "e2e/credit-screens.spec.ts",
       "e2e/account-screens.spec.ts",
       "e2e/book-screens.spec.ts",
+      "e2e/session-screens.spec.ts",
     ],
     rules: { "idleo/no-copy-locators": "error" },
   },

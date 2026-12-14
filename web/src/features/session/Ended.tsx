@@ -72,7 +72,7 @@ export function Ended({
   // A finished session's "Run again" is plain, at the end of its tiles: its one primary action, Download, is in the
   // outputs tile. Only "Try again" is held at the foot of a phone, where nothing else is.
   const runAgain = (
-    <Link href={bookFrom(session)} className={buttonClasses("ghost", true, true)}>
+    <Link href={bookFrom(session)} className={buttonClasses("ghost", true, true)} data-testid="again">
       Run again
     </Link>
   );
@@ -84,7 +84,7 @@ export function Ended({
     )
   ) : (
     <ActionFoot laptop={laptop} note={null}>
-      <Link href={bookFrom(session)} className={buttonClasses("primary", true, true)}>
+      <Link href={bookFrom(session)} className={buttonClasses("primary", true, true)} data-testid="again">
         Try again
       </Link>
     </ActionFoot>
