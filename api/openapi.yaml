@@ -3171,6 +3171,298 @@ paths:
         idToken: []
       tags:
       - adminSessionRecords
+  /admin/v1/message-reports:
+    get:
+      operationId: adminMessageReportsList
+      parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: reason
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: user
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sort
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageReportPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-reports/{id}:
+    get:
+      operationId: adminMessageReportsGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageReport"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-reports/{id}/messages/{messageId}/hide:
+    post:
+      operationId: adminMessageReportsHide
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminHideMessage"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageReport"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-reports/{id}/resolve:
+    post:
+      operationId: adminMessageReportsResolve
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminResolveMessageReport"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageReport"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-reports/{id}/restrict:
+    post:
+      operationId: adminMessageReportsRestrict
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRestrictMessages"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageReport"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-reports/{id}/thread:
+    post:
+      operationId: adminMessageReportsReadThread
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReadThread"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-reports/{id}/warn:
+    post:
+      operationId: adminMessageReportsWarn
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminWarnForMessages"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessageReport"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
+  /admin/v1/message-restrictions/{userId}/lift:
+    post:
+      operationId: adminMessageReportsLift
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLiftMessageRestriction"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMessagesParty"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMessageReports
   /admin/v1/money/liabilities:
     get:
       operationId: adminMoneyReportsLiabilities
@@ -9349,6 +9641,322 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - waysIn
+  /v1/messages/events:
+    get:
+      operationId: messagesEvents
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/MessagesEvent"
+          description: "Server-Sent Events. `event: messages` carries the unread count\
+            \ (MessagesEvent): sent on connect, then whenever a thread of the caller's\
+            \ changes; read the threads again then. A comment line keeps a quiet stream\
+            \ open. The stream closes after 10 minutes: reconnect with a fresh token.\
+            \ At most 4 open at once (too-many-streams)."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/sessions/{sessionId}:
+    get:
+      operationId: messagesForSession
+      parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/threads:
+    get:
+      operationId: messagesThreads
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThreadList"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/threads/{id}:
+    get:
+      operationId: messagesThread
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/threads/{id}/block:
+    delete:
+      operationId: messagesUnblock
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+    put:
+      operationId: messagesBlock
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/threads/{id}/messages:
+    get:
+      operationId: messagesMessages
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: before
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadMessages"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+    post:
+      operationId: messagesSend
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "A unique key for this create request, 1 to 255 visible ASCII\
+          \ characters. A repeat returns the first response; the same key with a different\
+          \ body is refused."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/threads/{id}/read:
+    post:
+      operationId: messagesMarkRead
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkReadRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/threads/{id}/reports:
+    post:
+      operationId: messagesReport
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "A unique key for this create request, 1 to 255 visible ASCII\
+          \ characters. A repeat returns the first response; the same key with a different\
+          \ body is refused."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportMessagesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
+  /v1/messages/unread:
+    get:
+      operationId: messagesUnread
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadMessages"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messages
   /v1/notifications:
     get:
       operationId: inboxList
@@ -13016,6 +13624,15 @@ components:
       - hosts
       - offlineDay
       - stragglers
+    AdminHideMessage:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
     AdminHost:
       type: object
       properties:
@@ -13906,6 +14523,15 @@ components:
       - hostPayablePaise
       - renterFreePaise
       - renterPurchasedPaise
+    AdminLiftMessageRestriction:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
     AdminMacro:
       type: object
       properties:
@@ -14063,6 +14689,157 @@ components:
             $ref: "#/components/schemas/AdminMentionable"
       required:
       - admins
+    AdminMessageReport:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        details:
+          type:
+          - string
+          - "null"
+        host:
+          $ref: "#/components/schemas/AdminMessagesParty"
+        id:
+          type: string
+          format: uuid
+        messageId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        outcome:
+          type:
+          - string
+          - "null"
+        reason:
+          type: string
+        renter:
+          $ref: "#/components/schemas/AdminMessagesParty"
+        reported:
+          type: string
+          format: uuid
+        reporter:
+          type: string
+        resolvedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        state:
+          type: string
+        threadId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+      required:
+      - createdAt
+      - host
+      - id
+      - reason
+      - renter
+      - reported
+      - reporter
+      - state
+      - threadId
+      - version
+    AdminMessageReportPage:
+      type: object
+      properties:
+        nextCursor:
+          type:
+          - string
+          - "null"
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMessageReportRow"
+      required:
+      - reports
+    AdminMessageReportRow:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        messageId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        outcome:
+          type:
+          - string
+          - "null"
+        reason:
+          type: string
+        reported:
+          type: string
+          format: uuid
+        reporter:
+          type: string
+        resolvedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        state:
+          type: string
+        threadId:
+          type: string
+          format: uuid
+      required:
+      - createdAt
+      - id
+      - reason
+      - reported
+      - reporter
+      - state
+      - threadId
+    AdminMessageThread:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminThreadMessage"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionChip"
+      required:
+      - id
+      - messages
+      - sessions
+    AdminMessagesParty:
+      type: object
+      properties:
+        deleted:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        restrictedUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
+        username:
+          type:
+          - string
+          - "null"
+      required:
+      - deleted
+      - id
     AdminMoneyReport:
       type: object
       properties:
@@ -15374,6 +16151,15 @@ components:
             $ref: "#/components/schemas/AdminRating"
       required:
       - ratings
+    AdminReadThread:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
     AdminReason:
       type: object
       properties:
@@ -15512,6 +16298,34 @@ components:
       - amountPaise
       - refundId
       - status
+    AdminResolveMessageReport:
+      type: object
+      properties:
+        outcome:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - outcome
+      - reason
+    AdminRestrictMessages:
+      type: object
+      properties:
+        days:
+          type: integer
+          format: int32
+          maximum: 90
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - days
+      - reason
     AdminRevealed:
       type: object
       properties:
@@ -16599,6 +17413,44 @@ components:
       required:
       - exports
       - packs
+    AdminThreadMessage:
+      type: object
+      properties:
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        hiddenAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        reported:
+          type: boolean
+        sender:
+          type: string
+        sessionId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        version:
+          type: integer
+          format: int64
+      required:
+      - body
+      - createdAt
+      - id
+      - kind
+      - reported
+      - sender
+      - version
     AdminTicket:
       type: object
       properties:
@@ -17035,6 +17887,15 @@ components:
       - refundedMinutes
       - refundedPaise
       - waivedFrom
+    AdminWarnForMessages:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
     ApiKeyList:
       type: object
       properties:
@@ -20022,6 +20883,14 @@ components:
           - "null"
           maxLength: 40
           minLength: 0
+    MarkReadRequest:
+      type: object
+      properties:
+        upTo:
+          type: string
+          format: uuid
+      required:
+      - upTo
     MarketSettingsRequest:
       type: object
       properties:
@@ -20140,6 +21009,90 @@ components:
       - status
       - unlocked
       - unreadNotifications
+    MessageOther:
+      type: object
+      properties:
+        deleted:
+          type: boolean
+        username:
+          type:
+          - string
+          - "null"
+      required:
+      - deleted
+    MessageThread:
+      type: object
+      properties:
+        activeAt:
+          type: string
+          format: date-time
+        blockedByMe:
+          type: boolean
+        blockedByThem:
+          type: boolean
+        gpu:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+          format: uuid
+        lastMessage:
+          oneOf:
+          - $ref: "#/components/schemas/ThreadMessage"
+          - type: "null"
+        me:
+          type: string
+          enum:
+          - renter
+          - host
+        other:
+          $ref: "#/components/schemas/MessageOther"
+        paused:
+          type: boolean
+        restrictedUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadSession"
+        unread:
+          type: integer
+          format: int32
+      required:
+      - activeAt
+      - blockedByMe
+      - blockedByThem
+      - id
+      - me
+      - other
+      - paused
+      - sessions
+      - unread
+    MessageThreadList:
+      type: object
+      properties:
+        nextCursor:
+          type:
+          - string
+          - "null"
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageThread"
+      required:
+      - threads
+    MessagesEvent:
+      type: object
+      properties:
+        unread:
+          type: integer
+          format: int32
+      required:
+      - unread
     MonthUsage:
       type: object
       properties:
@@ -21151,6 +22104,10 @@ components:
           - /problems/username-reserved
           - /problems/username-invalid
           - /problems/username-change-too-soon
+          - /problems/message-holds-contact-details
+          - /problems/messages-blocked
+          - /problems/messages-restricted
+          - /problems/too-many-messages
           - /problems/fresh-sign-in-required
           - /problems/number-check-required
           - /problems/email-required
@@ -21632,6 +22589,30 @@ components:
           minLength: 0
       required:
       - message
+    ReportMessagesRequest:
+      type: object
+      properties:
+        details:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+          minLength: 0
+        messageId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - spam
+          - abuse
+          - pay_outside
+          - unsafe_or_illegal
+          - other
+      required:
+      - reason
     RetryPayout:
       type: object
       properties:
@@ -21858,6 +22839,20 @@ components:
       required:
       - code
       - message
+    SendMessageRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 8000
+          minLength: 0
+        sessionId:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - body
     ServiceResponse:
       type: object
       properties:
@@ -21903,6 +22898,22 @@ components:
       - attempt
       - completedAt
       - seq
+    SessionChip:
+      type: object
+      properties:
+        gpu:
+          type:
+          - string
+          - "null"
+        sessionId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+      required:
+      - sessionId
+      - startedAt
     SessionGpu:
       type: object
       properties:
@@ -22733,6 +23744,65 @@ components:
       - params
       - questions
       - service
+    ThreadMessage:
+      type: object
+      properties:
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - text
+          - renamed
+          - erased
+        mine:
+          type: boolean
+        sessionId:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - body
+      - createdAt
+      - id
+      - kind
+      - mine
+    ThreadMessages:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadMessage"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - messages
+    ThreadSession:
+      type: object
+      properties:
+        gpu:
+          type:
+          - string
+          - "null"
+        sessionId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+      required:
+      - sessionId
+      - startedAt
     Ticket:
       type: object
       properties:
@@ -22905,6 +23975,14 @@ components:
       - code
       - label
     Unread:
+      type: object
+      properties:
+        unread:
+          type: integer
+          format: int32
+      required:
+      - unread
+    UnreadMessages:
       type: object
       properties:
         unread:

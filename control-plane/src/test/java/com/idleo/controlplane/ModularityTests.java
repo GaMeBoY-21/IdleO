@@ -27,6 +27,7 @@ class ModularityTests {
                         "notifications",
                         "privacy",
                         "support",
+                        "messaging",
                         "images",
                         "console",
                         "queues",

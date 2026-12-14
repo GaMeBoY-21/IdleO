@@ -1,0 +1,99 @@
+package com.idleo.controlplane.messaging.internal;
+
+import com.idleo.controlplane.ExportRows;
+import com.idleo.controlplane.PersonalData;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * What messaging holds about a person (ADR 0037, ADR 0078, docs/reference/personal-data-map.md): their threads with the
+ * people they rented from or hosted for, and what they wrote there. The export holds their own messages and the
+ * threads' sessions, never what the other side wrote: that is the other person's. Erasure empties every message they
+ * wrote (the other side sees that one was there, not a word of it), takes their name off their reports, and deletes any
+ * restriction and their kept answers; the other side keeps what they wrote themselves.
+ */
+@Component
+class MessagingPersonalData implements PersonalData {
+
+    private final JdbcClient jdbc;
+    private final ExportRows rows;
+
+    MessagingPersonalData(JdbcClient jdbc, ExportRows rows) {
+        this.jdbc = jdbc;
+        this.rows = rows;
+    }
+
+    @Override
+    public String module() {
+        return "messaging";
+    }
+
+    @Override
+    public List<Group> summary(UUID userId) {
+        return List.of(jdbc.sql("select count(*), min(created_at), max(created_at) from messaging.messages"
+                        + " where sender_id = :user and kind = 'text'")
+                .param("user", userId)
+                .query((rs, n) -> new Group(
+                        "messages",
+                        "messages to renters and hosts",
+                        rs.getLong(1),
+                        rs.getTimestamp(2) == null ? null : rs.getTimestamp(2).toInstant(),
+                        rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant()))
+                .single());
+    }
+
+    @Override
+    public List<Part> export(UUID userId) {
+        var threads = rows.list(jdbc, """
+                select id, case when renter_id = :user then 'renter' else 'host' end as side, opened_at, active_at
+                from messaging.threads where renter_id = :user or host_id = :user order by opened_at
+                """, Map.of("user", userId));
+        for (var thread : threads) {
+            var id = UUID.fromString((String) thread.get("id"));
+            thread.put(
+                    "sessions",
+                    rows.list(
+                            jdbc,
+                            "select session_id, gpu, started_at from messaging.thread_sessions where thread_id = :thread"
+                                    + " order by started_at",
+                            Map.of("thread", id)));
+            thread.put(
+                    "sent",
+                    rows.list(
+                            jdbc,
+                            "select id, kind, body, session_id, created_at, hidden_at from messaging.messages"
+                                    + " where thread_id = :thread and sender_id = :user order by id",
+                            Map.of("thread", id, "user", userId)));
+        }
+        var reports = rows.list(jdbc, """
+                select id, thread_id, message_id, reason, details, created_at, state, outcome
+                from messaging.reports where reporter_id = :user order by created_at
+                """, Map.of("user", userId));
+        return List.of(new Part("messages", "messageThreads", threads), new Part("reports", "messageReports", reports));
+    }
+
+    @Override
+    @Transactional
+    public void erase(UUID userId, ErasureStep step) {
+        if (step != ErasureStep.DELETE_RECORDS) {
+            return;
+        }
+        // The other side keeps the line, so their history still makes sense, but not a word of it.
+        jdbc.sql("""
+                        update messaging.messages set kind = 'erased', body = '', session_id = null, sender_id = null
+                        where sender_id = :user""").param("user", userId).update();
+        jdbc.sql("update messaging.reports set reporter_id = null, details = null where reporter_id = :user")
+                .param("user", userId)
+                .update();
+        jdbc.sql("delete from messaging.restrictions where user_id = :user")
+                .param("user", userId)
+                .update();
+        jdbc.sql("delete from messaging.idempotency_keys where user_id = :user")
+                .param("user", userId)
+                .update();
+    }
+}

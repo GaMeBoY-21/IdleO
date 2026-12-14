@@ -47,6 +47,7 @@ An Owner gives roles under **Your access**, and another admin approves each gran
 | Reports (disputes): decide | yes | no | yes | yes | no | no |
 | Reports: refund | yes | no | no | no | yes | no |
 | Abuse, appeals, enforcement | yes | read | read | yes | no | read |
+| Message reports: read a reported conversation, act on it | yes | no | no | yes | no | no |
 | Images: block | yes | yes | no | yes | no | no |
 | Images: unblock (gated) | yes | no | no | yes | no | no |
 | Tickets: reply | yes | no | yes | no | no | no |
@@ -177,6 +178,11 @@ Every action works the same way:
 **Appeals**
 - **What you see:** the enforcement ladder (warn, limit, suspend, ban) and the appeals against it.
 - **Runbook:** [handling-an-appeal.md](../runbooks/handling-an-appeal.md).
+
+**Message reports**
+- **What you see:** reports of conversations between renters and hosts (ADR 0078), oldest open first; each is due within a day. A report's page shows who reported whom and why, never the conversation until you ask for it with a reason. Every reading goes in both people's access log with your name and reason.
+- **Actions:** **Hide** a message, **Warn** (the ladder's messages warning), **Restrict** their messages for 1 to 90 days (and **Lift** it early), or **Resolve** as no action, hidden, or suspended after using the ladder on their page. One report at a time; nothing here is bulk.
+- **Runbook:** [message-reports.md](../runbooks/message-reports.md).
 
 **Sanctions**
 - **What you see:** payees whose names matched the OFAC, UN or EU lists in the daily check. A match holds their payouts; it never bans.

@@ -74,6 +74,14 @@ public enum Flag {
             true,
             false,
             "Your own images are paused"),
+    MESSAGES(
+            "messages",
+            "Trust & Safety",
+            "Stops sending messages between renters and hosts. Conversations stay readable, blocking and reporting work,"
+                    + " and nothing already sent is touched.",
+            false,
+            false,
+            "Messages are paused"),
     MAINTENANCE(
             "maintenance",
             "Operations",

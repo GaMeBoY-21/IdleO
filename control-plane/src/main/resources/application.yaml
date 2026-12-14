@@ -208,6 +208,26 @@ limits:
   username-checks-per-minute: 20
   username-checks-per-hour: 120
 
+# Messages between renters and hosts (ADR 0078): what one sender may send, lower for an account under a week old; how
+# often an open stream looks for new messages; how long unread messages wait before an email, at most once an hour a
+# thread.
+messaging:
+  limits:
+    per-thread-per-minute: 6
+    per-minute: 12
+    per-day: 300
+    new-per-thread-per-minute: 3
+    new-per-minute: 6
+    new-per-day: 60
+  streams:
+    reread-every: 3s
+    keep-alive-every: 25s
+    max-open: 10m
+    max-per-person: 4
+  digests:
+    every: 5m
+    unread-for: 10m
+
 # The web app, where a CLI sign-in is approved (ADR 0025): its /cli-login/ page is the link `idleo login` shows.
 # Production sets IDENTITY_WEB_APP_URL; the prod profile refuses plain HTTP or this machine (ProductionSettingsGuard).
 identity:
@@ -677,6 +697,8 @@ retention:
     cli-logins: 7d
     invite-codes: 30d
     host-links: 7d
+    # A conversation between a renter and a host, from its last message (ADR 0078).
+    message-threads: 730d
     # Tries at an invite code and at the admin console's code; ended admin console sessions.
     activation-attempts: 1d
     admin-code-attempts: 1d

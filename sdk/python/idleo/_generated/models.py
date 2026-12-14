@@ -823,9 +823,36 @@ class Lowers(BaseModel):
     kind: str
 
 
+class MarkReadRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    up_to: Annotated[UUID, Field(alias="upTo")]
+
+
 class UnlockedEnum(Enum):
     renting = "renting"
     hosting = "hosting"
+
+
+class MessageOther(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    deleted: bool
+    username: str | None = None
+
+
+class Me(Enum):
+    renter = "renter"
+    host = "host"
+
+
+class MessagesEvent(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    unread: int
 
 
 class MoveRequest(BaseModel):
@@ -1204,6 +1231,10 @@ class Type(Enum):
     field_problems_username_reserved = "/problems/username-reserved"
     field_problems_username_invalid = "/problems/username-invalid"
     field_problems_username_change_too_soon = "/problems/username-change-too-soon"
+    field_problems_message_holds_contact_details = "/problems/message-holds-contact-details"
+    field_problems_messages_blocked = "/problems/messages-blocked"
+    field_problems_messages_restricted = "/problems/messages-restricted"
+    field_problems_too_many_messages = "/problems/too-many-messages"
     field_problems_fresh_sign_in_required = "/problems/fresh-sign-in-required"
     field_problems_number_check_required = "/problems/number-check-required"
     field_problems_email_required = "/problems/email-required"
@@ -1498,6 +1529,23 @@ class Reply(BaseModel):
     message: Annotated[str, Field(max_length=5000, min_length=0)]
 
 
+class Reason1(Enum):
+    spam = "spam"
+    abuse = "abuse"
+    pay_outside = "pay_outside"
+    unsafe_or_illegal = "unsafe_or_illegal"
+    other = "other"
+
+
+class ReportMessagesRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    details: Annotated[str | None, Field(max_length=1000, min_length=0)] = None
+    message_id: Annotated[UUID | None, Field(alias="messageId")] = None
+    reason: Reason1
+
+
 class SelfTestCheck(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1527,6 +1575,14 @@ class SelfTestWhyNot(BaseModel):
     )
     code: str
     message: str
+
+
+class SendMessageRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    body: Annotated[str, Field(max_length=8000, min_length=0)]
+    session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
 
 
 class Icon(Enum):
@@ -1848,6 +1904,41 @@ class TemplateQuestion(BaseModel):
     param: str | None = None
 
 
+class Kind2(Enum):
+    text = "text"
+    renamed = "renamed"
+    erased = "erased"
+
+
+class ThreadMessage(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    body: str
+    created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    id: UUID
+    kind: Kind2
+    mine: bool
+    session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
+
+
+class ThreadMessages(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    messages: list[ThreadMessage]
+    next_cursor: Annotated[str | None, Field(alias="nextCursor")] = None
+
+
+class ThreadSession(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    gpu: str | None = None
+    session_id: Annotated[UUID, Field(alias="sessionId")]
+    started_at: Annotated[AwareDatetime, Field(alias="startedAt")]
+
+
 class Ticket(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1903,6 +1994,13 @@ class Topic(BaseModel):
 
 
 class Unread(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    unread: int
+
+
+class UnreadMessages(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2313,6 +2411,32 @@ class MeResponse(BaseModel):
     unread_notifications: Annotated[int, Field(alias="unreadNotifications")]
     username: str | None = None
     username_changeable_from: Annotated[AwareDatetime | None, Field(alias="usernameChangeableFrom")] = None
+
+
+class MessageThread(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    active_at: Annotated[AwareDatetime, Field(alias="activeAt")]
+    blocked_by_me: Annotated[bool, Field(alias="blockedByMe")]
+    blocked_by_them: Annotated[bool, Field(alias="blockedByThem")]
+    gpu: str | None = None
+    id: UUID
+    last_message: Annotated[ThreadMessage | None, Field(alias="lastMessage")] = None
+    me: Me
+    other: MessageOther
+    paused: bool
+    restricted_until: Annotated[AwareDatetime | None, Field(alias="restrictedUntil")] = None
+    sessions: list[ThreadSession]
+    unread: int
+
+
+class MessageThreadList(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    next_cursor: Annotated[str | None, Field(alias="nextCursor")] = None
+    threads: list[MessageThread]
 
 
 class MonthUsage(BaseModel):

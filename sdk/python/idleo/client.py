@@ -45,6 +45,7 @@ from idleo._problem import IdleoError, NetworkError, ServerError, UsageError
 from idleo._resume import PendingKeys, ResumeStore
 from idleo._upload import Uploaded, Uploader
 from idleo.images import Image, Images
+from idleo.messages import Messages
 from idleo.notifications import Notifications
 from idleo.reports import Reports
 from idleo.session import Session
@@ -387,6 +388,7 @@ class Client:
         self.images = Images(self._transport)
         self.reports = Reports(self._transport)
         self.notifications = Notifications(self._transport)
+        self.messages = Messages(self._transport)
 
     def me(self) -> MeResponse:
         """Who you're signed in as."""

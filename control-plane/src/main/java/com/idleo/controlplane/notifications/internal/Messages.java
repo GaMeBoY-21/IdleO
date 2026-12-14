@@ -186,6 +186,20 @@ class Messages {
                 .onHostSite();
     }
 
+    /**
+     * Messages from a renter or a host, unread for a while (ADR 0078): who and how many, never what they say, since an
+     * email leaves IdleO.
+     */
+    Message messagesWaiting(java.util.UUID threadId, @Nullable String from, int unread, boolean toHost) {
+        var who = from == null ? "someone whose account is closed" : "@" + from;
+        var message = new Message(
+                (unread == 1 ? "A new message from " : unread + " new messages from ") + who,
+                "Read " + (unread == 1 ? "it" : "them") + " and reply on IdleO. You can turn these emails off on"
+                        + " Account, under notifications.",
+                "/messages/?thread=" + threadId);
+        return toHost ? message.onHostSite() : message;
+    }
+
     /** A sign-in from somewhere new: what it was, when, and what to do if it wasn't them. */
     Message newDevice(String device, java.time.Instant at) {
         return new Message(

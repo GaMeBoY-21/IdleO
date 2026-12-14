@@ -11,6 +11,7 @@ import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.NewDeviceSignedIn;
 import com.idleo.controlplane.identity.WayInChanged;
 import com.idleo.controlplane.images.ImageBlocked;
+import com.idleo.controlplane.messaging.MessagesWaiting;
 import com.idleo.controlplane.notifications.Announcement;
 import com.idleo.controlplane.payouts.PayoutMethodChanged;
 import com.idleo.controlplane.payouts.PayoutSettled;
@@ -84,6 +85,16 @@ class NotificationListeners {
         } else {
             notifier.tellInApp(event.userId(), NotificationKind.ACCOUNT_AND_DATA, event.dedupeKey(), message);
         }
+    }
+
+    /** Messages unread for a while: at most once an hour for each thread, by the messaging module's own count. */
+    @NoticeListener
+    void on(MessagesWaiting event) {
+        notifier.tell(
+                event.recipientId(),
+                NotificationKind.MESSAGES,
+                "messages:" + event.threadId() + ":" + event.firstUnread(),
+                messages.messagesWaiting(event.threadId(), event.from(), event.unread(), event.toHost()));
     }
 
     /** A session that ran has ended and its last charge is posted: how it went, with what it cost. */

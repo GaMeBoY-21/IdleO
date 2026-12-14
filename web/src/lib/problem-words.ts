@@ -51,6 +51,11 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "username-required": "Choose a username to carry on.",
   "username-taken": "That username is taken. Try another, or one of the free ones shown.",
   "username-reserved": "That name is kept for IdleO. Try another.",
+  "message-holds-contact-details":
+    "Contact details and payments stay on IdleO. Take out the number, address or payment details and send it again.",
+  "messages-blocked": "Messages can't be sent in this conversation while it's blocked.",
+  "messages-restricted": "Your messages are restricted for now. You can still read them.",
+  "too-many-messages": "You're sending quickly. Wait a minute, then send it.",
   "username-invalid":
     "Use 3 to 20 letters, digits, dots and underscores, starting with a letter, with no contact details in it.",
   "username-change-too-soon": "You can change your username once every 30 days.",

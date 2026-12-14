@@ -107,6 +107,31 @@ public enum Problem {
             HttpStatus.CONFLICT,
             "Username changed recently",
             "A username can change once every 30 days. `changeableFrom` says when it next can."),
+    MESSAGE_HOLDS_CONTACT_DETAILS(
+            "message-holds-contact-details",
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "Contact details held back",
+            "Contact details and payments stay on IdleO (ADR 0078): a message with a phone number, an email address, a"
+                    + " UPI ID, a way to pay or another messaging app isn't sent. `kind` says which; edit it and send"
+                    + " again."),
+    MESSAGES_BLOCKED(
+            "messages-blocked",
+            HttpStatus.CONFLICT,
+            "Messages blocked",
+            "One of you blocked the other, so nothing more can be sent in this conversation. What's there can still be"
+                    + " read; whoever blocked can unblock."),
+    MESSAGES_RESTRICTED(
+            "messages-restricted",
+            HttpStatus.FORBIDDEN,
+            "Messages restricted",
+            "Trust & Safety has stopped this account sending messages for a while. `until` says when it can again;"
+                    + " reading goes on."),
+    TOO_MANY_MESSAGES(
+            "too-many-messages",
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Too many messages",
+            "More messages than the limit allows: a few a minute in one conversation, more across them, and a day's"
+                    + " most, lower for an account under a week old. Retry-After says how many seconds to wait."),
     FRESH_SIGN_IN_REQUIRED(
             "fresh-sign-in-required",
             HttpStatus.FORBIDDEN,

@@ -50,6 +50,8 @@ GET /admin/v1/ledger/trial-balance,ledger.read,allow,403,403,403,allow,allow
 GET /admin/v1/markets,markets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/markets/{country},markets.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/me/sessions,self,allow,allow,allow,allow,allow,allow
+GET /admin/v1/message-reports,messages.read,allow,403,403,allow,403,403
+GET /admin/v1/message-reports/{id},messages.read,allow,403,403,allow,403,403
 GET /admin/v1/money/liabilities,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/money/report,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/notes,notes.read,allow,allow,allow,allow,allow,allow
@@ -154,6 +156,12 @@ POST /admin/v1/markets/{country}/close,markets.change,allow,403,403,403,403,403
 POST /admin/v1/markets/{country}/open,markets.change,allow,403,403,403,403,403
 POST /admin/v1/markets/{country}/settings,markets.change,allow,403,403,403,403,403
 POST /admin/v1/me/sessions/{id}/end,self,allow,allow,allow,allow,allow,allow
+POST /admin/v1/message-reports/{id}/messages/{messageId}/hide,messages.moderate,allow,403,403,allow,403,403
+POST /admin/v1/message-reports/{id}/resolve,messages.moderate,allow,403,403,allow,403,403
+POST /admin/v1/message-reports/{id}/restrict,messages.moderate,allow,403,403,allow,403,403
+POST /admin/v1/message-reports/{id}/thread,messages.read,allow,403,403,allow,403,403
+POST /admin/v1/message-reports/{id}/warn,messages.moderate,allow,403,403,allow,403,403
+POST /admin/v1/message-restrictions/{userId}/lift,messages.moderate,allow,403,403,allow,403,403
 POST /admin/v1/notes,notes.write,allow,allow,allow,allow,allow,403
 POST /admin/v1/notes/{id}/change,notes.write,allow,allow,allow,allow,allow,403
 POST /admin/v1/notes/{id}/edit,notes.write,allow,allow,allow,allow,allow,403

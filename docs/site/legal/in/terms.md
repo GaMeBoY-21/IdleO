@@ -20,7 +20,10 @@ Don't use {{product}} to break the law or to harm anyone, including the hosts wh
 - run anything that attacks, scans or tries to get out of the sandbox, the host's machine or network, or ours;
 - mine cryptocurrency, send spam, or run anything that hides what it is;
 - process material that's illegal, that abuses children, or that you have no right to use;
-- try to find out who a host or another renter is.
+- try to find out who a host or another renter is;
+- use messages to harass anyone, to spam, or to take a deal off {{product}}: no phone numbers, emails, other apps or payments outside {{product}}.
+
+**Messages.** After a session you can message the host, and they can message you. Keep it to the work. Either of you can block the other or report a conversation; when one is reported, our trust and safety team reads it and may hide a message, warn the sender, stop them sending for up to 90 days, or act on the account. Messages are plain text, and links in them aren't checked by us: open one only if you trust it.
 
 We watch for this. We may stop a session, hold an account or close it, and we keep the records the [privacy notice](/privacy/) describes. If we act against your account you can ask us to look again, and someone who didn't make the decision will.
 

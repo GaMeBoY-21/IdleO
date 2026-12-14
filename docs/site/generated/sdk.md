@@ -394,6 +394,10 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `UsernameReserved` | `username-reserved` | 422 | 1 |
 | `UsernameInvalid` | `username-invalid` | 422 | 1 |
 | `UsernameChangeTooSoon` | `username-change-too-soon` | 409 | 1 |
+| `MessageHoldsContactDetails` | `message-holds-contact-details` | 422 | 1 |
+| `MessagesBlocked` | `messages-blocked` | 409 | 1 |
+| `MessagesRestricted` | `messages-restricted` | 403 | 1 |
+| `TooManyMessages` | `too-many-messages` | 429 | 1 |
 | `FreshSignInRequired` | `fresh-sign-in-required` | 403 | 1 |
 | `NumberCheckRequired` | `number-check-required` | 403 | 1 |
 | `EmailRequired` | `email-required` | 403 | 1 |

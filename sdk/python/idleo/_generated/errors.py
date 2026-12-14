@@ -134,6 +134,38 @@ class UsernameChangeTooSoon(IdleoError):
     title = "Username changed recently"
 
 
+class MessageHoldsContactDetails(IdleoError):
+    """Contact details held back (HTTP 422)."""
+
+    slug = "message-holds-contact-details"
+    status = 422
+    title = "Contact details held back"
+
+
+class MessagesBlocked(IdleoError):
+    """Messages blocked (HTTP 409)."""
+
+    slug = "messages-blocked"
+    status = 409
+    title = "Messages blocked"
+
+
+class MessagesRestricted(IdleoError):
+    """Messages restricted (HTTP 403)."""
+
+    slug = "messages-restricted"
+    status = 403
+    title = "Messages restricted"
+
+
+class TooManyMessages(IdleoError):
+    """Too many messages (HTTP 429)."""
+
+    slug = "too-many-messages"
+    status = 429
+    title = "Too many messages"
+
+
 class FreshSignInRequired(IdleoError):
     """Sign in again first (HTTP 403)."""
 
@@ -975,6 +1007,10 @@ __all__ = [
     "UsernameReserved",
     "UsernameInvalid",
     "UsernameChangeTooSoon",
+    "MessageHoldsContactDetails",
+    "MessagesBlocked",
+    "MessagesRestricted",
+    "TooManyMessages",
     "FreshSignInRequired",
     "NumberCheckRequired",
     "EmailRequired",
@@ -1097,6 +1133,10 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "username-reserved": UsernameReserved,
     "username-invalid": UsernameInvalid,
     "username-change-too-soon": UsernameChangeTooSoon,
+    "message-holds-contact-details": MessageHoldsContactDetails,
+    "messages-blocked": MessagesBlocked,
+    "messages-restricted": MessagesRestricted,
+    "too-many-messages": TooManyMessages,
     "fresh-sign-in-required": FreshSignInRequired,
     "number-check-required": NumberCheckRequired,
     "email-required": EmailRequired,

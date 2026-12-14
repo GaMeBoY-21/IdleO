@@ -9,6 +9,7 @@ Version pilot-2026-12. This notice is for {{product}}'s invite-only pilot in Ind
 - **Security:** a log of sign-ins and important changes to your account, with the internet address and device, and signals of misuse from running jobs. We keep it to protect you, hosts and the service.
 - **Our server's logs:** the system and access logs of our server in Bengaluru, which record each request's time, internet address, site and result (not what you asked for or sent). India's CERT-In requires us to keep them for 180 days, and we use them only to keep the service safe and working.
 - **What you write to us:** support messages and our answers.
+- **Messages with hosts and renters:** once you've had a session with someone, you can message each other on {{product}}. We keep the conversation, which sessions it's about, what each of you has read, and any block or report, so you both can read it and so we can act on a report. Admins read a conversation only when one of you reports it, and each reading is recorded with who read it and why. We hold back messages that look like contact details or a way to pay, so they're never sent.
 
 We don't collect anything we don't need for these, and nothing tracks you: the sites keep only what they need to work (that you're signed in, and choices such as light or dark).
 
@@ -21,6 +22,7 @@ Only the services that run {{product}}, each for its own part:
 - **DigitalOcean**, whose server in Bengaluru holds our database, and **Cloudflare**, which serves our sites and stores uploaded files and results.
 - **Grafana Cloud**, which keeps our server's logs and measurements for 14 days, with ids rather than names or email addresses.
 - **The host whose machine runs your job** gets your job's inputs while it runs, inside a sandbox, and they are deleted when the session ends. Hosts never learn who you are, and you never learn who they are: other people see you only by your username.
+- **The person you message** sees what you write to them and your username, never your name, email or number. If you delete your account, they keep what they wrote and lose what you wrote.
 
 Google Firebase, Resend, Cloudflare and Grafana Cloud may process your data outside India.
 
@@ -28,7 +30,7 @@ We don't take payments during the pilot, so no payment company has your details.
 
 ## How long we keep it
 
-While your account is open, and then: support messages a year after they're resolved, the security log a year, our server's logs 180 days, results 30 days after a session ends, and money records 8 years. Backups of the database are kept for 30 days, so something deleted can stay in a backup that long before it's gone too.
+While your account is open, and then: support messages a year after they're resolved, conversations with hosts and renters 2 years after their last message, the security log a year, our server's logs 180 days, results 30 days after a session ends, and money records 8 years. Backups of the database are kept for 30 days, so something deleted can stay in a backup that long before it's gone too.
 
 ## What you can do
 

@@ -22,6 +22,7 @@ enum NotificationKind {
     MACHINE_OFFLINE("machine-offline", "Laptop offline", "It affects a renter and your earnings.", true),
     AGENT_UPDATE_NEEDED("agent-update-needed", "Host update needed", null, true),
     WEEKLY_EARNINGS("weekly-earnings", "Weekly earnings", null, true),
+    MESSAGES("messages", "Unread messages", null, true),
     PAYOUT("payout", "Payout sent or failed", "Payouts are your money.", true),
     REPORT_ANSWERED("report-answered", "Report answered", "It's about money you were charged.", true),
     TOP_UP_CONFIRMED("top-up-confirmed", "Top-up confirmed", "Top-ups are your money.", true),

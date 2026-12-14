@@ -117,6 +117,10 @@ public enum AdminPermission {
     TRUST_READ("trust.read", false),
     /** Making someone choose a new username: an abusive or impersonating one is retired for good (ADR 0077). */
     USERNAMES_RESET("usernames.reset", false),
+    /** Reading a thread someone reported, with a reason that goes to the audit log (ADR 0078). */
+    MESSAGES_READ("messages.read", false),
+    /** Hiding a message, restricting someone's messages, and deciding a report: one at a time, never in bulk. */
+    MESSAGES_MODERATE("messages.moderate", false),
     EXPORT_CREATE("export.create", true),
 
     /** The fleet: hosts by agent, distro, GPU and driver version, and the staged rollouts (ADR 0056). */
