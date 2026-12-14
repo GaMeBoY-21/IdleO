@@ -104,6 +104,26 @@ The owner's journeys are `e2e/hosting-journey.spec.ts` (the `hosting-journey` pr
 
 `scripts/e2e/agent-online.sh` (and `--web`) runs them. By hand against `--keep-running`: enrol and activate an agent and grant a user credit as the script's steps 4 to 7 do (docs/runbooks/local-stack.md), then `E2E_WEB_USER=<user> pnpm exec playwright test --project=journey`, with a fresh user each run.
 
+## Browser tests
+
+A browser test finds what it presses and checks by something that stays put when the words change in a review or a translation:
+
+- a role and a test id (`data-testid`, named after what the control does: `stop`, `confirm`, `show-more`);
+- a field's `name`;
+- an address (`linkTo(scope, href)` in `e2e/support.ts`);
+- a section by its heading's id (`region(scope, "history-title")`);
+- or a state the screen carries (`data-state`, `data-step`, `data-phase`).
+
+It never finds things by the words on the screen. Words are checked only where they are the point, such as money, a person's or a machine's name, or what a status or an error says, and each is wrapped in `words()` so a reader sees it's meant.
+
+In the console:
+
+- a table is `adminTable(page, name)`, by its `data-table` (the Table's `list` or `name`);
+- a button's test id is its label's (`suspend`, `grant-credit`);
+- in an `ActionSheet`, the submit is `confirm`, the cancel is `keep` and the reason is `[name="reason"]`, and `typeToConfirm` types the count.
+
+`idleo/no-copy-locators` (`eslint-rules/no-copy-locators.js`) fails lint on a locator that finds by the product's words, in every spec on its list in `eslint.config.js`; a new spec goes on the list.
+
 ## The budgets
 
 Measured on Lighthouse's mobile profile (a mid-range phone on 4G), and failed in CI when broken. Never loosen one without the product owner's say. If one truly can't be met, stop and report it with numbers.

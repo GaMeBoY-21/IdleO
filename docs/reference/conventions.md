@@ -290,6 +290,7 @@ Money out (ADR 0040, docs/runbooks/payouts.md), RazorpayX in test mode only:
 Web app (ADR 0018), rules every change must keep:
 
 - Every screen follows web/DESIGN.md and has its four states: loading (a skeleton exactly the content's height), empty, error with a retry, and stale. Zero axe violations, and no layout shift (CLS 0).
+- A browser test finds things by role, test id, field name, address, heading id or `data-state`, never by the words on the screen; words are checked only where they are the point (money, names, what a status says), wrapped in `words()`. `idleo/no-copy-locators` enforces it on the specs it lists (web/README.md "Browser tests").
 - Money is formatted only by formatMoney (web/src/lib/money.ts), from whole minor units, never floating point, never optimistically; the currency is the account's (src/lib/region.ts), as are dates and counts.
 - The sign-in SDKs (firebase, oidc-client-ts) are imported only inside web/src/auth/; a lint rule enforces it. Our code never stores a token.
 - Colours, sizes and durations come only from web/src/design/tokens.ts (the brand's name and wordmark from web/src/brand/); a lint rule refuses raw colours and arbitrary values.
