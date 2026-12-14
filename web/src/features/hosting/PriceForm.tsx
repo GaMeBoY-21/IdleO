@@ -109,6 +109,7 @@ export function ListingFields({
           <Button
             variant="ghost"
             aria-label={`Lower the price by ${stepLabel}`}
+            data-testid="lower"
             className="size-14 shrink-0 rounded-full p-0"
             disabled={price === null || price <= steps.step}
             onClick={() => price !== null && change({ price: stepPrice(price, -1, steps) })}
@@ -134,6 +135,7 @@ export function ListingFields({
           <Button
             variant="ghost"
             aria-label={`Raise the price by ${stepLabel}`}
+            data-testid="raise"
             className="size-14 shrink-0 rounded-full p-0"
             disabled={price === null || price >= steps.max}
             onClick={() => price !== null && change({ price: stepPrice(price, 1, steps) })}
@@ -228,6 +230,7 @@ export function ListingFields({
       <Tile as="section" aria-label="Disk to keep free" className="flex flex-col gap-2">
         <Field
           label="Keep free on my disk (GB)"
+          name="keepFree"
           inputMode="numeric"
           value={keepFreeText}
           onChange={(event) => change({ keepFree: event.target.value })}
@@ -285,6 +288,7 @@ export function PriceForm({
       {save.isError && <Banner tone="danger">{problemMessage(save.error)}</Banner>}
       <Button
         type="submit"
+        data-testid="save"
         large
         block
         busy={save.isPending}

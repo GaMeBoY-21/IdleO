@@ -5,7 +5,18 @@ import * as payouts from "./fixtures-payouts";
 import * as trust from "./fixtures-trust";
 import { hostingApi } from "./hosting-api";
 import { HOST_URL } from "./sites";
-import { capture, expectAccessible, fakeApi, onPhone, signIn, watchConsole, type Answer } from "./support";
+import {
+  capture,
+  expectAccessible,
+  fakeApi,
+  linkTo,
+  onPhone,
+  region,
+  signIn,
+  watchConsole,
+  words,
+  type Answer,
+} from "./support";
 
 // The host site's screens, on its own address (ADR 0058).
 test.use({ baseURL: HOST_URL });
@@ -33,6 +44,22 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => checkConsole());
 
+/** A laptop's row (a phone) or tile (a laptop) on the home and Laptops tabs, saying its state in data-state. */
+const laptop = (page: Page, host: { id: string }) =>
+  page.locator(`a[href="/laptop/?id=${host.id}"][data-state]`).filter({ visible: true }).first();
+/** The first link to an address that shows. */
+const shownLink = (page: Page, href: string) => linkTo(page, href).filter({ visible: true }).first();
+const errorRetry = (page: Page) => page.getByTestId("error").first().getByRole("button");
+const loading = (page: Page) => page.getByRole("main").getByRole("status").first();
+
+/** The price, its own output between − and +. */
+const price = (page: Page) => region(page, "price-title").locator("output[aria-live]");
+const save = (page: Page) => page.getByTestId("save");
+const setup = (page: Page) => page.locator('a[href$="/v1/agent-releases/latest/setup"]');
+/** What the owner will earn, as the link's form says it. */
+const earn = (page: Page) => page.getByTestId("earn");
+const approve = (page: Page) => region(page, "approve-title").locator('button[type="submit"]');
+
 const open = async (page: Page, path: string, overrides: Record<string, Answer> = {}) => {
   await fakeApi(page, api(overrides));
   await signIn(page, "asha", path);
@@ -41,30 +68,32 @@ const open = async (page: Page, path: string, overrides: Record<string, Answer> 
 test.describe("the Hosting tab", () => {
   test("with a running laptop and a paused one", async ({ page }, info) => {
     await open(page, "/");
-    await expect(page.getByText("Earned this week")).toBeVisible();
+    const week = region(page, "week-title");
+    await expect(week).toBeVisible();
+    // The days' bars on a phone, the weeks' on a laptop.
+    await expect(week.getByRole("list")).toBeVisible();
     if (onPhone(info)) {
-      await expect(page.getByText("in total · payouts start with the paid pilot")).toBeVisible();
-      await expect(page.getByRole("list", { name: "Earned each day, the last 7 days" })).toBeVisible();
+      await expect(week).toContainText(words("in total · payouts start with the paid pilot"));
     } else {
       // The laptop's home (ADR 0058): pending, the next payout, 8 weeks, the demand, the score and the payouts.
-      await expect(page.getByText("in total ·")).toBeVisible();
-      await expect(page.getByText("Next payout", { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole("list", { name: "Earned each week, the last 8 weeks" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Demand for your GPU" })).toContainText(
-        `asked for a GPU like this ${hosting.demand.asked} times, most around 8 pm; ${hosting.demand.unmet} found no host free`,
+      await expect(week).toContainText(words("in total ·"));
+      await expect(shownLink(page, "/payouts/")).toBeVisible();
+      await expect(region(page, "demand-title")).toContainText(
+        words(
+          `asked for a GPU like this ${hosting.demand.asked} times, most around 8 pm; ${hosting.demand.unmet} found no host free`,
+        ),
       );
-      await expect(page.getByRole("region", { name: "Host score" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Payouts" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Help" })).toBeVisible();
+      await expect(region(page, "score-title")).toBeVisible();
+      await expect(region(page, "recent-payouts-title")).toBeVisible();
+      await expect(region(page, "help-title")).toBeVisible();
     }
-    const rog = page.getByRole("link", { name: /Nikki's ROG Strix/ });
-    await expect(rog).toContainText(
-      onPhone(info) ? "Running a session · earning ₹2.59" : "Running a session",
-    );
+    const rog = laptop(page, hosting.hostRunning);
+    await expect(rog).toHaveAttribute("data-state", "running");
     // On a laptop the earning is the foot of the machine's tile, beside the link into it.
     await expect(onPhone(info) ? rog : rog.locator("xpath=..")).toContainText("₹2.59");
-    await expect(page.getByRole("link", { name: /Home desktop/ })).toContainText("Paused until 6 pm");
-    await expect(page.getByRole("link", { name: "Add a laptop" })).toBeVisible();
+    await expect(laptop(page, hosting.hostPaused)).toHaveAttribute("data-state", "paused");
+    await expect(laptop(page, hosting.hostPaused)).toContainText(words("until 6 pm"));
+    await expect(shownLink(page, "/add/")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "hosting");
   });
@@ -86,7 +115,7 @@ test.describe("the Hosting tab", () => {
       },
       "/v1/hosts": () => ({ json: { hosts: [current] } }),
     });
-    const takes = page.getByRole("switch", { name: `${hosting.hostIdle.name} takes new sessions` });
+    const takes = page.getByRole("switch");
     await expect(takes).toBeChecked();
     await takes.click();
     await expect(takes).not.toBeChecked();
@@ -111,18 +140,16 @@ test.describe("the Hosting tab", () => {
         },
       },
     });
-    await expect(page.getByRole("link", { name: /Studio PC/ })).toContainText(
-      onPhone(info) ? "Idle · RTX 4080 Laptop · 12 GB" : "RTX 4080 Laptop · 12 GB",
-    );
-    await expect(page.getByRole("link", { name: /Studio PC/ })).toContainText("Idle");
-    await expect(page.getByRole("link", { name: /Spare laptop/ })).toContainText("Offline");
-    // On a laptop what each can't do yet is the foot of its tile, beside the link into it.
-    const tileOf = (name: RegExp) => {
-      const link = page.getByRole("link", { name });
+    await expect(laptop(page, hosting.hostIdle)).toHaveAttribute("data-state", "idle");
+    await expect(laptop(page, hosting.hostIdle)).toContainText(words("RTX 4080 Laptop · 12 GB"));
+    await expect(laptop(page, hosting.hostOffline)).toHaveAttribute("data-state", "offline");
+    // On a laptop what each can't do yet is the foot of its tile, beside the link into it: what to do, in words.
+    const tileOf = (host: { id: string }) => {
+      const link = laptop(page, host);
       return onPhone(info) ? link : link.locator("xpath=..");
     };
-    await expect(tileOf(/Office PC/)).toContainText("Update the host app to get work");
-    await expect(tileOf(/My new laptop/)).toContainText("waiting for our checks");
+    await expect(tileOf(hosting.hostUpdate)).toContainText(words("Update the host app to get work"));
+    await expect(tileOf(hosting.hostNew)).toContainText(words("waiting for our checks"));
     await expectAccessible(page);
     await capture(page, info, "hosting-states");
   });
@@ -132,21 +159,21 @@ test.describe("the Hosting tab", () => {
       "/v1/hosts": { json: hosting.noHosts },
       "/v1/earnings": { json: hosting.noEarnings },
     });
-    await expect(page.getByText("Earn from the GPU you aren't using")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Add a laptop" })).toBeVisible();
+    await expect(region(page, "pitch-title")).toBeVisible();
+    await expect(shownLink(page, "/add/")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "hosting-empty");
   });
 
   test("loading, then an error with a retry", async ({ page }, info) => {
     await open(page, "/", { "/v1/hosts": "hold", "/v1/earnings": "hold" });
-    await expect(page.getByRole("status", { name: "Loading your laptops" })).toBeVisible();
+    await expect(loading(page)).toBeAttached();
     await expectAccessible(page);
     await capture(page, info, "hosting-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/hosts": { status: 503 }, "/v1/earnings": { status: 503 } }));
     await page.reload();
-    await expect(page.getByRole("button", { name: "Try again" }).first()).toBeVisible({ timeout: 15_000 });
+    await expect(errorRetry(page)).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "hosting-error");
   });
@@ -163,8 +190,8 @@ test.describe("the Hosting tab", () => {
       },
     });
     await expect.poll(() => failures, { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(page.getByText(/Couldn't refresh/)).toHaveCount(1);
-    await expect(page.getByRole("link", { name: /Nikki's ROG Strix/ })).toBeVisible();
+    await expect(page.getByTestId("stale")).toHaveCount(1);
+    await expect(laptop(page, hosting.hostRunning)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "hosting-stale");
   });
@@ -177,40 +204,44 @@ test.describe("one laptop", () => {
     page,
   }, info) => {
     await open(page, at(hosting.hostRunning));
-    await expect(page.getByRole("heading", { level: 1, name: "Nikki's ROG Strix" })).toBeVisible();
-    await expect(page.getByTestId("machine-chip")).toHaveText("Running a session");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(hosting.hostRunning.name);
+    await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "running");
     // What 23 renters rated it, as a figure and never who (ADR 0028).
     // A screen reader hears "Rated 4.6 out of 5 from 20+ ratings"; the screen shows the star, 4.6 and the count.
-    await expect(page.getByText(/4\.6 out of 5 from 20\+ ratings/)).toBeVisible();
-    await expect(page.getByText(/Ratings appear after/)).toHaveCount(0);
-    await expect(page.getByText("RTX 4080 Laptop · 12 GB")).toBeVisible();
-    await expect(page.getByText(/^69°C of 85°C limit · 93% busy/)).toBeVisible();
-    await expect(page.getByText("earned so far · you keep 80%")).toBeVisible();
+    await expect(page.getByText(words(/4\.6 out of 5 from 20\+ ratings/))).toBeVisible();
+    await expect(page.getByText(words(/Ratings appear after/))).toHaveCount(0);
+    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
+    await expect(page.getByText(words(/^69°C of 85°C limit · 93% busy/))).toBeVisible();
+    await expect(region(page, "right-now")).toHaveAttribute("data-state", "running");
+    await expect(region(page, "right-now")).toContainText(words("earned so far · you keep 80%"));
+    // What every owner is promised, word for word.
     await expect(
-      page.getByText("Renters never see who you are, and their work never touches your files."),
+      page.getByText(words("Renters never see who you are, and their work never touches your files.")),
     ).toBeVisible();
     // How much of the owner's upload a job may use (ADR 0038): half of what the host app measured.
-    await expect(page.getByText("Jobs use at most 25 Mbit/s of your upload.")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Price and limits/ })).toContainText(
-      "₹10.80 an hour · stops above 85°C",
+    await expect(page.getByText(words("Jobs use at most 25 Mbit/s of your upload."))).toBeVisible();
+    await expect(linkTo(page, `/laptop/price/?id=${hosting.hostRunning.id}`)).toContainText(
+      words("₹10.80 an hour · stops above 85°C"),
     );
-    await expect(page.getByRole("button", { name: "Pause hosting" })).toBeVisible();
+    await expect(page.getByTestId("pause")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-running");
   });
 
   test("how reliable it has been, in a word, and what lowers it", async ({ page }, info) => {
     await open(page, at(hosting.hostRunning));
-    await expect(page.getByText(/^Reliability: Good/)).toBeVisible();
-    await expect(page.getByRole("list", { name: "What lowers it" })).toHaveCount(0);
+    const reliability = page.getByTestId("reliability");
+    await expect(reliability).toHaveAttribute("data-state", "good");
+    await expect(page.getByTestId("lowers")).toHaveCount(0);
     await page.goto(at(hosting.hostOffline));
-    await expect(page.getByText(/^Reliability: Fair/)).toBeVisible();
-    const lowers = page.getByRole("list", { name: "What lowers it" });
-    await expect(lowers).toContainText("2 sessions lost in the last 30 days");
-    await expect(lowers).toContainText("1 failed self-test in the last 30 days");
-    await expect(lowers).toContainText("Renters' reports counted against it");
+    await expect(reliability).toHaveAttribute("data-state", "fair");
+    // What lowers it, in plain sentences: the words are the point.
+    const lowers = page.getByTestId("lowers");
+    await expect(lowers).toContainText(words("2 sessions lost in the last 30 days"));
+    await expect(lowers).toContainText(words("1 failed self-test in the last 30 days"));
+    await expect(lowers).toContainText(words("Renters' reports counted against it"));
     await page.goto(at(hosting.hostNew));
-    await expect(page.getByText(/^Reliability: New/)).toBeVisible();
+    await expect(reliability).toHaveAttribute("data-state", "new");
     await expectAccessible(page);
     await capture(page, info, "machine-reliability");
   });
@@ -238,21 +269,21 @@ test.describe("one laptop", () => {
         return { json: hosting.selfTestStarted, status: 202 };
       },
     });
-    const panel = page.getByRole("region", { name: "Self-test" });
-    await expect(panel.getByText("Not run from here yet.")).toBeVisible();
-    await expect(panel.getByText("Up to 6 a day.")).toBeVisible();
+    const panel = page.getByTestId("self-test");
+    await expect(panel).toHaveAttribute("data-state", "never");
+    await expect(panel.getByTestId("why")).toContainText(String(hosting.selfTestNever.perDay));
     await expectAccessible(page);
     await capture(page, info, "machine-self-test");
 
-    await panel.getByRole("button", { name: "Run self-test" }).click();
-    await expect(panel.getByRole("list", { name: "Checks" }).getByRole("listitem")).toHaveCount(11);
-    await expect(panel.getByRole("button", { name: "Run self-test" })).toBeDisabled();
-    await expect(panel.getByText(/^Running · \d+ of 11 checks done/)).toBeVisible();
+    await panel.getByTestId("run").click();
+    await expect(panel.getByRole("list").getByRole("listitem")).toHaveCount(11);
+    await expect(panel.getByTestId("run")).toBeDisabled();
+    await expect(panel).toHaveAttribute("data-state", "running");
     await expectAccessible(page);
     await capture(page, info, "machine-self-test-running");
-    await expect(panel.getByText(/^Passed/)).toBeVisible({ timeout: 15_000 });
-    await expect(panel.getByRole("button", { name: "Run self-test" })).toBeEnabled();
-    await expect(panel.getByText("IdleO's Linux is installed")).toBeVisible();
+    await expect(panel).toHaveAttribute("data-state", "passed", { timeout: 15_000 });
+    await expect(panel.getByTestId("run")).toBeEnabled();
+    await expect(panel.locator('li[data-state="passed"]')).toHaveCount(11);
     await expectAccessible(page);
     await capture(page, info, "machine-self-test-passed");
   });
@@ -270,17 +301,18 @@ test.describe("one laptop", () => {
       "/v1/hosts/[^/]+/self-test": () => ({ json: answers[which] }),
       "/v1/hosts/[^/]+/self-tests": { status: 409, problem: "host-offline" },
     });
-    const panel = page.getByRole("region", { name: "Self-test" });
-    await expect(panel.getByRole("button", { name: "Run self-test" })).toBeDisabled();
-    await expect(panel.getByText(/isn't connected right now/)).toBeVisible();
+    // Why not, in the server's words.
+    const panel = page.getByTestId("self-test");
+    await expect(panel.getByTestId("run")).toBeDisabled();
+    await expect(panel.getByTestId("why")).toHaveText(hosting.selfTestOffline.whyNot.message);
     await capture(page, info, "machine-self-test-offline");
     which = "busy";
     await page.reload();
-    await expect(panel.getByText(/A renter's session is running on this laptop/)).toBeVisible();
+    await expect(panel.getByTestId("why")).toHaveText(hosting.selfTestBusy.whyNot.message);
     which = "limit";
     await page.reload();
-    await expect(panel.getByText(/6 times in the last 24 hours/)).toBeVisible();
-    await expect(panel.getByRole("list", { name: "Checks" })).toBeVisible();
+    await expect(panel.getByTestId("why")).toHaveText(hosting.selfTestLimit.whyNot.message);
+    await expect(panel.getByRole("list")).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -288,30 +320,33 @@ test.describe("one laptop", () => {
     await open(page, at(hosting.hostIdle), {
       "/v1/hosts/[^/]+/self-test": { json: hosting.selfTestFailed },
     });
-    const panel = page.getByRole("region", { name: "Self-test" });
-    await expect(panel.getByText(/^A check failed/)).toBeVisible();
-    await expect(panel.getByText("lockdown failed: it did not answer")).toBeVisible();
+    const panel = page.getByTestId("self-test");
+    await expect(panel).toHaveAttribute("data-state", "failed");
+    // What the failed check found, in full.
+    await expect(panel.locator('li[data-state="failed"]')).toContainText(
+      hosting.selfTestFailed.run.checks.find((check) => !check.passed)!.detail,
+    );
     await expectAccessible(page);
     await capture(page, info, "machine-self-test-failed");
   });
 
   test("Run self-test: loading", async ({ page }, info) => {
     await open(page, at(hosting.hostIdle), { "/v1/hosts/[^/]+/self-test": "hold" });
-    await expect(page.getByRole("status", { name: "Loading the self-test" })).toBeVisible();
+    await expect(page.getByTestId("self-test").getByRole("status")).toBeVisible();
     await capture(page, info, "machine-self-test-loading");
   });
 
   test("Run self-test: an error, with a retry", async ({ page }, info) => {
     await open(page, at(hosting.hostIdle), { "/v1/hosts/[^/]+/self-test": { status: 500 } });
-    const panel = page.getByRole("region", { name: "Self-test" });
-    await expect(panel.getByRole("button", { name: /Try again/ })).toBeVisible();
+    const panel = page.getByTestId("self-test");
+    await expect(panel.getByTestId("error").getByRole("button")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-self-test-error");
   });
 
   test("idle, with nothing to show under Right now", async ({ page }, info) => {
     await open(page, at(hosting.hostIdle));
-    await expect(page.getByText(/Nothing is running/)).toBeVisible();
+    await expect(region(page, "right-now")).toHaveAttribute("data-state", "idle");
     await expectAccessible(page);
     await capture(page, info, "machine-idle");
   });
@@ -319,25 +354,26 @@ test.describe("one laptop", () => {
   test("paused: when it ends, and Resume", async ({ page }, info) => {
     await open(page, at(hosting.hostPaused));
     // Too few ratings to show an average.
-    await expect(page.getByText("Ratings appear after 5 sessions.")).toBeVisible();
+    await expect(page.getByText(words("Ratings appear after 5 sessions."))).toBeVisible();
     // No speed check has reached the server yet for this one.
-    await expect(page.getByText(/Jobs use a little of your upload/)).toBeVisible();
+    await expect(page.getByText(words(/Jobs use a little of your upload/))).toBeVisible();
+    // Until when, and what happens to a running session: the words are the point.
     await expect(
-      page.getByText(/Paused until 6 pm\. A session that's running finishes first\./),
+      page.getByText(words(/Paused until 6 pm\. A session that's running finishes first\./)),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+    await expect(page.getByTestId("resume")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-paused");
   });
 
   test("offline, and one whose host app needs an update", async ({ page }, info) => {
     await open(page, at(hosting.hostOffline));
-    await expect(page.getByText(/^Offline · last seen/)).toBeVisible();
+    await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "offline");
+    await expect(page.getByText(words(/^Offline · last seen/))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-offline");
     await page.goto(at(hosting.hostUpdate));
-    await expect(page.getByText(/host app needs an update/)).toBeVisible();
-    await expect(page.getByTestId("machine-chip")).toHaveText("Update needed");
+    await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "update");
     await expectAccessible(page);
     await capture(page, info, "machine-update");
   });
@@ -354,13 +390,14 @@ test.describe("one laptop", () => {
       },
       "/v1/hosts/[^/]+": () => ({ json: current }),
     });
-    await page.getByRole("button", { name: "Pause hosting" }).click();
-    await expect(page.getByRole("group", { name: "Pause for" })).toBeVisible();
+    await page.getByTestId("pause").click();
+    await expect(page.locator('[name="pause"]').first()).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-pause-choices");
-    await page.getByLabel("Until tonight").check();
-    await page.getByRole("button", { name: "Pause hosting" }).click();
-    await expect(page.getByText(/Paused until 6 pm/)).toBeVisible();
+    await page.locator('[name="pause"][value="tonight"]').check();
+    await page.getByTestId("pause").click();
+    await expect(page.getByTestId("resume")).toBeVisible();
+    await expect(page.getByText(words(/Paused until 6 pm/))).toBeVisible();
     expect(body).toEqual({ until: "2026-10-07T12:30:00.000Z" });
   });
 
@@ -373,8 +410,8 @@ test.describe("one laptop", () => {
       },
       "/v1/hosts/[^/]+": () => ({ json: current }),
     });
-    await page.getByRole("button", { name: "Resume" }).click();
-    await expect(page.getByRole("button", { name: "Pause hosting" })).toBeVisible();
+    await page.getByTestId("resume").click();
+    await expect(page.getByTestId("pause")).toBeVisible();
   });
 
   test("renaming, and removing, which asks first in a sheet that names it", async ({ page }, info) => {
@@ -392,18 +429,21 @@ test.describe("one laptop", () => {
         return { json: hosting.hostIdle };
       },
     });
-    await page.getByRole("button", { name: /Rename or remove/ }).click();
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Studio PC");
+    const renamed = "Desk PC";
+    const name = page.locator('[name="name"]');
+    await page.getByTestId("manage").click();
+    await expect(name).toHaveValue(hosting.hostIdle.name);
     await expectAccessible(page);
     await capture(page, info, "machine-manage");
-    await page.getByLabel("Name", { exact: true }).fill("Desk PC");
-    await page.getByRole("button", { name: "Save name" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Desk PC" })).toBeVisible();
-    await page.getByRole("button", { name: "Remove this laptop" }).click();
-    await expect(page.getByRole("dialog", { name: "Remove Desk PC?" })).toBeVisible();
+    await name.fill(renamed);
+    await page.locator("form").filter({ has: name }).locator('button[type="submit"]').click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(renamed);
+    await page.getByTestId("remove").click();
+    // The sheet names the laptop it removes.
+    await expect(page.getByRole("dialog")).toContainText(renamed);
     await expectAccessible(page);
     await capture(page, info, "machine-remove");
-    await page.getByRole("button", { name: "Remove Desk PC" }).click();
+    await page.getByRole("dialog").getByTestId("confirm").click();
     await expect(page).toHaveURL(`${HOST_URL}/`);
   });
 
@@ -412,11 +452,11 @@ test.describe("one laptop", () => {
       "/v1/hosts/[^/]+": (_call, request) =>
         request.method() === "DELETE" ? { status: 409, problem: "host-busy" } : { json: hosting.hostRunning },
     });
-    await page.getByRole("button", { name: /Rename or remove/ }).click();
-    await page.getByRole("button", { name: "Remove this laptop" }).click();
-    await page.getByRole("button", { name: "Remove Nikki's ROG Strix" }).click();
+    await page.getByTestId("manage").click();
+    await page.getByTestId("remove").click();
+    await page.getByRole("dialog").getByTestId("confirm").click();
     await expect(page.getByRole("alert")).toContainText(
-      "This laptop is running a session, so that waits until it ends.",
+      words("This laptop is running a session, so that waits until it ends."),
     );
     await expectAccessible(page);
     await capture(page, info, "machine-remove-busy");
@@ -424,19 +464,19 @@ test.describe("one laptop", () => {
 
   test("loading, an error with a retry, and one that was removed", async ({ page }, info) => {
     await open(page, at(hosting.hostIdle), { "/v1/hosts/[^/]+": "hold" });
-    await expect(page.getByRole("status", { name: "Loading this laptop" })).toBeVisible();
+    await expect(loading(page)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "machine-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/hosts/[^/]+": { status: 503 } }));
     await page.reload();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+    await expect(errorRetry(page)).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "machine-error");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/hosts/[^/]+": { status: 410, problem: "host-removed" } }));
     await page.reload();
-    await expect(page.getByText("This laptop isn't here")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("empty")).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
   });
 });
@@ -448,15 +488,16 @@ test.describe("price and limits", () => {
     page,
   }, info) => {
     await open(page, at(hosting.hostRunning));
-    await expect(page.locator("output").getByText("₹10.80")).toBeVisible();
-    await expect(page.getByText(/^You keep₹8\.64 an hour/)).toBeVisible();
+    await expect(price(page)).toContainText("₹10.80");
+    // What the owner keeps, the fee and what renters pay: money, word for word.
+    await expect(page.getByText(words(/^You keep₹8\.64 an hour/))).toBeVisible();
     // No GST is charged yet, so renters pay the price itself (ADR 0039).
-    await expect(page.getByText(/^Renters pay₹10\.80 an hour/)).toBeVisible();
-    await expect(page.getByText(/Platform fee \(20%\)₹2\.16/)).toBeVisible();
-    await expect(page.getByText(/Other RTX 4080 Laptops charge ₹9\.00–12\.00 an hour/)).toBeVisible();
-    await expect(page.getByLabel("Pause above this temperature")).toHaveValue("85");
-    await expect(page.getByLabel("Keep free on my disk (GB)")).toHaveValue("20");
-    await expect(page.getByText("One session at a time, so your laptop stays usable.")).toBeVisible();
+    await expect(page.getByText(words(/^Renters pay₹10\.80 an hour/))).toBeVisible();
+    await expect(page.getByText(words(/Platform fee \(20%\)₹2\.16/))).toBeVisible();
+    await expect(page.getByText(words(/Other RTX 4080 Laptops charge ₹9\.00–12\.00 an hour/))).toBeVisible();
+    await expect(page.locator('input[type="range"]')).toHaveValue("85");
+    await expect(page.locator('[name="keepFree"]')).toHaveValue("20");
+    await expect(page.getByText(words("One session at a time, so your laptop stays usable."))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "price");
   });
@@ -469,11 +510,11 @@ test.describe("price and limits", () => {
         return { json: body };
       },
     });
-    await page.getByRole("button", { name: "Raise the price by ₹0.60 an hour" }).click();
-    await page.getByRole("button", { name: "Raise the price by ₹0.60 an hour" }).click();
-    await expect(page.locator("output").getByText("₹12.00")).toBeVisible();
-    await expect(page.getByText(/^You keep₹9\.60 an hour/)).toBeVisible();
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByTestId("raise").click();
+    await page.getByTestId("raise").click();
+    await expect(price(page)).toContainText("₹12.00");
+    await expect(page.getByText(words(/^You keep₹9\.60 an hour/))).toBeVisible();
+    await save(page).click();
     await expect(page).toHaveURL(/\/laptop\/\?id=/);
     expect(body).toEqual({
       pricePerHour: 1_200,
@@ -485,9 +526,9 @@ test.describe("price and limits", () => {
 
   test("a disk to keep free that's out of range is said in words", async ({ page }, info) => {
     await open(page, at(hosting.hostRunning));
-    await page.getByLabel("Keep free on my disk (GB)").fill("5");
-    await expect(page.getByText("Choose from 10 to 500 GB.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await page.locator('[name="keepFree"]').fill("5");
+    await expect(page.locator('[name="keepFree"]')).toHaveAttribute("aria-invalid", "true");
+    await expect(save(page)).toBeDisabled();
     await expectAccessible(page);
     await capture(page, info, "price-invalid");
   });
@@ -497,7 +538,7 @@ test.describe("price and limits", () => {
       "/v1/hosts/[^/]+/price-band": { json: hosting.priceBandDefault },
     });
     await expect(
-      page.getByText(/Hosts with a GPU like yours usually charge ₹7\.20–12\.00 an hour/),
+      page.getByText(words(/Hosts with a GPU like yours usually charge ₹7\.20–12\.00 an hour/)),
     ).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "price-default-band");
@@ -507,8 +548,8 @@ test.describe("price and limits", () => {
     await open(page, at(hosting.hostRunning), {
       "/v1/hosts/[^/]+/listing": { status: 410, problem: "host-removed" },
     });
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("alert")).toContainText("This laptop was removed.");
+    await save(page).click();
+    await expect(page.getByRole("alert")).toContainText(words("This laptop was removed."));
   });
 });
 
@@ -518,9 +559,11 @@ test.describe("sessions it ran", () => {
   test("what ran, how long, what it earned and how it ended, never who for", async ({ page }, info) => {
     await open(page, at(hosting.hostRunning));
     const rows = page.getByRole("main").getByRole("listitem");
-    await expect(rows.first()).toContainText("Fine-tuning · 18 min");
-    await expect(page.getByRole("main")).toContainText("Lost, ₹0.57 given back");
-    await expect(page.getByRole("main")).toContainText("Failed");
+    await expect(rows.first()).toContainText(words("Fine-tuning · 18 min"));
+    await expect(rows.first()).toHaveAttribute("data-state", "running");
+    // What was given back for lost time: money, word for word.
+    await expect(page.locator('li[data-state="lost"]')).toContainText(words("Lost, ₹0.57 given back"));
+    await expect(page.locator('li[data-state="failed"]')).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "host-sessions");
   });
@@ -529,19 +572,19 @@ test.describe("sessions it ran", () => {
     await open(page, at(hosting.hostIdle), {
       "/v1/hosts/[^/]+/sessions": { json: { sessions: [], nextCursor: null } },
     });
-    await expect(page.getByText("Nothing has run here yet")).toBeVisible();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "host-sessions-empty");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/hosts/[^/]+/sessions": "hold" }));
     await page.reload();
-    await expect(page.getByRole("status", { name: "Loading the sessions it ran" })).toBeVisible();
+    await expect(loading(page)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "host-sessions-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/hosts/[^/]+/sessions": { status: 503 } }));
     await page.reload();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+    await expect(errorRetry(page)).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "host-sessions-error");
   });
@@ -550,49 +593,52 @@ test.describe("sessions it ran", () => {
 test.describe("earnings", () => {
   test("the totals, then every credit and giveback, newest first", async ({ page }, info) => {
     await open(page, "/earnings/");
+    // When payouts come: the words are the point.
     await expect(
-      page.getByText("Paid to your UPI ID every Monday, 7 days after each session."),
+      page.getByText(words("Paid to your UPI ID every Monday, 7 days after each session.")),
     ).toBeVisible();
-    await expect(page.getByRole("list", { name: "Earned each week, the last 8 weeks" })).toBeVisible();
-    await expect(page.getByText("Hours rented")).toBeVisible();
-    await expect(page.getByText("Given back for lost time")).toBeVisible();
-    await expect(page.getByRole("list", { name: "Each laptop" })).toContainText("Old laptop (removed)");
+    await expect(region(page, "weeks-title").getByRole("list")).toBeVisible();
+    await expect(page.getByTestId("totals")).toBeVisible();
+    await expect(page.locator('li[data-kind="lost_minutes_refunded"]').first()).toBeVisible();
+    await expect(page.getByTestId("totals").getByRole("list")).toContainText(
+      words(`${hosting.GONE.name} (removed)`),
+    );
     await expectAccessible(page);
     await capture(page, info, "earnings");
   });
 
   test("a refund to a renter is a line of its own, and a held session says so", async ({ page }, info) => {
     await open(page, "/earnings/", { "/v1/earnings": { json: hosting.withReportRefund() } });
-    const refund = page.getByRole("listitem").filter({ hasText: "Refunded to renter" });
+    const refund = page.locator('li[data-kind="refunded_to_renter"]');
     await expect(refund).toHaveCount(1);
     // Only the host's part of the refund: the platform's commission was spent first.
     await expect(refund).toContainText(
-      `Taken back −₹0.${String(trust.REFUND_SPLIT.fromHost).padStart(2, "0")}`,
+      words(`Taken back −₹0.${String(trust.REFUND_SPLIT.fromHost).padStart(2, "0")}`),
     );
-    await expect(refund).not.toContainText("Held from payout");
-    const held = page.getByRole("listitem").filter({ hasText: "Held from payout while a report is open" });
-    await expect(held.first()).toBeVisible();
+    await expect(refund).not.toHaveAttribute("data-held");
+    const held = page.locator("li[data-held]");
+    await expect(held.first()).toContainText(words("Held from payout while a report is open"));
     // Never who reported it, or why.
-    await expect(page.locator("main")).not.toContainText(/Ravi|wrong output/i);
+    await expect(page.locator("main")).not.toContainText(words(/Ravi|wrong output/i));
     await expectAccessible(page);
     await capture(page, info, "earnings-refund");
   });
 
   test("nothing earned yet, loading, and an error with a retry", async ({ page }, info) => {
     await open(page, "/earnings/", { "/v1/earnings": { json: hosting.noEarnings } });
-    await expect(page.getByText("Nothing earned yet")).toBeVisible();
+    await expect(page.getByTestId("empty")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "earnings-empty");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/earnings": "hold" }));
     await page.reload();
-    await expect(page.getByRole("status", { name: "Loading your earnings" })).toBeVisible();
+    await expect(loading(page)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "earnings-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/earnings": { status: 503 } }));
     await page.reload();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+    await expect(errorRetry(page)).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "earnings-error");
   });
@@ -603,17 +649,17 @@ test.describe("payouts", () => {
     page,
   }, info) => {
     await open(page, "/payouts/");
-    await expect(page.getByRole("heading", { level: 1, name: "Payouts" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Payouts", exact: true })).toContainText("Next payout");
-    await expect(page.getByRole("region", { name: "Payout history" })).toContainText("Didn't go through");
-    await expect(page.getByRole("region", { name: "Where payouts go" })).toBeVisible();
+    await expect(region(page, "payouts-title")).toBeVisible();
+    await expect(region(page, "payout-history-title").locator('li[data-state="failed"]')).toBeVisible();
+    await expect(region(page, "where-title")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "payouts");
   });
 
   test("say why a host can't be paid yet, and where to fix it", async ({ page }, info) => {
     await open(page, "/payouts/", { "/v1/payouts/summary": { json: payouts.summaryNoPan } });
-    await expect(page.getByText("Add your PAN and a UPI ID to be paid.")).toBeVisible();
+    // What's missing and where to fix it, in words.
+    await expect(page.getByText(words("Add your PAN and a UPI ID to be paid."))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "earnings-payouts-blocked");
   });
@@ -622,24 +668,28 @@ test.describe("payouts", () => {
     page,
   }, info) => {
     await open(page, "/payout-details/", { "/v1/payout-details": { json: payouts.detailsNew } });
-    await expect(page.getByRole("textbox", { name: "PAN", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Your UPI ID")).toBeDisabled();
+    await expect(page.locator('[name="pan"]')).toBeVisible();
+    await expect(page.locator('[name="vpa"]')).toBeDisabled();
     await expectAccessible(page);
     await capture(page, info, "payout-details-new");
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/payout-details": { json: payouts.detailsChecked } }));
     await page.reload();
-    await expect(page.getByRole("status").filter({ hasText: "is registered to ASHA RAO" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Use this UPI ID" })).toBeVisible();
+    // The name the bank gave for the UPI ID.
+    await expect(region(page, "upi-title").getByRole("status")).toContainText(
+      payouts.detailsChecked.latestCheck!.registeredName!,
+    );
+    await expect(page.getByTestId("use-upi")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "payout-details-checked");
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/payout-details": { json: payouts.detailsHeld } }));
     await page.reload();
+    // Why the next payout waits: the words are the point.
     await expect(
-      page.getByText(/Your payout UPI ID was changed\. No payout goes to it before/),
+      page.getByText(words(/Your payout UPI ID was changed\. No payout goes to it before/)),
     ).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "payout-details-held");
@@ -647,13 +697,13 @@ test.describe("payouts", () => {
 
   test("payout details: loading and an error with a retry", async ({ page }, info) => {
     await open(page, "/payout-details/", { "/v1/payout-details": "hold" });
-    await expect(page.getByRole("status", { name: "Loading your payout details" })).toBeVisible();
+    await expect(loading(page)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "payout-details-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/payout-details": { status: 503 } }));
     await page.reload();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+    await expect(errorRetry(page)).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "payout-details-error");
   });
@@ -662,28 +712,27 @@ test.describe("payouts", () => {
 test.describe("adding a laptop", () => {
   test("is a download and an approval, never a code", async ({ page }, info) => {
     await open(page, "/add/");
-    await expect(page.getByRole("heading", { level: 1, name: "Earn with this laptop" })).toBeVisible();
+    // The three steps, a download and an approval, never a code: the words are the point.
     await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
-      /Download the IdleO app for Windows/,
-      /Open it: it sets everything up/,
-      /Approve the link in your browser/,
+      words(/Download the IdleO app for Windows/),
+      words(/Open it: it sets everything up/),
+      words(/Approve the link in your browser/),
     ]);
     // No release yet, so there's no download to offer.
-    await expect(page.getByRole("button", { name: "Windows app: coming soon" })).toBeDisabled();
-    await expect(page.getByRole("link", { name: /Download/ })).toHaveCount(0);
-    await expect(page.getByText("Windows 10 or 11 · NVIDIA RTX graphics · 40 GB free")).toBeVisible();
-    await expect(page.getByText("idleo-agent link")).toBeVisible();
-    await expect(page.getByText(/enrolment code|one-time code|countdown/i)).toHaveCount(0);
+    await expect(page.getByTestId("coming-soon")).toBeDisabled();
+    await expect(setup(page)).toHaveCount(0);
+    await expect(page.getByText(words("Windows 10 or 11 · NVIDIA RTX graphics · 40 GB free"))).toBeVisible();
+    await expect(page.getByText(words("idleo-agent link"))).toBeVisible();
+    await expect(page.getByText(words(/enrolment code|one-time code|countdown/i))).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "add-download");
   });
 
   test("offers the Windows app with its version and size once it's released", async ({ page }, info) => {
     await open(page, "/add/", { "/v1/agent-releases/latest": { json: hosting.latestRelease } });
-    const download = page.getByRole("link", { name: "Download for Windows" });
-    await expect(download).toHaveAttribute("href", /\/v1\/agent-releases\/latest\/setup$/);
-    await expect(page.getByText("v0.2.0 · 6.8 MB")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Windows app: coming soon" })).toHaveCount(0);
+    await expect(setup(page)).toBeVisible();
+    await expect(page.getByText(words("v0.2.0 · 6.8 MB"))).toBeVisible();
+    await expect(page.getByTestId("coming-soon")).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "add-download-released");
   });
@@ -694,15 +743,13 @@ test.describe("linking a laptop", () => {
 
   test("asks which laptop, with the price already there", async ({ page }, info) => {
     await open(page, at);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Link this laptop to your account?" }),
-    ).toBeVisible();
-    await expect(page.getByText("ASUS ROG Strix", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("RTX 4080 Laptop · 12 GB")).toBeVisible();
-    await expect(page.getByText(/Expires in 09:/)).toBeVisible();
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("ASUS ROG Strix");
+    await expect(region(page, "link-title")).toBeVisible();
+    await expect(page.getByText(hosting.hostLink.machineName, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
+    await expect(page.getByText(words(/Expires in 09:/))).toBeVisible();
+    await expect(page.locator('[name="name"]')).toHaveValue(hosting.hostLink.machineName);
     // 16 paise a minute is ₹9.60 an hour; the owner keeps 80% of it.
-    await expect(page.getByText(/You'll earn/)).toContainText("₹7.68 an hour (renters pay ₹9.60)");
+    await expect(earn(page)).toContainText(words("₹7.68 an hour (renters pay ₹9.60)"));
     await expectAccessible(page);
     await capture(page, info, "link-pending");
   });
@@ -717,19 +764,16 @@ test.describe("linking a laptop", () => {
         return { json: hosting.hostLinkApproved };
       },
     });
-    await page.getByRole("button", { name: "Approve and start earning" }).click();
-    await expect(page.getByRole("heading", { name: "Linked" })).toBeVisible();
+    await approve(page).click();
+    await expect(region(page, "linked-title")).toBeVisible();
     expect(body).toEqual({
       name: "ASUS ROG Strix",
       pricePerHour: 960,
       gpuTempCapC: 85,
       keepFreeGb: 20,
     });
-    await expect(page.getByText(/We check every new laptop first/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open your laptop" })).toHaveAttribute(
-      "href",
-      `/laptop/?id=${hosting.hostNew.id}`,
-    );
+    await expect(page.getByText(words(/We check every new laptop first/))).toBeVisible();
+    await expect(linkTo(region(page, "linked-title"), `/laptop/?id=${hosting.hostNew.id}`)).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "link-approved");
   });
@@ -742,13 +786,13 @@ test.describe("linking a laptop", () => {
         return { json: hosting.hostLinkApproved };
       },
     });
-    await page.getByRole("button", { name: "Change" }).click();
-    await page.getByRole("button", { name: "Raise the price by ₹0.60 an hour" }).click();
-    await expect(page.getByText(/You'll earn/)).toContainText("₹8.16 an hour (renters pay ₹10.20)");
+    await region(page, "approve-title").locator("button[aria-expanded]").click();
+    await page.getByTestId("raise").click();
+    await expect(earn(page)).toContainText(words("₹8.16 an hour (renters pay ₹10.20)"));
     await expectAccessible(page);
     await capture(page, info, "link-change");
-    await page.getByRole("button", { name: "Approve and start earning" }).click();
-    await expect(page.getByRole("heading", { name: "Linked" })).toBeVisible();
+    await approve(page).click();
+    await expect(region(page, "linked-title")).toBeVisible();
     expect(body.pricePerHour).toBe(1_020);
   });
 
@@ -756,37 +800,37 @@ test.describe("linking a laptop", () => {
     await open(page, at, {
       "/v1/host-links/[^/]+/deny": { json: { ...hosting.hostLink, state: "denied" } },
     });
-    await page.getByRole("button", { name: "This isn't my laptop" }).click();
-    await expect(page.getByText("Nothing was linked")).toBeVisible();
+    await page.getByTestId("deny").click();
+    await expect(page.getByTestId("denied")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "link-denied");
   });
 
   test("an expired link says so and where to start again", async ({ page }, info) => {
     await open(page, at, { "/v1/host-links/[^/]+": { json: { ...hosting.hostLink, state: "expired" } } });
-    await expect(page.getByText("This link has expired")).toBeVisible();
-    await expect(page.getByText(/Start again from the app on your laptop/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Approve and start earning" })).toHaveCount(0);
+    // What to do next, in words.
+    await expect(page.getByTestId("expired")).toContainText(words("Start again from the app on your laptop"));
+    await expect(approve(page)).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "link-expired");
   });
 
   test("a link that isn't there is said plainly", async ({ page }, info) => {
     await open(page, at, { "/v1/host-links/[^/]+": { status: 404, problem: "not-found" } });
-    await expect(page.getByText("We can't find that link")).toBeVisible();
+    await expect(page.getByTestId("missing")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "link-missing");
   });
 
   test("while it loads, then an error with a retry", async ({ page }, info) => {
     await open(page, at, { "/v1/host-links/[^/]+": "hold" });
-    await expect(page.getByRole("status", { name: "Loading this link" })).toBeVisible();
+    await expect(page.getByRole("status").first()).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "link-loading");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await fakeApi(page, api({ "/v1/host-links/[^/]+": { status: 503 } }));
     await page.reload();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+    await expect(errorRetry(page)).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
     await capture(page, info, "link-error");
   });
@@ -795,11 +839,11 @@ test.describe("linking a laptop", () => {
 test.describe("the host site's other tabs (ADR 0058)", () => {
   test("Laptops: every laptop and Add a laptop", async ({ page }, info) => {
     await open(page, "/laptops/");
-    await expect(page.getByRole("heading", { level: 1, name: "Laptops" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Nikki's ROG Strix/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Home desktop/ })).toContainText("Paused until 6 pm");
+    await expect(laptop(page, hosting.hostRunning)).toBeVisible();
+    await expect(laptop(page, hosting.hostPaused)).toHaveAttribute("data-state", "paused");
+    await expect(laptop(page, hosting.hostPaused)).toContainText(words("until 6 pm"));
     await expect(
-      page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Laptops" }),
+      page.getByRole("navigation").locator('a[href="/laptops/"]').filter({ visible: true }).first(),
     ).toHaveAttribute("aria-current", "page");
     await expectAccessible(page);
     await capture(page, info, "laptops");
@@ -807,7 +851,7 @@ test.describe("the host site's other tabs (ADR 0058)", () => {
 
   test("Laptops, with none: what hosting is, and the one step to start", async ({ page }, info) => {
     await open(page, "/laptops/", { "/v1/hosts": { json: hosting.noHosts } });
-    await expect(page.getByRole("link", { name: /Add a laptop/ }).first()).toBeVisible();
+    await expect(shownLink(page, "/add/")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "laptops-empty");
   });
@@ -816,12 +860,11 @@ test.describe("the host site's other tabs (ADR 0058)", () => {
     page,
   }, info) => {
     await open(page, "/help/");
-    await expect(page.getByRole("region", { name: "The Windows app" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "The app says virtualization is off" })).toHaveAttribute(
-      "href",
-      /\/help\/virtualization\/other\/$/,
-    );
-    await expect(page.getByRole("region", { name: "Notices" })).toBeVisible();
+    await expect(region(page, "app-title")).toBeVisible();
+    await expect(
+      region(page, "trouble-title").locator('a[href$="/help/virtualization/other/"]'),
+    ).toBeVisible();
+    await expect(region(page, "notices-title")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "host-help");
   });

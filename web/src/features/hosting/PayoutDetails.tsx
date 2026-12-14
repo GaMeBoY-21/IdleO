@@ -160,6 +160,7 @@ function UpiTile({ details }: { details: Details }) {
       >
         <Field
           label={details.inUse ? "Change your UPI ID" : "Your UPI ID"}
+          name="vpa"
           value={vpa}
           autoComplete="off"
           spellCheck={false}
@@ -275,7 +276,7 @@ export function LatestCheck({
           : "That matches the name on your PAN."}
         {changing && ` Changing it holds your next payout for ${holdHours} hours, and we email you.`}
       </p>
-      <Button className="self-start" busy={busy} onClick={onUse}>
+      <Button className="self-start" busy={busy} onClick={onUse} data-testid="use-upi">
         Use this UPI ID
       </Button>
     </div>

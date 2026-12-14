@@ -42,6 +42,7 @@ export function ManageMachine({ host }: { host: Host }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
+        data-testid="manage"
         className="tile-motion flex min-h-18 w-full items-center gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-4 text-start"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -67,6 +68,7 @@ export function ManageMachine({ host }: { host: Host }) {
           >
             <Field
               label="Name"
+              name="name"
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
@@ -90,7 +92,7 @@ export function ManageMachine({ host }: { host: Host }) {
             </Button>
           </form>
           <div className="flex flex-col gap-2 border-t border-hairline pt-4">
-            <Button variant="ghost" block onClick={() => setAsking(true)}>
+            <Button variant="ghost" block onClick={() => setAsking(true)} data-testid="remove">
               Remove this laptop
             </Button>
           </div>

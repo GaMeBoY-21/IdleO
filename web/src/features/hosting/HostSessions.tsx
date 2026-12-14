@@ -100,7 +100,7 @@ export function HostSessions() {
 function SessionRow({ session }: { session: HostSession }) {
   const running = session.outcome === "running";
   return (
-    <li className={ROW}>
+    <li className={ROW} data-state={session.outcome}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-card font-semibold break-words">
           {session.runningLabel} · {formatMinutes(session.minutes)}

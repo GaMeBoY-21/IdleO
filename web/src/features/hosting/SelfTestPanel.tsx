@@ -66,7 +66,13 @@ export function SelfTestPanel({ host }: { host: Host }) {
   const done = rows.filter((row) => row.result).length;
 
   return (
-    <Tile as="section" aria-labelledby={headingId} className="flex flex-col gap-2">
+    <Tile
+      as="section"
+      aria-labelledby={headingId}
+      className="flex flex-col gap-2"
+      data-testid="self-test"
+      data-state={body ? (run?.state ?? "never") : undefined}
+    >
       <h2 id={headingId} className="text-small font-semibold text-ink-subtle">
         Self-test
       </h2>
@@ -112,10 +118,15 @@ export function SelfTestPanel({ host }: { host: Host }) {
             disabled={!body.canRun}
             aria-describedby={`${host.id}-self-test-why`}
             onClick={() => start.mutate()}
+            data-testid="run"
           >
             Run self-test
           </Button>
-          <p id={`${host.id}-self-test-why`} className="min-h-5 text-center text-small text-ink-subtle">
+          <p
+            id={`${host.id}-self-test-why`}
+            data-testid="why"
+            className="min-h-5 text-center text-small text-ink-subtle"
+          >
             {body.canRun ? `Up to ${body.perDay} a day.` : (body.whyNot?.message ?? "")}
           </p>
         </>
@@ -129,7 +140,7 @@ function CheckRow({ row, over }: { row: Row; over: boolean }) {
   const { result } = row;
   const state = result ? (result.passed ? "passed" : "failed") : over ? "not run" : "waiting";
   return (
-    <li className="flex items-start gap-2">
+    <li className="flex items-start gap-2" data-state={state}>
       <span
         aria-hidden="true"
         className={

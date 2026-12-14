@@ -24,7 +24,12 @@ export function PauseControl({ host }: { host: Host }) {
   const error = pause.error ?? resume.error;
 
   return (
-    <Tile as="section" aria-label="Pause hosting" className="flex flex-col gap-2">
+    <Tile
+      as="section"
+      aria-label="Pause hosting"
+      className="flex flex-col gap-2"
+      data-state={host.paused ? "paused" : choosing ? "choosing" : "hosting"}
+    >
       {error && <Banner tone="danger">{problemMessage(error)}</Banner>}
       {host.paused ? (
         <>
@@ -33,7 +38,7 @@ export function PauseControl({ host }: { host: Host }) {
               ? `Paused until ${formatPauseEnd(host.pausedUntil, now)}. A session that's running finishes first.`
               : "Paused until you resume. A session that's running finishes first."}
           </p>
-          <Button large block busy={resume.isPending} onClick={() => resume.mutate()}>
+          <Button large block busy={resume.isPending} onClick={() => resume.mutate()} data-testid="resume">
             Resume
           </Button>
         </>
@@ -54,6 +59,7 @@ export function PauseControl({ host }: { host: Host }) {
               large
               block
               variant="ghost"
+              data-testid="pause"
               busy={pause.isPending}
               onClick={() =>
                 pause.mutate(picked.until, {
@@ -67,6 +73,7 @@ export function PauseControl({ host }: { host: Host }) {
               large
               block
               variant="ghost"
+              data-testid="keep"
               onClick={() => {
                 setChoosing(false);
                 pause.reset();
@@ -78,7 +85,7 @@ export function PauseControl({ host }: { host: Host }) {
         </>
       ) : (
         <>
-          <Button large block variant="ghost" onClick={() => setChoosing(true)}>
+          <Button large block variant="ghost" onClick={() => setChoosing(true)} data-testid="pause">
             Pause hosting
           </Button>
           <p className="text-center text-small text-ink-subtle">

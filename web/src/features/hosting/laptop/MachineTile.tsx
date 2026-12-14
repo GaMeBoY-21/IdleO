@@ -26,7 +26,11 @@ export function MachineTile({ host, className }: { host: Host; className?: strin
   const label = state.kind === "paused" ? state.detail : state.label;
   return (
     <Tile size="lg" className={cn("flex min-h-0 flex-col justify-between gap-4 xl:p-6", className)}>
-      <Link href={laptopPath(host.id)} className="flex flex-1 flex-col gap-4 hover:underline">
+      <Link
+        href={laptopPath(host.id)}
+        data-state={state.kind}
+        className="flex flex-1 flex-col gap-4 hover:underline"
+      >
         <span className="flex items-center justify-between gap-2 text-caption">
           <span
             className={cn(

@@ -134,6 +134,7 @@ export default defineConfig(
       "e2e/layout-shift.spec.ts",
       "e2e/dev-servers.spec.ts",
       "e2e/performance.spec.ts",
+      "e2e/hosting-screens.spec.ts",
     ],
     rules: { "idleo/no-copy-locators": "error" },
   },

@@ -237,7 +237,7 @@ export function PayoutHistory({ enabled }: { enabled: boolean }) {
 export function PayoutRow({ payout }: { payout: PayoutView }) {
   const status = payoutStatus(payout.status);
   return (
-    <li className="flex min-h-18 items-center gap-2 py-4">
+    <li className="flex min-h-18 items-center gap-2 py-4" data-state={payout.status}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-button text-ink">
           {formatDay(payout.createdAt)}

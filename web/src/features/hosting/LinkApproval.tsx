@@ -129,7 +129,7 @@ function AnswerSkeleton() {
 function LinkError({ error, retry, retrying }: { error: unknown; retry: () => void; retrying: boolean }) {
   const gone = error instanceof ApiError && error.status === 404;
   return gone ? (
-    <Tile size="lg" className="flex flex-col gap-2">
+    <Tile size="lg" className="flex flex-col gap-2" data-testid="missing">
       <h2 className="text-section">We can&apos;t find that link</h2>
       <p className="text-body text-ink-subtle">
         It may be for another account, or the address is wrong. Start again from the app on your laptop.
@@ -147,7 +147,7 @@ function Answer({ link }: { link: HostLink }) {
       return <Done link={link} />;
     case "denied":
       return (
-        <Tile size="lg" className="flex flex-col gap-2">
+        <Tile size="lg" className="flex flex-col gap-2" data-testid="denied">
           <h2 className="text-section">Nothing was linked</h2>
           <p className="text-body text-ink-subtle">
             This link was turned down. If that was a mistake, start again from the app on your laptop.
@@ -156,7 +156,7 @@ function Answer({ link }: { link: HostLink }) {
       );
     case "expired":
       return (
-        <Tile size="lg" className="flex flex-col gap-2">
+        <Tile size="lg" className="flex flex-col gap-2" data-testid="expired">
           <h2 className="text-section">This link has expired</h2>
           <p className="text-body text-ink-subtle">
             Links last 10 minutes. Start again from the app on your laptop.
@@ -208,6 +208,7 @@ function Approve({ link }: { link: HostLink }) {
       >
         <Field
           label="Name"
+          name="name"
           value={name}
           maxLength={MAX_NAME + 20}
           autoComplete="off"
@@ -219,7 +220,7 @@ function Approve({ link }: { link: HostLink }) {
           }}
         />
         <div className="flex flex-col gap-2 rounded-control bg-surface-2 px-4 py-4">
-          <p className="min-h-12 text-body md:min-h-6" role="status">
+          <p className="min-h-12 text-body md:min-h-6" role="status" data-testid="earn">
             {earn === null || price === null ? (
               <span className="block w-full">
                 <SkeletonLine size="body" width="w-3/4" />
@@ -275,6 +276,7 @@ function Approve({ link }: { link: HostLink }) {
             className="min-h-touch text-small font-semibold text-ink-subtle underline underline-offset-4 hover:text-ink"
             disabled={approve.isPending || deny.isPending}
             onClick={() => deny.mutate()}
+            data-testid="deny"
           >
             This isn&apos;t my laptop
           </button>

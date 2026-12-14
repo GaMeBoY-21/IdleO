@@ -134,6 +134,7 @@ function Totals({ owner, heading = false }: { owner: OwnerEarnings; heading?: bo
       size={heading ? "lg" : undefined}
       as="section"
       aria-label="Totals"
+      data-testid="totals"
       className="flex flex-col gap-4 xl:p-8"
     >
       <div className="flex flex-col gap-1">
@@ -279,7 +280,7 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
 function EntryRow({ entry }: { entry: EarningsEntry }) {
   const givenBack = entry.amountPaise < 0;
   return (
-    <li className={ROW}>
+    <li className={ROW} data-kind={entry.kind} data-held={entry.payoutHeld || undefined}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-card font-semibold break-words">
           {entry.label}

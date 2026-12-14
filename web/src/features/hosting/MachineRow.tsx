@@ -17,6 +17,7 @@ export function MachineRow({ host }: { host: Host }) {
   return (
     <Link
       href={laptopPath(host.id)}
+      data-state={state.kind}
       className={cn(
         "flex min-h-18 items-center gap-4 rounded-card px-4 py-4",
         "tile-motion",

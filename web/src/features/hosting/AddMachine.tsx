@@ -65,7 +65,7 @@ export function DownloadButton() {
   if (release.data === null) {
     return (
       <div className="flex flex-col gap-2">
-        <button type="button" disabled aria-describedby={whyId} className={BUTTON}>
+        <button type="button" disabled aria-describedby={whyId} className={BUTTON} data-testid="coming-soon">
           Windows app: coming soon
         </button>
         <p id={whyId} className="min-h-5 text-small text-ink-subtle">

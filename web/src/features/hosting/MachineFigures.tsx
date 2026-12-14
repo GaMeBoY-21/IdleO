@@ -89,12 +89,16 @@ export function RatingLine({ host }: { host: Host }) {
 export function ReliabilityLine({ host }: { host: Host }) {
   const lowers = reliabilityLowers(host.reliability.lowers);
   return (
-    <div className="flex flex-col gap-1 text-small text-ink-subtle">
+    <div
+      className="flex flex-col gap-1 text-small text-ink-subtle"
+      data-testid="reliability"
+      data-state={host.reliability.label}
+    >
       <p>
         Reliability: <span className="font-semibold text-ink">{reliabilityWord(host.reliability.label)}</span>
       </p>
       {lowers.length > 0 && (
-        <ul className="flex flex-col gap-1" aria-label="What lowers it">
+        <ul className="flex flex-col gap-1" aria-label="What lowers it" data-testid="lowers">
           {lowers.map((sentence) => (
             <li key={sentence}>{sentence}</li>
           ))}
@@ -111,7 +115,12 @@ export function ReliabilityLine({ host }: { host: Host }) {
 export function RightNow({ host }: { host: Host }) {
   const session = host.currentSession;
   return (
-    <Tile as="section" aria-labelledby="right-now" className="flex flex-col gap-2">
+    <Tile
+      as="section"
+      aria-labelledby="right-now"
+      className="flex flex-col gap-2"
+      data-state={session ? "running" : "idle"}
+    >
       <h2 id="right-now" className="text-small font-semibold text-ink-subtle">
         Right now
       </h2>
