@@ -70,20 +70,24 @@ export function useLatestRelease(enabled = true) {
   });
 }
 
-const running = (host: Host) => host.currentSession != null;
+/**
+ * A machine that changes by itself: one running a session, or one just linked and waiting for its host app to connect
+ * and for our checks. The page that shows it opened before its agent did would otherwise say Offline until a reload.
+ */
+const changing = (host: Host) => host.currentSession != null || host.status === "pending";
 
-/** Every machine the person owns, not the removed ones; read again every 5 s while one of them runs a session. */
+/** Every machine the person owns, not the removed ones; read again every 5 s while one of them changes by itself. */
 export function useHosts(enabled = true) {
   return useQuery({
     queryKey: hostKeys.hosts,
     enabled,
     queryFn: () => data(api.GET("/v1/hosts")),
-    refetchInterval: (query) => (query.state.data?.hosts.some(running) ? HOSTS_POLL_MS : false),
+    refetchInterval: (query) => (query.state.data?.hosts.some(changing) ? HOSTS_POLL_MS : false),
   });
 }
 
 /**
- * One machine. It opens from the list's copy, so it paints at once. It's read again while it runs a session, and, when
+ * One machine. It opens from the list's copy, so it paints at once. It's read again while it changes by itself, and, when
  * `poll` says so, every `poll.ms` while `poll.until` hasn't happened: the add screen waits for its agent this way.
  */
 export function useHost(id: string | null, poll?: { ms: number; until: (host: Host) => boolean }) {
@@ -99,7 +103,7 @@ export function useHost(id: string | null, poll?: { ms: number; until: (host: Ho
       if (poll && (!host || !poll.until(host))) {
         return poll.ms;
       }
-      return host && running(host) ? HOSTS_POLL_MS : false;
+      return host && changing(host) ? HOSTS_POLL_MS : false;
     },
   });
 }

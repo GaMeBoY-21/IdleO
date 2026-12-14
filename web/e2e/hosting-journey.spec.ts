@@ -1,8 +1,8 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createWriteStream, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { authorised, getSession, laptop, startAt, user } from "./journey-support";
 import { HOST_URL } from "./sites";
@@ -37,9 +37,19 @@ let hostId = "";
 function report() {
   const path = process.env.E2E_HOSTING_REPORT;
   if (path) {
-    mkdirSync(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${JSON.stringify(numbers, null, 2)}\n`);
   }
+}
+
+/** The host app's own output, beside the report (private/e2e/hosting-agent.log, kept when the run fails). */
+function keepOutput(agent: ChildProcess) {
+  const path = process.env.E2E_HOSTING_REPORT;
+  const log = createWriteStream(path ? join(dirname(path), "hosting-agent.log") : "/dev/null", {
+    flags: "a",
+  });
+  agent.stdout?.pipe(log, { end: false });
+  agent.stderr?.pipe(log, { end: false });
 }
 
 test.afterAll(() => agents.forEach((agent) => agent.kill("SIGTERM")));
@@ -124,6 +134,7 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
     { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, IDLEO_LOG: "info" } },
   );
   agents.push(linking);
+  keepOutput(linking);
   let output = "";
   linking.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
   const finished = new Promise<number | null>((resolve) => linking.on("close", resolve));
@@ -163,26 +174,27 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   ).searchParams.get("id")!;
   expect(hostId).toMatch(/^[0-9a-f-]{36}$/);
 
-  // Linked, the host app runs and connects. The machine is pending: it is not offered work until it's activated.
-  agents.push(
-    spawn(
-      agentBinary,
-      [
-        "--config",
-        config,
-        "run",
-        "--fake-gpu",
-        "--fake-gpu-model",
-        "RTX 4060 Laptop",
-        "--fake-gpu-vram-mb",
-        "8188",
-        "--fake-free-disk-mb",
-        "200000",
-        "--dev-runner",
-      ],
-      { stdio: "ignore", env: { ...process.env, IDLEO_LOG: "info" } },
-    ),
+  // Linked, the host app runs and connects. The machine is pending: it is not offered work until it's activated. Hosting
+  // may open before the agent's first connection, and reads a pending machine again until it's online.
+  const running = spawn(
+    agentBinary,
+    [
+      "--config",
+      config,
+      "run",
+      "--fake-gpu",
+      "--fake-gpu-model",
+      "RTX 4060 Laptop",
+      "--fake-gpu-vram-mb",
+      "8188",
+      "--fake-free-disk-mb",
+      "200000",
+      "--dev-runner",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, IDLEO_LOG: "info" } },
   );
+  agents.push(running);
+  keepOutput(running);
   await page.goto("/");
   const pending = page.getByRole("link", { name: /Journey laptop/ });
   await expect(pending.locator("xpath=..")).toContainText(/waiting for our checks/i, { timeout: 60_000 });
