@@ -1,5 +1,6 @@
 import { SWITCH_KNOB, SWITCH_TRACK } from "@/components/ui/Inputs";
 import { Lock } from "lucide-react";
+import { useId } from "react";
 import { useSaveNotifications, type NotificationItem } from "@/api/account";
 import { Banner } from "@/components/ui/Banner";
 import { DataCell, DataGroup, DataRow, DataTable } from "@/components/ui/DataTable";
@@ -47,10 +48,13 @@ function byTopic(items: NotificationItem[]): { name: string; items: Notification
  * What the person is told about (web/DESIGN.md "Account"): a table by topic (Sessions, Money, Hosts, Account), one
  * switch each for email and for the app. The kinds about money and safety are locked on, which one line above the table
  * says once; each locked row carries the lock and its own reason. A switch moves only when the server has saved it
- * (never optimistically); until then every switch waits.
+ * (never optimistically); until then every switch waits, and says so: a locked switch is described by its reason, and a
+ * waiting one by the "Saving…" line.
  */
 export function NotificationChoices({ items }: { items: NotificationItem[] }) {
   const save = useSaveNotifications();
+  const ids = useId();
+  const savingId = `${ids}-saving`;
 
   const change = (kind: string, channel: Channel, on: boolean) => {
     save.mutate(items.map((item) => (item.kind === kind ? { ...item, [channel]: on } : item)));
@@ -77,7 +81,10 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
                 <span className="flex flex-wrap items-center gap-x-2">
                   {item.title}
                   {item.locked && (
-                    <span className="flex items-center gap-1 text-caption text-ink-subtle">
+                    <span
+                      id={`${ids}-${item.kind}-locked`}
+                      className="flex items-center gap-1 text-caption text-ink-subtle"
+                    >
                       <Lock aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
                       <span className="sr-only">Locked on: </span>
                       {item.lockedReason}
@@ -94,6 +101,9 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
                       checked={item[channel]}
                       locked={item.locked}
                       disabled={save.isPending}
+                      describedBy={
+                        item.locked ? `${ids}-${item.kind}-locked` : save.isPending ? savingId : undefined
+                      }
                       onChange={(on) => change(item.kind, channel, on)}
                     />
                   </span>
@@ -104,6 +114,7 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
         ])}
       </DataTable>
       <div
+        id={savingId}
         className="min-h-4.5 text-caption text-ink-subtle"
         aria-live="polite"
         data-testid="save-state"
@@ -123,6 +134,7 @@ function SwitchBox({
   checked,
   locked,
   disabled,
+  describedBy,
   onChange,
 }: {
   label: string;
@@ -130,6 +142,8 @@ function SwitchBox({
   checked: boolean;
   locked: boolean;
   disabled: boolean;
+  /** What says why it can't be moved: its lock's reason, or the save it waits for. */
+  describedBy: string | undefined;
   onChange: (on: boolean) => void;
 }) {
   return (
@@ -139,6 +153,7 @@ function SwitchBox({
           type="checkbox"
           role="switch"
           aria-label={label}
+          aria-describedby={describedBy}
           data-testid={testId}
           checked={checked}
           disabled={locked || disabled}

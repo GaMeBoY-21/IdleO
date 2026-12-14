@@ -34,6 +34,8 @@
       var b = document.createElement("button");
       b.type = "button";
       b.textContent = label;
+      b.setAttribute("data-outcome", outcome);
+      b.setAttribute("data-method", method);
       b.style.cssText = "display:block;width:100%;margin-top:8px;padding:10px;font:inherit";
       b.addEventListener("click", function () {
         dialog.remove();

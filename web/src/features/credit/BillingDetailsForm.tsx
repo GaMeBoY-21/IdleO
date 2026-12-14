@@ -97,6 +97,8 @@ export function DetailsForm({ details }: { details: BillingDetails }) {
         </Button>
         <p
           role={other ? "alert" : "status"}
+          data-testid="save-state"
+          data-state={other ? "refused" : saved ? "saved" : undefined}
           className={other ? "text-small text-danger" : "text-small text-ink-subtle"}
         >
           {other ?? (saved ? "Saved." : "")}

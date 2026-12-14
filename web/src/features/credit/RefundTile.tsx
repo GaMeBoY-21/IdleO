@@ -64,7 +64,11 @@ export function RefundTile({
           ? `${formatMoney(refundablePaise)} of the credit you bought can go back to where you paid from. Free credit can't.`
           : "Credit you bought can go back to where you paid from, once it isn't on hold. Free credit can't."}
       </p>
-      {latest && <p className="text-small">{refundWords(latest)}</p>}
+      {latest && (
+        <p className="text-small" data-testid="latest-refund" data-status={latest.status}>
+          {refundWords(latest)}
+        </p>
+      )}
       {frozenPaise > 0 && (
         <p className="text-small">
           {formatMoney(frozenPaise)} is held while your bank looks at a payment you disputed.

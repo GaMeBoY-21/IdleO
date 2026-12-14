@@ -91,6 +91,7 @@ export function AddCredit({
             key={paise}
             type="button"
             aria-pressed={pack === paise}
+            data-testid={`pack-${paise}`}
             disabled={busy}
             className={chip(pack === paise)}
             onClick={() => choose(paise)}
@@ -241,6 +242,7 @@ function PaymentLine({
       role={problem ? "alert" : "status"}
       data-testid="payment"
       data-step={payment.step}
+      data-slow={payment.step === "confirming" && payment.slow ? "true" : undefined}
       className={cn(
         "min-h-9 text-small",
         problem ? "text-danger" : payment.step === "added" ? "font-semibold text-ink" : "text-ink-subtle",

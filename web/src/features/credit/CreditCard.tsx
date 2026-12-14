@@ -41,7 +41,7 @@ export function CreditCard({ wallet, add }: { wallet: UseQueryResult<Wallet>; ad
               {/* What's on hold, bought and free, on one line: only the parts that aren't zero. */}
               <p className="min-h-5 text-small text-ink-muted tabular">
                 {breakdown(wallet.data).map((part, index) => (
-                  <span key={part.what}>
+                  <span key={part.kind} data-testid={part.kind}>
                     {index > 0 && " · "}
                     <Money paise={part.paise} /> {part.what}
                   </span>
@@ -90,11 +90,11 @@ function freeNote(wallet: Wallet): string {
  * The parts of the balance worth naming, in the order a renter reads them: none when the one part there is is the figure
  * itself ("₹462.12 free" under ₹462.12 says nothing).
  */
-function breakdown(wallet: Wallet): { paise: number; what: string }[] {
+function breakdown(wallet: Wallet): { kind: string; paise: number; what: string }[] {
   const parts = [
-    { paise: wallet.reservedPaise, what: say("on hold") },
-    { paise: wallet.boughtPaise, what: say("bought") },
-    { paise: wallet.freePaise, what: say("free") },
+    { kind: "on-hold", paise: wallet.reservedPaise, what: say("on hold") },
+    { kind: "bought", paise: wallet.boughtPaise, what: say("bought") },
+    { kind: "free", paise: wallet.freePaise, what: say("free") },
   ].filter((part) => part.paise > 0);
   return parts.length === 1 && parts[0]!.paise === wallet.availablePaise ? [] : parts;
 }

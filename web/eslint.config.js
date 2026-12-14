@@ -127,6 +127,7 @@ export default defineConfig(
       "e2e/files-screens.spec.ts",
       "e2e/joining-screens.spec.ts",
       "e2e/reports-screens.spec.ts",
+      "e2e/payments-journey.spec.ts",
       "e2e/firebase.spec.ts",
       "e2e/layout-shift.spec.ts",
       "e2e/dev-servers.spec.ts",
