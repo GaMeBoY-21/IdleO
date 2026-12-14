@@ -88,7 +88,12 @@ export function UserEnforcement({ id }: { id: string }) {
       >
         {(found) => (
           <>
-            <p className="text-small">
+            <p
+              className="text-small"
+              data-testid="strikes"
+              data-renter={found.renterStrikes ?? 0}
+              data-host={found.hostStrikes ?? 0}
+            >
               Strikes that still count: {found.renterStrikes ?? 0} as a renter, {found.hostStrikes ?? 0} as a
               host.
             </p>
@@ -135,6 +140,7 @@ export function UserEnforcement({ id }: { id: string }) {
           <div className="flex flex-wrap items-end gap-2">
             <SmallSelect
               label="As a"
+              name="role"
               value={role}
               onChange={setRole}
               options={[
@@ -142,7 +148,7 @@ export function UserEnforcement({ id }: { id: string }) {
                 ["host", "Host"],
               ]}
             />
-            <SmallSelect label="Step" value={step} onChange={setStep} options={STEPS} />
+            <SmallSelect label="Step" name="step" value={step} onChange={setStep} options={STEPS} />
             {step === "limit" && (
               <SmallSelect label="Limit" value={limit} onChange={setLimit} options={LIMITS} />
             )}
@@ -378,7 +384,7 @@ function AppealRecord({ id }: { id: string }) {
                 </ActionButton>
               </div>
             ) : (
-              <p className="text-small">
+              <p className="text-small" data-testid="decided" data-state={found.appeal.state}>
                 Decided: {found.appeal.state}. {found.appeal.decisionReason}
               </p>
             )}

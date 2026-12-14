@@ -60,13 +60,19 @@ export function Timeline({ subject, id }: { subject: Subject; id: string }) {
   return (
     <div className="flex flex-col gap-2">
       {kinds.length > 1 && (
-        <div role="group" aria-label="Show only" className="flex flex-wrap gap-1">
+        <div
+          role="group"
+          aria-label="Show only"
+          data-testid="timeline-kinds"
+          className="flex flex-wrap gap-1"
+        >
           {kinds.map((kind) => {
             const on = only.includes(kind);
             return (
               <button
                 key={kind}
                 type="button"
+                value={kind}
                 aria-pressed={on}
                 onClick={() => setOnly(on ? only.filter((other) => other !== kind) : [...only, kind])}
                 className={cn(
@@ -101,7 +107,7 @@ export function Timeline({ subject, id }: { subject: Subject; id: string }) {
         empty={<Empty title="Nothing yet" />}
       >
         {(rows) => (
-          <ol aria-label="Timeline" className="flex flex-col">
+          <ol aria-label="Timeline" data-testid="timeline" className="flex flex-col">
             {rows.map((event) => (
               <li
                 key={event.key}

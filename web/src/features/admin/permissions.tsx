@@ -54,7 +54,11 @@ export function NeedsPermission({ permission, children }: { permission: string; 
     return <>{children}</>;
   }
   return (
-    <div className="flex flex-col gap-2 rounded-card border border-hairline p-6">
+    <div
+      className="flex flex-col gap-2 rounded-card border border-hairline p-6"
+      data-testid="needs-permission"
+      data-permission={permission}
+    >
       <PageTitle variant="section">You can&apos;t open this section</PageTitle>
       <p className="text-small text-ink-subtle">
         It needs the {permission} permission. An Owner can grant a role with it.

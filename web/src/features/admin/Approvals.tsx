@@ -81,6 +81,7 @@ export function Approvals() {
         action={
           <SmallSelect
             label="Show"
+            name="show"
             value={which}
             onChange={setWhich}
             options={[

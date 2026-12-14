@@ -156,8 +156,8 @@ export function Inbox() {
   return (
     <AdminPage title="Inbox">
       <div className="flex flex-wrap items-end gap-2">
-        <SmallSelect label="Show" value={listView} onChange={setListView} options={VIEWS} />
-        <SmallSelect label="Kind of work" value={type} onChange={setType} options={KINDS} />
+        <SmallSelect label="Show" name="show" value={listView} onChange={setListView} options={VIEWS} />
+        <SmallSelect label="Kind of work" name="type" value={type} onChange={setType} options={KINDS} />
       </div>
       <ListBar list="inbox" extra={type ? { type } : {}} />
       <Problem error={problem} />
@@ -211,6 +211,7 @@ export function Inbox() {
                   <div className="grid w-max grid-cols-2 gap-1">
                     {item.assigneeId ? (
                       <ActionButton
+                        data-testid="let-go"
                         permission="queues.claim"
                         variant="quiet"
                         onClick={() => act.mutate({ item, action: "release" })}

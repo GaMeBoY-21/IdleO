@@ -100,7 +100,12 @@ function Tags({ subject, id }: { subject: NoteSubject; id: string }) {
   const others = (vocabulary.data?.tags ?? []).filter((tag) => !held.some((mine) => mine.id === tag.id));
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tags">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Tags"
+        data-testid="record-tags"
+      >
         {held.map((tag) => (
           <span key={tag.id} className="inline-flex items-center gap-1">
             <Tag>{tag.label}</Tag>
@@ -328,6 +333,7 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
               <label className="flex min-h-touch items-center gap-2 md:min-h-0">
                 <input
                   type="checkbox"
+                  name="pinned"
                   checked={pinned}
                   onChange={(event) => setPinned(event.target.checked)}
                 />
@@ -425,7 +431,7 @@ export function LinkedAccounts({ id }: { id: string }) {
               Some signals didn&apos;t answer in time, so there may be more.
             </p>
           )}
-          <ul aria-label="Linked accounts" className="flex flex-col">
+          <ul aria-label="Linked accounts" data-testid="linked-accounts" className="flex flex-col">
             {found.accounts.map((account) => (
               <li key={account.userId} className="flex flex-col gap-1 border-b border-hairline py-4">
                 <Id value={account.userId} page="user" />

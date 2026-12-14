@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { API, signIn, typeToConfirm } from "./support";
+import { adminTable, API, linkTo, signIn, typeToConfirm, words } from "./support";
 import { ADMIN_URL, APP_URL } from "./sites";
 
 // The console is the admin site's alone (ADR 0058): every address here is on it.
@@ -86,31 +86,32 @@ async function as(browser: Browser, user: string): Promise<Admin> {
   }
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await signIn(page, user, "/admin/");
-  const enrolling = page.getByRole("heading", { level: 1, name: "Set up your authenticator" });
-  const signingIn = page.getByRole("heading", { level: 1, name: "Admin sign-in" });
+  const enrolling = page.locator('main[data-step="enrol"]');
+  const signingIn = page.locator('main[data-step="sign-in"]');
   await expect(enrolling.or(signingIn)).toBeVisible();
   let secret: string;
   if (await enrolling.isVisible()) {
-    secret = (await page.getByText(/^[A-Z2-7]{32}$/).textContent())!;
-    await page.getByLabel("Code from your authenticator app").fill(await freshCode(page, secret));
-    await page.getByRole("button", { name: "Check the code" }).click();
-    await expect(page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem")).toHaveCount(10);
-    await page.getByRole("button", { name: "I've saved them" }).click();
+    secret = (await page.getByTestId("secret").textContent())!.trim();
+    await page.locator('[name="totp"]').fill(await freshCode(page, secret));
+    await page.getByTestId("check-the-code").click();
+    await expect(page.getByTestId("recovery-codes").getByRole("listitem")).toHaveCount(10);
+    await page.getByTestId("saved").click();
     writeFileSync(`${secrets}/${user}`, secret);
   } else {
     // Enrolled by an earlier part of the same run, on the same stack: their authenticator is the file it kept.
     secret = readFileSync(`${secrets}/${user}`, "utf8").trim();
     await page.waitForTimeout(31_000);
-    await page.getByLabel("Code from your authenticator app").fill(await freshCode(page, secret));
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.locator('[name="totp"]').fill(await freshCode(page, secret));
+    await page.getByTestId("sign-in").click();
   }
-  await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible();
-  // Whenever the console asks for a recent factor, they give one, and what they were doing goes on by itself.
-  const asked = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(page.getByTestId("admin-nav")).toBeVisible();
+  // Whenever the console asks for a recent factor, they give one, and what they were doing goes on by itself: the
+  // step-up is the one dialog with a code in it.
+  const asked = page.getByRole("dialog").filter({ has: page.locator('[name="totp"]') });
   await page.addLocatorHandler(asked, async () => {
     await page.waitForTimeout(31_000);
-    await asked.getByLabel("Code from your authenticator app").fill(await freshCode(page, secret));
-    await asked.getByRole("button", { name: "Check the code" }).click();
+    await asked.locator('[name="totp"]').fill(await freshCode(page, secret));
+    await asked.locator('button[type="submit"]').click();
     await expect(asked).toBeHidden({ timeout: 30_000 });
   });
   const admin = { page, secret, signedInAt: offset() };
@@ -130,32 +131,31 @@ async function approverReady(browser: Browser): Promise<void> {
 async function again(admin: Admin): Promise<void> {
   const { page, secret } = admin;
   await page.goto("/admin/");
-  await expect(page.getByRole("heading", { level: 1, name: "Admin sign-in" })).toBeVisible();
+  await expect(page.locator('main[data-step="sign-in"]')).toBeVisible();
   await page.waitForTimeout(31_000);
-  await page.getByLabel("Code from your authenticator app").fill(await freshCode(page, secret));
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible();
+  await page.locator('[name="totp"]').fill(await freshCode(page, secret));
+  await page.getByTestId("sign-in").click();
+  await expect(page.getByTestId("admin-nav")).toBeVisible();
   admin.signedInAt = offset();
 }
 
-async function go(page: Page, screen: string): Promise<void> {
-  await page
-    .getByRole("navigation", { name: "Admin" })
-    // The Inbox and Approvals say how many wait, after their names.
-    .getByRole("link", { name: new RegExp(`^${screen}( \\d.*)?$`) })
-    .click();
-  await expect(page.getByRole("heading", { level: 1, name: screen })).toBeVisible();
+/** To a section from the sidebar, by its address, and its page drawn. */
+async function go(page: Page, href: string): Promise<void> {
+  await linkTo(page.getByTestId("admin-nav"), href).click();
+  await expect(page).toHaveURL((url) => url.pathname === href);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-async function confirm(page: Page, button: string, reason: string): Promise<void> {
-  const sheet = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: button }) });
-  await sheet.getByLabel("Reason", { exact: true }).fill(reason);
-  if ((await sheet.getByLabel(/to confirm$/).count()) > 0) {
+/** The open action sheet, with `reason`, and what must be typed if it asks: then its confirm button. */
+async function confirm(page: Page, reason: string): Promise<void> {
+  const sheet = page.getByRole("dialog").filter({ has: page.getByTestId("confirm") });
+  await sheet.locator('[name="reason"]').fill(reason);
+  if ((await sheet.getByTestId("typed").count()) > 0) {
     await typeToConfirm(sheet);
   }
-  await sheet.getByRole("button", { name: button }).click();
+  await sheet.getByTestId("confirm").click();
   // What goes to another admin stays open to say so, until it's dismissed.
-  const done = page.getByRole("dialog").getByRole("button", { name: "Done" });
+  const done = page.getByRole("dialog").getByTestId("done");
   await expect(sheet.or(done).first())
     .toBeHidden({ timeout: 5_000 })
     .catch(async () => {
@@ -175,25 +175,24 @@ async function approved(browser: Browser, reason: string): Promise<void> {
   }
   const { page } = admin;
   // From another screen, so the list is read afresh: a second request finds them on Approvals already.
-  await go(page, "Control room");
-  await go(page, "Approvals");
-  const request = page
-    .getByRole("table", { name: "Approval requests" })
+  await go(page, "/admin/");
+  await go(page, "/admin/approvals/");
+  const request = adminTable(page, "approvals")
     .getByRole("row")
-    .filter({ hasText: reason })
+    .filter({ hasText: words(reason) })
     .first();
   await expect(request).toBeVisible();
-  await request.getByRole("button", { name: /^Approve/ }).click();
-  await confirm(page, "Approve and run it", "I checked this with the person who asked");
+  await request.getByTestId("approve").click();
+  await confirm(page, "I checked this with the person who asked");
 }
 
 /** Their person's page, found by the search box (by email, a whole id or a whole @username): its one result's record. */
 async function openPerson(page: Page, email: string): Promise<void> {
-  await go(page, "Users");
+  await go(page, "/admin/users/");
   const search = page.getByRole("search");
   await search.getByRole("textbox").fill(email);
   await search.locator('button[type="submit"]').click();
-  const found = page.getByRole("table").locator('a[href^="/admin/users/?id="]');
+  const found = adminTable(page, "users").locator('a[href^="/admin/users/?id="]');
   await expect(found).toHaveCount(1, { timeout: 15_000 });
   await found.click();
 }
@@ -204,31 +203,34 @@ test("Support: the inbox, a macro, a target run out, and a reveal with a reason"
   const { page } = admin;
   await page.keyboard.press("g");
   await page.keyboard.press("i");
-  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
-  await page.getByLabel("Kind of work").selectOption("ticket");
-  const row = page.getByRole("row").filter({ hasText: ticket });
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/inbox/");
+  const inbox = (title: string) =>
+    adminTable(page, "inbox")
+      .getByRole("row")
+      .filter({ hasText: words(title) });
+  await page.locator('[name="type"]').selectOption("ticket");
+  const row = inbox(ticket);
   await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.getByRole("button", { name: /^Claim/ }).click();
-  await expect(row).toContainText("is on it");
-  await row.getByRole("button", { name: /^Macro/ }).click();
-  const sheet = page.getByRole("dialog", { name: "Apply a macro?" });
-  await sheet.getByRole("combobox").first().selectOption({ label: macro });
-  await confirm(page, "Apply it", "It's the answer they need");
-  await expect(page.getByRole("row").filter({ hasText: ticket })).toHaveCount(0, { timeout: 30_000 });
+  await row.getByTestId("claim").click();
+  // Claimed: theirs to let go of now.
+  await expect(row.getByTestId("let-go")).toBeVisible();
+  await row.getByTestId("macro").click();
+  await page.getByRole("dialog").locator('[name="macro"]').selectOption({ label: macro });
+  await confirm(page, "It's the answer they need");
+  await expect(inbox(ticket)).toHaveCount(0, { timeout: 30_000 });
 
   // A reveal: nothing without a reason, and then the whole address, logged.
   await openPerson(page, `${person}@example.com`);
-  await page.getByRole("button", { name: "Reveal" }).first().click();
-  await confirm(page, "Show it", "They asked us to confirm the address on file");
-  await expect(page.getByText(`${person}@example.com`).first()).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("reveal").first().click();
+  await confirm(page, "They asked us to confirm the address on file");
+  await expect(page.getByText(words(`${person}@example.com`)).first()).toBeVisible({ timeout: 60_000 });
 
   // The clock moves on three days: the ticket nobody answered is past its target, which the inbox says in words.
   await clockTo(page, new Date(Date.now() + offset() * 1000 + 3 * 86_400_000));
   await again(admin);
-  await go(page, "Inbox");
-  await page.getByLabel("Kind of work").selectOption("ticket");
-  const late = page.getByRole("row").filter({ hasText: lateTicket });
-  await expect(late).toContainText("Past its target", { timeout: 30_000 });
+  await go(page, "/admin/inbox/");
+  await page.locator('[name="type"]').selectOption("ticket");
+  await expect(inbox(lateTicket)).toContainText(words("Past its target"), { timeout: 30_000 });
 });
 
 test("Trust & Safety: linked accounts, the ladder, and an appeal another admin decides", async ({
@@ -245,20 +247,18 @@ test("Trust & Safety: linked accounts, the ladder, and an appeal another admin d
 
   const { page } = await as(browser, trust!);
   await openPerson(page, personId);
-  await page.getByRole("tab", { name: "Linked accounts" }).click();
-  await expect(
-    page.getByRole("list", { name: "Linked accounts" }).getByText("same browser").first(),
-  ).toBeVisible({
+  await page.locator('[data-tab="linked"]').click();
+  await expect(page.getByTestId("linked-accounts").getByText(words("same browser")).first()).toBeVisible({
     timeout: 30_000,
   });
 
-  await page.getByRole("tab", { name: "Enforcement" }).click();
+  await page.locator('[data-tab="enforcement"]').click();
   // Nobody has taken a step yet: the panel says so, and counts nothing.
-  await expect(page.getByText("No enforcement yet")).toBeVisible();
-  await page.getByRole("button", { name: "Take a step" }).click();
-  await page.getByLabel("Step", { exact: true }).selectOption("warn");
-  await confirm(page, "Take it", "A first warning about how they use the service");
-  await expect(page.getByText(/Strikes that still count: 1 as a renter/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("empty")).toBeVisible();
+  await page.getByTestId("take-a-step").click();
+  await page.getByRole("dialog").locator('[name="step"]').selectOption("warn");
+  await confirm(page, "A first warning about how they use the service");
+  await expect(page.getByTestId("strikes")).toHaveAttribute("data-renter", "1", { timeout: 30_000 });
 
   // They appeal, from their side.
   const headers = { Authorization: `Bearer ${personToken}`, "Content-Type": "application/json" };
@@ -272,77 +272,72 @@ test("Trust & Safety: linked accounts, the ladder, and an appeal another admin d
   expect(appealed.ok(), await appealed.text()).toBe(true);
 
   // Who enforced it can't decide it while another admin can.
-  await go(page, "Appeals");
-  const appeal = page
-    .getByRole("row")
-    .filter({ hasText: personId.slice(-8) })
-    .first();
-  await appeal.getByRole("link", { name: /^Open/ }).click();
-  await page.getByRole("button", { name: "Keep the decision" }).click();
+  /** Their appeal, opened from the list. */
+  const openAppeal = async (on: Page) => {
+    await go(on, "/admin/appeals/");
+    await adminTable(on, "appeals")
+      .getByRole("row")
+      .filter({ hasText: words(personId.slice(-8)) })
+      .first()
+      .locator('a[href^="/admin/appeals/?id="]')
+      .first()
+      .click();
+  };
+  await openAppeal(page);
+  await page.getByTestId("keep-the-decision").click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("Reason").fill("I read it again and it stands");
-  await sheet.locator('button[type="submit"]').click();
-  await expect(
-    sheet
-      .getByRole("alert")
-      .or(sheet.getByText(/another admin|someone else|who enforced/i))
-      .first(),
-  ).toBeVisible({
-    timeout: 60_000,
-  });
-  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await sheet.locator('[name="reason"]').fill("I read it again and it stands");
+  await sheet.getByTestId("confirm").click();
+  // Refused, and the sheet says why.
+  await expect(sheet.getByRole("alert").first()).toBeVisible({ timeout: 60_000 });
+  await sheet.getByTestId("keep").click();
 
   const second = await as(browser, approver!);
-  await go(second.page, "Appeals");
-  await second.page
-    .getByRole("row")
-    .filter({ hasText: personId.slice(-8) })
-    .first()
-    .getByRole("link", { name: /^Open/ })
-    .click();
-  await second.page.getByRole("button", { name: "Keep the decision" }).click();
+  await openAppeal(second.page);
+  await second.page.getByTestId("keep-the-decision").click();
   const decide = second.page.getByRole("dialog");
-  await decide.getByLabel("Reason").fill("I read what they said and the warning stands");
-  await decide.locator('button[type="submit"]').click();
+  await decide.locator('[name="reason"]').fill("I read what they said and the warning stands");
+  await decide.getByTestId("confirm").click();
   await expect(decide).toBeHidden({ timeout: 60_000 });
-  await expect(second.page.getByText(/Decided:/)).toBeVisible({ timeout: 30_000 });
+  await expect(second.page.getByTestId("decided")).toBeVisible({ timeout: 30_000 });
 });
 
 test("Operations: a rollout, widened with approval and paused, and maintenance mode", async ({ browser }) => {
   test.setTimeout(480_000);
   await approverReady(browser);
   const { page } = await as(browser, operations!);
-  await go(page, "Fleet");
-  const rollout = page.getByRole("table", { name: "Rollouts" }).getByRole("row").filter({ hasText: release });
+  await go(page, "/admin/fleet/");
+  const rollout = adminTable(page, "rollouts")
+    .getByRole("row")
+    .filter({ hasText: words(release) });
   await expect(rollout).toBeVisible();
   // Its state: a share like "5%", or "paused".
   const share = rollout.getByRole("cell").nth(1);
   const before = await share.innerText();
-  await rollout.getByRole("button", { name: /^(Run again|Widen)/ }).click();
-  await confirm(page, "Ask to widen", "The first hosts look healthy, so a wider share");
+  await rollout.getByTestId("widen").click();
+  await confirm(page, "The first hosts look healthy, so a wider share");
   await approved(browser, "The first hosts look healthy, so a wider share");
   // Once the approval has run, the screen read again, from another: the widened rollout, at its new version.
   await expect(async () => {
-    await go(page, "Control room");
-    await go(page, "Fleet");
+    await go(page, "/admin/");
+    await go(page, "/admin/fleet/");
     await expect(share).not.toHaveText(before, { timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
-  await rollout.getByRole("button", { name: /^Pause/ }).click();
-  await confirm(page, "Pause now", "Holding it here over the weekend");
+  await rollout.getByTestId("pause").click();
+  await confirm(page, "Holding it here over the weekend");
 
-  await go(page, "Flags");
-  const flag = page
-    .getByRole("table", { name: "Every flag, what it stops and its state" })
+  await go(page, "/admin/flags/");
+  const flag = adminTable(page, "flags")
     .getByRole("row")
-    .filter({ hasText: "maintenance" });
-  await flag.getByRole("button", { name: "Start maintenance" }).click();
-  await confirm(page, "Pause now", "Planned database work");
+    .filter({ hasText: words("maintenance") });
+  await flag.getByTestId("pause").click();
+  await confirm(page, "Planned database work");
   const status = (await (await page.request.get(`${API}/v1/public/status`)).json()) as {
     maintenance: boolean;
   };
   expect(status.maintenance).toBe(true);
-  await flag.getByRole("button", { name: "End maintenance" }).click();
-  await confirm(page, "Ask to run again", "The work is finished");
+  await flag.getByTestId("resume").click();
+  await confirm(page, "The work is finished");
   await approved(browser, "The work is finished");
   await expect
     .poll(
@@ -361,15 +356,21 @@ test("Auditor: reads everything they may, changes nothing, and the audit chain h
 }) => {
   test.setTimeout(480_000);
   const { page } = await as(browser, auditor!);
-  for (const screen of ["Users", "Sessions", "Ledger", "Months", "Audit log"]) {
-    await go(page, screen);
+  for (const href of [
+    "/admin/users/",
+    "/admin/sessions/",
+    "/admin/ledger/",
+    "/admin/months/",
+    "/admin/audit/",
+  ]) {
+    await go(page, href);
   }
-  await page.getByRole("button", { name: "Check the chain now" }).click();
-  await expect(page.getByText(/intact/i).first()).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("check-the-chain").click();
+  await expect(page.getByTestId("chain-intact")).toBeVisible({ timeout: 60_000 });
   // Actions they can't take say why, instead of failing.
   await openPerson(page, personId);
-  await expect(page.getByRole("button", { name: "Grant credit" })).toBeDisabled();
-  await go(page, "Inbox").catch(() => undefined);
+  await expect(page.getByTestId("grant-credit")).toBeDisabled();
+  await go(page, "/admin/inbox/").catch(() => undefined);
 });
 
 test("Finance, at the start of next month: reconciliation, a payout batch and the CA pack", async ({
@@ -384,44 +385,40 @@ test("Finance, at the start of next month: reconciliation, a payout batch and th
   await clockTo(page, new Date(Date.UTC(year, monthNumber, 9, 6, 30)));
   await again(admin);
 
-  await go(page, "Money");
-  await page.getByRole("button", { name: "Run the check now" }).click();
-  await confirm(page, "Run the checks", "The month's first reconciliation");
-  await expect(page.getByRole("table", { name: "Reconciliation runs" }).getByRole("row").nth(1)).toBeVisible({
+  await go(page, "/admin/money/");
+  await page.getByTestId("run-the-check-now").click();
+  await confirm(page, "The month's first reconciliation");
+  await expect(adminTable(page, "wallet-reconciliation").getByRole("row").nth(1)).toBeVisible({
     timeout: 60_000,
   });
 
-  await go(page, "Payouts");
+  await go(page, "/admin/payouts/");
   // The week's own batch: a Monday has passed, so the server makes it within a minute, and the month waits for its release.
-  const week = page
-    .getByRole("table", { name: "Runs" })
+  const week = adminTable(page, "payout-runs")
     .getByRole("row")
-    .filter({ hasText: "weekly" })
-    .getByRole("link", { name: "Review and release" });
+    .filter({ hasText: words("weekly") })
+    .locator('a[data-state="preview"]');
   // From another screen, so the list is read afresh: loading the page again would end their session.
   await expect(async () => {
-    await go(page, "Control room");
-    await go(page, "Payouts");
+    await go(page, "/admin/");
+    await go(page, "/admin/payouts/");
     await expect(week.first()).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 120_000 });
   await week.first().click();
-  await page.getByRole("button", { name: /^Release/ }).click();
-  await confirm(page, "Ask to release", "I checked the preview against the ledger");
+  await page.getByTestId("release").click();
+  await confirm(page, "I checked the preview against the ledger");
   await approved(browser, "I checked the preview against the ledger");
 
-  await go(page, "Tax");
-  await page.getByLabel("Month", { exact: true }).fill(month);
-  await page.getByRole("button", { name: "Ask for the month's CA pack" }).click();
-  await confirm(page, "Ask for approval", `The CA's files for ${month}`);
+  await go(page, "/admin/tax/");
+  await page.locator('[name="month"]').fill(month);
+  await page.getByTestId("ask-for-ca-pack").click();
+  await confirm(page, `The CA's files for ${month}`);
   await approved(browser, `The CA's files for ${month}`);
-  await go(page, "Approvals");
+  await go(page, "/admin/approvals/");
   // What they asked for, once approved, is among their own requests.
-  await page.getByLabel("Show", { exact: true }).selectOption("mine");
+  await page.locator('[name="show"]').selectOption("mine");
   const download = page.waitForEvent("download", { timeout: 60_000 });
-  await page
-    .getByRole("button", { name: /^Fetch the file/ })
-    .first()
-    .click();
+  await page.getByTestId("fetch-the-file").first().click();
   expect((await download).suggestedFilename()).toContain(month);
 });
 
@@ -432,41 +429,40 @@ test("Owner: an approval, a kill switch, and closing the month the money moved i
   const { page } = admin;
   await page.keyboard.press("g");
   await page.keyboard.press("c");
-  await expect(page.getByRole("heading", { level: 1, name: "Control room" })).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/");
+  await expect(page.getByTestId("at-a-glance")).toBeVisible();
 
   // A kill switch: pausing is immediate, running again is another admin's to approve.
-  await go(page, "Flags");
-  const flag = page
-    .getByRole("table", { name: "Every flag, what it stops and its state" })
+  await go(page, "/admin/flags/");
+  const flag = adminTable(page, "flags")
     .getByRole("row")
-    .filter({ hasText: "signups" });
-  await flag.getByRole("button", { name: "Pause" }).click();
-  await confirm(page, "Pause now", "We're seeing a wave of bad sign-ups");
-  await flag.getByRole("button", { name: "Run again" }).click();
-  await confirm(page, "Ask to run again", "It has passed");
+    .filter({ hasText: words("signups") });
+  await flag.getByTestId("pause").click();
+  await confirm(page, "We're seeing a wave of bad sign-ups");
+  await flag.getByTestId("resume").click();
+  await confirm(page, "It has passed");
   await approved(browser, "It has passed");
-  await expect(flag.getByRole("button", { name: "Pause" })).toBeVisible({ timeout: 60_000 });
+  await expect(flag.getByTestId("pause")).toBeVisible({ timeout: 60_000 });
 
   // The month, once its checklist holds.
-  await go(page, "Money");
-  await page.getByRole("button", { name: "Run the check now" }).click();
-  await confirm(page, "Run the checks", "The last check before closing");
-  await go(page, "Months");
-  const row = page
-    .getByRole("table", { name: "Months and their checklists" })
+  await go(page, "/admin/money/");
+  await page.getByTestId("run-the-check-now").click();
+  await confirm(page, "The last check before closing");
+  await go(page, "/admin/months/");
+  const row = adminTable(page, "months")
     .getByRole("row")
-    .filter({ hasText: month });
-  await expect(row.getByRole("button", { name: "Close", exact: true }), await row.innerText()).toBeVisible({
+    .filter({ hasText: words(month) });
+  await expect(row.getByTestId("close-month"), await row.innerText()).toBeVisible({
     timeout: 60_000,
   });
-  await row.getByRole("button", { name: "Close", exact: true }).click();
-  await confirm(page, "Ask to close", `Everything for ${month} is reconciled`);
+  await row.getByTestId("close-month").click();
+  await confirm(page, `Everything for ${month} is reconciled`);
   await approved(browser, `Everything for ${month} is reconciled`);
   // Once the approval has run: the screen read again, from another, as a person coming back to it.
   await expect(async () => {
-    await go(page, "Control room");
-    await go(page, "Months");
-    await expect(row.getByRole("button", { name: "Reopen" })).toBeVisible({ timeout: 2_000 });
+    await go(page, "/admin/");
+    await go(page, "/admin/months/");
+    await expect(row.getByTestId("reopen")).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
 });
 
@@ -476,8 +472,6 @@ test("Trust & Safety, six months on: the strike has stopped counting", async ({ 
   await clockTo(admin.page, new Date(Date.now() + offset() * 1000 + 181 * 86_400_000));
   await again(admin);
   await openPerson(admin.page, personId);
-  await admin.page.getByRole("tab", { name: "Enforcement" }).click();
-  await expect(admin.page.getByText(/Strikes that still count: 0 as a renter/)).toBeVisible({
-    timeout: 30_000,
-  });
+  await admin.page.locator('[data-tab="enforcement"]').click();
+  await expect(admin.page.getByTestId("strikes")).toHaveAttribute("data-renter", "0", { timeout: 30_000 });
 });

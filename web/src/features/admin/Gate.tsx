@@ -282,7 +282,7 @@ function Check({ passkeys }: { passkeys: number }) {
         <Button data-testid="use-my-passkey" large block busy={busy} onClick={() => void signInWithPasskey()}>
           Use my passkey
         </Button>
-        <Button variant="quiet" onClick={() => setUsePasskey(false)}>
+        <Button data-testid="use-a-code" variant="quiet" onClick={() => setUsePasskey(false)}>
           Use a code instead
         </Button>
       </GateFrame>

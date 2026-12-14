@@ -451,6 +451,7 @@ export function Table({
                     }}
                     scope="col"
                     data-index={index}
+                    data-column={column}
                     data-sort={key}
                     aria-sort={at === 0 ? (now === "asc" ? "ascending" : "descending") : undefined}
                     style={{

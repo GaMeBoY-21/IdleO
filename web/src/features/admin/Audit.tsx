@@ -198,7 +198,13 @@ function Standing() {
     <Section
       title="The chain"
       action={
-        <ActionButton permission="audit.read" variant="ghost" busy={checking} onClick={() => void check()}>
+        <ActionButton
+          data-testid="check-the-chain"
+          permission="audit.read"
+          variant="ghost"
+          busy={checking}
+          onClick={() => void check()}
+        >
           Check the chain now
         </ActionButton>
       }
@@ -209,12 +215,12 @@ function Standing() {
           <div className="flex flex-col gap-2 text-small">
             {found.latestCheck ? (
               found.latestCheck.intact ? (
-                <Banner tone="info">
+                <Banner tone="info" testId="chain-intact">
                   Intact: {found.latestCheck.rows.toLocaleString("en-IN")} rows checked in{" "}
                   {found.latestCheck.tookMs} ms, <RelativeTime value={found.latestCheck.checkedAt} />.
                 </Banner>
               ) : (
-                <Banner tone="danger">
+                <Banner tone="danger" testId="chain-broken">
                   Broken at row {found.latestCheck.brokenSeq}: {found.latestCheck.detail}. Follow the audit
                   chain runbook, and change nothing.
                 </Banner>

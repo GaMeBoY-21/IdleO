@@ -97,7 +97,15 @@ function useSettled(text: string, wait: number): string {
   return settled;
 }
 
-type Option = { key: string; group: string; label: string; detail?: string | null; run: () => void };
+/** `kind` names the group for tests (a hit's type, or page, go or recent); `group` is its heading. */
+type Option = {
+  key: string;
+  kind: string;
+  group: string;
+  label: string;
+  detail?: string | null;
+  run: () => void;
+};
 
 /**
  * The one search box (ADR 0052): Cmd-K or Ctrl-K, keyboard all the way (arrows, enter, esc), grouped by kind, with recent
@@ -187,6 +195,7 @@ function PaletteBox({
         .filter((action) => can(action.permission))
         .map((action) => ({
           key: `page:${action.label}`,
+          kind: "page",
           group: "This page",
           label: action.label,
           run: () => {
@@ -199,6 +208,7 @@ function PaletteBox({
         .filter((screen) => can(screen.needs))
         .map((screen) => ({
           key: `go:${screen.href}`,
+          kind: "go",
           group: "Go to",
           label: screen.href === "/admin/approvals/" ? "Open approvals" : `Go to ${screen.label}`,
           run: () => {
@@ -210,6 +220,7 @@ function PaletteBox({
     if (wanted === "") {
       const recent = readRecent().map((item) => ({
         key: `recent:${item.page}:${item.id}`,
+        kind: "recent",
         group: "Recent",
         label: item.title,
         detail: item.detail,
@@ -220,6 +231,7 @@ function PaletteBox({
     const hits = (searching ? (found.data?.groups ?? []) : []).flatMap((group) =>
       group.hits.map((hit) => ({
         key: `${group.type}:${hit.page}:${hit.id}`,
+        kind: group.type,
         group: GROUP_NAMES[group.type] ?? group.type,
         label: hit.title,
         detail: hit.detail,
@@ -297,7 +309,13 @@ function PaletteBox({
           <p className="px-4 py-4 text-small text-ink-subtle">Nothing found for that.</p>
         ) : (
           groups.map(([name, members]) => (
-            <div key={name} role="group" aria-label={name} className="flex flex-col pb-2">
+            <div
+              key={name}
+              role="group"
+              aria-label={name}
+              data-group={members[0]?.kind}
+              className="flex flex-col pb-2"
+            >
               <p aria-hidden="true" className="px-2 pt-2 pb-1 text-eyebrow text-ink-tertiary">
                 {name}
               </p>

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support";
+import { adminTable, signIn, words } from "./support";
 import { ADMIN_URL } from "./sites";
 
 // The console is the admin site's alone (ADR 0058): every address here is on it.
@@ -31,26 +31,32 @@ function codeNow(secret: string): string {
 test("inbox, claim, a macro's reply, resolved", async ({ page }) => {
   test.skip(!admin || !ticket || !macro, "run by scripts/e2e/agent-online.sh");
   await signIn(page, admin!, "/admin/inbox/");
-  await expect(page.getByRole("heading", { level: 1, name: "Set up your authenticator" })).toBeVisible();
-  const secret = (await page.getByText(/^[A-Z2-7]{32}$/).textContent())!;
-  await page.getByLabel("Code from your authenticator app").fill(codeNow(secret));
-  await page.getByRole("button", { name: "Check the code" }).click();
-  await page.getByRole("button", { name: "I've saved them" }).click();
+  await expect(page.locator('main[data-step="enrol"]')).toBeVisible();
+  const secret = (await page.getByTestId("secret").textContent())!.trim();
+  await page.locator('[name="totp"]').fill(codeNow(secret));
+  await page.getByTestId("check-the-code").click();
+  await page.getByTestId("saved").click();
 
   // In the page, not by loading it again: a reload asks for a code again (the admin session is held in memory only).
-  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
-  await page.getByLabel("Kind of work").selectOption("ticket");
-  const row = page.getByRole("row").filter({ hasText: ticket! });
+  await expect(page.getByTestId("admin-nav")).toBeVisible();
+  await page.locator('[name="type"]').selectOption("ticket");
+  const rows = () =>
+    adminTable(page, "inbox")
+      .getByRole("row")
+      .filter({ hasText: words(ticket!) });
+  const row = rows();
   await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.getByRole("button", { name: /^Claim/ }).click();
-  await expect(row).toContainText("is on it");
+  await row.getByTestId("claim").click();
+  // Claimed: theirs to let go of now.
+  await expect(row.getByTestId("let-go")).toBeVisible();
 
-  await row.getByRole("button", { name: /^Macro/ }).click();
+  await row.getByTestId("macro").click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("Macro", { exact: true }).selectOption({ label: macro! });
-  await expect(sheet).toContainText("it's fixed");
-  await sheet.getByRole("textbox", { name: "Reason" }).fill("answering with the macro");
-  await sheet.getByRole("button", { name: "Apply it" }).click();
+  await sheet.locator('[name="macro"]').selectOption({ label: macro! });
+  // The macro's text, as agent-online.sh wrote it.
+  await expect(sheet).toContainText(words("it's fixed"));
+  await sheet.locator('[name="reason"]').fill("answering with the macro");
+  await sheet.getByTestId("confirm").click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole("row").filter({ hasText: ticket! })).toHaveCount(0, { timeout: 30_000 });
+  await expect(rows()).toHaveCount(0, { timeout: 30_000 });
 });

@@ -201,7 +201,11 @@ function RunsAndPayouts() {
                     {run.totalPaise != null ? <Money paise={run.totalPaise} currency="INR" /> : "—"}
                   </Cell>
                   <Cell>
-                    <Link href={`/admin/payouts/?batch=${run.id}`} className="underline">
+                    <Link
+                      href={`/admin/payouts/?batch=${run.id}`}
+                      data-state={run.state}
+                      className="underline"
+                    >
                       {run.state === "preview" ? "Review and release" : "Released"}
                     </Link>
                   </Cell>
