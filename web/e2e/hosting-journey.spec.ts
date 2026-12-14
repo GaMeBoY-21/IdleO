@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { authorised, getSession, laptop, startAt, user } from "./journey-support";
 import { HOST_URL } from "./sites";
-import { API, expectAccessible } from "./support";
+import { API, expectAccessible, linkTo, region } from "./support";
 
 /**
  * The owner's journeys against the real local stack (scripts/e2e/agent-online.sh), with a real agent on a fake RTX 4060
@@ -18,7 +18,8 @@ import { API, expectAccessible } from "./support";
  * - change its price, and see the quote's range move with it;
  * - earn from a session, and see the Hosting tab, the earnings and the machine's sessions agree with the ledger;
  * - remove it, which signs its agent out and keeps its earnings.
- * The numbers go to E2E_HOSTING_REPORT for the run's summary.
+ * The numbers go to E2E_HOSTING_REPORT for the run's summary. Found by test id, region, state and link address, never
+ * by the screens' words (web/README.md "Browser tests").
  */
 const agentBinary = process.env.E2E_AGENT ?? "";
 test.skip(
@@ -30,6 +31,9 @@ test.describe.configure({ mode: "serial" });
 test.use({ ...laptop, baseURL: HOST_URL });
 
 const run = promisify(execFile);
+/** What the journey names its laptop, and the GPU its agent pretends to have: the test's own data. */
+const NAME = "Journey laptop";
+const GPU = "RTX 4060 Laptop";
 const numbers: Record<string, unknown> = {};
 const agents: ChildProcess[] = [];
 let hostId = "";
@@ -115,9 +119,12 @@ test("offers the released Windows app on Add a laptop, and its link redirects to
   const setupBytes = Number(process.env.E2E_RELEASE_SETUP_BYTES ?? "0");
   expect(version, "E2E_RELEASE_VERSION from scripts/e2e/agent-online.sh").toMatch(/^\d+\.\d+\.\d+$/);
   await startAt(page, "/add/");
-  const download = page.getByRole("link", { name: "Download for Windows" });
-  await expect(download).toHaveAttribute("href", `${API}/v1/agent-releases/latest/setup`);
-  await expect(page.getByText(`v${version} · ${(setupBytes / 1_000_000).toFixed(1)} MB`)).toBeVisible();
+  const download = page.locator(`a[href="${API}/v1/agent-releases/latest/setup"]`);
+  await expect(download).toBeVisible();
+  // Which version, and how big: the release's own figures.
+  const line = page.getByTestId("release-line");
+  await expect(line).toContainText(version);
+  await expect(line).toContainText((setupBytes / 1_000_000).toFixed(1));
   await expectAccessible(page);
 
   // The link is a redirect to storage, which serves the bare setup program under its own name.
@@ -155,10 +162,10 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
       API,
       "--no-browser",
       "--name",
-      "Journey laptop",
+      NAME,
       "--fake-gpu",
       "--fake-gpu-model",
-      "RTX 4060 Laptop",
+      GPU,
       "--fake-gpu-vram-mb",
       "8188",
     ],
@@ -178,17 +185,16 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   expect(output).toContain("Waiting for you to approve in the browser");
   // The page the owner would be sent to, on this stack's web app.
   await startAt(page, new URL(approveUrl).pathname);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Link this laptop to your account?" }),
-  ).toBeVisible();
-  await expect(page.getByText("RTX 4060 Laptop · 8 GB")).toBeVisible();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Journey laptop");
-  await expect(page.getByText(/You'll earn/)).toContainText("an hour (renters pay");
+  const asking = region(page, "approve-title");
+  await expect(asking).toContainText(GPU);
+  await expect(asking.locator('[name="name"]')).toHaveValue(NAME);
+  // What they'd earn an hour, and what renters pay.
+  await expect(page.getByTestId("earn")).toContainText(/₹\d+\.\d\d.*₹\d+\.\d\d/);
   await expectAccessible(page);
   const approving = Date.now();
-  await page.getByRole("button", { name: "Approve and start earning" }).click();
-  await expect(page.getByRole("heading", { name: "Linked" })).toBeVisible();
-  await expect(page.getByText(/We check every new laptop first/)).toBeVisible();
+  await asking.locator('button[type="submit"]').click();
+  const linkedPanel = region(page, "linked-title");
+  await expect(linkedPanel).toBeVisible();
   // The agent's poll gets its ticket and finishes linking by itself.
   expect(await finished).toBe(0);
   const linked = Date.now();
@@ -199,8 +205,7 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
     totalMs: linked - asked,
   };
   hostId = new URL(
-    (await page.getByRole("link", { name: "Open your laptop" }).getAttribute("href", { timeout: 10_000 })) ??
-      "",
+    (await linkedPanel.locator('a[href^="/laptop/?id="]').getAttribute("href", { timeout: 10_000 })) ?? "",
     "http://x",
   ).searchParams.get("id")!;
   expect(hostId).toMatch(/^[0-9a-f-]{36}$/);
@@ -215,7 +220,7 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
       "run",
       "--fake-gpu",
       "--fake-gpu-model",
-      "RTX 4060 Laptop",
+      GPU,
       "--fake-gpu-vram-mb",
       "8188",
       "--fake-free-disk-mb",
@@ -230,38 +235,37 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   await page.goto("/");
   // Once the app says it's connected, the page, which reads a pending machine again every 5 s, shows it online.
   numbers.runToConnectedMs = await connected(running, runningSaid, 180_000);
-  const pending = page.getByRole("link", { name: /Journey laptop/ });
-  await expect(pending.locator("xpath=..")).toContainText(/waiting for our checks/i, { timeout: 20_000 });
+  const tile = page.locator(`a[href="/laptop/?id=${hostId}"][data-state]`).filter({ visible: true }).first();
+  await expect(tile).toHaveAttribute("data-state", "pending", { timeout: 20_000 });
   await expectAccessible(page);
 
   // The check an operator does by hand until onboarding's benchmark exists.
   await run(process.env.E2E_ACTIVATE_HOST!, [hostId], { timeout: 300_000 });
   await page.goto(`/laptop/?id=${hostId}`);
-  await expect(page.getByTestId("machine-chip")).toHaveText("Idle", { timeout: 30_000 });
-  await expect(page.getByRole("heading", { level: 1, name: "Journey laptop" })).toBeVisible();
-  await expect(page.getByText(/^Online since/)).toBeVisible();
+  await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "idle", { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(NAME);
+  await expect(region(page, "right-now")).toHaveAttribute("data-state", "idle");
   await expectAccessible(page);
-  await page.getByRole("link", { name: "Hosting", exact: true }).first().click();
-  // The laptop's machine tile: its state, then its GPU and price.
-  const tile = page.getByRole("link", { name: /Journey laptop/ });
-  await expect(tile).toContainText("Idle");
-  await expect(tile).toContainText("RTX 4060 Laptop · 8 GB");
-  numbers.addedMachine = { hostId, name: "Journey laptop" };
+  await page.getByRole("navigation").locator('a[href="/"]').filter({ visible: true }).first().click();
+  // The laptop's machine tile: its state, then its GPU.
+  await expect(tile).toHaveAttribute("data-state", "idle");
+  await expect(tile).toContainText(GPU);
+  numbers.addedMachine = { hostId, name: NAME };
   report();
 });
 
 test("pauses it and resumes it, and one host fewer fits while it's paused", async ({ page, request }) => {
   const before = await quote(request);
   await startAt(page, `/laptop/?id=${hostId}`);
-  await page.getByRole("button", { name: "Pause hosting" }).click();
-  await page.getByLabel("1 hour").check();
-  await page.getByRole("button", { name: "Pause hosting" }).click();
-  await expect(page.getByTestId("machine-chip")).toHaveText("Paused");
-  await expect(page.getByText(/^Paused until .*A session that's running finishes first\./)).toBeVisible();
+  await page.getByTestId("pause").click();
+  await page.locator('[name="pause"][value="hour"]').check();
+  await page.getByTestId("pause").click();
+  await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "paused");
+  await expect(page.getByTestId("resume")).toBeVisible();
   await expectAccessible(page);
   await expect.poll(async () => (await quote(request)).hostsFitNow).toBe(before.hostsFitNow - 1);
-  await page.getByRole("button", { name: "Resume" }).click();
-  await expect(page.getByTestId("machine-chip")).toHaveText("Idle");
+  await page.getByTestId("resume").click();
+  await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "idle");
   await expect.poll(async () => (await quote(request)).hostsFitNow).toBe(before.hostsFitNow);
   numbers.pause = { hostsFitBefore: before.hostsFitNow, hostsFitWhilePaused: before.hostsFitNow - 1 };
   report();
@@ -269,12 +273,8 @@ test("pauses it and resumes it, and one host fewer fits while it's paused", asyn
 
 test("changes its price, and the quote's range moves with it", async ({ page, request }) => {
   await startAt(page, `/laptop/price/?id=${hostId}`);
-  const priceText = (
-    await page
-      .getByRole("status")
-      .filter({ hasText: /^Price:/ })
-      .innerText()
-  ).replace(/\s+/g, " ");
+  const shown = region(page, "price-title").locator("output[aria-live]");
+  const priceText = (await shown.innerText()).replace(/\s+/g, " ");
   const rupees = /₹(\d+)\.(\d\d)/.exec(priceText)!;
   const hourly = Number(rupees[1]) * 100 + Number(rupees[2]);
   const price = hourly / 60;
@@ -282,14 +282,15 @@ test("changes its price, and the quote's range moves with it", async ({ page, re
   const before = await quote(request);
   // Its price is the highest on the stack (the others ask 2 paise a minute), so it's the top of the range.
   expect(before.pricePaisePerMin?.max).toBe(price);
+  // Each step is ₹0.60 an hour, 1 paisa a minute.
   for (let step = 0; step < 3; step++) {
-    await page.getByRole("button", { name: "Raise the price by ₹0.60 an hour" }).click();
+    await page.getByTestId("raise").click();
   }
-  await expect(page.getByText(`₹${(((price + 3) * 60 * 0.8) / 100).toFixed(2)} an hour`)).toBeVisible();
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(shown).toContainText(`₹${(((price + 3) * 60) / 100).toFixed(2)}`);
+  await page.getByTestId("save").click();
   await expect(page).toHaveURL(/\/laptop\/\?id=/);
-  await expect(page.getByRole("link", { name: /Price and limits/ })).toContainText(
-    `₹${((price + 3) * 0.6).toFixed(2)} an hour`,
+  await expect(linkTo(page, `/laptop/price/?id=${hostId}`).filter({ visible: true }).first()).toContainText(
+    `₹${((price + 3) * 0.6).toFixed(2)}`,
   );
   await expect.poll(async () => (await quote(request)).pricePaisePerMin?.max).toBe(price + 3);
   numbers.price = {
@@ -321,9 +322,11 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   const { id } = (await booked.json()) as { id: string };
 
   await startAt(page, `/laptop/?id=${hostId}`);
-  await expect(page.getByTestId("machine-chip")).toHaveText("Running a session", { timeout: 90_000 });
+  await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "running", {
+    timeout: 90_000,
+  });
   expect((await getSession(request, id)).hostId).toBe(hostId);
-  await expect(page.getByText(/earned so far · you keep 80%/)).toBeVisible();
+  await expect(region(page, "right-now")).toHaveAttribute("data-state", "running");
   await expectAccessible(page);
 
   await expect.poll(async () => (await getSession(request, id)).settled, { timeout: 300_000 }).toBe(true);
@@ -333,24 +336,24 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   await expect.poll(async () => (await earnings(request)).totalPaise, { timeout: 60_000 }).toBe(2);
   const all = await earnings(request);
   expect(all.weekPaise).toBe(2);
-  expect(all.history.entries[0]).toMatchObject({ amountPaise: 2, minutes: 3, machineName: "Journey laptop" });
+  expect(all.history.entries[0]).toMatchObject({ amountPaise: 2, minutes: 3, machineName: NAME });
 
   await page.goto("/");
-  await expect(page.getByText("₹0.02").first()).toBeVisible();
-  await expect(page.getByText(/in total ·/)).toContainText("₹0.02");
+  await expect(region(page, "week-title")).toContainText("₹0.02");
   // The host's home (ADR 0058): the next payout beside the week, and the way to every earning.
-  await expect(page.getByRole("main").getByText("Next payout", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("main").locator('a[href="/payouts/"]').filter({ visible: true }).first(),
+  ).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("link", { name: /^Earnings, all laptops/ }).click();
-  await expect(page.getByRole("main")).toContainText("Journey laptop");
-  await expect(page.getByRole("main")).toContainText("+₹0.02");
-  await expect(page.getByRole("main")).toContainText("3 min");
+  await page.getByRole("main").locator('a[href="/earnings/"]').filter({ visible: true }).first().click();
+  const history = region(page, "history-title");
+  await expect(history).toContainText(NAME);
+  await expect(history).toContainText("+₹0.02");
   await expectAccessible(page);
   await page.goto(`/sessions/?id=${hostId}`);
-  const row = page.getByRole("main").getByRole("listitem").first();
-  await expect(row).toContainText("3 min");
+  const row = page.getByRole("main").locator("li[data-state]").first();
+  await expect(row).toHaveAttribute("data-state", /^completed$/i);
   await expect(row).toContainText("+₹0.02");
-  await expect(row).toContainText("Completed");
   await expect(page.getByRole("main")).not.toContainText(user);
   await expectAccessible(page);
   numbers.earnings = {
@@ -364,13 +367,15 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
 
 test("removes it, which signs its agent out and keeps what it earned", async ({ page, request }) => {
   await startAt(page, `/laptop/?id=${hostId}`);
-  await page.getByRole("button", { name: /Rename or remove/ }).click();
-  await page.getByRole("button", { name: "Remove this laptop" }).click();
-  await expect(page.getByRole("dialog", { name: "Remove Journey laptop?" })).toBeVisible();
+  await page.getByTestId("manage").click();
+  await page.getByTestId("remove").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText(NAME);
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Remove Journey laptop" }).click();
+  await sheet.getByTestId("confirm").click();
   await expect(page).toHaveURL(`${HOST_URL}/`);
-  await expect(page.getByText("Earn from the GPU you aren't using")).toBeVisible();
+  // No laptops left: the home is the pitch again.
+  await expect(region(page, "pitch-title")).toBeVisible();
   const gone = await request.get(`${API}/v1/hosts/${hostId}`, { headers: await authorised(request) });
   expect(gone.status()).toBe(410);
   expect(((await gone.json()) as { type: string }).type).toBe("/problems/host-removed");

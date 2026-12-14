@@ -80,7 +80,9 @@ export function DownloadButton() {
         <MonitorDown className="size-5" strokeWidth={2} aria-hidden="true" />
         Download for Windows
       </a>
-      <p className="min-h-5 text-small text-ink-subtle tabular">{releaseLine(release.data)}</p>
+      <p className="min-h-5 text-small text-ink-subtle tabular" data-testid="release-line">
+        {releaseLine(release.data)}
+      </p>
     </div>
   );
 }

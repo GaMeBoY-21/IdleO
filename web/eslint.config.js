@@ -131,6 +131,7 @@ export default defineConfig(
       "e2e/account-journey.spec.ts",
       "e2e/privacy-journey.spec.ts",
       "e2e/journey.spec.ts",
+      "e2e/hosting-journey.spec.ts",
       "e2e/firebase.spec.ts",
       "e2e/layout-shift.spec.ts",
       "e2e/dev-servers.spec.ts",
