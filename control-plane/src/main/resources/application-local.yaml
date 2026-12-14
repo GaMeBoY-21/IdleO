@@ -60,6 +60,10 @@ payouts:
     key: file:../private/dev-ca/pan.key
     verifier: fake
 
+# Messages (ADR 0079): sealed under a key scripts/dev-ca.sh makes beside the others.
+messaging:
+  seal-key: file:../private/dev-ca/messaging-seal.key
+
 # Renters' own images (ADR 0042): tokens sealed under a key scripts/dev-ca.sh makes; the scanner's token is
 # private/dev-ca/scanner.token, which the stack scripts pass to both as IMAGES_SCANNER_TOKEN. The development
 # registry (compose.yaml's registry) is a private address, so it's allowed here; a Mac's development distribution runs

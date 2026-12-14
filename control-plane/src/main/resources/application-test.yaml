@@ -87,6 +87,10 @@ payouts:
     key: dGVzdHMtb25seS1wYXlvdXRzLXBhbi1rZXktMzJieXQ=
     verifier: fake
 
+# Messages (ADR 0079): the tests' sealing key (the prod profile refuses it).
+messaging:
+  seal-key: dGVzdHMtb25seS1tZXNzYWdpbmctc2VhbC1rZXktMzI=
+
 # Renters' own images (ADR 0042): the tests' scanner token and registry-token key (the prod profile refuses both), the
 # internal port tests reach through MockMvc, and short claims and sweeps to watch.
 images:

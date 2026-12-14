@@ -96,6 +96,7 @@ class Conversations {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transactions;
     private final MessageLimits limits;
+    private final MessageSeal seal;
 
     Conversations(
             JdbcClient jdbc,
@@ -103,13 +104,15 @@ class Conversations {
             IdGenerator ids,
             ApplicationEventPublisher events,
             TransactionTemplate transactions,
-            MessageLimits limits) {
+            MessageLimits limits,
+            MessageSeal seal) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.ids = ids;
         this.events = events;
         this.transactions = transactions;
         this.limits = limits;
+        this.seal = seal;
     }
 
     /**
@@ -195,6 +198,7 @@ class Conversations {
                              order by t.active_at desc, t.id desc limit :n))
                         select x.id, x.renter_id, x.host_id, x.opened_at, x.active_at, x.me,
                                l.id as last_id, l.sender as last_sender, l.kind as last_kind, l.body as last_body,
+                               l.body_sealed as last_body_sealed,
                                l.session_id as last_session, l.created_at as last_at, l.version as last_version,
                                %s as unread,
                                exists (select 1 from messaging.blocks b where b.thread_id = x.id and b.side = x.me)
@@ -202,7 +206,7 @@ class Conversations {
                                exists (select 1 from messaging.blocks b where b.thread_id = x.id and b.side <> x.me)
                                    as blocked_by_them
                         from x left join lateral (
-                            select m.id, m.sender, m.kind, m.body, m.session_id, m.created_at, m.version
+                            select m.id, m.sender, m.kind, m.body, m.body_sealed, m.session_id, m.created_at, m.version
                             from messaging.messages m where m.thread_id = x.id and m.hidden_at is null
                             order by m.id desc limit 1) l on true
                         order by x.active_at desc, x.id desc limit :n""".formatted(UNREAD))
@@ -219,7 +223,11 @@ class Conversations {
                                         rs.getObject("last_id", UUID.class),
                                         Party.of(rs.getString("last_sender")),
                                         rs.getString("last_kind"),
-                                        rs.getString("last_body"),
+                                        seal.open(
+                                                rs.getObject("id", UUID.class),
+                                                rs.getObject("last_id", UUID.class),
+                                                rs.getBytes("last_body_sealed"),
+                                                rs.getString("last_body")),
                                         rs.getObject("last_session", UUID.class),
                                         rs.getTimestamp("last_at").toInstant(),
                                         null,
@@ -254,7 +262,7 @@ class Conversations {
      */
     List<Line> messages(UUID threadId, @Nullable UUID before, int limit, boolean withHidden) {
         return jdbc.sql("""
-                        select id, sender, kind, body, session_id, created_at, hidden_at, version
+                        select id, thread_id, sender, kind, body, body_sealed, session_id, created_at, hidden_at, version
                         from messaging.messages
                         where thread_id = :thread and id < :before and (:hidden or hidden_at is null)
                         order by id desc limit :n""")
@@ -262,7 +270,7 @@ class Conversations {
                 .param("before", before == null ? new UUID(-1, -1) : before)
                 .param("hidden", withHidden)
                 .param("n", limit)
-                .query(Conversations::line)
+                .query(this::line)
                 .list();
     }
 
@@ -385,13 +393,15 @@ class Conversations {
             limits.check(sender, mine.id(), now);
             var id = ids.newId();
             jdbc.sql("""
-                            insert into messaging.messages (id, thread_id, sender, sender_id, body, session_id, created_at)
-                            values (:id, :thread, :sender, :sender_id, :body, :session, :now)""")
+                            insert into messaging.messages
+                                (id, thread_id, sender, sender_id, body_sealed, session_id, created_at)
+                            values (:id, :thread, :sender, :sender_id, :sealed, :session, :now)""")
                     .param("id", id)
                     .param("thread", mine.id())
                     .param("sender", mine.me().value())
                     .param("sender_id", sender)
-                    .param("body", body)
+                    // Checked for contact details above, then sealed: the words are never in the database plain.
+                    .param("sealed", seal.seal(mine.id(), id, body))
                     .param("session", sessionId)
                     .param("now", Timestamp.from(now))
                     .update();
@@ -510,19 +520,21 @@ class Conversations {
                 .query((rs, n) -> new Object[] {rs.getObject("id", UUID.class), rs.getString("side")})
                 .list();
         for (var thread : threads) {
+            var id = ids.newId();
             jdbc.sql("""
-                            insert into messaging.messages (id, thread_id, sender, sender_id, kind, body, created_at)
-                            select :id, :thread, :side, :account, 'renamed', :name, :now
+                            insert into messaging.messages (id, thread_id, sender, sender_id, kind, body_sealed, created_at)
+                            select :id, :thread, :side, :account, 'renamed', :sealed, :now
                             where not exists (select 1 from messaging.messages
                                               where thread_id = :thread and kind = 'renamed' and sender_id = :account
-                                                and body = :name and created_at >= :since)""")
-                    .param("id", ids.newId())
+                                                and created_at >= :since)""")
+                    .param("id", id)
                     .param("thread", thread[0])
                     .param("side", thread[1])
                     .param("account", account)
-                    .param("name", name)
+                    .param("sealed", seal.seal((UUID) thread[0], id, name))
                     .param("now", Timestamp.from(now))
-                    // The same event delivered again adds nothing: a line with this name since the rename is the same.
+                    // The same event delivered again adds nothing: a username changes at most once a month, so a rename
+                    // line from this account within the hour is this one.
                     .param("since", Timestamp.from(now.minusSeconds(3600)))
                     .update();
             changedQuietly((UUID) thread[0]);
@@ -571,13 +583,14 @@ class Conversations {
                 rs.getTimestamp("active_at").toInstant());
     }
 
-    static Line line(ResultSet rs, int n) throws SQLException {
+    Line line(ResultSet rs, int n) throws SQLException {
         var hidden = rs.getTimestamp("hidden_at");
+        var id = rs.getObject("id", UUID.class);
         return new Line(
-                rs.getObject("id", UUID.class),
+                id,
                 Party.of(rs.getString("sender")),
                 rs.getString("kind"),
-                rs.getString("body"),
+                seal.open(rs.getObject("thread_id", UUID.class), id, rs.getBytes("body_sealed"), rs.getString("body")),
                 rs.getObject("session_id", UUID.class),
                 rs.getTimestamp("created_at").toInstant(),
                 hidden == null ? null : hidden.toInstant(),

@@ -227,6 +227,10 @@ messaging:
   digests:
     every: 5m
     unread-for: 10m
+  # Every body is sealed under this key (32 bytes, base64, or file:…), from the environment only (ADR 0079); the prod
+  # profile refuses it missing or a committed test key. Bodies written plain before it are sealed this often.
+  seal-key: ${MESSAGING_SEALKEY:}
+  seal-plain-every: 5m
 
 # The web app, where a CLI sign-in is approved (ADR 0025): its /cli-login/ page is the link `idleo login` shows.
 # Production sets IDENTITY_WEB_APP_URL; the prod profile refuses plain HTTP or this machine (ProductionSettingsGuard).

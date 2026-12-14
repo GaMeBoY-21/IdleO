@@ -38,6 +38,7 @@ class ProductionSettingsGuardTests {
                         "payouts.pan.key=" + PRODUCTION_KEY,
                         "images.scanner.token=production-scanner-token-0123456789abcdef",
                         "images.registry-token.key=" + PRODUCTION_KEY,
+                        "messaging.seal-key=" + PRODUCTION_KEY,
                         "identity.provider-admin.credentials=file:/run/secrets/identity-provider-admin.json",
                         "legal.grievance.name=Asha Rao",
                         "legal.grievance.email=grievance@idleo.in",
@@ -435,6 +436,7 @@ class ProductionSettingsGuardTests {
         for (var setting : new String[][] {
             {"identity.admin.passkeys.rp-id=localhost", "identity.admin.passkeys.rp-id is localhost"},
             {"web.admin-origins=", "web.admin-origins is missing"},
+            {"messaging.seal-key=", "messaging.seal-key is missing"},
             {"web.admin-origins=http://localhost:3004", "admin origin http://localhost:3004 is"},
             {
                 "web.admin-origins=https://admin.elsewhere.example.invalid",

@@ -83,6 +83,8 @@ control_plane IDLEO_RELEASE_PUBLIC_KEY <agent/release-keys/release.pub
 made INVITE_CODE_KEY sealing_key | control_plane IDENTITY_INVITE_CODE_KEY
 made ADMIN_TOTP_KEY sealing_key | control_plane IDENTITY_ADMIN_TOTP_KEY
 made PAN_KEY sealing_key | control_plane PAYOUTS_PAN_KEY
+made REGISTRY_TOKEN_KEY sealing_key | control_plane IMAGES_REGISTRY_TOKEN_KEY
+made MESSAGING_SEAL_KEY sealing_key | control_plane MESSAGING_SEALKEY
 project="$(typed FIREBASE_PROJECT_ID)"
 printf 'https://securetoken.google.com/%s' "$project" | control_plane IDENTITY_ISSUERS_0_ISSUERURI
 printf '%s' "$project" | control_plane IDENTITY_ISSUERS_0_AUDIENCE

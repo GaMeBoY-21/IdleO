@@ -44,12 +44,13 @@ if [[ -z "$openssl_bin" ]]; then
 fi
 
 # The admin console's TOTP key (ADR 0027), the HMAC key for invite and recovery codes (ADR 0024), the key PANs are
-# sealed under (ADR 0040) and the one registry tokens are sealed under (ADR 0042), beside the CA, with the image
-# scanner's token for the control plane's internal API: kept across --force, since replacing them makes every admin's
-# enrolment, every PAN and every token unreadable and every unused code worthless.
+# sealed under (ADR 0040), the one registry tokens are sealed under (ADR 0042) and the one message bodies are sealed
+# under (ADR 0079), beside the CA, with the image scanner's token for the control plane's internal API: kept across
+# --force, since replacing them makes every admin's enrolment, every PAN, token and message unreadable and every unused
+# code worthless.
 make_admin_totp_key() {
   local name
-  for name in admin-totp.key invite-code.key pan.key registry-token.key; do
+  for name in admin-totp.key invite-code.key pan.key registry-token.key messaging-seal.key; do
     if [[ ! -s "$out/$name" ]]; then
       (umask 077 && mkdir -p "$out" && "$openssl_bin" rand -base64 32 > "$out/$name")
     fi
@@ -95,7 +96,8 @@ fi
 
 umask 077
 mkdir -p "$out"
-find "$out" -mindepth 1 ! -name admin-totp.key ! -name invite-code.key ! -name pan.key -delete
+find "$out" -mindepth 1 ! -name admin-totp.key ! -name invite-code.key ! -name pan.key ! -name registry-token.key \
+  ! -name messaging-seal.key ! -name scanner.token -delete
 make_admin_totp_key
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

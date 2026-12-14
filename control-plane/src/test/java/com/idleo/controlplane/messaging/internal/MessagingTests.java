@@ -2,6 +2,8 @@ package com.idleo.controlplane.messaging.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -66,6 +68,9 @@ class MessagingTests {
 
     @Autowired
     Conversations conversations;
+
+    @Autowired
+    MessageSealing sealing;
 
     @Autowired
     java.util.List<RetentionRule> retention;
@@ -419,9 +424,45 @@ class MessagingTests {
                 .andExpect(jsonPath("$.messages[?(@.kind == 'erased')].body").value(contains("")))
                 .andExpect(jsonPath("$.messages[?(@.kind == 'text')].body").value(contains("Your job finished early")));
         assertThat(jdbc.queryForObject(
-                        "select count(*) from messaging.messages where thread_id = ? and body like '%Thanks%'",
-                        Integer.class, thread))
+                        "select count(*) from messaging.messages where thread_id = ? and sender = 'renter'"
+                                + " and (body_sealed is not null or coalesce(body, '') <> '')",
+                        Integer.class,
+                        thread))
                 .isZero();
+    }
+
+    @Test
+    void wordsAreSealedAtRestAndOldPlainOnesGetSealed() throws Exception {
+        var thread = threadOf(renter, ranSession(renter.id(), machine));
+        send(renter, thread, "Your job finished early", UUID.randomUUID().toString())
+                .andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from messaging.messages where thread_id = ? and body is null"
+                                + " and body_sealed is not null and position('finished'::bytea in body_sealed) = 0",
+                        Integer.class,
+                        thread))
+                .as("stored sealed, never plain")
+                .isOne();
+
+        // A line the release before wrote plain is sealed by the backfill, and reads the same either side of it.
+        jdbc.update(
+                "insert into messaging.messages (id, thread_id, sender, sender_id, body, created_at)"
+                        + " values (?, ?, 'renter', ?, 'Written before sealing', ?)",
+                UUID.randomUUID(),
+                thread,
+                renter.id(),
+                Timestamp.from(clock.instant()));
+        mvc.perform(get("/v1/messages/threads/" + thread + "/messages").header("Authorization", host.bearer()))
+                .andExpect(jsonPath("$.messages[*].body").value(hasItem("Written before sealing")));
+        sealing.sealAll();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from messaging.messages where thread_id = ? and body is not null",
+                        Integer.class,
+                        thread))
+                .isZero();
+        mvc.perform(get("/v1/messages/threads/" + thread + "/messages").header("Authorization", host.bearer()))
+                .andExpect(jsonPath("$.messages[*].body")
+                        .value(hasItems("Written before sealing", "Your job finished early")));
     }
 
     @Test

@@ -26,7 +26,7 @@ environment's SOPS file (ADR 0046), except where the table says the provider's c
 | `idleo-valkey` (`password`, `previous-password`) | Valkey's one user | SOPS, `valkey.yaml` | Valkey, control plane | yearly, or at once | `docs/runbooks/valkey-password.md` |
 | `idleo-control-plane`: `HOSTS_CA_ROOT_CERTIFICATE`, `HOSTS_CA_INTERMEDIATE_*` | The hosts' certificates: who may stream as a laptop | SOPS, `control-plane.yaml`; the root's key offline | control plane | intermediate every 2 years | `docs/runbooks/certificate-authority.md` |
 | `idleo-control-plane`: `AGENT_GRPC_TLS_*` | The agents' endpoint's server certificate | SOPS, `control-plane.yaml` | control plane | before expiry | agents refuse an expired one (AgentGatewayTests) |
-| `idleo-control-plane`: `IDENTITY_ADMIN_TOTPKEY`, `IDENTITY_INVITECODEKEY`, `PAYOUTS_PAN_KEY`, `IMAGES_REGISTRYTOKEN_KEY` | Admins' codes, invite-code hashes, sealed PANs, registry logins | SOPS, `control-plane.yaml` | control plane | at once only: each seals stored data (see below) | — |
+| `idleo-control-plane`: `IDENTITY_ADMIN_TOTPKEY`, `IDENTITY_INVITECODEKEY`, `PAYOUTS_PAN_KEY`, `IMAGES_REGISTRYTOKEN_KEY`, `MESSAGING_SEALKEY` | Admins' codes, invite-code hashes, sealed PANs, registry logins, message bodies (ADR 0079) | SOPS, `control-plane.yaml` | control plane | at once only: each seals stored data (see below) | — |
 | `idleo-control-plane`: `IMAGES_SCANNER_TOKEN` | The scanner's internal API | SOPS, `control-plane.yaml` | control plane, scanner | yearly, or at once | change both pods' Secret together, restart both |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Payments (test mode until go-live, ADR 0039) | SOPS, `control-plane.yaml` (staging, production) | control plane | yearly, or at once | below, and TopUpTests |
 | `RAZORPAYX_*` (key, secret, webhook secret, account) | Payouts (test mode, ADR 0040) | SOPS, `control-plane.yaml` | control plane | yearly, or at once | the same steps as Razorpay's |
@@ -96,7 +96,7 @@ Both tests run on every push.
 
 ## The keys that seal stored data
 
-`IDENTITY_INVITECODEKEY`, `PAYOUTS_PAN_KEY`, `IMAGES_REGISTRYTOKEN_KEY` and the payer UPI pepper each seal or hash data
+`IDENTITY_INVITECODEKEY`, `PAYOUTS_PAN_KEY`, `IMAGES_REGISTRYTOKEN_KEY`, `MESSAGING_SEALKEY` and the payer UPI pepper each seal or hash data
 already stored: changing one alone makes that data unreadable. Rotate one only when it has leaked, and only with its
 re-sealing step (each module's runbook); `IDENTITY_ADMIN_TOTPKEY` sealing admins' second factors means every admin
 enrolls again.

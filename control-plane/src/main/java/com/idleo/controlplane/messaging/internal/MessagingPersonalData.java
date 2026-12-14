@@ -2,6 +2,7 @@ package com.idleo.controlplane.messaging.internal;
 
 import com.idleo.controlplane.ExportRows;
 import com.idleo.controlplane.PersonalData;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,10 +22,12 @@ class MessagingPersonalData implements PersonalData {
 
     private final JdbcClient jdbc;
     private final ExportRows rows;
+    private final MessageSeal seal;
 
-    MessagingPersonalData(JdbcClient jdbc, ExportRows rows) {
+    MessagingPersonalData(JdbcClient jdbc, ExportRows rows, MessageSeal seal) {
         this.jdbc = jdbc;
         this.rows = rows;
+        this.seal = seal;
     }
 
     @Override
@@ -61,13 +64,26 @@ class MessagingPersonalData implements PersonalData {
                             "select session_id, gpu, started_at from messaging.thread_sessions where thread_id = :thread"
                                     + " order by started_at",
                             Map.of("thread", id)));
-            thread.put(
-                    "sent",
-                    rows.list(
-                            jdbc,
-                            "select id, kind, body, session_id, created_at, hidden_at from messaging.messages"
-                                    + " where thread_id = :thread and sender_id = :user order by id",
-                            Map.of("thread", id, "user", userId)));
+            var sent = rows.list(
+                    jdbc,
+                    "select id, kind, session_id, created_at, hidden_at from messaging.messages"
+                            + " where thread_id = :thread and sender_id = :user order by id",
+                    Map.of("thread", id, "user", userId));
+            // Their words, opened here in the server (ADR 0079): the export is theirs to read.
+            var words = new HashMap<String, String>();
+            jdbc.sql(
+                            "select id, body, body_sealed from messaging.messages where thread_id = :thread and sender_id = :user")
+                    .param("thread", id)
+                    .param("user", userId)
+                    .query((rs, n) -> {
+                        var message = rs.getObject("id", UUID.class);
+                        return words.put(
+                                message.toString(),
+                                seal.open(id, message, rs.getBytes("body_sealed"), rs.getString("body")));
+                    })
+                    .list();
+            sent.forEach(line -> line.put("body", words.getOrDefault((String) line.get("id"), "")));
+            thread.put("sent", sent);
         }
         var reports = rows.list(jdbc, """
                 select id, thread_id, message_id, reason, details, created_at, state, outcome
@@ -84,7 +100,8 @@ class MessagingPersonalData implements PersonalData {
         }
         // The other side keeps the line, so their history still makes sense, but not a word of it.
         jdbc.sql("""
-                        update messaging.messages set kind = 'erased', body = '', session_id = null, sender_id = null
+                        update messaging.messages set kind = 'erased', body = '', body_sealed = null, session_id = null,
+                            sender_id = null
                         where sender_id = :user""").param("user", userId).update();
         jdbc.sql("update messaging.reports set reporter_id = null, details = null where reporter_id = :user")
                 .param("user", userId)

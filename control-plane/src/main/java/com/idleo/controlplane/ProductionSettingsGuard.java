@@ -45,6 +45,7 @@ import org.springframework.util.unit.DataSize;
  *   <li>no {@code identity.invite-code-key}, the HMAC key for invite and recovery codes (ADR 0024), or either it or
  *       {@code identity.admin.totp-key} set to the tests' committed value (application-test.yaml, which ships in the
  *       jar and is read from there, so the values are never copied);
+ *   <li>no {@code messaging.seal-key}, the key every message body is sealed under, or the tests' (ADR 0079);
  *   <li>{@code identity.invite-only} false, which lets anyone in without a code (ADR 0024);
  *   <li>no grievance officer ({@code legal.grievance.*}), or development's placeholder (ADR 0037);
  *   <li>no {@code identity.provider-admin.credentials}, the sign-in provider's service account that erasing an account
@@ -145,7 +146,8 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             "payouts.pan.key",
             "billing.payer-hash.pepper",
             "images.scanner.token",
-            "images.registry-token.key");
+            "images.registry-token.key",
+            "messaging.seal-key");
 
     /** A development stack's limits on a real service's free plan, each with the setting that names the service's host. */
     static final Map<String, String> FREE_TIER_LIMITS = new TreeMap<>(Map.of(
@@ -300,6 +302,9 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         }
         if (binder.bind("identity.invite-code-key", String.class).orElse("").isBlank()) {
             problems.add("identity.invite-code-key is missing");
+        }
+        if (binder.bind("messaging.seal-key", String.class).orElse("").isBlank()) {
+            problems.add("messaging.seal-key is missing");
         }
         var committed = committedTestValues();
         for (var key : SECRET_KEYS) {

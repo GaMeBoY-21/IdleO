@@ -98,6 +98,7 @@ make_secrets() {
     --from-literal=IDENTITY_ADMIN_TOTPKEY="$(key admin-totp.key)" \
     --from-literal=PAYOUTS_PAN_KEY="$(key pan.key)" \
     --from-literal=IMAGES_REGISTRYTOKEN_KEY="$(key registry-token.key)" \
+    --from-literal=MESSAGING_SEALKEY="$(key messaging-seal.key)" \
     --from-literal=IMAGES_SCANNER_TOKEN="$(key scanner.token)" >"$work/control-plane.yaml"
   manifest secret tls idleo-local-ca --cert="$local_ca/ca.pem" --key="$local_ca/ca.key" >"$work/local-ca.yaml"
 
