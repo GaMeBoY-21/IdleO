@@ -7,10 +7,12 @@
 #   scripts/load/run.sh                  the targets: 10,000 hosts, 300 requests/s, then 1,000 for 5 minutes
 #   scripts/load/run.sh --scale 2        twice them; 0.1, a tenth: a quick look that the whole thing works
 #   scripts/load/run.sh --keep-data      the database as the last run left it, without seeding it again
+#   scripts/load/run.sh --seed-only      seeds the database, then stops (compare.sh: the year's data on the baseline's schema)
 #   scripts/load/run.sh --only api|agents
 #
 # LOAD_BUDGETS=off measures without judging against the budgets (scripts/load/compare.sh judges a release against
-# another instead), and LOAD_RUN_NAME is added to the run's folder name.
+# another instead), LOAD_RUN_NAME is added to the run's folder name, and LOAD_SEED_SQL is the seed to use (this tree's
+# scripts/load/seed.sql; compare.sh gives the baseline's, for the baseline's schema).
 #
 # It needs the cluster from `scripts/k8s/up.sh --load`. The agents and k6 run as containers beside the cluster's node, on its
 # network and off its CPU accounting, so the pods' figures are only the server's.
@@ -23,11 +25,13 @@ cd "$k8s_root"
 k6_image='ghcr.io/gameboy-21/ci-images:k6-2.1.0@sha256:65c920dc067d5e2e00befbf982af6ad6ad0117034e8b1c65817c7975c52d4669'
 rust_image='ghcr.io/gameboy-21/ci-images:rust-1.99-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7'
 debian_image='ghcr.io/gameboy-21/ci-images:debian-trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0'
-scale=1 keep_data=false only=both
+scale=1 keep_data=false seed_only=false only=both
+seed_sql="${LOAD_SEED_SQL:-scripts/load/seed.sql}"
 while (($# > 0)); do
   case "$1" in
     --scale) scale="$2"; shift ;;
     --keep-data) keep_data=true ;;
+    --seed-only) seed_only=true ;;
     --only) only="$2"; shift ;;
     *) fail "unknown option $1" ;;
   esac
@@ -87,7 +91,7 @@ if [[ "$keep_data" == false ]]; then
   # What the notices are now, from the settings the control plane serves with.
   notices() { sed -n "s/^    $1-version: //p" control-plane/src/main/resources/application.yaml; }
   # The seed and the fleet on one standard input: \copy reads what follows it, up to its end mark.
-  python3 - scripts/load/seed.sql "$state/fleet/hosts.csv" <<'PY' |
+  python3 - "$seed_sql" "$state/fleet/hosts.csv" <<'PY' |
 import sys
 sql, csv = open(sys.argv[1]).read(), open(sys.argv[2]).read()
 copy = "\\copy fleet from pstdin with (format csv)\n"
@@ -103,6 +107,7 @@ psql_admin -c "update identity.admin_sessions set expires_at = now() + interval 
     factor_at = now(), last_used_at = now()
   where token_hash = sha256(convert_to('$(cat "$state/fleet/admin-token")', 'UTF8'))" >/dev/null || fail "the admin's session couldn't be renewed"
 log "the database holds $(psql_admin -tA -c "select pg_size_pretty(pg_database_size('controlplane'))")"
+[[ "$seed_only" == false ]] || exit 0
 psql_admin -c 'create extension if not exists pg_stat_statements' -c 'select pg_stat_statements_reset()' >/dev/null ||
   fail "the database keeps no statement statistics"
 
