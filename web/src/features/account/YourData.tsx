@@ -116,7 +116,7 @@ function Groups({ data }: { data: Data }) {
       {data.groups.map((group) => {
         const items = group.items.filter((item) => item.count > 0);
         return (
-          <li key={group.group} className={ROW}>
+          <li key={group.group} className={ROW} data-group={group.group} data-held={items.length}>
             <p className="text-card font-semibold">{GROUP_TITLES[group.group] ?? group.group}</p>
             <p className="text-small text-ink-subtle">
               {items.length === 0 ? "Nothing" : items.map((item) => describe(item)).join(" · ")}

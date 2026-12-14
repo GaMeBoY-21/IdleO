@@ -179,7 +179,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
   const waiting = request?.state === "awaiting_confirmation";
   const blocked = standing.blockers.length > 0;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-testid="deletion" data-state={request?.state ?? "none"}>
       {waiting ? (
         <p className="text-small">
           Check your email: we sent you a link to confirm. It works for a day. Then we wait{" "}
@@ -202,7 +202,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
           <p className="text-small font-semibold">First, this has to end:</p>
           <ul className="flex flex-col gap-1">
             {standing.blockers.map((blocker) => (
-              <li key={`${blocker.code}${blocker.message}`} className={LINE}>
+              <li key={`${blocker.code}${blocker.message}`} className={LINE} data-blocker={blocker.code}>
                 <span aria-hidden="true">·</span>
                 <span>
                   {blocker.message}

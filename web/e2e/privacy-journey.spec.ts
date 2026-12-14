@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { writeFileSync } from "node:fs";
+import { API, expectAccessible, linkTo, region, signIn, watchConsole } from "./support";
+import { token } from "./journey-support";
 import { HOST_URL } from "./sites";
-import { expectAccessible, signIn, watchConsole } from "./support";
 
 /**
  * A person's own data, on the real stack (ADR 0037, scripts/e2e/agent-online.sh): Your data shows what we hold, the
@@ -9,7 +10,8 @@ import { expectAccessible, signIn, watchConsole } from "./support";
  * web journeys' renter, who by now owns a machine with unpaid earnings, can't delete their account and is told why;
  * and E2E_PRIVACY_USER, with nothing in the way, asks after a fresh sign-in, confirms from the emailed link, and
  * cancels with one click from the next email, which leaves the account as it was. The messages are read from
- * Mailpit's API. The ticket's number goes to E2E_PRIVACY_REPORT, for the admin journey to answer.
+ * Mailpit's API. The ticket's number goes to E2E_PRIVACY_REPORT, for the admin journey to answer. Found by test id,
+ * region and state, and checked against the server, never by the screen's words (web/README.md "Browser tests").
  */
 const who = process.env.E2E_WEB_USER ?? "";
 const deleting = process.env.E2E_PRIVACY_USER ?? "";
@@ -53,6 +55,15 @@ async function email(
   throw new Error(`no email to ${address} starting "${subject}"`);
 }
 
+/** Where the person's deletion stands, as the server has it. */
+async function deletionState(request: APIRequestContext, person: string): Promise<string | undefined> {
+  const answer = await request.get(`${API}/v1/me/deletion`, {
+    headers: { Authorization: `Bearer ${await token(request, person)}` },
+  });
+  expect(answer.status()).toBe(200);
+  return ((await answer.json()) as { request?: { state: string } | null }).request?.state;
+}
+
 /** The app's own path in an email's link. */
 const pathIn = (text: string, part: string) => {
   const link = text.match(new RegExp(`https?://[^\\s]*${part}[^\\s]*`))?.[0];
@@ -66,18 +77,21 @@ test("what we hold, and the file of all of it, made, emailed and downloaded", as
   const finish = watchConsole(page);
   const started = Date.now() - 1000;
   await signIn(page, who, "/account/data/");
-  await expect(page.getByRole("heading", { level: 1, name: "Your data" })).toBeVisible();
-  await expect(page.getByText(/^Sessions: \d+/)).toBeVisible();
+  // The web journeys' renter has run sessions: what we hold counts them.
+  await expect(region(page, "held-title").locator('[data-group="sessions"]')).toHaveAttribute(
+    "data-held",
+    /^[1-9]/,
+  );
   await expectAccessible(page);
 
-  await page.getByRole("button", { name: "Make my file" }).click();
-  await expect(page.getByText("Being made. We'll email you when it's ready.")).toBeVisible();
-  await expect(page.getByText(/^Ready, .* Kept until /)).toBeVisible({ timeout: 90_000 });
+  await page.getByTestId("make-export").click();
+  await expect(page.getByTestId("export")).toHaveAttribute("data-state", /^(requested|ready)$/);
+  await expect(page.getByTestId("export")).toHaveAttribute("data-state", "ready", { timeout: 90_000 });
   const ready = await email(request, "Your data is ready to download", started);
   expect(ready.text).toContain("/account/data/");
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download" }).click();
+  await page.getByTestId("download-export").click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^idleo-data-\d{4}-\d{2}-\d{2}\.zip$/);
   const saved = await file.path();
@@ -90,18 +104,18 @@ test("a message to support is acknowledged by email with its number", async ({ p
   const finish = watchConsole(page);
   const started = Date.now() - 1000;
   await signIn(page, who, "/account/help/");
-  await page.getByLabel("What it's about").selectOption("privacy");
-  await page.getByLabel("Your message", { exact: true }).fill("Please tell me what you hold about me.");
+  await page.getByTestId("topic").selectOption("privacy");
+  await page.getByTestId("message").fill("Please tell me what you hold about me.");
   await page.waitForTimeout(3500);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  const sent = await page.getByText(/^Sent as #\d+\./).textContent();
-  const number = sent!.match(/#(\d+)/)![1]!;
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("sent")).toContainText(/#\d+/);
+  const number = (await page.getByTestId("sent").textContent())!.match(/#(\d+)/)![1]!;
   const ack = await email(request, `We've got your message (#${number})`, started);
   expect(ack.text).toContain("Reply here, not by email");
   if (report !== "") {
     writeFileSync(report, JSON.stringify({ ticketNumber: Number(number) }));
   }
-  await expect(page.getByText(`#${number} · A privacy request`)).toBeVisible();
+  await expect(region(page, "sent-title")).toContainText(`#${number}`);
   finish();
 });
 
@@ -110,14 +124,10 @@ test("a host with earnings and nowhere to pay them is told to say where, or give
 }) => {
   const finish = watchConsole(page);
   await signIn(page, who, "/account/delete/");
-  await expect(
-    page.getByText(/Your laptops have earned ₹[\d.,]+ that hasn't been paid out\. Say where/),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Payout details" })).toHaveAttribute(
-    "href",
-    `${HOST_URL}/payout-details/`,
-  );
-  await expect(page.getByRole("button", { name: "Delete my account", exact: true })).toBeDisabled();
+  const blocker = page.getByTestId("deletion").locator('[data-blocker="payout-method-needed"]');
+  await expect(blocker).toBeVisible();
+  await expect(linkTo(blocker, `${HOST_URL}/payout-details/`)).toBeVisible();
+  await expect(page.getByTestId("delete-account")).toBeDisabled();
   await expectAccessible(page);
   finish();
 });
@@ -130,20 +140,22 @@ test("deleting the account: a fresh sign-in, the emailed link, then one click fr
   const finish = watchConsole(page);
   const started = Date.now() - 1000;
   await signIn(page, deleting, "/account/delete/");
-  await expect(page.getByText("We erase", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Delete my account", exact: true }).click();
-  await expect(page.getByText("Check your email: we sent you a link to confirm.")).toBeVisible();
+  await expect(page.getByTestId("deletion")).toHaveAttribute("data-state", "none");
+  await page.getByTestId("delete-account").click();
+  await expect(page.getByTestId("deletion")).toHaveAttribute("data-state", "awaiting_confirmation");
 
   const confirm = await email(request, "Confirm deleting your account", started, deleting);
   await page.goto(pathIn(confirm.text, "/account/delete/confirm/"));
-  await page.getByRole("button", { name: "Confirm: delete my account" }).click();
-  await expect(page.getByRole("heading", { name: "Your account will be deleted" })).toBeVisible();
+  await page.getByTestId("confirm-deletion").click();
+  await expect(page.getByTestId("confirm-deletion")).toHaveCount(0);
+  expect(await deletionState(request, deleting)).toBe("scheduled");
 
   const scheduled = await email(request, "Your account will be deleted on", started, deleting);
   await page.goto(pathIn(scheduled.text, "/account/delete/cancel/"));
-  await expect(page.getByRole("heading", { name: "Your account stays" })).toBeVisible();
+  await expect.poll(() => deletionState(request, deleting)).not.toBe("scheduled");
 
   await page.goto("/account/delete/");
-  await expect(page.getByRole("button", { name: "Delete my account", exact: true })).toBeVisible();
+  await expect(page.getByTestId("deletion")).toHaveAttribute("data-state", /^(none|cancelled)$/);
+  await expect(page.getByTestId("delete-account")).toBeVisible();
   finish();
 });
