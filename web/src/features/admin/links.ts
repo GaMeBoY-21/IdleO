@@ -10,6 +10,7 @@ const PAGES: Record<string, string> = {
   ticket: "/admin/tickets/",
   image: "/admin/images/",
   report: "/admin/disputes/",
+  "message-report": "/admin/message-reports/",
   abuse: "/admin/abuse/",
   chargeback: "/admin/chargebacks/",
   settlement: "/admin/settlements/",

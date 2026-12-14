@@ -91,3 +91,12 @@ export async function readEvents(response: Response, onEvent: (event: ServerEven
     }
   }
 }
+
+const MIN_BACKOFF_MS = 1_000;
+const MAX_BACKOFF_MS = 30_000;
+
+/** The wait before reconnect attempt `n` (1, 2, …): doubling from 1 s to 30 s, each between half and all of it. */
+export function backoff(attempt: number, random: () => number = Math.random): number {
+  const ceiling = Math.min(MAX_BACKOFF_MS, MIN_BACKOFF_MS * 2 ** (attempt - 1));
+  return Math.max(MIN_BACKOFF_MS, Math.round(ceiling * (0.5 + random() / 2)));
+}

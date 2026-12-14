@@ -60,14 +60,19 @@ export function UserMenu({
               Account
             </Link>
           </DropdownMenu.Item>
-          {nav.menuItems.map(({ href, label, icon: Icon }) => (
-            <DropdownMenu.Item key={href} asChild className={item}>
-              <Link href={href}>
-                <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                {label}
-              </Link>
-            </DropdownMenu.Item>
-          ))}
+          {nav.menuItems
+            // One the sidebar has too is here only on a phone, where there's no sidebar.
+            .filter(
+              (menuItem) => place === "tab" || !nav.destinations.some(({ href }) => href === menuItem.href),
+            )
+            .map(({ href, label, icon: Icon }) => (
+              <DropdownMenu.Item key={href} asChild className={item}>
+                <Link href={href}>
+                  <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  {label}
+                </Link>
+              </DropdownMenu.Item>
+            ))}
           <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
           <DropdownMenu.Label className="px-2 pt-1 pb-1 text-caption font-medium text-ink-subtle">
             Appearance

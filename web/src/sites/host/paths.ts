@@ -15,6 +15,7 @@ export const HOST_PATHS = {
   payouts: "/payouts/",
   payoutDetails: "/payout-details/",
   help: "/help/",
+  messages: "/messages/",
   add: "/add/",
   /** A host link's approval: `/link/<id>/`. */
   link: "/link/",

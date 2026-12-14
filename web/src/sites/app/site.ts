@@ -1,5 +1,6 @@
-import { Activity, FolderOpen, House, Wallet, Zap } from "lucide-react";
+import { Activity, FolderOpen, House, MessageSquare, Wallet, Zap } from "lucide-react";
 import { CreditChip } from "@/features/credit/CreditChip";
+import { MessagesBadge } from "@/features/messages/MessagesBadge";
 import { hostLink } from "@/lib/site-links";
 import { currentByPrefix, type SiteNav } from "../types";
 
@@ -20,6 +21,7 @@ export const nav: SiteNav = {
     { href: "/sessions/", label: "Sessions" },
     { href: "/files/", label: "My files" },
     { href: "/credit/", label: "Credit" },
+    { href: "/messages/", label: "Messages", badge: MessagesBadge },
   ],
   phoneDestinations: [
     { href: "/", label: "Home", icon: House },
@@ -41,7 +43,7 @@ export const nav: SiteNav = {
     { href: "/account/reports/", label: "Reports" },
     { href: "/account/help/", label: "Help" },
   ],
-  menuItems: [],
+  menuItems: [{ href: "/messages/", label: "Messages", icon: MessageSquare }],
   otherSite: { href: hostLink("/"), label: "Earn with your laptop" },
   chip: CreditChip,
 };

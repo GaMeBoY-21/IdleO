@@ -17,7 +17,8 @@ import { UserMenuButton } from "./UserMenuButton";
 export function Sidebar() {
   const [pathname] = useLocation();
   const collapsed = useSidebarCollapsed();
-  const icons = new Map(nav.phoneDestinations.map((destination) => [destination.href, destination.icon]));
+  // A destination with no tab of its own on a phone has its icon on its menu item.
+  const icons = new Map([...nav.phoneDestinations, ...nav.menuItems].map((item) => [item.href, item.icon]));
   const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
   const what = collapsed ? "Expand the sidebar" : "Collapse the sidebar";
   // One button: at the top beside the wordmark, or at the foot once collapsed to the icons.
@@ -47,7 +48,7 @@ export function Sidebar() {
         {!collapsed && toggle}
       </div>
       <nav aria-label="Main" data-testid="sidebar-nav" className="flex flex-col gap-1 pt-2">
-        {nav.destinations.map(({ href, label }) => {
+        {nav.destinations.map(({ href, label, badge: Badge }) => {
           const current = nav.isCurrent(pathname, href);
           const Icon = icons.get(href);
           return (
@@ -67,6 +68,7 @@ export function Sidebar() {
             >
               {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />}
               {!collapsed && label}
+              {Badge && <Badge />}
             </AppLink>
           );
         })}

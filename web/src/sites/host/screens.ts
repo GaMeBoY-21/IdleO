@@ -12,6 +12,7 @@ export const SCREENS: Record<string, string | null> = {
   [HOST_PATHS.laptop]: "src/features/hosting/Machine.tsx",
   [HOST_PATHS.price]: "src/features/hosting/Price.tsx",
   [HOST_PATHS.sessions]: "src/features/hosting/HostSessions.tsx",
+  [HOST_PATHS.messages]: "src/features/messages/Messages.tsx",
   [HOST_PATHS.earnings]: "src/features/hosting/Earnings.tsx",
   [HOST_PATHS.payouts]: "src/features/hosting/HostPayouts.tsx",
   [HOST_PATHS.help]: "src/features/hosting/HostHelp.tsx",

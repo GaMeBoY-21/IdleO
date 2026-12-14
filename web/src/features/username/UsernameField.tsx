@@ -89,7 +89,12 @@ export const UsernameField = forwardRef<
         onChange={(event) => onChange(event.target.value.replace(/^@+/, ""))}
       />
       {suggestions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Free names like it" role="group">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          aria-label="Free names like it"
+          role="group"
+          data-testid="username-suggestions"
+        >
           <span className="text-caption text-ink-subtle">Try</span>
           {suggestions.map((suggestion) => (
             <button

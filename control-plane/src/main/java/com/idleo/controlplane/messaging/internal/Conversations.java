@@ -461,6 +461,18 @@ class Conversations {
                 .map(Timestamp::toInstant);
     }
 
+    /** A restriction in force: when it ends, and its version, for the console's {@code If-Match} when it's lifted. */
+    record Restriction(Instant until, long version) {}
+
+    /** {@code user}'s restriction, if one is in force. */
+    Optional<Restriction> restriction(UUID user) {
+        return jdbc.sql("select until, version from messaging.restrictions where user_id = :user and until > :now")
+                .param("user", user)
+                .param("now", Timestamp.from(clock.instant()))
+                .query((rs, row) -> new Restriction(rs.getTimestamp("until").toInstant(), rs.getLong("version")))
+                .optional();
+    }
+
     /** Stops {@code user} sending until {@code until}, for Trust &amp; Safety; a later restriction replaces it. */
     void restrict(UUID user, Instant until, String reason, UUID admin) {
         jdbc.sql("""

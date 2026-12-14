@@ -383,6 +383,19 @@ class MessagingTests {
         send(host, thread, "Sorry about that", UUID.randomUUID().toString())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("/problems/messages-restricted"));
+
+        // Lifted early, against the restriction's version the report showed: they send again.
+        var version = jdbc.queryForObject(
+                "select version from messaging.restrictions where user_id = ?", Long.class, host.id());
+        mvc.perform(admin.as(get("/admin/v1/message-reports/" + report)))
+                .andExpect(jsonPath("$.host.restrictionVersion").value(version));
+        mvc.perform(admin.as(post("/admin/v1/message-restrictions/" + host.id() + "/lift"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"apologised, first time\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.restrictedUntil").doesNotExist())
+                .andExpect(jsonPath("$.restrictionVersion").doesNotExist());
+        send(host, thread, "Sorry about that", UUID.randomUUID().toString()).andExpect(status().isCreated());
     }
 
     @Test

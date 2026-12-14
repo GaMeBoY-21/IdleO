@@ -97,12 +97,18 @@ class AdminMessageReportsController {
     record AdminMessageReportPage(
             List<AdminMessageReportRow> reports, @Nullable String nextCursor) {}
 
-    /** A side of the thread, as the console names it: the account and its username. */
+    /**
+     * A side of the thread, as the console names it: the account and its username.
+     *
+     * @param restrictedUntil when their restriction on sending ends, if one is in force
+     * @param restrictionVersion that restriction's version, for {@code If-Match} when it's lifted
+     */
     record AdminMessagesParty(
             UUID id,
             @Nullable String username,
             boolean deleted,
-            @Nullable Instant restrictedUntil) {}
+            @Nullable Instant restrictedUntil,
+            @Nullable Long restrictionVersion) {}
 
     /**
      * One report, without the thread: that takes a reason.
@@ -411,11 +417,13 @@ class AdminMessageReportsController {
     }
 
     private AdminMessagesParty party(UUID account, Usernames.@Nullable Shown shown) {
+        var restriction = conversations.restriction(account);
         return new AdminMessagesParty(
                 account,
                 shown == null ? null : shown.username(),
                 shown == null || shown.deleted(),
-                conversations.restrictedUntil(account).orElse(null));
+                restriction.map(Conversations.Restriction::until).orElse(null),
+                restriction.map(Conversations.Restriction::version).orElse(null));
     }
 
     private static ApiProblem notFound() {

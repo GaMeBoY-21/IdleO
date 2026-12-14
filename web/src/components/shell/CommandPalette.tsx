@@ -30,7 +30,7 @@ interface Place {
 
 /** Everywhere the palette can take you on this site, its destinations then Account's sections, and what it can do. */
 function places(): Place[] {
-  const icons = new Map(nav.phoneDestinations.map((destination) => [destination.href, destination.icon]));
+  const icons = new Map([...nav.phoneDestinations, ...nav.menuItems].map((item) => [item.href, item.icon]));
   const go = nav.destinations.map(({ href, label }) => ({
     href,
     label,

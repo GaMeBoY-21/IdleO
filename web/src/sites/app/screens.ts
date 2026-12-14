@@ -21,4 +21,5 @@ export const SCREENS: Record<string, string | null> = {
   "/account/images/": "src/features/account/MyImages.tsx",
   "/account/pan/": "src/features/account/YourPan.tsx",
   "/cli-login/": "src/features/cli-login/CliLogin.tsx",
+  "/messages/": "src/features/messages/Messages.tsx",
 };

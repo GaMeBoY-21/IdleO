@@ -18,6 +18,7 @@ const screens = {
   "/account/images/": screen(() => import("@/features/account/MyImages").then((m) => m.MyImages)),
   "/account/pan/": screen(() => import("@/features/account/YourPan").then((m) => m.YourPan)),
   "/cli-login/": screen(() => import("@/features/cli-login/CliLogin").then((m) => m.CliLogin)),
+  "/messages/": screen(() => import("@/features/messages/Messages").then((m) => m.Messages)),
 };
 
 export const { App, preloadScreen } = defineSite({
@@ -34,6 +35,7 @@ export const { App, preloadScreen } = defineSite({
     "/account/reports/",
     "/account/images/",
     "/account/pan/",
+    "/messages/",
   ],
   signedOut: ["/welcome/"],
   standalone: ["/cli-login/"],

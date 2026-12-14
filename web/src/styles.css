@@ -94,6 +94,11 @@
 @utility fit-screen {
   min-height: calc(100dvh - var(--spacing-8) - var(--spacing-12));
 }
+/* Exactly the window's height under the header and between the padding: a screen whose panes scroll inside it
+   (Messages). */
+@utility fit-screen-h {
+  height: calc(100dvh - var(--spacing-header) - var(--spacing-8) - var(--spacing-12));
+}
 
 /* Cards that fill a row and wrap when they cannot be this wide: Home's services (280 px) and its larger panels (380 px). */
 @utility cols-cards {

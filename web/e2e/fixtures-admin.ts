@@ -78,6 +78,8 @@ export const EVERY_PERMISSION = [
   "reconciliation.run",
   "markets.read",
   "markets.change",
+  "messages.read",
+  "messages.moderate",
   "sanctions.read",
   "sanctions.decide",
   "refunds.approve",

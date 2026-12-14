@@ -1,6 +1,6 @@
 import { ApiError } from "./errors";
 import type { Session } from "./queries";
-import { readEvents } from "./stream";
+import { backoff, readEvents } from "./stream";
 import type { components } from "./schema.gen";
 
 export type LogsEvent = components["schemas"]["SessionLogsEvent"];
@@ -28,14 +28,7 @@ export interface FollowerDeps {
 /** A stream that closes sooner than this after opening is reopened after a pause, never in a tight loop. */
 const SHORT_STREAM_MS = 10_000;
 
-const MIN_BACKOFF_MS = 1_000;
-const MAX_BACKOFF_MS = 30_000;
-
-/** The wait before reconnect attempt `n` (1, 2, …): doubling from 1 s to 30 s, each between half and all of it. */
-export function backoff(attempt: number, random: () => number = Math.random): number {
-  const ceiling = Math.min(MAX_BACKOFF_MS, MIN_BACKOFF_MS * 2 ** (attempt - 1));
-  return Math.max(MIN_BACKOFF_MS, Math.round(ceiling * (0.5 + random() / 2)));
-}
+export { backoff };
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {

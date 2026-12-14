@@ -18,6 +18,7 @@ import { LogsLater } from "./LogsLater";
 import { Outputs } from "./Outputs";
 import { Rating } from "./Rating";
 import { ReportRow } from "./ReportRow";
+import { MessageRow } from "@/features/messages/MessageRow";
 
 /** A session is rated once it has run for a minute (the control plane's rule, ADR 0028). */
 const RATEABLE_AFTER_MS = 60_000;
@@ -126,10 +127,11 @@ export function Ended({
       {why.sentence} {why.next}
     </Banner>
   );
-  const feedback = (canRate || canReport) && (
+  const feedback = (canRate || canReport || session.startedAt) && (
     <>
       {canRate && <Rating sessionId={session.id} endedAt={endedAt} enabled={painted} />}
       {canReport && <ReportRow sessionId={session.id} enabled={painted} />}
+      {session.startedAt && <MessageRow sessionId={session.id} to="host" enabled={painted} />}
     </>
   );
 

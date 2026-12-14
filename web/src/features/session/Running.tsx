@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MessageRow } from "@/features/messages/MessageRow";
 import type { Session } from "@/api/queries";
 import { ActionFoot, StopAction } from "./Actions";
 import { Banners } from "./Banners";
@@ -66,6 +67,7 @@ export function Running({
         {session.gpu && <GpuTile gpu={session.gpu} />}
         <CheckpointTile session={session} />
       </SmallTiles>
+      {session.startedAt && <MessageRow sessionId={session.id} to="host" enabled />}
     </>
   );
   if (!laptop) {

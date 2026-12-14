@@ -10,7 +10,12 @@ export interface SiteNav {
   side: "renting" | "hosting";
   locked: { title: string; body: string };
   /** The sidebar's destinations, from 768 px. */
-  destinations: ReadonlyArray<{ href: string; label: string }>;
+  destinations: ReadonlyArray<{
+    href: string;
+    label: string;
+    /** A figure beside it, loaded after the first screen (Messages' unread count). */
+    badge?: ComponentType;
+  }>;
   /** The phone's tab bar: five, then "More". */
   phoneDestinations: ReadonlyArray<{ href: string; label: string; icon: LucideIcon }>;
   /** Whether `href`'s destination is the current one. */

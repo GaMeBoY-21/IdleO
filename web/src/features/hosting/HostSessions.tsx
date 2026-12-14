@@ -1,3 +1,5 @@
+import { MessageSquare } from "lucide-react";
+import { Link } from "wouter";
 import { useHost, useHostSessions, type HostSession } from "@/api/hosting";
 import { Button } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
@@ -115,6 +117,15 @@ function SessionRow({ session }: { session: HostSession }) {
         <Money paise={session.earnedPaise} />
         {running && <span className="sr-only"> so far</span>}
       </p>
+      <Link
+        href={`${HOST_PATHS.messages}?session=${session.id}`}
+        aria-label="Message the renter"
+        title="Message the renter"
+        data-testid="message-other"
+        className="flex size-control shrink-0 items-center justify-center rounded-control border border-hairline text-ink-subtle hover:bg-surface-2 hover:text-ink pointer-coarse:size-touch"
+      >
+        <MessageSquare aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      </Link>
     </li>
   );
 }

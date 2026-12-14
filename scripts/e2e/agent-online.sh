@@ -502,9 +502,9 @@ token="$(stack_token "$user")"
 #     the privacy journey's (10), payments' (11), the payouts admin's and payee's (12, 13), the other admins' (14 to 18)
 #     the payouts approver's (19), and the inbox's three admins and its person (20 to 23).
 log "making invite codes for the run's accounts"
-ops create-invites --count 36 --note "'e2e run'" --expires 1d || fail "create-invites failed; see private/e2e/ops.log"
-invite_codes=($(grep -o 'IDLE-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$out/ops.log" | tail -n 36))
-((${#invite_codes[@]} == 36)) || fail "create-invites didn't print 36 codes; see private/e2e/ops.log"
+ops create-invites --count 37 --note "'e2e run'" --expires 1d || fail "create-invites failed; see private/e2e/ops.log"
+invite_codes=($(grep -o 'IDLE-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$out/ops.log" | tail -n 37))
+((${#invite_codes[@]} == 37)) || fail "create-invites didn't print 37 codes; see private/e2e/ops.log"
 export E2E_INVITE_CODE="${invite_codes[7]}"
 activate_user "$token"
 
@@ -1485,6 +1485,45 @@ scenario="account"
 : >"$out/summary-account.txt"
 part account && scenario_account_web
 while IFS= read -r line; do summary+=("$line"); done <"$out/summary-account.txt"
+
+# Messages between a renter and a host (web/e2e/messages-journey.spec.ts, ADR 0078): the `messages` switch, paused
+# until the product owner runs it, is run for this journey (in the table: running it takes a second admin's approval,
+# which the admin journey shows for bookings.new) and paused again after. A new person, with credit, picks a username
+# (the host's is taken, a suggestion is taken instead), books, and messages the host from the session page; the host
+# replies on the host site. Then the database holds one thread for the pair with the two messages, each side's.
+scenario_messages_web() {
+  local talk_user="$user-talk" talk_token talk_id deadline thread sides
+  talk_token="$(stack_token "$talk_user")"
+  [[ -n "$talk_token" ]] || fail "no token for the messages journey's renter"
+  invite_next=36
+  activate_user "$talk_token"
+  talk_id="$(token="$talk_token" api_get /v1/me | json_get .id)"
+  setup_ops grant-credits --user "$talk_id" --paise 50000 --reason "End-to-end test credit" --key "e2e-$talk_id" ||
+    fail "grant-credits failed; see private/e2e/ops.log"
+  sql "update flags.flags set paused = false, until = null, resume_automatically = false,
+       reason = 'End-to-end: the messages journey', changed_at = now() where key = 'messages'" >/dev/null
+  # Each instance reads the flags again within flags.refresh-every; the public status lists what it has paused.
+  deadline=$((SECONDS + 90))
+  while curl -sf "$api/v1/public/status" | grep -q '"flag":"messages"'; do
+    ((SECONDS < deadline)) || fail "the control plane still had messages paused 90 s after it was run"
+    sleep 3
+  done
+  E2E_WEB_USER="$web_user" E2E_HOST_OWNER="$user" E2E_TALK_USER="$talk_user" SKIP_VISUAL=1 \
+    web_test --project=messages-journey --reporter=line >>"$out/messages-journey.log" 2>&1 ||
+    fail "the messages journey failed; see private/e2e/messages-journey.log"
+  sql "update flags.flags set paused = true, reason = 'Messages start paused, until the product owner turns them on.',
+       changed_at = now() where key = 'messages'" >/dev/null
+  thread="$(sql "select id from messaging.threads where renter_id = '$talk_id'")"
+  [[ -n "$thread" && "$thread" != *$'\n'* ]] || fail "the renter hasn't exactly one thread: $thread"
+  sides="$(sql "select string_agg(case when sender_id = '$talk_id' then 'renter' else 'host' end, ',' order by created_at)
+              from messaging.messages where thread_id = '$thread' and kind = 'text'")"
+  [[ "$sides" == "renter,host" ]] || fail "the thread doesn't hold the renter's message then the host's: $sides"
+  note "messages journey: $(grep -Eo '[0-9]+ passed' "$out/messages-journey.log" | tail -1) (a new person's username step with the host's name taken and a suggestion taken; a booked session's page opened its conversation; the host read it on the host site and replied; the reply reached the renter's open conversation by itself; thread $thread holds the renter's message then the host's): PASS"
+}
+scenario="messages"
+: >"$out/summary-messages.txt"
+part account && scenario_messages_web
+while IFS= read -r line; do summary+=("$line"); done <"$out/summary-messages.txt"
 
 # A person's own data in a browser (web/e2e/privacy-journey.spec.ts, ADR 0037): Your data's file made by the job,
 # emailed and downloaded; a message to support acknowledged with its number; the web journeys' renter, who owns a

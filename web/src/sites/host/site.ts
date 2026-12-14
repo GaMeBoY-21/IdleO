@@ -1,5 +1,6 @@
-import { House, Landmark, Laptop, LifeBuoy, Wallet } from "lucide-react";
+import { House, Landmark, Laptop, LifeBuoy, MessageSquare, Wallet } from "lucide-react";
 import { NextPayoutChip } from "@/features/hosting/NextPayoutChip";
+import { MessagesBadge } from "@/features/messages/MessagesBadge";
 import { appLink } from "@/lib/site-links";
 import { currentByPrefix, type SiteNav } from "../types";
 import { HOST_PATHS } from "./paths";
@@ -19,6 +20,7 @@ export const nav: SiteNav = {
     { href: HOST_PATHS.laptops, label: "Laptops" },
     { href: HOST_PATHS.earnings, label: "Earnings" },
     { href: HOST_PATHS.payouts, label: "Payouts" },
+    { href: HOST_PATHS.messages, label: "Messages", badge: MessagesBadge },
     { href: HOST_PATHS.help, label: "Help" },
   ],
   phoneDestinations: [
@@ -54,7 +56,7 @@ export const nav: SiteNav = {
     },
     { href: "/account/help/", label: "Help" },
   ],
-  menuItems: [],
+  menuItems: [{ href: HOST_PATHS.messages, label: "Messages", icon: MessageSquare }],
   otherSite: { href: appLink("/"), label: "Rent a GPU" },
   chip: NextPayoutChip,
 };

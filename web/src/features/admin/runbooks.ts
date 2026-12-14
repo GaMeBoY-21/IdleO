@@ -11,6 +11,7 @@ export const RUNBOOKS: Record<string, { file: string; title: string }> = {
   "/admin/sessions/": { file: "admin.md", title: "The admin console" },
   "/admin/review/": { file: "admin.md", title: "The admin console" },
   "/admin/disputes/": { file: "abuse.md", title: "Abuse and reports" },
+  "/admin/message-reports/": { file: "message-reports.md", title: "Message reports" },
   "/admin/chargebacks/": { file: "breaching-chargeback.md", title: "A breaching chargeback" },
   "/admin/abuse/": { file: "abuse.md", title: "Abuse and reports" },
   "/admin/appeals/": { file: "handling-an-appeal.md", title: "Handling an appeal" },
