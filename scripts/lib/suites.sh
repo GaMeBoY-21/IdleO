@@ -31,6 +31,33 @@ suite_command() {
   esac
 }
 
+# The control plane's cross-cutting tests: each reads every module at once (the schemas, the personal-data map with its
+# export and erasure, every admin response and write, every notification kind and the page its email opens, who may
+# reach each endpoint), so a change in one module turns them red without touching a class they're named after.
+# check-changed --fast runs them (scripts/checks/control-plane.sh) whenever cross_cutting_change says a file does.
+# shellcheck disable=SC2034 # read by scripts/checks/control-plane.sh
+CROSS_CUTTING_TESTS=(FlywayMigrationTests PersonalDataMapTests ExportTests ErasureTests AdminMaskingTests
+  AdminSafeWritesTests NotificationChoicesTests EveryEmailTests AccessMatrixTests)
+
+# cross_cutting_change ROOT PATH: whether a changed file (PATH, relative to ROOT) touches what the cross-cutting tests
+# read: a migration, an endpoint (/v1, /admin or any other mapping), a notification kind or its email, the
+# personal-data map, or a site's list of pages an email can link to. A removed control-plane class counts too: there
+# is nothing left to read to rule it out.
+cross_cutting_change() {
+  local root="$1" path="$2"
+  case "$path" in
+    control-plane/src/main/resources/db/migration/*) return 0 ;;
+    control-plane/src/main/java/com/idleo/controlplane/notifications/internal/NotificationKind.java) return 0 ;;
+    control-plane/src/main/java/com/idleo/controlplane/notifications/internal/Messages.java) return 0 ;;
+    docs/reference/personal-data-map.md) return 0 ;;
+    web/src/sites/*/screens.ts | web/src/sites/host/paths.ts | web/src/sites/screen-modules.ts) return 0 ;;
+    control-plane/src/main/java/*.java)
+      [[ ! -f "$root/$path" ]] || grep -qE '@(Request|Get|Post|Put|Patch|Delete)Mapping\b' "$root/$path"
+      ;;
+    *) return 1 ;;
+  esac
+}
+
 # suites_for_path PATH: the suites a changed file (relative to the root) puts in play, one per line. First match wins
 # for the directory a file lives in; the prefixes below are the whole map.
 suites_for_path() {
@@ -67,8 +94,12 @@ suites_for_path() {
     api/*) echo control-plane cli sdk web e2e ;;
     templates/*) echo control-plane web e2e ;;
     locales/*) echo control-plane web agent ;;
+    # The pages each site has: the control plane's emails and links must open one of them (EveryEmailTests).
+    web/src/sites/*/screens.ts | web/src/sites/host/paths.ts | web/src/sites/screen-modules.ts) echo web web-browser control-plane ;;
     web/*) echo web web-browser ;;
     sdk/*) echo sdk e2e ;;
+    # What the control plane exports and erases of a person is checked against the map (ExportTests, ErasureTests).
+    docs/reference/personal-data-map.md) echo control-plane ;;
     docs/site/generated/*) echo cli sdk web ;;
     docs/site/*) echo web ;;
     docs/runbooks/alerts.md | ops/alerts/* | ops/alertmanager/* | ops/grafana/*) echo ops ;;

@@ -8,9 +8,12 @@ quiet_entry control-plane "$@"
 set -- ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 # Expand and contract first: a migration both releases can't run with fails in a second, not after the build.
 "$(dirname "$0")/migrations.sh"
-cd "$(dirname "$0")/../../control-plane"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$root/control-plane"
 # --fast (scripts/check-changed.sh): a clean compile of the sources and tests (so a warning can't hide), the formatting, and
-# the tests of the classes that changed (a changed class's own tests, by name, and a changed test); no full verify.
+# the tests of the classes that changed (a changed class's own tests, by name, and a changed test), and the
+# cross-cutting tests when a change touches a migration, an endpoint, a notification kind or the personal-data map;
+# no full verify.
 if [[ -n "${IDLEO_FAST:-}" ]]; then
   tests="$(printf '%s\n' "${IDLEO_CHANGED_FILES:-}" | python3 -c '
 import glob, os, sys
@@ -29,6 +32,15 @@ for line in sys.stdin:
                 names.add(base)
 print(",".join(sorted(names)))
 ')"
+  # And the cross-cutting tests, when a change touches what they read (scripts/lib/suites.sh).
+  # shellcheck source=scripts/lib/suites.sh
+  . "$root/scripts/lib/suites.sh"
+  while IFS= read -r file; do
+    if [[ -n "$file" ]] && cross_cutting_change "$root" "$file"; then
+      tests="$( { [[ -z "$tests" ]] || tr , '\n' <<<"$tests"; printf '%s\n' "${CROSS_CUTTING_TESTS[@]}"; } | sort -u | paste -sd, -)"
+      break
+    fi
+  done <<<"${IDLEO_CHANGED_FILES:-}"
   if [[ -n "$tests" ]]; then
     ./mvnw -B -q clean spotless:check test -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false
   else
