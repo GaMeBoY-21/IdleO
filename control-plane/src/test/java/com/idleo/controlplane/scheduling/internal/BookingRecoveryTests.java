@@ -54,7 +54,7 @@ class BookingRecoveryTests {
         doThrow(new IllegalStateException("simulated crash before matching"))
                 .doCallRealMethod()
                 .when(matcher)
-                .match(any());
+                .matchBooking(any());
         var renter = TestUsers.signUp(mvc);
         TestCredit.grant(context, renter.id(), 50_000);
 
@@ -83,7 +83,7 @@ class BookingRecoveryTests {
 
         // No host is online: once retried, matching ends it without a host.
         assertThat(state).isEqualTo("NO_HOST_FREE");
-        verify(matcher, atLeast(2)).match(id);
+        verify(matcher, atLeast(2)).matchBooking(id);
         // Ending it publishes events of its own (SessionNeverRan), whose listeners finish a moment later: every
         // publication naming the session completes, within the same deadline.
         int incomplete;
