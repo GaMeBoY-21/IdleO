@@ -135,6 +135,13 @@ def concurrent_shape(path, code):
 
 rules = set()
 problems = []
+# Two migrations of one version (two sessions each took the next number) stop Flyway, and every start with it.
+versions = {}
+for path in pathlib.Path(sys.argv[1]).glob("V*__*.sql"):
+    versions.setdefault(int(re.match(r"V(\d+)__", path.name).group(1)), []).append(path.name)
+for version, names in sorted(versions.items()):
+    if len(names) > 1:
+        problems.append(f"V{version} is taken twice: {', '.join(sorted(names))}; renumber the one not yet on main")
 for path in sorted(pathlib.Path(sys.argv[1]).glob("V*__*.sql")):
     version = int(re.match(r"V(\d+)__", path.name).group(1))
     if version <= LAST_BEFORE_THE_RULE:
