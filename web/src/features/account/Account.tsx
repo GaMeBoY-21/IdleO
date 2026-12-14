@@ -176,7 +176,7 @@ export function Account() {
             </Button>
           </div>
           <div className="py-4 md:hidden">
-            <Button variant="secondary" onClick={() => void signOut()}>
+            <Button variant="secondary" data-testid="sign-out" onClick={() => void signOut()}>
               Sign out
             </Button>
           </div>

@@ -206,7 +206,13 @@ export function WaysIn({ me }: { me: Me }) {
                   ? null
                   : (me.email ?? null);
           return (
-            <div key={way} className={ROW} data-way={way} data-has={has || undefined}>
+            <div
+              key={way}
+              className={ROW}
+              data-way={way}
+              data-has={has || undefined}
+              data-now={now.has(way) || undefined}
+            >
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="flex items-center gap-2 text-button text-ink">
                   {NAMES[way]}

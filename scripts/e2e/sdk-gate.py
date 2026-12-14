@@ -63,6 +63,11 @@ def everything_else(client: Client, s: Session) -> None:
     assert client.availability() is not None
     assert idleo.format_money(credit.available_paise, credit.currency).startswith("₹")
 
+    mine = client.me().username
+    if mine:
+        assert client.username_available(mine).status.value == "yours", "your own username isn't yours"
+    assert client.username_available("not a name!").status.value == "invalid", "a name with spaces was allowed"
+
     template = client.templates.get("long-run")
     assert template.id in [one.id for one in client.templates.list()]
     upload = client.uploads.list(limit=1)[0]
