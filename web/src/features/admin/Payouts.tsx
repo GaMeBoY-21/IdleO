@@ -121,7 +121,12 @@ function RunsAndPayouts() {
           <ActionButton permission="payouts.release" variant="ghost" onClick={() => setRetrying("")}>
             Pay one person now
           </ActionButton>
-          <ActionButton permission="payouts.run" variant="ghost" onClick={() => setRunning(true)}>
+          <ActionButton
+            data-testid="prepare-a-batch-now"
+            permission="payouts.run"
+            variant="ghost"
+            onClick={() => setRunning(true)}
+          >
             Prepare a batch now
           </ActionButton>
         </div>
@@ -182,6 +187,7 @@ function RunsAndPayouts() {
             />
             <Table
               caption="Runs"
+              name="payout-runs"
               columns={["Payday", "Kind", "Asked by", "People", "Payouts", "Total", "Batch", "Finished"]}
             >
               {found.runs.map((run) => (
@@ -312,7 +318,7 @@ function PayoutRow({ payout, onRetry }: { payout: AdminPayout; onRetry: () => vo
       </Cell>
       <Cell>
         {cameBack && (
-          <ActionButton permission="payouts.release" variant="quiet" onClick={onRetry}>
+          <ActionButton data-testid="retry" permission="payouts.release" variant="quiet" onClick={onRetry}>
             Retry<span className="sr-only"> paying {payout.userId}</span>
           </ActionButton>
         )}
@@ -343,7 +349,12 @@ function Reconciliation() {
     <Section
       title="RazorpayX against our payouts"
       action={
-        <ActionButton permission="reconciliation.run" variant="ghost" onClick={() => setRunning(true)}>
+        <ActionButton
+          data-testid="run-a-day-now"
+          permission="reconciliation.run"
+          variant="ghost"
+          onClick={() => setRunning(true)}
+        >
           Run a day now
         </ActionButton>
       }
@@ -371,6 +382,7 @@ function Reconciliation() {
             ) : (
               <Table
                 caption="What disagrees"
+                name="payout-mismatches"
                 sorts={{ Found: "foundAt", Kind: "kind" }}
                 columns={MISMATCH_COLUMNS}
               >
@@ -412,6 +424,7 @@ function Reconciliation() {
                     <Cell>
                       {item.state === "open" && (
                         <ActionButton
+                          data-testid="accept"
                           permission="reconciliation.accept"
                           variant="quiet"
                           onClick={() => setAccepting(item)}
@@ -424,7 +437,11 @@ function Reconciliation() {
                 ))}
               </Table>
             )}
-            <Table caption="Runs" columns={["Day", "Asked by", "Payouts", "Found", "Open after", "Finished"]}>
+            <Table
+              caption="Runs"
+              name="payout-checks"
+              columns={["Day", "Asked by", "Payouts", "Found", "Open after", "Finished"]}
+            >
               {found.runs.map((run) => (
                 <Row key={run.id}>
                   <Cell className="tabular">{run.day}</Cell>
@@ -528,10 +545,19 @@ function Batch({ id }: { id: string }) {
           action={
             run.state === "preview" ? (
               <div className="flex gap-2">
-                <ActionButton permission="payouts.run" variant="ghost" onClick={() => setActing("refresh")}>
+                <ActionButton
+                  data-testid="refresh-the-preview"
+                  permission="payouts.run"
+                  variant="ghost"
+                  onClick={() => setActing("refresh")}
+                >
                   Refresh the preview
                 </ActionButton>
-                <ActionButton permission="payouts.release" onClick={() => setActing("release")}>
+                <ActionButton
+                  data-testid="release"
+                  permission="payouts.release"
+                  onClick={() => setActing("release")}
+                >
                   Release
                 </ActionButton>
               </div>

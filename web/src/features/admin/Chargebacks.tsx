@@ -233,7 +233,11 @@ function ChargebackRecord({ id }: { id: string }) {
               {found.sessions.length === 0 ? (
                 <Empty title="None of its credit was spent" />
               ) : (
-                <Table caption="Sessions paid from this payment" columns={["Session", "Paid from it", ""]}>
+                <Table
+                  caption="Sessions paid from this payment"
+                  name="paid-sessions"
+                  columns={["Session", "Paid from it", ""]}
+                >
                   {found.sessions.map((session) => (
                     <Row key={session.sessionId}>
                       <Cell>

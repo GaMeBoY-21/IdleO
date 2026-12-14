@@ -153,14 +153,16 @@ export function ActionSheet({
       description={<div className="text-small text-ink-subtle">{change}</div>}
     >
       {asked !== null ? (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4" data-testid="asked">
           <Banner tone="info">
             {asked.solo
               ? `Nobody else can approve this: it runs at ${formatDateTime(asked.runAfter ?? asked.expiresAt)} unless cancelled. The Owner has been told.`
               : "Waiting for another admin to approve it. Nothing has changed yet."}
           </Banner>
           <div className="flex justify-end">
-            <Button onClick={() => close(false)}>Done</Button>
+            <Button onClick={() => close(false)} data-testid="done">
+              Done
+            </Button>
           </div>
         </div>
       ) : (
@@ -178,6 +180,7 @@ export function ActionSheet({
             </label>
             <textarea
               id={id}
+              name="reason"
               value={reason}
               maxLength={REASON_MAX + 20}
               rows={3}
@@ -230,7 +233,7 @@ export function ActionSheet({
             </div>
           )}
           {stale && (
-            <Banner tone="warning">
+            <Banner tone="warning" testId="stale">
               This changed since you opened it; nothing was done.{" "}
               {changes.length > 0 ? `Now: ${changes.join("; ")}.` : "It has been read again."} Check it and
               confirm again.
@@ -239,9 +242,16 @@ export function ActionSheet({
           <Problem error={error} />
           <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
             <SheetClose asChild>
-              <Button variant="ghost">Cancel</Button>
+              <Button variant="ghost" data-testid="keep">
+                Cancel
+              </Button>
             </SheetClose>
-            <Button type="submit" variant={destructive ? "danger" : "primary"} busy={busy}>
+            <Button
+              type="submit"
+              variant={destructive ? "danger" : "primary"}
+              busy={busy}
+              data-testid="confirm"
+            >
               {confirm}
             </Button>
           </div>

@@ -119,7 +119,7 @@ function Chart() {
         {(chart) => (
           <>
             <CurrencyChoice currencies={chart.currencies} value={chart.currency} onChange={setCurrency} />
-            <Table caption="Chart of accounts" columns={ACCOUNT_COLUMNS}>
+            <Table caption="Chart of accounts" name="accounts" columns={ACCOUNT_COLUMNS}>
               {chart.accounts.map((account) => (
                 <Row key={account.account}>
                   <Cell>
@@ -202,7 +202,7 @@ function TrialBalance() {
                 admin; see the runbook&apos;s &ldquo;Ledger unbalanced&rdquo;.
               </p>
             )}
-            <Table caption="Trial balance" columns={TRIAL_COLUMNS}>
+            <Table caption="Trial balance" name="trial-balance" columns={TRIAL_COLUMNS}>
               {balance.accounts
                 .filter((row) => row.debitPaise !== 0 || row.creditPaise !== 0)
                 .map((row) => (
@@ -249,7 +249,7 @@ function Transaction({ txn }: { txn: string }) {
               )}{" "}
               <Id value={transaction.source.refId} />
             </p>
-            <Table caption="Every leg of the transaction" columns={LEG_COLUMNS}>
+            <Table caption="Every leg of the transaction" name="legs" columns={LEG_COLUMNS}>
               {transaction.legs.map((leg) => (
                 <Row key={leg.id}>
                   <Cell>{word(leg.account)}</Cell>

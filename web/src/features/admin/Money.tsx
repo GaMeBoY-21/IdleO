@@ -38,7 +38,12 @@ function Reconciliation() {
     <Section
       title="The ledger's checks"
       action={
-        <ActionButton permission="reconciliation.run" variant="ghost" onClick={() => setRunning(true)}>
+        <ActionButton
+          data-testid="run-the-check-now"
+          permission="reconciliation.run"
+          variant="ghost"
+          onClick={() => setRunning(true)}
+        >
           Run the check now
         </ActionButton>
       }

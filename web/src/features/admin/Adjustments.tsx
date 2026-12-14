@@ -162,7 +162,7 @@ function Ask() {
     <Section
       title="Ask for an adjustment"
       action={
-        <ActionButton permission="money.adjust" onClick={() => setOpen(true)}>
+        <ActionButton data-testid="ask-for-approval" permission="money.adjust" onClick={() => setOpen(true)}>
           Ask for approval
         </ActionButton>
       }
@@ -179,6 +179,7 @@ function Ask() {
         />
         {fixed && (
           <SmallField
+            name="amount"
             label={`Amount in ${currencySign(currency)}`}
             value={legs[0]?.rupees ?? ""}
             onChange={setAmount}
@@ -195,6 +196,7 @@ function Ask() {
         )}
         <SmallField
           label="Reference (a ticket or a reconciliation item)"
+          name="reference"
           value={reference}
           onChange={setReference}
           width="w-72"
@@ -235,13 +237,18 @@ function Ask() {
                 />
               )}
               <SmallField
+                name="amount"
                 label={`Amount in ${currencySign(currency)}`}
                 value={leg.rupees}
                 onChange={(rupees) => setLeg(index, { rupees })}
                 inputMode="decimal"
               />
               {legs.length > 2 && (
-                <Button variant="ghost" onClick={() => setLegs(legs.filter((_, at) => at !== index))}>
+                <Button
+                  data-testid="remove"
+                  variant="ghost"
+                  onClick={() => setLegs(legs.filter((_, at) => at !== index))}
+                >
                   Remove
                 </Button>
               )}
@@ -395,6 +402,7 @@ function Posted() {
                     <StatusChip size="sm" domain="due" state="reversed" />
                   ) : (
                     <ActionButton
+                      data-testid="reverse"
                       permission="money.adjust"
                       variant="ghost"
                       onClick={() => {
@@ -418,7 +426,15 @@ function Posted() {
         title="Ask to reverse this adjustment?"
         change="The same legs the other way round, as an adjustment of its own that names this one. Another admin approves it; a goodwill credit's reversal takes back what's left of the credit."
         confirm="Ask for approval"
-        extra={<SmallField label="Reference" value={reference} onChange={setReference} width="w-72" />}
+        extra={
+          <SmallField
+            label="Reference"
+            name="reference"
+            value={reference}
+            onChange={setReference}
+            width="w-72"
+          />
+        }
         onConfirm={async (reason) => {
           if (reference.trim() === "") {
             throw new SheetProblem("Give a reference: the ticket or the reconciliation item.");

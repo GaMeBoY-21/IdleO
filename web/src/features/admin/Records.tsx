@@ -16,12 +16,15 @@ import { UserEnforcement } from "./Enforcement";
 /** One list in a tab, with its states. */
 function Listed<T, R>({
   query,
+  name,
   what,
   rows,
   columns,
   row,
 }: {
   query: UseQueryResult<T> | UseInfiniteQueryResult<T>;
+  /** The table's name for tests and tools, in no language. */
+  name: string;
   what: string;
   rows: (data: T) => R[];
   columns: string[];
@@ -35,7 +38,7 @@ function Listed<T, R>({
       empty={<Empty title="Nothing here">There&apos;s none of {what} yet.</Empty>}
     >
       {(data) => (
-        <Table caption={what} columns={columns}>
+        <Table caption={what} name={name} columns={columns}>
           {rows(data).map(row)}
         </Table>
       )}
@@ -58,6 +61,7 @@ function Sessions({ user, host }: { user?: string; host?: string }) {
   return (
     <Listed
       query={query}
+      name="sessions"
       what="the sessions"
       rows={(page) => page.sessions}
       columns={["Session", "Kind", "State", "Started"]}
@@ -114,7 +118,11 @@ function Lots({
   return lots.length === 0 ? (
     <Empty title="No credit lots" />
   ) : (
-    <Table caption="Credit lots" columns={["Kind", "From", "Amount", "Left", "Expires", "Made"]}>
+    <Table
+      caption="Credit lots"
+      name="credit-lots"
+      columns={["Kind", "From", "Amount", "Left", "Expires", "Made"]}
+    >
       {lots.map((lot) => (
         <Row key={lot.id}>
           <Cell>{lot.kind}</Cell>
@@ -141,6 +149,7 @@ function Payments({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="payments"
       what="their payments"
       rows={(list) => list.payments}
       columns={["Payment", "Amount", "Status", "When"]}
@@ -168,6 +177,7 @@ function Refunds({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="refunds"
       what="their refunds"
       rows={(list) => list.refunds}
       columns={["Refund", "Asked", "Status", "When"]}
@@ -199,6 +209,7 @@ function Invoices({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="invoices"
       what="their invoices"
       rows={(list) => list.invoices}
       columns={["Number", "Kind", "Total", "Issued"]}
@@ -226,6 +237,7 @@ function OwnedHosts({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="owned-hosts"
       what="the hosts they own"
       rows={(page) => page.hosts}
       columns={["Host", "Name", "Status", "Linked"]}
@@ -266,7 +278,7 @@ function PayoutsAndChecks({ id, canCheck, canPay }: { id: string; canCheck: bool
                   items={[["PAN", found.pan ? `Ending ${found.pan.last4}, ${found.pan.state}` : "Not given"]]}
                 />
                 {found.methods.length > 0 && (
-                  <Table caption="UPI IDs" columns={["UPI ID", "State", "Checked", "Ended"]}>
+                  <Table caption="UPI IDs" name="upi-ids" columns={["UPI ID", "State", "Checked", "Ended"]}>
                     {found.methods.map((method) => (
                       <Row key={method.id}>
                         <Cell>{method.vpa}</Cell>
@@ -286,6 +298,7 @@ function PayoutsAndChecks({ id, canCheck, canPay }: { id: string; canCheck: bool
         <Section title="Payouts">
           <Listed
             query={payouts}
+            name="payouts"
             what="their payouts"
             rows={(page) => page.payouts}
             columns={["Payout", "Net", "Status", "When"]}
@@ -316,6 +329,7 @@ function Tickets({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="tickets"
       what="their tickets"
       rows={(page) => page.tickets}
       columns={["Ticket", "Topic", "Status", "Opened"]}
@@ -346,6 +360,7 @@ function Reports({ renter, session }: { renter?: string; session?: string }) {
   return (
     <Listed
       query={query}
+      name="reports"
       what="the reports"
       rows={(page) => page.disputes}
       columns={["Report", "Reason", "State", "When"]}
@@ -376,6 +391,7 @@ function AbuseItems({ renter, host }: { renter?: string; host?: string }) {
   return (
     <Listed
       query={query}
+      name="abuse"
       what="what abuse checks found"
       rows={(page) => page.items}
       columns={["Item", "Found", "State", "When"]}
@@ -404,6 +420,7 @@ function SignIns({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="sign-ins"
       what="their sign-ins and devices"
       rows={(page) => page.events}
       columns={["What", "Detail", "From", "When"]}
@@ -428,6 +445,7 @@ function AuditAbout({ type, id }: { type: string; id: string }) {
   return (
     <Listed
       query={query}
+      name="admin-actions"
       what="what admins did"
       rows={(page) => page.entries}
       columns={["Action", "By", "Why", "When"]}
@@ -454,6 +472,7 @@ function WhoViewed({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="viewers"
       what="who viewed their data"
       rows={(page) => page.entries}
       columns={["Admin", "Field", "Why", "When"]}
@@ -540,7 +559,7 @@ function HostPresence({ id }: { id: string }) {
       {(presence) => (
         <div className="flex flex-col gap-6">
           <Section title="Streams opened, a day">
-            <Table caption="Streams opened, a day" columns={["Day", "Opened", "Reconnects"]}>
+            <Table caption="Streams opened, a day" name="streams" columns={["Day", "Opened", "Reconnects"]}>
               {presence.days.map((day) => (
                 <Row key={day.day}>
                   <Cell>{day.day}</Cell>
@@ -551,7 +570,7 @@ function HostPresence({ id }: { id: string }) {
             </Table>
           </Section>
           <Section title="Changes">
-            <Table caption="Presence changes" columns={["When", "Became"]}>
+            <Table caption="Presence changes" name="presence" columns={["When", "Became"]}>
               {presence.changes.map((change, index) => (
                 <Row key={`${change.at}-${index}`}>
                   <Cell>{when(change.at)}</Cell>
@@ -581,7 +600,11 @@ function HostHistory({ id }: { id: string }) {
             {history.scores.length === 0 ? (
               <Empty title="No score yet" />
             ) : (
-              <Table caption="Score, a day" columns={["Day", "Reliability", "Bandwidth", "Penalty"]}>
+              <Table
+                caption="Score, a day"
+                name="score"
+                columns={["Day", "Reliability", "Bandwidth", "Penalty"]}
+              >
                 {history.scores.map((score) => (
                   <Row key={score.day}>
                     <Cell>{when(score.day)}</Cell>
@@ -597,7 +620,7 @@ function HostHistory({ id }: { id: string }) {
             {history.selfTests.length === 0 ? (
               <Empty title="No self-tests">An admin can run one from this page.</Empty>
             ) : (
-              <Table caption="Self-tests" columns={["Run", "State", "Asked", "Finished"]}>
+              <Table caption="Self-tests" name="self-tests" columns={["Run", "State", "Asked", "Finished"]}>
                 {history.selfTests.map((run) => (
                   <Row key={run.id}>
                     <Cell>
@@ -656,6 +679,7 @@ function HostFlags({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="report-flags"
       what="the flags from reports"
       rows={(page) => page.flags}
       columns={["Report", "Why", "By", "Flagged"]}
@@ -728,6 +752,7 @@ function SessionLife({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="session-attempts"
       what="this session's attempts"
       rows={(life) => life.attempts}
       columns={[
@@ -769,6 +794,7 @@ function SessionMinutes({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="minutes"
       what="this session's minutes"
       rows={(usage) => usage.minutes}
       columns={["Minute", "Agent reported", "Lease alive", "Billed"]}
@@ -792,6 +818,7 @@ function SessionCommands({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="commands"
       what="the commands sent to agents"
       rows={(found) => found.commands}
       columns={["Command", "Status", "Tries", "Sent", "Acknowledged"]}
@@ -816,6 +843,7 @@ function SessionRatings({ id }: { id: string }) {
   return (
     <Listed
       query={query}
+      name="rating"
       what="its rating"
       rows={(page) => page.ratings}
       columns={["Stars", "Comment", "When"]}
@@ -942,7 +970,11 @@ export function PaymentRecord({ id }: { id: string }) {
                     payment.refunds.length === 0 ? (
                       <Empty title="No refunds" />
                     ) : (
-                      <Table caption="Refunds" columns={["Refund", "Amount", "Razorpay's", "Status"]}>
+                      <Table
+                        caption="Refunds"
+                        name="record-refunds"
+                        columns={["Refund", "Amount", "Razorpay's", "Status"]}
+                      >
                         {payment.refunds.map((part) => (
                           <Row key={`${part.refundId}${part.razorpayRefundId ?? ""}`}>
                             <Cell>
@@ -966,7 +998,7 @@ export function PaymentRecord({ id }: { id: string }) {
                     payment.documents.length === 0 ? (
                       <Empty title="No documents" />
                     ) : (
-                      <Table caption="Invoices" columns={["Number", "Kind"]}>
+                      <Table caption="Invoices" name="record-invoices" columns={["Number", "Kind"]}>
                         {payment.documents.map((document) => (
                           <Row key={document.id}>
                             <Cell>
@@ -986,7 +1018,11 @@ export function PaymentRecord({ id }: { id: string }) {
                     payment.chargebacks.length === 0 ? (
                       <Empty title="No chargebacks" />
                     ) : (
-                      <Table caption="Chargebacks" columns={["Chargeback", "Amount", "Status"]}>
+                      <Table
+                        caption="Chargebacks"
+                        name="record-chargebacks"
+                        columns={["Chargeback", "Amount", "Status"]}
+                      >
                         {payment.chargebacks.map((back) => (
                           <Row key={back.id}>
                             <Cell>
@@ -1009,7 +1045,11 @@ export function PaymentRecord({ id }: { id: string }) {
                     payment.findings.length === 0 ? (
                       <Empty title="No reconciliation finding" />
                     ) : (
-                      <Table caption="Reconciliation" columns={["Found", "State"]}>
+                      <Table
+                        caption="Reconciliation"
+                        name="record-reconciliation"
+                        columns={["Found", "State"]}
+                      >
                         {payment.findings.map((finding) => (
                           <Row key={finding.id}>
                             <Cell>{finding.kind.replace(/_/g, " ")}</Cell>

@@ -219,6 +219,7 @@ export function Inbox() {
                       </ActionButton>
                     ) : (
                       <ActionButton
+                        data-testid="claim"
                         permission="queues.claim"
                         variant="quiet"
                         onClick={() => act.mutate({ item, action: "claim" })}
@@ -227,16 +228,23 @@ export function Inbox() {
                       </ActionButton>
                     )}
                     <ActionButton
+                      data-testid="assign"
                       permission="queues.assign"
                       variant="quiet"
                       onClick={() => setAssigning(item)}
                     >
                       Assign<span className="sr-only"> {item.title}</span>
                     </ActionButton>
-                    <ActionButton permission="queues.claim" variant="quiet" onClick={() => setReplying(item)}>
+                    <ActionButton
+                      data-testid="macro"
+                      permission="queues.claim"
+                      variant="quiet"
+                      onClick={() => setReplying(item)}
+                    >
                       Macro<span className="sr-only"> for {item.title}</span>
                     </ActionButton>
                     <ActionButton
+                      data-testid="priority"
                       permission="queues.claim"
                       variant="quiet"
                       onClick={() => setOverriding(item)}
@@ -381,6 +389,7 @@ function MacroSheet({ item, onClose }: { item: Item; onClose: () => void }) {
       extra={
         <SmallSelect
           label="Macro"
+          name="macro"
           required
           value={macro}
           onChange={setMacro}
@@ -444,6 +453,7 @@ function Macros() {
                 <Cell className="max-w-96">{macro.body ?? "—"}</Cell>
                 <Cell>
                   <ActionButton
+                    data-testid="change"
                     permission="macros.manage"
                     variant="quiet"
                     onClick={() => {
@@ -453,7 +463,12 @@ function Macros() {
                   >
                     Change<span className="sr-only"> {macro.name}</span>
                   </ActionButton>
-                  <ActionButton permission="macros.manage" variant="quiet" onClick={() => setRetiring(macro)}>
+                  <ActionButton
+                    data-testid="retire"
+                    permission="macros.manage"
+                    variant="quiet"
+                    onClick={() => setRetiring(macro)}
+                  >
                     Retire<span className="sr-only"> {macro.name}</span>
                   </ActionButton>
                 </Cell>
@@ -475,14 +490,20 @@ function Macros() {
           onChange={(type) => setForm({ ...form, type })}
           options={KINDS.filter(([kind]) => kind !== "")}
         />
-        <SmallField label="Name" value={form.name} onChange={(name) => setForm({ ...form, name })} />
+        <SmallField
+          label="Name"
+          name="name"
+          value={form.name}
+          onChange={(name) => setForm({ ...form, name })}
+        />
         <SmallField
           label="Says ({{firstName}}, {{amount}}, {{link}})"
+          name="body"
           value={form.body}
           onChange={(body) => setForm({ ...form, body })}
           width="w-96"
         />
-        <Button type="submit" variant="ghost">
+        <Button data-testid="add" type="submit" variant="ghost">
           Add
         </Button>
       </form>
@@ -508,6 +529,7 @@ function Macros() {
             />
             <SmallField
               label="What it says"
+              name="says"
               value={changed.body}
               onChange={(body) => setChanged({ ...changed, body })}
               width="w-full"
@@ -597,7 +619,11 @@ function Targets() {
     <Section title="Targets">
       <QueryView query={targets} what="the targets">
         {(found) => (
-          <Table caption="Targets" columns={["For", "First reply", "To resolve", "Pauses", "", ""]}>
+          <Table
+            caption="Targets"
+            name="targets"
+            columns={["For", "First reply", "To resolve", "Pauses", "", ""]}
+          >
             {found.targets.map((target) => (
               <Row key={target.sla}>
                 <Cell className="font-medium">{targetWords(target.sla)}</Cell>
@@ -607,6 +633,7 @@ function Targets() {
                 <Cell>{target.legal ? <Tag>A law sets this</Tag> : ""}</Cell>
                 <Cell>
                   <ActionButton
+                    data-testid="change"
                     permission="queues.sla"
                     variant="quiet"
                     onClick={() => {

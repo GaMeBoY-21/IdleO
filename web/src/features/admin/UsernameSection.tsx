@@ -38,7 +38,11 @@ export function UsernameSection({ user }: { user: AdminUser }) {
         empty={<Empty title="No username yet">They choose one at their next visit.</Empty>}
       >
         {(found) => (
-          <Table caption="Usernames they have held" columns={["Name", "Chosen", "Given up", "Why"]}>
+          <Table
+            caption="Usernames they have held"
+            name="usernames"
+            columns={["Name", "Chosen", "Given up", "Why"]}
+          >
             {found.names.map((held) => (
               <Row key={held.name}>
                 <Cell>

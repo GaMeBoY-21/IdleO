@@ -140,6 +140,7 @@ function RefundList() {
                   {refund.status === "requested" && (
                     <div className="flex gap-1">
                       <ActionButton
+                        data-testid="approve"
                         permission="refunds.approve"
                         variant="quiet"
                         onClick={() => {
@@ -158,6 +159,7 @@ function RefundList() {
                         Approve<span className="sr-only"> refund for {refund.userId}</span>
                       </ActionButton>
                       <ActionButton
+                        data-testid="decline"
                         permission="refunds.decline"
                         variant="quiet"
                         onClick={() => setActing({ refund, approve: false })}
@@ -191,6 +193,7 @@ function RefundList() {
         confirm="Refund"
         extra={
           <SmallField
+            name="amount"
             label={`Amount in ${currencySign(acting?.refund.currency)}`}
             value={rupees}
             onChange={setRupees}

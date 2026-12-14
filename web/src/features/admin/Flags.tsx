@@ -34,7 +34,7 @@ export function Flags() {
       <Section title="Kill switches and maintenance">
         <QueryView query={flags} what="the flags">
           {(list) => (
-            <Table caption="Every flag, what it stops and its state" columns={COLUMNS}>
+            <Table caption="Every flag, what it stops and its state" name="flags" columns={COLUMNS}>
               {list.items.map((item) => (
                 <Row key={item.id}>
                   <Cell>
@@ -97,6 +97,7 @@ export function Flags() {
                         permission="flags.change"
                         variant="ghost"
                         onClick={() => setActing({ flag: item, action: "resume" })}
+                        data-testid="resume"
                       >
                         {item.id === "maintenance" ? "End maintenance" : "Run again"}
                       </ActionButton>
@@ -107,6 +108,7 @@ export function Flags() {
                           setChoice("open");
                           setActing({ flag: item, action: "pause" });
                         }}
+                        data-testid="pause"
                       >
                         {item.id === "maintenance" ? "Start maintenance" : "Pause"}
                       </ActionButton>
@@ -139,6 +141,7 @@ export function Flags() {
           acting?.action === "pause" ? (
             <SmallSelect
               label="For how long"
+              name="for-how-long"
               value={choice}
               onChange={(value) => setChoice(value as PauseChoice)}
               options={PAUSE_CHOICES.map((option) => [option.value, option.label])}

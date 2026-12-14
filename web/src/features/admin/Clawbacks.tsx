@@ -105,6 +105,7 @@ export function Clawbacks() {
                   <Cell>
                     {clawback.outstandingPaise > 0 && (
                       <ActionButton
+                        data-testid="waive"
                         permission="clawbacks.waive"
                         variant="quiet"
                         onClick={() => setWaiving(clawback)}

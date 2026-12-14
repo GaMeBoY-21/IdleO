@@ -186,6 +186,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {screen.href === "/admin/inbox/" && counts.data && (
             <span
               className="tabular ms-auto text-caption"
+              data-testid="inbox-count"
               aria-label={`${counts.data.mine} mine, ${counts.data.unassigned} unassigned, ${counts.data.breaching} breaching`}
             >
               {/* In words: what's an admin's own, and what's past its target, when anything is. */}
@@ -223,8 +224,9 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="flex gap-2 md:hidden">
           <PaletteButton />
         </div>
-        <nav aria-label="Admin" className={cn("md:mt-2", menuOpen && "basis-full")}>
+        <nav aria-label="Admin" data-testid="admin-nav" className={cn("md:mt-2", menuOpen && "basis-full")}>
           <Button
+            data-testid="menu"
             variant="ghost"
             className="md:hidden"
             aria-expanded={menuOpen}
@@ -249,7 +251,12 @@ function Layout({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </nav>
-        <Button variant="quiet" className="md:hidden" onClick={() => void leave()}>
+        <Button
+          data-testid="leave-the-console"
+          variant="quiet"
+          className="md:hidden"
+          onClick={() => void leave()}
+        >
           Leave the console
         </Button>
       </header>
@@ -263,7 +270,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2">
             <PaletteButton />
             <HelpButton />
-            <Button variant="ghost" onClick={() => void leave()}>
+            <Button data-testid="leave-the-console" variant="ghost" onClick={() => void leave()}>
               Leave the console
             </Button>
           </div>

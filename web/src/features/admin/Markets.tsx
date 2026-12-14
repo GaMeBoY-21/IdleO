@@ -52,6 +52,7 @@ export function Markets() {
         <div className="flex flex-wrap items-end gap-4">
           <Field
             label="Find a country"
+            name="country"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -72,7 +73,11 @@ export function Markets() {
             return rows.length === 0 ? (
               <Empty title="No country matches" />
             ) : (
-              <Table caption="Countries, what's open there and what each uses" columns={COLUMNS}>
+              <Table
+                caption="Countries, what's open there and what each uses"
+                name="markets"
+                columns={COLUMNS}
+              >
                 {rows.map((market) => (
                   <Row key={market.country}>
                     <Cell>
@@ -103,6 +108,7 @@ export function Markets() {
                     <Cell>
                       {!market.sanctioned && !market.renting && !market.hosting && (
                         <ActionButton
+                          data-testid={`set-up-${market.country}`}
                           permission="markets.change"
                           variant="quiet"
                           onClick={() => setSetting(market)}
@@ -168,6 +174,7 @@ function Settings({ market, onClose }: { market: Market; onClose: () => void }) 
   ) => (
     <SmallSelect
       label={label}
+      name={field}
       value={form[field]}
       onChange={(value) => setForm({ ...form, [field]: value })}
       options={options.map((option) => [option, PROVIDERS[option] ?? option])}
@@ -239,6 +246,7 @@ function Switch({ market, side, onAct }: { market: Market; side: Side; onAct: (a
     <div className="flex items-center gap-2">
       <StatusChip size="sm" domain="market" state={open ? "open" : "closed"} />
       <ActionButton
+        data-testid={`${open ? "close" : "open"}-${market.country}-${side}`}
         permission="markets.change"
         variant="quiet"
         onClick={() => onAct({ market, side, open: !open })}

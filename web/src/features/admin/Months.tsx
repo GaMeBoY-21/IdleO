@@ -34,7 +34,7 @@ export function Months() {
       <Section title="The last twelve months">
         <QueryView query={months} what="the months">
           {(list) => (
-            <Table caption="Months and their checklists" columns={COLUMNS}>
+            <Table caption="Months and their checklists" name="months" columns={COLUMNS}>
               {list.months.map((period) => (
                 <Row key={period.month}>
                   <Cell className="tabular">{period.month}</Cell>
@@ -75,6 +75,7 @@ export function Months() {
                   <Cell>
                     {period.state === "closed" ? (
                       <ActionButton
+                        data-testid="reopen"
                         permission="periods.close"
                         variant="ghost"
                         onClick={() => setActing({ period, action: "reopen" })}
@@ -83,6 +84,7 @@ export function Months() {
                       </ActionButton>
                     ) : closable(period) ? (
                       <ActionButton
+                        data-testid="close-month"
                         permission="periods.close"
                         onClick={() => setActing({ period, action: "close" })}
                       >

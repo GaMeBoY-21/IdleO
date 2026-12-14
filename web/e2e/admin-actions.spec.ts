@@ -4,7 +4,16 @@ import * as admin from "./fixtures-admin";
 import { routes } from "./fixtures-admin-routes";
 import * as images from "./fixtures-images";
 import * as support from "./fixtures-support";
-import { API, fakeApi, onPhone, signIn, typeToConfirm, watchConsole, type Answer } from "./support";
+import {
+  adminTable,
+  API,
+  fakeApi,
+  onPhone,
+  signIn,
+  typeToConfirm,
+  watchConsole,
+  type Answer,
+} from "./support";
 import { ADMIN_URL } from "./sites";
 
 // The console is the admin site's alone (ADR 0058): every address here is on it.
@@ -27,28 +36,28 @@ type Write = {
   does: (page: Page) => Promise<void>;
 };
 
-const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();
+/** Presses the first button with this test id: the one a person would reach first. */
+const press = (page: Page, id: string) => page.getByTestId(id).filter({ visible: true }).first().click();
 
 /** Fills the sheet as a person would: its own fields first, a reason, what must be typed, then its confirm button. */
 async function sheet(page: Page, fill?: (sheet: Locator) => Promise<void>): Promise<void> {
   const open = page.getByRole("dialog");
   await expect(open).toBeVisible();
   await fill?.(open);
-  const reason = open.getByLabel("Reason");
+  const reason = open.locator('[name="reason"]');
   if ((await reason.count()) > 0) {
     await reason.fill("A reason a person would give");
   }
-  if ((await open.getByLabel(/to confirm$/).count()) > 0) {
+  if ((await open.getByTestId("typed").count()) > 0) {
     await typeToConfirm(open);
   }
   await open.locator('button[type="submit"]').click();
 }
 
-const pressAndConfirm =
-  (name: string | RegExp, fill?: (sheet: Locator) => Promise<void>) => async (page: Page) => {
-    await press(page, name);
-    await sheet(page, fill);
-  };
+const pressAndConfirm = (id: string, fill?: (sheet: Locator) => Promise<void>) => async (page: Page) => {
+  await press(page, id);
+  await sheet(page, fill);
+};
 
 const MINE = {
   id: "01a1a7bf-0000-7000-8000-00000000f001",
@@ -85,53 +94,44 @@ const STEPS = { enforcements: [admin.enforcement], renterStrikes: 1, hostStrikes
 const APPROVAL = admin.approvals.requests[0]!;
 
 const WRITES: Write[] = [
-  { write: "DELETE /session", screen: "/admin/", does: (page) => press(page, "Leave the console") },
+  { write: "DELETE /session", screen: "/admin/", does: (page) => press(page, "leave-the-console") },
   {
     write: "POST /views",
     screen: "/admin/users/",
     does: async (page) => {
-      await page.getByText("Save view", { exact: true }).click();
-      await page.getByLabel("View name").fill("Mine");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await press(page, "save-view");
+      await page.locator('[name="view-name"]').fill("Mine");
+      await page.getByTestId("save").click();
     },
   },
   {
     write: "DELETE /views/{id}",
     screen: "/admin/users/",
     answers: { "/admin/v1/views": { json: { views: [MINE] } } },
-    does: (page) => press(page, "Delete “Mine”"),
+    does: (page) => press(page, "delete-view"),
   },
-  { write: "POST /exports", screen: "/admin/users/", does: pressAndConfirm("Export CSV") },
+  { write: "POST /exports", screen: "/admin/users/", does: pressAndConfirm("export-csv") },
   {
     write: "POST /adjustments/{id}/reverse",
     screen: "/admin/adjustments/",
     answers: { "/admin/v1/adjustments": { json: admin.adjustments } },
-    does: pressAndConfirm(/^Reverse/, (open) => open.getByLabel("Reference").fill("Ticket 1042")),
+    does: pressAndConfirm("reverse", (open) => open.locator('[name="reference"]').fill("Ticket 1042")),
   },
   {
     write: "POST /admins/sessions/{id}/end",
     screen: "/admin/security/",
-    does: (page) =>
-      page
-        .getByRole("region", { name: "Everyone's sessions" })
-        .getByRole("button", { name: /^End/ })
-        .first()
-        .click(),
+    does: (page) => adminTable(page, "admin-sessions").getByTestId("end").first().click(),
   },
   {
     write: "POST /admins/{id}/roles/{role}/grant",
     screen: "/admin/security/",
-    does: pressAndConfirm(/^Give /),
+    does: pressAndConfirm("give"),
   },
   {
     write: "POST /admins/{id}/roles/{role}/remove",
     screen: "/admin/security/",
     does: async (page) => {
-      await page
-        .getByRole("region", { name: "Admins and their roles" })
-        .getByRole("button", { name: /^Remove/ })
-        .first()
-        .click();
+      await adminTable(page, "admins").getByTestId("remove").first().click();
       await sheet(page);
     },
   },
@@ -150,15 +150,15 @@ const WRITES: Write[] = [
         },
       },
     },
-    does: pressAndConfirm(/^Open file/),
+    does: pressAndConfirm("open-file"),
   },
   {
     write: "POST /appeals/{id}/decide",
     screen: `/admin/appeals/?id=${admin.appeal.id}`,
-    does: pressAndConfirm("Keep the decision"),
+    does: pressAndConfirm("keep-the-decision"),
   },
-  { write: "POST /approvals/{id}/approve", screen: "/admin/approvals/", does: pressAndConfirm(/^Approve/) },
-  { write: "POST /approvals/{id}/reject", screen: "/admin/approvals/", does: pressAndConfirm(/^Reject/) },
+  { write: "POST /approvals/{id}/approve", screen: "/admin/approvals/", does: pressAndConfirm("approve") },
+  { write: "POST /approvals/{id}/reject", screen: "/admin/approvals/", does: pressAndConfirm("reject") },
   {
     write: "POST /approvals/{id}/cancel",
     screen: "/admin/approvals/",
@@ -167,7 +167,7 @@ const WRITES: Write[] = [
         json: { requests: [{ ...APPROVAL, requestedBy: data.me().id, mine: true }], nextCursor: null },
       },
     },
-    does: pressAndConfirm(/^Cancel/),
+    does: pressAndConfirm("cancel"),
   },
   {
     write: "POST /approvals/{id}/download",
@@ -177,50 +177,50 @@ const WRITES: Write[] = [
         json: { requests: [{ ...APPROVAL, state: "done", downloadable: true }], nextCursor: null },
       },
     },
-    does: (page) => press(page, /^Fetch the file/),
+    does: (page) => press(page, "fetch-the-file"),
   },
   {
     write: "POST /broadcasts/{id}/cancel",
     screen: "/admin/notices/",
     answers: { "/admin/v1/broadcasts": { json: admin.broadcasts } },
-    does: pressAndConfirm(/^Cancel/),
+    does: pressAndConfirm("cancel"),
   },
   {
     write: "POST /credit-grants",
     screen: USER,
-    does: pressAndConfirm("Grant credit", (open) => open.getByLabel("Amount in ₹").fill("500")),
+    does: pressAndConfirm("grant-credit", (open) => open.locator('[name="amount"]').fill("500")),
   },
-  { write: "POST /credit-grants/{id}/reverse", screen: USER, does: pressAndConfirm(/^Reverse/) },
+  { write: "POST /credit-grants/{id}/reverse", screen: USER, does: pressAndConfirm("reverse") },
   {
     write: "POST /users/{id}/unsuspend",
     screen: USER,
     answers: { [`/admin/v1/users/${admin.RENTER_ID}`]: { json: { ...admin.renter, status: "suspended" } } },
-    does: pressAndConfirm("Reinstate"),
+    does: pressAndConfirm("reinstate"),
   },
   {
     write: "POST /users/{id}/sign-out-everywhere",
     screen: USER,
-    does: pressAndConfirm("Sign out everywhere"),
+    does: pressAndConfirm("sign-out-everywhere"),
   },
   {
     write: "POST /users/{id}/deletion/legal-order",
     screen: USER,
-    does: pressAndConfirm("Erase under a legal order"),
+    does: pressAndConfirm("erase-under-a-legal"),
   },
   {
     write: "POST /enforcements",
     screen: `${USER}&tab=enforcement`,
     answers: { "/admin/v1/enforcements": { json: STEPS } },
-    does: pressAndConfirm("Take a step"),
+    does: pressAndConfirm("take-a-step"),
   },
   {
     write: "POST /enforcements/{id}/lift",
     screen: `${USER}&tab=enforcement`,
     answers: { "/admin/v1/enforcements": { json: STEPS } },
-    does: pressAndConfirm(/^Lift/),
+    does: pressAndConfirm("lift"),
   },
-  { write: "POST /hosts/{id}/suspend", screen: HOST, does: pressAndConfirm(/^Suspend/) },
-  { write: "POST /hosts/{id}/revoke-certificates", screen: HOST, does: pressAndConfirm(/^Revoke/) },
+  { write: "POST /hosts/{id}/suspend", screen: HOST, does: pressAndConfirm("suspend") },
+  { write: "POST /hosts/{id}/revoke-certificates", screen: HOST, does: pressAndConfirm("revoke") },
   {
     write: "POST /images/{id}/unblock",
     screen: "/admin/images/",
@@ -232,14 +232,14 @@ const WRITES: Write[] = [
         },
       },
     },
-    does: pressAndConfirm(/^Unblock/),
+    does: pressAndConfirm("unblock"),
   },
   {
     write: "POST /notes",
     screen: `${USER}&tab=notes`,
     does: async (page) => {
-      await page.getByRole("textbox", { name: "The note" }).fill("They called about this.");
-      await press(page, "Add the note");
+      await page.locator('[name="note"]').fill("They called about this.");
+      await press(page, "add-the-note");
     },
   },
   {
@@ -247,25 +247,23 @@ const WRITES: Write[] = [
     screen: `${USER}&tab=notes`,
     answers: { "/admin/v1/notes": { json: { notes: [NOTE] } } },
     does: async (page) => {
-      await page.getByRole("list", { name: "Notes" }).getByRole("button", { name: "Change" }).click();
-      await page
-        .getByRole("list", { name: "Notes" })
-        .getByRole("textbox", { name: "The note" })
-        .fill("They called, twice.");
-      await press(page, /^Save/);
+      const notes = page.getByTestId("notes");
+      await notes.getByTestId("change").click();
+      await notes.locator('[name="edit-note"]').fill("They called, twice.");
+      await notes.getByTestId("save").click();
     },
   },
   {
     write: "POST /notes/{id}/change",
     screen: `${USER}&tab=notes`,
     answers: { "/admin/v1/notes": { json: { notes: [NOTE] } } },
-    does: (page) => press(page, /^Pin/),
+    does: (page) => press(page, "pin"),
   },
   {
     write: "POST /records/{subject}/{id}/tags/{tag}",
     screen: USER,
     does: async (page) => {
-      await page.getByLabel(/add a tag/i).selectOption("vip");
+      await page.locator('[name="add-tag"]').selectOption("vip");
     },
   },
   {
@@ -276,30 +274,30 @@ const WRITES: Write[] = [
         json: { tags: [{ id: "vip", label: "VIP", colour: "running" }] },
       },
     },
-    does: (page) => press(page, "Remove the tag VIP"),
+    does: (page) => press(page, "remove-tag-vip"),
   },
   {
     write: "POST /personal-data/reveal",
     screen: "/admin/verification/",
-    does: pressAndConfirm(/^Reveal/),
+    does: pressAndConfirm("reveal"),
   },
   {
     write: "POST /session/step-up",
     screen: "/admin/verification/",
     answers: { "/admin/v1/personal-data/reveal": { status: 403, problem: "step-up-required" } },
     does: async (page) => {
-      await pressAndConfirm(/^Reveal/)(page);
-      const ask = page.getByRole("dialog", { name: "Confirm it's you" });
-      await ask.getByLabel("Code from your authenticator app").fill("123456");
-      await ask.getByRole("button", { name: "Check the code" }).click();
+      await pressAndConfirm("reveal")(page);
+      const ask = page.getByRole("dialog");
+      await ask.locator('[name="totp"]').fill("123456");
+      await ask.locator('button[type="submit"]').click();
     },
   },
   {
     write: "POST /passkeys/options",
     screen: "/admin/security/",
     does: async (page) => {
-      await page.getByRole("region", { name: "Passkeys" }).getByRole("textbox").fill("My key");
-      await press(page, "Add a passkey");
+      await page.locator('[name="passkey-name"]').fill("My key");
+      await press(page, "add-a-passkey");
     },
   },
   {
@@ -333,49 +331,48 @@ const WRITES: Write[] = [
           isUserVerified: true,
         },
       });
-      await page.getByRole("region", { name: "Passkeys" }).getByRole("textbox").fill("My key");
-      await press(page, "Add a passkey");
+      await page.locator('[name="passkey-name"]').fill("My key");
+      await press(page, "add-a-passkey");
     },
   },
   {
     write: "POST /session/passkey-options",
     screen: "/admin/",
     answers: { "/admin/v1/session": { json: { ...admin.enrolled, passkeys: true } } },
-    does: (page) => press(page, /passkey/i),
+    does: (page) => press(page, "use-my-passkey"),
   },
   {
     write: "POST /payments/reconciliation",
     screen: "/admin/payments/",
-    does: pressAndConfirm("Run a day now"),
+    does: pressAndConfirm("run-a-day-now"),
   },
   {
     write: "POST /payouts/reconciliation",
     screen: "/admin/payouts/",
-    does: pressAndConfirm("Run a day now"),
+    does: pressAndConfirm("run-a-day-now"),
   },
-  { write: "POST /payouts/runs", screen: "/admin/payouts/", does: pressAndConfirm("Prepare a batch now") },
+  { write: "POST /payouts/runs", screen: "/admin/payouts/", does: pressAndConfirm("prepare-a-batch-now") },
   {
     write: "POST /payouts/mismatches/{id}/accept",
     screen: "/admin/payouts/",
-    does: pressAndConfirm(/^Accept/),
+    does: pressAndConfirm("accept"),
   },
   {
     write: "POST /payouts/batches/{id}/refresh",
     screen: `/admin/payouts/?batch=${admin.BATCH_ID}`,
-    does: pressAndConfirm(/^Refresh the preview/),
+    does: pressAndConfirm("refresh-the-preview"),
   },
   {
     write: "POST /payouts/verifications/pans/{userId}/reject",
     screen: "/admin/verification/",
-    does: pressAndConfirm(/^Reject/),
+    does: pressAndConfirm("reject"),
   },
   {
     write: "POST /payouts/verifications/upi-ids/{id}/approve",
     screen: "/admin/verification/",
     does: async (page) => {
-      await page
-        .getByRole("region", { name: /UPI/ })
-        .getByRole("button", { name: /^(Approve|Verify)/ })
+      await adminTable(page, "verification-upi-ids")
+        .locator('[data-testid="approve"], [data-testid="verify"]')
         .first()
         .click();
       await sheet(page);
@@ -385,11 +382,7 @@ const WRITES: Write[] = [
     write: "POST /payouts/verifications/upi-ids/{id}/reject",
     screen: "/admin/verification/",
     does: async (page) => {
-      await page
-        .getByRole("region", { name: /UPI/ })
-        .getByRole("button", { name: /^Reject/ })
-        .first()
-        .click();
+      await adminTable(page, "verification-upi-ids").getByTestId("reject").first().click();
       await sheet(page);
     },
   },
@@ -408,39 +401,37 @@ const WRITES: Write[] = [
         },
       },
     },
-    does: pressAndConfirm(/^Reopen/),
+    does: pressAndConfirm("reopen"),
   },
   {
     write: "POST /queue/macros",
     screen: "/admin/inbox/",
     does: async (page) => {
-      const macros = page.getByRole("region", { name: "Macros" });
-      await macros.getByLabel("Name", { exact: true }).first().fill("Fixed");
-      await macros.getByRole("textbox").last().fill("Hello, it's fixed.");
-      await macros.getByRole("button", { name: "Add" }).click();
+      await page.locator('[name="name"]').fill("Fixed");
+      await page.locator('[name="body"]').fill("Hello, it's fixed.");
+      await press(page, "add");
     },
   },
   {
     write: "POST /queue/macros/{id}",
     screen: "/admin/inbox/",
     answers: { "/admin/v1/queue/macros": { json: { macros: [MACRO], nextCursor: null } } },
-    does: pressAndConfirm(/^Change Fixed/),
+    does: async (page) => {
+      await adminTable(page, "macros").getByTestId("change").click();
+      await sheet(page);
+    },
   },
   {
     write: "POST /queue/macros/{id}/retire",
     screen: "/admin/inbox/",
     answers: { "/admin/v1/queue/macros": { json: { macros: [MACRO], nextCursor: null } } },
-    does: pressAndConfirm(/^Retire/),
+    does: pressAndConfirm("retire"),
   },
   {
     write: "POST /queue/sla/{sla}",
     screen: "/admin/inbox/",
     does: async (page) => {
-      await page
-        .getByRole("region", { name: "Targets" })
-        .getByRole("button", { name: /^Change/ })
-        .first()
-        .click();
+      await adminTable(page, "targets").getByTestId("change").first().click();
       await sheet(page);
     },
   },
@@ -450,7 +441,7 @@ const WRITES: Write[] = [
     answers: {
       "/admin/v1/notes/mentionable": { json: { admins: [{ id: data.me().id, name: "Asha" }] } },
     },
-    does: pressAndConfirm(/^Assign/),
+    does: pressAndConfirm("assign"),
   },
   {
     write: "POST /queue/{id}/macro",
@@ -461,11 +452,11 @@ const WRITES: Write[] = [
         json: { body: MACRO.body, setStatus: null, addTag: null, setPriority: null },
       },
     },
-    does: pressAndConfirm(/^Macro/, async (open) => {
-      await open.getByLabel("Macro").selectOption({ label: MACRO.name });
+    does: pressAndConfirm("macro", async (open) => {
+      await open.locator('[name="macro"]').selectOption({ label: MACRO.name });
     }),
   },
-  { write: "POST /queue/{id}/priority", screen: "/admin/inbox/", does: pressAndConfirm(/^Priority of/) },
+  { write: "POST /queue/{id}/priority", screen: "/admin/inbox/", does: pressAndConfirm("priority") },
   {
     write: "POST /queue/bulk/{id}/undo",
     screen: "/admin/users/",
@@ -475,95 +466,92 @@ const WRITES: Write[] = [
       [`/admin/v1/queue/bulk/${admin.bulkRunning.id}`]: { json: admin.bulkRunning },
     },
     does: async (page) => {
-      await page
-        .getByRole("checkbox", { name: /^Select this row/ })
-        .first()
-        .check();
-      await page.getByRole("region", { name: "1 selected" }).getByLabel("Tag").fill("vip");
-      await press(page, "Preview");
+      await page.getByTestId("select-row").first().check();
+      await page.getByTestId("bulk").locator('[name="value"]').fill("vip");
+      await press(page, "preview");
       await sheet(page);
-      await pressAndConfirm("Undo")(page);
+      await pressAndConfirm("undo")(page);
     },
   },
   {
     write: "POST /markets/{country}/open",
     screen: "/admin/markets/",
     does: async (page) => {
-      await page.getByLabel("Find a country").fill("DE");
-      await pressAndConfirm("Open Germany for renting")(page);
+      await page.locator('[name="country"]').fill("DE");
+      await pressAndConfirm("open-DE-renting")(page);
     },
   },
   {
     write: "POST /markets/{country}/close",
     screen: "/admin/markets/",
-    does: pressAndConfirm("Close India for renting"),
+    does: pressAndConfirm("close-IN-renting"),
   },
   {
     write: "POST /markets/{country}/settings",
     screen: "/admin/markets/",
     does: async (page) => {
-      await page.getByLabel("Find a country").fill("DE");
-      await pressAndConfirm("Set up Germany", async (open) => {
-        await open.getByLabel("Payments").selectOption("stripe");
+      await page.locator('[name="country"]').fill("DE");
+      await pressAndConfirm("set-up-DE", async (open) => {
+        await open.locator('[name="paymentProvider"]').selectOption("stripe");
       })(page);
     },
   },
   {
     write: "POST /users/{id}/number-check/clear",
     screen: "/admin/number-checks/",
-    does: pressAndConfirm(/^It's theirs/),
+    does: pressAndConfirm("its-theirs"),
   },
   {
     write: "POST /users/{id}/number-check/refuse",
     screen: "/admin/number-checks/",
-    does: pressAndConfirm(/^Not theirs/),
+    does: pressAndConfirm("not-theirs"),
   },
   {
     write: "POST /sanctions-matches/{id}/clear",
     screen: "/admin/sanctions/",
-    does: pressAndConfirm(/^Someone else/),
+    does: pressAndConfirm("someone-else"),
   },
   {
     write: "POST /sanctions-matches/{id}/confirm",
     screen: "/admin/sanctions/",
-    does: pressAndConfirm(/^It's them/),
+    does: pressAndConfirm("its-them"),
   },
-  { write: "POST /reconciliation", screen: "/admin/money/", does: pressAndConfirm("Run the check now") },
-  { write: "POST /refunds/{id}/decline", screen: "/admin/refunds/", does: pressAndConfirm(/^Decline/) },
+  { write: "POST /reconciliation", screen: "/admin/money/", does: pressAndConfirm("run-the-check-now") },
+  { write: "POST /refunds/{id}/decline", screen: "/admin/refunds/", does: pressAndConfirm("decline") },
   {
     write: "POST /review-minutes/{sessionId}/{minuteIndex}/charge",
     screen: "/admin/review/",
-    does: pressAndConfirm(/^Charge/),
+    does: pressAndConfirm("charge"),
   },
   {
     write: "POST /review-minutes/{sessionId}/{minuteIndex}/waive",
     screen: "/admin/review/",
-    does: pressAndConfirm(/^Waive/),
+    does: pressAndConfirm("waive"),
   },
   {
     write: "POST /sessions/{id}/stop",
     screen: `/admin/sessions/?id=${admin.SESSION_ID}`,
-    does: pressAndConfirm(/^Force/),
+    does: pressAndConfirm("force-stop"),
   },
   {
     write: "POST /settlements/fetch",
     screen: "/admin/settlements/",
-    does: pressAndConfirm("Fetch a day now"),
+    does: pressAndConfirm("fetch-a-day-now"),
   },
   {
     write: "POST /tags",
     screen: "/admin/security/",
     does: async (page) => {
-      const tags = page.getByRole("region", { name: "Tags" });
-      await tags.getByLabel("Its short name").fill("partner");
-      await tags.getByLabel("What it says").fill("Partner");
-      await press(page, "Add or change the tag");
+      const tags = page.getByTestId("tags");
+      await tags.locator('[name="short-name"]').fill("partner");
+      await tags.locator('[name="says"]').fill("Partner");
+      await press(page, "add-or-change-the");
     },
   },
   {
     write: "POST /tickets/{id}/status",
     screen: `/admin/tickets/?id=${support.PRIVACY_TICKET}`,
-    does: pressAndConfirm(/^Mark /),
+    does: pressAndConfirm("mark"),
   },
 ];
 

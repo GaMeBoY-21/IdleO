@@ -70,7 +70,12 @@ export function UserEnforcement({ id }: { id: string }) {
     <Section
       title="Enforcement"
       action={
-        <ActionButton permission="enforcement.apply" variant="ghost" onClick={() => setTaking(true)}>
+        <ActionButton
+          data-testid="take-a-step"
+          permission="enforcement.apply"
+          variant="ghost"
+          onClick={() => setTaking(true)}
+        >
           Take a step
         </ActionButton>
       }
@@ -108,7 +113,7 @@ export function UserEnforcement({ id }: { id: string }) {
                   </Cell>
                   <Cell>
                     {each.state === "active" && can("enforcement.lift") && (
-                      <Button variant="quiet" onClick={() => setLifting(each)}>
+                      <Button data-testid="lift" variant="quiet" onClick={() => setLifting(each)}>
                         Lift<span className="sr-only"> {each.step}</span>
                       </Button>
                     )}
@@ -307,6 +312,7 @@ function AppealRecord({ id }: { id: string }) {
                   <div className="flex flex-wrap gap-2">
                     {found.appeal.attachments.map((file, index) => (
                       <ActionButton
+                        data-testid="open-file"
                         key={file}
                         permission="appeals.decide"
                         variant="quiet"
@@ -331,7 +337,11 @@ function AppealRecord({ id }: { id: string }) {
               />
             </Section>
             <Section title="Everything else on this account">
-              <Table caption="History" columns={["When", "As", "Step", "Why", "State"]}>
+              <Table
+                caption="History"
+                name="enforcement-history"
+                columns={["When", "As", "Step", "Why", "State"]}
+              >
                 {found.history.map((each) => (
                   <Row key={each.id}>
                     <Cell>
@@ -351,6 +361,7 @@ function AppealRecord({ id }: { id: string }) {
             {found.appeal.state === "open" ? (
               <div className="flex flex-wrap gap-2">
                 <ActionButton
+                  data-testid="keep-the-decision"
                   permission="appeals.decide"
                   variant="ghost"
                   onClick={() => setOutcome("uphold")}
@@ -358,6 +369,7 @@ function AppealRecord({ id }: { id: string }) {
                   Keep the decision
                 </ActionButton>
                 <ActionButton
+                  data-testid="reverse"
                   permission="appeals.decide"
                   variant="ghost"
                   onClick={() => setOutcome("reverse")}

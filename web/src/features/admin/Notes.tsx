@@ -108,6 +108,7 @@ function Tags({ subject, id }: { subject: NoteSubject; id: string }) {
               <Button
                 variant="quiet"
                 aria-label={`Remove the tag ${tag.label}`}
+                data-testid={`remove-tag-${tag.id}`}
                 onClick={() =>
                   void change(() =>
                     adminData(
@@ -127,6 +128,7 @@ function Tags({ subject, id }: { subject: NoteSubject; id: string }) {
           <label className="flex items-center gap-2 text-caption text-ink-subtle">
             Add a tag
             <select
+              name="add-tag"
               value=""
               onChange={(event) => {
                 const tag = event.target.value;
@@ -190,6 +192,7 @@ function NoteRow({ note, subject, id }: { note: AdminNote; subject: NoteSubject;
       ) : (
         <textarea
           aria-label="The note"
+          name="edit-note"
           value={editing}
           maxLength={4000}
           rows={3}
@@ -202,11 +205,12 @@ function NoteRow({ note, subject, id }: { note: AdminNote; subject: NoteSubject;
         <div className="flex flex-wrap gap-1">
           {note.editable &&
             (editing === null ? (
-              <Button variant="quiet" onClick={() => setEditing(note.body)}>
+              <Button data-testid="change" variant="quiet" onClick={() => setEditing(note.body)}>
                 Change
               </Button>
             ) : (
               <Button
+                data-testid="save"
                 variant="quiet"
                 onClick={() =>
                   void act(() =>
@@ -220,6 +224,7 @@ function NoteRow({ note, subject, id }: { note: AdminNote; subject: NoteSubject;
               </Button>
             ))}
           <Button
+            data-testid="pin"
             variant="quiet"
             onClick={() =>
               void act(() =>
@@ -312,6 +317,7 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
           >
             <textarea
               aria-label="The note"
+              name="note"
               value={body}
               maxLength={4000}
               rows={3}
@@ -363,7 +369,13 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
               ))}
             </div>
             <Problem error={problem} />
-            <Button type="submit" variant="ghost" busy={busy} className="self-start">
+            <Button
+              data-testid="add-the-note"
+              type="submit"
+              variant="ghost"
+              busy={busy}
+              className="self-start"
+            >
               Add the note
             </Button>
           </form>
@@ -376,7 +388,7 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
         empty={<Empty title="No notes" />}
       >
         {(found) => (
-          <ul aria-label="Notes" className="flex flex-col">
+          <ul aria-label="Notes" data-testid="notes" className="flex flex-col">
             {found.notes.map((note) => (
               <NoteRow key={note.id} note={note} subject={subject} id={id} />
             ))}

@@ -111,10 +111,11 @@ export function BulkBar({
     warn: "Warning's template",
   };
   return (
-    <Section title={`${ids.length} selected`}>
+    <Section title={`${ids.length} selected`} testId="bulk">
       <div className="flex flex-wrap items-end gap-2">
         <SmallSelect
           label="Do"
+          name="do"
           value={kind}
           onChange={(next) => {
             setKind(next);
@@ -123,9 +124,9 @@ export function BulkBar({
           options={actions.map((each): [string, string] => [each, WORDS[each] ?? each])}
         />
         {kind !== "close" && (
-          <SmallField label={fieldLabel[kind] ?? "Value"} value={value} onChange={setValue} />
+          <SmallField label={fieldLabel[kind] ?? "Value"} name="value" value={value} onChange={setValue} />
         )}
-        <Button variant="ghost" onClick={() => void look()}>
+        <Button data-testid="preview" variant="ghost" onClick={() => void look()}>
           Preview
         </Button>
         <Button variant="quiet" onClick={onDone}>
@@ -183,7 +184,7 @@ function UndoButton({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="quiet" onClick={() => setOpen(true)}>
+      <Button data-testid="undo" variant="quiet" onClick={() => setOpen(true)}>
         Undo
       </Button>
       <ActionSheet

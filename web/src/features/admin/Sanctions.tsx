@@ -88,6 +88,7 @@ export function Sanctions() {
                     <div className="flex gap-2">
                       {match.state !== "cleared" && (
                         <ActionButton
+                          data-testid="someone-else"
                           permission="sanctions.decide"
                           variant="quiet"
                           onClick={() => setDeciding({ match, clear: true })}
@@ -97,6 +98,7 @@ export function Sanctions() {
                       )}
                       {match.state !== "confirmed" && (
                         <ActionButton
+                          data-testid="its-them"
                           permission="sanctions.decide"
                           variant="quiet"
                           onClick={() => setDeciding({ match, clear: false })}

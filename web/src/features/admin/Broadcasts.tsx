@@ -64,7 +64,11 @@ function BroadcastList() {
   return (
     <Section title="Broadcasts">
       <div className="flex justify-end">
-        <ActionButton permission="broadcasts.send" onClick={() => setWriting(true)}>
+        <ActionButton
+          data-testid="write-a-broadcast"
+          permission="broadcasts.send"
+          onClick={() => setWriting(true)}
+        >
           Write a broadcast
         </ActionButton>
       </div>
@@ -108,6 +112,7 @@ function BroadcastList() {
                 <Cell>
                   {item.state === "scheduled" && (
                     <ActionButton
+                      data-testid="cancel"
                       permission="broadcasts.send"
                       variant="ghost"
                       onClick={() =>
@@ -132,18 +137,21 @@ function BroadcastList() {
           <div className="flex flex-col gap-2">
             <SmallField
               label="Subject"
+              name="subject"
               value={form.subject}
               onChange={(value) => setForm({ ...form, subject: value })}
               width="w-full"
             />
             <SmallField
               label="Words"
+              name="words"
               value={form.body}
               onChange={(value) => setForm({ ...form, body: value })}
               width="w-full"
             />
             <SmallSelect
               label="To"
+              name="to"
               value={form.audience}
               onChange={(value) => setForm({ ...form, audience: value })}
               options={AUDIENCES}
@@ -151,6 +159,7 @@ function BroadcastList() {
             {form.audience === "TAG" && (
               <SmallField
                 label="Tag"
+                name="tag"
                 value={form.tag}
                 onChange={(value) => setForm({ ...form, tag: value })}
               />
@@ -159,12 +168,14 @@ function BroadcastList() {
               <div className="flex gap-2">
                 <SmallField
                   label="From version"
+                  name="from-version"
                   value={form.minAgentVersion}
                   onChange={(value) => setForm({ ...form, minAgentVersion: value })}
                   width="w-28"
                 />
                 <SmallField
                   label="To version"
+                  name="to-version"
                   value={form.maxAgentVersion}
                   onChange={(value) => setForm({ ...form, maxAgentVersion: value })}
                   width="w-28"

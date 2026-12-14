@@ -32,7 +32,12 @@ export function SessionLog({ sessionId, purpose }: { sessionId: string; purpose:
       title="The session's log"
       action={
         reason === null ? (
-          <ActionButton permission="sessions.log.read" variant="ghost" onClick={() => setAsking(true)}>
+          <ActionButton
+            data-testid="read-the-log"
+            permission="sessions.log.read"
+            variant="ghost"
+            onClick={() => setAsking(true)}
+          >
             Read the log
           </ActionButton>
         ) : undefined

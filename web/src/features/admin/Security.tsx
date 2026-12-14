@@ -116,7 +116,7 @@ function Passkeys() {
         empty={<Empty title="No passkey yet">Add one below, on each device you use.</Empty>}
       >
         {(found) => (
-          <Table caption="Your passkeys" columns={["Name", "Added", "Last used", ""]}>
+          <Table caption="Your passkeys" name="passkeys" columns={["Name", "Added", "Last used", ""]}>
             {found.passkeys.map((passkey) => (
               <Row key={passkey.id}>
                 <Cell className="font-medium">{passkey.name}</Cell>
@@ -125,7 +125,7 @@ function Passkeys() {
                 </Cell>
                 <Cell>{passkey.lastUsedAt ? <RelativeTime value={passkey.lastUsedAt} /> : "never"}</Cell>
                 <Cell>
-                  <Button variant="quiet" onClick={() => void remove(passkey)}>
+                  <Button data-testid="remove" variant="quiet" onClick={() => void remove(passkey)}>
                     Remove<span className="sr-only"> {passkey.name}</span>
                   </Button>
                 </Cell>
@@ -136,8 +136,15 @@ function Passkeys() {
       </QueryView>
       {passkeysAvailable() ? (
         <div className="flex flex-wrap items-end gap-2">
-          <SmallField label="Name this passkey" value={name} onChange={setName} placeholder="My phone" />
+          <SmallField
+            label="Name this passkey"
+            name="passkey-name"
+            value={name}
+            onChange={setName}
+            placeholder="My phone"
+          />
           <Button
+            data-testid="add-a-passkey"
             variant="ghost"
             busy={busy}
             disabled={name.trim() === ""}
@@ -200,6 +207,7 @@ function Sessions({
         {(found) => (
           <Table
             caption={title}
+            name={path === "/admin/v1/me/sessions" ? "my-sessions" : "admin-sessions"}
             sorts={path === "/admin/v1/admins/sessions" ? { Started: "startedAt" } : {}}
             columns={SESSION_COLUMNS}
           >
@@ -214,7 +222,7 @@ function Sessions({
                 <Cell className="max-w-64 text-caption break-all">{session.userAgent ?? "—"}</Cell>
                 <Cell className="tabular text-caption break-all">{session.userId}</Cell>
                 <Cell>
-                  <Button variant="quiet" onClick={() => void end(session)}>
+                  <Button data-testid="end" variant="quiet" onClick={() => void end(session)}>
                     End
                   </Button>
                 </Cell>
@@ -257,6 +265,7 @@ function Admins() {
                     <div className="flex flex-wrap gap-2">
                       {admin.roles.map((role) => (
                         <Button
+                          data-testid="remove"
                           key={role}
                           variant="quiet"
                           onClick={() => setChanging({ admin, role, give: false })}
@@ -272,6 +281,7 @@ function Admins() {
                         .filter((role) => !admin.roles.includes(role.id))
                         .map((role) => (
                           <Button
+                            data-testid="give"
                             key={role.id}
                             variant="quiet"
                             onClick={() => setChanging({ admin, role: role.id, give: true })}
@@ -341,7 +351,7 @@ function TagVocabulary() {
     }
   };
   return (
-    <Section title="Tags">
+    <Section title="Tags" testId="tags">
       <p className="text-small text-ink-subtle">
         {tags.data?.tags.map((tag) => tag.label).join(", ") || "No tags yet."}
       </p>
@@ -352,9 +362,15 @@ function TagVocabulary() {
           void add();
         }}
       >
-        <SmallField label="Its short name" value={form.id} onChange={(id) => setForm({ ...form, id })} />
+        <SmallField
+          label="Its short name"
+          name="short-name"
+          value={form.id}
+          onChange={(id) => setForm({ ...form, id })}
+        />
         <SmallField
           label="What it says"
+          name="says"
           value={form.label}
           onChange={(label) => setForm({ ...form, label })}
         />
@@ -368,7 +384,7 @@ function TagVocabulary() {
             ["danger", "Needs care"],
           ]}
         />
-        <Button type="submit" variant="ghost">
+        <Button data-testid="add-or-change-the" type="submit" variant="ghost">
           Add or change the tag
         </Button>
       </form>

@@ -155,6 +155,7 @@ function ImageRow({ image, onAct }: { image: AdminImage; onAct: (acting: Acting)
       <Cell>
         {image.state === "blocked" && image.reason === "admin" ? (
           <ActionButton
+            data-testid="unblock"
             permission="images.unblock"
             variant="quiet"
             onClick={() => onAct({ image, action: "unblock" })}
@@ -163,6 +164,8 @@ function ImageRow({ image, onAct }: { image: AdminImage; onAct: (acting: Acting)
           </ActionButton>
         ) : image.digest && image.state !== "blocked" ? (
           <ActionButton
+            data-testid="block"
+            value={image.id}
             permission="images.block"
             variant="quiet"
             onClick={() => onAct({ image, action: "block" })}

@@ -100,6 +100,7 @@ function Headlines() {
         />
         <SmallField
           label="To"
+          name="to"
           takes="day"
           required
           value={form.to}
@@ -117,6 +118,7 @@ function Headlines() {
             <CurrencyChoice currencies={found.currencies} value={found.currency} onChange={setCurrency} />
             <Table
               caption="Headline figures"
+              name="headline"
               columns={["Starting", ...found.figures.map((figure) => FIGURES[figure.name] ?? figure.name)]}
             >
               {found.rows.map((row) => (
@@ -262,6 +264,7 @@ function Liabilities() {
             />
             <Table
               caption="Free credit's breakage, by month"
+              name="breakage"
               columns={["Month", "Expired unspent", "Still to expire"]}
             >
               {found.breakage.map((month) => (

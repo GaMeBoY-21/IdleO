@@ -98,6 +98,7 @@ function Search() {
       <FilterBar onSubmit={() => setAsked({ query: typed.trim() })}>
         <SmallField
           label="Renter's id, top-up id, order or payment id"
+          name="query"
           value={typed}
           onChange={setTyped}
           width="w-96"
@@ -206,7 +207,12 @@ function Reconciliation() {
     <Section
       title="Razorpay against the ledger"
       action={
-        <ActionButton permission="reconciliation.run" variant="ghost" onClick={() => setRunning(true)}>
+        <ActionButton
+          data-testid="run-a-day-now"
+          permission="reconciliation.run"
+          variant="ghost"
+          onClick={() => setRunning(true)}
+        >
           Run a day now
         </ActionButton>
       }
@@ -277,6 +283,7 @@ function Reconciliation() {
                     <Cell>
                       {item.state === "open" && (
                         <ActionButton
+                          data-testid="accept"
                           permission="reconciliation.accept"
                           variant="quiet"
                           onClick={() => setAccepting(item)}
@@ -291,6 +298,7 @@ function Reconciliation() {
             )}
             <Table
               caption="Runs"
+              name="payment-runs"
               columns={["Day", "Asked by", "Payments", "Refunds", "Found", "Open after", "Finished"]}
             >
               {found.runs.map((run) => (

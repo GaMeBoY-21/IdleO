@@ -87,6 +87,7 @@ export function Dashboard() {
             <div
               role="status"
               aria-label="Loading the control room"
+              data-testid="loading"
               className="grid grid-cols-1 gap-2 lg:grid-cols-2"
             >
               {["money", "marketplace", "supply", "funnels"].map((part) => (
@@ -121,6 +122,7 @@ function MoneyWindows({
     <>
       <Table
         caption={`Money${currency === "INR" ? "" : ` in ${currency}`}, tied to the ledger`}
+        name={`money-${currency}`}
         columns={["", "Today", "7 days", "30 days"]}
         plain
       >
@@ -148,7 +150,10 @@ function MoneyWindows({
       </Table>
       {windows.hostsUnpaidPaise != null && (
         <p className="text-small">
-          <Link href="/admin/payouts/" className="font-medium underline-offset-4 hover:underline">
+          <Link
+            href="/admin/payouts/"
+            className="inline-flex items-center font-medium underline-offset-4 hover:underline pointer-coarse:min-h-touch"
+          >
             Hosts&apos; earnings not paid yet
           </Link>
           : <span className="tabular">{formatMoney(windows.hostsUnpaidPaise, currency)}</span>
@@ -212,7 +217,12 @@ function Panels({ figures }: { figures: ControlRoom }) {
               </ul>
             )}
             {market.failures.length > 0 && (
-              <Table caption="Why sessions failed, last 24 hours" columns={["Reason", "How many"]} plain>
+              <Table
+                caption="Why sessions failed, last 24 hours"
+                name="failure-reasons"
+                columns={["Reason", "How many"]}
+                plain
+              >
                 {market.failures.map((failure) => (
                   <Row key={failure.reason}>
                     <Cell>
@@ -238,6 +248,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
           ) : (
             <Table
               caption="Hosts by GPU model"
+              name="gpu-models"
               columns={["GPU model", "Online now", "Online GPU-hours, 24 h", "Utilisation"]}
               plain
             >
@@ -272,11 +283,13 @@ function Panels({ figures }: { figures: ControlRoom }) {
           <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
             <Heatmap
               caption="Demand: session-hours by hour of your day, last 7 days"
+              name="demand-hours"
               cells={market?.demand ?? []}
               empty="No sessions in the last 7 days"
             />
             <Heatmap
               caption="Supply: hosts online by hour of your day, last 7 days"
+              name="supply-hours"
               cells={supply.supply}
               empty="No hosts online in the last 7 days"
             />
@@ -311,7 +324,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
         </Panel>
         <Panel title="Health" at={figures.computedAt.health} stale={stale("health")}>
           {figures.health.length === 0 && <Empty title="No check has reported yet" />}
-          <ul aria-label="The control plane's checks" className="flex flex-col gap-2">
+          <ul aria-label="The control plane's checks" data-testid="checks" className="flex flex-col gap-2">
             {figures.health.map((check) => (
               <li key={check.name} className="flex items-start gap-2 text-small">
                 <StatusChip size="sm" domain="health" state={check.ok ? "ok" : "look"} />
@@ -357,6 +370,7 @@ function AllTime({ steps }: { steps: Schemas["ControlRoomStep"][] }) {
         <Table
           key={funnel}
           caption={funnel === "renters" ? "Renters, all time" : "Hosts, all time"}
+          name={`${funnel}-totals`}
           columns={["Step", "People", "Of the step before"]}
           plain
         >
@@ -410,6 +424,7 @@ function Cohorts({ rows }: { rows: CohortStep[] }) {
           <Table
             key={funnel}
             caption={funnel === "renters" ? "Renters by sign-up week" : "Hosts by sign-up week"}
+            name={`${funnel}-weeks`}
             plain
             columns={[
               "Week of",
@@ -481,9 +496,16 @@ function Demand({ cells }: { cells: DemandCell[] }) {
   );
   return (
     <div className="flex flex-col gap-4">
-      <SmallSelect label="Show" value={shown} onChange={setMeasure} options={Object.entries(DEMAND_WORDS)} />
+      <SmallSelect
+        label="Show"
+        name="measure"
+        value={shown}
+        onChange={setMeasure}
+        options={Object.entries(DEMAND_WORDS)}
+      />
       <Heatmap
         caption={`${DEMAND_WORDS[shown]}: bookings by GPU class and hour of day, India, last 7 days`}
+        name={`demand-${shown}`}
         cells={cells.map((cell) => ({ model: cell.gpu, hour: cell.hour, value: cell[shown] }))}
         empty={`${DEMAND_WORDS[shown]}: none in the last 7 days`}
         href={(gpu, hour) => {
@@ -493,6 +515,7 @@ function Demand({ cells }: { cells: DemandCell[] }) {
       />
       <Table
         caption="Every hour with a booking, the most missed first"
+        name="missed-hours"
         columns={["GPU class", "From", "Asked", "Served", "Missed"]}
         plain
       >
@@ -562,6 +585,7 @@ function Strip({ figures }: { figures: ControlRoom }) {
   return (
     <ul
       aria-label="At a glance"
+      data-testid="at-a-glance"
       className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col"
     >
       {figures.marketplace && (

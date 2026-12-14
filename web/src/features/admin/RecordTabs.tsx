@@ -35,6 +35,7 @@ export function RecordTabs({ label, tabs }: { label: string; tabs: RecordTab[] }
           <Tabs.Trigger
             key={tab.id}
             value={tab.id}
+            data-tab={tab.id}
             className={cn(
               "min-h-touch px-4 text-small font-medium whitespace-nowrap text-ink-subtle md:min-h-9",
               "data-[state=active]:border-b-2 data-[state=active]:border-live data-[state=active]:font-semibold data-[state=active]:text-ink",

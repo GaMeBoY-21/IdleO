@@ -166,6 +166,7 @@ function PanReviews({
                 <Cell>
                   <div className="flex gap-1">
                     <ActionButton
+                      data-testid="verify"
                       permission="verifications.decide"
                       variant="quiet"
                       onClick={() => setAction({ kind: "verify-pan", pan })}
@@ -173,6 +174,7 @@ function PanReviews({
                       Verify<span className="sr-only"> {pan.userId}</span>
                     </ActionButton>
                     <ActionButton
+                      data-testid="reject"
                       permission="verifications.decide"
                       variant="quiet"
                       onClick={() => setAction({ kind: "reject-pan", pan })}
@@ -180,6 +182,7 @@ function PanReviews({
                       Reject<span className="sr-only"> {pan.userId}</span>
                     </ActionButton>
                     <ActionButton
+                      data-testid="reveal"
                       permission="users.pii.reveal"
                       variant="quiet"
                       onClick={() => setAction({ kind: "reveal-pan", pan })}
@@ -241,6 +244,7 @@ function UpiReviews({ setAction }: { setAction: (action: Action) => void }) {
                 <Cell>
                   <div className="flex gap-1">
                     <ActionButton
+                      data-testid="approve"
                       permission="verifications.decide"
                       variant="quiet"
                       onClick={() => setAction({ kind: "approve-upi", upi })}
@@ -248,6 +252,7 @@ function UpiReviews({ setAction }: { setAction: (action: Action) => void }) {
                       Approve<span className="sr-only"> {upi.vpa}</span>
                     </ActionButton>
                     <ActionButton
+                      data-testid="reject"
                       permission="verifications.decide"
                       variant="quiet"
                       onClick={() => setAction({ kind: "reject-upi", upi })}

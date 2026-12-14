@@ -23,11 +23,14 @@ const hoursHere = () =>
  */
 export function Heatmap({
   caption,
+  name,
   cells,
   empty,
   href,
 }: {
   caption: string;
+  /** Its name for tests and tools, in no language. */
+  name: string;
   cells: HeatCell[];
   /** What the one line says when nothing was counted ("No hosts online in the last 7 days"). */
   empty: string;
@@ -42,8 +45,14 @@ export function Heatmap({
   }
   return (
     // Wider than a phone, so it scrolls sideways, by keyboard too.
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="relative min-w-0 overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
+    <div
+      className="relative min-w-0 overflow-x-auto"
+      role="region"
+      aria-label={caption}
+      data-table={name}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+    >
       <table className="w-full min-w-card table-fixed border-collapse text-caption">
         <caption className="pb-2 text-start text-small font-semibold">{caption}</caption>
         <thead>

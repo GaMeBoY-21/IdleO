@@ -81,6 +81,7 @@ export function NumberChecks() {
                     {check.state !== "email" && (
                       <div className="flex gap-2">
                         <ActionButton
+                          data-testid="its-theirs"
                           permission="users.unsuspend"
                           variant="quiet"
                           onClick={() => setDeciding({ check, clear: true })}
@@ -89,6 +90,7 @@ export function NumberChecks() {
                         </ActionButton>
                         {check.state === "support" && (
                           <ActionButton
+                            data-testid="not-theirs"
                             permission="users.suspend"
                             variant="quiet"
                             onClick={() => setDeciding({ check, clear: false })}

@@ -81,7 +81,12 @@ function SettlementList() {
     <Section
       title="Settlements"
       action={
-        <ActionButton permission="reconciliation.run" variant="ghost" onClick={() => setFetching(true)}>
+        <ActionButton
+          data-testid="fetch-a-day-now"
+          permission="reconciliation.run"
+          variant="ghost"
+          onClick={() => setFetching(true)}
+        >
           Fetch a day now
         </ActionButton>
       }
@@ -256,6 +261,7 @@ function Items() {
                 <Cell>
                   {item.state === "open" && (
                     <ActionButton
+                      data-testid="resolve"
                       permission="recon.resolve"
                       variant="ghost"
                       onClick={() => {

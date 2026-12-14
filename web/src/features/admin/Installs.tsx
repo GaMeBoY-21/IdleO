@@ -56,7 +56,12 @@ export function Installs() {
               ))}
             </Table>
             {data.failures.length > 0 && (
-              <Table caption="Failures by reason" columns={["Step", "Reason", "How many"]} plain>
+              <Table
+                caption="Failures by reason"
+                name="install-failures"
+                columns={["Step", "Reason", "How many"]}
+                plain
+              >
                 {data.failures.map((failure) => (
                   <Row key={`${failure.step}-${failure.reason}`}>
                     <Cell>{failure.step}</Cell>

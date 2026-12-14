@@ -214,6 +214,7 @@ function LearnableBuilds({ found, itemId }: { found: AbuseDetail; itemId: string
                 permission="abuse.blocklist"
                 variant="ghost"
                 onClick={() => setAdding({ sha256: signal.sha256, name: signal.detail })}
+                data-testid="add-to-blocklist"
               >
                 Add this program&apos;s hash to the blocklist
               </ActionButton>
@@ -229,7 +230,9 @@ function LearnableBuilds({ found, itemId }: { found: AbuseDetail; itemId: string
           title={`Add ${adding.name}'s build to the blocklist?`}
           change={`From the next signed blocklist, a session whose program has this exact build (${adding.sha256.slice(0, 12)}…) is stopped, whatever its name. It waits until an operator signs and publishes the list.`}
           confirm="Add to the blocklist"
-          extra={<SmallSelect label="What it is" value={kind} onChange={setKind} options={KINDS} />}
+          extra={
+            <SmallSelect label="What it is" name="what" value={kind} onChange={setKind} options={KINDS} />
+          }
           onConfirm={async (reason) => {
             await adminData(
               adminApi.POST("/admin/v1/abuse/{id}/blocklist", {
@@ -292,6 +295,7 @@ function WaitingBuilds() {
                     permission="abuse.blocklist"
                     variant="ghost"
                     onClick={() => setRemoving(entry)}
+                    data-testid="take-back"
                   >
                     Take back
                     <span className="sr-only"> {entry.name}</span>
@@ -359,11 +363,21 @@ function AbuseRecord({ id }: { id: string }) {
                   </ActionButton>
                 )}
                 {!found.item.banned && (
-                  <ActionButton permission="abuse.decide" variant="ghost" onClick={() => setDeciding("ban")}>
+                  <ActionButton
+                    data-testid="confirm-and-ban"
+                    permission="abuse.decide"
+                    variant="ghost"
+                    onClick={() => setDeciding("ban")}
+                  >
                     Confirm and ban
                   </ActionButton>
                 )}
-                <ActionButton permission="abuse.clear" variant="primary" onClick={() => setDeciding("clear")}>
+                <ActionButton
+                  data-testid="clear-and-refund"
+                  permission="abuse.clear"
+                  variant="primary"
+                  onClick={() => setDeciding("clear")}
+                >
                   Clear and refund
                 </ActionButton>
               </div>
@@ -442,6 +456,7 @@ function AbuseRecord({ id }: { id: string }) {
                 }}
               >
                 <TextArea
+                  name="note"
                   label="Note"
                   rows={3}
                   maxLength={500}
@@ -451,6 +466,7 @@ function AbuseRecord({ id }: { id: string }) {
                   hint="The note is its own reason in the audit log. No email or address."
                 />
                 <ActionButton
+                  data-testid="add-the-note"
                   permission="abuse.decide"
                   type="submit"
                   variant="ghost"
@@ -514,6 +530,7 @@ function Summary({ found }: { found: AbuseDetail }) {
         <Section title="What the job did each minute">
           <Table
             caption="Behaviour"
+            name="behaviour"
             columns={[
               "Minute",
               "GPU %",

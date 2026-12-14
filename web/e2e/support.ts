@@ -33,6 +33,10 @@ export const region = (scope: Page | Locator, labelledBy: string): Locator =>
 /** A link, found by where it goes: the whole address as the page writes it. */
 export const linkTo = (scope: Page | Locator, href: string): Locator => scope.locator(`a[href="${href}"]`);
 
+/** An admin console table, found by its name (`data-table`: its list's, or one of its own), never its caption. */
+export const adminTable = (scope: Page | Locator, name: string): Locator =>
+  scope.locator(`[data-table="${name}"] table`);
+
 /** Types what an action that can't be undone asks for, as the sheet shows it. */
 export async function typeToConfirm(sheet: Locator): Promise<void> {
   const toType = await sheet.getByTestId("to-type").textContent();
@@ -378,7 +382,10 @@ export async function codesShown(page: Page): Promise<string[]> {
       const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
       const found: string[] = [];
       while (walker.nextNode()) {
-        found.push(walker.currentNode.textContent ?? "");
+        // What the page marks as never translated (a username, an id) is data, not a missing word.
+        if (!walker.currentNode.parentElement?.closest('[translate="no"]')) {
+          found.push(walker.currentNode.textContent ?? "");
+        }
       }
       return found.join(" ");
     });

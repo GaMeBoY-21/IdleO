@@ -98,6 +98,7 @@ function InvoiceSearch() {
         />
         <SmallField
           label="Or the renter's id"
+          name="renter"
           takes="id"
           value={form.userId}
           onChange={(userId) => setForm({ ...form, userId })}
@@ -150,6 +151,7 @@ function InvoiceSearch() {
                         </ActionButton>
                         {item.invoice.kind !== "credit_note" && (
                           <ActionButton
+                            data-testid="credit-note"
                             permission="invoices.credit-note"
                             variant="quiet"
                             onClick={() => setNoting(item)}
@@ -180,6 +182,7 @@ function InvoiceSearch() {
         confirm="Issue the credit note"
         extra={
           <SmallField
+            name="amount"
             label={`Amount in ${currencySign(noting?.invoice.currency)}, ${(noting?.invoice.currency ?? "INR") === "INR" ? "GST" : "tax"} included`}
             value={rupees}
             onChange={setRupees}

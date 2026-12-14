@@ -118,6 +118,7 @@ export function Review() {
                   {minute.resolution === null && (
                     <span className="flex gap-1">
                       <ActionButton
+                        data-testid="charge"
                         permission="review.charge"
                         variant="ghost"
                         onClick={() => setDeciding({ minute, charge: true })}
@@ -129,6 +130,7 @@ export function Review() {
                         </span>
                       </ActionButton>
                       <ActionButton
+                        data-testid="waive"
                         permission="review.waive"
                         variant="ghost"
                         onClick={() => setDeciding({ minute, charge: false })}

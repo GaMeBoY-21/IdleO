@@ -139,6 +139,7 @@ function keyOf(child: ReactNode): string | null {
 
 export function Table({
   caption,
+  name,
   columns,
   sorts,
   list,
@@ -147,6 +148,8 @@ export function Table({
   children,
 }: {
   caption: string;
+  /** Its name for tests and tools, in no language (web/README.md "Browser tests"); a list engine's list is its own. */
+  name?: string;
   columns: string[];
   /** A small summary (the control room's): its columns are the design's, with no settings to change them. */
   plain?: boolean;
@@ -403,6 +406,7 @@ export function Table({
         tabIndex={0}
         role="region"
         aria-label={caption}
+        data-table={name ?? list}
         onFocusCapture={touch}
         onPointerDownCapture={touch}
       >
@@ -419,6 +423,7 @@ export function Table({
                     <input
                       type="checkbox"
                       aria-label={`Select every row shown, up to ${MOST_SELECTED}`}
+                      data-testid="select-all"
                       checked={allSelected}
                       onChange={() =>
                         setSelected(allSelected ? new Set() : new Set(everyKey.slice(0, MOST_SELECTED)))
@@ -445,6 +450,8 @@ export function Table({
                       }
                     }}
                     scope="col"
+                    data-index={index}
+                    data-sort={key}
                     aria-sort={at === 0 ? (now === "asc" ? "ascending" : "descending") : undefined}
                     style={{
                       ...(width === undefined ? {} : { width, minWidth: width }),
@@ -586,6 +593,7 @@ export function Row({ children, className }: { children: ReactNode; className?: 
             <input
               type="checkbox"
               aria-label={`Select this row${row.rowKey ? ` …${row.rowKey.slice(-8)}` : ""}`}
+              data-testid="select-row"
               checked={row.selected}
               onChange={row.toggle}
             />
@@ -667,7 +675,10 @@ function TableControls({
     // Quiet, at the table's end: a tool for the table, never louder than what's in it (web/DESIGN.md "Tables").
     <div className="flex flex-wrap items-center justify-end gap-1 text-caption text-ink-subtle">
       <details ref={details} className="relative" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="flex min-h-control cursor-pointer items-center rounded-control px-2 transition-colors duration-press hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-touch">
+        <summary
+          data-testid="columns"
+          className="flex min-h-control cursor-pointer items-center rounded-control px-2 transition-colors duration-press hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-touch"
+        >
           Columns
         </summary>
         {/* Only while it's open, so a closed menu's column names aren't labels on the page beside the real fields. */}
@@ -678,7 +689,11 @@ function TableControls({
               const column = columns[index] ?? "";
               const pinnedNow = settings.pinned.includes(ids[index] ?? "");
               return (
-                <div key={ids[index]} className="flex items-center gap-1 whitespace-nowrap">
+                <div
+                  key={ids[index]}
+                  data-index={index}
+                  className="flex items-center gap-1 whitespace-nowrap"
+                >
                   <label className="flex min-h-touch min-w-40 items-center gap-2 md:min-h-0">
                     <input
                       type="checkbox"
@@ -692,6 +707,7 @@ function TableControls({
                     type="button"
                     className={small}
                     aria-label={`Move ${column} earlier`}
+                    data-testid="earlier"
                     onClick={() => move(index, -1)}
                   >
                     ↑
@@ -700,6 +716,7 @@ function TableControls({
                     type="button"
                     className={small}
                     aria-label={`Move ${column} later`}
+                    data-testid="later"
                     onClick={() => move(index, 1)}
                   >
                     ↓
@@ -708,6 +725,7 @@ function TableControls({
                     type="button"
                     className={small}
                     aria-label={`Make ${column} narrower`}
+                    data-testid="narrower"
                     onClick={() => resize(index, -WIDTH_STEP)}
                   >
                     −
@@ -716,6 +734,7 @@ function TableControls({
                     type="button"
                     className={small}
                     aria-label={`Make ${column} wider`}
+                    data-testid="wider"
                     onClick={() => resize(index, WIDTH_STEP)}
                   >
                     +
@@ -725,6 +744,7 @@ function TableControls({
                     className={small}
                     aria-pressed={pinnedNow}
                     aria-label={`Pin ${column}`}
+                    data-testid="pin"
                     onClick={() => pin(index)}
                   >
                     {pinnedNow ? "Pinned" : "Pin"}
@@ -743,6 +763,7 @@ function TableControls({
         )}
       </details>
       <button
+        data-testid="compact-rows"
         type="button"
         aria-pressed={settings.density === "compact"}
         onClick={() =>

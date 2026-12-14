@@ -145,6 +145,7 @@ export function Approvals() {
                     {request.state === "pending" && (
                       <div className="flex flex-wrap gap-2">
                         <ActionButton
+                          data-testid="approve"
                           permission={request.permission}
                           variant="ghost"
                           onClick={() => setDeciding({ request, kind: "approve" })}
@@ -152,6 +153,7 @@ export function Approvals() {
                           Approve
                         </ActionButton>
                         <ActionButton
+                          data-testid="reject"
                           permission={request.permission}
                           variant="quiet"
                           onClick={() => setDeciding({ request, kind: "reject" })}
@@ -159,6 +161,7 @@ export function Approvals() {
                           Reject
                         </ActionButton>
                         <ActionButton
+                          data-testid="cancel"
                           permission="approvals.decide"
                           variant="quiet"
                           onClick={() => setDeciding({ request, kind: "cancel" })}
@@ -168,7 +171,11 @@ export function Approvals() {
                       </div>
                     )}
                     {request.downloadable && (
-                      <Button variant="ghost" onClick={() => void download(request)}>
+                      <Button
+                        data-testid="fetch-the-file"
+                        variant="ghost"
+                        onClick={() => void download(request)}
+                      >
                         Fetch the file, once
                       </Button>
                     )}

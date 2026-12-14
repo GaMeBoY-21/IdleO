@@ -15,7 +15,12 @@ export function Reveal({ field, id, masked }: { field: string; id: string; maske
     <span className="inline-flex flex-wrap items-center gap-2">
       <span className="tabular break-all">{whole ?? masked}</span>
       {whole === null && (
-        <ActionButton permission="users.pii.reveal" variant="quiet" onClick={() => setAsking(true)}>
+        <ActionButton
+          data-testid="reveal"
+          permission="users.pii.reveal"
+          variant="quiet"
+          onClick={() => setAsking(true)}
+        >
           Reveal
         </ActionButton>
       )}

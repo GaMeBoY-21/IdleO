@@ -130,7 +130,7 @@ function HostSearch() {
 /** The host score in numbers (the control plane's hosts module): what the scheduler ranks it by, and what it is made of. */
 function HostScore({ score }: { score: AdminScore | null }) {
   return (
-    <Section title="Host score">
+    <Section title="Host score" testId="host-score">
       {score === null ? (
         <Empty title="No score yet">Worked out nightly and after each session. New hosts count as 0.5.</Empty>
       ) : (
@@ -175,6 +175,7 @@ function SelfTestRun({ status }: { status: AdminSelfTestStatus | null }) {
   return (
     <Section title="Self-test asked for here">
       <Table
+        name="self-test-run"
         caption={`Asked for ${run.byAdmin ? "by an admin" : "by its owner"}: ${words[run.state] ?? run.state}`}
         columns={["Check", "Result", "What it found", "Took"]}
       >
@@ -342,6 +343,7 @@ function HostRecord({ id }: { id: string }) {
             />
             <div className="flex flex-wrap gap-2">
               <ActionButton
+                data-testid="activate"
                 permission="hosts.activate"
                 variant="ghost"
                 onClick={() => setAction("activate")}
@@ -351,6 +353,7 @@ function HostRecord({ id }: { id: string }) {
                 Activate
               </ActionButton>
               <ActionButton
+                data-testid="suspend"
                 permission="hosts.suspend"
                 variant="ghost"
                 onClick={() => setAction("suspend")}
@@ -360,6 +363,7 @@ function HostRecord({ id }: { id: string }) {
                 Suspend
               </ActionButton>
               <ActionButton
+                data-testid="revoke"
                 permission="hosts.certificates.revoke"
                 variant="ghost"
                 onClick={() => setAction("revoke-certificates")}
@@ -369,6 +373,7 @@ function HostRecord({ id }: { id: string }) {
                 Revoke certificates
               </ActionButton>
               <ActionButton
+                data-testid="run-self-test"
                 permission="hosts.self-test"
                 variant="ghost"
                 onClick={() => setAction("run-self-test")}
@@ -388,6 +393,7 @@ function HostRecord({ id }: { id: string }) {
             <Section title="Self-test">
               {found.selfTest ? (
                 <Table
+                  name="self-test"
                   caption={`Self-test ${found.selfTest.passed ? "passed" : "failed"}, agent ${found.selfTest.agentVersion ?? "—"}, distro ${found.selfTest.distroVersion || "—"}`}
                   columns={["Check", "Result", "What it found", "Took"]}
                 >
@@ -432,7 +438,11 @@ function HostRecord({ id }: { id: string }) {
             )}
             <Section title="Telemetry">
               {found.telemetry.now ? (
-                <Table caption="GPUs now" columns={["GPU", "Temperature", "Use", "Memory used"]}>
+                <Table
+                  caption="GPUs now"
+                  name="gpus-now"
+                  columns={["GPU", "Temperature", "Use", "Memory used"]}
+                >
                   {found.telemetry.now.gpus.map((gpu) => (
                     <Row key={gpu.gpuUuid}>
                       <Cell className="tabular">{gpu.gpuUuid}</Cell>
@@ -452,7 +462,11 @@ function HostRecord({ id }: { id: string }) {
               {found.gpus.length === 0 ? (
                 <Empty title="No GPU reported" />
               ) : (
-                <Table caption="GPUs" columns={["Model", "Memory", "Driver", "First seen", "Gone"]}>
+                <Table
+                  caption="GPUs"
+                  name="gpus"
+                  columns={["Model", "Memory", "Driver", "First seen", "Gone"]}
+                >
                   {found.gpus.map((gpu) => (
                     <Row key={gpu.uuid}>
                       <Cell>{gpu.model}</Cell>
@@ -471,7 +485,11 @@ function HostRecord({ id }: { id: string }) {
               {found.certificates.length === 0 ? (
                 <Empty title="No certificates" />
               ) : (
-                <Table caption="Certificates" columns={["Serial", "Issued", "Expires", "Revoked"]}>
+                <Table
+                  caption="Certificates"
+                  name="certificates"
+                  columns={["Serial", "Issued", "Expires", "Revoked"]}
+                >
                   {found.certificates.map((certificate) => (
                     <Row key={certificate.serial}>
                       <Cell className="tabular">{certificate.serial.slice(-12)}</Cell>
@@ -493,7 +511,11 @@ function HostRecord({ id }: { id: string }) {
               {found.statusHistory.length === 0 ? (
                 <Empty title="No changes yet" />
               ) : (
-                <Table caption="Status history" columns={["Change", "Why", "By", "When"]}>
+                <Table
+                  caption="Status history"
+                  name="status-history"
+                  columns={["Change", "Why", "By", "When"]}
+                >
                   {found.statusHistory.map((change) => (
                     <Row key={`${change.at}-${change.to}`}>
                       <Cell>

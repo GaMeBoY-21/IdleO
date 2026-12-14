@@ -88,7 +88,7 @@ export function Audit() {
         />
         <SmallField label="Request" value={form.requestId} onChange={set("requestId")} width="w-72" />
         <SmallField label="From" takes="day" value={form.from} onChange={set("from")} />
-        <SmallField label="To" takes="day" value={form.to} onChange={set("to")} />
+        <SmallField label="To" name="to" takes="day" value={form.to} onChange={set("to")} />
       </FilterBar>
       <Section title="Entries">
         <ListBar

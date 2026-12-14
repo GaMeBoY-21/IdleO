@@ -261,6 +261,7 @@ function TicketRecord({ id }: { id: string }) {
               <div className="flex flex-wrap gap-2">
                 {STATUSES.filter((status) => status !== ticket.status).map((status) => (
                   <ActionButton
+                    data-testid="mark"
                     permission="tickets.reply"
                     key={status}
                     variant="ghost"
@@ -318,6 +319,7 @@ function TicketRecord({ id }: { id: string }) {
                 }}
               >
                 <TextArea
+                  name="answer"
                   label={`Emailed to ${ticket.replyTo ?? "nobody (erased)"} as ${ticketNumber(ticket.number)}`}
                   rows={6}
                   maxLength={5000}
@@ -337,6 +339,7 @@ function TicketRecord({ id }: { id: string }) {
                   ]}
                 />
                 <ActionButton
+                  data-testid="send-the-answer"
                   permission="tickets.reply"
                   type="submit"
                   busy={sending}
@@ -400,7 +403,12 @@ function PrivacyRequest({ userId, onExport }: { userId: string; onExport: () => 
     <Section
       title="Privacy request"
       action={
-        <ActionButton permission="privacy.export" variant="ghost" onClick={onExport}>
+        <ActionButton
+          data-testid="start-an-export"
+          permission="privacy.export"
+          variant="ghost"
+          onClick={onExport}
+        >
           Start an export
         </ActionButton>
       }

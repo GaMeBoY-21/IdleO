@@ -67,6 +67,7 @@ export function Invites() {
   return (
     <AdminPage title="Invites" count={countOf(invites, (page) => page.invites)}>
       <ActionButton
+        data-testid="make-invite-codes"
         permission="invites.create"
         variant="ghost"
         className="self-start"
@@ -92,6 +93,7 @@ export function Invites() {
           <ul
             className="tabular grid grid-cols-1 gap-2 rounded-card border border-hairline bg-surface-1 p-4 text-body md:grid-cols-3"
             aria-label="New invite codes"
+            data-testid="new-codes"
           >
             {made.codes.map((code) => (
               <li key={code}>{code}</li>
@@ -109,12 +111,14 @@ export function Invites() {
           <div className="flex flex-wrap gap-2">
             <SmallSelect
               label="Unlocks"
+              name="unlocks"
               value={unlocks}
               onChange={(value) => setUnlocks(value as Unlocks)}
               options={KINDS}
             />
             <SmallField
               label="How many (1 to 200)"
+              name="count"
               value={count}
               onChange={setCount}
               inputMode="numeric"
@@ -170,7 +174,13 @@ export function Invites() {
               ["used", "Used"],
             ]}
           />
-          <SmallSelect label="Unlocks" value={kind} onChange={setKind} options={[["", "Any"], ...KINDS]} />
+          <SmallSelect
+            label="Unlocks"
+            name="unlocks"
+            value={kind}
+            onChange={setKind}
+            options={[["", "Any"], ...KINDS]}
+          />
         </div>
         <PagedView
           query={invites}

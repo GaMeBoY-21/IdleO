@@ -155,6 +155,7 @@ export function ListBar({
         {tags && can("notes.read") && (vocabulary.data?.tags.length ?? 0) > 0 && (
           <select
             aria-label="Tag"
+            name="tag"
             value={params.get(name("tag")) ?? ""}
             onChange={(event) =>
               write((next) => {
@@ -200,7 +201,12 @@ export function ListBar({
           .filter((view) => view.mine)
           .slice(0, 1)
           .map((view) => (
-            <Button key={view.id} variant="quiet" onClick={() => void remove(view.id)}>
+            <Button
+              key={view.id}
+              data-testid="delete-view"
+              variant="quiet"
+              onClick={() => void remove(view.id)}
+            >
               Delete “{view.name}”
             </Button>
           ))}
@@ -210,7 +216,9 @@ export function ListBar({
           open={saveOpen}
           onToggle={(event) => setSaveOpen(event.currentTarget.open)}
         >
-          <summary className="list-fold">Save view</summary>
+          <summary data-testid="save-view" className="list-fold">
+            Save view
+          </summary>
           {/* Only while open: a closed fold's fields would be in the page but out of the keyboard's reach. */}
           {saveOpen && (
             <form
@@ -226,6 +234,7 @@ export function ListBar({
                 View name
                 <input
                   id={id}
+                  name="view-name"
                   value={saving}
                   maxLength={80}
                   onChange={(event) => setSaving(event.target.value)}
@@ -240,14 +249,14 @@ export function ListBar({
                 />
                 Shared
               </label>
-              <Button type="submit" variant="secondary">
+              <Button data-testid="save" type="submit" variant="secondary">
                 Save
               </Button>
             </form>
           )}
         </details>
         {can("export.create") && (
-          <Button variant="ghost" onClick={() => setExporting(true)}>
+          <Button data-testid="export-csv" variant="ghost" onClick={() => setExporting(true)}>
             Export CSV
           </Button>
         )}

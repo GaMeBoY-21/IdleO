@@ -3,7 +3,17 @@ import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
 import * as admin from "./fixtures-admin";
 import { routes } from "./fixtures-admin-routes";
-import { codesShown, expectAccessible, fakeApi, onPhone, signIn, type Answer, watchConsole } from "./support";
+import {
+  adminTable,
+  codesShown,
+  expectAccessible,
+  fakeApi,
+  onPhone,
+  signIn,
+  type Answer,
+  watchConsole,
+  words,
+} from "./support";
 import { ADMIN_URL } from "./sites";
 
 // The console is the admin site's alone (ADR 0058): every address here is on it.
@@ -23,7 +33,7 @@ const SCREENS = [
 async function open(page: Page, path: string, overrides: Record<string, Answer> = {}) {
   await fakeApi(page, routes(overrides));
   await signIn(page, "asha", path);
-  await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible();
+  await expect(page.getByTestId("admin-nav")).toBeVisible();
 }
 
 let finish: () => void;
@@ -38,37 +48,36 @@ test.describe("keys", () => {
     page,
   }) => {
     await open(page, "/admin/");
-    await expect(page.getByRole("heading", { level: 1, name: "Control room" })).toBeVisible();
-    for (const [key, title] of [
-      ["i", "Inbox"],
-      ["u", "Users"],
-      ["h", "Hosts"],
-      ["s", "Sessions"],
-      ["m", "Money"],
-      ["a", "Approvals"],
-      ["c", "Control room"],
+    await expect(page.getByTestId("at-a-glance")).toBeVisible();
+    const at = (path: string) => expect(page).toHaveURL((url) => url.pathname === path);
+    for (const [key, path] of [
+      ["i", "/admin/inbox/"],
+      ["u", "/admin/users/"],
+      ["h", "/admin/hosts/"],
+      ["s", "/admin/sessions/"],
+      ["m", "/admin/money/"],
+      ["a", "/admin/approvals/"],
+      ["c", "/admin/"],
     ] as const) {
       await page.keyboard.press("g");
       await page.keyboard.press(key);
-      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      await at(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     }
     await page.keyboard.press("g");
     await page.keyboard.press("u");
-    await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
+    await at("/admin/users/");
     await page.keyboard.press("/");
     await expect(page.locator("main form[role=search] input").first()).toBeFocused();
     // Typing is typing: a key that means something elsewhere just goes in the field.
     await page.keyboard.type("gi");
-    await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
+    await at("/admin/users/");
     await page.locator("main form[role=search] input").first().blur();
     await page.keyboard.press("?");
-    const panel = page.getByRole("dialog", { name: "Keys and help" });
-    await expect(panel).toContainText("g then i");
-    await expect(panel).toContainText("Next, previous row");
-    await expect(panel.getByRole("link", { name: /For this screen/ })).toHaveAttribute(
-      "href",
-      /docs\/runbooks\/granting-credits\.md$/,
-    );
+    const panel = page.getByRole("dialog");
+    await expect(panel).toContainText(words("g then i"));
+    await expect(panel).toContainText(words("Next, previous row"));
+    await expect(panel.locator('a[href$="docs/runbooks/granting-credits.md"]')).toBeVisible();
     await expectAccessible(page);
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
@@ -76,7 +85,7 @@ test.describe("keys", () => {
 
   test("a list's keys work in any list: next, previous and open", async ({ page }) => {
     await open(page, "/admin/users/");
-    const table = page.getByRole("table", { name: "Users" });
+    const table = adminTable(page, "users");
     await expect(table.getByRole("row").nth(1)).toBeVisible();
     await page.keyboard.press("j");
     await expect(table.locator("tr[aria-current=true]")).toHaveCount(1);
@@ -86,7 +95,7 @@ test.describe("keys", () => {
 
   test("a sheet traps focus, Esc closes it and focus goes back", async ({ page }) => {
     await open(page, "/admin/flags/");
-    const trigger = page.getByRole("button", { name: /^Pause/ }).first();
+    const trigger = page.getByTestId("pause").first();
     await trigger.focus();
     await page.keyboard.press("Enter");
     const sheet = page.getByRole("dialog");
@@ -220,25 +229,21 @@ test.describe("the one table", () => {
         return { json: request.postDataJSON() as object };
       },
     });
-    const table = page.getByRole("table", { name: "Users" });
+    const table = adminTable(page, "users");
     const first = () => table.getByRole("columnheader").nth(1);
     // The selection column arrives with the admin's permissions and shifts every heading's place by one: wait for it.
     await expect(table.getByRole("checkbox").first()).toBeVisible();
     const before = await first().innerText();
-    const region = page.getByRole("region", { name: "Users" }).locator("..");
-    await region.getByText("Columns", { exact: true }).click();
-    const second = (await table.getByRole("columnheader").nth(2).innerText()).trim();
-    const name = second.charAt(0) + second.slice(1).toLowerCase();
-    await region.getByRole("button", { name: new RegExp(`Move ${name} earlier`, "i") }).click();
+    await page.getByTestId("columns").click();
+    const second = await table.getByRole("columnheader").nth(2).getAttribute("data-index");
+    const controls = page.locator(`fieldset [data-index="${second}"]`);
+    await controls.getByTestId("earlier").click();
     await expect(first()).not.toHaveText(before);
-    await region.getByRole("button", { name: new RegExp(`Pin ${name}`, "i") }).click();
+    await controls.getByTestId("pin").click();
     await expect(first()).toHaveCSS("position", "sticky");
-    await region.getByRole("button", { name: new RegExp(`Make ${name} wider`, "i") }).click();
-    await region.getByRole("button", { name: "Compact rows" }).click();
-    await expect(region.getByRole("button", { name: "Compact rows" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await controls.getByTestId("wider").click();
+    await page.getByTestId("compact-rows").click();
+    await expect(page.getByTestId("compact-rows")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => saved.length).toBeGreaterThanOrEqual(4);
     expect(saved.at(-1)).toMatchObject({ density: "compact", pinned: [expect.any(String)] });
     expect(Object.keys((saved.at(-1) as { widths: object }).widths)).toHaveLength(1);
@@ -251,8 +256,8 @@ test.describe("the one table", () => {
         json: { tables: { users: { order: [], widths: {}, pinned: ["Status"], density: "compact" } } },
       },
     });
-    const table = page.getByRole("table", { name: "Users" });
-    await expect(table.getByRole("columnheader").nth(1)).toContainText(/status/i);
+    const table = adminTable(page, "users");
+    await expect(table.getByRole("columnheader").nth(1)).toContainText(words(/status/i));
     await expect(table.getByRole("columnheader").nth(1)).toHaveCSS("position", "sticky");
     await expect(table.getByRole("columnheader").nth(2)).toHaveCSS("top", "0px");
   });
@@ -267,31 +272,25 @@ test.describe("the one table", () => {
         (request) =>
           new URL(request.url()).pathname === "/admin/v1/sessions" && request.url().includes("sort="),
       );
-    const table = page.getByRole("table", { name: "Sessions" });
+    const table = adminTable(page, "sessions");
     let request = asked();
-    await table.getByRole("button", { name: "State" }).click();
+    await table.locator('th[data-sort="state"] button').click();
     expect(new URL((await request).url()).searchParams.get("sort")).toBe("state:desc");
     request = asked();
-    await table.getByRole("button", { name: /Booked/ }).click({ modifiers: ["Shift"] });
+    await table.locator('th[data-sort="createdAt"] button').click({ modifiers: ["Shift"] });
     expect(new URL((await request).url()).searchParams.get("sort")).toBe("state:desc,createdAt:desc");
-    await expect(table.getByRole("button", { name: /Booked/ })).toContainText("2");
-    await expect(table.getByRole("columnheader", { name: /State/ })).toHaveAttribute(
-      "aria-sort",
-      "descending",
-    );
+    await expect(table.locator('th[data-sort="createdAt"] button')).toContainText("2");
+    await expect(table.locator('th[data-sort="state"]')).toHaveAttribute("aria-sort", "descending");
   });
 
   test("an id is copied with one click", async ({ page, context }, info) => {
     test.skip(onPhone(info), "a desktop's");
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await open(page, "/admin/sessions/");
-    await page
-      .getByRole("button", { name: /^Copy the id/ })
-      .first()
-      .click();
+    await page.getByTestId("copy-id").first().click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/^[0-9a-f-]{36}$/);
-    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    await expect(page.locator('[data-testid="copy-id"][data-state="copied"]')).toBeVisible();
   });
 });
 
@@ -309,45 +308,47 @@ test.describe("bulk from any list", () => {
       "/admin/v1/queue/bulk": { json: admin.bulkRunning },
       [`/admin/v1/queue/bulk/${admin.bulkRunning.id}`]: { json: admin.bulkRunning },
     });
-    await page
-      .getByRole("checkbox", { name: /^Select this row/ })
-      .first()
-      .check();
-    const bar = page.getByRole("region", { name: "1 selected" });
-    await expect(bar.getByLabel("Do").locator("option")).toHaveText(["Tag", "Warn"]);
-    await bar.getByLabel("Tag").fill("vip");
-    await bar.getByRole("button", { name: "Preview" }).click();
+    await page.getByTestId("select-row").first().check();
+    const bar = page.getByTestId("bulk");
+    const offered = bar.locator('[name="do"] option');
+    await expect(offered).toHaveCount(2);
+    expect(
+      await offered.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value)),
+    ).toEqual(["tag", "warn"]);
+    await bar.locator('[name="value"]').fill("vip");
+    await bar.getByTestId("preview").click();
     const sheet = page.getByRole("dialog");
     await expect(sheet).toBeVisible();
     expect(asked[0]).toMatchObject({ list: "users", action: { kind: "tag", tag: "vip" } });
-    await expect(sheet).toContainText("not tagged → tagged");
-    await sheet.getByLabel("Reason").fill("Tagging our best renters");
-    await sheet.getByLabel(/to confirm$/).fill("1");
-    await sheet.getByRole("button", { name: "Run it" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Finished" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(sheet).toContainText(words("not tagged → tagged"));
+    await sheet.locator('[name="reason"]').fill("Tagging our best renters");
+    await sheet.getByTestId("typed").fill("1");
+    await sheet.getByTestId("confirm").click();
+    await expect(page.getByRole("status").filter({ hasText: words("Finished") })).toBeVisible();
+    await expect(page.getByTestId("undo")).toBeVisible();
 
     await page.keyboard.press("g");
     await page.keyboard.press("a");
-    await expect(page.getByRole("heading", { level: 1, name: "Approvals" })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: /^Select this row/ })).toHaveCount(0);
+    await expect(page).toHaveURL((url) => url.pathname === "/admin/approvals/");
+    await expect(adminTable(page, "approvals")).toBeVisible();
+    await expect(page.getByTestId("select-row")).toHaveCount(0);
   });
 });
 
 test.describe("on a phone, for an incident", () => {
-  for (const [path, heading] of [
-    ["/admin/inbox/", "Inbox"],
-    ["/admin/approvals/", "Approvals"],
-    ["/admin/markets/", "Countries"],
-    ["/admin/sanctions/", "Sanctions"],
-    ["/admin/flags/", "Flags"],
-    ["/admin/", "Control room"],
+  for (const path of [
+    "/admin/inbox/",
+    "/admin/approvals/",
+    "/admin/markets/",
+    "/admin/sanctions/",
+    "/admin/flags/",
+    "/admin/",
   ] as const) {
-    test(`${heading} fits at 390 px, nothing sideways, every control big enough`, async ({ page }, info) => {
+    test(`${path} fits at 390 px, nothing sideways, every control big enough`, async ({ page }, info) => {
       test.skip(!onPhone(info), "a phone's");
       await page.setViewportSize({ width: 390, height: 844 });
       await open(page, path);
-      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(sideways, "the page scrolls sideways by").toBeLessThanOrEqual(0);
@@ -370,7 +371,7 @@ test.describe("on a phone, for an incident", () => {
     test.skip(!onPhone(info), "a phone's");
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, "/admin/");
-    const checks = page.getByRole("list", { name: "The control plane's checks" });
+    const checks = page.getByTestId("checks");
     await expect(checks).toBeVisible();
     const box = await checks.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
@@ -382,10 +383,7 @@ test.describe("motion", () => {
     test.skip(onPhone(info), "a desktop's");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "/admin/flags/");
-    await page
-      .getByRole("button", { name: /^Pause/ })
-      .first()
-      .click();
+    await page.getByTestId("pause").first().click();
     const name = await page
       .getByRole("dialog")
       .evaluate((element) => getComputedStyle(element).animationDuration);

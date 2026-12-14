@@ -34,6 +34,7 @@ export function Notices() {
       >
         <TextArea
           label="Account ids, one per line"
+          name="accounts"
           rows={4}
           value={people}
           onChange={(event) => setPeople(event.target.value)}
@@ -41,18 +42,25 @@ export function Notices() {
         />
         <Field
           label="Subject"
+          name="subject"
           value={subject}
           maxLength={200}
           onChange={(event) => setSubject(event.target.value)}
         />
         <TextArea
           label="The notice"
+          name="notice"
           rows={10}
           maxLength={10000}
           value={body}
           onChange={(event) => setBody(event.target.value)}
         />
-        <ActionButton permission="notices.publish" className="self-start" onClick={() => setConfirming(true)}>
+        <ActionButton
+          data-testid="email-the-notice"
+          permission="notices.publish"
+          className="self-start"
+          onClick={() => setConfirming(true)}
+        >
           Email the notice
         </ActionButton>
         {result && (

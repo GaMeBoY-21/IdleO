@@ -49,7 +49,7 @@ export function Gate({ children }: { children: ReactNode }) {
   }
   if (status.data === undefined) {
     return (
-      <GateFrame title="Admin">
+      <GateFrame title="Admin" step="error">
         <ErrorState
           error={status.error}
           what="the admin console"
@@ -73,10 +73,22 @@ export function Gate({ children }: { children: ReactNode }) {
   );
 }
 
-function GateFrame({ title, children }: { title: string; children: ReactNode }) {
+function GateFrame({
+  title,
+  step,
+  children,
+}: {
+  title: string;
+  /** Where the way in is, for tests and tools: enrol, recovery-codes, sign-in or error. */
+  step: string;
+  children: ReactNode;
+}) {
   useTitle(`${title} · Admin`);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-narrow flex-col justify-center gap-6 px-4 py-12">
+    <main
+      className="mx-auto flex min-h-dvh max-w-narrow flex-col justify-center gap-6 px-4 py-12"
+      data-step={step}
+    >
       <PageTitle variant="dense">{title}</PageTitle>
       {children}
     </main>
@@ -125,19 +137,20 @@ function Enrol() {
 
   if (saved !== null) {
     return (
-      <GateFrame title="Save your recovery codes">
+      <GateFrame title="Save your recovery codes" step="recovery-codes">
         <p className="text-small text-ink-subtle">
           Each works once if you lose your phone. Copy them now: you won&apos;t see them again.
         </p>
         <ol
           className="tabular grid grid-cols-2 gap-2 rounded-card border border-hairline bg-surface-1 p-4 text-body"
           aria-label="Recovery codes"
+          data-testid="recovery-codes"
         >
           {saved.recoveryCodes.map((recovery) => (
             <li key={recovery}>{recovery}</li>
           ))}
         </ol>
-        <Button large block onClick={() => start(saved.token)}>
+        <Button large block onClick={() => start(saved.token)} data-testid="saved">
           I&apos;ve saved them
         </Button>
       </GateFrame>
@@ -165,7 +178,7 @@ function Enrol() {
   };
 
   return (
-    <GateFrame title="Set up your authenticator">
+    <GateFrame title="Set up your authenticator" step="enrol">
       <p className="text-small text-ink-subtle">Scan this with an authenticator app, then type its code.</p>
       {secret.data ? (
         <div className="flex flex-col items-start gap-2">
@@ -197,7 +210,14 @@ function Enrol() {
           error={touched && !isTotp(code) ? "Type the 6 digits your app shows." : null}
         />
         <Problem error={error} />
-        <Button type="submit" large block busy={busy} disabled={secret.data === undefined}>
+        <Button
+          data-testid="check-the-code"
+          type="submit"
+          large
+          block
+          busy={busy}
+          disabled={secret.data === undefined}
+        >
           Check the code
         </Button>
       </form>
@@ -255,9 +275,9 @@ function Check({ passkeys }: { passkeys: number }) {
 
   if (usePasskey) {
     return (
-      <GateFrame title="Admin sign-in">
+      <GateFrame title="Admin sign-in" step="sign-in">
         <Problem error={error} />
-        <Button large block busy={busy} onClick={() => void signInWithPasskey()}>
+        <Button data-testid="use-my-passkey" large block busy={busy} onClick={() => void signInWithPasskey()}>
           Use my passkey
         </Button>
         <Button variant="quiet" onClick={() => setUsePasskey(false)}>
@@ -268,7 +288,7 @@ function Check({ passkeys }: { passkeys: number }) {
   }
 
   return (
-    <GateFrame title="Admin sign-in">
+    <GateFrame title="Admin sign-in" step="sign-in">
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -289,11 +309,12 @@ function Check({ passkeys }: { passkeys: number }) {
           }
         />
         <Problem error={error} />
-        <Button type="submit" large block busy={busy}>
+        <Button data-testid="sign-in" type="submit" large block busy={busy}>
           Sign in
         </Button>
         <Button
           variant="quiet"
+          data-testid="other-kind"
           onClick={() => {
             setKind(kind === "totp" ? "recovery" : "totp");
             setCode("");

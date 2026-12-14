@@ -115,7 +115,13 @@ function SessionSearch({ user, host }: { user: string; host: string }) {
           setAsked({ ...form, session: form.session.trim(), user: form.user.trim(), host: form.host.trim() })
         }
       >
-        <SmallField label="Session id" takes="id" value={form.session} onChange={set("session")} />
+        <SmallField
+          label="Session id"
+          name="session"
+          takes="id"
+          value={form.session}
+          onChange={set("session")}
+        />
         <SmallField label="Renter id" takes="id" value={form.user} onChange={set("user")} />
         <SmallField label="Host id" takes="id" value={form.host} onChange={set("host")} />
         <SmallSelect
@@ -276,6 +282,7 @@ function SessionRecord({ id }: { id: string }) {
                   className="self-start"
                   onClick={() => setStopping(true)}
                   disabled={summary.state === "FINISHING"}
+                  data-testid="force-stop"
                 >
                   {summary.state === "FINISHING" ? "Stopping…" : "Force stop"}
                 </ActionButton>
@@ -298,7 +305,7 @@ function SessionRecord({ id }: { id: string }) {
                   await client.invalidateQueries({ queryKey: [ADMIN] });
                 }}
               />
-              <Section title="Timeline">
+              <Section title="Timeline" testId="timeline">
                 <Timeline events={found.timeline} />
               </Section>
               <Section title="Attempts">
@@ -307,6 +314,7 @@ function SessionRecord({ id }: { id: string }) {
                 ) : (
                   <Table
                     caption="Attempts"
+                    name="attempts"
                     columns={["Attempt", "Host", "Price", "Ran from", "Ended", "Stop asked"]}
                   >
                     {found.attempts.map((attempt) => (

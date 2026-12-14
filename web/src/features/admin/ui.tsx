@@ -99,6 +99,7 @@ export function countOf<P>(
 }
 
 export function Section({
+  testId,
   title,
   children,
   action,
@@ -109,10 +110,12 @@ export function Section({
   action?: ReactNode;
   /** What the section is about, behind a "?" beside its title. */
   help?: ReactNode;
+  /** Where a test finds it, when its title is words that change. */
+  testId?: string;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
+    <section aria-labelledby={id} data-testid={testId} className="flex flex-col gap-4">
       <SectionHeader id={id} action={action} description={help}>
         {title}
       </SectionHeader>
@@ -124,7 +127,7 @@ export function Section({
 /** A loading table: its header and `rows` grey rows, each a row's height, announced as loading `what`. */
 export function TableSkeleton({ what, rows = 5 }: { what: string; rows?: number }) {
   return (
-    <div role="status" aria-label={`Loading ${what}`} className="flex flex-col gap-1">
+    <div role="status" aria-label={`Loading ${what}`} data-testid="loading" className="flex flex-col gap-1">
       {Array.from({ length: rows + 1 }, (_, index) => (
         <Skeleton key={index} className="h-11 w-full" />
       ))}
@@ -189,6 +192,7 @@ export function QueryView<T>({
           className="self-start"
           busy={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
+          data-testid="show-more"
         >
           Show more
         </Button>
@@ -236,6 +240,7 @@ export function PagedView<P, T>({
           className="self-start"
           busy={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
+          data-testid="show-more"
         >
           Show more
         </Button>
@@ -315,6 +320,8 @@ function CopyId({ value }: { value: string }) {
     <button
       type="button"
       aria-label={copied ? "Copied" : `Copy the id …${value.slice(-8)}`}
+      data-testid="copy-id"
+      data-state={copied ? "copied" : undefined}
       title="Copy the whole id"
       onClick={() => {
         void navigator.clipboard.writeText(value).then(() => {
@@ -365,6 +372,7 @@ export const isId = (value: string) => new RegExp(`^${ID}$`).test(value);
 /** One small labelled field of a search form, or of a sheet: its width at most, never wider than the screen. */
 export function SmallField({
   label,
+  name,
   value,
   onChange,
   placeholder,
@@ -376,6 +384,8 @@ export function SmallField({
   width = "w-56",
 }: {
   label: string;
+  /** Its name in the form, which tests and tools find it by. */
+  name?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -395,6 +405,7 @@ export function SmallField({
       </label>
       <input
         id={id}
+        name={name}
         type={type}
         {...(takes ? TAKES[takes] : {})}
         required={required}
@@ -415,12 +426,15 @@ export function SmallField({
 /** One small labelled choice of a search form. */
 export function SmallSelect({
   label,
+  name,
   value,
   onChange,
   options,
   required = false,
 }: {
   label: string;
+  /** Its name in the form, which tests and tools find it by. */
+  name?: string;
   value: string;
   onChange: (value: string) => void;
   options: [string, string][];
@@ -435,6 +449,7 @@ export function SmallSelect({
       </label>
       <select
         id={id}
+        name={name}
         value={value}
         required={required}
         onChange={(event) => onChange(event.target.value)}

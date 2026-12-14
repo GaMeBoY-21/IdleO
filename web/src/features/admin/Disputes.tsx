@@ -174,13 +174,19 @@ function DisputeRecord({ id }: { id: string }) {
             {found.dispute.state === "open" && (
               <div className="flex flex-wrap gap-2">
                 <ActionButton
+                  data-testid="refund"
                   permission="disputes.refund"
                   variant="primary"
                   onClick={() => setAction("refund")}
                 >
                   Refund
                 </ActionButton>
-                <ActionButton permission="disputes.decide" variant="ghost" onClick={() => setAction("none")}>
+                <ActionButton
+                  data-testid="no-refund"
+                  permission="disputes.decide"
+                  variant="ghost"
+                  onClick={() => setAction("none")}
+                >
                   No refund
                 </ActionButton>
               </div>
@@ -204,6 +210,7 @@ function DisputeRecord({ id }: { id: string }) {
               extra={
                 <>
                   <SmallField
+                    name="amount"
                     label={`Amount in ${currencySign(found.session.currency)}`}
                     value={rupees}
                     onChange={setRupees}
@@ -323,7 +330,7 @@ function Summary({ found }: { found: AdminDispute }) {
         </p>
       </Section>
       {dispute.state !== "open" && (
-        <Section title="How it was decided">
+        <Section title="How it was decided" testId="decided">
           <KeyValueList items={decision(dispute)} />
         </Section>
       )}
@@ -380,12 +387,12 @@ function Evidence({ found }: { found: AdminDispute }) {
   });
   return (
     <>
-      <Section title="Timeline">
+      <Section title="Timeline" testId="timeline">
         <QueryView query={session} what="the session's timeline" skeleton={<TimelineSkeleton />}>
           {(record) => <Timeline events={record.timeline} />}
         </QueryView>
       </Section>
-      <Section title="Minutes and charges">
+      <Section title="Minutes and charges" testId="minutes">
         {usage.isError && !usage.isFetching && found.session.startedAt == null ? (
           <Empty title="No minutes were metered">It never ran, so nothing was charged for it.</Empty>
         ) : (
@@ -422,6 +429,7 @@ function Minutes({ usage }: { usage: AdminUsage }) {
       {summary.unusual.length > 0 && (
         <Table
           caption="Minutes that weren't charged in the usual way"
+          name="unusual-minutes"
           columns={["Minute", "Agent", "Lease", "Charged", "Waived"]}
         >
           {summary.unusual.map((minute) => (
@@ -442,6 +450,7 @@ function Minutes({ usage }: { usage: AdminUsage }) {
       {usage.settlements.length > 0 && (
         <Table
           caption="Settlements"
+          name="report-settlements"
           columns={["Window", "Minutes", "Charged", "Host's share", "Commission", "Settled"]}
         >
           {usage.settlements.map((settlement) => (
@@ -467,6 +476,7 @@ function Minutes({ usage }: { usage: AdminUsage }) {
       {usage.waivers.length > 0 && (
         <Table
           caption="Waivers for a lost host"
+          name="lost-host-waivers"
           columns={["Attempt", "Waived from", "Refunded minutes", "Refunded"]}
         >
           {usage.waivers.map((waiver) => (
@@ -504,6 +514,7 @@ function FlagHost({
     <label className="flex min-h-touch items-center gap-2 text-small">
       <input
         type="checkbox"
+        name="flag-host"
         className="size-5"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
@@ -521,7 +532,7 @@ function HostRecord({ found }: { found: AdminDispute }) {
     return null;
   }
   return (
-    <Section title="The host's record">
+    <Section title="The host's record" testId="host-record">
       <p className="text-small">
         <Link href={`/admin/hosts/?id=${hostId}`} className="tabular underline-offset-4 hover:underline">
           {hostId}
@@ -529,7 +540,11 @@ function HostRecord({ found }: { found: AdminDispute }) {
         has {found.hostFlags.length === 0 ? "no flags" : `${found.hostFlags.length} flag(s)`} from reports.
       </p>
       {found.hostFlags.length > 0 && (
-        <Table caption="Flags on the host's record" columns={["Flagged", "By", "Why", "Report"]}>
+        <Table
+          caption="Flags on the host's record"
+          name="host-flags"
+          columns={["Flagged", "By", "Why", "Report"]}
+        >
           {found.hostFlags.map((flag) => (
             <Row key={flag.id}>
               <Cell>

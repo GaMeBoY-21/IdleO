@@ -244,11 +244,17 @@ function UserRecord({ id }: { id: string }) {
             />
             <div className="flex flex-wrap gap-2">
               {found.status === "suspended" ? (
-                <ActionButton permission="users.unsuspend" variant="ghost" onClick={() => open("unsuspend")}>
+                <ActionButton
+                  data-testid="reinstate"
+                  permission="users.unsuspend"
+                  variant="ghost"
+                  onClick={() => open("unsuspend")}
+                >
                   Reinstate
                 </ActionButton>
               ) : (
                 <ActionButton
+                  data-testid="suspend"
                   permission="users.suspend"
                   variant="ghost"
                   onClick={() => open("suspend")}
@@ -258,6 +264,7 @@ function UserRecord({ id }: { id: string }) {
                 </ActionButton>
               )}
               <ActionButton
+                data-testid="sign-out-everywhere"
                 permission="users.suspend"
                 variant="ghost"
                 onClick={() => setSigningOut(true)}
@@ -265,7 +272,12 @@ function UserRecord({ id }: { id: string }) {
               >
                 Sign out everywhere
               </ActionButton>
-              <ActionButton permission="money.adjust" variant="ghost" onClick={() => open("grant")}>
+              <ActionButton
+                data-testid="grant-credit"
+                permission="money.adjust"
+                variant="ghost"
+                onClick={() => open("grant")}
+              >
                 Grant credit
               </ActionButton>
               <Link href={`/admin/sessions/?user=${found.id}`} className={buttonClasses("ghost")}>
@@ -277,7 +289,12 @@ function UserRecord({ id }: { id: string }) {
               >
                 Their wallet in the ledger
               </Link>
-              <ActionButton permission="privacy.legal-order" variant="quiet" onClick={() => setErasing(true)}>
+              <ActionButton
+                data-testid="erase-under-a-legal"
+                permission="privacy.legal-order"
+                variant="quiet"
+                onClick={() => setErasing(true)}
+              >
                 Erase under a legal order
               </ActionButton>
             </div>
@@ -337,6 +354,7 @@ function UserRecord({ id }: { id: string }) {
                 action === "suspend" ? (
                   <SmallSelect
                     label="Why"
+                    name="cause"
                     value={cause}
                     onChange={setCause}
                     options={[
@@ -377,6 +395,7 @@ function UserRecord({ id }: { id: string }) {
               confirm="Grant credit"
               extra={
                 <SmallField
+                  name="amount"
                   label={`Amount in ${currencySign(found.currency)}`}
                   value={rupees}
                   onChange={setRupees}
@@ -438,6 +457,7 @@ function UserRecord({ id }: { id: string }) {
                     <Cell>
                       {grant.reversalId === null && (
                         <ActionButton
+                          data-testid="reverse"
                           permission="money.adjust"
                           variant="quiet"
                           onClick={() => open({ reverse: grant })}

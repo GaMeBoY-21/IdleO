@@ -25,6 +25,7 @@ export function CodeField({
       </label>
       <input
         id={id}
+        name={kind}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         inputMode={totp ? "numeric" : "text"}

@@ -34,17 +34,21 @@ export function Tax() {
         title="The CA's files"
         help="Quarterly files cover the month's quarter. Send them to the CA through the company's secure channel, never email. The formats wait on the CA's confirmation (CA(confirm))."
         action={
-          <ActionButton permission="tax.export" onClick={() => setAsking("ca-pack")}>
+          <ActionButton
+            permission="tax.export"
+            onClick={() => setAsking("ca-pack")}
+            data-testid="ask-for-ca-pack"
+          >
             Ask for the month&apos;s CA pack
           </ActionButton>
         }
       >
         <div className="flex">
-          <SmallField label="Month" takes="month" required value={month} onChange={setMonth} />
+          <SmallField label="Month" name="month" takes="month" required value={month} onChange={setMonth} />
         </div>
         <QueryView query={exports} what="the CA's files">
           {(found) => (
-            <Table caption="The CA's files" columns={EXPORT_COLUMNS}>
+            <Table caption="The CA's files" name="ca-files" columns={EXPORT_COLUMNS}>
               {found.exports.map((file) => (
                 <Row key={file.name}>
                   <Cell>{file.name}</Cell>
@@ -73,7 +77,7 @@ export function Tax() {
           empty={<Empty title="No pack yet" />}
         >
           {(found) => (
-            <Table caption="Packs made" columns={PACK_COLUMNS}>
+            <Table caption="Packs made" name="packs" columns={PACK_COLUMNS}>
               {found.packs.map((pack) => (
                 <Row key={pack.manifestSha256 + pack.at}>
                   <Cell className="tabular">{pack.month}</Cell>

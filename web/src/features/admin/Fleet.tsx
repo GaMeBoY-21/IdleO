@@ -87,6 +87,7 @@ function Rollouts() {
         {(list) => (
           <Table
             caption="Rollouts"
+            name="rollouts"
             columns={[
               "Release",
               "Hosts offered",
@@ -135,6 +136,7 @@ function Rollouts() {
                   <div className="flex flex-wrap gap-2">
                     {!item.paused && (
                       <ActionButton
+                        data-testid="pause"
                         permission="rollouts.pause"
                         variant="ghost"
                         onClick={() => setActing({ rollout: item, action: "pause" })}
@@ -149,6 +151,7 @@ function Rollouts() {
                           setStep(String(STEPS.find((each) => Number(each) > item.percent) ?? item.percent));
                           setActing({ rollout: item, action: "widen" });
                         }}
+                        data-testid="widen"
                       >
                         {item.paused ? "Run again" : "Widen"}
                       </ActionButton>
@@ -175,6 +178,7 @@ function Rollouts() {
           acting?.action === "widen" ? (
             <SmallSelect
               label="Share of hosts"
+              name="share"
               value={step}
               onChange={setStep}
               options={STEPS.filter((each) => Number(each) >= (rollout?.percent ?? 0)).map((each) => [
@@ -248,7 +252,7 @@ function Summary() {
 /** One kind's counts, each value a link to the hosts that have it. */
 function Counts({ caption, counts, param }: { caption: string; counts: Count[]; param: string }) {
   return (
-    <Table caption={caption} columns={["Value", "Hosts"]}>
+    <Table caption={caption} name={param} columns={["Value", "Hosts"]}>
       {counts.map((count) => (
         <Row key={count.value}>
           <Cell>
@@ -418,7 +422,9 @@ function Hosts() {
         onOpenChange={(open) => !open && setNotifying(null)}
         title={`Notify ${notifying?.length ?? 0} owners?`}
         change="Emailed to the hosts listed. Over 20 needs another admin."
-        extra={<SmallField label="Subject" value={subject} onChange={setSubject} width="w-72" />}
+        extra={
+          <SmallField label="Subject" name="subject" value={subject} onChange={setSubject} width="w-72" />
+        }
         confirm="Send the notice"
         onConfirm={async (reason) => {
           if (subject.trim() === "") {
