@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import * as data from "./fixtures";
-import { fakeApi, fakeStorage, keep, slowly, snapshot, type Answer } from "./support";
+import { fakeApi, fakeStorage, keep, linkTo, region, slowly, snapshot, words, type Answer } from "./support";
 
 /**
  * The laptop recording for the review gallery (e2e/recording.spec.ts has the phone ones): booking, from picking a
@@ -70,33 +70,41 @@ test("booking, from template to outputs", async ({ page }) => {
   await fakeApi(page, api);
   await fakeStorage(page, { delayMs: 700 });
   await page.goto("/sign-in/");
-  await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const email = page.getByTestId("email-form");
+  await email.locator('[name="email"]').fill("asha@example.com");
+  await email.locator('button[type="submit"]').click();
   await page.waitForURL((url) => url.pathname === "/");
   await page.goto("/book/");
   await slowly(page, 1200);
-  await page.getByRole("link", { name: /^Fine-tune a model/ }).click();
+  await linkTo(page, "/book/?service=fine-tune").click();
   await slowly(page);
-  const model = page.getByRole("region", { name: "Your model", exact: true });
-  await model.getByText("From My files").click();
+  const model = region(page, "input-model");
+  await model.locator('input[value="files"]').check();
   await slowly(page, 600);
-  await model.getByRole("button", { name: /^my-llm-7b\// }).click();
+  await model
+    .getByTestId("my-files")
+    .getByRole("button")
+    .filter({ hasText: words("my-llm-7b/") })
+    .click();
   await slowly(page, 600);
   await page.getByTestId("data-file").setInputFiles({
     name: "support-chats.jsonl",
     mimeType: "application/jsonl",
     buffer: Buffer.alloc(12 * MIB, 7),
   });
-  await expect(page.getByText("12 MB · in My files")).toBeVisible({ timeout: 20_000 });
+  await expect(region(page, "input-data").getByTestId("upload-line")).toHaveAttribute("data-phase", "ready", {
+    timeout: 20_000,
+  });
   await slowly(page);
-  await page.getByRole("button", { name: /^Quick/ }).click();
-  await expect(page.getByText(/is held while it runs/)).toBeVisible();
+  await region(page, "preset-thoroughness").locator('button[value="quick"]').click();
+  await expect(page.getByTestId("request")).toBeEnabled();
   await slowly(page, 2000);
-  await page.getByRole("button", { name: "Request a GPU" }).click();
-  await expect(page.getByTestId("state-chip").first()).toHaveText("Running", { timeout: 20_000 });
+  await page.getByTestId("request").click();
+  const session = page.getByTestId("session");
+  await expect(session).toHaveAttribute("data-state", "RUNNING", { timeout: 20_000 });
   await slowly(page, 3000);
-  await expect(page.getByTestId("state-chip").first()).toHaveText("Completed", { timeout: 20_000 });
-  await page.getByRole("link", { name: "Download outputs" }).click();
+  await expect(session).toHaveAttribute("data-state", "COMPLETED", { timeout: 20_000 });
+  await page.getByTestId("download-all").click();
   await slowly(page, 2500);
   await keep(page, "booking-from-template-to-outputs--laptop");
 });

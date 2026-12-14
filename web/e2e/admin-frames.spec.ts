@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
 import * as admin from "./fixtures-admin";
 import { routes } from "./fixtures-admin-routes";
-import { fakeApi, signIn, type Answer } from "./support";
+import { adminTable, fakeApi, signIn, type Answer } from "./support";
 import { ADMIN_URL } from "./sites";
 
 // The console is the admin site's alone (ADR 0058): every address here is on it.
@@ -16,7 +16,7 @@ test.use({ baseURL: ADMIN_URL });
 async function open(page: Page, path: string, overrides: Record<string, Answer> = {}) {
   await fakeApi(page, routes(overrides));
   await signIn(page, "asha", path);
-  await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible();
+  await expect(page.getByTestId("admin-nav")).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -33,11 +33,11 @@ test("10,000 rows are windowed and scroll with no frame over 50 ms", async ({ pa
   await open(page, "/admin/sessions/", {
     "/admin/v1/sessions": { json: { sessions: many, nextCursor: null } },
   });
-  const region = page.getByRole("region", { name: "Sessions" });
+  const region = page.locator('[data-table="sessions"]');
   await expect(region.locator("tr[data-row-key]").first()).toBeVisible();
   const inPage = await region.locator("tr[data-row-key]").count();
   expect(inPage, "rows in the page").toBeLessThan(100);
-  await expect(page.getByRole("table", { name: "Sessions" })).toHaveAttribute("aria-rowcount", "10001");
+  await expect(adminTable(page, "sessions")).toHaveAttribute("aria-rowcount", "10001");
   /** The longest frame while scrolling `pixels` a frame for 4 seconds. */
   const worstFrame = (pixels: number) =>
     region.evaluate(async (element, step) => {

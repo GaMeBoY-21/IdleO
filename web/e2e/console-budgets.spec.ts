@@ -37,17 +37,17 @@ function code(secret: string): string {
 
 async function enter(page: Page): Promise<void> {
   await signIn(page, process.env.E2E_ADMIN_USER!, "/admin/");
-  await expect(page.getByRole("heading", { level: 1, name: "Set up your authenticator" })).toBeVisible();
-  const secret = (await page.getByText(/^[A-Z2-7]{32}$/).textContent())!;
+  await expect(page.locator('main[data-step="enrol"]')).toBeVisible();
+  const secret = (await page.getByTestId("secret").textContent())!.trim();
   // A code typed near a step's end may land in the next.
   const into = (Date.now() / 1000) % 30;
   if (into > 24) {
     await page.waitForTimeout((30 - into + 0.5) * 1000);
   }
-  await page.getByLabel("Code from your authenticator app").fill(code(secret));
-  await page.getByRole("button", { name: "Check the code" }).click();
-  await page.getByRole("button", { name: "I've saved them" }).click();
-  await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible({ timeout: 30_000 });
+  await page.locator('[name="totp"]').fill(code(secret));
+  await page.getByTestId("check-the-code").click();
+  await page.getByTestId("saved").click();
+  await expect(page.getByTestId("admin-nav")).toBeVisible({ timeout: 30_000 });
 }
 
 declare global {

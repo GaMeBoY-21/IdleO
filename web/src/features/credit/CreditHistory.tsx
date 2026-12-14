@@ -104,7 +104,8 @@ export function CreditHistory() {
         >
           History
         </SectionHeader>
-        {history.data ? (
+        {/* With its receipts, or knowing they failed: a receipt arriving later would widen its column and move the rows. */}
+        {history.data && !invoices.isPending ? (
           <div className="flex flex-col gap-4">
             {history.data.pages[0]?.entries.length === 0 ? (
               <EmptyState title="No credit yet">Credit and charges show here.</EmptyState>

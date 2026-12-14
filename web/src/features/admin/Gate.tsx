@@ -184,7 +184,9 @@ function Enrol() {
         <div className="flex flex-col items-start gap-2">
           <QrCode value={secret.data.otpauthUri} label="QR code of your authenticator secret" />
           <p className="text-caption text-ink-subtle">Or type this secret into the app:</p>
-          <p className="tabular text-small font-medium break-all">{secret.data.secret}</p>
+          <p data-testid="secret" className="tabular text-small font-medium break-all">
+            {secret.data.secret}
+          </p>
         </div>
       ) : secret.isPending ? (
         <Skeleton className="size-56" />

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import * as data from "./fixtures";
 import * as publicData from "./fixtures-public";
 import * as credit from "./fixtures-credit";
@@ -9,7 +9,7 @@ import * as support from "./fixtures-support";
 import * as trust from "./fixtures-trust";
 import { hostingApi } from "./hosting-api";
 import { HOST_URL } from "./sites";
-import { fakeApi, recordLayoutShifts, signIn, type Answer } from "./support";
+import { fakeApi, linkTo, recordLayoutShifts, region, signIn, words, type Answer } from "./support";
 
 /**
  * No screen moves while it loads (web/DESIGN.md "Motion": cumulative layout shift 0). Each screen is opened
@@ -46,104 +46,170 @@ async function waitForKeptAccount(page: Page): Promise<void> {
   await expect.poll(kept, { timeout: 5_000 }).toContain('"kept-me"');
 }
 
-const screens = [
+/** Each screen's `ready` is what arrives last, found by its place, id or state; by its words only where they're data. */
+const screens: {
+  name: string;
+  path: string;
+  site?: string;
+  ready: (page: Page) => Locator;
+  routes?: Record<string, Answer>;
+}[] = [
   // The phone's "Book again" tile, and the laptop's "Run again" in the recent sessions: both come with the sessions.
-  { name: "home", path: "/", ready: () => /Book again|Run again/ },
-  { name: "credit", path: "/credit/", ready: () => "Show more" },
-  { name: "a completed session", path: `/session/?id=${data.completed.id}`, ready: () => "result.json" },
+  { name: "home", path: "/", ready: (page) => page.getByRole("main").locator('a[href*="from="]') },
+  { name: "credit", path: "/credit/", ready: (page) => page.getByTestId("show-more") },
+  {
+    name: "a completed session",
+    path: `/session/?id=${data.completed.id}`,
+    ready: (page) => region(page, "outputs-title").locator("li a"),
+  },
   {
     name: "a running session",
     path: `/session/?id=${data.running.id}`,
-    ready: () => "Last checkpoint saved",
+    ready: (page) => page.getByText(words(/^Last checkpoint saved/)),
   },
   {
     name: "a session finding its GPU",
     path: `/session/?id=${data.finding.id}`,
-    ready: () => "Cancel request",
+    ready: (page) => page.getByTestId("cancel-request"),
   },
-  { name: "all sessions", path: "/sessions/?show=ended", ready: () => "Show more" },
-  { name: "book", path: "/book/", ready: () => "Run your code" },
-  { name: "book, a service", path: "/book/?service=fine-tune", ready: () => "≈ ₹3–8" },
-  { name: "my files", path: "/files/", ready: () => "my-llm-7b/" },
-  { name: "hosting", path: "/", site: HOST_URL, ready: () => "Add a laptop" },
+  { name: "all sessions", path: "/sessions/?show=ended", ready: (page) => page.getByTestId("show-more") },
+  { name: "book", path: "/book/", ready: (page) => linkTo(page, "/book/?service=run-code") },
+  {
+    name: "book, a service",
+    path: "/book/?service=fine-tune",
+    ready: (page) =>
+      region(page, "preset-thoroughness").locator('button[value="standard"]').filter({ hasText: "≈ ₹3–8" }),
+  },
+  { name: "my files", path: "/files/", ready: (page) => page.getByText(words("my-llm-7b/")) },
+  {
+    name: "hosting",
+    path: "/",
+    site: HOST_URL,
+    ready: (page) => linkTo(page, "/add/").filter({ visible: true }),
+  },
   {
     name: "a running laptop",
     path: `/laptop/?id=${hosting.ROG.id}`,
     site: HOST_URL,
-    ready: () => "Pause hosting",
+    ready: (page) => page.getByTestId("pause"),
   },
   {
     name: "a laptop's price",
     path: `/laptop/price/?id=${hosting.ROG.id}`,
     site: HOST_URL,
-    ready: () => "One session at a time",
+    ready: (page) => page.getByText(words("One session at a time, so your laptop stays usable.")),
   },
   {
     name: "what a laptop ran",
     path: `/sessions/?id=${hosting.ROG.id}`,
     site: HOST_URL,
-    ready: () => "Fine-tuning · 18 min",
+    ready: (page) => page.getByRole("main").locator('li[data-state="running"]'),
   },
-  { name: "earnings", path: "/earnings/", site: HOST_URL, ready: () => "Given back for lost time" },
+  {
+    name: "earnings",
+    path: "/earnings/",
+    site: HOST_URL,
+    ready: (page) => region(page, "history-title").getByRole("listitem"),
+  },
   // The payouts' tiles arrive after the paint, each drawn first at its own height (ADR 0040).
-  { name: "payouts", path: "/payouts/", site: HOST_URL, ready: () => "Didn't go through" },
-  { name: "laptops", path: "/laptops/", site: HOST_URL, ready: () => "Nikki's ROG Strix" },
-  { name: "host help", path: "/help/", site: HOST_URL, ready: () => "The Windows app" },
-  { name: "payout details", path: "/payout-details/", site: HOST_URL, ready: () => "Payouts go here" },
-  { name: "account", path: "/account/", ready: () => "New device sign-in" },
-  { name: "API keys", path: "/account/keys/", ready: () => "Dashboard" },
-  { name: "reports", path: "/account/reports/", ready: () => "It ran at the speed of its GPU." },
+  {
+    name: "payouts",
+    path: "/payouts/",
+    site: HOST_URL,
+    ready: (page) => region(page, "payout-history-title").locator('li[data-state="failed"]'),
+  },
+  {
+    name: "laptops",
+    path: "/laptops/",
+    site: HOST_URL,
+    ready: (page) => page.getByText(words("Nikki's ROG Strix")),
+  },
+  { name: "host help", path: "/help/", site: HOST_URL, ready: (page) => region(page, "app-title") },
+  {
+    name: "payout details",
+    path: "/payout-details/",
+    site: HOST_URL,
+    ready: (page) => page.getByTestId("upi-in-use"),
+  },
+  {
+    name: "account",
+    path: "/account/",
+    ready: (page) => region(page, "notifications-title").getByRole("switch"),
+  },
+  {
+    name: "API keys",
+    path: "/account/keys/",
+    ready: (page) => region(page, "keys-title").getByText(words("Dashboard")),
+  },
+  {
+    name: "reports",
+    path: "/account/reports/",
+    ready: (page) => region(page, "reports-title").getByRole("listitem"),
+  },
   {
     // A check under way, a ready image with its warnings, a blocked one: each drawn at its own height from the first paint.
     name: "my images",
     path: "/account/images/",
-    ready: () => "Downloading your image · 3.1 of 8.4 GB",
-    routes: { "/v1/images": { json: images.imageList() } } as Record<string, Answer>,
+    ready: (page) => page.locator('[data-state="checking"]'),
+    routes: { "/v1/images": { json: images.imageList() } },
   },
   {
     // The rating and the report arriving as a rated session with a report: the block's height is the same as unrated.
     name: "a completed session already rated and reported",
     path: `/session/?id=${data.unreportedSession.id}`,
-    ready: () => "Report resolved, no refund",
+    ready: (page) => page.getByText(words("Report resolved, no refund")),
     routes: {
       [`/v1/sessions/${data.unreportedSession.id}`]: { json: data.unreportedSession },
       "/v1/sessions/[^/]+/rating": { json: trust.ratingGiven(data.unreportedSession) },
       "/v1/disputes": { json: trust.disputesPage([trust.disputeClosed]) },
-    } as Record<string, Answer>,
+    },
   },
-  { name: "notifications", path: "/notifications/", ready: () => "Your credit is running low" },
+  {
+    name: "notifications",
+    path: "/notifications/",
+    ready: (page) => region(page, "notifications-title").getByRole("listitem"),
+  },
   {
     name: "help",
     path: "/account/help/",
-    ready: () => "#1042 · A privacy request",
+    ready: (page) => region(page, "sent-title").getByText(words("#1042")),
     routes: {
       "/v1/public/contact": { json: support.contact() },
       "/v1/support/tickets": { json: support.tickets() },
       "/v1/hosts": { json: { hosts: [] } },
-    } as Record<string, Answer>,
+    },
   },
   {
     name: "deleting the account",
     path: "/account/delete/",
-    ready: () => "You give up",
-    routes: { "/v1/me/deletion": { json: privacy.deletionNone() } } as Record<string, Answer>,
+    ready: (page) => page.getByRole("main").getByText(words(/You give up/)),
+    routes: { "/v1/me/deletion": { json: privacy.deletionNone() } },
   },
   {
     name: "your data",
     path: "/account/data/",
-    ready: () => "Kept until",
+    ready: (page) => page.getByTestId("export"),
     routes: {
       "/v1/me/data": { json: privacy.yourData() },
       "/v1/me/exports": { json: privacy.exportReady() },
-    } as Record<string, Answer>,
+    },
   },
-  { name: "a CLI sign-in to approve", path: "/cli-login/?code=WDJB-MJHT", ready: () => "Approve" },
-  { name: "adding a laptop", path: "/add/", site: HOST_URL, ready: () => "Windows app: coming soon" },
+  {
+    name: "a CLI sign-in to approve",
+    path: "/cli-login/?code=WDJB-MJHT",
+    ready: (page) => page.getByTestId("device"),
+  },
+  {
+    name: "adding a laptop",
+    path: "/add/",
+    site: HOST_URL,
+    ready: (page) => page.getByTestId("coming-soon"),
+  },
   {
     name: "linking a laptop",
     path: `/link/${hosting.LINK_ID}/`,
     site: HOST_URL,
-    ready: () => "Approve and start earning",
+    ready: (page) => page.getByTestId("earn"),
   },
 ];
 
@@ -205,13 +271,13 @@ for (const screen of screens) {
       "/v1/wallet/refund-requests": { json: credit.noRefunds },
     };
     // The screen's own answers first: the first route that matches a path wins.
-    const answers: Record<string, Answer> = { ...("routes" in screen ? screen.routes : {}) };
+    const answers: Record<string, Answer> = { ...screen.routes };
     for (const [path, answer] of Object.entries(routes)) {
       answers[path] ??= answer;
     }
     await fakeApi(page, answers);
     // The host site's screens on its own address, signed in there (ADR 0058).
-    const site = "site" in screen ? screen.site : "";
+    const site = screen.site ?? "";
     await signIn(page, "asha", "/", site);
     await waitForKeptAccount(page);
     // Over the quick answers, never in place of them: the home page still asks for things, and in a gap between the two it
@@ -219,7 +285,7 @@ for (const screen of screens) {
     await fakeApi(page, answers, { delayMs: 600 });
     const shifts = await recordLayoutShifts(page);
     await page.goto(`${site}${screen.path}`);
-    await expect(page.getByText(screen.ready()).first()).toBeVisible({ timeout: 10_000 });
+    await expect(screen.ready(page).first()).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(1000);
     const { total, sources } = await shifts();
     expect(total, `layout shifted by ${total}: ${sources.join(" | ")}`).toBe(0);

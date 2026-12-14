@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import * as data from "./fixtures";
-import { fakeApi, keep, slowly, snapshot } from "./support";
+import { fakeApi, keep, linkTo, slowly, snapshot } from "./support";
 
 /**
  * Short screen recordings for the review gallery, with invented data (fixtures for the API and storage, the local
@@ -23,12 +23,14 @@ test("sign-in to home on a phone", async ({ page }) => {
   });
   await page.goto("/sign-in/");
   await slowly(page, 800);
-  await page.getByLabel("Email", { exact: true }).pressSequentially("asha@example.com", { delay: 60 });
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("region", { name: "Running now" })).toBeVisible();
+  const email = page.getByTestId("email-form");
+  await email.locator('[name="email"]').pressSequentially("asha@example.com", { delay: 60 });
+  await email.locator('button[type="submit"]').click();
+  const running = linkTo(page, `/session/?id=${data.running.id}`);
+  await expect(running).toBeVisible();
   await slowly(page, 1500);
-  await page.getByRole("region", { name: "Running now" }).getByRole("link").click();
-  await expect(page.getByRole("heading", { name: /Fine-tun/ })).toBeVisible();
+  await running.click();
+  await expect(page.getByTestId("session")).toHaveAttribute("data-state", "RUNNING");
   await slowly(page, 1500);
   await keep(page, "sign-in-to-home--phone");
 });
@@ -72,16 +74,18 @@ test("stopping a session on a phone", async ({ page }) => {
     "/v1/sessions": { json: data.sessionsPage(data.asha.sessions) },
   });
   await page.goto("/sign-in/");
-  await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const email = page.getByTestId("email-form");
+  await email.locator('[name="email"]').fill("asha@example.com");
+  await email.locator('button[type="submit"]').click();
   await page.waitForURL((url) => url.pathname === "/");
   await page.goto(`/session/?id=${data.running.id}`);
-  await expect(page.getByTestId("state-chip").first()).toHaveText("Running");
+  const session = page.getByTestId("session");
+  await expect(session).toHaveAttribute("data-state", "RUNNING");
   await slowly(page, 1500);
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page.getByTestId("stop").click();
   await slowly(page, 1200);
-  await page.getByRole("dialog").getByRole("button", { name: "Stop the session" }).click();
-  await expect(page.getByTestId("state-chip").first()).toHaveText("Completed", { timeout: 20_000 });
+  await page.getByRole("dialog").getByTestId("confirm").click();
+  await expect(session).toHaveAttribute("data-state", "COMPLETED", { timeout: 20_000 });
   await slowly(page, 2000);
   await keep(page, "stopping-a-session--phone");
 });
