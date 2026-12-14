@@ -56,6 +56,12 @@ public interface SessionBookings {
      */
     boolean offerAccepted(UUID sessionId, String gpuUuid);
 
+    /**
+     * The booking's own match offered it a host, so a matching one was free when it was booked: only such sessions count
+     * towards the objective for the wait for a GPU (ADR 0076). Within the match's transaction; once set, it stays.
+     */
+    void hostFreeAtBooking(UUID sessionId);
+
     /** MATCHED back to REQUESTED: the host declined or let the offer expire. */
     boolean offerDeclined(UUID sessionId, String reason);
 

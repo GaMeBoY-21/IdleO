@@ -60,7 +60,7 @@ class BookingJobs {
     @Async(AsyncConfiguration.APPLICATION)
     @TransactionalEventListener
     void on(SessionRequested event) {
-        matcher.match(event.sessionId());
+        matcher.matchBooking(event.sessionId());
     }
 
     @Async(AsyncConfiguration.APPLICATION)

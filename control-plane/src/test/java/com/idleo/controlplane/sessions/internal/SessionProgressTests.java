@@ -140,15 +140,16 @@ class SessionProgressTests {
         return counter == null ? 0 : counter.count();
     }
 
-    private long timed(String name) {
-        return meters.get(name).timer().count();
+    private long timed(String name, String... tags) {
+        var timer = meters.find(name).tags(tags).timer();
+        return timer == null ? 0 : timer.count();
     }
 
     @Test
     void aJobRunsCheckpointsAndCompletesOnceItsOutputsAreInStorage() throws Exception {
         var startedBefore = count("sessions.started");
         var completedBefore = count("sessions.ended", "state", "COMPLETED", "reason", "outputs_complete");
-        var toGpuBefore = timed("sessions.time-to-gpu");
+        var toGpuBefore = timed("sessions.time-to-gpu", "host_free", "true");
         var toFirstLogBefore = timed("sessions.time-to-first-log");
         var started = started();
 
@@ -159,7 +160,9 @@ class SessionProgressTests {
         var running = bookings.session(started.renter(), started.id());
         assertThat(running.get("state").asString()).isEqualTo("RUNNING");
         assertThat(count("sessions.started") - startedBefore).isEqualTo(1);
-        assertThat(timed("sessions.time-to-gpu") - toGpuBefore).isEqualTo(1);
+        assertThat(timed("sessions.time-to-gpu", "host_free", "true") - toGpuBefore)
+                .as("booked while its host was free, so the objective counts it")
+                .isEqualTo(1);
         assertThat(timed("sessions.time-to-first-log") - toFirstLogBefore).isEqualTo(1);
         assertThat(running.get("startedAt").isNull()).isFalse();
         assertThat(running.get("settled").asBoolean()).isFalse();

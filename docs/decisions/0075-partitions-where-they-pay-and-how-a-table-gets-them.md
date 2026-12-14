@@ -45,5 +45,5 @@ Retention becomes dropping a month whose every row is past the period. The reten
 ## Consequences
 
 - A silent failure of the job is now a page with a month or more to spare.
-- Open question for the product owner: when usage minutes may be dropped. They are money records, kept for `legal.retention.money-records`, which waits on the lawyer's confirmation. Once that period is confirmed, dropping old months is a retention rule on partitions, as step 4 above describes. Until then nothing is dropped, which is the safe side for money.
+- Decided by the product owner (2026-12-14): a month of usage minutes is never dropped before it is 8 years old. They are money records, kept for `legal.retention.money-records` (2922 days), and a rule that drops whole months may only drop one whose last day is past that. Nothing drops them yet: that rule is built when the first month comes due, in 2034.
 - The ledger, the reservation changes and the session events also grow forever, and they are money records. Partitioning any of them would put the month into the ledger's idempotency key (`txn_id, account, owner, lot`). That is a change to the money rules, so it's the product owner's to decide, and only once a measurement shows the indexes no longer serve them.

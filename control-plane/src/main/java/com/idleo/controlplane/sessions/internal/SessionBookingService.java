@@ -110,6 +110,12 @@ class SessionBookingService implements SessionBookings {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void hostFreeAtBooking(UUID sessionId) {
+        store.hostFreeAtBooking(sessionId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public boolean offerAccepted(UUID sessionId, String gpuUuid) {
         if (store.transition(sessionId, SessionEvent.OFFER_ACCEPTED, "offer_accepted", null, SessionStore.KEEP)
                 != SessionStore.Outcome.APPLIED) {

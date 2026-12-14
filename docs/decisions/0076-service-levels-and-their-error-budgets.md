@@ -21,7 +21,7 @@ Nothing wrote down what we promise ourselves. The figures for losing data and ge
 
 - **API available:** 99.9% of API requests answer without a 5xx.
 - **API fast:** 99% of them answer within 1 s. The two streams that stay open by design are left out.
-- **GPU in time:** 95% of sessions that reach a GPU do so within 2 minutes of booking.
+- **GPU in time:** 95% of sessions booked while a matching host was free reach a GPU within 2 minutes of booking. A session counts when its booking's own match offered it a host (`sessions.host_free_at_booking`, the timer's `host_free` tag). One booked while no host was free waits for supply, which isn't a fault of ours.
 
 **Alerts on how fast each budget burns** (ops/alerts/slo.yaml), using the multiwindow, multi-burn-rate shape from Google's SRE workbook:
 
@@ -55,6 +55,6 @@ A floor on the number of requests or sessions keeps a quiet night from paging. T
 
 - A slow leak of errors is now a digest within days, and a burst the month can afford no longer pages.
 - The page names how fast the budget is going, and the reference page says how much is left.
-- Open question for the product owner: the targets. 99.9% and 99% are usual for a service run by one person on one server. The server alone can't promise more: the whole server's RTO is 4 hours, and one such loss a month would spend API available's budget about six times over. Raise them once there's a second server.
-- Open question for the product owner: the policy for a spent budget. It is written as a default, and the product owner owns it.
+- The product owner approved the objectives on 2026-12-14, with GPU in time counting only sessions booked while a matching host was free. 99.9% and 99% are usual for a service run by one person on one server. The server alone can't promise more: the whole server's RTO is 4 hours, and one such loss a month would spend API available's budget about six times over. Raise them once there's a second server.
+- The policy for a spent budget is approved as written, and the product owner owns it.
 - The whole server's RTO is a target, not a measurement. It needs a drill on a server of its own, which costs money: the product owner's call (see the open question in ADR 0071).

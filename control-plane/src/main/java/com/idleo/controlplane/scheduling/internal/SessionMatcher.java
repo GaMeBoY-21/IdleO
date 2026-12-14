@@ -120,7 +120,20 @@ class SessionMatcher {
         }
     }
 
+    /** A session's match, after its booking's own: a re-match, a retry, or after an offer went unanswered. */
     void match(UUID sessionId) {
+        match(sessionId, false);
+    }
+
+    /**
+     * The booking's own match, as it's made: an offer it makes means a matching host was free when the session was
+     * booked, which the objective for the wait for a GPU counts (ADR 0076).
+     */
+    void matchBooking(UUID sessionId) {
+        match(sessionId, true);
+    }
+
+    private void match(UUID sessionId, boolean atBooking) {
         long started = System.nanoTime();
         var request = sessions.bookingRequest(sessionId).orElse(null);
         if (request == null || !request.state().equals("REQUESTED")) {
@@ -140,13 +153,13 @@ class SessionMatcher {
         }
         var offered = offers.hostsOffered(sessionId, request.attempt());
         var found = candidates.find(request, offered);
-        if (tryInOrder(request, found.ranked(), started)) {
+        if (tryInOrder(request, found.ranked(), started, atBooking)) {
             return;
         }
         if (!found.ranked().isEmpty()) {
             // Every one of them was taken, or changed, since the fleet was read: once more, as it is now.
             found = candidates.findAgain(request, offered);
-            if (tryInOrder(request, found.ranked(), started)) {
+            if (tryInOrder(request, found.ranked(), started, atBooking)) {
                 return;
             }
         }
@@ -170,14 +183,15 @@ class SessionMatcher {
      * Offers the session to the first of the ranked hosts that can still take it, reading them again a few at a time; whether
      * the match is over, matched or not.
      */
-    private boolean tryInOrder(SessionBookings.BookingRequest request, List<Scoring.Scored> ranked, long started) {
+    private boolean tryInOrder(
+            SessionBookings.BookingRequest request, List<Scoring.Scored> ranked, long started, boolean atBooking) {
         var sessionId = request.sessionId();
         for (int from = 0; from < ranked.size(); from += CHECKED_AT_ONCE) {
             var next = ranked.subList(from, Math.min(from + CHECKED_AT_ONCE, ranked.size())).stream()
                     .map(Scoring.Scored::candidate)
                     .toList();
             for (var candidate : candidates.stillFree(request, next)) {
-                switch (tryCandidate(request, candidate)) {
+                switch (tryCandidate(request, candidate, atBooking)) {
                     case MATCHED -> {
                         candidates.matched(candidate.hostId());
                         presenceRetries.remove(sessionId);
@@ -216,9 +230,10 @@ class SessionMatcher {
                 () -> match(sessionId), scheduler.getClock().instant().plus(PRESENCE_RETRIES.get(tries - 1)));
     }
 
-    private Attempt tryCandidate(SessionBookings.BookingRequest request, Scoring.Candidate candidate) {
+    private Attempt tryCandidate(
+            SessionBookings.BookingRequest request, Scoring.Candidate candidate, boolean atBooking) {
         try {
-            transactions.executeWithoutResult(status -> book(request, candidate));
+            transactions.executeWithoutResult(status -> book(request, candidate, atBooking));
             return Attempt.MATCHED;
         } catch (Rollback rollback) {
             return rollback.attempt;
@@ -228,7 +243,7 @@ class SessionMatcher {
         }
     }
 
-    private void book(SessionBookings.BookingRequest request, Scoring.Candidate candidate) {
+    private void book(SessionBookings.BookingRequest request, Scoring.Candidate candidate, boolean atBooking) {
         if (!hosts.lockForBooking(candidate.hostId())) {
             throw new Rollback(Attempt.NEXT);
         }
@@ -253,6 +268,9 @@ class SessionMatcher {
                 now.plus(properties.offerTtl()),
                 now);
         offers.insert(offer);
+        if (atBooking) {
+            sessions.hostFreeAtBooking(request.sessionId());
+        }
         commands.enqueue(
                 candidate.hostId(),
                 request.sessionId(),

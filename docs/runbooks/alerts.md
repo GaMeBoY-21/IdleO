@@ -112,12 +112,12 @@ Three alerts share this section.
 
 ## GPU wait budget
 
-**Means:** more sessions than the budget allows waited over 2 minutes from booking to a host taking them (ADR 0076: 95% within 2 minutes, `sessions.time-to-gpu`). GpuWaitBudgetBurning pages on a fast burn (with at least 5 sessions in the hour, or 10 in six); GpuWaitBudgetDraining is the three-day digest. Bookings that never reached a GPU aren't in it: [Sessions failing](#sessions-failing) counts those.
+**Means:** more sessions than the budget allows waited over 2 minutes from booking to a host taking them, counting only those booked while a matching host was free (ADR 0076: 95% within 2 minutes, `sessions.time-to-gpu{host_free="true"}`). GpuWaitBudgetBurning pages on a fast burn (with at least 5 sessions in the hour, or 10 in six); GpuWaitBudgetDraining is the three-day digest. Bookings that never reached a GPU aren't in it: [Sessions failing](#sessions-failing) counts those.
 
 **Check first:** the Fleet dashboard: how many hosts are online and free, and the matcher's outcomes (`scheduling_match_outcome_total`, `scheduling_no_host_free_total`). Then a slow session's trace from booking to the host's answer, and the admin console's session timeline: did offers go unanswered, or did no host fit?
 
 **Do:**
-- No host free, or none that fits: it's supply, not a fault. Tell the product owner; the budget is spent on our side only if hosts were free and didn't get the offer.
+- A host was free at booking, so it isn't supply: the offer went out and the host was slow to take it, or declined and the next one was. The session timeline in the console shows each offer and its answer.
 - Offers sent but unanswered: the agents' streams, see [Agents dropped](#agents-dropped), and the agent gateway's log around the offers' times for their replies.
 - The matcher slow (`scheduling_match_duration_seconds`): its query plan, as for [Slow API](#slow-api).
 

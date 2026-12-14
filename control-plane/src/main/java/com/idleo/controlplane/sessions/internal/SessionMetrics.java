@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
  *   <li>{@code sessions.ended}: sessions that reached a final state, by {@code state} and {@code reason}, the code
  *       its ending is told by (api/endings.json): succeeded is {@code state=COMPLETED}, failed by code is
  *       {@code state=FAILED} by {@code reason}, stopped is the reason a renter, an operator or credit gave;
- *   <li>{@code sessions.time-to-gpu}: from booking to a host accepting its first offer;
+ *   <li>{@code sessions.time-to-gpu}: from booking to a host accepting its first offer, by {@code host_free}: whether
+ *       a matching host was free when it was booked (the objective counts only those, ADR 0076);
  *   <li>{@code sessions.time-to-first-log}: from booking to the first log chunk of its first attempt.
  * </ul>
  */
@@ -27,14 +28,14 @@ class SessionMetrics {
     private static final Pattern CODE = Pattern.compile("[a-z][a-z_]{0,39}");
 
     private final MeterRegistry registry;
-    private final Timer timeToGpu;
+    private final Timer timeToGpuHostFree;
+    private final Timer timeToGpuNoneFree;
     private final Timer timeToFirstLog;
 
     SessionMetrics(MeterRegistry registry) {
         this.registry = registry;
-        this.timeToGpu = Timer.builder("sessions.time-to-gpu")
-                .description("From booking to a host accepting the session's first offer")
-                .register(registry);
+        this.timeToGpuHostFree = timeToGpu(registry, true);
+        this.timeToGpuNoneFree = timeToGpu(registry, false);
         this.timeToFirstLog = Timer.builder("sessions.time-to-first-log")
                 .description("From booking to the first log chunk of the session's first attempt")
                 .register(registry);
@@ -54,8 +55,16 @@ class SessionMetrics {
         AfterCommit.run(() -> registry.counter("sessions.resumed").increment());
     }
 
-    void gpuFound(Duration sinceBooking) {
-        AfterCommit.run(() -> timeToGpu.record(sinceBooking));
+    private static Timer timeToGpu(MeterRegistry registry, boolean hostFree) {
+        return Timer.builder("sessions.time-to-gpu")
+                .description("From booking to a host accepting the session's first offer")
+                .tag("host_free", String.valueOf(hostFree))
+                .register(registry);
+    }
+
+    void gpuFound(Duration sinceBooking, boolean hostFreeAtBooking) {
+        var timer = hostFreeAtBooking ? timeToGpuHostFree : timeToGpuNoneFree;
+        AfterCommit.run(() -> timer.record(sinceBooking));
     }
 
     void firstLog(Duration sinceBooking) {

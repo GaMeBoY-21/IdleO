@@ -90,13 +90,18 @@ tests:
         alertname: ApiLatencyBudgetBurning
         exp_alerts: []
 
-  # Ten sessions an hour reach a GPU, every one after more than 2 minutes: a page once five have.
+  # Ten sessions an hour booked while a host was free reach a GPU, every one after more than 2 minutes: a page once five
+  # have. Those booked while none was free wait as long as they must, and don't count.
   - interval: 1m
     input_series:
-      - series: 'sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}'
+      - series: 'sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}'
         values: '0x60'
-      - series: 'sessions_time_to_gpu_seconds_count{job="control-plane"}'
+      - series: 'sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}'
         values: '0+0.1667x60'
+      - series: 'sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="false", le="120.0"}'
+        values: '0x60'
+      - series: 'sessions_time_to_gpu_seconds_count{job="control-plane", host_free="false"}'
+        values: '0+5x60'
     alert_rule_test:
       - eval_time: 20m
         alertname: GpuWaitBudgetBurning
@@ -108,3 +113,19 @@ tests:
             exp_annotations:
               summary: 'Sessions are slow to reach a GPU: 100% took over 2 minutes.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#gpu-wait-budget
+
+  # Only sessions booked while no host was free wait long: nothing.
+  - interval: 1m
+    input_series:
+      - series: 'sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="false", le="120.0"}'
+        values: '0x60'
+      - series: 'sessions_time_to_gpu_seconds_count{job="control-plane", host_free="false"}'
+        values: '0+1x60'
+      - series: 'sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}'
+        values: '0+1x60'
+      - series: 'sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}'
+        values: '0+1x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: GpuWaitBudgetBurning
+        exp_alerts: []

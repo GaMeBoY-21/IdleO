@@ -10,7 +10,7 @@ Each objective is counted over a rolling 30 days. Its error budget is what it le
 |---|---|---|---|---|
 | API available | 99.9% of API requests answer without a server error (5xx) | 0.1%, about 43 minutes of everything failing | `http_server_requests_seconds_count` by `status` | Health probes (`/actuator`), the scanner's internal API (`/internal`) |
 | API fast | 99% of API requests answer within 1 s | 1% | `http_server_requests_seconds_bucket{le="1.0"}` against the count | The same, and the two streams that stay open by design: a session's events and the control room's |
-| GPU in time | 95% of sessions that reach a GPU do within 2 minutes of booking | 5% | `sessions_time_to_gpu_seconds_bucket{le="120.0"}` against the count | Bookings that never reached a GPU (SessionsFailing counts those) |
+| GPU in time | 95% of sessions booked while a matching host was free reach a GPU within 2 minutes | 5% | `sessions_time_to_gpu_seconds_bucket{host_free="true", le="120.0"}` against the count | Sessions booked while no matching host was free (`host_free="false"`: the booking's own match offered none, as while starts were paused or presence couldn't be read); bookings that never reached a GPU (SessionsFailing counts those) |
 
 Requests that never reach the control plane, for example because Cloudflare or the load balancer is down, aren't in these meters. The outside uptime check sees those (docs/runbooks/monitoring.md, "From outside: the uptime check").
 

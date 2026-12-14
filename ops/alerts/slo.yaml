@@ -6,7 +6,8 @@
 #
 #   API available   99.9% of API requests answer without a server error   (budget 0.001: 14.4x 0.0144, 6x 0.006)
 #   API fast        99% of them answer within 1 s, streams left out          (budget 0.01:  14.4x 0.144,  6x 0.06)
-#   GPU in time     95% of sessions that reach a GPU do within 2 minutes     (budget 0.05:  14.4x 0.72,   6x 0.3)
+#   GPU in time     95% of sessions booked while a matching host was free reach a GPU within 2 minutes
+#                                                                            (budget 0.05:  14.4x 0.72,   6x 0.3)
 #
 # Health probes, the scanner's internal API and the two long-lived streams aren't requests anyone waits on. A floor of
 # requests or sessions in the long window keeps a handful from paging on a quiet night.
@@ -113,23 +114,23 @@ groups:
         expr: |
           (
             (
-              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[1h]))
-                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[1h])) > 0.72
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}[1h]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[1h])) > 0.72
               and
-              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[5m]))
-                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[5m])) > 0.72
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}[5m]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[5m])) > 0.72
               and
-              sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane"}[1h])) >= 5
+              sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[1h])) >= 5
             )
             or
             (
-              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[6h]))
-                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[6h])) > 0.3
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}[6h]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[6h])) > 0.3
               and
-              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[30m]))
-                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[30m])) > 0.3
+              1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}[30m]))
+                / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[30m])) > 0.3
               and
-              sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane"}[6h])) >= 10
+              sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[6h])) >= 10
             )
           )
         for: 2m
@@ -142,13 +143,13 @@ groups:
 
       - alert: GpuWaitBudgetDraining
         expr: |
-          1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[3d]))
-            / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[3d])) > 0.05
+          1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}[3d]))
+            / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[3d])) > 0.05
           and
-          1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", le="120.0"}[6h]))
-            / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane"}[6h])) > 0.05
+          1 - sum(rate(sessions_time_to_gpu_seconds_bucket{job="control-plane", host_free="true", le="120.0"}[6h]))
+            / sum(rate(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[6h])) > 0.05
           and
-          sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane"}[3d])) >= 20
+          sum(increase(sessions_time_to_gpu_seconds_count{job="control-plane", host_free="true"}[3d])) >= 20
         for: 1h
         labels:
           severity: digest

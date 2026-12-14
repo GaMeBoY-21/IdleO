@@ -209,6 +209,15 @@ class SessionStore {
         return inserted == 1;
     }
 
+    /** A matching host was free when the session was booked (ADR 0076); set once, never cleared. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void hostFreeAtBooking(UUID sessionId) {
+        jdbc.sql(
+                        "update sessions.sessions set host_free_at_booking = true where id = :id and host_free_at_booking is null")
+                .param("id", sessionId)
+                .update();
+    }
+
     /**
      * Applies {@code event} to the session if the table allows it from its current state, and, when
      * {@code expectedVersion} is given, only if the session is still at that version.
@@ -226,9 +235,11 @@ class SessionStore {
                 int attempt,
                 UUID renterId,
                 Instant createdAt,
-                @Nullable Instant startedAt) {}
+                @Nullable Instant startedAt,
+                boolean hostFreeAtBooking) {}
         var current = jdbc.sql("""
-                        select state, version, attempt, renter_id, created_at, started_at from sessions.sessions
+                        select state, version, attempt, renter_id, created_at, started_at, host_free_at_booking
+                        from sessions.sessions
                         where id = :id for update
                         """)
                 .param("id", sessionId)
@@ -240,7 +251,8 @@ class SessionStore {
                         rs.getTimestamp("created_at").toInstant(),
                         rs.getTimestamp("started_at") == null
                                 ? null
-                                : rs.getTimestamp("started_at").toInstant()))
+                                : rs.getTimestamp("started_at").toInstant(),
+                        rs.getBoolean("host_free_at_booking")))
                 .optional();
         if (current.isEmpty()) {
             return Outcome.MISSING;
@@ -307,7 +319,9 @@ class SessionStore {
         if (to.get().isFinal) {
             metrics.ended(to.get(), reason);
         } else if (to.get() == SessionState.PROVISIONING && current.get().attempt() == 1) {
-            metrics.gpuFound(Duration.between(current.get().createdAt(), now));
+            metrics.gpuFound(
+                    Duration.between(current.get().createdAt(), now),
+                    current.get().hostFreeAtBooking());
         }
         // Metering follows the attempts and closes a session's usage once it ends (ADR 0017).
         if (to.get() == SessionState.HOST_LOST) {
