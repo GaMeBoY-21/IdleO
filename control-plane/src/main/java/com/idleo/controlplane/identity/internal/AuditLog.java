@@ -1,8 +1,11 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.AdminRequestContext;
+import com.idleo.controlplane.ApprovalContext;
 import com.idleo.controlplane.ContactDetails;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.identity.AuditTrail;
+import com.idleo.controlplane.identity.AuditWatch;
 import com.idleo.controlplane.identity.CurrentUser;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -30,9 +33,9 @@ class AuditLog implements AuditTrail {
     private final JsonMapper json;
     private final IdGenerator ids;
     private final Clock clock;
-    private final AdminInsiderSignals insider;
+    private final AuditWatch insider;
 
-    AuditLog(JdbcClient jdbc, JsonMapper json, IdGenerator ids, Clock clock, AdminInsiderSignals insider) {
+    AuditLog(JdbcClient jdbc, JsonMapper json, IdGenerator ids, Clock clock, AuditWatch insider) {
         this.insider = insider;
         this.jdbc = jdbc;
         this.json = json;

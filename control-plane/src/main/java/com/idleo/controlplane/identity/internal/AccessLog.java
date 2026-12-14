@@ -1,7 +1,9 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.AdminRequestContext;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.identity.AuditTrail;
+import com.idleo.controlplane.identity.AuditWatch;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.PersonalDataAccess;
 import java.sql.Timestamp;
@@ -32,9 +34,9 @@ class AccessLog implements PersonalDataAccess {
     private final IdGenerator ids;
     private final Clock clock;
     private final AuditTrail audit;
-    private final AdminInsiderSignals insider;
+    private final AuditWatch insider;
 
-    AccessLog(JdbcClient jdbc, IdGenerator ids, Clock clock, AuditTrail audit, AdminInsiderSignals insider) {
+    AccessLog(JdbcClient jdbc, IdGenerator ids, Clock clock, AuditTrail audit, AuditWatch insider) {
         this.insider = insider;
         this.jdbc = jdbc;
         this.ids = ids;

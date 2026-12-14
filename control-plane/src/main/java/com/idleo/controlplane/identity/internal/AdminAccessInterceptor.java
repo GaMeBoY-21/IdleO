@@ -1,6 +1,7 @@
 package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.AdminPermission;
+import com.idleo.controlplane.AdminRequestContext;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
@@ -66,7 +67,7 @@ class AdminAccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
                     permission.key());
         }
         if (permission.sensitive() || declared.stepUp()) {
-            var factorAt = AdminRequestContext.factorAt();
+            var factorAt = AdminFactorContext.factorAt();
             if (factorAt == null || factorAt.plus(properties.stepUpWindow()).isBefore(Instant.now(clock))) {
                 throw ApiProblem.of(
                         Problem.STEP_UP_REQUIRED,

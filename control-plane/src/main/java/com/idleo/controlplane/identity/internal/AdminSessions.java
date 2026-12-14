@@ -1,5 +1,6 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.AdminRequestContext;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.PersonalDataMask;
 import com.idleo.controlplane.identity.AdminNoticed;
@@ -113,7 +114,7 @@ class AdminSessions {
         var now = now();
         return live(userId, identityId, token, now).map(session -> {
             AdminRequestContext.adminSession(session.id());
-            AdminRequestContext.factorAt(session.factorAt());
+            AdminFactorContext.factorAt(session.factorAt());
             var renewed = earlier(now.plus(ttl), session.endsBy());
             if (!renewed.isAfter(session.expiresAt().plus(RENEW_AFTER))) {
                 return session.expiresAt();

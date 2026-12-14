@@ -3,6 +3,7 @@ package com.idleo.controlplane.identity.internal;
 import com.idleo.controlplane.AccountProfile;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.identity.AuditTrail;
+import com.idleo.controlplane.identity.AuditWatch;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
  * was and what they did is in the audit log and the access log, where each alert's runbook line points.
  */
 @Component
-class AdminInsiderSignals {
+class AdminInsiderSignals implements AuditWatch {
 
     /** More reveals than this by one admin in an hour is a burst. */
     static final int REVEAL_BURST = 20;
@@ -63,7 +64,8 @@ class AdminInsiderSignals {
     }
 
     /** One audited act: admin access granted, an admin's act in the night where they are, or an export of people's data. */
-    void observed(AuditTrail.Entry entry) {
+    @Override
+    public void observed(AuditTrail.Entry entry) {
         // Before the admin-only checks: the first admin is granted by an operator command.
         if (GRANTS.contains(entry.action())) {
             signal("access_granted").increment();
@@ -82,7 +84,8 @@ class AdminInsiderSignals {
     }
 
     /** One admin read one more field whole: a signal each time they're past the hour's limit. */
-    void revealed(UUID admin) {
+    @Override
+    public void revealed(UUID admin) {
         var count = jdbc.sql("""
                         select count(*) from identity.personal_data_access
                         where admin_id = :admin and field <> :view and field <> :search and at > :since

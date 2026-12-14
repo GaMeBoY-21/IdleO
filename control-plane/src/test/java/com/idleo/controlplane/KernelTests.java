@@ -8,6 +8,8 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -59,7 +61,11 @@ class KernelTests {
             "ConfiguredKeys",
             "Sealer",
             "RequiresPermission",
-            "ProductionSettingsGuard");
+            "ProductionSettingsGuard",
+            // What an audit row says the act came from: read by the logs, said only by identity's admin side (ADR
+            // 0073).
+            "AdminRequestContext",
+            "ApprovalContext");
     /** Personal data: the mask, exports and retention (ADR 0037, 0051). */
     private static final Set<String> PERSONAL_DATA = Set.of(
             "PersonalData",
@@ -144,6 +150,19 @@ class KernelTests {
                 .dependOnClassesThat()
                 .resideInAPackage(KERNEL + ".*..")
                 .because("the kernel is what modules share; a module's type in it would tie every module to that one")
+                .check(CLASSES);
+    }
+
+    @Test
+    void onlyIdentitySaysWhichAdminSessionOrApprovalAnActIsUnder() {
+        noClasses()
+                .that()
+                .resideOutsideOfPackage(KERNEL + ".identity..")
+                .should()
+                .callMethod(AdminRequestContext.class, "adminSession", UUID.class)
+                .orShould()
+                .callMethod(ApprovalContext.class, "running", UUID.class, Supplier.class)
+                .because("an audit row's admin session and approval are the admin side's word, never another module's")
                 .check(CLASSES);
     }
 
