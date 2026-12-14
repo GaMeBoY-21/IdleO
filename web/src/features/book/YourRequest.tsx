@@ -79,6 +79,7 @@ export function YourRequest({
       <Tile
         tone="raised"
         aria-label="Your request"
+        data-testid="your-request"
         className="sticky bottom-3.5 z-raised mt-auto flex flex-col gap-2"
       >
         {gpu}
@@ -87,7 +88,7 @@ export function YourRequest({
     );
   }
   return (
-    <Tile tone="raised" as="div" className="flex flex-col gap-4 p-6">
+    <Tile tone="raised" as="div" className="flex flex-col gap-4 p-6" data-testid="your-request">
       <SectionHeader>Your request</SectionHeader>
       <KeyValueList layout="split" size="body" items={summaryRows(template, values, uploads)} />
       {gpu}

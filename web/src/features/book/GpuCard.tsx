@@ -87,6 +87,7 @@ export function GpuCard({
   return (
     <div
       data-testid="gpu-card"
+      data-state={needed > BIGGEST_MB ? "too-big" : (quote?.kind ?? "unquoted")}
       className="flex items-center gap-4 rounded-control border border-hairline bg-surface-1 p-4"
     >
       <span

@@ -138,7 +138,12 @@ export function FilePicker({
           </div>
           <span className="flex shrink-0">
             {going ? (
-              <Button variant="quiet" onClick={onRemove} aria-label={`Cancel the upload of ${label}`}>
+              <Button
+                variant="quiet"
+                data-testid="cancel-upload"
+                onClick={onRemove}
+                aria-label={`Cancel the upload of ${label}`}
+              >
                 Cancel
               </Button>
             ) : (

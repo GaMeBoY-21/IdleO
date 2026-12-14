@@ -83,7 +83,7 @@ export function Book() {
                 retrying={templates.isFetching}
               />
             ) : (
-              <div role="status" aria-label="Loading" className="grid cols-cards gap-4">
+              <div role="status" aria-label="Loading" data-testid="loading" className="grid cols-cards gap-4">
                 <Skeleton tile className="h-service-card" />
                 <Skeleton tile className="h-service-card" />
               </div>

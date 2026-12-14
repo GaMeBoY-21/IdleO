@@ -43,6 +43,7 @@ export function Budget({ chips }: { chips: number[] }) {
             <button
               key={paise}
               type="button"
+              value={paise}
               aria-pressed={!other && chosen === paise}
               className={chip(!other && chosen === paise)}
               onClick={() => pick(paise)}

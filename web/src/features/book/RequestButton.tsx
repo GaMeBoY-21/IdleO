@@ -108,6 +108,7 @@ export function RequestButton({
           variant="primary"
           block
           large
+          data-testid="request"
           disabled={waiting}
           why={waitingWhy(tooBig, uploadingPercent, quote)}
           busy={busy}

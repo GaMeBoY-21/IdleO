@@ -64,7 +64,12 @@ export function MyFilesChoice({
       {uploads.length === 0 ? (
         <p className="text-small text-ink-subtle">Nothing in My files fits here yet.</p>
       ) : (
-        <div role="group" aria-label={`${input.label} from My files`} className="flex flex-col gap-2">
+        <div
+          role="group"
+          aria-label={`${input.label} from My files`}
+          data-testid="my-files"
+          className="flex flex-col gap-2"
+        >
           {uploads.map((upload) => (
             <Option
               key={upload.id}

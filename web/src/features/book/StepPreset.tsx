@@ -65,6 +65,7 @@ export function StepPreset({
             <button
               key={option.id}
               type="button"
+              value={option.id}
               aria-pressed={selected}
               onClick={() => choose(option)}
               className={cn(

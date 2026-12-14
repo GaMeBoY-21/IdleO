@@ -29,5 +29,9 @@ export function ModelLine({
     const gpu = withSizeArticle(classGigabytes(neededMb(template, model.size)));
     line = `Your ${modelGigabytes(model.size)} model needs ${gpu} GPU.`;
   }
-  return line === null ? null : <p className="text-caption text-ink-subtle tabular">{line}</p>;
+  return line === null ? null : (
+    <p className="text-caption text-ink-subtle tabular" data-testid="model-line">
+      {line}
+    </p>
+  );
 }
