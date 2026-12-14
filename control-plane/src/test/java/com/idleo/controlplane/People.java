@@ -118,7 +118,7 @@ public final class People {
         // A side this person unlocked with a code of one kind (ADR 0058).
         jdbc.update(
                 "insert into identity.user_sides (user_id, side, unlocked_at) values (?, 'renting', ?)", me, ts(now));
-        for (var schema : List.of("identity", "hosts", "trust")) {
+        for (var schema : List.of("identity", "hosts", "trust", "messaging")) {
             jdbc.update(
                     "insert into " + schema + ".idempotency_keys (user_id, idempotency_key, request_hash, state,"
                             + " response_status, response_body, locked_at, created_at, expires_at)"
@@ -673,6 +673,60 @@ public final class People {
                         + " values (?, 'bounced', ?, ?) on conflict do nothing",
                 addressHash,
                 "event-" + marker,
+                ts(now));
+
+        // Messages, ADR 0078: a conversation with a host they rented from, a line of theirs, where they read to, a
+        // block, a
+        // digest, a report of it, and a stop on their sending.
+        var thread = IDS.generate();
+        jdbc.update(
+                "insert into messaging.threads (id, renter_id, host_id, opened_at, active_at) values (?, ?, ?, ?, ?)",
+                thread,
+                me,
+                IDS.generate(),
+                ts(now),
+                ts(now));
+        jdbc.update(
+                "insert into messaging.thread_sessions (session_id, thread_id, gpu, started_at) values (?, ?, ?, ?)",
+                session,
+                thread,
+                "RTX 4070 Laptop",
+                ts(now));
+        var line = IDS.generate();
+        jdbc.update(
+                "insert into messaging.messages (id, thread_id, sender, sender_id, body, session_id, created_at)"
+                        + " values (?, ?, 'renter', ?, ?, ?, ?)",
+                line,
+                thread,
+                me,
+                "thanks from " + marker,
+                session,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.read_positions (thread_id, side, last_read, read_at) values (?, 'renter', ?, ?)",
+                thread,
+                line,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.blocks (thread_id, side, blocked_at) values (?, 'renter', ?)", thread, ts(now));
+        jdbc.update(
+                "insert into messaging.digests (thread_id, side, sent_at) values (?, 'renter', ?)", thread, ts(now));
+        jdbc.update(
+                "insert into messaging.reports (id, thread_id, message_id, reporter, reporter_id, reason, details,"
+                        + " created_at) values (?, ?, ?, 'renter', ?, 'other', ?, ?)",
+                IDS.generate(),
+                thread,
+                line,
+                me,
+                "reported by " + marker,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.restrictions (user_id, until, reason, restricted_by, restricted_at)"
+                        + " values (?, ?, ?, ?, ?)",
+                me,
+                ts(now.plus(Duration.ofDays(7))),
+                "stopped " + marker,
+                IDS.generate(),
                 ts(now));
 
         return new Made(

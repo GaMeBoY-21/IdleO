@@ -40,7 +40,9 @@ class AdminSafeWritesTests {
             // An undo works once, and puts back each item as a batch: the items' own versions don't apply.
             "/admin/v1/queue/bulk/{id}/undo",
             // Opening an attachment changes nothing; it's logged in the access log.
-            "/admin/v1/appeals/{id}/attachments/{upload}/open");
+            "/admin/v1/appeals/{id}/attachments/{upload}/open",
+            // Reading a reported conversation changes nothing either; it's in both people's access log.
+            "/admin/v1/message-reports/{id}/thread");
 
     @Autowired
     MockMvc mvc;

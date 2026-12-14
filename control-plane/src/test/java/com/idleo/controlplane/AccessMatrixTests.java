@@ -59,6 +59,11 @@ class AccessMatrixTests {
         owned("/v1/hosts/", "select id from hosts.hosts where owner_user_id = ? and removed_at is null");
         owned("/v1/images/", "select id from images.images where user_id = ?");
         owned("/v1/me/enforcements/", "select id from trust.enforcements where user_id = ?");
+        owned("/v1/messages/threads/", "select id from messaging.threads where ? in (renter_id, host_id)");
+        owned(
+                "/v1/messages/sessions/",
+                "select s.session_id from messaging.thread_sessions s join messaging.threads t on t.id = s.thread_id"
+                        + " where ? in (t.renter_id, t.host_id)");
         owned("/v1/me/exports/", "select id from privacy.exports where user_id = ?");
         owned("/v1/me/passkeys/", "select id from identity.user_passkeys where user_id = ?");
         owned("/v1/payout-details/upi-checks/", "select id from payouts.methods where user_id = ?");
@@ -103,6 +108,9 @@ class AccessMatrixTests {
                     "POST /v1/uploads/{id}/complete",
                     "{\"files\":[{\"path\":\"a.txt\",\"parts\":[{\"number\":1,\"etag\":\"x\"}]}]}"),
             Map.entry("POST /v1/me/enforcements/{id}/appeal", "{\"body\":\"not yours\"}"),
+            Map.entry("POST /v1/messages/threads/{id}/messages", "{\"body\":\"not yours\"}"),
+            Map.entry("POST /v1/messages/threads/{id}/read", "{\"upTo\":\"" + UUID.randomUUID() + "\"}"),
+            Map.entry("POST /v1/messages/threads/{id}/reports", "{\"reason\":\"other\"}"),
             Map.entry(
                     "POST /v1/wallet/topups/{id}/confirm",
                     "{\"razorpayPaymentId\":\"pay_x\",\"razorpayOrderId\":\"order_x\",\"razorpaySignature\":\"x\"}"));

@@ -121,6 +121,9 @@ class AdminMaskingTests {
         ids.put("/admin/v1/disputes/{id}", any("select id::text from trust.disputes where renter_id = ?", user));
         ids.put("/admin/v1/abuse/{id}", any("select id::text from trust.abuse_items where renter_id = ?", user));
         ids.put("/admin/v1/images/{id}", any("select id::text from images.images where user_id = ?", user));
+        ids.put(
+                "/admin/v1/message-reports/{id}",
+                any("select id::text from messaging.reports where reporter_id = ?", user));
         ids.put("/admin/v1/refunds/{id}", any("select id::text from billing.credit_refunds where user_id = ?", user));
         ids.put("/admin/v1/invoices/{id}", any("select id::text from billing.invoices where user_id = ?", user));
         ids.put("/admin/v1/chargebacks/{id}", any("select id::text from billing.chargebacks where user_id = ?", user));
