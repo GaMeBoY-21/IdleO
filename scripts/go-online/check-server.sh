@@ -25,9 +25,10 @@ check "the API's audit log" "$([[ -s /var/lib/rancher/k3s/server/logs/audit.log 
 # The system and access logs, kept 180 days (CERT-In; docs/runbooks/server-logs.md): one turn now, and today's files.
 check "the logs kept 180 days" "$(systemctl is-active idleo-keep-logs.timer || true)" active
 systemctl start idleo-keep-logs.service
-day="$(date -u +%F)"
-check "the journal kept" "$([[ -s /var/log/idleo/journal/$day.log ]] && echo written)" written
-check "the pods' logs kept" "$([[ -s /var/log/idleo/pods/$day.log ]] && echo written)" written
+# A file kept in the last day: just after midnight (UTC) today's may not be started yet, as yesterday's took what came before.
+kept() { [[ -n "$(find "/var/log/idleo/$1" -type f -size +0c -mmin -1440 -print -quit 2>/dev/null)" ]] && echo written; }
+check "the journal kept" "$(kept journal)" written
+check "the pods' logs kept" "$(kept pods)" written
 check "the kept logs' mode" "$(stat -c %a /var/log/idleo)" 700
 check "the admin kubeconfig's mode" "$(stat -c %a /etc/rancher/k3s/k3s.yaml)" 600
 check "the kernel's settings, the kubelet insisting" "$(sysctl -n vm.overcommit_memory kernel.panic kernel.panic_on_oops | paste -sd' ' -)" "1 10 1"
