@@ -187,12 +187,15 @@ async function approved(browser: Browser, reason: string): Promise<void> {
   await confirm(page, "Approve and run it", "I checked this with the person who asked");
 }
 
-/** Their person's page, found by the search box. */
+/** Their person's page, found by the search box (by email, a whole id or a whole @username): its one result's record. */
 async function openPerson(page: Page, email: string): Promise<void> {
   await go(page, "Users");
-  await page.getByLabel("Email, name or id").fill(email);
-  await page.getByRole("button", { name: "Search" }).click();
-  await page.getByRole("link", { name: /^Open/ }).click();
+  const search = page.getByRole("search");
+  await search.getByRole("textbox").fill(email);
+  await search.locator('button[type="submit"]').click();
+  const found = page.getByRole("table").locator('a[href^="/admin/users/?id="]');
+  await expect(found).toHaveCount(1, { timeout: 15_000 });
+  await found.click();
 }
 
 test("Support: the inbox, a macro, a target run out, and a reveal with a reason", async ({ browser }) => {
