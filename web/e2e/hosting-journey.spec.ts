@@ -54,6 +54,37 @@ function keepOutput(agent: ChildProcess) {
 
 test.afterAll(() => agents.forEach((agent) => agent.kill("SIGTERM")));
 
+/** What the host app has written so far (its log is on stderr): to wait on, and to show when it doesn't get there. */
+function said(agent: ChildProcess): () => string {
+  let text = "";
+  const keep = (chunk: Buffer) => (text = (text + chunk.toString()).slice(-20_000));
+  agent.stdout?.on("data", keep);
+  agent.stderr?.on("data", keep);
+  return () => text;
+}
+
+/**
+ * Waits for the host app to say it connected (connection.rs's "connected host_id=…"). Its first attempts may fail, and it
+ * retries with backoff from 1 s doubling to 60 s with jitter, so the wait covers a few retries; if it exits, or never
+ * gets there, the test fails at once with the app's own last lines, which say why.
+ */
+async function connected(agent: ChildProcess, output: () => string, timeoutMs: number): Promise<number> {
+  const started = Date.now();
+  while (!/\bconnected host_id=/.test(output())) {
+    const tail = () => output().split("\n").slice(-25).join("\n");
+    if (agent.exitCode !== null) {
+      throw new Error(
+        `the host app stopped (exit ${agent.exitCode}) before it connected; its last lines:\n${tail()}`,
+      );
+    }
+    if (Date.now() - started > timeoutMs) {
+      throw new Error(`the host app didn't connect within ${timeoutMs / 1000} s; its last lines:\n${tail()}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return Date.now() - started;
+}
+
 /** How many hosts a quote for a small job says fit now, and the price range among them. */
 async function quote(request: APIRequestContext) {
   const response = await request.post(`${API}/v1/session-quotes`, {
@@ -195,9 +226,12 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   );
   agents.push(running);
   keepOutput(running);
+  const runningSaid = said(running);
   await page.goto("/");
+  // Once the app says it's connected, the page, which reads a pending machine again every 5 s, shows it online.
+  numbers.runToConnectedMs = await connected(running, runningSaid, 180_000);
   const pending = page.getByRole("link", { name: /Journey laptop/ });
-  await expect(pending.locator("xpath=..")).toContainText(/waiting for our checks/i, { timeout: 60_000 });
+  await expect(pending.locator("xpath=..")).toContainText(/waiting for our checks/i, { timeout: 20_000 });
   await expectAccessible(page);
 
   // The check an operator does by hand until onboarding's benchmark exists.
