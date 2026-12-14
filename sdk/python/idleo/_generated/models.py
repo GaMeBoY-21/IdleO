@@ -262,6 +262,7 @@ class CurrentSession(BaseModel):
     earned_so_far_paise: Annotated[int, Field(alias="earnedSoFarPaise")]
     running_label: Annotated[str, Field(alias="runningLabel")]
     service_name: Annotated[str, Field(alias="serviceName")]
+    session_id: Annotated[UUID, Field(alias="sessionId")]
     started_at: Annotated[AwareDatetime, Field(alias="startedAt")]
 
 

@@ -19266,6 +19266,9 @@ components:
           type: string
         serviceName:
           type: string
+        sessionId:
+          type: string
+          format: uuid
         startedAt:
           type: string
           format: date-time
@@ -19273,6 +19276,7 @@ components:
       - earnedSoFarPaise
       - runningLabel
       - serviceName
+      - sessionId
       - startedAt
     DataGroup:
       type: object

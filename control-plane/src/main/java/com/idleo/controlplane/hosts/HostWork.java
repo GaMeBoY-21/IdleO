@@ -22,8 +22,10 @@ public interface HostWork {
      * @param runningLabel what it's doing ("Fine-tuning")
      * @param startedAt when it started running, on the control plane's clock
      * @param earnedSoFarPaise the host's share of what's charged and accrued so far (ADR 0017), from the ledger
+     * @param sessionId the session, so the host can message its renter (ADR 0078)
      */
-    record CurrentSession(String serviceName, String runningLabel, Instant startedAt, long earnedSoFarPaise) {}
+    record CurrentSession(
+            String serviceName, String runningLabel, Instant startedAt, long earnedSoFarPaise, UUID sessionId) {}
 
     /** The hosts among {@code hostIds} that are running a session now; the others aren't in the map. */
     Map<UUID, CurrentSession> current(Collection<UUID> hostIds);

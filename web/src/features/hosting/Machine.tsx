@@ -14,6 +14,7 @@ import { lazy, Suspense } from "react";
 import { HostFlow } from "@/components/shell/HostFlow";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { StatusChip } from "@/components/ui/StatusChip";
+import { MessageRow } from "@/features/messages/MessageRow";
 import { GpuLine, PrivacyLine, RatingLine, ReliabilityLine, RightNow } from "./MachineFigures";
 import { MachineLink } from "./MachineLink";
 import { ManageMachine } from "./ManageMachine";
@@ -115,6 +116,11 @@ export function Machine() {
       {since !== null && <StaleNotice updatedAt={since} />}
       <GpuLine host={machine} />
       <RightNow host={machine} />
+      {machine.currentSession && (
+        <div className="xl:col-span-2">
+          <MessageRow sessionId={machine.currentSession.sessionId} to="renter" enabled />
+        </div>
+      )}
       <PrivacyLine host={machine} />
       <div className="flex flex-col gap-2 xl:col-span-2">
         <MachineLink

@@ -115,7 +115,8 @@ class HostWorkService implements HostWork {
                             service.map(com.idleo.controlplane.sessions.Service::runningLabel)
                                     .orElse("Running"),
                             session.startedAt(),
-                            settled + earnings.shareOf(accrued, session.price(), session.hostPrice())));
+                            settled + earnings.shareOf(accrued, session.price(), session.hostPrice()),
+                            session.sessionId()));
         }
         return current;
     }

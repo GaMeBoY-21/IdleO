@@ -88,7 +88,13 @@ export function Running({
         id={session.id}
         settled={session.settled}
         laptop
-        side={<StatsPanel session={session} signals={signals} />}
+        side={
+          <>
+            <StatsPanel session={session} signals={signals} />
+            {/* While it runs is when they most need to reach the host: under the GPU, beside the log. */}
+            {session.startedAt && <MessageRow sessionId={session.id} to="host" enabled />}
+          </>
+        }
       />
       {progress}
     </div>
