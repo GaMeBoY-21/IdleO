@@ -132,8 +132,10 @@ export async function startAt(page: Page, path: string, who = user) {
  * A generated model folder on disk, as "Choose folder" reads it: config.json, tokenizer.json and 12 MiB of weights,
  * the shape of a real model's folder; never a real model (CLAUDE.md, real data).
  */
+export const MODEL_FOLDER = "finetune-model";
+
 export function modelFolder(): { path: string; files: Record<string, number> } {
-  const path = join(mkdtempSync(join(tmpdir(), "idleo-journey-")), "finetune-model");
+  const path = join(mkdtempSync(join(tmpdir(), "idleo-journey-")), MODEL_FOLDER);
   mkdirSync(path);
   const files: Record<string, Buffer> = {
     "config.json": Buffer.from('{"model_type": "llama", "hidden_size": 64, "num_hidden_layers": 2}\n'),
@@ -148,8 +150,10 @@ export function modelFolder(): { path: string; files: Record<string, number> } {
 }
 
 /** Forty generated training examples, one JSON object a line, in a file of their own. */
+export const EXAMPLES_FILE = "examples.jsonl";
+
 export function examples(): string {
-  const path = join(mkdtempSync(join(tmpdir(), "idleo-journey-")), "examples.jsonl");
+  const path = join(mkdtempSync(join(tmpdir(), "idleo-journey-")), EXAMPLES_FILE);
   const lines = Array.from(
     { length: 40 },
     (_, i) =>

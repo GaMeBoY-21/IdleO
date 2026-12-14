@@ -1,14 +1,16 @@
-import { expect, test } from "@playwright/test";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { formatMoney } from "../src/lib/money";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import {
   authorised,
   book,
+  EXAMPLES_FILE,
   examples,
   fileOf,
   getSession,
   highestFitting,
   laptop,
+  MODEL_FOLDER,
   modelFolder,
   secondsTo,
   startAt,
@@ -16,7 +18,7 @@ import {
   trackApiRate,
 } from "./journey-support";
 import { streamDropJourney } from "./journey-stream";
-import { API, expectAccessible, signIn } from "./support";
+import { API, expectAccessible, linkTo, region, signIn, words } from "./support";
 
 /**
  * The renter's journeys against the real local stack (scripts/e2e/agent-online.sh), with real agents running the
@@ -31,12 +33,23 @@ import { API, expectAccessible, signIn } from "./support";
  * - a host with too little disk (the only 24 GB GPU) never offered the session, though it's online and idle;
  * - not enough credit; cancelling an upload; the event stream dropping and coming back;
  * - on a phone, stopping a running session.
- * The fine-tune's and the resumed upload's numbers go to E2E_JOURNEY_REPORT for the run's summary.
+ * The fine-tune's and the resumed upload's numbers go to E2E_JOURNEY_REPORT for the run's summary. Found by test id,
+ * region, state and link address, never by the screens' words (web/README.md "Browser tests").
  */
 test.skip(!user, "needs the local stack and E2E_WEB_USER (scripts/e2e/agent-online.sh)");
 test.describe.configure({ mode: "serial" });
 
 const numbers: Record<string, unknown> = {};
+
+/** The session screen says which state it's in. */
+const inState = (page: Page, state: string | RegExp, timeout = 5_000) =>
+  expect(page.getByTestId("session")).toHaveAttribute("data-state", state, { timeout });
+/** The booking's questions, by the id of the heading that names each. */
+const yourModel = (page: Page) => region(page, "input-model");
+const yourData = (page: Page) => region(page, "input-data");
+/** An input's upload: `data-phase` is where it stands ("ready" once it's in My files), `data-percent` how far. */
+const upload = (input: Locator) => input.getByTestId("upload-line");
+const yourRequest = (page: Page) => page.getByTestId("your-request");
 function report() {
   const path = process.env.E2E_JOURNEY_REPORT;
   if (path) {
@@ -48,21 +61,23 @@ function report() {
 test("a booked session shows live on the home screen, through to its charge", async ({ page, request }) => {
   await signIn(page, user);
   if (new URL(page.url()).pathname === "/welcome/") {
-    await expect(page.getByText("₹500.00")).toBeVisible();
-    await page.getByRole("button", { name: "Go to your home" }).click();
+    await expect(page.getByRole("main")).toContainText("₹500.00");
+    await page.getByTestId("go-home").click();
   }
-  const credit = page.getByRole("main").getByRole("link", { name: /^Credit/ });
-  await expect(credit).toHaveText(/₹500\.00/);
-  await expect(page.getByRole("heading", { name: "What do you want to run?" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Book again/ })).toHaveCount(0);
+  const credit = linkTo(page.getByRole("main"), "/credit/").first();
+  await expect(credit).toContainText("₹500.00");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // "Book again" is the last setup of a service Home offers: none yet.
+  const bookAgain = page.getByRole("main").locator('a[href*="from="]');
+  await expect(bookAgain).toHaveCount(0);
   await expectAccessible(page);
 
   const session = await book(request, "cuda-smoke-test", "web-journey");
   await page.reload();
-  const bar = page.locator(`a[href="/session/?id=${session.id}"]`);
-  await expect(bar).toContainText(/Running for \d+:\d\d/, { timeout: 90_000 });
-  await expect(bar).toContainText("Running a test job");
-  await expect(bar).toContainText("so far");
+  // The live tile: the time it has run and what it has cost so far.
+  const bar = linkTo(page, `/session/?id=${session.id}`);
+  await expect(bar).toContainText(/\d+:\d\d/, { timeout: 90_000 });
+  await expect(bar).toContainText(/₹\d+\.\d\d/);
   await expectAccessible(page);
 
   // The smoke test runs 20 s: one started minute at its host's price, charged once metering closes the session.
@@ -73,46 +88,39 @@ test("a booked session shows live on the home screen, through to its charge", as
   const charged = (await getSession(request, session.id)).chargedPaise;
   expect(charged).toBeGreaterThan(0);
   // A test job isn't a service Home offers, so it is never the lavender "Book again" tile (its charge is on the session).
-  await expect(page.getByRole("link", { name: /^Running now/ })).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByRole("link", { name: /^Book again/ })).toHaveCount(0);
+  await expect(bookAgain).toHaveCount(0);
   await page.reload();
-  await expect(credit).toHaveText(new RegExp(formatMoney(50_000 - charged).replace(".", "\\.")), {
-    timeout: 30_000,
-  });
-  await page.getByRole("link", { name: "All sessions" }).click();
-  await page.getByRole("link", { name: "Ended" }).click();
-  await page
-    .getByRole("link", { name: /CUDA smoke test/ })
-    .first()
-    .click();
+  await expect(credit).toContainText(formatMoney(50_000 - charged), { timeout: 30_000 });
+  await linkTo(page, "/sessions/").filter({ visible: true }).first().click();
+  await linkTo(page, "/sessions/?show=ended").filter({ visible: true }).first().click();
+  await linkTo(page.getByRole("main"), `/session/?id=${session.id}`).first().click();
   await expect(page).toHaveURL(new RegExp(`/session/\\?id=${session.id}`));
-  await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
-  await expect(page.getByText("Charged", { exact: true })).toBeVisible();
-  await expect(page.getByText(formatMoney(charged), { exact: true })).toBeVisible();
+  await inState(page, "COMPLETED");
+  await expect(page.getByTestId("charged")).toHaveAttribute("data-paise", String(charged));
+  await expect(page.getByTestId("charged")).toContainText(formatMoney(charged));
   await expectAccessible(page);
 
   // Its end reached the bell and the list, with what it cost (ADR 0026), beside the sign-in on this phone: the script
   // signed the same person in first, from another device.
   await page.goto("/");
-  const bell = page.getByRole("link", { name: "Notifications, 2 unread" });
-  await expect(bell).toBeVisible({ timeout: 30_000 });
+  const bell = page.locator('a[href="/notifications/"][aria-label]').filter({ visible: true });
+  await expect(bell).toContainText("2", { timeout: 30_000 });
   await bell.click();
-  const told = page.getByRole("listitem").filter({ hasText: `It cost ${formatMoney(charged)}.` });
+  const list = region(page, "notifications-title");
+  const told = list.locator('li[data-kind="session-completed"]');
   await expect(told).toHaveCount(1);
-  await expect(told).toContainText("finished");
-  await expect(told).toContainText("Unread:");
-  const signedIn = page.getByRole("listitem").filter({ hasText: "New sign-in to your account" });
+  await expect(told).toContainText(formatMoney(charged));
+  await expect(linkTo(told, `/session/?id=${session.id}`)).toBeVisible();
+  const signedIn = list.locator('li[data-kind="new-device-sign-in"]');
   await expect(signedIn).toHaveCount(1);
-  await expect(signedIn).toContainText("Unread:");
-  await expect(page.getByText("2 unread")).toBeVisible();
+  await expect(list.locator('li[data-read="false"]')).toHaveCount(2);
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Mark all read" }).click();
-  await expect(page.getByText("All read", { exact: true })).toBeVisible();
-  await expect(told).not.toContainText("Unread:");
-  await expect(signedIn).not.toContainText("Unread:");
+  await page.getByTestId("mark-read").click();
+  await expect(list.locator('li[data-read="false"]')).toHaveCount(0);
+  await expect(page.getByTestId("mark-read")).toBeDisabled();
   await page.reload();
-  await expect(page.getByText("All read", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(list.locator('li[data-read="true"]')).toHaveCount(2);
+  await expect(bell).not.toContainText(/\d/);
   await told.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/session/\\?id=${session.id}`));
 });
@@ -129,12 +137,9 @@ test.describe("on a laptop", () => {
     const model = modelFolder();
     await startAt(page, "/");
     const requestsInBusiestMinute = trackApiRate(page);
-    await page
-      .getByRole("link", { name: /Fine-tune a model/ })
-      .first()
-      .click();
+    await linkTo(page.getByRole("main"), "/book/?service=fine-tune").first().click();
     await expect(page).toHaveURL(/\/book\/\?service=fine-tune$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Fine-tune a model" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
     // The last quote the screen showed before "Request a GPU": no ceiling was set, so it's the server's.
     let quote: { ceilingPaisePerMin: number; holdPaise: number; vramNeededMb: number } | null = null;
@@ -146,23 +151,18 @@ test.describe("on a laptop", () => {
     const chosenAt = Date.now();
     await page.getByTestId("model-folder").setInputFiles(model.path);
     await page.getByTestId("data-file").setInputFiles(examples());
-    const yourModel = page.getByRole("region", { name: "Your model", exact: true });
-    await expect(yourModel.getByText(/· 3 files · in My files$/)).toBeVisible({ timeout: 60_000 });
-    await expect(
-      page.getByRole("region", { name: "Your training data", exact: true }).getByText(/in My files$/),
-    ).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(upload(yourModel(page))).toHaveAttribute("data-phase", "ready", { timeout: 60_000 });
+    await expect(upload(yourData(page))).toHaveAttribute("data-phase", "ready", { timeout: 60_000 });
     const uploadSeconds = (Date.now() - chosenAt) / 1000;
-    // 12 MiB of weights: 2,048 + 700 x 0.012 GiB, under the template's 6,144 MB, so its class: 8 GB.
-    await expect(page.getByText("Your 12 MB model needs an 8 GB GPU.")).toBeVisible();
-    await page.getByRole("button", { name: /^Quick/ }).click();
-    await page.getByRole("button", { name: "Stop at ₹50", exact: true }).click();
-    const card = page.getByRole("region", { name: "Your request" });
-    await expect(card.getByText("finetune-model/")).toBeVisible();
-    await expect(card.getByText("Quick · about 15 min")).toBeVisible();
-    await expect(card.getByText(/^Best free 8 GB GPU$/)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/^₹\d+\.\d\d is held while it runs\./)).toBeVisible();
+    // 12 MiB of weights: 2,048 + 700 x 0.012 GiB, under the template's 6,144 MB, so its class: 8 GB (the quote's, below).
+    await expect(page.getByTestId("model-line")).toBeVisible();
+    await region(page, "preset-thoroughness").locator('button[value="quick"]').click();
+    await region(page, "budget").locator('button[value="5000"]').click();
+    await expect(yourRequest(page)).toContainText(`${MODEL_FOLDER}/`);
+    await expect(yourRequest(page).getByTestId("gpu-card")).toHaveAttribute("data-state", "quoted", {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("request")).toBeEnabled();
     await expectAccessible(page);
     const highest = await highestFitting(request, 8_000);
 
@@ -170,10 +170,10 @@ test.describe("on a laptop", () => {
       (r) => r.url().endsWith("/v1/sessions") && r.request().method() === "POST",
     );
     const pressedAt = Date.now();
-    await page.getByRole("button", { name: "Request a GPU" }).click();
+    await page.getByTestId("request").click();
     const session = (await (await created).json()) as { id: string };
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${session.id}`));
-    await expect(page.getByTestId("state-chip").first()).toHaveText("Running", { timeout: 120_000 });
+    await inState(page, "RUNNING", 120_000);
     const runningSeconds = (Date.now() - pressedAt) / 1000;
     const live = await getSession(request, session.id);
     const hostId = live.hostId;
@@ -185,17 +185,21 @@ test.describe("on a laptop", () => {
     expect(live.maxPricePaisePerMin).toBe(highest);
     expect(quoted.holdPaise).toBe(Math.min(30 * quoted.ceilingPaisePerMin, 5_000));
     expect(live.reservedPaise).toBeLessThanOrEqual(quoted.holdPaise);
-    await expect(page.getByTestId("log-panel")).toContainText("your model: 3 files", { timeout: 60_000 });
+    // The job's own log line, what it read from the model's folder: its words are the job's, not the screen's.
+    await expect(page.getByTestId("log-panel")).toContainText(words("your model: 3 files"), {
+      timeout: 60_000,
+    });
     await expectAccessible(page);
 
-    await expect(page.getByRole("heading", { name: "Done" })).toBeVisible({ timeout: 240_000 });
-    const adapter = page.getByRole("link", { name: /adapter_model\.safetensors/ });
+    await inState(page, "COMPLETED", 240_000);
+    const outputs = region(page, "outputs-title");
+    const adapter = outputs.locator('a[href*="adapter_model.safetensors"]');
     await expect(adapter).toBeVisible({ timeout: 60_000 });
     const bytes = await (await request.get((await adapter.getAttribute("href"))!)).body();
     const length = Number(bytes.readBigUInt64LE(0));
     const header = JSON.parse(bytes.subarray(8, 8 + length).toString()) as Record<string, { dtype?: string }>;
     expect(Object.keys(header).filter((name) => name !== "__metadata__")).toHaveLength(8);
-    const log = page.getByRole("link", { name: /training_log\.json/ });
+    const log = outputs.locator('a[href*="training_log.json"]');
     const training = (await (await request.get((await log.getAttribute("href"))!)).json()) as {
       epochs: number;
       training_examples: number;
@@ -236,20 +240,20 @@ test.describe("on a laptop", () => {
   test("Run again: the same model and data from My files, and Quick", async ({ page }) => {
     test.skip(fineTuned === null, "needs the fine-tune above");
     await startAt(page, `/session/?id=${fineTuned!}`);
-    await page.getByRole("link", { name: "Run again" }).click();
+    await page.getByTestId("again").click();
     await expect(page).toHaveURL(/template=fine-tune-simulated&from=/);
-    await expect(page.getByRole("button", { name: /^Quick/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "Stop at ₹50", exact: true })).toHaveAttribute(
+    await expect(region(page, "preset-thoroughness").locator('button[value="quick"]')).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    const yourModel = page.getByRole("region", { name: "Your model", exact: true });
-    await expect(yourModel.getByRole("radio", { name: "From My files" })).toBeChecked();
+    await expect(region(page, "budget").locator('button[value="5000"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(yourModel(page).locator('input[value="files"]')).toBeChecked();
     // The one picked is the model the session used.
-    await expect(yourModel.locator('button[aria-pressed="true"]')).toContainText(/^finetune-model\//);
-    await expect(
-      page.getByRole("region", { name: "Your request" }).getByText("examples.jsonl"),
-    ).toBeVisible();
+    await expect(yourModel(page).locator('button[aria-pressed="true"]')).toContainText(`${MODEL_FOLDER}/`);
+    await expect(yourRequest(page)).toContainText(EXAMPLES_FILE);
     await expectAccessible(page);
   });
 
@@ -287,11 +291,10 @@ test.describe("on a laptop", () => {
       (r) => r.url().endsWith("/v1/uploads") && r.request().method() === "POST",
     );
     const startedAt = Date.now();
-    const data = page.getByRole("region", { name: "Your training data", exact: true });
-    await data.getByTestId("data-file").setInputFiles(path);
+    await yourData(page).getByTestId("data-file").setInputFiles(path);
     const first = ((await (await opened).json()) as { upload: { id: string } }).upload.id;
     // Two 5 MiB parts of 24 MiB.
-    await expect(data.getByText(/^41% of 24 MB/)).toBeVisible({ timeout: 30_000 });
+    await expect(upload(yourData(page))).toHaveAttribute("data-percent", "41", { timeout: 30_000 });
     await answered;
     await page.waitForTimeout(500);
 
@@ -306,16 +309,9 @@ test.describe("on a laptop", () => {
     const again = page.waitForResponse(
       (r) => r.url().endsWith("/v1/uploads") && r.request().method() === "POST",
     );
-    await page
-      .getByRole("region", { name: "Your training data", exact: true })
-      .getByTestId("data-file")
-      .setInputFiles(path);
+    await yourData(page).getByTestId("data-file").setInputFiles(path);
     const resumed = (await (await again).json()) as { upload: { id: string } };
-    await expect(
-      page.getByRole("region", { name: "Your training data", exact: true }).getByText(/in My files$/),
-    ).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(upload(yourData(page))).toHaveAttribute("data-phase", "ready", { timeout: 60_000 });
     const totalSeconds = (Date.now() - startedAt) / 1000;
     expect(resumed.upload.id).toBe(first);
     // Only what storage didn't take is sent again.
@@ -352,12 +348,10 @@ test.describe("on a laptop", () => {
     ]);
     // ...but its disk can't hold a session's scratch space, so for a 24 GB session nothing is free.
     await startAt(page, "/book/?template=needs-big-gpu");
-    await expect(
-      page.getByTestId("gpu-card").getByText("No GPU is free right now", { exact: true }),
-    ).toBeVisible({
+    await expect(page.getByTestId("gpu-card")).toHaveAttribute("data-state", "none-free", {
       timeout: 30_000,
     });
-    await expect(page.getByRole("button", { name: "Request a GPU" })).toBeDisabled();
+    await expect(page.getByTestId("request")).toBeDisabled();
     await expectAccessible(page);
     const headers = await authorised(request);
     const refused = await request.post(`${API}/v1/sessions`, {
@@ -382,15 +376,12 @@ test.describe("on a laptop", () => {
 
   test("not enough credit: both numbers, and the fix in place of the button", async ({ page }) => {
     await startAt(page, "/book/?template=cuda-smoke-test", `${user}-broke`);
-    await expect(page.getByText(/₹\d+\.\d\d is held while it runs, and you have ₹0\.00\./)).toBeVisible({
-      timeout: 30_000,
-    });
-    // Not a dead end: "Add ₹x credit" opens Credit and comes back to this booking.
-    await expect(page.getByRole("button", { name: "Request a GPU" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /^Add ₹\d+\.\d\d credit$/ })).toHaveAttribute(
-      "href",
-      /^\/credit\/\?next=/,
-    );
+    // What's held and the ₹0.00 they have, both said; not a dead end: the button is the fix, Credit, which comes back.
+    const fix = yourRequest(page).locator('a[href^="/credit/?next="]');
+    await expect(fix).toBeVisible({ timeout: 30_000 });
+    await expect(yourRequest(page)).toContainText("₹0.00");
+    await expect(fix).toContainText(/₹\d+\.\d\d/);
+    await expect(page.getByTestId("request")).toHaveCount(0);
     await expectAccessible(page);
   });
 
@@ -406,8 +397,8 @@ test.describe("on a laptop", () => {
     );
     await page.getByTestId("file-file").setInputFiles(fileOf("big.bin", 24));
     const upload = ((await (await opened).json()) as { upload: { id: string } }).upload;
-    await page.getByRole("button", { name: "Cancel the upload of big.bin" }).click();
-    await expect(page.getByText("Choose a file", { exact: true })).toBeVisible();
+    await page.getByTestId("cancel-upload").click();
+    await expect(page.getByTestId("upload-line")).toHaveAttribute("data-phase", "none");
     await expect
       .poll(
         async () => {
@@ -430,14 +421,12 @@ test.describe("on a laptop", () => {
       uploadOpened ||= r.url().endsWith("/v1/uploads") && r.method() === "POST";
     });
     await page.getByTestId("model-file").setInputFiles(fileOf("paper.pdf", 1));
-    const yourModel = page.getByRole("region", { name: "Your model", exact: true });
-    await expect(yourModel.getByRole("alert")).toHaveText(
-      "This folder has no config.json, so it isn't a Hugging Face model. Upload the model's folder, the one with config.json and the weights.",
-    );
+    // Each refused with its reason, said where it was chosen, and never uploaded.
+    await expect(yourModel(page).getByRole("alert")).not.toBeEmpty();
+    await expect(upload(yourModel(page))).toHaveAttribute("data-phase", "none");
     await page.getByTestId("data-file").setInputFiles(fileOf("notes.pdf", 1));
-    await expect(
-      page.getByRole("region", { name: "Your training data", exact: true }).getByRole("alert"),
-    ).toHaveText("This file isn't JSONL. Use a .jsonl file with one example per line.");
+    await expect(yourData(page).getByRole("alert")).not.toBeEmpty();
+    await expect(upload(yourData(page))).toHaveAttribute("data-phase", "none");
     expect(uploadOpened).toBe(false);
     await expectAccessible(page);
   });
@@ -451,20 +440,25 @@ test("on a phone: a running session stopped, with its charge, and no Run again f
 }) => {
   const session = await book(request, "long-run", "web-stop");
   await startAt(page, `/session/?id=${session.id}`);
-  await expect(page.getByTestId("state-chip").first()).toHaveText("Running", { timeout: 90_000 });
-  await page.getByRole("button", { name: "Stop session" }).click();
-  const dialog = page.getByRole("dialog", { name: "Stop this session?" });
+  await inState(page, "RUNNING", 90_000);
+  await page.getByTestId("stop").click();
+  const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expectAccessible(page);
-  await dialog.getByRole("button", { name: "Stop the session" }).click();
+  await dialog.getByTestId("confirm").click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/Saving a last checkpoint|^Done$/).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Done" })).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText("Charged", { exact: true })).toBeVisible({ timeout: 90_000 });
+  // Saving a last checkpoint, then done, with what it was charged once metering has settled it.
+  await inState(page, /^(FINISHING|COMPLETED)$/);
+  await inState(page, "COMPLETED", 90_000);
+  await expect
+    .poll(async () => (await getSession(request, session.id)).settled, { timeout: 90_000 })
+    .toBe(true);
   const settled = await getSession(request, session.id);
-  await expect(page.getByText(formatMoney(settled.chargedPaise), { exact: true })).toBeVisible();
+  await expect(page.getByTestId("charged")).toHaveAttribute("data-paise", String(settled.chargedPaise), {
+    timeout: 90_000,
+  });
   await expectAccessible(page);
   // long-run is a test job: Book doesn't offer it, so there is no "Run again" (Run again for an offered service is
   // the fine-tune journey above).
-  await expect(page.getByRole("link", { name: "Run again" })).toHaveCount(0);
+  await expect(page.getByTestId("again")).toHaveCount(0);
 });

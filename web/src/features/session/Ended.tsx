@@ -181,10 +181,14 @@ function Charge({ session, laptop }: { session: Session; laptop: boolean }) {
     );
   }
   if (session.chargedPaise === 0) {
-    return <p className="text-section">Nothing was charged</p>;
+    return (
+      <p className="text-section" data-testid="charged" data-paise={0}>
+        Nothing was charged
+      </p>
+    );
   }
   return (
-    <p className="flex flex-col gap-1">
+    <p className="flex flex-col gap-1" data-testid="charged" data-paise={session.chargedPaise}>
       <Money paise={session.chargedPaise} className={cn("", laptop ? "text-timer-lg" : "text-timer")} />
       <span className="text-small text-ink-subtle">Charged</span>
     </p>

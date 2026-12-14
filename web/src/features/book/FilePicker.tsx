@@ -130,7 +130,14 @@ export function FilePicker({
                   ? "Choose a folder, or one file"
                   : "Choose a file"}
             </p>
-            <p id={`${id}-line`} className="text-small text-ink-subtle tabular" aria-live="polite">
+            <p
+              id={`${id}-line`}
+              className="text-small text-ink-subtle tabular"
+              aria-live="polite"
+              data-testid="upload-line"
+              data-phase={upload?.progress.phase ?? "none"}
+              data-percent={upload?.progress.percent}
+            >
               {upload
                 ? uploadLine(upload)
                 : `${input.maxSizeBytes == null ? "Any size" : `Up to ${formatBytes(input.maxSizeBytes)}`}, or drop it here. It uploads straight away.`}

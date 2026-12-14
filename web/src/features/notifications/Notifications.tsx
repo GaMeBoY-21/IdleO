@@ -136,7 +136,7 @@ export function Notifications() {
 /** One message; as a whole, the link to what it's about. */
 function Row({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
   return (
-    <li data-read={item.read}>
+    <li data-read={item.read} data-kind={item.kind}>
       <AppLink href={item.link} site={item.site} onClick={onOpen} className={cn(ROW, "hover:bg-surface-2")}>
         <span
           aria-hidden="true"
