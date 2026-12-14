@@ -21,9 +21,11 @@ There is one path: **push to main.**
 2. The job pins main's newest build in both `deploy/clusters/staging/idleo/release.yaml` and `deploy/clusters/production/idleo/release.yaml` (`scripts/deploy/release.py`), and verifies every image's and the chart's signature, bill of materials and provenance for each (`verify-release.sh`).
 3. It waits, up to an hour, for main's push suites (`scripts/deploy/suites-passed.py`). Every workflow a push to main ran, on that commit or on any commit since the release that runs now, is judged by its newest run there, and each must have succeeded.
    - One that failed stops the deploy and turns the job red.
-   - One that was cancelled was restarted by a newer push, whose own deploy follows.
+   - One that was cancelled was replaced by a newer push, whose own deploy follows.
    - The images workflow itself isn't judged: its build is the release, published only after its scan passed.
 4. It commits **"deploy <sha>"**, both release files and nothing else, straight to main as the deploy app (`scripts/deploy/commit-release.sh`), rebasing and retrying if main moved, never forcing. The concurrency group `deploy` keeps only the newest build deploying.
+
+**Amended 2026-12-14, after a day when no build deployed:** each push cancelled the checks still running for the one before, so no commit ever had all its suites pass. Now on main a running check always finishes; a newer push only replaces a run still waiting to start (`cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}` in every push workflow). The commit that a finished set of checks belongs to deploys, and a deploy never pins a build older than the one production runs (`commit-release.sh` stops without a push).
 
 What still holds:
 - **Only green builds deploy.** A build whose push suites didn't all pass is never pinned.

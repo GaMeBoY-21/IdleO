@@ -10,7 +10,7 @@ build is the release itself, published only once its scan passed, and verify-rel
 pages workflow: it uploads the sites of a release that's already out.
 
 Exit 0: every one passed. 1: one failed, or is still running (after --wait, it waits that long first), or none ran.
-2: one was cancelled, which on main means a newer push started it again: that commit's own deploy follows.
+2: one was cancelled, which on main means a newer push replaced it before it started: that commit's own deploy follows.
 Reads GitHub with the gh CLI (GH_TOKEN in a workflow), so the same check runs from a workflow or a laptop.
 """
 import argparse
@@ -111,7 +111,7 @@ def main():
         return 1
     if cancelled:
         names = ", ".join(sorted(run["name"] for run in cancelled))
-        print(f"suites: {names} cancelled on {options.commit[:7]}: a newer push runs it again", file=sys.stderr)
+        print(f"suites: {names} cancelled on {options.commit[:7]}: a newer push replaced it", file=sys.stderr)
         return 2
     print(f"suites: PASS: every push suite passed on {options.commit[:7]}")
     return 0

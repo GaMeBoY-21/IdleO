@@ -21,7 +21,9 @@ on:
 concurrency:
   # A run started by hand, or the night's, never cancels a push's: the deploy waits for that one (ADR 0064).
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a running check always finishes, so every commit's suites can pass and the newest finished one deploys;
+  # a newer push only replaces one still waiting to start. Elsewhere a newer push cancels.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
