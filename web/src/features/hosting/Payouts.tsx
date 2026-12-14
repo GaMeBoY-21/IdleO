@@ -323,6 +323,7 @@ export function Statement({ years }: { years: string[] | null }) {
           variant="ghost"
           disabled={years === null}
           why="Waiting for the years you were paid in."
+          data-format="pdf"
           onClick={() => download("pdf")}
         >
           PDF
@@ -331,6 +332,7 @@ export function Statement({ years }: { years: string[] | null }) {
           variant="ghost"
           disabled={years === null}
           why="Waiting for the years you were paid in."
+          data-format="csv"
           onClick={() => download("csv")}
         >
           CSV

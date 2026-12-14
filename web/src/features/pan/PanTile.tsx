@@ -36,7 +36,12 @@ export function PanTile({ pan, why }: { pan: PanView | null | undefined; why?: R
       : undefined;
   const editable = pan == null || pan.state === "rejected";
   return (
-    <Tile as="section" aria-labelledby="pan-title" className="flex flex-col gap-4">
+    <Tile
+      as="section"
+      aria-labelledby="pan-title"
+      className="flex flex-col gap-4"
+      data-state={pan?.state ?? "none"}
+    >
       <SectionHeader id="pan-title" description={why}>
         PAN
       </SectionHeader>

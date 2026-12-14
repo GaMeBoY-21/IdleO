@@ -222,7 +222,7 @@ export function InUse({ upi }: { upi: UpiView }) {
   const now = useNow("half-minute");
   const held = upi.holdUntil != null && Date.parse(upi.holdUntil) > now;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1" data-testid="upi-in-use" data-state={held ? "held" : upi.state}>
       <p className="text-card font-semibold break-all">{upi.vpa}</p>
       {upi.registeredName && <p className="text-small text-ink-subtle">Registered to {upi.registeredName}</p>}
       <p className={upi.state === "active" && !held ? "text-small text-live" : "text-small text-ink"}>
