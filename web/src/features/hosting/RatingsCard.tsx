@@ -38,8 +38,8 @@ export function RatingsCard({ host }: { host: Host }) {
             <span className="text-small text-ink-subtle tabular">from {rating.countAtLeast}+ ratings</span>
           </p>
           <Bars
+            // 1 to 5 stars, left to right: the last bar, 5 stars, is the one in the live colour.
             label="How many gave each number of stars"
-            marksNow={false}
             bars={[...rating.stars]
               .sort((one, other) => one.stars - other.stars)
               .map((row) => ({

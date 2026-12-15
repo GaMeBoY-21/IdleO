@@ -76,7 +76,7 @@ function developmentRunner(): Plugin {
  * first screen waits on. Modules only later screens use stay out of it. Each screen's first load is this and one file of its own.
  */
 const LATER =
-  /src\/(lib\/(bytes|endings|log-signals|support|uploads|invite|payouts|problem-words|webauthn|countries|pan)|api\/(logs|stream|session-follower|useLiveSession|wallet|images|privacy|support|payouts|ways-in|usernames|messages|messages-follower|markets|account|pan)|components\/shell\/(UserMenu|AccountRail|AppearanceChoice|CommandPalette)|components\/ui\/(Sheet|Toast|Checklist|Option|Field)|design\/theme)\./;
+  /src\/(lib\/(bytes|endings|log-signals|support|uploads|invite|payouts|problem-words|webauthn|countries|pan|rating-tags)|api\/(logs|stream|session-follower|useLiveSession|wallet|images|privacy|support|payouts|ways-in|usernames|messages|messages-follower|markets|account|pan)|components\/shell\/(UserMenu|AccountRail|AppearanceChoice|CommandPalette)|components\/ui\/(Sheet|Toast|Checklist|Option|Field)|design\/theme)\./;
 function shellChunk(id: string, site: string): string | undefined {
   // The sign-in adapter is one file (scripts/first-load.ts): on the renter app, Firebase's SDK stays in it, though the phone
   // and linking module loaded after it (src/auth/firebase-ways-in.ts, ADR 0068) uses the SDK too and the bundler would

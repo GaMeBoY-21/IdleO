@@ -1,4 +1,3 @@
-import { Star } from "lucide-react";
 import { Link } from "wouter";
 import { useEarnings, useTelemetry, type Host } from "@/api/hosting";
 import { DataCell, DataRow, DataTable, type Column } from "@/components/ui/DataTable";
@@ -145,21 +144,7 @@ function LaptopRow({ host, earned }: { host: Host; earned: number | undefined })
       </DataCell>
       <DataCell numeric className="hidden text-ink tabular md:table-cell">
         {/* The rating comes with the laptop, from 5 ratings (ADR 0028); under that, a dash. */}
-        {host.rating ? (
-          <span className="inline-flex items-center gap-1">
-            <Star
-              aria-hidden="true"
-              className="size-3.5 text-warning"
-              fill="currentColor"
-              strokeWidth={1.75}
-            />
-            <span className="sr-only">Rated </span>
-            {host.rating.averageStars.toFixed(1)}
-            <span className="sr-only"> out of 5</span>
-          </span>
-        ) : (
-          "—"
-        )}
+        {host.rating?.averageStars.toFixed(1) ?? "—"}
       </DataCell>
       <DataCell numeric className="hidden text-ink md:table-cell">
         {/* A new figure, not "—" rewritten: a right-aligned line that grows would move its start. */}
