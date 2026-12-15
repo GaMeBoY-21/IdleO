@@ -49,6 +49,9 @@ const unrated = (over: Partial<SessionRating> = {}): SessionRating => ({
   sessionId: SESSION,
   rateable: true,
   rateableUntil: "2026-10-20T10:00:00Z",
+  tags: [],
+  dismissed: false,
+  paused: false,
   ...over,
 });
 
@@ -79,22 +82,69 @@ beforeEach(() => {
 });
 
 describe("rating a session", () => {
-  it("rates with one tap, keeping the comment as it was saved", async () => {
+  it("asks how it was and rates with one tap, keeping the comment and leaving the tags to the server", async () => {
     render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
-    expect(screen.getByRole("heading", { name: "How did it go?" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "4 stars" }));
-    expect(rate.mutate).toHaveBeenCalledWith({ stars: 4, comment: "" }, expect.any(Object));
+    expect(screen.getByRole("heading", { name: "How was it?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rate 4 of 5" }));
+    expect(rate.mutate).toHaveBeenCalledWith({ stars: 4, comment: "" });
+    expect(screen.queryByLabelText("Comment (optional)")).not.toBeInTheDocument();
   });
 
-  it("opens a comment box once the tap is saved, and saves the comment with the same stars", async () => {
-    rate.mutate.mockImplementation((_: unknown, options?: { onSuccess: (done: SessionRating) => void }) =>
-      options?.onSuccess(unrated({ stars: 4, comment: null })),
-    );
+  it("rates with the keyboard alone: one tab stop, the arrows move, Enter rates", async () => {
+    render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Rate 1 of 5" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Rate 3 of 5" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(rate.mutate).toHaveBeenCalledWith({ stars: 3, comment: "" });
+  });
+
+  it("offers the good tags at 4 or 5 stars and saves each as it's tapped", async () => {
+    rating.data = unrated({ stars: 5, tags: ["fast"] });
+    render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
+    const tags = screen.getByRole("group", { name: "What stood out" });
+    expect(
+      within(tags)
+        .getAllByRole("button")
+        .map((tag) => tag.dataset.tag),
+    ).toEqual(["fast", "stable", "started-quickly", "as-described"]);
+    expect(within(tags).getByRole("button", { name: "Fast" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(tags).getByRole("button", { name: "Stable" }));
+    expect(rate.mutate).toHaveBeenLastCalledWith({ stars: 5, comment: "", tags: ["fast", "stable"] });
+    await userEvent.click(within(tags).getByRole("button", { name: "Fast" }));
+    expect(rate.mutate).toHaveBeenLastCalledWith({ stars: 5, comment: "", tags: [] });
+  });
+
+  it("offers the problem tags and the report at 1 or 2 stars", async () => {
+    rating.data = unrated({ stars: 2 });
+    render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
+    const tags = screen.getByRole("group", { name: "What stood out" });
+    expect(
+      within(tags)
+        .getAllByRole("button")
+        .map((tag) => tag.dataset.tag),
+    ).toEqual(["slow", "disconnected", "slow-to-start", "not-as-described"]);
+    await userEvent.click(screen.getByTestId("rating-report"));
+    expect(await screen.findByRole("dialog", { name: "Report a problem" })).toBeInTheDocument();
+  });
+
+  it("offers no report at 3 stars, or once one was made", () => {
+    rating.data = unrated({ stars: 3 });
     const { rerender } = render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
-    await userEvent.click(screen.getByRole("button", { name: "4 stars" }));
-    rating.data = unrated({ stars: 4 });
+    expect(screen.queryByTestId("rating-report")).not.toBeInTheDocument();
+    rating.data = unrated({ stars: 1 });
+    reports.data = { disputes: [dispute({})] };
     rerender(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
-    const box = await screen.findByLabelText("Comment (optional)");
+    expect(screen.queryByTestId("rating-report")).not.toBeInTheDocument();
+  });
+
+  it("keeps the comment behind Add a comment, and saves it with the same stars", async () => {
+    rating.data = unrated({ stars: 4 });
+    render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
+    expect(screen.queryByLabelText("Comment (optional)")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add a comment" }));
+    const box = screen.getByLabelText("Comment (optional)");
     expect(screen.getByText(/Only we read it/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save comment" })).toBeDisabled();
     await userEvent.type(box, "Fast to start.");
@@ -107,16 +157,25 @@ describe("rating a session", () => {
     render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
     expect(screen.getByRole("heading", { name: "Thanks for rating" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "You gave 3 out of 5 stars" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "3 stars" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Rate 3 of 5" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/You can change it until/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit your comment" })).toBeInTheDocument();
+  });
+
+  it("asks nothing while ratings are paused", () => {
+    rating.data = unrated({ paused: true });
+    render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
+    for (const star of screen.getAllByRole("button", { name: /Rate/ })) {
+      expect(star).toBeDisabled();
+    }
+    expect(screen.getByText("Ratings are paused for now.")).toBeInTheDocument();
   });
 
   it("is read-only once it has closed, and says so", () => {
     rating.data = unrated({ rateable: false, stars: 5, comment: "Great." });
     render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
     expect(screen.getByRole("heading", { name: "You rated this session" })).toBeInTheDocument();
-    for (const star of screen.getAllByRole("button", { name: /star/ })) {
+    for (const star of screen.getAllByRole("button", { name: /Rate \d of 5/ })) {
       expect(star).toBeDisabled();
     }
     expect(screen.getByText(/It closed on/)).toBeInTheDocument();
@@ -126,7 +185,7 @@ describe("rating a session", () => {
   it("holds its stars back while the rating loads, and while the control plane hasn't noted the end yet", () => {
     rating.data = undefined;
     const { rerender } = render(<Rating sessionId={SESSION} endedAt={ENDED} enabled />);
-    for (const star of screen.getAllByRole("button", { name: /star/ })) {
+    for (const star of screen.getAllByRole("button", { name: /Rate \d of 5/ })) {
       expect(star).toBeDisabled();
     }
     rating.isError = true;

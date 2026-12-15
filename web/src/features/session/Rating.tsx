@@ -1,24 +1,30 @@
-import { Star } from "lucide-react";
-import { useState } from "react";
+import { Check } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import { ApiError } from "@/api/errors";
-import { isRecentEnd, useRate, useRating, type SessionRating } from "@/api/trust";
+import { isRecentEnd, useRate, useRating, useSessionDisputes, type SessionRating } from "@/api/trust";
 import { Button } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/clock";
 import { problemMessage } from "@/lib/problems";
+import { isRatingTag, tagsFor, tagWords, type RatingTag } from "@/lib/rating-tags";
 import { formatDateTime } from "@/lib/time";
+import { StarRow } from "./StarRow";
 
-const STARS = [1, 2, 3, 4, 5] as const;
 const COMMENT_MAX = 500;
+/** At 1 or 2 stars the caption offers a report instead. */
+const REPORT_UP_TO = 2;
+
+const ReportSheet = lazy(() => import("./ReportSheet").then((module) => ({ default: module.ReportSheet })));
 
 /**
- * "How did it go?" after a completed session (ADR 0028): five stars, and one tap is enough: it rates at once. A comment
- * can follow, then or later, and the rating can be changed until 7 days after it was given. The block is always the
- * same height (a title, the stars, with "Add a comment" beside them, and one line under them), so what arrives moves
- * nothing. A rating that has closed shows its stars only. Only we read the comment:
- * the host never sees it, or who rated.
+ * "How was it?" after a completed session (ADR 0028), the first thing on the end screen: five stars, and one tap
+ * is enough: it rates at once. Then the quick tags of that kind, each saved as it's tapped; stars moved between 3 and 4
+ * drop the other kind's. A comment waits behind "Add a comment", and the rating can be changed until 7 days after it was
+ * given. At 1 or 2 stars the caption offers the report. The block is always the same height (a title, the stars, a
+ * row of tags and one line), so what arrives moves nothing. A rating that has closed shows its stars and tags only;
+ * while ratings are paused nothing is asked. Only we read the comment: the host never sees it, or who rated.
  */
 export function Rating({
   sessionId,
@@ -32,32 +38,47 @@ export function Rating({
   const now = useNow("half-minute");
   const rating = useRating(sessionId, enabled, endedAt);
   const rate = useRate(sessionId);
+  const reports = useSessionDisputes(sessionId, enabled);
   const [draft, setDraft] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   // The control plane notes a session's end a moment after the session changes; until it has, it says not-found.
   const unrecorded = rating.isError && rating.error instanceof ApiError && rating.error.status === 404;
   const current = rating.data;
   const known = current !== undefined;
+  const paused = known && current.paused;
   const closed = known && !current.rateable;
+  const open = known && !closed && !paused;
   const stars = current?.stars ?? null;
   const hasRating = stars !== null;
+  const tags = (current?.tags ?? []).filter(isRatingTag);
 
-  // The comment's own box: opened by the tap that rates (or "Add a comment"), prefilled with the saved one.
   const commentOpen = draft !== null;
   const saved = current?.comment ?? "";
 
-  // One tap rates, keeping the comment as it was saved; the comment's box opens once the rating is saved.
-  const pick = (value: number) =>
-    rate.mutate(
-      { stars: value, comment: saved },
-      { onSuccess: (done) => setDraft((open) => open ?? done.comment ?? "") },
-    );
+  // One tap rates, keeping the comment and the tags that still go with the stars (the server drops the others).
+  const pick = (value: number) => rate.mutate({ stars: value, comment: saved });
+  const toggle = (tag: RatingTag) => {
+    if (stars !== null) {
+      rate.mutate({
+        stars,
+        comment: saved,
+        tags: tags.includes(tag) ? tags.filter((one) => one !== tag) : [...tags, tag],
+      });
+    }
+  };
+  const canReport =
+    open &&
+    stars !== null &&
+    stars <= REPORT_UP_TO &&
+    reports.data !== undefined &&
+    reports.data.disputes.length === 0;
 
   return (
     <Tile
       as="section"
       aria-labelledby="rating-title"
       className="flex flex-col gap-1"
-      data-state={closed ? "closed" : "open"}
+      data-state={closed ? "closed" : paused ? "paused" : "open"}
       data-rated={hasRating}
     >
       <h2 id="rating-title" className="text-section">
@@ -67,22 +88,29 @@ export function Rating({
             : "Thanks for rating"
           : closed
             ? "Rating closed"
-            : "How did it go?"}
+            : "How was it?"}
       </h2>
       <div className="flex items-center justify-between gap-2">
         <StarRow
           value={stars}
-          disabled={!known || closed || rate.isPending}
+          disabled={!open || rate.isPending}
           onPick={pick}
           label={hasRating ? `You gave ${stars} out of 5 stars` : "Rate this session out of 5 stars"}
         />
         {/* In the stars' own row, so it arriving adds no height. */}
-        {known && !closed && hasRating && !commentOpen && (
+        {open && hasRating && !commentOpen && (
           <Button variant="quiet" onClick={() => setDraft(saved)} data-testid="edit-comment">
             {saved === "" ? "Add a comment" : "Edit your comment"}
           </Button>
         )}
       </div>
+      <TagRow
+        shown={known && hasRating && (open || tags.length > 0)}
+        choices={stars === null ? [] : open ? tagsFor(stars) : tags}
+        chosen={tags}
+        disabled={!open || rate.isPending}
+        onToggle={toggle}
+      />
       <Caption
         current={current}
         unrecorded={unrecorded}
@@ -92,8 +120,9 @@ export function Rating({
         retry={() => void rating.refetch()}
         retrying={rating.isFetching}
         error={rate.isError ? problemMessage(rate.error) : null}
+        onReport={canReport ? () => setReporting(true) : null}
       />
-      {known && !closed && hasRating && commentOpen && (
+      {open && hasRating && commentOpen && (
         <CommentBox
           value={draft}
           onChange={setDraft}
@@ -102,51 +131,67 @@ export function Rating({
           onSave={() => rate.mutate({ stars, comment: draft.trim() })}
         />
       )}
+      {reporting && (
+        <Suspense fallback={null}>
+          <ReportSheet sessionId={sessionId} open={reporting} onOpenChange={setReporting} />
+        </Suspense>
+      )}
     </Tile>
   );
 }
 
-/** Five stars of at least 44 px each: one tap rates. Filled up to the rating; never colour alone, since each says its number. */
-function StarRow({
-  value,
+/**
+ * The quick tags as chips, the status chip's shape, each pressed or not and saved as it's tapped. The row keeps its
+ * height when there's nothing to show, so the tags arriving after the first tap move nothing.
+ */
+function TagRow({
+  shown,
+  choices,
+  chosen,
   disabled,
-  onPick,
-  label,
+  onToggle,
 }: {
-  value: number | null;
+  shown: boolean;
+  choices: readonly RatingTag[];
+  chosen: readonly RatingTag[];
   disabled: boolean;
-  onPick: (value: number) => void;
-  label: string;
+  onToggle: (tag: RatingTag) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="-ms-2 flex">
-      {STARS.map((star) => {
-        const filled = value !== null && star <= value;
-        return (
-          <button
-            key={star}
-            type="button"
-            disabled={disabled}
-            aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
-            aria-pressed={value === star}
-            value={star}
-            onClick={() => onPick(star)}
-            className="flex size-touch items-center justify-center rounded-control hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent"
-          >
-            <Star
-              aria-hidden="true"
-              className={cn("size-7", filled ? "text-ink" : "text-control")}
-              fill={filled ? "currentColor" : "none"}
-              strokeWidth={1.75}
-            />
-          </button>
-        );
-      })}
+    <div
+      role="group"
+      aria-label="What stood out"
+      aria-hidden={!shown}
+      data-testid="rating-tags"
+      className={cn("grid h-16 grid-cols-2 content-start gap-2", !shown && "invisible")}
+    >
+      {shown &&
+        choices.map((tag) => {
+          const pressed = chosen.includes(tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              disabled={disabled}
+              aria-pressed={pressed}
+              data-tag={tag}
+              onClick={() => onToggle(tag)}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 justify-self-start rounded-full px-2 text-caption font-medium whitespace-nowrap",
+                pressed ? "bg-ink text-canvas" : "bg-surface-2 text-ink hover:bg-surface-3",
+                "disabled:cursor-default",
+              )}
+            >
+              {pressed && <Check aria-hidden="true" className="size-3" strokeWidth={2.5} />}
+              <span>{tagWords(tag)}</span>
+            </button>
+          );
+        })}
     </div>
   );
 }
 
-/** The one line under the stars: what happens next, until when it can change, or why it can't. */
+/** The one line under the stars: what happens next, until when it can change, why it can't, or the way to report. */
 function Caption({
   current,
   unrecorded,
@@ -156,6 +201,7 @@ function Caption({
   retry,
   retrying,
   error,
+  onReport,
 }: {
   current: SessionRating | undefined;
   unrecorded: boolean;
@@ -165,6 +211,7 @@ function Caption({
   retry: () => void;
   retrying: boolean;
   error: string | null;
+  onReport: (() => void) | null;
 }) {
   if (loading) {
     return <SkeletonLine size="caption" width="w-1/2" />;
@@ -186,6 +233,21 @@ function Caption({
       </p>
     );
   }
+  if (onReport !== null) {
+    return (
+      <p className="flex min-h-4.5 items-center gap-1 text-caption text-ink-subtle">
+        Something went wrong?
+        <button
+          type="button"
+          onClick={onReport}
+          data-testid="rating-report"
+          className="font-semibold text-ink underline underline-offset-2"
+        >
+          Report it
+        </button>
+      </p>
+    );
+  }
   let text: string;
   if (unrecorded || current === undefined) {
     text = recent ? "One moment: we're noting that it ended." : "This session can't be rated.";
@@ -194,6 +256,8 @@ function Caption({
       current.stars == null
         ? "Ratings close 7 days after a session ends."
         : `It closed on ${current.rateableUntil ? formatDateTime(current.rateableUntil) : "its last day"}.`;
+  } else if (current.paused) {
+    text = "Ratings are paused for now.";
   } else if (current.stars == null) {
     text = "Optional. It helps us look after hosts.";
   } else {

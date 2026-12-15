@@ -30,6 +30,7 @@ export function LaptopHome({
   known,
   wallet,
   banners,
+  ratingAsk,
 }: {
   catalog: Catalog;
   sessions: Session[];
@@ -37,6 +38,8 @@ export function LaptopHome({
   known: boolean;
   wallet: UseQueryResult<Wallet>;
   banners: ReactNode;
+  /** The ask for a rating, last, so it arriving moves nothing. */
+  ratingAsk?: ReactNode;
 }) {
   const painted = useAfterPaint();
   const services = offeredServices(catalog);
@@ -81,6 +84,7 @@ export function LaptopHome({
           {known && firstRun}
           <RecentSessions sessions={sessions} catalog={catalog} />
           <DevelopersPanel />
+          {ratingAsk}
         </>
       )}
     </div>

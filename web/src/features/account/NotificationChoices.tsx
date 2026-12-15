@@ -25,6 +25,7 @@ const TOPICS: { name: string; kinds: string[] }[] = [
       "no-host-free",
       "host-lost",
       "outputs-expiring",
+      "rating-reminder",
     ],
   },
   { name: "Money", kinds: ["low-credit", "top-up-confirmed", "report-answered", "payout"] },

@@ -25,6 +25,9 @@ export const ratingOpen = (session: data.Session): SessionRating => ({
   sessionId: session.id,
   rateable: true,
   rateableUntil: at(endedAt(session) + WINDOW),
+  tags: [],
+  dismissed: false,
+  paused: false,
 });
 
 /** One rated 4 stars an hour ago, with a comment, still changeable. */
@@ -36,8 +39,11 @@ export const ratingGiven = (session: data.Session): SessionRating => {
     rateableUntil: at(ratedAt + WINDOW),
     stars: 4,
     comment: "Started fast, and the logs were easy to follow.",
+    tags: ["fast", "started-quickly"],
     ratedAt: at(ratedAt),
     changedAt: at(ratedAt),
+    dismissed: false,
+    paused: false,
   };
 };
 
@@ -50,8 +56,11 @@ export const ratingClosed = (session: data.Session): SessionRating => {
     rateableUntil: at(ratedAt + WINDOW),
     stars: 5,
     comment: null,
+    tags: [],
     ratedAt: at(ratedAt),
     changedAt: at(ratedAt),
+    dismissed: false,
+    paused: false,
   };
 };
 

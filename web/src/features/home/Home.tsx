@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { offeredServices, serviceOf } from "@/lib/catalog";
+import { useAfterPaint } from "@/lib/after-first-screen";
 import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 import { BookAgainTile, latestSetup } from "./BookAgain";
@@ -24,6 +25,8 @@ const QUESTION = "What do you want to run?";
 const loadLaptopHome = () => import("./laptop/LaptopHome");
 const LaptopHome = lazy(() => loadLaptopHome().then((module) => ({ default: module.LaptopHome })));
 const NO_CATALOG = { services: [], templates: [] };
+// The ask for a rating comes after the first paint, in a chunk of its own, and sits last, so it moves nothing.
+const RatingAsk = lazy(() => import("./RatingAsk").then((module) => ({ default: module.RatingAsk })));
 
 /** The tile grid (web/DESIGN.md "Shapes and space"): two columns of 88 px rows on a phone, four of 112 px from 768 px. */
 const GRID = "grid grid-cols-2 auto-rows-tile gap-2 md:grid-cols-4 md:auto-rows-tile-lg md:gap-4";
@@ -43,6 +46,7 @@ export function Home() {
   const wallet = useWallet(sessions.data?.sessions.some(isChanging) ?? false);
   const since = staleSince(sessions, templates);
   const wide = useWide();
+  const painted = useAfterPaint();
   useEffect(() => {
     if (wide) {
       void loadLaptopHome();
@@ -61,6 +65,11 @@ export function Home() {
   const live = list.filter(isLive);
   const services = offeredServices(catalog);
   const again = latestSetup(list, catalog);
+  const ratingAsk = painted && sessions.data && templates.data && (
+    <Suspense fallback={null}>
+      <RatingAsk sessions={list} catalog={catalog} />
+    </Suspense>
+  );
   const againName = again
     ? (serviceOf(catalog, again.templateId)?.runningLabel ??
       catalog.templates.find((template) => template.id === again.templateId)?.name ??
@@ -75,6 +84,7 @@ export function Home() {
           sessions={list}
           known={sessions.data !== undefined}
           wallet={wallet}
+          ratingAsk={ratingAsk}
           banners={
             <>
               {since !== null && <StaleNotice updatedAt={since} />}
@@ -187,6 +197,7 @@ export function Home() {
           All sessions
         </Link>
       )}
+      {ratingAsk}
     </div>
   );
 }

@@ -287,13 +287,16 @@ test.describe("a session", () => {
     await expect(page.getByTestId("again")).toHaveCount(0);
   });
 
-  test("done: rated with one tap, then a comment added", async ({ page }, info) => {
-    // The server answers each rating as it is now, and the screen shows only that.
+  test("done: rated with one tap, tagged, then a comment added", async ({ page }, info) => {
+    // The server answers each rating as it is now, and the screen shows only that: tags left out keep the ones that
+    // still go with the stars.
     let current = trust.ratingOpen(data.unreportedSession);
-    const given = (stars: number, comment: string | null): typeof current => ({
+    const good = new Set(["fast", "stable", "started-quickly", "as-described"]);
+    const given = (stars: number, comment: string | null, tags: string[] | undefined): typeof current => ({
       ...current,
       stars,
       comment,
+      tags: (tags ?? current.tags).filter((tag) => good.has(tag) === stars >= 4),
       ratedAt: data.NOW.toISOString(),
       changedAt: data.NOW.toISOString(),
       rateableUntil: new Date(data.NOW.getTime() + 7 * 24 * 60 * 60_000).toISOString(),
@@ -304,9 +307,9 @@ test.describe("a session", () => {
       api(data.unreportedSession, {
         "/v1/sessions/[^/]+/rating": (_call, request) => {
           if (request.method() === "POST") {
-            const body = request.postDataJSON() as { stars: number; comment?: string };
+            const body = request.postDataJSON() as { stars: number; comment?: string; tags?: string[] };
             posted.push(body);
-            current = given(body.stars, body.comment ?? null);
+            current = given(body.stars, body.comment ?? null, body.tags);
           }
           return { json: current };
         },
@@ -322,8 +325,20 @@ test.describe("a session", () => {
     await expect(rating(page)).toHaveAttribute("data-rated", "true");
     await expect(star(page, 4)).toHaveAttribute("aria-pressed", "true");
     expect(posted).toEqual([{ stars: 4 }]);
+    // The good tags, each saved as it's tapped.
+    const tag = (name: string) => page.getByTestId("rating-tags").locator(`button[data-tag="${name}"]`);
+    await expect(tag("slow")).toHaveCount(0);
+    await tag("fast").click();
+    await expect(tag("fast")).toHaveAttribute("aria-pressed", "true");
+    expect(posted.at(-1)).toEqual({ stars: 4, tags: ["fast"] });
+    await tag("started-quickly").click();
+    await expect(tag("started-quickly")).toHaveAttribute("aria-pressed", "true");
+    expect(posted.at(-1)).toEqual({ stars: 4, tags: ["fast", "started-quickly"] });
+
+    // The comment waits behind its button.
     const comment = page.locator("#rating-comment");
-    await expect(comment).toBeVisible();
+    await expect(comment).toHaveCount(0);
+    await page.getByTestId("edit-comment").click();
     await comment.fill("Started in seconds.");
     const save = rating(page).locator('button[type="submit"]');
     await save.click();
@@ -335,10 +350,49 @@ test.describe("a session", () => {
     await expectAccessible(page);
     await capture(page, info, "session-rating-comment");
 
-    // Changing it is another tap.
+    // 2 stars is another tap: the good tags go, the problems and the report come.
     await star(page, 2).click();
     await expect(star(page, 2)).toHaveAttribute("aria-pressed", "true");
     expect(posted.at(-1)).toEqual({ stars: 2, comment: "Started in seconds." });
+    await expect(tag("fast")).toHaveCount(0);
+    await expect(tag("slow")).toHaveAttribute("aria-pressed", "false");
+    await page.getByTestId("rating-report").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  test("Home asks for the latest session's rating, and Not now keeps it away", async ({ page }) => {
+    const ended = {
+      ...data.unreportedSession,
+      state: "COMPLETED",
+      startedAt: new Date(data.NOW.getTime() - 3 * 60 * 60_000).toISOString(),
+      endedAt: new Date(data.NOW.getTime() - 2 * 60 * 60_000).toISOString(),
+    } as Session;
+    let current = trust.ratingOpen(ended);
+    const dismissed: string[] = [];
+    await fakeApi(
+      page,
+      api(ended, {
+        "/v1/sessions": { json: data.sessionsPage([ended]) },
+        "/v1/sessions/[^/]+/rating/dismiss": (_call, request) => {
+          dismissed.push(request.url());
+          current = { ...current, dismissed: true };
+          return { json: {} };
+        },
+        "/v1/sessions/[^/]+/rating": () => ({ json: current }),
+      }),
+    );
+    await signIn(page, "asha", "/");
+    const ask = page.getByTestId("rating-ask");
+    await expect(ask).toBeVisible();
+    await expect(ask.locator('button[value="5"]')).toBeEnabled();
+    await expectAccessible(page);
+    await page.getByTestId("rating-not-now").click();
+    await expect(ask).toHaveCount(0);
+    expect(dismissed).toHaveLength(1);
+    expect(dismissed[0]).toContain(ended.id);
+    // Gone on the next visit too: the server keeps it.
+    await page.reload();
+    await expect(page.getByTestId("rating-ask")).toHaveCount(0);
   });
 
   test("done: a rating already given, and one that can't change any more", async ({ page }, info) => {

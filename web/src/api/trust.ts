@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, data } from "./client";
 import { ApiError } from "./errors";
 import type { components } from "./schema.gen";
+import type { RatingTag } from "@/lib/rating-tags";
 
 export type SessionRating = components["schemas"]["SessionRating"];
 export type Dispute = components["schemas"]["DisputeResponse"];
@@ -49,18 +50,44 @@ export function useRating(sessionId: string, enabled = true, endedAt: string | n
 export const isRecentEnd = (endedAt: string | null, now: number): boolean =>
   endedAt !== null && now - new Date(endedAt).getTime() < RECORDING_WINDOW_MS;
 
-/** Gives the rating, or changes it; the cache then holds what the server answered. */
+/**
+ * Gives the rating, or changes it; the cache then holds what the server answered. `tags` left out keeps the ones it had
+ * that still go with the stars (the server drops the others); a list replaces them.
+ */
 export function useRate(sessionId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (rating: { stars: number; comment: string }) =>
+    mutationFn: (rating: { stars: number; comment: string; tags?: readonly RatingTag[] }) =>
       data(
         api.POST("/v1/sessions/{id}/rating", {
           params: { path: { id: sessionId } },
-          body: rating.comment === "" ? { stars: rating.stars } : rating,
+          body: {
+            stars: rating.stars,
+            ...(rating.comment === "" ? {} : { comment: rating.comment }),
+            ...(rating.tags === undefined ? {} : { tags: [...rating.tags] }),
+          },
         }),
       ),
     onSuccess: (saved) => client.setQueryData(trustKeys.rating(sessionId), saved),
+  });
+}
+
+/** "Not now": kept on the server, so the ask stays hidden on every device and no reminder follows. */
+export function useDismissRating(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { error, response } = await api.POST("/v1/sessions/{id}/rating/dismiss", {
+        params: { path: { id: sessionId } },
+      });
+      if (!response.ok) {
+        throw ApiError.of(response.status, error);
+      }
+    },
+    onSuccess: () =>
+      client.setQueryData<SessionRating>(trustKeys.rating(sessionId), (old) =>
+        old === undefined ? old : { ...old, dismissed: true },
+      ),
   });
 }
 

@@ -32,7 +32,7 @@ const HEADLINES: Record<string, string> = {
 
 /**
  * A session that has ended. Completed: "Done", the final charge in the raised card and how long it ran, its outputs in the
- * card with "Download outputs" as the one primary action, the rating, "Report a problem" and "Run again". Failed,
+ * card with "Download outputs" as the one primary action, "How was it?" above them, "Report a problem" and "Run again". Failed,
  * cancelled or never matched: why in plain words, the charge (often nothing), and "Try again", which opens Book filled
  * from it. The charge is "so far" until the API says it's settled. On a laptop the outputs, the rating and the report are
  * beside it.
@@ -127,9 +127,10 @@ export function Ended({
       {why.sentence} {why.next}
     </Banner>
   );
-  const feedback = (canRate || canReport || session.startedAt) && (
+  // "How was it?" leads, above the outputs; the report and the message to the host follow them.
+  const rating = canRate && <Rating sessionId={session.id} endedAt={endedAt} enabled={painted} />;
+  const feedback = (canReport || session.startedAt) && (
     <>
-      {canRate && <Rating sessionId={session.id} endedAt={endedAt} enabled={painted} />}
       {canReport && <ReportRow sessionId={session.id} enabled={painted} />}
       {session.startedAt && <MessageRow sessionId={session.id} to="host" enabled={painted} />}
     </>
@@ -140,6 +141,7 @@ export function Ended({
       <>
         {banner}
         {charge}
+        {rating}
         {feedback}
         {session.startedAt && <LogsLater id={session.id} settled={session.settled} laptop={false} />}
         {foot}
@@ -147,8 +149,8 @@ export function Ended({
       </>
     );
   }
-  // The charge on the left; on the right the outputs, with the one Download, then the rating and the report, and the
-  // log, collapsed.
+  // The charge on the left; on the right the rating, the outputs with the one Download, then the report and the
+  // message, and the log, collapsed.
   return (
     <RailColumns
       left={
@@ -160,6 +162,7 @@ export function Ended({
       }
       right={
         <>
+          {rating}
           {done && <Outputs id={session.id} />}
           {feedback && <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:gap-4">{feedback}</div>}
           {session.startedAt && <LogsLater id={session.id} settled={session.settled} laptop={false} />}
