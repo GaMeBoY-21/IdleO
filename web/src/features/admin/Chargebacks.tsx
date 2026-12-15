@@ -196,7 +196,7 @@ function ChargebackRecord({ id }: { id: string }) {
               the sessions it paid for, and their minutes and logs below. A lost dispute takes the frozen
               credit and suspends the account until someone reviews it.
             </p>
-            <Section title="The payment">
+            <Section title="The payment" testId="payment">
               {found.payment ? (
                 <KeyValueList
                   items={[

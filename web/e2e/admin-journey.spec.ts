@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { ADMIN_URL, APP_URL, HOST_URL } from "./sites";
-import { signIn, typeToConfirm } from "./support";
+import { adminTable, linkTo, region, signIn, typeToConfirm, words } from "./support";
 
 // The console is the admin site's alone (ADR 0058): every address here is on it.
 test.use({ baseURL: ADMIN_URL });
@@ -46,12 +46,18 @@ async function freshCode(secret: string, page: Page): Promise<string> {
   return binary.toString().padStart(6, "0");
 }
 
-async function go(page: Page, screen: string) {
-  await page
-    .getByRole("navigation", { name: "Admin" })
-    .getByRole("link", { name: screen, exact: true })
-    .click();
-  await expect(page.getByRole("heading", { level: 1, name: screen })).toBeVisible();
+/** To a section from the sidebar, by its address, and its page drawn. */
+async function go(page: Page, href: string) {
+  await linkTo(page.getByTestId("admin-nav"), href).click();
+  await expect(page).toHaveURL((url) => url.pathname === href);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+/** The list's search: `text` in its field, then its own button. */
+async function search(page: Page, field: string, text: string) {
+  const form = page.getByRole("search").filter({ has: page.locator(`[name="${field}"]`) });
+  await form.locator(`[name="${field}"]`).fill(text);
+  await form.locator('button[type="submit"]').click();
 }
 
 /** The address as an admin reads it (ADR 0051). */
@@ -59,41 +65,43 @@ const masked = (user: string) => `${user.slice(0, 2)}•••@example.com`;
 
 /** Whenever the console asks for a recent factor, gives one, and the action goes on by itself. */
 async function answerStepUp(page: Page, secret: string) {
-  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
+  // The step-up is the one dialog with a code in it.
+  const dialog = page.getByRole("dialog").filter({ has: page.locator('[name="totp"]') });
   await page.addLocatorHandler(dialog, async () => {
     // A code works once for its step, and the sign-in may have spent this one.
     await page.waitForTimeout(31_000);
-    await dialog.getByLabel("Code from your authenticator app").fill(await freshCode(secret, page));
-    await dialog.getByRole("button", { name: "Check the code" }).click();
+    await dialog.locator('[name="totp"]').fill(await freshCode(secret, page));
+    await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toBeHidden({ timeout: 30_000 });
   });
 }
 
 /** Enrols an admin at their first visit, and returns their authenticator's secret. */
 async function enrol(page: Page): Promise<string> {
-  await expect(page.getByRole("heading", { level: 1, name: "Set up your authenticator" })).toBeVisible();
-  const secret = (await page.getByText(/^[A-Z2-7]{32}$/).textContent())!;
-  await page.getByLabel("Code from your authenticator app").fill(await freshCode(secret, page));
-  await page.getByRole("button", { name: "Check the code" }).click();
-  await expect(page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem")).toHaveCount(10);
-  await page.getByRole("button", { name: "I've saved them" }).click();
+  await expect(page.locator('main[data-step="enrol"]')).toBeVisible();
+  const secret = (await page.getByTestId("secret").textContent())!.trim();
+  await page.locator('[name="totp"]').fill(await freshCode(secret, page));
+  await page.getByTestId("check-the-code").click();
+  await expect(page.getByTestId("recovery-codes").getByRole("listitem")).toHaveCount(10);
+  await page.getByTestId("saved").click();
   await answerStepUp(page, secret);
   return secret;
 }
 
 /** Signs back in with a code after a reload, as the session lives only in the page's memory. */
 async function enterAgain(page: Page, secret: string) {
-  await expect(page.getByRole("heading", { level: 1, name: "Admin sign-in" })).toBeVisible();
+  await expect(page.locator('main[data-step="sign-in"]')).toBeVisible();
   await page.waitForTimeout(31_000);
-  await page.getByLabel("Code from your authenticator app").fill(await freshCode(secret, page));
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible();
+  await page.locator('[name="totp"]').fill(await freshCode(secret, page));
+  await page.getByTestId("sign-in").click();
+  await expect(page.getByTestId("admin-nav")).toBeVisible();
 }
 
-async function confirmIn(page: Page, dialog: string, button: string, reason: string) {
-  const sheet = page.getByRole("dialog", { name: dialog });
-  await sheet.getByLabel("Reason").fill(reason);
-  await sheet.getByRole("button", { name: button }).click();
+/** The open action sheet, with `reason`: then its confirm button, and it closes. */
+async function confirmIn(page: Page, reason: string) {
+  const sheet = page.getByRole("dialog").filter({ has: page.getByTestId("confirm") });
+  await sheet.locator('[name="reason"]').fill(reason);
+  await sheet.getByTestId("confirm").click();
   await expect(sheet).toBeHidden({ timeout: 30_000 });
 }
 
@@ -106,10 +114,9 @@ function paise(shown: string): number {
 /** Paise as the app shows them: 12 is ₹0.12, never through floating point. */
 const shown = (value: number) => `₹${Math.floor(value / 100)}.${String(value % 100).padStart(2, "0")}`;
 
-/** What the description list on the page says beside `label`, as paise. */
-async function figure(page: Page, label: string): Promise<number> {
-  const value = page.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd").first();
-  return paise((await value.textContent()) ?? "");
+/** A figure of the report's page (`data-figure`: paid, commission, from-commission, from-hosts), as paise. */
+async function figure(page: Page, name: string): Promise<number> {
+  return paise((await page.locator(`[data-figure="${name}"]`).first().textContent()) ?? "");
 }
 
 test("an admin enrols a second factor, then activates a host, grants credit and stops a session, and refunds a report", async ({
@@ -127,39 +134,33 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
 
   await test.step("enrol TOTP and reach the control room", async () => {
     await signIn(page, adminUser!, "/admin/");
-    await expect(page.getByRole("img", { name: "QR code of your authenticator secret" })).toBeVisible();
+    await expect(page.locator('main[data-step="enrol"]').getByRole("img")).toBeVisible();
     adminSecret = await enrol(page);
-    await expect(page.getByRole("heading", { level: 1, name: "Control room" })).toBeVisible();
+    await expect(page.getByTestId("at-a-glance")).toBeVisible();
     // The rollup runs within a minute of the stack starting, long before this; its agents are connected.
     const streams = page
-      .getByRole("list", { name: "The control plane's checks" })
+      .getByTestId("checks")
       .getByRole("listitem")
-      .filter({ hasText: "agent streams" });
-    await expect(streams).toContainText(/[1-9]\d* agents? connected/, { timeout: 70_000 });
+      .filter({ hasText: words("agent streams") });
+    await expect(streams).toContainText(words(/[1-9]\d* agents? connected/), { timeout: 70_000 });
     const online = Number((await streams.textContent())!.match(/(\d+) agents? connected/)![1]);
     report.dashboard = { agentsConnected: online };
   });
 
   await test.step("activate a pending host", async () => {
-    await go(page, "Hosts");
-    await page.getByLabel("Name, host id or owner id").fill(pendingHost!);
-    await page.getByRole("button", { name: "Search" }).click();
-    await page.getByRole("link", { name: /^Open/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Host" })).toBeVisible();
+    await go(page, "/admin/hosts/");
+    await search(page, "query", pendingHost!);
+    await adminTable(page, "hosts").locator('a[href^="/admin/hosts/?id="]').first().click();
     // Its status, wherever the record opens: in the panel beside the list, or as its own page.
-    await expect(page.getByRole("definition").getByText("Pending", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Activate" }).click();
-    const sheet = page.getByRole("dialog", { name: /^Activate / });
-    await sheet.getByLabel("Reason").fill("ok");
-    await sheet.getByRole("button", { name: "Activate" }).click();
-    await expect(sheet.getByText(/at least 5 characters/)).toBeVisible();
-    await confirmIn(
-      page,
-      (await sheet.getByRole("heading").textContent())!,
-      "Activate",
-      "passed the end-to-end checks",
-    );
-    await expect(page.getByRole("table", { name: "Status history" })).toContainText("pending → active");
+    await expect(page.getByRole("definition").locator('[data-state="pending"]')).toBeVisible();
+    await page.getByTestId("activate").click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator('[name="reason"]').fill("ok");
+    await sheet.getByTestId("confirm").click();
+    // Too short a reason is refused in the sheet, and nothing is sent.
+    await expect(sheet.locator('[name="reason"]')).toHaveAttribute("aria-invalid", "true");
+    await confirmIn(page, "passed the end-to-end checks");
+    await expect(adminTable(page, "status-history")).toContainText(words("pending → active"));
     report.activated = pendingHost;
   });
 
@@ -170,64 +171,58 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   await test.step("the second admin signs in", async () => {
     await signIn(approverPage, secondAdmin!, "/admin/");
     await enrol(approverPage);
-    await expect(approverPage.getByRole("heading", { level: 1, name: "Control room" })).toBeVisible();
+    await expect(approverPage.getByTestId("at-a-glance")).toBeVisible();
   });
 
   await test.step("grant credit, a second admin approves it, and see it in the audit log", async () => {
-    await go(page, "Users");
-    await page.getByLabel("Email, name or id").fill(`${webUser}@example.com`);
-    await page.getByRole("button", { name: "Search" }).click();
-    await page.getByRole("link", { name: /^Open/ }).click();
-    await page.getByRole("button", { name: "Grant credit" }).click();
-    const sheet = page.getByRole("dialog", { name: /^Grant credit to / });
-    await sheet.getByLabel("Amount in ₹").fill("1.25");
-    await expect(sheet).toContainText("₹1.25 of free credit is added to their wallet.");
-    await sheet.getByLabel("Reason").fill("end-to-end admin grant");
-    await sheet.getByRole("button", { name: "Grant credit" }).click();
-    await expect(sheet).toContainText("Waiting for another admin");
-    await sheet.getByRole("button", { name: "Done" }).click();
+    const openUser = async () => {
+      await go(page, "/admin/users/");
+      await search(page, "query", `${webUser}@example.com`);
+      await adminTable(page, "users").locator('a[href^="/admin/users/?id="]').first().click();
+    };
+    await openUser();
+    await page.getByTestId("grant-credit").click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator('[name="amount"]').fill("1.25");
+    await expect(sheet).toContainText(words("₹1.25 of free credit is added to their wallet."));
+    await sheet.locator('[name="reason"]').fill("end-to-end admin grant");
+    await sheet.getByTestId("confirm").click();
+    // It waits for another admin.
+    await expect(sheet.getByTestId("asked")).toBeVisible();
+    await sheet.getByTestId("done").click();
     // Nothing has moved yet, and whoever asked can't approve it.
-    await expect(page.getByRole("table", { name: "Credit grants" })).not.toContainText(
-      "end-to-end admin grant",
-    );
+    await expect(adminTable(page, "credit-grants")).not.toContainText(words("end-to-end admin grant"));
 
-    await go(approverPage, "Approvals");
-    const request = approverPage
-      .getByRole("table", { name: "Approval requests" })
+    await go(approverPage, "/admin/approvals/");
+    const request = adminTable(approverPage, "approvals")
       .getByRole("row")
-      .filter({ hasText: "end-to-end admin grant" });
-    await expect(request).toContainText("Credit: grant");
-    await request.getByRole("button", { name: "Approve" }).click();
-    await confirmIn(approverPage, "Approve this?", "Approve and run it", "the second admin checked it");
+      .filter({ hasText: words("end-to-end admin grant") });
+    await expect(request).toContainText(words("Credit: grant"));
+    await request.getByTestId("approve").click();
+    await confirmIn(approverPage, "the second admin checked it");
 
     await page.reload();
     await enterAgain(page, adminSecret);
-    await go(page, "Users");
-    await page.getByLabel("Email, name or id").fill(`${webUser}@example.com`);
-    await page.getByRole("button", { name: "Search" }).click();
-    await page.getByRole("link", { name: /^Open/ }).click();
-    await expect(page.getByRole("table", { name: "Credit grants" })).toContainText("end-to-end admin grant");
-    await go(page, "Audit log");
-    await page.getByLabel("Action").fill("credit.");
+    await openUser();
+    await expect(adminTable(page, "credit-grants")).toContainText(words("end-to-end admin grant"));
+    await go(page, "/admin/audit/");
     // The log's own search; the access log below has one of its own.
-    await page.getByRole("button", { name: "Search" }).first().click();
-    const row = page
-      .getByRole("table", { name: "Audit log" })
+    await search(page, "action", "credit.");
+    const row = adminTable(page, "audit")
       .getByRole("row")
-      .filter({ hasText: "end-to-end admin grant" });
+      .filter({ hasText: words("end-to-end admin grant") });
     await expect(row).toHaveCount(1);
-    await expect(row).toContainText("Credit: grant");
+    await expect(row).toContainText(words("Credit: grant"));
     await expect(row).toContainText(masked(adminUser!));
-    await expect(row).toContainText("Amount: ₹1.25");
+    await expect(row).toContainText(words("Amount: ₹1.25"));
     report.granted = { user: `${webUser}@example.com`, paise: 125 };
   });
 
   await test.step("force-stop a running session", async () => {
-    await go(page, "Sessions");
-    await page.getByLabel("Session id").fill(runningSession!);
-    await page.getByRole("button", { name: "Search" }).click();
-    await page.getByRole("link", { name: /^Open/ }).click();
-    await expect(page.getByRole("definition").getByText("Running", { exact: true })).toBeVisible({
+    await go(page, "/admin/sessions/");
+    await search(page, "session", runningSession!);
+    await adminTable(page, "sessions").locator('a[href^="/admin/sessions/?id="]').first().click();
+    await expect(page.getByRole("definition").locator('[data-state="RUNNING"]')).toBeVisible({
       timeout: 30_000,
     });
     // Let it run past a minute first: a session is rated and its minutes are charged only once it has.
@@ -235,12 +230,12 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     if (toWait > 0) {
       await page.waitForTimeout(toWait);
     }
-    await page.getByRole("button", { name: "Force stop" }).click();
-    await confirmIn(page, "Force-stop this session?", "Force stop", "end-to-end force stop");
-    await expect(page.getByRole("definition").getByText("Completed", { exact: true })).toBeVisible({
+    await page.getByTestId("force-stop").click();
+    await confirmIn(page, "end-to-end force stop");
+    await expect(page.getByRole("definition").locator('[data-state="COMPLETED"]')).toBeVisible({
       timeout: 120_000,
     });
-    await expect(page.getByRole("region", { name: "Timeline" })).toContainText("Stopped by an operator");
+    await expect(page.getByTestId("timeline")).toContainText(words("Stopped by an operator"));
     report.stopped = runningSession;
   });
 
@@ -255,95 +250,100 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
 
   await test.step("the renter rates the stopped session with one tap, then reports a problem with it", async () => {
     await signIn(renterPage, webUser!, `/session/?id=${runningSession}`);
-    await expect(renterPage.getByRole("heading", { name: "Done" })).toBeVisible({ timeout: 60_000 });
+    await expect(renterPage.getByTestId("session")).toHaveAttribute("data-state", "COMPLETED", {
+      timeout: 60_000,
+    });
     // The control plane notes the session's end a moment after it changes; the app asks again until it has.
-    await expect(renterPage.getByRole("heading", { name: "How did it go?" })).toBeVisible();
-    await expect(renterPage.getByRole("button", { name: "3 stars" })).toBeEnabled({ timeout: 30_000 });
-    await renterPage.getByRole("button", { name: "3 stars" }).click();
-    await expect(renterPage.getByRole("heading", { name: "Thanks for rating" })).toBeVisible();
-    await expect(renterPage.getByRole("button", { name: "3 stars" })).toHaveAttribute("aria-pressed", "true");
-    await renterPage.getByLabel("Comment (optional)").fill("end-to-end rating comment");
-    await renterPage.getByRole("button", { name: "Save comment" }).click();
-    await expect(renterPage.getByRole("button", { name: "Save comment" })).toBeDisabled();
+    const rating = region(renterPage, "rating-title");
+    const three = rating.locator('button[value="3"]');
+    await expect(three).toBeEnabled({ timeout: 30_000 });
+    await three.click();
+    await expect(rating).toHaveAttribute("data-rated", "true");
+    await expect(three).toHaveAttribute("aria-pressed", "true");
+    await renterPage.locator("#rating-comment").fill("end-to-end rating comment");
+    const save = rating.locator('button[type="submit"]');
+    await save.click();
+    await expect(save).toBeDisabled();
     // A reload shows what the server kept.
     await renterPage.reload();
-    await expect(renterPage.getByRole("group", { name: "You gave 3 out of 5 stars" })).toBeVisible();
+    await expect(rating).toHaveAttribute("data-rated", "true");
+    await expect(three).toHaveAttribute("aria-pressed", "true");
 
-    await renterPage.getByRole("button", { name: /Report a problem/ }).click();
-    const sheet = renterPage.getByRole("dialog", { name: "Report a problem" });
-    await sheet.getByRole("button", { name: /The charge looks wrong/ }).click();
-    await sheet.getByLabel("Tell us more (optional)").fill("end-to-end report");
-    await sheet.getByRole("button", { name: "Send report" }).click();
-    await expect(renterPage.getByRole("dialog", { name: "Report sent" })).toContainText(
-      "We'll reply within 2 days.",
-    );
-    await renterPage.getByRole("button", { name: "Done" }).click();
-    await expect(renterPage.getByRole("link", { name: /Your report is open/ })).toBeVisible();
+    await renterPage.getByTestId("report").click();
+    const sheet = renterPage.getByRole("dialog");
+    await sheet.locator('button[value="charged_wrong"]').click();
+    await sheet.getByRole("textbox").fill("end-to-end report");
+    await sheet.locator('button[type="submit"]').click();
+    // What we promise, word for word.
+    await expect(sheet.getByTestId("done")).toBeVisible();
+    await expect(sheet).toContainText(words("We'll reply within 2 days."));
+    await sheet.getByTestId("done").click();
+    await expect(linkTo(renterPage, "/account/reports/")).toBeVisible();
     report.rated = { stars: 3 };
   });
 
   await test.step("the admin finds the report and refunds part of it, the commission first", async () => {
-    await go(page, "Reports");
-    const row = page
-      .getByRole("table", { name: "Reports" })
+    await go(page, "/admin/disputes/");
+    const row = adminTable(page, "reports")
       .getByRole("row")
-      .filter({ hasText: runningSession! });
-    await expect(row).toContainText("Open");
-    await row.getByRole("link", { name: /^Open/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Report" })).toBeVisible();
-    await expect(page.getByText("end-to-end report")).toBeVisible();
-    await expect(page.getByText("end-to-end rating comment")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Timeline" })).toBeVisible();
-    await expect(page.getByRole("table", { name: "Settlements" })).toBeVisible();
-    const paid = await figure(page, "The renter paid");
-    const commission = await figure(page, "The platform kept");
+      .filter({ hasText: words(runningSession!) });
+    await expect(row.locator('[data-state="open"]')).toBeVisible();
+    await row.locator('a[href^="/admin/disputes/?id="]').first().click();
+    await expect(page.getByText(words("end-to-end report"))).toBeVisible();
+    await expect(page.getByText(words("end-to-end rating comment"))).toBeVisible();
+    await expect(page.getByTestId("timeline")).toBeVisible();
+    await expect(adminTable(page, "report-settlements")).toBeVisible();
+    const paid = await figure(page, "paid");
+    const commission = await figure(page, "commission");
     // One more than the platform's commission: it gives all it kept, and the host one paisa.
     refund = commission + 1;
     expect(paid).toBeGreaterThan(refund);
-    await page.getByRole("button", { name: "Refund", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Refund this report?" });
+    await page.getByTestId("refund").click();
+    const sheet = page.getByRole("dialog");
+    const amount = sheet.locator('[name="amount"]');
     // More than the session cost is refused in the sheet, and nothing is sent.
-    await sheet
-      .getByLabel("Amount in ₹")
-      .fill(`${Math.floor((paid + 1) / 100)}.${String((paid + 1) % 100).padStart(2, "0")}`);
-    await sheet.getByLabel("Reason").fill("end-to-end refund");
+    await amount.fill(`${Math.floor((paid + 1) / 100)}.${String((paid + 1) % 100).padStart(2, "0")}`);
+    await sheet.locator('[name="reason"]').fill("end-to-end refund");
     // It can't be undone, so its short name is typed too.
     await typeToConfirm(sheet);
-    await sheet.getByRole("button", { name: "Refund", exact: true }).click();
-    await expect(sheet).toContainText("can't be more than the session cost");
-    await sheet
-      .getByLabel("Amount in ₹")
-      .fill(`${Math.floor(refund / 100)}.${String(refund % 100).padStart(2, "0")}`);
-    await sheet.getByRole("button", { name: "Refund", exact: true }).click();
+    await sheet.getByTestId("confirm").click();
+    await expect(sheet).toContainText(words("can't be more than the session cost"));
+    await amount.fill(`${Math.floor(refund / 100)}.${String(refund % 100).padStart(2, "0")}`);
+    await sheet.getByTestId("confirm").click();
     await expect(sheet).toBeHidden({ timeout: 30_000 });
-    await expect(page.getByRole("heading", { level: 2, name: "How it was decided" })).toBeVisible();
-    expect(await figure(page, "From the commission")).toBe(commission);
-    expect(await figure(page, "From the hosts")).toBe(1);
-    expect(await figure(page, "The renter paid")).toBe(paid - refund);
+    await expect(page.getByTestId("decided")).toBeVisible();
+    expect(await figure(page, "from-commission")).toBe(commission);
+    expect(await figure(page, "from-hosts")).toBe(1);
+    expect(await figure(page, "paid")).toBe(paid - refund);
     report.refund = { paid, commission, refund, fromCommission: commission, fromHosts: 1 };
   });
 
   await test.step("the renter's session, credit and history show the refund", async () => {
     await renterPage.reload();
-    const row = renterPage.getByRole("link", { name: /Report resolved/ });
-    await expect(row).toContainText(`${shown(refund)} refunded`, { timeout: 30_000 });
-    await expect(row).toContainText("end-to-end refund");
+    const row = linkTo(renterPage, "/account/reports/");
+    await expect(row).toContainText(words(`${shown(refund)} refunded`), { timeout: 30_000 });
+    await expect(row).toContainText(words("end-to-end refund"));
     await renterPage.goto("/credit/");
-    const entry = renterPage.getByRole("row").filter({ hasText: "Refund after your report" });
-    await expect(entry).toContainText(`+${shown(refund)}`);
-    await expect(entry.getByRole("link")).toHaveAttribute("href", `/session/?id=${runningSession}`);
+    // The refund's line: credit back, beside the session it came from.
+    const entry = renterPage
+      .getByRole("row")
+      .filter({ has: linkTo(renterPage, `/session/?id=${runningSession}`) })
+      .filter({ hasText: words(`+${shown(refund)}`) });
+    await expect(entry.first()).toBeVisible();
     await renterPage.goto("/account/reports/");
     await expect(
-      renterPage.getByRole("listitem").filter({ hasText: "The charge looks wrong" }),
-    ).toContainText(`Report resolved: ${shown(refund)} refunded`);
+      region(renterPage, "reports-title")
+        .getByRole("listitem")
+        .filter({ hasText: words("The charge looks wrong") }),
+    ).toContainText(words(`Report resolved: ${shown(refund)} refunded`));
   });
 
   await test.step("the host's owner finds the refund as a line of their earnings, and nothing about the renter", async () => {
     await signIn(ownerPage, hostOwner!, "/earnings/", HOST_URL);
-    const line = ownerPage.getByRole("listitem").filter({ hasText: "Refunded to renter" }).first();
-    await expect(line).toContainText("Taken back −₹0.01");
-    await expect(ownerPage.locator("main")).not.toContainText(webUser!);
-    await expect(ownerPage.locator("main")).not.toContainText("end-to-end");
+    const line = ownerPage.locator('li[data-kind="refunded_to_renter"]').first();
+    await expect(line).toContainText(words("Taken back −₹0.01"));
+    await expect(ownerPage.locator("main")).not.toContainText(words(webUser!));
+    await expect(ownerPage.locator("main")).not.toContainText(words("end-to-end"));
     report.hostLine = { amountPaise: -1 };
   });
 
@@ -351,15 +351,20 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   const ticketNumber = process.env.E2E_TICKET_NUMBER;
   if (ticketNumber) {
     await test.step(`ticket #${ticketNumber} is answered from Tickets`, async () => {
-      await go(page, "Tickets");
-      await page.getByRole("link", { name: `#${ticketNumber}` }).click();
-      await expect(page.getByText("Please tell me what you hold about me.")).toBeVisible();
-      await expect(page.getByText("Never asked for").or(page.getByText("cancelled"))).toBeVisible();
+      await go(page, "/admin/tickets/");
+      await adminTable(page, "tickets")
+        .getByRole("link")
+        .filter({ hasText: words(`#${ticketNumber}`) })
+        .first()
+        .click();
+      await expect(page.getByText(words("Please tell me what you hold about me."))).toBeVisible();
+      // Nobody asked to delete the account, or the request was cancelled.
+      await expect(page.getByTestId("privacy-request")).toContainText(words(/Never asked for|cancelled/));
       await page
-        .getByLabel(/^Emailed to /)
+        .locator('[name="answer"]')
         .fill("We've had a look at your request: your file is in Account, Your data.");
-      await page.getByRole("button", { name: "Send the answer" }).click();
-      await expect(page.getByText("We wrote", { exact: false }).first()).toBeVisible();
+      await page.getByTestId("send-the-answer").click();
+      await expect(page.locator('li[data-author="admin"]').first()).toBeVisible();
     });
   }
 
@@ -367,34 +372,37 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   // payments compared with Razorpay.
   if (process.env.E2E_REFUND_NOTE) {
     await test.step("a refund of bought credit is approved and goes back to where it was paid from", async () => {
-      await go(page, "Refunds");
-      const row = page.getByRole("row").filter({ hasText: process.env.E2E_REFUND_NOTE! });
-      await row.getByRole("button", { name: /^Approve/ }).click();
-      const sheet = page.getByRole("dialog", { name: "Refund this bought credit?" });
-      await expect(sheet.getByLabel("Amount in ₹")).toHaveValue("200.00");
-      await sheet.getByLabel("Reason").fill("end-to-end refund approval");
+      await go(page, "/admin/refunds/");
+      const row = adminTable(page, "refunds")
+        .getByRole("row")
+        .filter({ hasText: words(process.env.E2E_REFUND_NOTE!) });
+      await row.getByTestId("approve").click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.locator('[name="amount"]')).toHaveValue("200.00");
+      await sheet.locator('[name="reason"]').fill("end-to-end refund approval");
       await typeToConfirm(sheet);
-      await sheet.getByRole("button", { name: "Refund", exact: true }).click();
+      await sheet.getByTestId("confirm").click();
       await expect(sheet).toBeHidden();
     });
   }
   if (process.env.E2E_CHARGEBACK) {
     await test.step("a chargeback shows its evidence and the date it's due", async () => {
-      await go(page, "Chargebacks");
-      await page.getByRole("link", { name: `Open chargeback ${process.env.E2E_CHARGEBACK}` }).click();
-      await expect(page.getByRole("heading", { level: 1, name: "Chargeback" })).toBeVisible();
-      await expect(page.getByText("Submit the evidence in Razorpay's dashboard")).toBeVisible();
-      await expect(page.getByRole("heading", { level: 2, name: "The payment" })).toBeVisible();
+      await go(page, "/admin/chargebacks/");
+      await page.locator(`a[href^="/admin/chargebacks/?id=${process.env.E2E_CHARGEBACK}"]`).first().click();
+      // What to do, word for word, and the payment it's about.
+      await expect(page.getByText(words(/^Submit the evidence in Razorpay's dashboard/))).toBeVisible();
+      await expect(page.getByTestId("payment")).toBeVisible();
     });
     await test.step("today's payments are compared with Razorpay, and nothing disagrees", async () => {
-      await go(page, "Payments");
-      await page.getByRole("button", { name: "Run a day now" }).click();
-      await confirmIn(page, "Compare a day with Razorpay now?", "Run it", "end-to-end reconciliation");
+      await go(page, "/admin/payments/");
+      await page.getByTestId("run-a-day-now").click();
+      await confirmIn(page, "end-to-end reconciliation");
       // The only run on this stack: the nightly one runs at 03:15.
-      await expect(page.getByRole("table", { name: "Runs" }).getByRole("row")).toHaveCount(2, {
+      await expect(adminTable(page, "payment-runs").getByRole("row")).toHaveCount(2, {
         timeout: 30_000,
       });
-      await expect(page.getByText("Nothing open")).toBeVisible();
+      // Nothing disagrees: the open mismatches are none.
+      await expect(page.getByTestId("empty").filter({ hasText: words("Nothing open") })).toBeVisible();
     });
   }
 

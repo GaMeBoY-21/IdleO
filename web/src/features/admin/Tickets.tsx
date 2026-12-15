@@ -280,6 +280,7 @@ function TicketRecord({ id }: { id: string }) {
                 {messages.map((message) => (
                   <li
                     key={`${message.createdAt}${message.author}`}
+                    data-author={message.author}
                     className={`flex flex-col gap-1 rounded-control p-4 ${message.author === "admin" ? "bg-canvas" : "border border-hairline bg-surface-1"}`}
                   >
                     <p className="text-caption text-ink-subtle">
@@ -402,6 +403,7 @@ function PrivacyRequest({ userId, onExport }: { userId: string; onExport: () => 
   return (
     <Section
       title="Privacy request"
+      testId="privacy-request"
       action={
         <ActionButton
           data-testid="start-an-export"

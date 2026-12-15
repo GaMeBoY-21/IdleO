@@ -69,7 +69,13 @@ function UserSearch() {
   return (
     <AdminPage title="Users" count={countOf(users, (page) => page.users)}>
       <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
-        <SmallField label="Email, name, @username or id" value={query} onChange={setQuery} width="w-72" />
+        <SmallField
+          label="Email, name, @username or id"
+          name="query"
+          value={query}
+          onChange={setQuery}
+          width="w-72"
+        />
         <SmallSelect
           label="Status"
           value={status}

@@ -76,8 +76,14 @@ export function Audit() {
           )
         }
       >
-        <SmallField label="Who" value={form.actor} onChange={set("actor")} placeholder="nikki" />
-        <SmallField label="Action" value={form.action} onChange={set("action")} placeholder="credit." />
+        <SmallField label="Who" name="actor" value={form.actor} onChange={set("actor")} placeholder="nikki" />
+        <SmallField
+          label="Action"
+          name="action"
+          value={form.action}
+          onChange={set("action")}
+          placeholder="credit."
+        />
         <SmallField label="Target id" value={form.targetId} onChange={set("targetId")} width="w-72" />
         <SmallField
           label="Approval"

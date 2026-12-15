@@ -76,7 +76,13 @@ function HostSearch() {
   return (
     <AdminPage title="Hosts" count={countOf(hosts, (page) => page.hosts)}>
       <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
-        <SmallField label="Name, host id or owner id" value={query} onChange={setQuery} width="w-72" />
+        <SmallField
+          label="Name, host id or owner id"
+          name="query"
+          value={query}
+          onChange={setQuery}
+          width="w-72"
+        />
         <SmallSelect label="Status" value={status} onChange={setStatus} options={STATUSES} />
       </FilterBar>
       <ListBar list="hosts" filters={{ query: "query", status: "status" }} />

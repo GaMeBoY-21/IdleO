@@ -306,10 +306,17 @@ function Summary({ found }: { found: AdminDispute }) {
       <Section title="What it cost">
         <KeyValueList
           items={[
-            ["The renter paid", <Money key="paid" paise={session.paidPaise} currency={session.currency} />],
+            [
+              "The renter paid",
+              <span key="paid" data-figure="paid">
+                <Money paise={session.paidPaise} currency={session.currency} />
+              </span>,
+            ],
             [
               "The platform kept",
-              <Money key="commission" paise={session.commissionPaise} currency={session.currency} />,
+              <span key="commission" data-figure="commission">
+                <Money paise={session.commissionPaise} currency={session.currency} />
+              </span>,
             ],
             ...session.hosts.map((host): [string, ReactNode] => [
               "A host kept",
@@ -355,15 +362,15 @@ function decision(dispute: AdminDisputeSummary): [string, ReactNode][] {
       ["Refunded", <Money key="refund" paise={dispute.refundPaise} currency={dispute.currency} />],
       [
         "From the commission",
-        <Money
-          key="from-commission"
-          paise={dispute.commissionRefundPaise ?? 0}
-          currency={dispute.currency}
-        />,
+        <span key="from-commission" data-figure="from-commission">
+          <Money paise={dispute.commissionRefundPaise ?? 0} currency={dispute.currency} />
+        </span>,
       ],
       [
         "From the hosts",
-        <Money key="from-hosts" paise={dispute.hostRefundPaise ?? 0} currency={dispute.currency} />,
+        <span key="from-hosts" data-figure="from-hosts">
+          <Money paise={dispute.hostRefundPaise ?? 0} currency={dispute.currency} />
+        </span>,
       ],
     );
   }

@@ -122,7 +122,7 @@ In the console:
 - a button's test id is its label's (`suspend`, `grant-credit`);
 - in an `ActionSheet`, the submit is `confirm`, the cancel is `keep` and the reason is `[name="reason"]`, and `typeToConfirm` types the count.
 
-`idleo/no-copy-locators` (`eslint-rules/no-copy-locators.js`) fails lint on a locator that finds by the product's words, in every spec on its list in `eslint.config.js`; a new spec goes on the list.
+`idleo/no-copy-locators` (`eslint-rules/no-copy-locators.js`) fails lint on a locator that finds by the product's words, anywhere in `e2e/`.
 
 ## The budgets
 
