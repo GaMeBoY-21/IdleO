@@ -29,6 +29,11 @@
 #
 # The migrations up to V121, written before this rule, are as they are.
 #
+# And a contract that drops a column whose data a job is still moving first proves, on the database it runs on, that
+# the job is done, by calling its gate before the drop; the gate stops the migration, and so the release, otherwise:
+#
+#   messaging.messages.body (ADR 0079)    select messaging.refuse_unless_every_message_is_sealed();
+#
 #   scripts/checks/migrations.sh [folder]     the control plane's migrations by default
 #
 # scripts/checks/control-plane.sh runs it first; scripts/k8s/canary-test.sh shows it refusing one.
@@ -133,6 +138,32 @@ def concurrent_shape(path, code):
     return wrong
 
 
+GATE_RULE = """Dropping a column whose data a job is still moving would lose what it hasn't moved. The migration calls the job's
+gate first, which stops it, and so the release, until the job has reported it's done on that database:
+
+  messaging.messages.body (ADR 0079): select messaging.refuse_unless_every_message_is_sealed();"""
+GATES = [
+    (
+        "messaging.messages.body",
+        re.compile(
+            r"\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?\"?messaging\"?\.\"?messages\"?\s+[^;]*?"
+            r"\bdrop\s+(?:column\s+)?(?:if\s+exists\s+)?\"?body\"?(?!\w)",
+            re.I),
+        re.compile(r"\bselect\s+messaging\.refuse_unless_every_message_is_sealed\s*\(\s*\)", re.I),
+    ),
+]
+
+
+def ungated(code):
+    missing = []
+    for column, drop, gate in GATES:
+        dropped = drop.search(code)
+        called = gate.search(code)
+        if dropped and (not called or called.start() > dropped.start()):
+            missing.append(column)
+    return missing
+
+
 rules = set()
 problems = []
 # Two migrations of one version (two sessions each took the next number) stop Flyway, and every start with it.
@@ -152,6 +183,9 @@ for path in sorted(pathlib.Path(sys.argv[1]).glob("V*__*.sql")):
     # A function's body runs when it's called, not when the migration defines it (a DO block's runs now, and stays).
     code = re.sub(r"\bas\s+\$(\w*)\$.*?\$\1\$", " ", code, flags=re.S | re.I)
     found = [name for name, pattern in risky if pattern.search(code)]
+    for column in ungated(code):
+        problems.append(f"{path.name}: drops {column} without calling its gate first")
+        rules.add(GATE_RULE)
     if found and not contract.search(text):
         problems.append(f"{path.name}: {', '.join(found)} without a '-- contract: ..., safe since ...' line")
     if version > LAST_BEFORE_THE_LOCK_RULE and not brief.search(text):

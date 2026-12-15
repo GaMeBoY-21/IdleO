@@ -18,14 +18,18 @@ import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Messages between a renter and a host (ADR 0078). A thread that isn't the caller's is {@code not-found}, never 403.
@@ -55,6 +60,9 @@ class MessagesController {
     private final Flags flags;
     private final IdempotentRequests idempotency;
     private final MessageStreams streams;
+    private final MessageSeal seal;
+    private final TransactionTemplate transactions;
+    private final JsonMapper json;
 
     MessagesController(
             Conversations conversations,
@@ -62,13 +70,19 @@ class MessagesController {
             Usernames usernames,
             Flags flags,
             IdempotentRequests idempotency,
-            MessageStreams streams) {
+            MessageStreams streams,
+            MessageSeal seal,
+            TransactionTemplate transactions,
+            JsonMapper json) {
         this.conversations = conversations;
         this.reports = reports;
         this.usernames = usernames;
         this.flags = flags;
         this.idempotency = idempotency;
         this.streams = streams;
+        this.seal = seal;
+        this.transactions = transactions;
+        this.json = json;
     }
 
     /**
@@ -223,14 +237,55 @@ class MessagesController {
             @PathVariable UUID id,
             @RequestHeader(name = IdempotentRequests.HEADER, required = false) @Nullable String idempotencyKey,
             @Valid @RequestBody SendMessageRequest request) {
-        return idempotency.execute(IDEMPOTENCY_TABLE, user.id(), idempotencyKey, request, () -> {
-            flags.require(Flag.MESSAGES);
-            var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
-            var sent = conversations.send(mine, user.id(), request.body(), request.sessionId());
-            streams.changed(Set.of(user.id(), mine.other()));
-            return ResponseEntity.created(URI.create("/v1/messages/threads/" + id + "/messages"))
-                    .body(message(sent, mine));
-        });
+        // The key's record never holds the words (ADR 0079): it knows the request by a keyed fingerprint and keeps only
+        // the message's id, and a repeat's answer is rebuilt from the sealed message.
+        var claim = idempotency.claim(
+                IDEMPOTENCY_TABLE,
+                user.id(),
+                idempotencyKey,
+                seal.fingerprint(json.writeValueAsString(request)),
+                false);
+        if (claim instanceof IdempotentRequests.Claim.Replay replay) {
+            return resent(user.id(), id, replay.response());
+        }
+        var key = ((IdempotentRequests.Claim.Proceed) claim).key();
+        var location = URI.create("/v1/messages/threads/" + id + "/messages");
+        try {
+            return Objects.requireNonNull(transactions.execute(status -> {
+                flags.require(Flag.MESSAGES);
+                var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
+                var sent = conversations.send(mine, user.id(), request.body(), request.sessionId());
+                idempotency.finish(
+                        IDEMPOTENCY_TABLE,
+                        user.id(),
+                        key,
+                        HttpStatus.CREATED.value(),
+                        location.toString(),
+                        sent.id().toString());
+                streams.changed(Set.of(user.id(), mine.other()));
+                return answer(HttpStatus.CREATED, location, message(sent, mine));
+            }));
+        } catch (RuntimeException failure) {
+            idempotency.release(IDEMPOTENCY_TABLE, user.id(), key);
+            throw failure;
+        }
+    }
+
+    /** A repeated send: the first one's answer, rebuilt from the message its record names. */
+    private ResponseEntity<String> resent(UUID user, UUID threadId, ResponseEntity<String> first) {
+        var mine = conversations.find(threadId, user).orElseThrow(MessagesController::notFound);
+        var line = conversations
+                .message(threadId, UUID.fromString(Objects.requireNonNull(first.getBody())))
+                .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "That message isn't there any more."));
+        return answer(first.getStatusCode(), first.getHeaders().getLocation(), message(line, mine));
+    }
+
+    private ResponseEntity<String> answer(HttpStatusCode status, @Nullable URI location, ThreadMessage message) {
+        var builder = ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON);
+        if (location != null) {
+            builder.location(location);
+        }
+        return builder.body(json.writeValueAsString(message));
     }
 
     /** Marks the thread read up to one of its messages; read positions never move back. */

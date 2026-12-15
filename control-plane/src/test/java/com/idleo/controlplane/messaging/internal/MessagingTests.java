@@ -1,12 +1,15 @@
 package com.idleo.controlplane.messaging.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
@@ -454,15 +458,52 @@ class MessagingTests {
                 Timestamp.from(clock.instant()));
         mvc.perform(get("/v1/messages/threads/" + thread + "/messages").header("Authorization", host.bearer()))
                 .andExpect(jsonPath("$.messages[*].body").value(hasItem("Written before sealing")));
+        assertThatThrownBy(() -> jdbc.execute("select messaging.refuse_unless_every_message_is_sealed()"))
+                .as("the release that drops the plain column can't run yet")
+                .hasMessageContaining("in plain words");
         sealing.sealAll();
         assertThat(jdbc.queryForObject(
                         "select count(*) from messaging.messages where thread_id = ? and body is not null",
                         Integer.class,
                         thread))
                 .isZero();
+        assertThat(jdbc.queryForObject("select plain_messages from messaging.sealing_progress", Long.class))
+                .isZero();
+        jdbc.execute("select messaging.refuse_unless_every_message_is_sealed()");
         mvc.perform(get("/v1/messages/threads/" + thread + "/messages").header("Authorization", host.bearer()))
                 .andExpect(jsonPath("$.messages[*].body")
                         .value(hasItems("Written before sealing", "Your job finished early")));
+    }
+
+    @Test
+    void aSendsIdempotencyRecordKeepsOnlyTheMessagesIdAndARepeatGetsTheSameAnswer() throws Exception {
+        var thread = threadOf(renter, ranSession(renter.id(), machine));
+        var key = UUID.randomUUID().toString();
+        var first = send(renter, thread, "ok, thanks", key)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        var sent = JSON.readTree(first).get("id").asString();
+
+        assertThat(jdbc.queryForObject(
+                        "select response_body from messaging.idempotency_keys where user_id = ? and idempotency_key = ?",
+                        String.class,
+                        renter.id(),
+                        key))
+                .as("the message's id, never its words")
+                .isEqualTo(sent);
+
+        send(renter, thread, "ok, thanks", key)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/v1/messages/threads/" + thread + "/messages"))
+                .andExpect(content().json(first, JsonCompareMode.STRICT));
+        send(renter, thread, "something else", key).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from messaging.messages where thread_id = ? and kind = 'text'",
+                        Integer.class,
+                        thread))
+                .isOne();
     }
 
     @Test

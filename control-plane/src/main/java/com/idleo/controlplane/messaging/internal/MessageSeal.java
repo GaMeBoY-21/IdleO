@@ -38,6 +38,14 @@ class MessageSeal {
         return plain == null ? "" : plain;
     }
 
+    /**
+     * What a send's Idempotency-Key record knows the request by: keyed, so a short message ("ok", "thanks") can't be
+     * found from its hash by trying words.
+     */
+    byte[] fingerprint(String request) {
+        return sealer.lookup("messaging.send/" + request);
+    }
+
     private static String associated(UUID threadId, UUID messageId) {
         return "messaging.messages/" + threadId + "/" + messageId;
     }

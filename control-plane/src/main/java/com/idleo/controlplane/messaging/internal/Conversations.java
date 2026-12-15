@@ -274,6 +274,18 @@ class Conversations {
                 .list();
     }
 
+    /** One of the thread's messages that its people can see: not hidden. */
+    Optional<Line> message(UUID threadId, UUID messageId) {
+        return jdbc.sql("""
+                        select id, thread_id, sender, kind, body, body_sealed, session_id, created_at, hidden_at, version
+                        from messaging.messages
+                        where thread_id = :thread and id = :id and hidden_at is null""")
+                .param("thread", threadId)
+                .param("id", messageId)
+                .query(this::line)
+                .optional();
+    }
+
     /** The sessions between them, newest first. */
     List<SessionChip> chips(UUID threadId) {
         return jdbc.sql("""

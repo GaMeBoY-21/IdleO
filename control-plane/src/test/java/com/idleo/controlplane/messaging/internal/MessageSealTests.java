@@ -53,6 +53,18 @@ class MessageSealTests {
     }
 
     @Test
+    void aSendIsKnownByAKeyedFingerprint() {
+        var request = "{\"body\":\"ok\",\"sessionId\":null}";
+        var another = new MessageSeal(Base64.getEncoder()
+                .encodeToString("another-messaging-seal-key-32byt".getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(seal.fingerprint(request)).isEqualTo(seal.fingerprint(request));
+        assertThat(seal.fingerprint(request))
+                .as("without the key, the words can't be found from it")
+                .isNotEqualTo(another.fingerprint(request));
+    }
+
+    @Test
     void withoutAKeyNothingIsSealed() {
         assertThatThrownBy(() -> new MessageSeal(null).seal(thread, message, "Hello"))
                 .isInstanceOf(IllegalStateException.class)

@@ -210,7 +210,8 @@ A host's PAN, where their payouts go and the payouts themselves (ADR 0040). The 
 | `messaging.digests` | thread_id, side, sent_at | `thread_id in (select id from messaging.threads where renter_id = :user or host_id = :user)` | — | When each side was last emailed about unread messages: at most once an hour | With its thread | Kept |
 | `messaging.reports` | id, thread_id, message_id, reporter, reporter_id, reason, **details**, created_at, state, resolved_at, resolved_by, outcome, version | `reporter_id = :user` | reports: messageReports | A report of a conversation, the only way an admin reads one; each read is in the audit log | With its thread | Cleared: the reporter and their words |
 | `messaging.restrictions` | user_id, until, **reason**, restricted_by, restricted_at, version | `user_id = :user` | — | Someone Trust & Safety stopped sending for a while | Until replaced or lifted | Deleted |
-| `messaging.idempotency_keys` | user_id, idempotency_key, request_hash, state, response_status, response_location, **response_body**, locked_at, created_at, expires_at | `user_id = :user` | — | A send or a report answered once (a message's words in the answer, unsealed: kept a day, ADR 0079) | `rule: idempotency-keys` | Deleted |
+| `messaging.idempotency_keys` | user_id, idempotency_key, request_hash, state, response_status, response_location, **response_body**, locked_at, created_at, expires_at | `user_id = :user` | — | A send or a report answered once: a send's record keeps only its message's id and a keyed fingerprint of the request, never the words, and a repeat's answer is rebuilt from the sealed message (ADR 0079) | `rule: idempotency-keys` | Deleted |
+| `messaging.sealing_progress` | only_row, plain_messages, counted_at | — | — | How many messages the backfill left in plain words, for the release that drops the plain column (ADR 0079) | Always | Kept (no personal data) |
 
 ### trust, notifications
 
