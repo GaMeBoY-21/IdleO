@@ -50,7 +50,9 @@ export function MyImages() {
         <SectionHeader id="images-title">Your images</SectionHeader>
         {images.data ? (
           images.data.images.length === 0 ? (
-            <EmptyState title="No images yet">Add one in Book: Run your code, Use my own image.</EmptyState>
+            <EmptyState panel title="No images yet">
+              Add one in Book: Run your code, Use my own image.
+            </EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-hairline">
               {images.data.images.map((image) => (

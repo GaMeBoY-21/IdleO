@@ -67,7 +67,7 @@ export function Notifications() {
         {inbox.data ? (
           <div className="flex flex-col gap-4">
             {items.length === 0 ? (
-              <EmptyState title="Nothing yet">
+              <EmptyState panel title="Nothing yet">
                 When a session finishes, stops or can&apos;t start, or a laptop of yours goes offline during
                 one, it will be here, and by email if you&apos;ve left that on in Account.
               </EmptyState>

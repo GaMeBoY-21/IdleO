@@ -13,11 +13,26 @@ export function EmptyState({
   title,
   children,
   action,
+  panel = false,
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** A whole page's list with nothing in it: a quiet dashed panel, centred, its line said out loud, not behind "?". */
+  panel?: boolean;
 }) {
+  if (panel) {
+    return (
+      <div
+        className="flex flex-col items-center gap-2 rounded-card border border-dashed border-hairline-strong px-6 py-16 text-center"
+        data-testid="empty"
+      >
+        <p className="text-card font-medium">{title}</p>
+        {children && <p className="max-w-prose text-small text-ink-subtle">{children}</p>}
+        {action && <div className="pt-2">{action}</div>}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col items-start gap-2 py-2" data-testid="empty">
       <div className="flex items-center gap-1">

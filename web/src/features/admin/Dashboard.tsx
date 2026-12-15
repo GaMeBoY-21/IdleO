@@ -88,7 +88,7 @@ export function Dashboard() {
               role="status"
               aria-label="Loading the control room"
               data-testid="loading"
-              className="grid grid-cols-1 gap-2 lg:grid-cols-2"
+              className="grid grid-cols-1 gap-2 xl:grid-cols-2"
             >
               {["money", "marketplace", "supply", "funnels"].map((part) => (
                 <Skeleton key={part} className="h-56 w-full" />

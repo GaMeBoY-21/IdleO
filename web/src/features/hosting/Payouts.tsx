@@ -185,7 +185,7 @@ export function PayoutHistory({ enabled }: { enabled: boolean }) {
       <SectionHeader id="payout-history-title">Payout history</SectionHeader>
       {payouts ? (
         payouts.length === 0 ? (
-          <EmptyState title="No payouts yet">
+          <EmptyState panel title="No payouts yet">
             Your first payout goes out on a Monday once your earnings are available and your UPI ID is
             checked.
           </EmptyState>

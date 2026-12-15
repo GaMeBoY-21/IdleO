@@ -50,7 +50,7 @@ export function ApiKeys() {
         {revoke.isError && <Banner tone="danger">{problemMessage(revoke.error)}</Banner>}
         {keys.data ? (
           keys.data.keys.length === 0 ? (
-            <EmptyState title="No keys yet">
+            <EmptyState panel title="No keys yet">
               Make one above, or run <span className="font-semibold">idleo login</span> in a terminal, which
               makes one for that computer.
             </EmptyState>

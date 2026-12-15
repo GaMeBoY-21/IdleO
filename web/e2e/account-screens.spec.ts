@@ -134,7 +134,9 @@ test.describe("your data", () => {
     );
     await signIn(page, "asha", "/account/data/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(region(page, "held-title")).toContainText(words(/Sessions: 6,/));
+    await expect(region(page, "held-title").locator('[data-group="sessions"]')).toContainText(
+      words(/Sessions\s*6/),
+    );
     await expect(page.getByTestId("export")).not.toHaveAttribute("data-state");
     await expectAccessible(page);
     await capture(page, info, "your-data");

@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/time";
  * and anything not listed, shows everywhere; signing up matters only to someone signed out, who never sees this frame.
  */
 const WHERE: Record<string, string[]> = {
-  messages: ["/messages", "/sessions/"],
+  messages: ["/messages"],
   topups: ["/credit"],
   signups: [],
 };

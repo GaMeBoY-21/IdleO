@@ -41,7 +41,7 @@ export function HostSessions() {
         <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>
       ) : sessions ? (
         sessions.length === 0 ? (
-          <EmptyState title="Nothing has run here yet">
+          <EmptyState panel title="Nothing has run here yet">
             What each earns shows here. Renters are never named.
           </EmptyState>
         ) : (

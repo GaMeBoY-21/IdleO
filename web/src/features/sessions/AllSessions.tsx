@@ -52,6 +52,7 @@ export function AllSessions() {
         {sessions && namesKnown ? (
           sessions.length === 0 ? (
             <EmptyState
+              panel
               title={ended ? "No ended sessions" : "Nothing running"}
               action={
                 <Link href="/book/" className={buttonClasses("primary", false, true)}>

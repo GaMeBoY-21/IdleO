@@ -178,7 +178,9 @@ function History({
       <SectionHeader id="history-title">History</SectionHeader>
       <div className="flex flex-col gap-4">
         {entries.length === 0 ? (
-          <EmptyState title="Nothing earned yet">Earnings show here.</EmptyState>
+          <EmptyState panel title="Nothing earned yet">
+            Earnings show here.
+          </EmptyState>
         ) : (
           <Tile as="div" className="px-4 py-0">
             <ul className="flex flex-col divide-y divide-hairline">

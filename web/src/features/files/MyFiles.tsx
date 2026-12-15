@@ -39,6 +39,7 @@ export function MyFiles() {
       {uploads ? (
         uploads.length === 0 ? (
           <EmptyState
+            panel
             title="Nothing here yet"
             action={
               <Link href="/book/" className={buttonClasses("primary")}>

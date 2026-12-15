@@ -41,7 +41,9 @@ export function Reports() {
         {rows ? (
           <div className="flex flex-col gap-4">
             {rows.length === 0 ? (
-              <EmptyState title="No reports">Report one from a session's screen.</EmptyState>
+              <EmptyState panel title="No reports">
+                Report one from a session's screen.
+              </EmptyState>
             ) : (
               <ul className="flex flex-col divide-y divide-hairline">
                 {rows.map((dispute) => (

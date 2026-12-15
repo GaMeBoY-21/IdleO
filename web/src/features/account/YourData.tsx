@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { SectionHeader } from "@/components/ui/Headers";
+import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import {
   useDownloadExport,
   useExports,
@@ -50,18 +51,17 @@ export function YourData() {
     <AccountFrame
       trail={[{ label: "Account", href: "/account/" }]}
       title="Your data"
-      className="xl:grid xl:grid-cols-5 xl:items-start"
+      className="xl:grid xl:grid-cols-3 xl:items-start"
     >
       {since !== null && <StaleNotice updatedAt={since} />}
       <Tile
         as="section"
         aria-labelledby="held-title"
-        className="flex flex-col gap-1 md:p-6 xl:col-span-3 xl:p-8"
+        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-8"
       >
         <SectionHeader id="held-title">What we hold</SectionHeader>
         <p className="mb-2 max-w-prose text-small text-ink-subtle">
-          Everything we keep about you, by kind. To correct your name, edit it in Account; to change your
-          email, contact us.
+          Everything we keep about you. Correct your name in Profile; to change your email, contact us.
         </p>
         {held.data ? (
           <Groups data={held.data} />
@@ -87,7 +87,7 @@ export function YourData() {
           </div>
         )}
       </Tile>
-      <div className="flex flex-col gap-4 xl:col-span-2">
+      <div className="flex flex-col gap-4 xl:col-span-1">
         <Tile as="section" aria-labelledby="download-title" className="flex flex-col gap-2 md:p-6 xl:p-8">
           <SectionHeader id="download-title">Download my data</SectionHeader>
           <p className="max-w-prose text-small text-ink-subtle">
@@ -110,33 +110,57 @@ export function YourData() {
   );
 }
 
+/**
+ * What we hold as one table (web/DESIGN.md "Tables"): a heading row a kind, then a row a thing we keep, with how many and
+ * the first and latest dates, so it reads like a statement rather than a database dump. A kind with nothing says so.
+ */
 function Groups({ data }: { data: Data }) {
   return (
-    <ul className="flex flex-col divide-y divide-hairline">
-      {data.groups.map((group) => {
+    <DataTable
+      caption="What we hold about you"
+      columns={[
+        { label: "What" },
+        { label: "How many", numeric: true, width: "w-24" },
+        { label: "First", width: "w-32", wide: true },
+        { label: "Latest", width: "w-32", wide: true },
+      ]}
+    >
+      {data.groups.flatMap((group) => {
         const items = group.items.filter((item) => item.count > 0);
-        return (
-          <li key={group.group} className={ROW} data-group={group.group} data-held={items.length}>
-            <p className="text-card font-semibold">{GROUP_TITLES[group.group] ?? group.group}</p>
-            <p className="text-small text-ink-subtle">
-              {items.length === 0 ? "Nothing" : items.map((item) => describe(item)).join(" · ")}
-            </p>
-          </li>
-        );
+        return [
+          <tr key={group.group} data-group={group.group} data-held={items.length}>
+            <th scope="colgroup" colSpan={4} className="pt-6 pb-2 text-start text-small font-medium text-ink">
+              {GROUP_TITLES[group.group] ?? group.group}
+            </th>
+          </tr>,
+          ...(items.length === 0
+            ? [
+                <DataRow key={`${group.group}-none`}>
+                  <DataCell className="text-ink-subtle">Nothing</DataCell>
+                  <DataCell />
+                  <DataCell className="hidden md:table-cell" />
+                  <DataCell className="hidden md:table-cell" />
+                </DataRow>,
+              ]
+            : items.map((item) => (
+                <DataRow key={`${group.group}-${item.label}`}>
+                  <DataCell className="text-ink-muted">
+                    {item.label.charAt(0).toUpperCase()}
+                    {item.label.slice(1)}
+                  </DataCell>
+                  <DataCell numeric>{formatCount(item.count)}</DataCell>
+                  <DataCell className="hidden text-ink-subtle tabular md:table-cell">
+                    {item.earliest ? formatDay(item.earliest) : "—"}
+                  </DataCell>
+                  <DataCell className="hidden text-ink-subtle tabular md:table-cell">
+                    {item.latest ? formatDay(item.latest) : "—"}
+                  </DataCell>
+                </DataRow>
+              ))),
+        ];
       })}
-    </ul>
+    </DataTable>
   );
-}
-
-/** "Sessions: 3, 2 Oct 2026 to 20 Oct 2026", which is right for one as well; one thing, since its date. */
-export function describe(item: Data["groups"][number]["items"][number]): string {
-  const counted = `${item.label.charAt(0).toUpperCase()}${item.label.slice(1)}: ${formatCount(item.count)}`;
-  if (!item.earliest || !item.latest) {
-    return counted;
-  }
-  const from = formatDay(item.earliest);
-  const to = formatDay(item.latest);
-  return from === to ? `${counted}, ${from}` : `${counted}, ${from} to ${to}`;
 }
 
 function ExportBox({ exports }: { exports: ReturnType<typeof useExports> }) {
