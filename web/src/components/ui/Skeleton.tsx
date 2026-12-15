@@ -10,16 +10,19 @@ export function Skeleton({ className, tile = false }: { className?: string; tile
   );
 }
 
-/** Each text size's line height, and a bar a little shorter than it, so a line of skeleton is exactly as tall. */
+/**
+ * Each text size's line height, and a bar a little shorter than it, so a line of skeleton is exactly as tall. The line
+ * reads the size's own variable, so where a screen sets the scale a step down (`laptop-dense`, styles.css) it follows.
+ */
 const lines = {
-  caption: ["h-4.5", "h-3"],
-  small: ["h-5", "h-3"],
-  button: ["h-5", "h-3"],
-  body: ["h-6", "h-4"],
-  card: ["h-6", "h-4"],
-  section: ["h-6.5", "h-5"],
-  title: ["h-8.5", "h-7"],
-  hero: ["h-11", "h-9"],
+  caption: ["h-(--text-caption--line-height)", "h-3"],
+  small: ["h-(--text-small--line-height)", "h-3"],
+  button: ["h-(--text-button--line-height)", "h-3"],
+  body: ["h-(--text-body--line-height)", "h-4"],
+  card: ["h-(--text-card--line-height)", "h-4"],
+  section: ["h-(--text-section--line-height)", "h-5"],
+  title: ["h-(--text-title--line-height)", "h-7"],
+  hero: ["h-(--text-hero--line-height)", "h-9"],
   timer: ["h-14", "h-12"],
 } as const;
 
@@ -45,13 +48,13 @@ export function SkeletonLine({
 }
 
 const mdLines = {
-  caption: ["md:h-4.5", "md:h-3"],
-  small: ["md:h-5", "md:h-3"],
-  button: ["md:h-5", "md:h-3"],
-  body: ["md:h-6", "md:h-4"],
-  card: ["md:h-6", "md:h-4"],
-  section: ["md:h-6.5", "md:h-5"],
-  title: ["md:h-8.5", "md:h-7"],
-  hero: ["md:h-11", "md:h-9"],
+  caption: ["md:h-(--text-caption--line-height)", "md:h-3"],
+  small: ["md:h-(--text-small--line-height)", "md:h-3"],
+  button: ["md:h-(--text-button--line-height)", "md:h-3"],
+  body: ["md:h-(--text-body--line-height)", "md:h-4"],
+  card: ["md:h-(--text-card--line-height)", "md:h-4"],
+  section: ["md:h-(--text-section--line-height)", "md:h-5"],
+  title: ["md:h-(--text-title--line-height)", "md:h-7"],
+  hero: ["md:h-(--text-hero--line-height)", "md:h-9"],
   timer: ["md:h-14", "md:h-12"],
 } as const;

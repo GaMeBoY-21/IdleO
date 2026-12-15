@@ -145,13 +145,15 @@ test.describe("the Hosting tab", () => {
     await expect(laptop(page, hosting.hostIdle)).toHaveAttribute("data-state", "idle");
     await expect(laptop(page, hosting.hostIdle)).toContainText(words("RTX 4080 Laptop · 12 GB"));
     await expect(laptop(page, hosting.hostOffline)).toHaveAttribute("data-state", "offline");
-    // On a laptop what each can't do yet is the foot of its tile, beside the link into it: what to do, in words.
-    const tileOf = (host: { id: string }) => {
-      const link = laptop(page, host);
-      return onPhone(info) ? link : link.locator("xpath=..");
-    };
-    await expect(tileOf(hosting.hostUpdate)).toContainText(words("Update the host app to get work"));
-    await expect(tileOf(hosting.hostNew)).toContainText(words("waiting for our checks"));
+    // On a phone each row says what it can't do yet, in words; on a laptop the table's status says which state.
+    const rowOf = (host: { id: string }) =>
+      onPhone(info) ? laptop(page, host) : page.locator("tr", { has: laptop(page, host) });
+    await expect(rowOf(hosting.hostUpdate)).toContainText(
+      words(onPhone(info) ? "Update the host app to get work" : "Update needed"),
+    );
+    await expect(rowOf(hosting.hostNew)).toContainText(
+      words(onPhone(info) ? "waiting for our checks" : "Checking"),
+    );
     await expectAccessible(page);
     await capture(page, info, "hosting-states");
   });
@@ -839,9 +841,11 @@ test.describe("the host site's other tabs (ADR 0058)", () => {
     await open(page, "/laptops/");
     await expect(laptop(page, hosting.hostRunning)).toBeVisible();
     await expect(laptop(page, hosting.hostPaused)).toHaveAttribute("data-state", "paused");
-    await expect(page.locator("tr", { has: laptop(page, hosting.hostPaused) })).toContainText(
-      words("until 6 pm"),
-    );
+    // A row of the table on a laptop, the laptop's own link on a phone.
+    const paused = onPhone(info)
+      ? laptop(page, hosting.hostPaused)
+      : page.locator("tr", { has: laptop(page, hosting.hostPaused) });
+    await expect(paused).toContainText(words("until 6 pm"));
     await expect(
       page.getByRole("navigation").locator('a[href="/laptops/"]').filter({ visible: true }).first(),
     ).toHaveAttribute("aria-current", "page");

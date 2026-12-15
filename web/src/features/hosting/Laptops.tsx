@@ -12,7 +12,7 @@ import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
 import { AddLink, Pitch } from "./Hosting";
 import { LaptopPitch } from "./laptop/LaptopHosting";
-import { LaptopTable } from "./laptop/LaptopTable";
+import { LaptopTable, LaptopTableSkeleton } from "./laptop/LaptopTable";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { DemandTile, ScoreTile } from "./laptop/HomeCards";
 import { MachineRow } from "./MachineRow";
@@ -57,11 +57,7 @@ export function Laptops() {
         </div>
         {since !== null && <StaleNotice updatedAt={since} />}
         {failed ||
-          (machines ? (
-            <LaptopTable machines={machines} enabled={painted} />
-          ) : (
-            <Skeleton tile className="h-panel" />
-          ))}
+          (machines ? <LaptopTable machines={machines} enabled={painted} /> : <LaptopTableSkeleton />)}
         {!hosts.isError && machines && machines.length > 0 && (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
             <DemandTile host={machines[0]} enabled={painted} className="xl:col-span-2 xl:h-host-panel" />

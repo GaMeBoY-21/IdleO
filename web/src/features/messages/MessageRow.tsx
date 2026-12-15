@@ -1,4 +1,5 @@
 import { ChevronRight, MessageSquare } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useSessionThread } from "@/api/messages";
 import { gpuName, otherName } from "./rules";
@@ -22,7 +23,12 @@ export function MessageRow({
 }) {
   const thread = useSessionThread(sessionId, enabled);
   if (!thread.data) {
-    return null;
+    // As tall as the row while the conversation is asked for, so what's under it stays put when it arrives.
+    return thread.isError ? null : (
+      <div className={`${ROW} invisible`} aria-hidden="true">
+        <Lines title={"\u00a0"} about={"\u00a0"} />
+      </div>
+    );
   }
   const gpu = gpuName(thread.data.gpu);
   return (
@@ -31,18 +37,29 @@ export function MessageRow({
       className={ROW}
       data-testid="message-other"
     >
+      <Lines
+        title={to === "host" ? "Message the host" : "Message the renter"}
+        about={
+          <>
+            <span translate="no">{otherName(thread.data)}</span>
+            {gpu && <span> · {gpu}</span>}
+            {thread.data.unread > 0 && <span> · {thread.data.unread} unread</span>}
+          </>
+        }
+      />
+    </Link>
+  );
+}
+
+function Lines({ title, about }: { title: string; about: ReactNode }) {
+  return (
+    <>
       <MessageSquare aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-body font-semibold">
-          {to === "host" ? "Message the host" : "Message the renter"}
-        </span>
-        <span className="truncate text-small text-ink-subtle">
-          <span translate="no">{otherName(thread.data)}</span>
-          {gpu && <span> · {gpu}</span>}
-          {thread.data.unread > 0 && <span> · {thread.data.unread} unread</span>}
-        </span>
+        <span className="text-body font-semibold">{title}</span>
+        <span className="truncate text-small text-ink-subtle">{about}</span>
       </span>
       <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />
-    </Link>
+    </>
   );
 }

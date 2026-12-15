@@ -3,11 +3,10 @@ import { Plus } from "lucide-react";
 import { PageTitle } from "@/components/ui/Headers";
 import type { Host, OwnerEarnings } from "@/api/hosting";
 import { FIT_FRAME, GRID } from "@/components/shell/Layout";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { Tile, TileLink } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { DemandTile, EarningsHero, HelpTile, RecentPayoutsTile, ScoreTile } from "./HomeCards";
-import { LaptopTable } from "./LaptopTable";
+import { LaptopTable, LaptopTableSkeleton } from "./LaptopTable";
 import { HOST_PATHS } from "@/sites/host/paths";
 
 /** The card: what a machine needs, and that a one-time code links it. */
@@ -88,10 +87,7 @@ export function LaptopHosting({
       <EarningsHero owner={owner} enabled={enabled} restoredAt={restoredAt} />
       <AddTile className="md:col-span-6 xl:col-span-4" />
       {machines === undefined ? (
-        <>
-          <span role="status" aria-label="Loading your laptops" className="sr-only" />
-          <Skeleton tile className="h-panel md:col-span-6 xl:col-span-12" />
-        </>
+        <LaptopTableSkeleton className="md:col-span-6 xl:col-span-12" />
       ) : (
         machines.length > 0 && (
           <LaptopTable machines={machines} enabled={enabled} className="md:col-span-6 xl:col-span-12" />

@@ -191,7 +191,7 @@ test.describe("the list", () => {
       }),
     );
     await signIn(page, "asha", "/notifications/");
-    await list(page).getByRole("link").nth(1).click();
+    await list(page).getByRole("listitem").nth(1).getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${data.completed.id}`));
     await expect.poll(() => read).toEqual({ id: data.inbox().items[1]!.id });
   });

@@ -185,8 +185,9 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   expect(output).toContain("Waiting for you to approve in the browser");
   // The page the owner would be sent to, on this stack's web app.
   await startAt(page, new URL(approveUrl).pathname);
+  // The laptop asking, with its GPU, and beside it the form that approves it.
+  await expect(region(page, "link-title")).toContainText(GPU);
   const asking = region(page, "approve-title");
-  await expect(asking).toContainText(GPU);
   await expect(asking.locator('[name="name"]')).toHaveValue(NAME);
   // What they'd earn an hour, and what renters pay.
   await expect(page.getByTestId("earn")).toContainText(/₹\d+\.\d\d.*₹\d+\.\d\d/);

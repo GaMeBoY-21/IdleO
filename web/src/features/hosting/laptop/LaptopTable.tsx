@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { useEarnings, useTelemetry, type Host } from "@/api/hosting";
 import { DataCell, DataRow, DataTable, type Column } from "@/components/ui/DataTable";
+import { SkeletonLine } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/Time";
 import { Tile } from "@/components/ui/Tile";
 import { useNow } from "@/lib/clock";
@@ -43,6 +44,37 @@ export function LaptopTable({
       <DataTable caption="Your laptops" columns={COLUMNS}>
         {machines.map((host) => (
           <LaptopRow key={host.id} host={host} earned={earned.get(host.id)} />
+        ))}
+      </DataTable>
+    </Tile>
+  );
+}
+
+/**
+ * The table before the laptops arrive: its headings and two rows of the same height (most hosts have one or two), so
+ * the cards under it stay put when they come.
+ */
+export function LaptopTableSkeleton({ className }: { className?: string }) {
+  return (
+    <Tile className={cn("px-6 py-2", className)}>
+      <span role="status" aria-label="Loading your laptops" className="sr-only" />
+      <DataTable caption="Your laptops" columns={COLUMNS}>
+        {[0, 1].map((row) => (
+          <DataRow key={row} className="h-16" aria-hidden="true">
+            <DataCell>
+              <span className="flex flex-col gap-1">
+                <SkeletonLine size="body" width="w-32" />
+                <SkeletonLine size="caption" width="w-40" />
+              </span>
+            </DataCell>
+            <DataCell>
+              <SkeletonLine size="small" width="w-24" />
+            </DataCell>
+            <DataCell className="hidden md:table-cell" />
+            <DataCell numeric />
+            <DataCell numeric className="hidden md:table-cell" />
+            <DataCell numeric />
+          </DataRow>
         ))}
       </DataTable>
     </Tile>
@@ -109,7 +141,8 @@ function LaptopRow({ host, earned }: { host: Host; earned: number | undefined })
         {host.listing ? formatMoney(host.listing.pricePerHour) : "—"}
       </DataCell>
       <DataCell numeric className="hidden text-ink md:table-cell">
-        {earned === undefined ? "—" : formatMoney(earned)}
+        {/* A new figure, not "—" rewritten: a right-aligned line that grows would move its start. */}
+        {earned === undefined ? <span key="none">—</span> : <span key="earned">{formatMoney(earned)}</span>}
       </DataCell>
       <DataCell numeric>
         <PauseSwitch host={host} compact />

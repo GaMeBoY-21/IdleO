@@ -88,7 +88,7 @@ test.describe("each admin sees only what they may", () => {
     await linkTo(nav(page), "/admin/audit/").click();
     await expect(adminTable(page, "audit")).toBeVisible();
     await linkTo(nav(page), "/admin/users/").click();
-    await adminTable(page, "users").locator('a[href^="/admin/users/?id="]').first().click();
+    await adminTable(page, "users").locator('a[href^="/admin/users/?"][href*="id="]').first().click();
     const suspend = page.getByTestId("suspend").or(page.getByTestId("reinstate")).first();
     await expect(suspend).toBeDisabled();
     await expect(suspend).toHaveAccessibleDescription(words(/permission/));

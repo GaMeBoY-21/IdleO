@@ -110,7 +110,8 @@ test("a booked session shows live on the home screen, through to its charge", as
   const told = list.locator('li[data-kind="session-completed"]');
   await expect(told).toHaveCount(1);
   await expect(told).toContainText(formatMoney(charged));
-  await expect(linkTo(told, `/session/?id=${session.id}`)).toBeVisible();
+  // Straight to what it made.
+  await expect(linkTo(told, `/session/?id=${session.id}#outputs`)).toBeVisible();
   const signedIn = list.locator('li[data-kind="new-device-sign-in"]');
   await expect(signedIn).toHaveCount(1);
   await expect(list.locator('li[data-read="false"]')).toHaveCount(2);

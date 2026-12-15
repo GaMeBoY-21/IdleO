@@ -176,7 +176,7 @@ for (const { place, state } of cases) {
     // The device a person adds a passkey on: one that makes them, as their phone or laptop does.
     const device = await page.context().newCDPSession(page);
     await device.send("WebAuthn.enable");
-    await device.send("WebAuthn.addVirtualAuthenticator", {
+    const { authenticatorId } = await device.send("WebAuthn.addVirtualAuthenticator", {
       options: {
         protocol: "ctap2",
         transport: "internal",
@@ -214,7 +214,13 @@ for (const { place, state } of cases) {
       };
     }
     try {
-      const reopen = await open(page, swept, place, state);
+      const opened = await open(page, swept, place, state);
+      // A device holds one passkey an account: the server lists the ones made and the browser refuses another. Each
+      // fresh look starts with the device empty, as the next laptop would, so "Add a passkey" can go every time.
+      const reopen = async () => {
+        await device.send("WebAuthn.clearCredentials", { authenticatorId });
+        await opened();
+      };
       await swept.onDrawn();
       await look(page, swept, info, state);
       if (PRESSED.includes(state) && !process.env.SWEEP_LOOK_ONLY) {

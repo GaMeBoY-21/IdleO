@@ -192,7 +192,7 @@ async function openPerson(page: Page, email: string): Promise<void> {
   const search = page.getByRole("search");
   await search.getByRole("textbox").fill(email);
   await search.locator('button[type="submit"]').click();
-  const found = adminTable(page, "users").locator('a[href^="/admin/users/?id="]');
+  const found = adminTable(page, "users").locator('a[href^="/admin/users/?"][href*="id="]');
   await expect(found).toHaveCount(1, { timeout: 15_000 });
   await found.click();
 }
@@ -279,7 +279,7 @@ test("Trust & Safety: linked accounts, the ladder, and an appeal another admin d
       .getByRole("row")
       .filter({ hasText: words(personId.slice(-8)) })
       .first()
-      .locator('a[href^="/admin/appeals/?id="]')
+      .locator('a[href^="/admin/appeals/?"][href*="id="]')
       .first()
       .click();
   };

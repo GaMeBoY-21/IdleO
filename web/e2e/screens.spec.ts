@@ -241,18 +241,18 @@ test.describe("home", () => {
 });
 
 test.describe("the sidebar", () => {
-  test("has five destinations, the credit, Go to, the bell, and the account's menu at the foot", async ({
+  test("has six destinations, the credit, Go to, the bell, and the account's menu at the foot", async ({
     page,
   }, info) => {
     test.skip(onPhone(info), "the sidebar is from 768 px");
     await fakeApi(page, signedIn());
     await signIn(page, "asha");
     const tabs = page.getByTestId("sidebar-nav");
-    await expect(tabs.getByRole("link")).toHaveCount(5);
+    await expect(tabs.getByRole("link")).toHaveCount(6);
     const hrefs = await tabs
       .getByRole("link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-    expect(hrefs).toEqual(["/", "/book/", "/sessions/", "/files/", "/credit/"]);
+    expect(hrefs).toEqual(["/", "/book/", "/sessions/", "/files/", "/credit/", "/messages/"]);
     await expect(linkTo(tabs, "/")).toHaveAttribute("aria-current", "page");
     // The credit is the top bar's chip, beside Go to (the command palette) and the bell.
     await expect(page.getByTestId("credit-chip")).toHaveAttribute("href", "/credit/");

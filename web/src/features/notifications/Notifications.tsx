@@ -34,7 +34,8 @@ export function Notifications() {
     <Page title="Notifications">
       {since !== null && <StaleNotice updatedAt={since} />}
       <Tile as="section" aria-labelledby="notifications-title" className="flex flex-col gap-1">
-        <div className="flex min-h-touch items-center justify-between gap-2">
+        {/* On a phone the buttons have a line of their own: beside the count they were squeezed by its width. */}
+        <div className="flex flex-col items-start gap-1 md:min-h-touch md:flex-row md:items-center md:justify-between md:gap-2">
           <h2 id="notifications-title" className="text-section">
             {unread > 0 ? `${unread} unread` : "All read"}
           </h2>

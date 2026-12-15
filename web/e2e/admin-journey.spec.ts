@@ -150,7 +150,7 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   await test.step("activate a pending host", async () => {
     await go(page, "/admin/hosts/");
     await search(page, "query", pendingHost!);
-    await adminTable(page, "hosts").locator('a[href^="/admin/hosts/?id="]').first().click();
+    await adminTable(page, "hosts").locator('a[href^="/admin/hosts/?"][href*="id="]').first().click();
     // Its status, wherever the record opens: in the panel beside the list, or as its own page.
     await expect(page.getByRole("definition").locator('[data-state="pending"]')).toBeVisible();
     await page.getByTestId("activate").click();
@@ -178,7 +178,7 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     const openUser = async () => {
       await go(page, "/admin/users/");
       await search(page, "query", `${webUser}@example.com`);
-      await adminTable(page, "users").locator('a[href^="/admin/users/?id="]').first().click();
+      await adminTable(page, "users").locator('a[href^="/admin/users/?"][href*="id="]').first().click();
     };
     await openUser();
     await page.getByTestId("grant-credit").click();
@@ -221,7 +221,7 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   await test.step("force-stop a running session", async () => {
     await go(page, "/admin/sessions/");
     await search(page, "session", runningSession!);
-    await adminTable(page, "sessions").locator('a[href^="/admin/sessions/?id="]').first().click();
+    await adminTable(page, "sessions").locator('a[href^="/admin/sessions/?"][href*="id="]').first().click();
     await expect(page.getByRole("definition").locator('[data-state="RUNNING"]')).toBeVisible({
       timeout: 30_000,
     });
@@ -288,7 +288,7 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
       .getByRole("row")
       .filter({ hasText: words(runningSession!) });
     await expect(row.locator('[data-state="open"]')).toBeVisible();
-    await row.locator('a[href^="/admin/disputes/?id="]').first().click();
+    await row.locator('a[href^="/admin/disputes/?"][href*="id="]').first().click();
     await expect(page.getByText(words("end-to-end report"))).toBeVisible();
     await expect(page.getByText(words("end-to-end rating comment"))).toBeVisible();
     await expect(page.getByTestId("timeline")).toBeVisible();
@@ -388,7 +388,10 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   if (process.env.E2E_CHARGEBACK) {
     await test.step("a chargeback shows its evidence and the date it's due", async () => {
       await go(page, "/admin/chargebacks/");
-      await page.locator(`a[href^="/admin/chargebacks/?id=${process.env.E2E_CHARGEBACK}"]`).first().click();
+      await page
+        .locator(`a[href^="/admin/chargebacks/?"][href*="id=${process.env.E2E_CHARGEBACK}"]`)
+        .first()
+        .click();
       // What to do, word for word, and the payment it's about.
       await expect(page.getByText(words(/^Submit the evidence in Razorpay's dashboard/))).toBeVisible();
       await expect(page.getByTestId("payment")).toBeVisible();
