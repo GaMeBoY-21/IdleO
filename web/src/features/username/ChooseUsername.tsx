@@ -96,11 +96,11 @@ function UsernameStep() {
           />
           <Button
             type="submit"
-            data-testid="continue"
+            data-testid="use-this-username"
             busy={choose.isPending}
             disabled={check.answer !== undefined && check.answer.status !== "available"}
           >
-            Continue
+            Use this username
           </Button>
         </form>
       )}

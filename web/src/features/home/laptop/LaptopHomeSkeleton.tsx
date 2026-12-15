@@ -8,8 +8,11 @@ import { cn } from "@/lib/cn";
 /** The laptop's Home: a column of rows under the page padding (32 px above, 48 px below), 32 px between them. */
 export const HOME = cn(FRAME, "flex flex-col gap-8 pt-4 pb-8 md:pt-8 md:pb-12");
 
-/** The top row: the credit and this month, two cards of one height (the taller one's). */
-export const TOP_ROW = "grid grid-cols-1 gap-4 md:grid-cols-2";
+/**
+ * The top row: the credit and this month, two cards of one height (the taller one's), side by side from a small laptop; on a
+ * tablet one above the other, as this month's figure and its bars don't fit half its width.
+ */
+export const TOP_ROW = "grid grid-cols-1 gap-4 lg:grid-cols-2";
 
 /** Home's shape on a laptop before anything is known: the header, then the top row, the services and the table. */
 export function LaptopHomeSkeleton() {

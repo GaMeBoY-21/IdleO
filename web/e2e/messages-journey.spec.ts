@@ -58,7 +58,7 @@ test("a renter messages the host from the session page, and the host replies on 
   await offered.first().click();
   await expect(field).toHaveValue(suggestion);
   await expect(page.getByTestId("username-free")).toContainText(suggestion);
-  await page.getByTestId("continue").click();
+  await page.getByTestId("use-this-username").click();
   await page.waitForURL((url) => url.pathname !== "/username/");
 
   // A booking that really runs (the smoke test ends by itself in seconds): the conversation opens once it has started.

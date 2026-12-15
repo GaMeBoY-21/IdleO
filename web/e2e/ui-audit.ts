@@ -51,10 +51,11 @@ export async function audit(
         return `<${element.tagName.toLowerCase()}>${text ? ` "${text}"` : ""}`;
       };
       const main: HTMLElement = document.querySelector("main") ?? document.body;
-      // What's read as words: code samples and reference tables (the docs) name codes and numbers on purpose.
+      // What's read as words: code samples and reference tables (the docs) name codes and numbers on purpose, and what the
+      // page marks as never translated (a username, a person's own text) is theirs, not ours.
       const prose = main.cloneNode(true) as HTMLElement;
       prose
-        .querySelectorAll("code, pre, kbd, samp, .mk-mono, .docs table")
+        .querySelectorAll('code, pre, kbd, samp, .mk-mono, .docs table, [translate="no"]')
         .forEach((element) => element.remove());
       document.body.append(prose);
       // Drawn, or it has no text to read: only beyond the window's edge, and for this one moment.
@@ -66,8 +67,19 @@ export async function audit(
       // Layout: nothing scrolls sideways; nothing is cut off; a truncated name shows its whole value on hover or focus.
       const overflow = document.documentElement.scrollWidth - window.innerWidth;
       if (overflow > 0) {
+        // What runs past the edge of a box that scrolls or clips it (a wide table in its own scroller) isn't what moves the page.
+        const held = (element: Element) => {
+          for (let box = element.parentElement; box && box !== main; box = box.parentElement) {
+            if (getComputedStyle(box).overflowX !== "visible") {
+              return true;
+            }
+          }
+          return false;
+        };
         const widest = [...main.querySelectorAll("*")]
-          .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1)
+          .filter(
+            (element) => element.getBoundingClientRect().right > window.innerWidth + 1 && !held(element),
+          )
           .pop();
         add(
           "no-horizontal-scroll",

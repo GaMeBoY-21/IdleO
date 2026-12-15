@@ -73,7 +73,7 @@ export async function chooseUsername(page: Page, user: string): Promise<void> {
     .slice(0, 14)}_${own}`;
   await page.getByTestId("username").fill(name);
   await expect(page.getByTestId("username-free")).toContainText(name);
-  await page.getByTestId("continue").click();
+  await page.getByTestId("use-this-username").click();
   await page.waitForURL((url) => url.pathname !== "/username/");
 }
 

@@ -173,6 +173,18 @@ for (const { place, state } of cases) {
   test(`${place.site} ${place.path} ${state}`, async ({ page }, info) => {
     const swept = new Swept(page);
     const began = Date.now();
+    // The device a person adds a passkey on: one that makes them, as their phone or laptop does.
+    const device = await page.context().newCDPSession(page);
+    await device.send("WebAuthn.enable");
+    await device.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+      },
+    });
     const given = new Given();
     if (state === "pseudo" || state === "rtl") {
       // Every answer read before the page is, so what the API said is never taken for words of ours.

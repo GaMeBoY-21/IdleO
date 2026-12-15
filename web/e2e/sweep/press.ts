@@ -116,7 +116,8 @@ async function controls(page: Page, scope: "page" | "dialog"): Promise<Control[]
               element.getAttribute("aria-selected") === "true" ||
               (element.getAttribute("aria-pressed") === "true" &&
                 element.parentElement!.querySelectorAll("[aria-pressed]").length > 1) ||
-              (type === "radio" && input.checked),
+              ((type === "radio" || role === "radio") &&
+                (input.checked || element.getAttribute("aria-checked") === "true")),
             frame: !element.closest("main") && !element.closest(dialog) && !!document.querySelector("main"),
             submits: type === "submit" && !!input.form,
           },
