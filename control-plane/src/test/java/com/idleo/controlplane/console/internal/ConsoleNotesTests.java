@@ -8,6 +8,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.PersonalData;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import java.time.Duration;
 import java.util.List;
@@ -221,17 +222,19 @@ class ConsoleNotesTests {
         var address = "198.18." + Math.abs(unique.hashCode() % 250) + ".55";
         for (var who : List.of(one, two)) {
             jdbc.update(
-                    "insert into payouts.methods (id, user_id, vpa, state, checked_at) values (?, ?, ?, 'active', now())",
+                    "insert into payouts.methods (id, user_id, vpa, state, checked_at) values (?, ?, ?, 'active', ?)",
                     UUID.randomUUID(),
                     who,
-                    vpa);
+                    vpa,
+                    TestTime.sqlNow());
             jdbc.update(
                     "insert into identity.security_events (id, user_id, kind, address, device, at)"
-                            + " values (?, ?, 'sign_in', cast(? as inet), ?, now())",
+                            + " values (?, ?, 'sign_in', cast(? as inet), ?, ?)",
                     UUID.randomUUID(),
                     who,
                     address,
-                    "device" + unique);
+                    "device" + unique,
+                    TestTime.sqlNow());
         }
         var trust = TestAdmins.signInAs(mvc, jdbc, clock, "trust_safety");
         var page = linked(trust, one);

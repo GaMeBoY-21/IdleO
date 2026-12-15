@@ -185,13 +185,17 @@ public final class TestAdmins {
 
     /** Makes the user an admin holding these roles, none for an admin who may only sign in. */
     public static void grant(JdbcTemplate jdbc, UUID userId, String... roles) {
-        jdbc.update("insert into identity.admins (user_id, granted_by, granted_at) values (?, 'tests', now())", userId);
+        jdbc.update(
+                "insert into identity.admins (user_id, granted_by, granted_at) values (?, 'tests', ?)",
+                userId,
+                TestTime.sqlNow());
         for (var role : roles) {
             jdbc.update(
                     "insert into identity.admin_role_grants (user_id, role_id, granted_by, granted_at)"
-                            + " values (?, ?, 'tests', now())",
+                            + " values (?, ?, 'tests', ?)",
                     userId,
-                    role);
+                    role,
+                    TestTime.sqlNow());
         }
     }
 

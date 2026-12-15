@@ -3,13 +3,13 @@ package com.idleo.controlplane.agentgateway.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.agentgateway.AgentCommands;
 import gpu.agent.v1.AgentGateway.Ack;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -35,6 +35,9 @@ class CommandDeliveryTests {
     AgentCommands commands;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     MockMvc mvc;
 
     @Autowired
@@ -57,7 +60,7 @@ class CommandDeliveryTests {
                         null,
                         "test",
                         OpenStreamResponse.newBuilder().setAck(Ack.newBuilder().setAckedMessageId(marker)),
-                        Instant.now().plusSeconds(60),
+                        clock.instant().plusSeconds(60),
                         requiresAck));
     }
 

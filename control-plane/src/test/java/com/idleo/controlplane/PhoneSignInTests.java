@@ -39,7 +39,7 @@ class PhoneSignInTests {
     }
 
     private String phoneToken(String subject, String number) {
-        return phoneToken(subject, number, Instant.now());
+        return phoneToken(subject, number, clock.instant());
     }
 
     private String phoneToken(String subject, String number, Instant signedInAt) {
@@ -144,7 +144,9 @@ class PhoneSignInTests {
         var user = jdbc.queryForObject(
                 "select user_id from identity.external_identities where subject = ?", UUID.class, subject);
         jdbc.update(
-                "update identity.users set number_check = 'support', number_check_since = now() where id = ?", user);
+                "update identity.users set number_check = 'support', number_check_since = ? where id = ?",
+                TestTime.sqlNow(),
+                user);
 
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
         mvc.perform(admin.as(get("/admin/v1/number-checks").param("state", "support")))

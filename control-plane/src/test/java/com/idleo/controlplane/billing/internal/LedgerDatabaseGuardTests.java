@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
@@ -26,6 +26,9 @@ class LedgerDatabaseGuardTests {
     JdbcTemplate jdbc;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     PlatformTransactionManager transactionManager;
 
     private void insertEntry(UUID txnId, String account, UUID ownerId, long amount, String direction) {
@@ -42,7 +45,7 @@ class LedgerDatabaseGuardTests {
                 amount,
                 direction,
                 UUID.randomUUID(),
-                Timestamp.from(Instant.now()));
+                Timestamp.from(clock.instant()));
     }
 
     /** Platform accounts only: raw SQL must never leave a renter's wallet cache out of step with the ledger. */
@@ -129,7 +132,7 @@ class LedgerDatabaseGuardTests {
     @Test
     void aWalletCanNeverGoNegativeOrReserveMoreThanItHolds() {
         var user = UUID.randomUUID();
-        jdbc.update("insert into billing.wallets values (?, 1000, 0, 0, ?)", user, Timestamp.from(Instant.now()));
+        jdbc.update("insert into billing.wallets values (?, 1000, 0, 0, ?)", user, Timestamp.from(clock.instant()));
 
         try {
             assertThatThrownBy(
@@ -153,7 +156,12 @@ class LedgerDatabaseGuardTests {
         jdbc.update(
                 """
                 insert into billing.credit_grants values (?, ?, 100, 'test', 'test', ?, ?, ?)
-                """, grant, UUID.randomUUID(), "guard-test-" + grant, UUID.randomUUID(), Timestamp.from(Instant.now()));
+                """,
+                grant,
+                UUID.randomUUID(),
+                "guard-test-" + grant,
+                UUID.randomUUID(),
+                Timestamp.from(clock.instant()));
 
         assertThatThrownBy(() -> jdbc.update("update billing.credit_grants set amount_paise = 1 where id = ?", grant))
                 .hasMessageContaining("append-only");

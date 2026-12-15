@@ -8,8 +8,8 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestHosts;
+import com.idleo.controlplane.TestTime;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.awaitility.Awaitility;
@@ -68,7 +68,7 @@ class BroadcastTests {
         var owner = jdbc.queryForObject("select owner_user_id from hosts.hosts where id = ?", UUID.class, host.id());
         var subject = "Update your app " + UUID.randomUUID();
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
-        var at = Instant.now().plus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.SECONDS);
+        var at = clock.instant().plus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.SECONDS);
 
         var asked = ask(admin, """
                 {"subject":"%s","body":"Version %s has a bug; the next one fixes it.","audience":"AGENT_VERSIONS",
@@ -122,17 +122,17 @@ class BroadcastTests {
         var version = "6.7." + (System.nanoTime() % 100_000);
         jdbc.update("""
                         insert into hosts.hosts (id, owner_user_id, name, status, created_at, updated_at, version, agent_version)
-                        select gen_random_uuid(), gen_random_uuid(), 'Fleet ' || n, 'active', now(), now(), 1, ?
+                        select gen_random_uuid(), gen_random_uuid(), 'Fleet ' || n, 'active', ?, ?, 1, ?
                         from generate_series(1, ?) n
-                        """, version, people);
+                        """, TestTime.sqlNow(), TestTime.sqlNow(), version, people);
         var id = UUID.randomUUID();
         var subject = "To many " + id;
         jdbc.update("""
                         insert into support.broadcasts (id, subject, body, audience, min_agent_version, max_agent_version, email,
                                                         send_at, state, created_by, reason, created_at)
-                        values (?, ?, 'Hello.', 'agent_versions', ?, ?, false, now() + interval '1 day', 'scheduled',
-                                gen_random_uuid(), 'a test', now())
-                        """, id, subject, version, version);
+                        values (?, ?, 'Hello.', 'agent_versions', ?, ?, false, cast(? as timestamptz) + interval '1 day', 'scheduled',
+                                gen_random_uuid(), 'a test', ?)
+                        """, id, subject, version, version, TestTime.sqlNow(), TestTime.sqlNow());
 
         assertThat(broadcasts.send(id)).isTrue();
         assertThat(jdbc.queryForObject(
@@ -163,7 +163,7 @@ class BroadcastTests {
                 {"subject":"%s","body":"We'll be read-only for an hour.","audience":"HOSTS","email":true,
                  "sendAt":"%s","reason":"tonight's database upgrade"}
                 """.formatted(
-                        subject, Instant.now().plus(Duration.ofHours(3)).truncatedTo(ChronoUnit.SECONDS)));
+                        subject, clock.instant().plus(Duration.ofHours(3)).truncatedTo(ChronoUnit.SECONDS)));
         TestAdmins.approve(mvc, jdbc, clock, asked.getContentAsString());
         var id = scheduled(subject);
         var cancelled = mvc.perform(admin.as(post("/admin/v1/broadcasts/" + id + "/cancel"))

@@ -273,16 +273,20 @@ class AccessMatrixTests {
                 .header("Authorization", owner.signedInAt(clock.instant())));
         // Ready, as its job would leave it, so its download is there for its owner.
         jdbc.update(
-                "update privacy.exports set state = 'ready', ready_at = now(), expires_at = now() + interval '1 day',"
+                "update privacy.exports set state = 'ready', ready_at = ?, expires_at = cast(? as timestamptz) + interval '1 day',"
                         + " size_bytes = 1 where user_id = ?",
+                TestTime.sqlNow(),
+                TestTime.sqlNow(),
                 owner.user().id());
         // A machine that's theirs and not removed (People.make's is removed, so an erasure can run).
         jdbc.update(
                 "insert into hosts.hosts (id, owner_user_id, name, status, created_at, updated_at, version, os,"
-                        + " agent_version) values (?, ?, ?, 'active', now(), now(), 0, 'windows', '0.1.0')",
+                        + " agent_version) values (?, ?, ?, 'active', ?, ?, 0, 'windows', '0.1.0')",
                 UUID.randomUUID(),
                 owner.user().id(),
-                owner.marker() + "'s laptop");
+                owner.marker() + "'s laptop",
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         var other = TestUsers.signUp(mvc);
         // Each kind's ids, read once before anyone calls anything, so a delete can't hide what comes after it.
         var found = new java.util.HashMap<String, List<UUID>>();

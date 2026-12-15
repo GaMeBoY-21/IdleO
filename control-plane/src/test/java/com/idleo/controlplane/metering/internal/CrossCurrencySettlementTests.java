@@ -8,6 +8,8 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -43,6 +45,9 @@ class CrossCurrencySettlementTests {
     ApplicationContext context;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     MockMvc mvc;
 
     @Autowired
@@ -70,12 +75,14 @@ class CrossCurrencySettlementTests {
     AccountProfiles profiles;
 
     private final FakeMeteredSessions sessions = new FakeMeteredSessions();
-    private final Instant startedAt =
-            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(700));
+    private Instant startedAt;
     private Settlements settlements;
+
+    private final KeptFromTheTick kept = new KeptFromTheTick();
 
     @BeforeEach
     void setUp() {
+        startedAt = clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(700));
         TestExchangeRates.keep(context);
         settlements = new Settlements(sessions, charges, reservations, jdbc);
     }
@@ -86,6 +93,11 @@ class CrossCurrencySettlementTests {
         if (usualRatesAfterwards) {
             TestExchangeRates.change(context, "95");
         }
+    }
+
+    @AfterEach
+    void closeWhatsLeft() {
+        kept.close(jdbcTemplate, clock);
     }
 
     private boolean usualRatesAfterwards;
@@ -126,15 +138,19 @@ class CrossCurrencySettlementTests {
                         null));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions (session_id, renter_id, started_at, max_spend_paise, currency,"
-                        + " next_window_at, created_at) values (?, ?, ?, ?, ?, ?, now())",
+                        + " next_window_at, created_at, turn_at) values (?, ?, ?, ?, ?, ?, ?, "
+                        + KeptFromTheTick.TURN_AT
+                        + ")",
                 sessionId,
                 renterId,
                 Timestamp.from(startedAt),
                 maxSpend.minorUnits(),
                 currency,
-                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))));
+                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))),
+                TestTime.sqlNow());
         tx(() -> assertThat(reservations.reserve(renterId, sessionId, reservations.holdFor(price, maxSpend)))
                 .isTrue());
+        kept.add(sessionId);
         return new Fixture(sessionId, renterId, hostId, price);
     }
 
@@ -158,7 +174,7 @@ class CrossCurrencySettlementTests {
                                 .query(Settlements.Metered::of)
                                 .single(),
                         windowEnd,
-                        Instant.now()));
+                        clock.instant()));
     }
 
     private void tx(Runnable work) {

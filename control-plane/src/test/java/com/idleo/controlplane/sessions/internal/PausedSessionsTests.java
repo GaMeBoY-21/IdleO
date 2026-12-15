@@ -12,7 +12,6 @@ import gpu.agent.v1.Session.SessionState;
 import gpu.agent.v1.Session.SessionStatus;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -175,7 +174,7 @@ class PausedSessionsTests {
 
     /** Ends the lease in the past and keeps it there, past one renewal the lost host may still have had on its way. */
     private void leaseLapsed(UUID sessionId) throws InterruptedException {
-        var past = Timestamp.from(Instant.now().minusSeconds(120));
+        var past = Timestamp.from(clock.instant().minusSeconds(120));
         var deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         var quietSince = System.nanoTime();
         while (System.nanoTime() < deadline) {

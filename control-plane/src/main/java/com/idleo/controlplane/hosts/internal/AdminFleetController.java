@@ -40,7 +40,7 @@ class AdminFleetController {
             (select t.distro_version from hosts.self_tests t where t.host_id = h.id order by t.reported_at desc limit 1)""";
     private static final String PASS_RATE = """
             (select round(avg(case when r.passed then 1.0 else 0.0 end), 2) from hosts.self_test_results r
-             where r.host_id = h.id and r.reported_at > now() - interval '30 days')""";
+             where r.host_id = h.id and r.reported_at > cast(:console_now as timestamptz) - interval '30 days')""";
 
     static final AdminListing LIST = AdminListing.of("fleet", AdminPermission.FLEET_READ, false)
             .bulk("host", "h.id", "h.owner_user_id", "'Host ' || right(cast(h.id as text), 8)", "tag", "warn")
@@ -60,7 +60,10 @@ class AdminFleetController {
             .filter("gpuModel", LARGEST_GPU.formatted("model") + " = cast(:gpuModel as text)")
             .filter("driverVersion", LARGEST_GPU.formatted("driver_version") + " = cast(:driverVersion as text)")
             .filter("blocklistVersion", "coalesce(h.blocklist_version, 'none') = cast(:blocklistVersion as text)")
-            .filter("offline", "(cast(:offline as text) = 'day' and h.last_seen_at < now() - interval '24 hours')")
+            .filter(
+                    "offline",
+                    "(cast(:offline as text) = 'day'"
+                            + " and h.last_seen_at < cast(:console_now as timestamptz) - interval '24 hours')")
             .filter("tagged", "h.id in (:tagged)")
             .csv("id", "h.id")
             .csv("ownerId", "h.owner_user_id")
@@ -172,23 +175,24 @@ class AdminFleetController {
                 @Nullable Instant lastSeenAt,
                 long version) {}
         var asked = AdminListing.Asked.of(
-                sort,
-                "status",
-                status,
-                "agentVersion",
-                agentVersion,
-                "distroVersion",
-                distroVersion,
-                "gpuModel",
-                gpuModel,
-                "driverVersion",
-                driverVersion,
-                "blocklistVersion",
-                blocklistVersion,
-                "offline",
-                offline,
-                "tagged",
-                tagged.subjects("host", tag));
+                        sort,
+                        "status",
+                        status,
+                        "agentVersion",
+                        agentVersion,
+                        "distroVersion",
+                        distroVersion,
+                        "gpuModel",
+                        gpuModel,
+                        "driverVersion",
+                        driverVersion,
+                        "blocklistVersion",
+                        blocklistVersion,
+                        "offline",
+                        offline,
+                        "tagged",
+                        tagged.subjects("host", tag))
+                .at(clock.instant());
         var page = LIST.page(jdbc, asked, cursor, limit, (rs, n) -> {
             var seen = rs.getTimestamp("last_seen_at");
             var rate = rs.getBigDecimal("pass_rate");

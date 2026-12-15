@@ -10,7 +10,6 @@ import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -469,12 +468,12 @@ class SessionInputTests {
      * runner can take longer than a heartbeat or two to record it.
      */
     private void awaitFreeDisk(UUID hostId, int freeDiskMb) throws InterruptedException {
-        var deadline = Instant.now().plus(TestBookings.WAIT);
+        var deadline = System.nanoTime() + TestBookings.WAIT.toNanos();
         while (!Integer.toString(freeDiskMb)
                 .equals(redis.opsForHash().get("agentgateway:presence:" + hostId, "free_disk_mb"))) {
-            assertThat(Instant.now())
+            assertThat(System.nanoTime() - deadline)
                     .as("host %s's presence with %d MB free", hostId, freeDiskMb)
-                    .isBefore(deadline);
+                    .isNegative();
             Thread.sleep(50);
         }
     }

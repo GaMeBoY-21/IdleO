@@ -9,6 +9,7 @@ import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,8 +78,10 @@ class BulkFromAnyListTests {
     @BeforeEach
     void anOwnerAndATag() throws Exception {
         owner = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
-        jdbc.update("insert into console.tags (id, label, colour, created_at) values ('any-list', 'Any list', 'plain',"
-                + " now()) on conflict do nothing");
+        jdbc.update(
+                "insert into console.tags (id, label, colour, created_at) values ('any-list', 'Any list', 'plain',"
+                        + " ?) on conflict do nothing",
+                TestTime.sqlNow());
     }
 
     @AfterEach

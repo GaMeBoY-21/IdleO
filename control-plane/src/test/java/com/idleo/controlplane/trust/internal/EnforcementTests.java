@@ -13,6 +13,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.WorkQueue;
 import com.idleo.controlplane.identity.AdminAccess;
@@ -439,7 +440,8 @@ class EnforcementTests {
         var file =
                 json.readTree(made.getContentAsString()).get("upload").get("id").asString();
         jdbc.update(
-                "update sessions.uploads set status = 'ready', completed_at = now() where id = ?",
+                "update sessions.uploads set status = 'ready', completed_at = ? where id = ?",
+                TestTime.sqlNow(),
                 UUID.fromString(file));
         var enforcement = step(owner, person.id(), Map.of("template", "renter-warn"))
                 .get("id")

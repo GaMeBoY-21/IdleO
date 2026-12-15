@@ -3,6 +3,7 @@ package com.idleo.controlplane.payouts.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.billing.FinancialYear;
 import java.sql.Timestamp;
@@ -27,9 +28,12 @@ class TaxDeductionTests {
     TaxDeduction tax;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     JdbcTemplate jdbc;
 
-    private static Pans.Pan pan(UUID userId, String holder) {
+    private Pans.Pan pan(UUID userId, String holder) {
         return new Pans.Pan(
                 userId,
                 "IN",
@@ -40,8 +44,8 @@ class TaxDeductionTests {
                 "verified",
                 "verified",
                 "fake",
-                Instant.now(),
-                Instant.now(),
+                clock.instant(),
+                clock.instant(),
                 "fake",
                 null,
                 1L);

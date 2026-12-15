@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import java.time.Duration;
 import java.util.UUID;
@@ -45,7 +46,7 @@ class ApprovalTests {
     /** Every test starts with no other holder of the permissions it uses. */
     @BeforeEach
     void noOtherAdmins() {
-        jdbc.update("update identity.admins set locked_at = now() where locked_at is null");
+        jdbc.update("update identity.admins set locked_at = ? where locked_at is null", TestTime.sqlNow());
         jdbc.update("update identity.approval_requests set state = 'cancelled' where state = 'pending'");
     }
 

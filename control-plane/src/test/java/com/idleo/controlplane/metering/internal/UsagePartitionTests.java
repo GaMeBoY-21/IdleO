@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -21,6 +21,9 @@ class UsagePartitionTests {
     JdbcTemplate jdbc;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     UsagePartitions partitions;
 
     private boolean hasPartition(YearMonth month) {
@@ -32,7 +35,7 @@ class UsagePartitionTests {
 
     @Test
     void thisMonthAndTheNextThreeExistAndThereIsNoDefaultPartition() {
-        var month = YearMonth.now(ZoneOffset.UTC);
+        var month = YearMonth.from(clock.instant().atZone(ZoneOffset.UTC));
         for (int i = 0; i <= 3; i++) {
             assertThat(hasPartition(month.plusMonths(i)))
                     .as(month.plusMonths(i).toString())
@@ -47,7 +50,7 @@ class UsagePartitionTests {
 
     @Test
     void theDailyJobCreatesPartitionsThreeMonthsAheadAndIsSafeToRepeat() {
-        var later = YearMonth.now(ZoneOffset.UTC).plusMonths(8);
+        var later = YearMonth.from(clock.instant().atZone(ZoneOffset.UTC)).plusMonths(8);
         var at = later.atDay(15).atStartOfDay(ZoneOffset.UTC).toInstant();
         var minuteAt = Timestamp.from(
                 later.plusMonths(3).atDay(2).atStartOfDay(ZoneOffset.UTC).toInstant());
@@ -72,9 +75,9 @@ class UsagePartitionTests {
 
     @Test
     void theGaugeCountsTheMonthsAheadThatHaveAPartition() {
-        partitions.measure(Instant.now());
+        partitions.measure(clock.instant());
         assertThat(partitions.ahead()).isGreaterThanOrEqualTo(3);
-        var farOff = YearMonth.now(ZoneOffset.UTC).plusYears(40);
+        var farOff = YearMonth.from(clock.instant().atZone(ZoneOffset.UTC)).plusYears(40);
         partitions.measure(farOff.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant());
         assertThat(partitions.ahead())
                 .as("no partition reaches forty years ahead")
@@ -83,8 +86,10 @@ class UsagePartitionTests {
 
     @Test
     void theJobAtTheEndOfAMonthStillReachesThreeMonthsAhead() {
-        var lastSecond =
-                YearMonth.now(ZoneOffset.UTC).plusMonths(20).atEndOfMonth().atTime(23, 59, 59);
+        var lastSecond = YearMonth.from(clock.instant().atZone(ZoneOffset.UTC))
+                .plusMonths(20)
+                .atEndOfMonth()
+                .atTime(23, 59, 59);
         partitions.ensure(lastSecond.toInstant(ZoneOffset.UTC));
         assertThat(hasPartition(YearMonth.from(lastSecond).plusMonths(3))).isTrue();
     }

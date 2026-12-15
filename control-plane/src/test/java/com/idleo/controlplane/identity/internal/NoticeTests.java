@@ -11,6 +11,7 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.LegalTexts;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -104,8 +105,10 @@ class NoticeTests {
         var user = UUID.randomUUID();
         jdbc.update(
                 "insert into identity.users (id, status, email, email_verified, created_at, updated_at, version)"
-                        + " values (?, 'active', null, true, now(), now(), 0)",
-                user);
+                        + " values (?, 'active', null, true, ?, ?, 0)",
+                user,
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         var current = new NoticeAcceptances(JdbcClient.create(jdbc), ids, clock, legal, texts, profiles, markets);
         assertThat(current.accept(
                         user, legal.notices().termsVersion(), legal.notices().privacyVersion(), true))

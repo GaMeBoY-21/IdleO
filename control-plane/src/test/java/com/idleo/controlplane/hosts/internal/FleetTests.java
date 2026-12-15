@@ -9,7 +9,6 @@ import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestHosts;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +54,7 @@ class FleetTests {
                     "update hosts.hosts set agent_version = ?, blocklist_version = '2026-11-01T00:00:00Z' where id = ?",
                     version,
                     host.id());
-            var now = Instant.now();
+            var now = clock.instant();
             // With the stream it opened just now: 15 in the week.
             for (int i = 0; i < 14; i++) {
                 jdbc.update(
@@ -102,7 +101,7 @@ class FleetTests {
         jdbc.update(
                 "update hosts.hosts set agent_version = ?, last_seen_at = ? where id = ?",
                 version,
-                Timestamp.from(Instant.now().minus(Duration.ofHours(30))),
+                Timestamp.from(clock.instant().minus(Duration.ofHours(30))),
                 host.id());
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
         assertThat(read(admin, "/admin/v1/fleet?agentVersion=" + version + "&offline=day")

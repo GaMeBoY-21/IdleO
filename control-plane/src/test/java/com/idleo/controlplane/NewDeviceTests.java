@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -28,11 +29,19 @@ class NewDeviceTests {
     MockMvc mvc;
 
     @Autowired
+    MutableClock clock;
+
+    @BeforeEach
+    void fromTheClock() {
+        start = clock.instant().minusSeconds(600);
+    }
+
+    @Autowired
     JdbcTemplate jdbc;
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final String subject = UUID.randomUUID().toString();
-    private final Instant start = Instant.now().minusSeconds(600);
+    private Instant start;
 
     /** Signs in {@code minute} minutes after the first, from the browser. */
     private UUID signIn(int minute, String browser) throws Exception {

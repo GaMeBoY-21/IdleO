@@ -9,6 +9,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.People;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -70,9 +71,12 @@ class ConsoleSearchTests {
         var ticket = UUID.randomUUID();
         jdbc.update(
                 "insert into support.tickets (id, user_id, topic, status, created_at, updated_at, due_at)"
-                        + " values (?, ?, 'privacy', 'open', now(), now(), now() + interval '30 days')",
+                        + " values (?, ?, 'privacy', 'open', ?, ?, cast(? as timestamptz) + interval '30 days')",
                 ticket,
-                user);
+                user,
+                TestTime.sqlNow(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         var upi = "search." + UUID.randomUUID().toString().substring(0, 8) + "@okhdfc";
         jdbc.update("update payouts.methods set vpa = ? where user_id = ?", upi, user);
         var refundId = UUID.randomUUID();
@@ -82,18 +86,21 @@ class ConsoleSearchTests {
                 "rfnd_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
         jdbc.update(
                 "insert into billing.credit_refunds (id, user_id, cause, requested_paise, status, requested_at)"
-                        + " values (?, ?, 'request', 100, 'requested', now())",
+                        + " values (?, ?, 'request', 100, 'requested', ?)",
                 refundId,
-                user);
+                user,
+                TestTime.sqlNow());
         jdbc.update(
                 "insert into billing.refund_parts (id, refund_id, topup_id, payment_id, lot_id, amount_paise, receipt,"
                         + " razorpay_refund_id, status, created_at, updated_at) select ?, ?, id, payment_id, ?, 100, ?,"
-                        + " ?, 'pending', now(), now() from billing.topups where id = ?",
+                        + " ?, 'pending', ?, ? from billing.topups where id = ?",
                 UUID.randomUUID(),
                 refundId,
                 UUID.randomUUID(),
                 razorpayRefund,
                 razorpayRefund,
+                TestTime.sqlNow(),
+                TestTime.sqlNow(),
                 topUp);
         var image = UUID.randomUUID();
         var digest = "sha256:" + (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", "");
@@ -101,10 +108,12 @@ class ConsoleSearchTests {
                 "insert into images.images (id, user_id, reference, registry, repository, private, digest, state,"
                         + " attempts, done_bytes, total_bytes, created_at, updated_at)"
                         + " values (?, ?, 'docker.io/acme/trainer:1', 'docker.io', 'acme/trainer', false, ?, 'queued',"
-                        + " 0, 0, 0, now(), now())",
+                        + " 0, 0, 0, ?, ?)",
                 image,
                 user,
-                digest);
+                digest,
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         var payout = jdbc.queryForObject("select id from payouts.payouts where user_id = ? limit 1", UUID.class, user);
         var razorpayx = "pout_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
         jdbc.update("update payouts.payouts set razorpayx_id = ? where id = ?", razorpayx, payout);

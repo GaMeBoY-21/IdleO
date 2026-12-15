@@ -293,7 +293,8 @@ class AgentGatewayTests {
     @Test
     void aRevokedCertificateIsRefused() throws Exception {
         var agent = TestAgent.enrol(mvc, grpcPort);
-        jdbc.update("update hosts.host_certificates set revoked_at = now() where host_id = ?", agent.hostId);
+        jdbc.update(
+                "update hosts.host_certificates set revoked_at = ? where host_id = ?", TestTime.sqlNow(), agent.hostId);
 
         assertRefused(agent, Status.Code.UNAUTHENTICATED, "The client certificate is not valid.");
     }
@@ -326,13 +327,14 @@ class AgentGatewayTests {
                 """
                 insert into hosts.host_certificates
                     (serial, host_id, fingerprint_sha256, not_before, not_after, created_at)
-                values (?, ?, ?, ?, ?, now())
+                values (?, ?, ?, ?, ?, ?)
                 """,
                 new java.math.BigDecimal(mismatched.getSerialNumber()),
                 attacker.hostId,
                 MessageDigest.getInstance("SHA-256").digest(mismatched.getEncoded()),
                 new Timestamp(mismatched.getNotBefore().getTime()),
-                new Timestamp(mismatched.getNotAfter().getTime()));
+                new Timestamp(mismatched.getNotAfter().getTime()),
+                TestTime.sqlNow());
         var stream = TestAgent.open(track(TestAgent.channel(
                 grpcPort, keys.getPrivate(), new X509Certificate[] {mismatched, TestPki.get().intermediate})));
 

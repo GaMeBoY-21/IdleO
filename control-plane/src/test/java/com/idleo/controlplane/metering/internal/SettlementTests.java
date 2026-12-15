@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.TestUsers;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +36,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Settling minutes (ADR 0017): exactly once, in integer paise, never past the cap or the credit. */
+/**
+ * Settling minutes (ADR 0017): exactly once, in integer paise, never past the cap or the credit. Every time here comes
+ * from the context's clock, which another test may have moved. The sessions are only in this test's fake, so their rows
+ * are {@link KeptFromTheTick}, and an end, which would make one the tick's due, is made under the row's lock, in the
+ * test's own turn.
+ */
 @ControlPlaneTest
 class SettlementTests {
 
@@ -64,14 +71,23 @@ class SettlementTests {
     @Autowired
     SessionRefunds refunds;
 
+    @Autowired
+    MutableClock clock;
+
     private final FakeMeteredSessions sessions = new FakeMeteredSessions();
     private Settlements settlements;
-    private final Instant startedAt =
-            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(40));
+    private Instant startedAt;
+    private final KeptFromTheTick kept = new KeptFromTheTick();
 
     @BeforeEach
     void setUp() {
         settlements = new Settlements(sessions, charges, reservations, jdbc);
+        startedAt = clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(40));
+    }
+
+    @AfterEach
+    void closeWhatsLeft() {
+        kept.close(jdbcTemplate, clock);
     }
 
     private record Fixture(UUID sessionId, UUID renterId, UUID hostId) {}
@@ -95,13 +111,15 @@ class SettlementTests {
                         1, hostId, TestRates.inr(price), TestRates.inr(price), null, 0, startedAt, startedAt, null));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
-                        + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)"
-                        + " values (?, ?, ?, ?, ?, now())",
+                        + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at, turn_at)"
+                        + " values (?, ?, ?, ?, ?, ?, " + KeptFromTheTick.TURN_AT + ")",
                 sessionId,
                 renterId,
                 Timestamp.from(startedAt),
                 maxSpend,
-                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))));
+                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))),
+                Timestamp.from(clock.instant()));
+        kept.add(sessionId);
         var hold = reservations.holdFor(TestRates.inr(price), Paise.of(maxSpend));
         tx(() -> reservations.reserve(renterId, sessionId, hold));
         return new Fixture(sessionId, renterId, hostId);
@@ -132,20 +150,47 @@ class SettlementTests {
 
     private Money settle(Fixture fixture, Instant windowEnd) {
         return new TransactionTemplate(transactionManager)
-                .execute(status -> settlements.settle(metered(fixture), windowEnd, Instant.now()));
+                .execute(status -> settlements.settle(metered(fixture), windowEnd, clock.instant()));
     }
 
     private void tx(Runnable work) {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> work.run());
     }
 
-    /** Gives the session its turn, once the context's own metering tick, which skips a row another holds, lets go of it. */
+    /** Gives the session its turn. */
     private void turn(MeteringJobs jobs, UUID sessionId) {
+        turn(jobs, sessionId, () -> {});
+    }
+
+    /**
+     * Gives the session its turn under its row's lock, once {@code first} has changed it there: a row kept out of the
+     * tick's turn has it for this turn only, and is kept out again after.
+     */
+    private void turn(MeteringJobs jobs, UUID sessionId, Runnable first) {
         tx(() -> {
             jdbcTemplate.queryForList(
                     "select 1 from metering.metered_sessions where session_id = ? for update", sessionId);
+            first.run();
+            int keptOut = jdbcTemplate.update(
+                    "update metering.metered_sessions set turn_at = null where session_id = ? and turn_at = "
+                            + KeptFromTheTick.TURN_AT,
+                    sessionId);
             jobs.meter(sessionId);
+            if (keptOut == 1) {
+                jdbcTemplate.update(
+                        "update metering.metered_sessions set turn_at = " + KeptFromTheTick.TURN_AT
+                                + " where session_id = ?",
+                        sessionId);
+            }
         });
+    }
+
+    /** Ends the session {@code ago}: under its lock, in the turn that follows, never where the tick could take it. */
+    private Runnable end(UUID sessionId, Duration ago) {
+        return () -> jdbcTemplate.update(
+                "update metering.metered_sessions set ended_at = ? where session_id = ?",
+                Timestamp.from(clock.instant().minus(ago)),
+                sessionId);
     }
 
     private static final SessionMilestones NO_MILESTONES = new SessionMilestones() {
@@ -175,7 +220,7 @@ class SettlementTests {
                 NO_MILESTONES,
                 jdbc,
                 transactionManager,
-                java.time.Clock.systemUTC(),
+                clock,
                 Duration.ofMinutes(15),
                 Duration.ofMinutes(5),
                 Duration.ZERO);
@@ -230,7 +275,7 @@ class SettlementTests {
         minutes(fixture.sessionId(), 0, 10, true, true);
 
         assertThatThrownBy(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-                    settlements.settle(metered(fixture), null, Instant.now());
+                    settlements.settle(metered(fixture), null, clock.instant());
                     throw new IllegalStateException("the instance died here");
                 }))
                 .isInstanceOf(IllegalStateException.class);
@@ -244,25 +289,19 @@ class SettlementTests {
 
     /** The instances share the running sessions (ADR 0065); what has ended is never left to wait for its turn. */
     @Test
-    void aRunningSessionAnotherInstanceHasJustGoneOverWaitsButOneThatHasEndedIsSettled() throws Exception {
+    void aRunningSessionAnotherInstanceHasJustGoneOverWaitsButOneThatHasEndedIsSettled() {
         var fixture = session(10_000, 2, 100_000);
         jdbcTemplate.update(
-                "update metering.metered_sessions set turn_at = now() + interval '1 hour' where session_id = ?",
+                "update metering.metered_sessions set turn_at = ? where session_id = ?",
+                Timestamp.from(clock.instant().plus(Duration.ofHours(1))),
                 fixture.sessionId());
         minutes(fixture.sessionId(), 0, 10, true, true);
         var jobs = jobs();
-        Runnable turn = () -> turn(jobs, fixture.sessionId());
 
-        turn.run();
+        turn(jobs, fixture.sessionId());
         assertThat(settledPaise(fixture)).isZero();
 
-        jdbcTemplate.update(
-                "update metering.metered_sessions set ended_at = now() where session_id = ?", fixture.sessionId());
-        // This turn or the scheduled tick's, whichever has the row.
-        for (int tries = 0; tries < 100 && settledPaise(fixture) == 0; tries++) {
-            turn.run();
-            Thread.sleep(50);
-        }
+        turn(jobs, fixture.sessionId(), end(fixture.sessionId(), Duration.ZERO));
         assertThat(settledPaise(fixture)).isEqualTo(20);
     }
 
@@ -301,26 +340,10 @@ class SettlementTests {
         CompletableFuture.allOf(CompletableFuture.runAsync(settler), CompletableFuture.runAsync(settler))
                 .get();
 
-        // 40 minutes in: windows 1 and 2 have ended; 10 minutes, all in window 1, settled once. The scheduled tick
-        // meters sessions too, and takes the row with skip locked like these two: if it held the row, both skipped
-        // and the tick settles it a moment later. Whoever settles, it's once, and never twice.
-        var deadline = System.nanoTime() + java.time.Duration.ofSeconds(10).toNanos();
-        long settled;
-        do {
-            settled = jdbcTemplate.queryForObject(
-                    "select coalesce(sum(amount_paise), 0) from metering.settlements where session_id = ?",
-                    Long.class,
-                    fixture.sessionId());
-            if (settled == 0) {
-                Thread.sleep(50);
-            }
-        } while (settled == 0 && System.nanoTime() < deadline);
+        // 40 minutes in: windows 1 and 2 have ended; 10 minutes, all in window 1, settled once: a turn after adds
+        // nothing.
         turn(jobs, fixture.sessionId());
-        assertThat(jdbcTemplate.queryForObject(
-                        "select coalesce(sum(amount_paise), 0) from metering.settlements where session_id = ?",
-                        Long.class,
-                        fixture.sessionId()))
-                .isEqualTo(20L);
+        assertThat(settledPaise(fixture)).isEqualTo(20L);
         assertThat(wallet(fixture.renterId())).containsEntry("balance_paise", 10_000L - 20);
     }
 
@@ -379,7 +402,7 @@ class SettlementTests {
     @Test
     void aSessionFarBehindCatchesUpAFewWindowsATurn() {
         var fixture = session(10_000, 2, 100_000);
-        var behind = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofDays(30));
+        var behind = clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofDays(30));
         jdbcTemplate.update(
                 "update metering.metered_sessions set next_window_at = ? where session_id = ?",
                 Timestamp.from(behind),
@@ -406,13 +429,12 @@ class SettlementTests {
         var fixture = session(10_000, 2, 100_000);
         minutes(fixture.sessionId(), 0, 3, true, true);
         jdbcTemplate.update(
-                "update metering.metered_sessions set ended_at = ?, next_window_at = ? where session_id = ?",
-                Timestamp.from(Instant.now().minus(Duration.ofMinutes(6))),
-                Timestamp.from(Instant.now().minus(Duration.ofDays(30))),
+                "update metering.metered_sessions set next_window_at = ? where session_id = ?",
+                Timestamp.from(clock.instant().minus(Duration.ofDays(30))),
                 fixture.sessionId());
         var jobs = jobs();
 
-        turn(jobs, fixture.sessionId());
+        turn(jobs, fixture.sessionId(), end(fixture.sessionId(), Duration.ofMinutes(6)));
 
         assertThat(jdbcTemplate.queryForObject(
                         "select closed_at is not null from metering.metered_sessions where session_id = ?",
@@ -430,13 +452,12 @@ class SettlementTests {
         minutes(fixture.sessionId(), 0, 3, true, true);
         minutes(fixture.sessionId(), 3, 1, true, false);
         jdbcTemplate.update(
-                "update metering.metered_sessions set ended_at = ?, next_window_at = ? where session_id = ?",
-                Timestamp.from(Instant.now().minus(Duration.ofMinutes(6))),
-                Timestamp.from(Instant.now().plus(Duration.ofHours(1))),
+                "update metering.metered_sessions set next_window_at = ? where session_id = ?",
+                Timestamp.from(clock.instant().plus(Duration.ofHours(1))),
                 fixture.sessionId());
         var jobs = jobs();
 
-        turn(jobs, fixture.sessionId());
+        turn(jobs, fixture.sessionId(), end(fixture.sessionId(), Duration.ofMinutes(6)));
 
         assertThat(wallet(fixture.renterId()))
                 .containsEntry("balance_paise", 10_000L - 6)

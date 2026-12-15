@@ -3,6 +3,7 @@ package com.idleo.controlplane.sessions.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.hosts.HostSessionResults;
 import com.idleo.controlplane.sessions.AttemptLost;
@@ -10,9 +11,9 @@ import com.idleo.controlplane.sessions.SessionEnded;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
@@ -28,7 +29,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ControlPlaneTest
 class HostSessionResultsTests {
 
-    private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    @Autowired
+    MutableClock clock;
+
+    private Instant now;
+
+    @BeforeEach
+    void fromTheClock() {
+        now = clock.instant();
+    }
 
     @Autowired
     HostSessionResults results;
@@ -68,15 +77,15 @@ class HostSessionResultsTests {
     }
 
     private List<HostSessionResults.Result> since(UUID host, Duration ago) {
-        return results.since(List.of(host), NOW.minus(ago));
+        return results.since(List.of(host), now.minus(ago));
     }
 
     @Test
     void aSessionTheHostRanToTheEndIsFinishedWhoeverStoppedIt() {
         var host = UUID.randomUUID();
-        session(host, "COMPLETED", null, NOW.minus(Duration.ofHours(2)));
+        session(host, "COMPLETED", null, now.minus(Duration.ofHours(2)));
         // A renter's own stop completes the session too ("stopped"): it counts for the host, never against it.
-        session(host, "COMPLETED", null, NOW.minus(Duration.ofHours(1)));
+        session(host, "COMPLETED", null, now.minus(Duration.ofHours(1)));
 
         assertThat(since(host, Duration.ofDays(30)))
                 .hasSize(2)
@@ -86,10 +95,10 @@ class HostSessionResultsTests {
     @Test
     void anAttemptLostToTheHostCountsAgainstIt() {
         var host = UUID.randomUUID();
-        session(host, "HOST_LOST", "lease_lapsed", NOW.minus(Duration.ofHours(5)));
-        session(host, "HOST_LOST", "missing_after_reconnect", NOW.minus(Duration.ofHours(4)));
-        session(host, "HOST_LOST", "lease_expired_on_host", NOW.minus(Duration.ofHours(3)));
-        session(host, "HOST_LOST", "stopped_on_host", NOW.minus(Duration.ofHours(2)));
+        session(host, "HOST_LOST", "lease_lapsed", now.minus(Duration.ofHours(5)));
+        session(host, "HOST_LOST", "missing_after_reconnect", now.minus(Duration.ofHours(4)));
+        session(host, "HOST_LOST", "lease_expired_on_host", now.minus(Duration.ofHours(3)));
+        session(host, "HOST_LOST", "stopped_on_host", now.minus(Duration.ofHours(2)));
 
         assertThat(since(host, Duration.ofDays(30)))
                 .hasSize(4)
@@ -100,9 +109,9 @@ class HostSessionResultsTests {
     void anOwnerComingBackAJobFailingAndARenterCancellingNeverCountAgainstTheHost() {
         var host = UUID.randomUUID();
         // The owner took the machine back after a checkpoint, and the session went on elsewhere.
-        session(host, "HOST_LOST", SessionProgress.OWNER_RETURNED, NOW.minus(Duration.ofHours(5)));
-        session(host, "FAILED", null, NOW.minus(Duration.ofHours(4)));
-        session(host, "CANCELLED", null, NOW.minus(Duration.ofHours(3)));
+        session(host, "HOST_LOST", SessionProgress.OWNER_RETURNED, now.minus(Duration.ofHours(5)));
+        session(host, "FAILED", null, now.minus(Duration.ofHours(4)));
+        session(host, "CANCELLED", null, now.minus(Duration.ofHours(3)));
 
         assertThat(since(host, Duration.ofDays(30))).isEmpty();
     }
@@ -111,12 +120,12 @@ class HostSessionResultsTests {
     void onlyTheWindowAndTheAskedForHostsCount() {
         var host = UUID.randomUUID();
         var other = UUID.randomUUID();
-        session(host, "COMPLETED", null, NOW.minus(Duration.ofDays(40)));
-        session(host, "COMPLETED", null, NOW.minus(Duration.ofDays(2)));
-        session(other, "COMPLETED", null, NOW.minus(Duration.ofDays(1)));
+        session(host, "COMPLETED", null, now.minus(Duration.ofDays(40)));
+        session(host, "COMPLETED", null, now.minus(Duration.ofDays(2)));
+        session(other, "COMPLETED", null, now.minus(Duration.ofDays(1)));
 
         assertThat(since(host, Duration.ofDays(30))).hasSize(1);
-        assertThat(results.since(List.of(), NOW.minus(Duration.ofDays(30)))).isEmpty();
+        assertThat(results.since(List.of(), now.minus(Duration.ofDays(30)))).isEmpty();
     }
 
     @Test
@@ -125,12 +134,12 @@ class HostSessionResultsTests {
         var host = agent.hostId;
         assertThat(scores(host)).isZero();
 
-        var finished = session(host, "COMPLETED", null, NOW);
+        var finished = session(host, "COMPLETED", null, now);
         transactions.executeWithoutResult(status -> events.publishEvent(new SessionEnded(
-                finished, UUID.randomUUID(), host, "COMPLETED", NOW.minus(Duration.ofMinutes(5)), NOW)));
+                finished, UUID.randomUUID(), host, "COMPLETED", now.minus(Duration.ofMinutes(5)), now)));
         awaitScore(host, 1, 0);
 
-        var lost = session(host, "HOST_LOST", "lease_lapsed", NOW);
+        var lost = session(host, "HOST_LOST", "lease_lapsed", now);
         transactions.executeWithoutResult(status -> events.publishEvent(new AttemptLost(lost, 1)));
         awaitScore(host, 1, 1);
     }

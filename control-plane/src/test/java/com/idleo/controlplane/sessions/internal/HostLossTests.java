@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
@@ -45,6 +46,9 @@ class HostLossTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     ApplicationContext context;
@@ -190,7 +194,7 @@ class HostLossTests {
         var other = bookings.host();
 
         booked.host().disconnect();
-        leaseEndsAt(booked.sessionId(), Instant.now().minusSeconds(5));
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
         other.reply(bookings.awaitOffer(other).getOfferId(), true, TestBookings.ACCEPT);
         var envelope = other.awaitStart(WAIT);
         var second = envelope.getStartSession();
@@ -266,7 +270,7 @@ class HostLossTests {
         }
 
         booked.host().disconnect();
-        leaseEndsAt(booked.sessionId(), Instant.now().minusSeconds(5));
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
 
         var deadline = System.nanoTime() + WAIT.toNanos();
         java.util.Map<String, Object> waiver = null;
@@ -291,14 +295,14 @@ class HostLossTests {
         var booked = bookings.bookAndAccept();
         run(booked);
         booked.host().disconnect();
-        var expiresAt = Instant.now().plusSeconds(2);
+        var expiresAt = clock.instant().plusSeconds(2);
         leaseEndsAt(booked.sessionId(), expiresAt);
 
         Thread.sleep(2_200);
         var state = bookings.session(booked.renter(), booked.sessionId())
                 .get("state")
                 .asString();
-        var readBy = Instant.now();
+        var readBy = clock.instant();
         if (readBy.isBefore(expiresAt.plusSeconds(1))) {
             assertThat(state)
                     .as("lease ended, but a renewal could still be reaching the agent")
@@ -319,7 +323,7 @@ class HostLossTests {
         var booked = bookings.bookAndAccept();
         run(booked);
         booked.host().disconnect();
-        leaseEndsAt(booked.sessionId(), Instant.now().minusSeconds(5));
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
         bookings.awaitState(booked.renter(), booked.sessionId(), "REQUESTED");
 
         var response = mvc.perform(get("/v1/hosts/" + booked.host().id() + "/sessions")
@@ -437,7 +441,7 @@ class HostLossTests {
         var booked = bookings.bookAndAccept();
         run(booked);
         booked.host().disconnect();
-        leaseEndsAt(booked.sessionId(), Instant.now().minusSeconds(5));
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
         bookings.awaitState(booked.renter(), booked.sessionId(), "REQUESTED");
         Thread.sleep(1_000);
         assertThat(bookings.session(booked.renter(), booked.sessionId())

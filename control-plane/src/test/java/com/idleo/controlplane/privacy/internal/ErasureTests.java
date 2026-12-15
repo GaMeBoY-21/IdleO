@@ -9,6 +9,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.People;
 import com.idleo.controlplane.PersonalDataMap;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.identity.SignInAccounts;
 import com.idleo.controlplane.identity.internal.ProviderAccountsProbe;
 import com.idleo.controlplane.notifications.internal.RecordingEmailSender;
@@ -275,10 +276,11 @@ class ErasureTests {
                 asha.ids().user());
         jdbc.update(
                 "insert into notifications.notifications (id, user_id, kind, dedupe_key, title, body, link, created_at,"
-                        + " in_app, email_wanted) values (?, ?, 'low-credit', 'restored', 'restored', '', '/', now(),"
+                        + " in_app, email_wanted) values (?, ?, 'low-credit', 'restored', 'restored', '', '/', ?,"
                         + " true, false)",
                 UUID.randomUUID(),
-                asha.ids().user());
+                asha.ids().user(),
+                TestTime.sqlNow());
         // A person erased after the backup's point: on the list in storage only, all their data back.
         var bina = person("bina");
         marks.mark(bina.ids().user(), clock.instant());

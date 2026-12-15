@@ -6,6 +6,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.TestFlags;
+import com.idleo.controlplane.TestTime;
 import java.time.Duration;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
@@ -61,8 +62,10 @@ class FlagHintCatchUpTests {
         subscription.stop();
         Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> !hints.isListening());
 
-        jdbc.update("update flags.flags set paused = true, reason = 'a test pauses it', changed_at = now()"
-                + " where key = 'maintenance'");
+        jdbc.update(
+                "update flags.flags set paused = true, reason = 'a test pauses it', changed_at = ?"
+                        + " where key = 'maintenance'",
+                TestTime.sqlNow());
         redis.convertAndSend(FlagStore.CHANNEL, "changed");
         assertThat(flags.paused(Flag.MAINTENANCE))
                 .as("no one was listening for that hint")

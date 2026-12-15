@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -51,11 +52,11 @@ class QueueBudgetTests {
                     sort_key, money_paise, created_at)
                 select gen_random_uuid(),
                        (array['ticket', 'abuse', 'report', 'chargeback', 'verification', 'review-minute'])[1 + n % 6],
-                       'budget-' || n, 'Work ' || n, '/admin/', 'ticket', now() - (n % 1000) * interval '1 minute', 'open',
-                       now() + (n % 2000) * interval '1 minute', now() + (n % 2000 - 500) * interval '1 minute',
-                       n % 300, (n % 300) * 100000000000 + n, n % 100000, now()
+                       'budget-' || n, 'Work ' || n, '/admin/', 'ticket', cast(? as timestamptz) - (n % 1000) * interval '1 minute', 'open',
+                       cast(? as timestamptz) + (n % 2000) * interval '1 minute', cast(? as timestamptz) + (n % 2000 - 500) * interval '1 minute',
+                       n % 300, (n % 300) * 100000000000 + n, n % 100000, ?
                 from generate_series(1, ?) n
-                """, ITEMS);
+                """, TestTime.sqlNow(), TestTime.sqlNow(), TestTime.sqlNow(), TestTime.sqlNow(), ITEMS);
         jdbc.execute("analyze queues.items");
         seeded = true;
     }

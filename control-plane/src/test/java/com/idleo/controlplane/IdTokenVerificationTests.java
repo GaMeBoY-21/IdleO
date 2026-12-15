@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +21,9 @@ class IdTokenVerificationTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     private final TestIssuers issuers = TestIssuers.get();
 
@@ -40,8 +42,8 @@ class IdTokenVerificationTests {
     @Test
     void authTimeInTheFutureIsRejected() throws Exception {
         rejected(call("Bearer "
-                + issuers.token(claims ->
-                        claims.claim("auth_time", Instant.now().plusSeconds(300).getEpochSecond()))));
+                + issuers.token(claims -> claims.claim(
+                        "auth_time", clock.instant().plusSeconds(300).getEpochSecond()))));
     }
 
     @Test
@@ -65,7 +67,7 @@ class IdTokenVerificationTests {
 
     @Test
     void expiredTokenIsRejected() throws Exception {
-        var now = Instant.now();
+        var now = clock.instant();
         rejected(call("Bearer "
                 + issuers.token(claims -> claims.issueTime(Date.from(now.minusSeconds(7200)))
                         .expirationTime(Date.from(now.minusSeconds(300))))));
@@ -75,7 +77,7 @@ class IdTokenVerificationTests {
     void tokenIssuedInTheFutureBeyondTheSkewIsRejected() throws Exception {
         rejected(call("Bearer "
                 + issuers.token(
-                        claims -> claims.issueTime(Date.from(Instant.now().plusSeconds(300))))));
+                        claims -> claims.issueTime(Date.from(clock.instant().plusSeconds(300))))));
     }
 
     @Test

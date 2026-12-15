@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.idleo.controlplane.AccountLinks;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestRazorpayConfiguration;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import com.idleo.controlplane.razorpay.FakeRazorpay;
@@ -139,11 +140,13 @@ class PayerHashTests {
         var user = renter();
         var topUp = jdbc.queryForObject(
                 "insert into billing.topups (id, user_id, amount_paise, currency, receipt, order_id, status, created_at,"
-                        + " updated_at) values (gen_random_uuid(), ?, 100, 'INR', ?, ?, 'pending', now(), now()) returning id",
+                        + " updated_at) values (gen_random_uuid(), ?, 100, 'INR', ?, ?, 'pending', ?, ?) returning id",
                 UUID.class,
                 user.id(),
                 UUID.randomUUID().toString(),
-                UUID.randomUUID().toString());
+                UUID.randomUUID().toString(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
 
         new PayerHashes(new PayerHashProperties(null, 1, null, 0), client, clock).keep(topUp, user.id(), VPA);
 
@@ -161,11 +164,13 @@ class PayerHashTests {
         var after = renter();
         var topUp = jdbc.queryForObject(
                 "insert into billing.topups (id, user_id, amount_paise, currency, receipt, order_id, status, created_at,"
-                        + " updated_at) values (gen_random_uuid(), ?, 100, 'INR', ?, ?, 'pending', now(), now()) returning id",
+                        + " updated_at) values (gen_random_uuid(), ?, 100, 'INR', ?, ?, 'pending', ?, ?) returning id",
                 UUID.class,
                 after.id(),
                 UUID.randomUUID().toString(),
-                UUID.randomUUID().toString());
+                UUID.randomUUID().toString(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         var newPepper =
                 Base64.getEncoder().encodeToString("a-new-pepper-of-exactly-32-bytes".getBytes(StandardCharsets.UTF_8));
         new PayerHashes(new PayerHashProperties(newPepper, 2, properties.pepper(), 1), client, clock)

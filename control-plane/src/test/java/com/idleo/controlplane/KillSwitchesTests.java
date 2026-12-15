@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.idleo.controlplane.images.internal.TestImages;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +29,9 @@ class KillSwitchesTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     ApplicationContext context;
@@ -60,7 +62,7 @@ class KillSwitchesTests {
     @TestFlags.Enforces(Flag.TOPUPS)
     void pausedTopUpsRefuseANewOneAndSayWhenTheyreBack() throws Exception {
         var renter = TestUsers.signUp(mvc);
-        var until = Instant.now().plus(Duration.ofMinutes(30));
+        var until = clock.instant().plus(Duration.ofMinutes(30));
         TestFlags.pause(context, Flag.TOPUPS, until);
 
         var refused = topUp(renter);
@@ -88,7 +90,7 @@ class KillSwitchesTests {
         var someoneNew = TestUsers.bearer(
                 "new-" + UUID.randomUUID(),
                 "new-" + UUID.randomUUID() + "@example.com",
-                Instant.now(),
+                clock.instant(),
                 Duration.ofHours(1));
         var problem = problem(mvc.perform(get("/v1/me").header("Authorization", someoneNew))
                 .andReturn()

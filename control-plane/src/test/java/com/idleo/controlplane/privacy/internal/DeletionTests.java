@@ -11,6 +11,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.People;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.notifications.internal.RecordingEmailSender;
 import java.time.Duration;
 import java.util.UUID;
@@ -243,21 +244,26 @@ class DeletionTests {
         var reported = UUID.randomUUID();
         jdbc.update(
                 "insert into trust.ended_sessions (session_id, renter_id, state, ended_at, recorded_at)"
-                        + " values (?, ?, 'FAILED', now(), now())",
+                        + " values (?, ?, 'FAILED', ?, ?)",
                 reported,
-                asha.ids().user());
+                asha.ids().user(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         jdbc.update(
                 "insert into trust.disputes (id, session_id, renter_id, reason, state, created_at)"
-                        + " values (?, ?, ?, 'failed', 'open', now())",
+                        + " values (?, ?, ?, 'failed', 'open', ?)",
                 UUID.randomUUID(),
                 reported,
-                asha.ids().user());
+                asha.ids().user(),
+                TestTime.sqlNow());
         var host = UUID.randomUUID();
         jdbc.update(
                 "insert into hosts.hosts (id, owner_user_id, name, status, created_at, updated_at, version)"
-                        + " values (?, ?, 'busy laptop', 'active', now(), now(), 0)",
+                        + " values (?, ?, 'busy laptop', 'active', ?, ?, 0)",
                 host,
-                asha.ids().user());
+                asha.ids().user(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         jdbc.update("update sessions.sessions set host_id = ? where id = ?", host, session);
 
         mvc.perform(fresh(post("/v1/me/deletion"), asha))

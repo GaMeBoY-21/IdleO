@@ -10,6 +10,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
@@ -29,6 +30,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Valkey going down must not take instances out of the load balancer or drop agents (ADR 0011).
  * Stops its own Valkey, so it never shares a context or containers with other tests.
  */
+@ExtendWith(AtTheTestsTime.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({

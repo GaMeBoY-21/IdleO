@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -67,8 +68,8 @@ class ControlRoomTests {
         return JSON.readTree(response.getContentAsString());
     }
 
-    private long count(String sql) {
-        return jdbc.queryForObject(sql, Long.class);
+    private long count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Long.class, args);
     }
 
     /**
@@ -144,14 +145,19 @@ class ControlRoomTests {
         var compared = settled(() -> List.of(
                 count("select count(*) from sessions.sessions where state in ('RUNNING', 'FINISHING')"),
                 count("select count(*) from sessions.sessions where state = 'REQUESTED'"),
-                count("select count(*) from sessions.attempts where created_at >= now() - interval '24 hours'"),
-                count("select count(*) from sessions.attempts where created_at >= now() - interval '24 hours'"
-                        + " and running_at is not null"),
+                count(
+                        "select count(*) from sessions.attempts where created_at >= cast(? as timestamptz) - interval '24 hours'",
+                        TestTime.sqlNow()),
+                count(
+                        "select count(*) from sessions.attempts where created_at >= cast(? as timestamptz) - interval '24 hours'"
+                                + " and running_at is not null",
+                        TestTime.sqlNow()),
                 (long) jdbc.queryForList(
-                                "select reason from sessions.session_events where at >= now() - interval '24 hours'"
+                                "select reason from sessions.session_events where at >= cast(? as timestamptz) - interval '24 hours'"
                                         + " and to_state in ('FAILED', 'NO_HOST_FREE', 'HOST_LOST')"
                                         + " group by reason order by count(*) desc, reason limit 5",
-                                String.class)
+                                String.class,
+                                TestTime.sqlNow())
                         .hashCode()));
         var marketplace = compared.getKey().get("marketplace");
         var raw = compared.getValue();

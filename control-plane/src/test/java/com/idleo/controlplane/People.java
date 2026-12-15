@@ -560,16 +560,19 @@ public final class People {
         jdbc.update(
                 "insert into trust.enforcements (id, user_id, role, step, template_id, strike_expires_at, state, reason,"
                         + " enforced_by, created_at) values (?, ?, 'renter', 'warn', 'renter-warn',"
-                        + " now() + interval '180 days', 'active', 'what the job did', ?, now())",
+                        + " cast(? as timestamptz) + interval '180 days', 'active', 'what the job did', ?, ?)",
                 step,
                 me,
-                IDS.generate());
+                TestTime.sqlNow(),
+                IDS.generate(),
+                TestTime.sqlNow());
         jdbc.update(
                 "insert into trust.appeals (id, enforcement_id, user_id, body, state, created_at)"
-                        + " values (?, ?, ?, 'It was not what it looked like', 'open', now())",
+                        + " values (?, ?, ?, 'It was not what it looked like', 'open', ?)",
                 IDS.generate(),
                 step,
-                me);
+                me,
+                TestTime.sqlNow());
         var review = IDS.generate();
         jdbc.update(
                 "insert into trust.abuse_items (id, session_id, attempt, renter_id, host_id, state, action, banned,"

@@ -3,19 +3,21 @@ package com.idleo.controlplane.metering.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestRates;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import gpu.agent.v1.Session.UsageReport;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +37,9 @@ class WitnessTests {
     JdbcTemplate jdbcTemplate;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     JdbcClient jdbc;
 
     @Autowired
@@ -47,15 +52,23 @@ class WitnessTests {
     private Witnesses witnesses;
     private UsageRecorder recorder;
     /** minute 0, and the attempt's first RUNNING, a few seconds later. */
-    private final Instant startedAt =
-            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(10));
+    private Instant startedAt;
 
-    private final Instant runningAt = startedAt;
+    private Instant runningAt;
+
+    private final KeptFromTheTick kept = new KeptFromTheTick();
 
     @BeforeEach
     void setUp() {
+        startedAt = clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(10));
+        runningAt = startedAt;
         witnesses = new Witnesses(sessions, jdbc);
-        recorder = new UsageRecorder(sessions, jdbc, meters, Clock.systemUTC());
+        recorder = new UsageRecorder(sessions, jdbc, meters, clock);
+    }
+
+    @AfterEach
+    void closeWhatsLeft() {
+        kept.close(jdbcTemplate, clock);
     }
 
     private UUID session(@Nullable Instant endedAt) {
@@ -75,12 +88,14 @@ class WitnessTests {
                         endedAt));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
-                        + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)"
-                        + " values (?, ?, ?, 10000, ?, now())",
+                        + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at, turn_at)"
+                        + " values (?, ?, ?, 10000, ?, ?, " + KeptFromTheTick.TURN_AT + ")",
                 id,
                 UUID.randomUUID(),
                 Timestamp.from(startedAt),
-                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))));
+                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))),
+                TestTime.sqlNow());
+        kept.add(id);
         return id;
     }
 

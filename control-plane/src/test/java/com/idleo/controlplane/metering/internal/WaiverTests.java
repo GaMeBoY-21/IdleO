@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestRates;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -18,6 +20,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +45,9 @@ class WaiverTests {
     ApplicationContext context;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     MockMvc mvc;
 
     @Autowired
@@ -62,13 +68,20 @@ class WaiverTests {
     private final FakeMeteredSessions sessions = new FakeMeteredSessions();
     private Settlements settlements;
     private Waivers waivers;
-    private final Instant startedAt =
-            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(40));
+    private Instant startedAt;
+
+    private final KeptFromTheTick kept = new KeptFromTheTick();
 
     @BeforeEach
     void setUp() {
+        startedAt = clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(40));
         settlements = new Settlements(sessions, charges, reservations, jdbc);
         waivers = new Waivers(sessions, charges, jdbc, TestRates.none());
+    }
+
+    @AfterEach
+    void closeWhatsLeft() {
+        kept.close(jdbcTemplate, clock);
     }
 
     private record Fixture(UUID sessionId, UUID renterId) {}
@@ -84,14 +97,16 @@ class WaiverTests {
                         1, HOST, TestRates.inr(2), TestRates.inr(2), null, 0, startedAt, startedAt, null));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions"
-                        + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at)"
-                        + " values (?, ?, ?, ?, ?, now())",
+                        + " (session_id, renter_id, started_at, max_spend_paise, next_window_at, created_at, turn_at)"
+                        + " values (?, ?, ?, ?, ?, ?, " + KeptFromTheTick.TURN_AT + ")",
                 sessionId,
                 renterId,
                 Timestamp.from(startedAt),
                 100_000,
-                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))));
+                Timestamp.from(startedAt.plus(Duration.ofMinutes(15))),
+                TestTime.sqlNow());
         tx(() -> reservations.reserve(renterId, sessionId, Paise.of(60)));
+        kept.add(sessionId);
         return new Fixture(sessionId, renterId);
     }
 
@@ -117,11 +132,11 @@ class WaiverTests {
 
     private Money settle(Fixture fixture, @Nullable Instant windowEnd) {
         return new TransactionTemplate(transactionManager)
-                .execute(status -> settlements.settle(metered(fixture), windowEnd, Instant.now()));
+                .execute(status -> settlements.settle(metered(fixture), windowEnd, clock.instant()));
     }
 
     private void waive(Fixture fixture, @Nullable Instant checkpointAt) {
-        tx(() -> waivers.waive(fixture.sessionId(), 1, checkpointAt, Instant.now()));
+        tx(() -> waivers.waive(fixture.sessionId(), 1, checkpointAt, clock.instant()));
     }
 
     private void tx(Runnable work) {

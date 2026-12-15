@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.BookingWaits;
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
 import com.idleo.controlplane.TestUsers;
@@ -13,7 +14,6 @@ import com.idleo.controlplane.agentgateway.AgentPresence;
 import com.idleo.controlplane.billing.internal.TestCredit;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -41,6 +41,9 @@ class HostScoreMatchingTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     ApplicationContext context;
@@ -87,7 +90,7 @@ class HostScoreMatchingTests {
                     computed_at)
                 values (?, ?, ?, 0.5, 0.5, 0, 0, 0, 0, 0, 0, 0, ?)
                 on conflict (host_id) do update set reliability = excluded.reliability, bandwidth = excluded.bandwidth
-                """, host.id(), reliability, bandwidth, Timestamp.from(Instant.now()));
+                """, host.id(), reliability, bandwidth, Timestamp.from(clock.instant()));
     }
 
     private void book() throws Exception {

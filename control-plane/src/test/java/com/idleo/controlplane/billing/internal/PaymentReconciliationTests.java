@@ -69,7 +69,8 @@ class PaymentReconciliationTests {
 
     /** Moves both clocks to noon in India, {@code daysAhead} from today, and returns that day. */
     private LocalDate dayAhead(int daysAhead) {
-        var day = LocalDate.now(PaymentReconciliation.INDIA).plusDays(daysAhead);
+        var day = LocalDate.ofInstant(clock.instant(), PaymentReconciliation.INDIA)
+                .plusDays(daysAhead);
         var noon =
                 day.atTime(LocalTime.NOON).atZone(PaymentReconciliation.INDIA).toInstant();
         clock.advance(Duration.between(clock.instant(), noon));

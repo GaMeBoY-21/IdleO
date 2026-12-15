@@ -10,6 +10,7 @@ import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.People;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -82,23 +83,28 @@ class AdminMaskingTests {
         // The values this test looks for, in the places an admin reads them.
         jdbc.update("update identity.security_events set address = cast(? as inet) where user_id = ?", ip, user);
         jdbc.update(
-                "insert into identity.security_events (id, user_id, kind, address, at) values (?, ?, 'sign_in', cast(? as inet), now())",
+                "insert into identity.security_events (id, user_id, kind, address, at) values (?, ?, 'sign_in', cast(? as inet), ?)",
                 Generators.timeBasedEpochGenerator().generate(),
                 user,
-                ip);
+                ip,
+                TestTime.sqlNow());
         jdbc.update("update payouts.methods set vpa = ? where user_id = ?", upi, user);
         var ticket = Generators.timeBasedEpochGenerator().generate();
         jdbc.update(
                 "insert into support.tickets (id, user_id, topic, status, reply_to, created_at, updated_at, due_at)"
-                        + " values (?, ?, 'privacy', 'open', ?, now(), now(), now() + interval '30 days')",
+                        + " values (?, ?, 'privacy', 'open', ?, ?, ?, cast(? as timestamptz) + interval '30 days')",
                 ticket,
                 user,
-                replyTo);
+                replyTo,
+                TestTime.sqlNow(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         jdbc.update(
-                "insert into support.messages (id, ticket_id, author, body, created_at) values (?, ?, 'person', ?, now())",
+                "insert into support.messages (id, ticket_id, author, body, created_at) values (?, ?, 'person', ?, ?)",
                 Generators.timeBasedEpochGenerator().generate(),
                 ticket,
-                "Call me on " + phone + ", my PAN is " + pan + ", write to " + person.email() + " or from " + ip);
+                "Call me on " + phone + ", my PAN is " + pan + ", write to " + person.email() + " or from " + ip,
+                TestTime.sqlNow());
         jdbc.update("update trust.ratings set comment = ? where renter_id = ?", "reach me at " + person.email(), user);
         mvc.perform(admin.as(post("/admin/v1/invites"))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -142,69 +148,70 @@ class AdminMaskingTests {
         jdbc.update("""
                 insert into billing.adjustments
                     (id, template, reason, reference, approval_id, txn_id, requested_by, created_at)
-                values (?, 'journal', 'a fee Razorpay kept', 'ticket 1', ?, ?, 'admin test', now())
-                """, adjustment, UUID.randomUUID(), UUID.randomUUID());
+                values (?, 'journal', 'a fee Razorpay kept', 'ticket 1', ?, ?, 'admin test', ?)
+                """, adjustment, UUID.randomUUID(), UUID.randomUUID(), TestTime.sqlNow());
         ids.put("/admin/v1/adjustments/{id}", adjustment.toString());
         // A settlement and its item, and a payout batch, by hand: no person in either.
         var settlement = "setl_masking" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.update("""
                 insert into billing.settlements
                     (id, amount_paise, fees_paise, tax_paise, status, settled_at, fetched_at, state, version)
-                values (?, 0, 0, 0, 'processed', now(), now(), 'matched', 1)
-                """, settlement);
+                values (?, 0, 0, 0, 'processed', ?, ?, 'matched', 1)
+                """, settlement, TestTime.sqlNow(), TestTime.sqlNow());
         var settlementItem = UUID.randomUUID();
         jdbc.update("""
                 insert into billing.settlement_items
                     (id, settlement_id, entity_id, type, credit_paise, debit_paise, fee_paise, tax_paise, match, state,
                      found_at, version)
-                values (?, ?, 'pay_masking', 'payment', 0, 0, 0, 0, 'missing_ours', 'open', now(), 1)
-                """, settlementItem, settlement);
+                values (?, ?, 'pay_masking', 'payment', 0, 0, 0, 0, 'missing_ours', 'open', ?, 1)
+                """, settlementItem, settlement, TestTime.sqlNow());
         ids.put("/admin/v1/settlements/{id}", settlement);
         ids.put("/admin/v1/settlement-items/{id}", settlementItem.toString());
         var payoutBatch = UUID.randomUUID();
         jdbc.update("""
                 insert into payouts.runs (id, kind, payday, trigger, started_at, state)
-                values (?, 'manual', current_date, 'test', now(), 'preview')
-                """, payoutBatch);
+                values (?, 'manual', current_date, 'test', ?, 'preview')
+                """, payoutBatch, TestTime.sqlNow());
         ids.put("/admin/v1/payouts/batches/{id}", payoutBatch.toString());
 
         // The inbox's records, by hand: the passes that bring it up to date are the queues module's.
         var queueItem = UUID.randomUUID();
         jdbc.update("""
                 insert into queues.items (id, type, source_id, person_id, title, link, sla, opened_at, state, created_at)
-                values (?, 'ticket', ?, ?, 'A ticket', '/admin/tickets/', 'ticket', now(), 'open', now())
-                """, queueItem, ticket.toString(), user);
+                values (?, 'ticket', ?, ?, 'A ticket', '/admin/tickets/', 'ticket', ?, 'open', ?)
+                """, queueItem, ticket.toString(), user, TestTime.sqlNow(), TestTime.sqlNow());
         var macro = UUID.randomUUID();
         jdbc.update("""
                 insert into queues.macros (id, type, name, current, created_at)
-                values (?, 'ticket', ?, 1, now())
-                """, macro, "Masking " + macro);
+                values (?, 'ticket', ?, 1, ?)
+                """, macro, "Masking " + macro, TestTime.sqlNow());
         jdbc.update("""
                 insert into queues.macro_versions (macro_id, number, body, written_by, written_at)
-                values (?, 1, 'Hello {{firstName}}', ?, now())
-                """, macro, admin.id());
+                values (?, 1, 'Hello {{firstName}}', ?, ?)
+                """, macro, admin.id(), TestTime.sqlNow());
         var batch = UUID.randomUUID();
         jdbc.update("""
                 insert into queues.bulk_batches (id, requested_by, action, reason, state, total, undoable, created_at)
-                values (?, ?, '{"kind":"close"}', 'checking the masking', 'done', 0, true, now())
-                """, batch, admin.id());
+                values (?, ?, '{"kind":"close"}', 'checking the masking', 'done', 0, true, ?)
+                """, batch, admin.id(), TestTime.sqlNow());
         // A step on the ladder and its appeal, in the person's words.
         var step = UUID.randomUUID();
         jdbc.update("""
                 insert into trust.enforcements (id, user_id, role, step, template_id, strike_expires_at, state, reason,
                     enforced_by, created_at)
-                values (?, ?, 'renter', 'warn', 'renter-warn', now() + interval '1 day', 'active', ?, ?, now())
-                """, step, user, "the masking test", admin.id());
+                values (?, ?, 'renter', 'warn', 'renter-warn', cast(? as timestamptz) + interval '1 day', 'active', ?, ?, ?)
+                """, step, user, TestTime.sqlNow(), "the masking test", admin.id(), TestTime.sqlNow());
         var appealed = UUID.randomUUID();
         jdbc.update(
                 """
                 insert into trust.appeals (id, enforcement_id, user_id, body, state, created_at)
-                values (?, ?, ?, ?, 'open', now())
+                values (?, ?, ?, ?, 'open', ?)
                 """,
                 appealed,
                 step,
                 user,
-                "Call me on " + phone + ", my PAN is " + pan + ", write to " + person.email());
+                "Call me on " + phone + ", my PAN is " + pan + ", write to " + person.email(),
+                TestTime.sqlNow());
         ids.put("/admin/v1/appeals/{id}", appealed.toString());
         ids.put("/admin/v1/queue/{id}", queueItem.toString());
         ids.put("/admin/v1/queue/{id}/macros/{macro}", queueItem.toString());

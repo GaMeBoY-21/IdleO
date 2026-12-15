@@ -15,7 +15,6 @@ import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.Session.OfferDeclineReason;
 import io.grpc.Status;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +42,9 @@ class HostLifecycleTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     ApplicationContext context;
@@ -134,7 +136,7 @@ class HostLifecycleTests {
     @Test
     void aPauseWithAnEndEndsByItself() throws Exception {
         var host = host();
-        var until = Instant.now().plus(Duration.ofHours(2));
+        var until = clock.instant().plus(Duration.ofHours(2));
 
         act(host, "pause", "{\"until\": \"%s\"}".formatted(until))
                 .andExpect(status().isOk())
@@ -143,7 +145,10 @@ class HostLifecycleTests {
         assertThat(fitNow()).isZero();
 
         // Time passes: the pause's end is now in the past, and nothing else changes.
-        jdbc.update("update hosts.hosts set paused_until = now() - interval '1 minute' where id = ?", host.id());
+        jdbc.update(
+                "update hosts.hosts set paused_until = cast(? as timestamptz) - interval '1 minute' where id = ?",
+                TestTime.sqlNow(),
+                host.id());
         assertThat(hostView(host).get("paused").asBoolean()).isFalse();
         assertThat(hostView(host).get("pausedUntil").isNull()).isTrue();
         awaitFit(1);
@@ -153,10 +158,10 @@ class HostLifecycleTests {
     void aPauseMustEndInTheFutureWithinSevenDays() throws Exception {
         var host = host();
 
-        act(host, "pause", "{\"until\": \"%s\"}".formatted(Instant.now().plus(Duration.ofDays(8))))
+        act(host, "pause", "{\"until\": \"%s\"}".formatted(clock.instant().plus(Duration.ofDays(8))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("/problems/pause-too-long"));
-        act(host, "pause", "{\"until\": \"%s\"}".formatted(Instant.now().minusSeconds(60)))
+        act(host, "pause", "{\"until\": \"%s\"}".formatted(clock.instant().minusSeconds(60)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("/problems/validation-failed"));
         assertThat(hostView(host).get("paused").asBoolean()).isFalse();

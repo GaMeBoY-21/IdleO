@@ -18,7 +18,6 @@ import gpu.agent.v1.Host.SelfTestProgress;
 import gpu.agent.v1.Host.SelfTestReport;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -208,7 +207,7 @@ class SelfTestRunTests {
     @Test
     void aMachineRunningASessionCannotRunOneAndSaysWhy() throws Exception {
         var h = online();
-        var at = Timestamp.from(Instant.now());
+        var at = Timestamp.from(clock.instant());
         var sessionId = UUID.randomUUID();
         jdbc.update("""
                 insert into sessions.sessions (id, renter_id, host_id, type, state, attempt, template_id, image_digest,
@@ -250,7 +249,7 @@ class SelfTestRunTests {
         awaitRunId(h);
         jdbc.update(
                 "update hosts.self_test_runs set requested_at = ? where host_id = ?",
-                Timestamp.from(Instant.now().minus(Duration.ofMinutes(11))),
+                Timestamp.from(clock.instant().minus(Duration.ofMinutes(11))),
                 h.id());
 
         selfTest(h)
@@ -301,7 +300,7 @@ class SelfTestRunTests {
         jdbc.update("""
                 update hosts.self_test_runs set requested_at = ?
                 where id = (select id from hosts.self_test_runs where host_id = ? order by requested_at limit 1)
-                """, Timestamp.from(Instant.now().minus(Duration.ofHours(25))), h.id());
+                """, Timestamp.from(clock.instant().minus(Duration.ofHours(25))), h.id());
         press(h).andExpect(status().isAccepted());
     }
 

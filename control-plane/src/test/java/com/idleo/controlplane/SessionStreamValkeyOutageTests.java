@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
@@ -35,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * With Valkey down, session hints go nowhere, and an open event stream still shows changes within its re-read (ADR
  * 0019). Stops its own Valkey, so it never shares a context or containers with other tests.
  */
+@ExtendWith(AtTheTestsTime.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({

@@ -13,7 +13,6 @@ import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import com.idleo.controlplane.billing.internal.TestCredit;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -183,7 +182,7 @@ class BookingConcurrencyTests {
 
     private UUID requestedSession(UUID renter) {
         var id = UUID.randomUUID();
-        var now = Timestamp.from(Instant.now());
+        var now = Timestamp.from(clock.instant());
         jdbc.update(
                 """
                 insert into sessions.sessions

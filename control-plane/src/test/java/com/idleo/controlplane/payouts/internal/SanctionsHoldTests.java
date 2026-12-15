@@ -11,6 +11,7 @@ import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.SanctionsScreening;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,8 +51,10 @@ class SanctionsHoldTests {
     void aMatchHoldsThePayoutForAnAdminAndClearingItPaysThem() throws Exception {
         var owner = new Payees(mvc, context).earningAndVerified(1_000);
         clock.advance(PayoutsTests.PAST_WINDOW);
-        jdbc.update("insert into markets.sanctions_imports (list, entries, sha256, imported_at)"
-                + " values ('un', 1, repeat('0', 64), now()) on conflict (list) do nothing");
+        jdbc.update(
+                "insert into markets.sanctions_imports (list, entries, sha256, imported_at)"
+                        + " values ('un', 1, repeat('0', 64), ?) on conflict (list) do nothing",
+                TestTime.sqlNow());
         jdbc.update(
                 "insert into markets.sanctions_names (list, entry_ref, name, key, kind)"
                         + " values ('un', 'XXi.777', 'SHARED, Very Much', 'much shared very', 'person') on conflict do nothing");

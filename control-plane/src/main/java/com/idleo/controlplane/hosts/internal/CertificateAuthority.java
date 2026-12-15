@@ -143,11 +143,12 @@ class CertificateAuthority {
             if (!intermediate.isSignatureValid(verifierFromRoot)) {
                 throw new IllegalStateException("the intermediate certificate was not signed by the root");
             }
+            // Signed only to see the key match: its dates are never read, so it takes no time from any clock.
             var probe = new X509v3CertificateBuilder(
                             intermediate.getSubject(),
                             BigInteger.ONE,
-                            new Date(),
-                            new Date(),
+                            new Date(0),
+                            new Date(0),
                             new X500Name(new RDN[0]),
                             intermediate.getSubjectPublicKeyInfo())
                     .build(new JcaContentSignerBuilder(SIGNATURE_ALGORITHM).build(intermediateKey));

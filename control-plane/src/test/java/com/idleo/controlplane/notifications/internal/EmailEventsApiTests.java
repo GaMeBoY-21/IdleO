@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestUsers;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
@@ -42,6 +43,9 @@ class EmailEventsApiTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     EmailSuppressions suppressions;
@@ -116,7 +120,7 @@ class EmailEventsApiTests {
     @Test
     void anUnsignedOrBadlySignedCallIsRefusedAndChangesNothing() throws Exception {
         var body = sample("email.bounced");
-        var now = Instant.now().getEpochSecond();
+        var now = clock.instant().getEpochSecond();
 
         mvc.perform(post("/v1/email-events/resend")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -138,7 +142,7 @@ class EmailEventsApiTests {
         var bouncedBefore = emails("bounced");
 
         var body = sample("email.bounced");
-        var now = Instant.now().getEpochSecond();
+        var now = clock.instant().getEpochSecond();
         var id = "msg_" + UUID.randomUUID();
         deliver(id, now, sign(secret, id, now, body), body).andExpect(status().isNoContent());
         // The provider delivering the same event again changes nothing.
@@ -182,8 +186,8 @@ class EmailEventsApiTests {
                         URI.create("https://host.example.invalid"),
                         URI.create("https://admin.example.invalid/"),
                         new NotificationProperties.Email("n@x.invalid", secret)),
-                Clock.systemUTC());
-        var now = Instant.now().getEpochSecond();
+                clock);
+        var now = clock.instant().getEpochSecond();
         for (var expected : Map.of(
                         "email.bounced", EmailEvents.Kind.HARD_BOUNCE,
                         "email.complained", EmailEvents.Kind.COMPLAINT,

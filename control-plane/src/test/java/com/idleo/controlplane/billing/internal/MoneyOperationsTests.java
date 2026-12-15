@@ -10,6 +10,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
@@ -181,9 +182,10 @@ class MoneyOperationsTests {
 
         var month = LONG_AGO.plusMonths(1);
         jdbc.update(
-                "insert into billing.periods (month, state, version, updated_at) values (?, 'closed', 1, now())"
+                "insert into billing.periods (month, state, version, updated_at) values (?, 'closed', 1, ?)"
                         + " on conflict (month) do update set state = 'closed'",
-                month.atDay(1));
+                month.atDay(1),
+                TestTime.sqlNow());
         try {
             var dated = month.atDay(15).atStartOfDay(Periods.INDIA).toInstant();
             assertThatThrownBy(() ->
@@ -404,10 +406,11 @@ class MoneyOperationsTests {
         // The month's CA pack, as made (TaxExportsTests makes one through its approval and checks its manifest).
         jdbc.update(
                 "insert into billing.ca_packs (id, month, files, manifest_sha256, actor, approval_id, created_at)"
-                        + " values (?, ?, 9, repeat('a', 64), 'test', ?, now())",
+                        + " values (?, ?, 9, repeat('a', 64), 'test', ?, ?)",
                 UUID.randomUUID(),
                 LONG_AGO.atDay(1),
-                UUID.randomUUID());
+                UUID.randomUUID(),
+                TestTime.sqlNow());
         var period =
                 body(mvc.perform(owner.as(get("/admin/v1/periods/" + month))).andExpect(status().isOk()));
         assertThat(period.get("state").asString()).isEqualTo("open");

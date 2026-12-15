@@ -36,13 +36,13 @@ public final class TestUsers {
 
     /** A user whose token outlives {@code lifetime}, for tests that move the clock forward. */
     public static TestUser signUpLasting(MockMvc mvc, Duration lifetime) throws Exception {
-        var expires = Date.from(Instant.now().plus(lifetime));
+        var expires = Date.from(TestTime.now().plus(lifetime));
         return signUp(mvc, TestIssuers.get().token(claims -> claims.expirationTime(expires)));
     }
 
     /** A user with this address whose token outlives {@code lifetime}. */
     public static TestUser signUpWithEmailLasting(MockMvc mvc, String email, Duration lifetime) throws Exception {
-        var expires = Date.from(Instant.now().plus(lifetime));
+        var expires = Date.from(TestTime.now().plus(lifetime));
         return signUp(
                 mvc,
                 TestIssuers.get().token(claims -> claims.claim("email", email).expirationTime(expires)));
@@ -50,7 +50,7 @@ public final class TestUsers {
 
     /** A user signed in as {@code subject} at the provider, whose token outlives {@code lifetime}. */
     public static TestUser signUpAs(MockMvc mvc, String subject, String email, Duration lifetime) throws Exception {
-        return signUp(mvc, bearer(subject, email, Instant.now(), lifetime).substring("Bearer ".length()));
+        return signUp(mvc, bearer(subject, email, TestTime.now(), lifetime).substring("Bearer ".length()));
     }
 
     /**
@@ -58,7 +58,7 @@ public final class TestUsers {
      * signedIn} (the token's {@code auth_time}), for tests of what needs a recent sign-in.
      */
     public static String bearer(String subject, String email, Instant signedIn, Duration lifetime) {
-        var expires = Date.from(Instant.now().plus(lifetime));
+        var expires = Date.from(TestTime.now().plus(lifetime));
         return "Bearer "
                 + TestIssuers.get()
                         .token(claims -> claims.subject(subject)
@@ -78,7 +78,7 @@ public final class TestUsers {
                 bearer(
                         claims.getSubject(),
                         claims.getStringClaim("email"),
-                        Instant.now().plusSeconds(2),
+                        TestTime.now().plusSeconds(2),
                         Duration.ofDays(1)),
                 user.id());
     }

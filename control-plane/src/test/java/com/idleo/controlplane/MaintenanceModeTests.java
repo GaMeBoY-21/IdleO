@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.idleo.controlplane.razorpay.FakeRazorpay;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.TreeSet;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -89,7 +88,7 @@ class MaintenanceModeTests {
     void writesWaitWithRetryAfterWhileReadsAndTheConsoleWork() throws Exception {
         var renter = TestUsers.signUp(mvc);
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
-        TestFlags.pause(context, Flag.MAINTENANCE, Instant.now().plus(Duration.ofMinutes(45)));
+        TestFlags.pause(context, Flag.MAINTENANCE, clock.instant().plus(Duration.ofMinutes(45)));
 
         var refused = mvc.perform(post("/v1/support/tickets")
                         .header("Authorization", renter.bearer())
@@ -173,7 +172,7 @@ class MaintenanceModeTests {
         var someoneNew = TestUsers.bearer(
                 "maint-" + UUID.randomUUID(),
                 "maint-" + UUID.randomUUID() + "@example.com",
-                Instant.now(),
+                clock.instant(),
                 Duration.ofHours(1));
         assertThat(mvc.perform(get("/v1/me").header("Authorization", someoneNew))
                         .andReturn()

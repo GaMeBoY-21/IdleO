@@ -13,6 +13,7 @@ import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRazorpayConfiguration;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -206,8 +207,10 @@ class StripePayoutTests {
 
     @Test
     void aNameOnASanctionsListHoldsThePayoutOutsideIndiaToo() throws Exception {
-        jdbc.update("insert into markets.sanctions_imports (list, entries, sha256, imported_at)"
-                + " values ('eu', 1, repeat('0', 64), now()) on conflict (list) do nothing");
+        jdbc.update(
+                "insert into markets.sanctions_imports (list, entries, sha256, imported_at)"
+                        + " values ('eu', 1, repeat('0', 64), ?) on conflict (list) do nothing",
+                TestTime.sqlNow());
         jdbc.update("insert into markets.sanctions_names (list, entry_ref, name, key, kind)"
                 + " values ('eu', 'EU.1.1', 'Beispiel, Ganz Gelistet', 'beispiel ganz gelistet', 'person')"
                 + " on conflict do nothing");

@@ -10,6 +10,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -710,10 +711,11 @@ class AbuseReviewTests {
         // A listed build's own hash is already on the list.
         jdbc.update(
                 "insert into trust.abuse_signals (id, item_id, kind, detail, sha256, count, stopped, at)"
-                        + " values (?, ?, 'process_name', 'x', ?, 0, false, now())",
+                        + " values (?, ?, 'process_name', 'x', ?, 0, false, ?)",
                 UUID.randomUUID(),
                 stopped,
-                "a".repeat(64));
+                "a".repeat(64),
+                TestTime.sqlNow());
         jdbc.update(
                 "update trust.abuse_signals set sha256 = ? where item_id = ? and kind = 'process_hash'",
                 "a".repeat(64),

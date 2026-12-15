@@ -16,7 +16,6 @@ import gpu.agent.v1.Session.SessionStatus;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.DriverManager;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -274,10 +273,10 @@ class TwoInstancesTests {
                     .andReturn();
             awaitState(stream, "PROVISIONING");
             report(host, session, SessionStatus.newBuilder().setState(SessionState.SESSION_STATE_RUNNING));
-            var reported = Instant.now();
+            var reported = System.nanoTime();
             awaitState(stream, "RUNNING");
             // A hint, not the stream's own re-read, carried it.
-            assertThat(Duration.between(reported, Instant.now())).isLessThan(Duration.ofSeconds(3));
+            assertThat(Duration.ofNanos(System.nanoTime() - reported)).isLessThan(Duration.ofSeconds(3));
 
             report(
                     host,
@@ -335,8 +334,8 @@ class TwoInstancesTests {
 
     @Test
     void aRequestLimitHoldsAcrossBothInstances() throws Exception {
-        // Fixed one-minute windows: start early enough in one that all the reads fall in it.
-        var second = Instant.now().getEpochSecond() % 60;
+        // Fixed one-minute windows of the instances' clock: start early enough in one that all the reads fall in it.
+        var second = a.bean(MutableClock.class).instant().getEpochSecond() % 60;
         if (second > 40) {
             Thread.sleep((61 - second) * 1000);
         }

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.sessions.AttemptLost;
@@ -19,7 +20,6 @@ import com.idleo.controlplane.sessions.SessionOutcomes.Outcome;
 import com.idleo.controlplane.sessions.SessionSettled;
 import com.idleo.controlplane.trust.ReportResolved;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +45,9 @@ class NotificationDeliveryTests {
 
     @Autowired
     private AccountProfiles profiles;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     MockMvc mvc;
@@ -149,7 +152,13 @@ class NotificationDeliveryTests {
         outcomes.put(
                 id,
                 new Outcome(
-                        id, renter.id(), "Fine-tune a model", state, endCode, stoppedFor, ran ? Instant.now() : null));
+                        id,
+                        renter.id(),
+                        "Fine-tune a model",
+                        state,
+                        endCode,
+                        stoppedFor,
+                        ran ? clock.instant() : null));
         return id;
     }
 
@@ -264,7 +273,7 @@ class NotificationDeliveryTests {
     void aSessionThatFailedBeforeItRanSaysNothingWasCharged() {
         var id = session("FAILED", "start_timeout", null, false);
 
-        listeners.on(new SessionNeverRan(id, renter.id(), "FAILED", Instant.now()));
+        listeners.on(new SessionNeverRan(id, renter.id(), "FAILED", clock.instant()));
 
         assertThat(inbox(renter.id()).getFirst().get("body"))
                 .isEqualTo("The host didn't start it in time. You weren't charged. Run it again; you won't be"
@@ -276,7 +285,8 @@ class NotificationDeliveryTests {
         for (var reason : List.of("credit_exhausted", "max_spend_reached")) {
             var user = TestUsers.signUp(mvc);
             var id = UUID.randomUUID();
-            outcomes.put(id, new Outcome(id, user.id(), "Fine-tune a model", "COMPLETED", null, reason, Instant.now()));
+            outcomes.put(
+                    id, new Outcome(id, user.id(), "Fine-tune a model", "COMPLETED", null, reason, clock.instant()));
             charged = 6;
 
             listeners.on(new SessionSettled(id));
@@ -333,7 +343,7 @@ class NotificationDeliveryTests {
     void noGpuFreeIsOnlyInTheApp() {
         var id = session("NO_HOST_FREE", "no_candidate", null, false);
 
-        listeners.on(new SessionNeverRan(id, renter.id(), "NO_HOST_FREE", Instant.now()));
+        listeners.on(new SessionNeverRan(id, renter.id(), "NO_HOST_FREE", clock.instant()));
 
         var message = inbox(renter.id()).getFirst();
         assertThat(message).containsEntry("kind", "no-host-free").containsEntry("title", "No GPU was free");
@@ -467,7 +477,7 @@ class NotificationDeliveryTests {
     @Test
     void aSessionThatIsGoneIsLoggedNotRetriedForever() {
         listeners.on(new SessionSettled(UUID.randomUUID()));
-        listeners.on(new SessionNeverRan(UUID.randomUUID(), UUID.randomUUID(), "FAILED", Instant.now()));
+        listeners.on(new SessionNeverRan(UUID.randomUUID(), UUID.randomUUID(), "FAILED", clock.instant()));
         listeners.on(new SessionLowOnCredit(UUID.randomUUID()));
         listeners.on(new AttemptLost(UUID.randomUUID(), 1));
 

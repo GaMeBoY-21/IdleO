@@ -1,6 +1,8 @@
 package com.idleo.controlplane;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
@@ -67,9 +69,22 @@ public final class AdminListing {
      *
      * @param filters each filter's value by its name; a null or blank one isn't applied
      * @param sort {@code name} or {@code name:asc} or {@code name:desc}; null for the list's own order
+     * @param now the injected clock's time, for a list whose SQL compares with it as {@code :console_now} (never the
+     *     database's {@code now()}, which a test's clock doesn't move); null for one that doesn't
      */
     public record Asked(
-            Map<String, @Nullable Object> filters, @Nullable String sort) {
+            Map<String, @Nullable Object> filters,
+            @Nullable String sort,
+            @Nullable Instant now) {
+
+        public Asked(Map<String, @Nullable Object> filters, @Nullable String sort) {
+            this(filters, sort, null);
+        }
+
+        /** The same, asked at {@code now}. */
+        public Asked at(Instant now) {
+            return new Asked(filters, sort, now);
+        }
 
         public static Asked of(@Nullable String sort, @Nullable Object... namesAndValues) {
             var filters = new LinkedHashMap<String, @Nullable Object>();
@@ -79,6 +94,9 @@ public final class AdminListing {
             return new Asked(filters, sort);
         }
     }
+
+    /** The parameter a list's SQL compares the time with: {@link Asked#now}. */
+    public static final String NOW = "console_now";
 
     private static final String SORT_VALUE = "console_sort_value_";
     private static final String ROW_ID = "console_row_id";
@@ -279,6 +297,9 @@ public final class AdminListing {
                 params.put(key, value);
             }
         });
+        if (asked.now() != null) {
+            params.put(NOW, Timestamp.from(asked.now()));
+        }
         return conditions.isEmpty() ? "" : " where " + String.join(" and ", conditions);
     }
 

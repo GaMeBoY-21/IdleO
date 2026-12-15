@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import com.idleo.controlplane.billing.CreditReservations;
@@ -35,6 +37,9 @@ class OwnerEarningsApiTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     ApplicationContext context;
@@ -135,7 +140,7 @@ class OwnerEarningsApiTests {
         assertThat(machines.get(1).get("earnedPaise").asLong()).isEqualTo(ledgerNet(laptop));
         var days = result.get("days");
         assertThat(days).hasSize(7);
-        var today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        var today = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Kolkata"));
         assertThat(days.get(6).get("date").asString()).isEqualTo(today.toString());
         assertThat(days.get(6).get("earnedPaise").asLong()).isEqualTo(ledgerNet(home, laptop));
         assertThat(days.get(0).get("earnedPaise").asLong()).isZero();
@@ -183,7 +188,7 @@ class OwnerEarningsApiTests {
         var gone = host(owner, "Gone");
         settled(kept, 5, false);
         settled(gone, 5, false);
-        jdbc.update("update hosts.hosts set status = 'removed', removed_at = now() where id = ?", gone);
+        jdbc.update("update hosts.hosts set status = 'removed', removed_at = ? where id = ?", TestTime.sqlNow(), gone);
 
         var result = earnings(owner, "");
 

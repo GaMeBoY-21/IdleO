@@ -9,7 +9,6 @@ import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestHosts;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.awaitility.Awaitility;
@@ -132,7 +131,7 @@ class PresenceHistoryTests {
                 "insert into agentgateway.presence_changes (id, host_id, state, at) values (?, ?, 'online', ?)",
                 UUID.randomUUID(),
                 host,
-                Timestamp.from(Instant.now().minus(Duration.ofDays(91))));
+                Timestamp.from(clock.instant().minus(Duration.ofDays(91))));
         history.opened(host, clock.instant());
         new PresenceRetention()
                 .presenceChangesRule(

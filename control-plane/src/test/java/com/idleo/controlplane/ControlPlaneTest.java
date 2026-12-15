@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
-@ExtendWith(NoSessionsLeftWaiting.class)
+@ExtendWith({NoSessionsLeftWaiting.class, AtTheTestsTime.class})
 @Import({
     TestcontainersConfiguration.class,
     TestStorageConfiguration.class,

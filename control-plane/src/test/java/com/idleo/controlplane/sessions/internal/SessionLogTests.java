@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import gpu.agent.v1.Session.RunningSession;
@@ -140,8 +141,8 @@ class SessionLogTests {
         jdbc.update("""
                 insert into sessions.attempts (session_id, attempt, host_id, gpu_uuids, command_id, minute_index_base,
                                                created_at, latest_log_seq, price_paise_per_min)
-                values (?, 2, ?, array['GPU-x'], ?, 0, now(), 2, 2)
-                """, session, UUID.randomUUID(), UUID.randomUUID());
+                values (?, 2, ?, array['GPU-x'], ?, 0, ?, 2, 2)
+                """, session, UUID.randomUUID(), UUID.randomUUID(), TestTime.sqlNow());
         putChunk(session, 2, 1, "attempt 2 chunk 1\n".getBytes(StandardCharsets.UTF_8));
         putChunk(session, 2, 2, new byte[] {'o', 'k', ' ', (byte) 0xff, '\n'});
 

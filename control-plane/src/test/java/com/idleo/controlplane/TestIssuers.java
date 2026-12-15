@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
@@ -87,7 +86,7 @@ final class TestIssuers {
     }
 
     private String token(RSAKey key, String keyId, Consumer<JWTClaimsSet.Builder> customize) {
-        var now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        var now = TestTime.now().truncatedTo(ChronoUnit.SECONDS);
         var subject = UUID.randomUUID().toString();
         var claims = new JWTClaimsSet.Builder()
                 .issuer(issuerA)

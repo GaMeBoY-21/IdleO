@@ -7,6 +7,7 @@ import com.idleo.controlplane.BookingWaits;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.TestUsers.TestUser;
 import com.idleo.controlplane.billing.internal.TestCredit;
@@ -244,7 +245,8 @@ final class TestBookings implements AutoCloseable {
                             .findFirst();
                     if (host.isEmpty() || !abandon(host.get(), sessionId, (Integer) row.get("attempt"))) {
                         jdbc.update(
-                                "update sessions.sessions set lease_expires_at = now() - interval '1 hour' where id = ?",
+                                "update sessions.sessions set lease_expires_at = cast(? as timestamptz) - interval '1 hour' where id = ?",
+                                TestTime.sqlNow(),
                                 sessionId);
                     }
                 }

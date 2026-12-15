@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestUsers;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -27,6 +28,9 @@ class UsageTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -69,8 +73,8 @@ class UsageTests {
     @Test
     void eachDayOfTheMonthIsItsChargesLessWhatWasGivenBack() throws Exception {
         var renter = TestUsers.signUp(mvc);
-        var now = Instant.now();
-        var today = LocalDate.now(IST);
+        var now = clock.instant();
+        var today = LocalDate.ofInstant(clock.instant(), IST);
         var session = session(renter.id(), now);
         settled(session, 1, 10, 120, now);
         settled(session, 2, 5, 60, now);

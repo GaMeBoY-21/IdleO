@@ -3,6 +3,7 @@ package com.idleo.controlplane.sessions.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -22,6 +23,9 @@ class LeaseBookTests {
     LeaseBook book;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     SessionStore store;
 
     @Autowired
@@ -35,7 +39,7 @@ class LeaseBookTests {
     @Test
     void renewalsInsideTheLeaseExtendItAndALateOneLeavesAGap() {
         var sessionId = SessionTestData.requested(store, transactionManager, UUID.randomUUID(), 10, 20_000);
-        var t0 = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        var t0 = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         record(sessionId, t0);
         record(sessionId, t0.plusSeconds(30));
         record(sessionId, t0.plusSeconds(60));

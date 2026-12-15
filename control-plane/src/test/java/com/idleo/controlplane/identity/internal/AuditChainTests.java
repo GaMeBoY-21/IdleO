@@ -9,6 +9,7 @@ import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.OneAtATime;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestStorageConfiguration;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.identity.AuditTrail;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -127,9 +128,10 @@ class AuditChainTests {
         jdbc.update(
                 "insert into identity.audit_log (id, actor_kind, actor_name, action, target_type, target_id, reason,"
                         + " created_at, seq, prev_hash, hash) values (?, 'operator', 'x', 'host.activate', 'host', ?,"
-                        + " 'forged place', now(), 1, '\\x00', '\\x00')",
+                        + " 'forged place', ?, 1, '\\x00', '\\x00')",
                 UUID.randomUUID(),
-                target.toString());
+                target.toString(),
+                TestTime.sqlNow());
         assertThat(seqOf(target)).isGreaterThan(1);
         assertThat(chain.verify("test").intact()).isTrue();
     }

@@ -9,6 +9,7 @@ import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.identity.Approvals;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -334,9 +335,10 @@ class ConsoleListsTests {
     void aListWithoutPersonalDataExportsMaskedAfterAFactorAndIsLogged() throws Exception {
         jdbc.update(
                 "insert into identity.invite_codes (id, code_hash, note, created_by, created_at)"
-                        + " values (?, ?, 'for known.person@example.com', 'test', now())",
+                        + " values (?, ?, 'for known.person@example.com', 'test', ?)",
                 UUID.randomUUID(),
-                UUID.randomUUID().toString().getBytes());
+                UUID.randomUUID().toString().getBytes(),
+                TestTime.sqlNow());
         var admin = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
         var file = export(admin, Map.of("list", "invites", "reason", "counting the invites"));
         assertThat(file.getStatus()).isEqualTo(200);
@@ -418,9 +420,9 @@ class ConsoleListsTests {
     void anApprovedExportIsWrittenRowByRowWhenItsFetched() throws Exception {
         var note = "streamed " + UUID.randomUUID();
         var invite = "insert into identity.invite_codes (id, code_hash, note, created_by, created_at)"
-                + " values (?, ?, ?, 'test', now())";
+                + " values (?, ?, ?, 'test', ?)";
         for (int i = 0; i < 3; i++) {
-            jdbc.update(invite, UUID.randomUUID(), UUID.randomUUID().toString().getBytes(), note);
+            jdbc.update(invite, UUID.randomUUID(), UUID.randomUUID().toString().getBytes(), note, TestTime.sqlNow());
         }
         var export = actions.stream()
                 .filter(action -> action.kind().equals("list.export"))
@@ -433,7 +435,7 @@ class ConsoleListsTests {
                         new AuditTrail.Actor(AuditTrail.Actor.Kind.ADMIN, UUID.randomUUID(), "test")))
                 .orElseThrow();
 
-        jdbc.update(invite, UUID.randomUUID(), UUID.randomUUID().toString().getBytes(), note);
+        jdbc.update(invite, UUID.randomUUID(), UUID.randomUUID().toString().getBytes(), note, TestTime.sqlNow());
 
         var writes = new AtomicInteger();
         var sent = new ByteArrayOutputStream();
@@ -516,14 +518,22 @@ class ConsoleListsTests {
         var made = new java.util.ArrayList<java.util.UUID>();
         for (int i = 0; i < 7; i++) {
             var id = java.util.UUID.randomUUID();
-            jdbc.update("""
+            jdbc.update(
+                    """
                     insert into sessions.sessions
                         (id, renter_id, type, state, attempt, template_id, image_digest, vram_needed_mb,
                          max_price_paise_per_min, max_spend_paise, max_runtime_seconds, idempotency_key, request_hash,
                          state_changed_at, version, created_at)
                     values (?, ?, 'batch', ?, 1, 'multi-sort', 'seed@sha256:0', 8000, 10, 100, 60, ?, 'h',
-                            now() + (? * interval '1 hour'), 1, now())
-                    """, id, renter, i % 2 == 0 ? "COMPLETED" : "FAILED", "multi-sort-" + id, i);
+                            cast(? as timestamptz) + (? * interval '1 hour'), 1, ?)
+                    """,
+                    id,
+                    renter,
+                    i % 2 == 0 ? "COMPLETED" : "FAILED",
+                    "multi-sort-" + id,
+                    TestTime.sqlNow(),
+                    i,
+                    TestTime.sqlNow());
             made.add(id);
         }
         var seen = new java.util.ArrayList<JsonNode>();

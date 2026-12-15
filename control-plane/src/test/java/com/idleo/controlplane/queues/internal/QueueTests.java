@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.WorkQueue;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -265,11 +266,19 @@ class QueueTests {
         var person = TestUsers.signUp(mvc).id();
         var id = UUID.randomUUID();
         var respondBy = clock.instant().plus(Duration.ofDays(5));
-        jdbc.update("""
+        jdbc.update(
+                """
                 insert into billing.chargebacks (id, dispute_id, payment_id, user_id, amount_paise, currency, status,
                     deducted_paise, frozen_paise, respond_by, opened_at, received_at, updated_at)
-                values (?, ?, 'pay_test', ?, 100000, 'INR', 'open', 0, 0, ?, now(), now(), now())
-                """, id, "disp_" + id, person, Timestamp.from(respondBy));
+                values (?, ?, 'pay_test', ?, 100000, 'INR', 'open', 0, 0, ?, ?, ?, ?)
+                """,
+                id,
+                "disp_" + id,
+                person,
+                Timestamp.from(respondBy),
+                TestTime.sqlNow(),
+                TestTime.sqlNow(),
+                TestTime.sqlNow());
         sync.run();
         var item = item("chargeback", id);
         assertThat(instant(row(item), "due_at")).isEqualTo(respondBy);
@@ -287,7 +296,10 @@ class QueueTests {
         var source = ticket("account", TestUsers.signUp(mvc).id());
         sync.run();
         var item = item("ticket", source);
-        jdbc.update("update support.tickets set status = 'resolved', resolved_at = now() where id = ?", source);
+        jdbc.update(
+                "update support.tickets set status = 'resolved', resolved_at = ? where id = ?",
+                TestTime.sqlNow(),
+                source);
         sync.run();
         assertThat(row(item).get("state")).isEqualTo("resolved");
         assertThat(row(item).get("resolved_at")).isNotNull();
@@ -321,7 +333,8 @@ class QueueTests {
         var vip = ticket("account", special);
         var owner = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
         jdbc.update(
-                "insert into console.tags (id, label, colour, created_at) values ('vip', 'VIP', 'plain', now()) on conflict do nothing");
+                "insert into console.tags (id, label, colour, created_at) values ('vip', 'VIP', 'plain', ?) on conflict do nothing",
+                TestTime.sqlNow());
         assertThat(send(owner, post("/admin/v1/records/user/" + special + "/tags/vip"))
                         .getStatus())
                 .isEqualTo(200);
@@ -433,7 +446,8 @@ class QueueTests {
     void whatABulkActionPreviewsIsWhatItDoesItemByItemForEachKind() throws Exception {
         var owner = TestAdmins.signInAs(mvc, jdbc, clock, "owner");
         jdbc.update(
-                "insert into console.tags (id, label, colour, created_at) values ('bulk-test', 'Bulk', 'plain', now()) on conflict do nothing");
+                "insert into console.tags (id, label, colour, created_at) values ('bulk-test', 'Bulk', 'plain', ?) on conflict do nothing",
+                TestTime.sqlNow());
         var actions = List.of(
                 Map.<String, Object>of("kind", "assign", "assignee", owner.id()),
                 Map.<String, Object>of("kind", "priority", "priority", "high"),

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Races;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.OpenToWaitingUsers;
@@ -210,9 +211,10 @@ class InviteTests {
         var old = "IDLE-OLDP-LAIN";
         jdbc.update(
                 "insert into identity.invite_codes (id, code_hash, note, created_by, created_at) values"
-                        + " (gen_random_uuid(), ?, 'before keyed hashes', 'tester', now())",
-                (Object) java.security.MessageDigest.getInstance("SHA-256")
-                        .digest(InviteCodes.normalise(old).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                        + " (gen_random_uuid(), ?, 'before keyed hashes', 'tester', ?)",
+                java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(InviteCodes.normalise(old).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                TestTime.sqlNow());
         mvc.perform(activate(bearer, old))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("/problems/invite-invalid"));

@@ -28,6 +28,9 @@ class EventPublicationRetryTests {
     JdbcTemplate jdbc;
 
     @Autowired
+    MutableClock clock;
+
+    @Autowired
     EventPublicationRetry retry;
 
     @Autowired
@@ -117,9 +120,9 @@ class EventPublicationRetryTests {
                 values (?, 'a.listener.that.always.fails', 'java.lang.String', '"an event"', ?, 'FAILED', ?, ?)
                 """,
                 id,
-                Timestamp.from(Instant.now().minus(Duration.ofDays(1))),
+                Timestamp.from(clock.instant().minus(Duration.ofDays(1))),
                 EventPublicationRetry.MAX_ATTEMPTS,
-                Timestamp.from(Instant.now().minus(Duration.ofDays(1))));
+                Timestamp.from(clock.instant().minus(Duration.ofDays(1))));
         try {
             retry.retry();
 

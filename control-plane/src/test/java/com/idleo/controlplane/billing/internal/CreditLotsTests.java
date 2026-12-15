@@ -3,6 +3,7 @@ package com.idleo.controlplane.billing.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.billing.SessionCharges;
 import java.time.Duration;
@@ -26,6 +27,9 @@ class CreditLotsTests {
 
     @Autowired
     Ledger ledger;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     SessionCharges charges;
@@ -103,7 +107,7 @@ class CreditLotsTests {
     @Test
     void freeCreditIsSpentFirstTheSoonestToExpireFirstThenBoughtCreditTheOldestFirst() {
         var renter = UUID.randomUUID();
-        var now = Instant.now();
+        var now = clock.instant();
         var older = bought(renter, 300);
         var never = free(renter, 100, null);
         var later = free(renter, 100, now.plus(Duration.ofDays(60)));
@@ -128,18 +132,18 @@ class CreditLotsTests {
     @Test
     void freeCreditExpiresButNeverWhatAHoldNeeds() {
         var renter = UUID.randomUUID();
-        var lot = free(renter, 1_000, Instant.now().minus(Duration.ofMinutes(1)));
+        var lot = free(renter, 1_000, clock.instant().minus(Duration.ofMinutes(1)));
         var session = UUID.randomUUID();
         tx().executeWithoutResult(status -> reservations.reserve(renter, session, Paise.of(400)));
 
-        expiry.expire(Instant.now());
+        expiry.expire(clock.instant());
         assertThat(remaining(lot)).isEqualTo(400);
         // Running it again the same day changes nothing.
-        expiry.expire(Instant.now());
+        expiry.expire(clock.instant());
         assertThat(remaining(lot)).isEqualTo(400);
 
         tx().executeWithoutResult(status -> reservations.release(session));
-        expiry.expire(Instant.now());
+        expiry.expire(clock.instant());
         assertThat(remaining(lot)).isZero();
         assertThat(jdbc.queryForObject("""
                         select coalesce(sum(amount_paise), 0) from billing.ledger_entries
@@ -152,7 +156,7 @@ class CreditLotsTests {
         var renter = UUID.randomUUID();
         var lot = bought(renter, 500);
 
-        expiry.expire(Instant.now().plus(Duration.ofDays(3_650)));
+        expiry.expire(clock.instant().plus(Duration.ofDays(3_650)));
 
         assertThat(remaining(lot)).isEqualTo(500);
     }
@@ -160,7 +164,7 @@ class CreditLotsTests {
     @Test
     void lostTimeGoesBackToTheLotsItCameFromAndAnExpiredOnesPartToANewFreeLot() {
         var renter = UUID.randomUUID();
-        var expiring = free(renter, 100, Instant.now().plus(Duration.ofSeconds(2)));
+        var expiring = free(renter, 100, clock.instant().plus(Duration.ofSeconds(2)));
         var paid = bought(renter, 400);
         var session = UUID.randomUUID();
         // The refund comes out of the host the session paid: another host would be left owed less than nothing.
@@ -171,7 +175,7 @@ class CreditLotsTests {
 
         jdbc.update(
                 "update billing.credit_lots set expires_at = ? where id = ?",
-                java.sql.Timestamp.from(Instant.now().minusSeconds(1)),
+                java.sql.Timestamp.from(clock.instant().minusSeconds(1)),
                 expiring.id());
         tx().executeWithoutResult(status -> charges.refund(
                 session,

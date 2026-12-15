@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,6 +72,7 @@ class AdminListExportController {
     private final Map<String, AdminListScope> scopes;
     private final TransactionTemplate readOnly;
     private final TransactionTemplate writing;
+    private final Clock clock;
 
     AdminListExportController(
             List<AdminListing> listings,
@@ -81,7 +83,8 @@ class AdminListExportController {
             Approvals approvals,
             AdminTagged tagged,
             List<AdminListScope> scopes,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            Clock clock) {
         this.listings =
                 listings.stream().collect(Collectors.toUnmodifiableMap(AdminListing::name, Function.identity()));
         this.jdbc = jdbc;
@@ -94,6 +97,7 @@ class AdminListExportController {
         this.readOnly = new TransactionTemplate(transactionManager);
         this.readOnly.setReadOnly(true);
         this.writing = new TransactionTemplate(transactionManager);
+        this.clock = clock;
     }
 
     /**
@@ -140,7 +144,7 @@ class AdminListExportController {
         if (scope != null) {
             given.putAll(scope.forAdmin(admin));
         }
-        return new AdminListing.Asked(given, sort);
+        return new AdminListing.Asked(given, sort).at(clock.instant());
     }
 
     /** Writes the file. Row by row, so it holds none of it in memory; {@code out} gets each row as it's read. */

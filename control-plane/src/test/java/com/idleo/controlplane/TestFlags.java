@@ -40,8 +40,9 @@ public final class TestFlags {
         context.getBean(JdbcTemplate.class)
                 .update(
                         "update flags.flags set paused = true, until = ?, resume_automatically = false,"
-                                + " reason = 'a test pauses it', changed_at = now() where key = ?",
+                                + " reason = 'a test pauses it', changed_at = ? where key = ?",
                         until == null ? null : Timestamp.from(until),
+                        TestTime.sqlNow(),
                         flag.key());
         hint(context);
         Awaitility.await().atMost(WAIT).until(() -> context.getBean(Flags.class).paused(flag));

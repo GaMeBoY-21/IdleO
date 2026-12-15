@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.identity.AuditTrail;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +61,10 @@ class HostActivationTests {
         var host = TestHosts.connect(mvc, grpcPort);
         try {
             TestHosts.list(mvc, host.agent(), 22, 80);
-            jdbc.update("update hosts.host_certificates set revoked_at = now() where host_id = ?", host.id());
+            jdbc.update(
+                    "update hosts.host_certificates set revoked_at = ? where host_id = ?",
+                    TestTime.sqlNow(),
+                    host.id());
 
             assertThatThrownBy(() -> activation.activate(host.id(), "Pilot host", OPERATOR))
                     .isInstanceOf(HostActivation.Refused.class)

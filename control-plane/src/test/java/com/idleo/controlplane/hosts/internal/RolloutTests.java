@@ -8,9 +8,9 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestHosts;
+import com.idleo.controlplane.TestTime;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -154,7 +154,7 @@ class RolloutTests {
         rollouts.started(release);
         var host = TestHosts.connect(mvc, grpcPort);
         jdbc.update("update hosts.hosts set agent_version = ? where id = ?", release, host.id());
-        var now = Instant.now();
+        var now = clock.instant();
         for (int i = 0; i < 20; i++) {
             jdbc.update(
                     "insert into agentgateway.presence_changes (id, host_id, state, at) values (?, ?, 'online', ?)",
@@ -163,7 +163,7 @@ class RolloutTests {
                     Timestamp.from(now.minus(Duration.ofMinutes(30 + i))));
         }
         // Pausing by itself tells the Owners: only this test's, not every earlier test's in the shared database.
-        jdbc.update("update identity.admins set locked_at = now() where locked_at is null");
+        jdbc.update("update identity.admins set locked_at = ? where locked_at is null", TestTime.sqlNow());
         try {
             rollouts.checkNow();
             assertThat(rollouts.find(release)).hasValueSatisfying(rollout -> {

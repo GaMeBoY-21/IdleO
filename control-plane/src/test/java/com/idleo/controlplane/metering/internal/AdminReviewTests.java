@@ -11,6 +11,7 @@ import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestRates;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.billing.SessionCharges;
@@ -77,12 +78,12 @@ class AdminReviewTests {
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final FakeMeteredSessions sessions = new FakeMeteredSessions();
-    private final Instant startedAt =
-            Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(40));
+    private Instant startedAt;
     private ReviewQueue queue;
 
     @BeforeEach
     void setUp() {
+        startedAt = clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofMinutes(40));
         queue = new ReviewQueue(
                 new Settlements(sessions, charges, reservations, jdbc), jdbc, transactionManager, audit, clock);
     }
@@ -114,14 +115,15 @@ class AdminReviewTests {
                         startedAt.plusSeconds(200)));
         jdbcTemplate.update(
                 "insert into metering.metered_sessions (session_id, renter_id, started_at, max_spend_paise,"
-                        + " next_window_at, ended_at, closed_at, created_at) values (?, ?, ?, ?, ?, ?, ?, now())",
+                        + " next_window_at, ended_at, closed_at, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
                 sessionId,
                 renterId,
                 Timestamp.from(startedAt),
                 maxSpend,
                 Timestamp.from(startedAt.plus(Duration.ofMinutes(15))),
                 Timestamp.from(startedAt.plusSeconds(200)),
-                Timestamp.from(startedAt.plusSeconds(500)));
+                Timestamp.from(startedAt.plusSeconds(500)),
+                TestTime.sqlNow());
         var reasons = new String[] {"agent_only", "lease_only", "over_limit"};
         for (int index = 0; index < 3; index++) {
             jdbcTemplate.update(

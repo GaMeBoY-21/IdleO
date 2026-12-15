@@ -10,8 +10,8 @@ import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestFlags;
+import com.idleo.controlplane.TestTime;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
@@ -60,7 +60,7 @@ class FlagsTests {
      */
     @org.junit.jupiter.api.BeforeEach
     void noOtherAdmins() {
-        jdbc.update("update identity.admins set locked_at = now() where locked_at is null");
+        jdbc.update("update identity.admins set locked_at = ? where locked_at is null", TestTime.sqlNow());
     }
 
     @AfterEach
@@ -166,7 +166,7 @@ class FlagsTests {
 
     @Test
     void withNoOneElseToApproveRunningAgainDoesntWaitOutACoolingOff() throws Exception {
-        jdbc.update("update identity.admins set locked_at = now() where locked_at is null");
+        jdbc.update("update identity.admins set locked_at = ? where locked_at is null", TestTime.sqlNow());
         jdbc.update("update identity.approval_requests set state = 'cancelled' where state = 'pending'");
         var admin = TestAdmins.signIn(mvc, jdbc, clock);
         send(admin.as(post("/admin/v1/flags/signups/pause")), "{\"reason\":\"a bot wave of sign-ups\"}");
@@ -218,7 +218,7 @@ class FlagsTests {
         assertThat(send(admin.as(post("/admin/v1/flags/everything/pause")), "{\"reason\":\"a typo in the console\"}")
                         .getStatus())
                 .isEqualTo(404);
-        var past = Instant.now().minusSeconds(60);
+        var past = clock.instant().minusSeconds(60);
         var refused = send(
                 admin.as(post("/admin/v1/flags/topups/pause")),
                 "{\"reason\":\"fraud wave on top-ups\",\"until\":\"" + past + "\"}");

@@ -62,7 +62,7 @@ class SignOutEverywhereTests {
     @Test
     void aPersonSigningOutEverywhereEndsEveryEarlierSignInEvenRefreshedOnes() throws Exception {
         var person = Person.someone();
-        var signedIn = Instant.now().minus(Duration.ofMinutes(20));
+        var signedIn = clock.instant().minus(Duration.ofMinutes(20));
         var stolen = person.token(signedIn);
         var theirs = person.token(signedIn);
         assertThat(me(stolen).getStatus()).isEqualTo(200);
@@ -79,7 +79,7 @@ class SignOutEverywhereTests {
         assertThat(me(person.token(signedIn)).getStatus())
                 .as("refreshed from the same sign-in: still that sign-in")
                 .isEqualTo(401);
-        assertThat(me(person.token(Instant.now().plusSeconds(2))).getStatus())
+        assertThat(me(person.token(clock.instant().plusSeconds(2))).getStatus())
                 .as("signed in again")
                 .isEqualTo(200);
     }
@@ -87,7 +87,7 @@ class SignOutEverywhereTests {
     @Test
     void anAdminSignsATakenOverAccountOutEverywhereWithAReason() throws Exception {
         var person = Person.someone();
-        var stolen = person.token(Instant.now().minus(Duration.ofMinutes(5)));
+        var stolen = person.token(clock.instant().minus(Duration.ofMinutes(5)));
         assertThat(me(stolen).getStatus()).isEqualTo(200);
         var userId = jdbc.queryForObject(
                 "select user_id from identity.external_identities where subject = ?", UUID.class, person.subject());
@@ -107,7 +107,7 @@ class SignOutEverywhereTests {
                         Integer.class,
                         userId.toString()))
                 .isOne();
-        assertThat(me(person.token(Instant.now().plusSeconds(2))).getStatus()).isEqualTo(200);
+        assertThat(me(person.token(clock.instant().plusSeconds(2))).getStatus()).isEqualTo(200);
     }
 
     @Test

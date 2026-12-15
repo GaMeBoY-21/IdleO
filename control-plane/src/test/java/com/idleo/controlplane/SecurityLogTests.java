@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -60,7 +59,7 @@ class SecurityLogTests {
     void recordsASignInOncePerSignInWithTheAddress() throws Exception {
         var issuers = TestIssuers.get();
         var subject = UUID.randomUUID().toString();
-        var signedIn = Instant.now().minusSeconds(60);
+        var signedIn = clock.instant().minusSeconds(60);
         var email = subject + "@example.com";
         var first = issuers.token(
                 claims -> claims.subject(subject).claim("email", email).claim("auth_time", signedIn.getEpochSecond()));
@@ -98,8 +97,8 @@ class SecurityLogTests {
         mvc.perform(get("/v1/me").header("Authorization", "Bearer idleo_" + "a".repeat(52)))
                 .andExpect(status().isUnauthorized());
         var expired = TestIssuers.get()
-                .token(claims -> claims.expirationTime(Date.from(Instant.now().minusSeconds(600)))
-                        .issueTime(Date.from(Instant.now().minusSeconds(4200))));
+                .token(claims -> claims.expirationTime(Date.from(clock.instant().minusSeconds(600)))
+                        .issueTime(Date.from(clock.instant().minusSeconds(4200))));
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + expired)).andExpect(status().isUnauthorized());
 
         assertThat(jdbc.queryForList("""
@@ -160,7 +159,7 @@ class SecurityLogTests {
         var unverified = issuers.token(claims -> claims.subject(subject)
                 .claim("email", subject + "@other.example.com")
                 .claim("email_verified", false)
-                .claim("auth_time", Instant.now().plusSeconds(5).getEpochSecond()));
+                .claim("auth_time", clock.instant().plusSeconds(5).getEpochSecond()));
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + unverified))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(subject + "@new.example.com"));
