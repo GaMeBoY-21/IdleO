@@ -301,7 +301,7 @@
 @utility cols-split {
   grid-template-columns: minmax(0, 1fr);
   @media (width >= 75rem) {
-    grid-template-columns: minmax(0, 1.25fr) minmax(24rem, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(32rem, 1.2fr);
   }
 }
 

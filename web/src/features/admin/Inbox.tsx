@@ -299,8 +299,21 @@ export function Inbox() {
         }}
       />
       <Below query={items}>
-        {can("macros.manage") && <Macros />}
-        {can("queues.read") && <Targets />}
+        {/* The inbox's own settings, folded away under the work: opened when an admin means to change them. */}
+        {(can("macros.manage") || can("queues.read")) && (
+          <details className="group rounded-card border border-hairline bg-surface-1">
+            <summary
+              data-testid="inbox-settings"
+              className="flex min-h-12 cursor-pointer items-center px-4 text-small font-medium text-ink-subtle hover:text-ink"
+            >
+              Inbox settings: replies and targets
+            </summary>
+            <div className="flex flex-col gap-4 border-t border-hairline p-4">
+              {can("macros.manage") && <Macros />}
+              {can("queues.read") && <Targets />}
+            </div>
+          </details>
+        )}
       </Below>
     </AdminPage>
   );

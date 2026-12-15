@@ -120,7 +120,7 @@ export function ListAndRecord({
           <aside
             key={id}
             aria-label={label}
-            className="admin-table-window sticky top-0 min-w-0 overflow-y-auto rounded-card border border-hairline bg-surface-1 p-6"
+            className="admin-table-window sticky top-0 min-w-0 overflow-y-auto rounded-card border border-hairline bg-surface-1 p-4"
           >
             {record(id)}
           </aside>

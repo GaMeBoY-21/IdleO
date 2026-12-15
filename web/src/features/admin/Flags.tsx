@@ -39,7 +39,10 @@ export function Flags() {
                 <Row key={item.id}>
                   <Cell>
                     <span className="font-semibold">{item.id}</span>
-                    <span className="block text-caption text-ink-subtle">
+                    <span
+                      className="line-clamp-2 block max-w-prose text-caption whitespace-normal text-ink-subtle"
+                      title={item.description}
+                    >
                       {item.owner} · {item.description}
                     </span>
                   </Cell>

@@ -25,6 +25,9 @@ test.use({ baseURL: ADMIN_URL });
  * The API answers from fixtures; the journeys against the real stack are admin-roles.spec.ts.
  */
 
+/** The inbox's replies and targets are folded under the work; an admin opens them to change one. */
+const openInboxSettings = (page: Page) => page.getByTestId("inbox-settings").click();
+
 const USER = `/admin/users/?id=${admin.RENTER_ID}`;
 const HOST = `/admin/hosts/?id=${admin.HOST_ID}`;
 
@@ -407,6 +410,7 @@ const WRITES: Write[] = [
     write: "POST /queue/macros",
     screen: "/admin/inbox/",
     does: async (page) => {
+      await openInboxSettings(page);
       await page.locator('[name="name"]').fill("Fixed");
       await page.locator('[name="body"]').fill("Hello, it's fixed.");
       await press(page, "add");
@@ -417,6 +421,7 @@ const WRITES: Write[] = [
     screen: "/admin/inbox/",
     answers: { "/admin/v1/queue/macros": { json: { macros: [MACRO], nextCursor: null } } },
     does: async (page) => {
+      await openInboxSettings(page);
       await adminTable(page, "macros").getByTestId("change").click();
       await sheet(page);
     },
@@ -425,12 +430,16 @@ const WRITES: Write[] = [
     write: "POST /queue/macros/{id}/retire",
     screen: "/admin/inbox/",
     answers: { "/admin/v1/queue/macros": { json: { macros: [MACRO], nextCursor: null } } },
-    does: pressAndConfirm("retire"),
+    does: async (page) => {
+      await openInboxSettings(page);
+      await pressAndConfirm("retire")(page);
+    },
   },
   {
     write: "POST /queue/sla/{sla}",
     screen: "/admin/inbox/",
     does: async (page) => {
+      await openInboxSettings(page);
       await adminTable(page, "targets").getByTestId("change").first().click();
       await sheet(page);
     },
