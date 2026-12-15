@@ -51,7 +51,7 @@ export function HeldAccount() {
     <div className={`${FRAME} pt-2 md:pt-8`}>
       <div className="mx-auto flex w-full max-w-card flex-col gap-6">
         <PageTitle>Your account is suspended</PageTitle>
-        <Tile as="section" aria-labelledby="held-says" className="flex flex-col gap-4 md:p-6 xl:p-8">
+        <Tile as="section" aria-labelledby="held-says" className="flex flex-col gap-4 md:p-6">
           <SectionHeader id="held-says">What this means</SectionHeader>
           <p className="max-w-prose text-small text-ink-subtle">
             You can&apos;t book, upload or host while it is. You can still see and download everything we hold

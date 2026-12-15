@@ -57,12 +57,9 @@ export function YourData() {
       <Tile
         as="section"
         aria-labelledby="held-title"
-        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-8"
+        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-6"
       >
         <SectionHeader id="held-title">What we hold</SectionHeader>
-        <p className="mb-2 max-w-prose text-small text-ink-subtle">
-          Everything we keep about you. Correct your name in Profile; to change your email, contact us.
-        </p>
         {held.data ? (
           <Groups data={held.data} />
         ) : held.isError ? (
@@ -88,20 +85,17 @@ export function YourData() {
         )}
       </Tile>
       <div className="flex flex-col gap-4 xl:col-span-1">
-        <Tile as="section" aria-labelledby="download-title" className="flex flex-col gap-2 md:p-6 xl:p-8">
+        <Tile as="section" aria-labelledby="download-title" className="flex flex-col gap-2 md:p-6">
           <SectionHeader id="download-title">Download my data</SectionHeader>
           <p className="max-w-prose text-small text-ink-subtle">
-            One file with all of it, and links to your files that work for 7 days. We make it in the
-            background and email you when it&apos;s ready. You can ask once a day.
+            One file of everything, emailed when it&apos;s ready. Once a day.
           </p>
           <ExportBox exports={exports} />
         </Tile>
-        <Tile as="section" aria-labelledby="delete-title" className="flex flex-col gap-1 md:p-6 xl:p-8">
+        <Tile as="section" aria-labelledby="delete-title" className="flex flex-col gap-1 md:p-6">
           <SectionHeader id="delete-title">Delete my account</SectionHeader>
           <Link href="/account/delete/" className="flex min-h-touch items-center gap-2 hover:bg-surface-2">
-            <p className="flex-1 text-small text-ink-subtle">
-              What&apos;s erased, what we must keep, and the 7 days you have to change your mind.
-            </p>
+            <p className="flex-1 text-small text-ink-subtle">7 days to change your mind.</p>
             <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" strokeWidth={1.75} />
           </Link>
         </Tile>

@@ -41,7 +41,7 @@ export function Help() {
       <Tile
         as="section"
         aria-labelledby="write-title"
-        className="flex flex-col gap-2 md:p-6 xl:col-span-3 xl:p-8"
+        className="flex flex-col gap-2 md:p-6 xl:col-span-3 xl:p-6"
       >
         <SectionHeader id="write-title">Send us a message</SectionHeader>
         <p className="max-w-prose text-small text-ink-subtle">
@@ -52,7 +52,7 @@ export function Help() {
       <Tile
         as="section"
         aria-labelledby="sent-title"
-        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-8"
+        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-6"
       >
         <SectionHeader id="sent-title">Your messages</SectionHeader>
         {tickets.data ? (

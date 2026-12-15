@@ -61,7 +61,7 @@ export function Summary({
   const blocked = blockedWords(summary.blockedBy);
   const nextAvailable = summary.pending.find((session) => session.availableAt != null)?.availableAt;
   return (
-    <Tile as="section" aria-labelledby="payouts-title" className="flex flex-col gap-4 xl:p-8">
+    <Tile as="section" aria-labelledby="payouts-title" className="flex flex-col gap-4 xl:p-6">
       <SectionHeader id="payouts-title">Balance</SectionHeader>
       <StatGrid>
         <StatTile label={<>Available</>}>
@@ -149,7 +149,7 @@ export function SummarySkeleton() {
   const [year] = useState(() => financialYear(Date.now()));
   // The loaded tile's own structure, its figures waiting: the same title row, labels and lines, so the same height.
   return (
-    <Tile className="flex flex-col gap-4 xl:p-8" role="status" aria-label="Loading your payouts">
+    <Tile className="flex flex-col gap-4 xl:p-6" role="status" aria-label="Loading your payouts">
       <div className="flex items-baseline justify-between gap-2">
         <SectionHeader>Payouts</SectionHeader>
       </div>

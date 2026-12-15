@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const flow = nav.isFlow(pathname);
   const collapsed = useSidebarCollapsed();
   return (
-    <div className={cn("flex min-h-dvh flex-col", sidebarPush(collapsed))}>
+    <div className={cn("laptop-dense flex min-h-dvh flex-col", sidebarPush(collapsed))}>
       <a
         href="#main"
         className="sr-only z-toast rounded-control border border-hairline-strong bg-surface-2 px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:start-2"
@@ -112,7 +112,7 @@ export function ShellSkeleton({ children }: { children?: ReactNode }) {
 export function Page({ title, trail, children }: { title: string; trail?: Crumb[]; children: ReactNode }) {
   return (
     <div className={cn(FRAME, "pt-4 pb-8 md:pt-8 md:pb-12")}>
-      <div className="flex w-full max-w-form flex-col gap-6">
+      <div className="flex w-full max-w-form flex-col gap-6 xl:max-w-none">
         <PageHeader title={title} trail={trail} />
         {children}
       </div>

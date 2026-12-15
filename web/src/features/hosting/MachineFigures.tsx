@@ -52,9 +52,6 @@ export function GpuLine({ host }: { host: Host }) {
   );
 }
 
-/** Ratings show once this many renters have given one: a host's average never singles out one renter's rating. */
-export const RATINGS_SHOWN_FROM = 5;
-
 /**
  * What renters rated this machine (ADR 0028): "4.6 from 20+ ratings" once 5 or more have, from the last 90 days, else
  * when they will. The control plane works it out once a day and rounds the count down to a multiple of 5, so a change
@@ -75,7 +72,7 @@ export function RatingLine({ host }: { host: Host }) {
           </span>
         </>
       ) : (
-        `Ratings appear after ${RATINGS_SHOWN_FROM} sessions.`
+        "No ratings yet"
       )}
     </p>
   );
@@ -148,7 +145,6 @@ export function RightNow({ host }: { host: Host }) {
 export function PrivacyLine({ host }: { host: Host }) {
   return (
     <div className="flex flex-col gap-1 text-small text-ink-subtle">
-      <p>Renters never see who you are, and their work never touches your files.</p>
       <p>{uploadLine(host.uploadCapKbps)}</p>
     </div>
   );

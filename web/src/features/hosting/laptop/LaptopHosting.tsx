@@ -13,7 +13,7 @@ import { HOST_PATHS } from "@/sites/host/paths";
 /** The card: what a machine needs, and that a one-time code links it. */
 export function AddTile({ className }: { className?: string }) {
   return (
-    <TileLink href={HOST_PATHS.add} size="lg" className={cn("gap-4 xl:p-8", className)}>
+    <TileLink href={HOST_PATHS.add} size="lg" className={cn("gap-4 xl:p-6", className)}>
       <span
         aria-hidden="true"
         className="flex size-14 items-center justify-center rounded-control border border-hairline bg-surface-2"
@@ -45,7 +45,7 @@ export function LaptopPitch() {
         tone="raised"
         size="lg"
         aria-labelledby="pitch-title"
-        className="flex flex-col justify-between gap-6 md:col-span-6 xl:col-span-8 xl:min-h-96 xl:p-8"
+        className="flex flex-col justify-between gap-6 md:col-span-6 xl:col-span-8 xl:min-h-96 xl:p-6"
       >
         <PageTitle variant="panel-lg" id="pitch-title">
           Earn from the GPU you aren&apos;t using

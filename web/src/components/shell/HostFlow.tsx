@@ -46,7 +46,7 @@ export function HostFlow({
   const head =
     summary ??
     (title && (
-      <Tile tone="raised" size="lg" className="flex flex-col gap-2 xl:p-8">
+      <Tile tone="raised" size="lg" className="flex flex-col gap-2 xl:p-6">
         <PageTitle variant="panel">{title}</PageTitle>
         {lede && <p className="text-body text-ink-subtle">{lede}</p>}
       </Tile>

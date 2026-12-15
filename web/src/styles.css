@@ -43,6 +43,26 @@
   --text-body: 0.875rem;
 }
 
+/*
+ * A laptop reads denser than a phone (web/DESIGN.md "Laptop layout"): from 1200 px the signed-in sites take the scale a
+ * step down, as Linear, Vercel and Stripe do, so a screen holds a working amount without looking like a phone blown up.
+ * Phones and tablets keep the scale above; the website keeps it everywhere.
+ */
+@media (min-width: 75rem) {
+  .laptop-dense {
+    --text-body: 0.875rem;
+    --text-body--line-height: 1.375rem;
+    --text-card: 0.875rem;
+    --text-card--line-height: 1.375rem;
+    --text-section: 1rem;
+    --text-section--line-height: 1.5rem;
+    --text-title: 1.5rem;
+    --text-title--line-height: 2rem;
+    --text-hero: 2rem;
+    --text-hero--line-height: 2.5rem;
+  }
+}
+
 /* The phone's tab bar is 56 px, docked to the bottom edge above the home-indicator inset; content clears it. */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);

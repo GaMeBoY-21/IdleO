@@ -73,7 +73,7 @@ export function DeleteAccount() {
       <Tile
         as="section"
         aria-labelledby="what-title"
-        className="flex flex-col gap-2 md:p-6 xl:col-span-3 xl:p-8"
+        className="flex flex-col gap-2 md:p-6 xl:col-span-3 xl:p-6"
       >
         <SectionHeader id="what-title">What happens</SectionHeader>
         <p className="text-card font-semibold">We erase</p>
@@ -108,7 +108,7 @@ export function DeleteAccount() {
       <Tile
         as="section"
         aria-labelledby="delete-title"
-        className="flex flex-col gap-2 md:p-6 xl:col-span-2 xl:p-8"
+        className="flex flex-col gap-2 md:p-6 xl:col-span-2 xl:p-6"
       >
         <SectionHeader id="delete-title">Your account</SectionHeader>
         {standing.data ? (

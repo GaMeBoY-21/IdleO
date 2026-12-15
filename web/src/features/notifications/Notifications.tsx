@@ -1,8 +1,7 @@
-import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { itemsOf, unreadOf, useInbox, useMarkRead, type InboxItem } from "@/api/inbox";
 import { Page } from "@/components/shell/AppShell";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
@@ -14,7 +13,7 @@ import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
 
 /** A row is as tall whatever its words (its body always has room for two lines), so the list is its skeleton's height. */
-const ROW = "flex items-start gap-2 py-4";
+const ROW = "flex items-start gap-4 px-2 py-2 xl:items-center";
 
 /**
  * Notifications (ADR 0026): what the sessions and machines have told the person, newest first. Opening one goes to
@@ -34,30 +33,26 @@ export function Notifications() {
   return (
     <Page title="Notifications">
       {since !== null && <StaleNotice updatedAt={since} />}
-      {/* Drawn with the screen, not with the list: it is the largest thing there is at first paint (ADR 0018). */}
-      <p className="-mt-4 max-w-prose text-small text-ink-subtle">
-        What your sessions and laptops have told you, newest first. The same words go by email, for the kinds
-        you&apos;ve left on:{" "}
-        <Link href="/account/" className="underline">
-          choose them in Account
-        </Link>
-        .
-      </p>
       <Tile as="section" aria-labelledby="notifications-title" className="flex flex-col gap-1">
         <div className="flex min-h-touch items-center justify-between gap-2">
           <h2 id="notifications-title" className="text-section">
             {unread > 0 ? `${unread} unread` : "All read"}
           </h2>
-          <Button
-            variant="ghost"
-            disabled={unread === 0 || items.length === 0}
-            why="Everything here is read already."
-            busy={markRead.isPending}
-            onClick={() => items[0] && markRead.mutate({ upTo: items[0].id })}
-            data-testid="mark-read"
-          >
-            Mark all read
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link href="/account/" className={buttonClasses("ghost")}>
+              Email settings
+            </Link>
+            <Button
+              variant="ghost"
+              disabled={unread === 0 || items.length === 0}
+              why="Everything here is read already."
+              busy={markRead.isPending}
+              onClick={() => items[0] && markRead.mutate({ upTo: items[0].id })}
+              data-testid="mark-read"
+            >
+              Mark all read
+            </Button>
+          </div>
         </div>
         {markRead.isError && (
           <p className="text-small text-danger" role="alert">
@@ -114,16 +109,14 @@ export function Notifications() {
           >
             {[0, 1, 2].map((key) => (
               <div key={key} className={ROW}>
-                <span aria-hidden="true" className="mt-2 size-2 shrink-0" />
-                <div className="flex flex-1 flex-col gap-1">
-                  <SkeletonLine size="card" width="w-1/2" />
-                  <div className="min-h-10">
-                    <SkeletonLine size="small" width="w-full" />
-                    <SkeletonLine size="small" width="w-2/3" />
+                <span aria-hidden="true" className="mt-2 size-2 shrink-0 xl:mt-0" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1 xl:flex-row xl:gap-2">
+                  <SkeletonLine size="card" width="w-1/3" />
+                  <div className="min-h-10 flex-1 xl:min-h-0">
+                    <SkeletonLine size="small" width="w-1/2" />
                   </div>
-                  <SkeletonLine size="caption" width="w-1/4" />
                 </div>
-                <span aria-hidden="true" className="size-5 shrink-0" />
+                <SkeletonLine size="caption" width="w-16" />
               </div>
             ))}
           </div>
@@ -140,23 +133,32 @@ function Row({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
       <AppLink href={item.link} site={item.site} onClick={onOpen} className={cn(ROW, "hover:bg-surface-2")}>
         <span
           aria-hidden="true"
-          className={cn("mt-2 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-live")}
+          className={cn(
+            "mt-2 size-2 shrink-0 rounded-full xl:mt-0",
+            item.read ? "bg-transparent" : "bg-live",
+          )}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className={cn("truncate text-card", item.read ? "font-medium" : "font-semibold")}>
+        {/* A phone: the title over its line. A laptop: one line, as an inbox is, the whole of it on hover. */}
+        <div
+          className="flex min-w-0 flex-1 flex-col gap-1 xl:flex-row xl:items-baseline xl:gap-2"
+          title={item.body}
+        >
+          <p
+            className={cn(
+              "shrink-0 truncate text-card xl:max-w-1/2",
+              item.read ? "text-ink-muted" : "font-semibold",
+            )}
+          >
             {item.read ? null : <span className="sr-only">Unread: </span>}
             {item.title}
           </p>
-          <p className="line-clamp-2 min-h-10 text-small text-ink-subtle">{item.body}</p>
-          <p className="text-caption text-ink-subtle first-letter:">
-            <RelativeTime value={item.createdAt} />
+          <p className="line-clamp-2 min-h-10 text-small text-ink-subtle xl:line-clamp-none xl:min-h-0 xl:truncate">
+            {item.body}
           </p>
         </div>
-        <ChevronRight
-          aria-hidden="true"
-          className="mt-1 size-5 shrink-0 text-ink-subtle"
-          strokeWidth={1.75}
-        />
+        <p className="shrink-0 text-caption text-ink-subtle tabular">
+          <RelativeTime value={item.createdAt} />
+        </p>
       </AppLink>
     </li>
   );

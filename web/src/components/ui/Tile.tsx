@@ -27,7 +27,7 @@ export type TileSize = "md" | "lg" | "feature";
 export function tileClasses(tone: TileTone = "panel", size: TileSize = "md") {
   return cn(
     size === "feature" ? "rounded-panel p-6 shadow-lift xl:px-8 xl:py-8" : "rounded-card",
-    size === "lg" ? "p-6 xl:p-8" : size === "md" ? "p-4" : "",
+    size === "lg" ? "p-6" : size === "md" ? "p-4" : "",
     surfaces[tone],
   );
 }

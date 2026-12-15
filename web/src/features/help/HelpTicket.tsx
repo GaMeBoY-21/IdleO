@@ -40,7 +40,7 @@ export function HelpTicket() {
       title={ticket ? `Message ${ticketNumber(ticket.number)}` : "Message"}
     >
       {since !== null && <StaleNotice updatedAt={since} />}
-      <Tile as="section" aria-labelledby="thread-title" className="flex flex-col gap-2 md:p-6 xl:p-8">
+      <Tile as="section" aria-labelledby="thread-title" className="flex flex-col gap-2 md:p-6">
         <SectionHeader id="thread-title">{topic ?? " "}</SectionHeader>
         {thread.data && ticket ? (
           <>

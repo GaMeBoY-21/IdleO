@@ -211,15 +211,11 @@ test.describe("one laptop", () => {
     // What 23 renters rated it, as a figure and never who (ADR 0028).
     // A screen reader hears "Rated 4.6 out of 5 from 20+ ratings"; the screen shows the star, 4.6 and the count.
     await expect(page.getByText(words(/4\.6 out of 5 from 20\+ ratings/))).toBeVisible();
-    await expect(page.getByText(words(/Ratings appear after/))).toHaveCount(0);
+    await expect(page.getByText(words("No ratings yet"))).toHaveCount(0);
     await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
     await expect(page.getByText(words(/^69°C of 85°C limit · 93% busy/))).toBeVisible();
     await expect(region(page, "right-now")).toHaveAttribute("data-state", "running");
     await expect(region(page, "right-now")).toContainText(words("earned so far · you keep 80%"));
-    // What every owner is promised, word for word.
-    await expect(
-      page.getByText(words("Renters never see who you are, and their work never touches your files.")),
-    ).toBeVisible();
     // How much of the owner's upload a job may use (ADR 0038): half of what the host app measured.
     await expect(page.getByText(words("Jobs use at most 25 Mbit/s of your upload."))).toBeVisible();
     await expect(linkTo(page, `/laptop/price/?id=${hosting.hostRunning.id}`)).toContainText(
@@ -356,7 +352,7 @@ test.describe("one laptop", () => {
   test("paused: when it ends, and Resume", async ({ page }, info) => {
     await open(page, at(hosting.hostPaused));
     // Too few ratings to show an average.
-    await expect(page.getByText(words("Ratings appear after 5 sessions."))).toBeVisible();
+    await expect(page.getByText(words("No ratings yet"))).toBeVisible();
     // No speed check has reached the server yet for this one.
     await expect(page.getByText(words(/Jobs use a little of your upload/))).toBeVisible();
     // Until when, and what happens to a running session: the words are the point.

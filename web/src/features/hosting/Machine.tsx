@@ -48,7 +48,7 @@ export function Machine() {
 
   if (id === null) {
     return (
-      <HostFlow back={HOST_PATHS.home} backLabel="Hosting">
+      <HostFlow back={HOST_PATHS.laptops} backLabel="Laptops">
         <PageTitle hidden>Laptop</PageTitle>
         <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>
       </HostFlow>
@@ -60,7 +60,7 @@ export function Machine() {
       host.error instanceof ApiError &&
       (host.error.status === 404 || host.error.status === 410);
     return (
-      <HostFlow back={HOST_PATHS.home} backLabel="Hosting">
+      <HostFlow back={HOST_PATHS.laptops} backLabel="Laptops">
         <PageTitle hidden>Laptop</PageTitle>
         {host.isError ? (
           gone ? (
@@ -88,11 +88,11 @@ export function Machine() {
   const listing = machine.listing;
   return (
     <HostFlow
-      back={HOST_PATHS.home}
-      backLabel="Hosting"
+      back={HOST_PATHS.laptops}
+      backLabel="Laptops"
       className="xl:grid xl:grid-cols-2 xl:items-start"
       summary={
-        <Tile tone="raised" size="lg" className="flex flex-col gap-2 xl:p-8">
+        <Tile tone="raised" size="lg" className="flex flex-col gap-2 xl:p-6">
           <StatusChip domain="machine" state={state.kind} label={state.label} testId="machine-chip" />
           <PageTitle variant="panel">{machine.name}</PageTitle>
           <p className="min-h-5 text-small text-ink-subtle">

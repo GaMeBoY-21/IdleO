@@ -115,7 +115,7 @@ export function DemandTile({
   const band = usePriceBand(host?.id ?? "", enabled && host !== undefined);
   const busiest = demand.data?.hours.reduce((top, hour) => (hour.asked > top.asked ? hour : top));
   return (
-    <Tile as="section" aria-labelledby="demand-title" className={cn("flex flex-col gap-2 xl:p-8", className)}>
+    <Tile as="section" aria-labelledby="demand-title" className={cn("flex flex-col gap-2 xl:p-6", className)}>
       <SectionHeader id="demand-title">Demand for your GPU</SectionHeader>
       {host === undefined ? (
         <p className="text-small text-ink-subtle">Link a laptop, and when renters want its GPU shows here.</p>
@@ -162,7 +162,7 @@ export function ScoreTile({
   className?: string;
 }) {
   return (
-    <Tile as="section" aria-labelledby="score-title" className={cn("flex flex-col gap-2 xl:p-8", className)}>
+    <Tile as="section" aria-labelledby="score-title" className={cn("flex flex-col gap-2 xl:p-6", className)}>
       <SectionHeader id="score-title">Host score</SectionHeader>
       {host ? (
         <>
@@ -195,7 +195,7 @@ export function RecentPayoutsTile({ enabled }: { enabled: boolean }) {
     <Tile
       as="section"
       aria-labelledby="recent-payouts-title"
-      className="flex flex-col gap-1 md:col-span-3 xl:col-span-3 xl:min-h-host-panel xl:p-8"
+      className="flex flex-col gap-1 md:col-span-3 xl:col-span-3 xl:min-h-host-panel xl:p-6"
     >
       <SectionHeader
         id="recent-payouts-title"
@@ -240,7 +240,7 @@ export function HelpTile({ className }: { className?: string }) {
     { href: HOST_PATHS.help, label: "All help" },
   ];
   return (
-    <Tile as="section" aria-labelledby="help-title" className={cn("flex flex-col gap-1 xl:p-8", className)}>
+    <Tile as="section" aria-labelledby="help-title" className={cn("flex flex-col gap-1 xl:p-6", className)}>
       <SectionHeader id="help-title">Help</SectionHeader>
       <ul className="flex flex-col divide-y divide-hairline">
         {links.map((link) => (

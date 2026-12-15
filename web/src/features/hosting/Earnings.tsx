@@ -113,7 +113,7 @@ export function Earnings() {
 /** The last 8 weeks as bars, and where the payouts are. */
 function WeeksTile({ owner }: { owner: OwnerEarnings }) {
   return (
-    <Tile as="section" aria-labelledby="weeks-title" className="flex flex-col gap-2 xl:p-8">
+    <Tile as="section" aria-labelledby="weeks-title" className="flex flex-col gap-2 xl:p-6">
       <SectionHeader
         id="weeks-title"
         action={
@@ -138,7 +138,7 @@ function Totals({ owner, heading = false }: { owner: OwnerEarnings; heading?: bo
       as="section"
       aria-label="Totals"
       data-testid="totals"
-      className="flex flex-col gap-4 xl:p-8"
+      className="flex flex-col gap-4 xl:p-6"
     >
       <div className="flex flex-col gap-1">
         <p className="text-small font-semibold text-ink-subtle">All laptops, in total</p>
@@ -214,7 +214,7 @@ function TotalsSkeleton() {
     <Tile
       tone="raised"
       size="lg"
-      className="flex flex-col gap-4 xl:p-8"
+      className="flex flex-col gap-4 xl:p-6"
       role="status"
       aria-label="Loading your earnings"
     >

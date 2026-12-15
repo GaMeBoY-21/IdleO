@@ -31,7 +31,7 @@ const TROUBLES = [
 /** The questions hosts ask first, the earn page's own list, each opening in place. */
 function Questions() {
   return (
-    <Tile as="section" aria-labelledby="questions-title" className="flex flex-col gap-1 xl:col-span-3 xl:p-8">
+    <Tile as="section" aria-labelledby="questions-title" className="flex flex-col gap-1 xl:col-span-3 xl:p-6">
       <SectionHeader id="questions-title">Questions hosts ask</SectionHeader>
       <div className="grid grid-cols-1 gap-x-6 xl:grid-cols-2">
         {HOST_QUESTIONS.map((item) => (

@@ -72,7 +72,7 @@ export function DataTable({
 }
 
 export function DataRow({ children, className }: { children: ReactNode; className?: string }) {
-  return <tr className={cn("h-11 hover:bg-surface-2", className)}>{children}</tr>;
+  return <tr className={cn("h-11 hover:bg-surface-2 xl:h-9", className)}>{children}</tr>;
 }
 
 export function DataCell({

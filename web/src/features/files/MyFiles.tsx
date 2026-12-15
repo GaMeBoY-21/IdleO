@@ -127,7 +127,7 @@ type Upload = components["schemas"]["UploadResponse"];
 function FilesSummary({ uploads }: { uploads: Upload[] | undefined }) {
   const next = uploads ? [...uploads].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0] : undefined;
   return (
-    <Tile as="section" aria-labelledby="files-summary-title" className="flex flex-col gap-2 xl:p-8">
+    <Tile as="section" aria-labelledby="files-summary-title" className="flex flex-col gap-2 xl:p-6">
       <SectionHeader id="files-summary-title">Kept for you</SectionHeader>
       <StatGrid>
         <StatTile label="Uploads">{uploads ? uploads.length : "…"}</StatTile>
@@ -147,7 +147,7 @@ function FilesSummary({ uploads }: { uploads: Upload[] | undefined }) {
 /** The three ways a kept file is used again, and the way to start: words that are always true, so drawn at once. */
 function UseAgain() {
   return (
-    <Tile as="section" aria-labelledby="use-again-title" className="flex flex-col gap-4 xl:p-8">
+    <Tile as="section" aria-labelledby="use-again-title" className="flex flex-col gap-4 xl:p-6">
       <SectionHeader id="use-again-title">Use them again</SectionHeader>
       <ol className="flex list-decimal flex-col gap-2 ps-4 text-small text-ink-subtle">
         <li>On Book, choose From My files for an input: nothing is uploaded again.</li>

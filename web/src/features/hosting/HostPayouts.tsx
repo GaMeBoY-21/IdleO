@@ -67,7 +67,7 @@ function WeeksOnTheWay({ enabled }: { enabled: boolean }) {
   const earnings = useEarnings(false, enabled);
   const owner = earnings.data?.pages[0];
   return (
-    <Tile as="section" aria-labelledby="weeks-paid-title" className="flex flex-col gap-2 xl:p-8">
+    <Tile as="section" aria-labelledby="weeks-paid-title" className="flex flex-col gap-2 xl:p-6">
       <SectionHeader id="weeks-paid-title">Earned, the last 8 weeks</SectionHeader>
       <div className="h-18">{owner ? <WeeksBars weeks={owner.weeks} /> : <BarsSkeleton count={8} />}</div>
     </Tile>
@@ -94,7 +94,7 @@ function WhereTile({ enabled }: { enabled: boolean }) {
         ]
     : null;
   return (
-    <Tile as="section" aria-labelledby="where-title" className="flex flex-col gap-2 xl:p-8">
+    <Tile as="section" aria-labelledby="where-title" className="flex flex-col gap-2 xl:p-6">
       <SectionHeader
         id="where-title"
         action={

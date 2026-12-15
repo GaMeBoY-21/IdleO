@@ -12,7 +12,7 @@ import { laptopPath } from "@/sites/host/paths";
 export function WhatEachNeeds({ machines }: { machines: Host[] | undefined }) {
   const now = useNow("half-minute");
   return (
-    <Tile as="section" aria-labelledby="needs-title" className="flex flex-col gap-1 xl:col-span-3 xl:p-8">
+    <Tile as="section" aria-labelledby="needs-title" className="flex flex-col gap-1 xl:col-span-3 xl:p-6">
       <SectionHeader id="needs-title">Your laptops</SectionHeader>
       {machines && machines.length === 0 ? (
         <p className="text-small text-ink-subtle">No laptop linked yet. Download the app above to add one.</p>
