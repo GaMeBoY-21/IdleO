@@ -57,7 +57,7 @@ export function Tax() {
                   <Cell>
                     <ActionButton
                       permission="tax.export"
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => setAsking(file.name)}
                     >
                       Ask for it

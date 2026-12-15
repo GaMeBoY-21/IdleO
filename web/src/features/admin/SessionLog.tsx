@@ -35,7 +35,7 @@ export function SessionLog({ sessionId, purpose }: { sessionId: string; purpose:
           <ActionButton
             data-testid="read-the-log"
             permission="sessions.log.read"
-            variant="ghost"
+            variant="secondary"
             onClick={() => setAsking(true)}
           >
             Read the log

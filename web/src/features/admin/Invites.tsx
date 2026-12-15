@@ -69,7 +69,7 @@ export function Invites() {
       <ActionButton
         data-testid="make-invite-codes"
         permission="invites.create"
-        variant="ghost"
+        variant="secondary"
         className="self-start"
         onClick={() => {
           setMaking(true);

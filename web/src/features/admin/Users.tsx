@@ -253,7 +253,7 @@ function UserRecord({ id }: { id: string }) {
                 <ActionButton
                   data-testid="reinstate"
                   permission="users.unsuspend"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => open("unsuspend")}
                 >
                   Reinstate
@@ -262,7 +262,7 @@ function UserRecord({ id }: { id: string }) {
                 <ActionButton
                   data-testid="suspend"
                   permission="users.suspend"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => open("suspend")}
                   disabled={found.status !== "active"}
                 >
@@ -272,7 +272,7 @@ function UserRecord({ id }: { id: string }) {
               <ActionButton
                 data-testid="sign-out-everywhere"
                 permission="users.suspend"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setSigningOut(true)}
                 disabled={found.status === "erased"}
               >
@@ -281,17 +281,17 @@ function UserRecord({ id }: { id: string }) {
               <ActionButton
                 data-testid="grant-credit"
                 permission="money.adjust"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => open("grant")}
               >
                 Grant credit
               </ActionButton>
-              <Link href={`/admin/sessions/?user=${found.id}`} className={buttonClasses("ghost")}>
+              <Link href={`/admin/sessions/?user=${found.id}`} className={buttonClasses("secondary")}>
                 Their sessions
               </Link>
               <Link
                 href={`/admin/ledger/?account=renter_wallet&owner=${found.id}`}
-                className={buttonClasses("ghost")}
+                className={buttonClasses("secondary")}
               >
                 Their wallet in the ledger
               </Link>

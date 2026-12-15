@@ -7,7 +7,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
+import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 
 import { recordHref } from "./links";
@@ -197,7 +197,7 @@ export function QueryView<T>({
       {isEmpty?.(query.data) ? empty : children(query.data)}
       {"hasNextPage" in query && query.hasNextPage && (
         <Button
-          variant="ghost"
+          variant="secondary"
           className="self-start"
           busy={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
@@ -245,7 +245,7 @@ export function PagedView<P, T>({
       {rows.length === 0 ? empty : children(rows)}
       {query.hasNextPage && (
         <Button
-          variant="ghost"
+          variant="secondary"
           className="self-start"
           busy={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
@@ -264,7 +264,13 @@ export function Problem({ error }: { error: unknown }) {
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <EmptyState title={title}>{children}</EmptyState>;
+  // A quiet line in the middle of its card, with what it means said beside it, never a bare sentence at the edge.
+  return (
+    <div className="flex flex-col items-center gap-1 py-8 text-center" data-testid="empty">
+      <p className="text-small font-medium text-ink">{title}</p>
+      {children && <p className="max-w-prose text-caption text-ink-subtle">{children}</p>}
+    </div>
+  );
 }
 
 /** A row's record address that keeps the list as it stands (its filters and order), so the record opens beside it. */

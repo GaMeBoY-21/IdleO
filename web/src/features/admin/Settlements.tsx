@@ -84,7 +84,7 @@ function SettlementList() {
         <ActionButton
           data-testid="fetch-a-day-now"
           permission="reconciliation.run"
-          variant="ghost"
+          variant="secondary"
           onClick={() => setFetching(true)}
         >
           Fetch a day now
@@ -263,7 +263,7 @@ function Items() {
                     <ActionButton
                       data-testid="resolve"
                       permission="recon.resolve"
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => {
                         setResolution("known_difference");
                         setAdjustment("");

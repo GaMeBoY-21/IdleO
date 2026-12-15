@@ -264,7 +264,7 @@ function TicketRecord({ id }: { id: string }) {
                     data-testid="mark"
                     permission="tickets.reply"
                     key={status}
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => setChanging(status)}
                   >
                     Mark {STATUS[status]?.toLowerCase()}
@@ -408,7 +408,7 @@ function PrivacyRequest({ userId, onExport }: { userId: string; onExport: () => 
         <ActionButton
           data-testid="start-an-export"
           permission="privacy.export"
-          variant="ghost"
+          variant="secondary"
           onClick={onExport}
         >
           Start an export

@@ -378,7 +378,7 @@ export function RecordNotes({ subject, id }: { subject: NoteSubject; id: string 
             <Button
               data-testid="add-the-note"
               type="submit"
-              variant="ghost"
+              variant="secondary"
               busy={busy}
               className="self-start"
             >

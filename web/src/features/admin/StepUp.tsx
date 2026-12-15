@@ -102,7 +102,7 @@ export function StepUp({ passkeys }: { passkeys: number }) {
         )}
         <Problem error={error} />
         <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-          <Button variant="ghost" onClick={decline}>
+          <Button variant="secondary" onClick={decline}>
             Cancel
           </Button>
           <Button type="submit" busy={busy}>

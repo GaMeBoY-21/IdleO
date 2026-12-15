@@ -138,7 +138,7 @@ function Rollouts() {
                       <ActionButton
                         data-testid="pause"
                         permission="rollouts.pause"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => setActing({ rollout: item, action: "pause" })}
                       >
                         Pause
@@ -365,7 +365,7 @@ function Hosts() {
       <div className="flex justify-end">
         <ActionButton
           permission="notices.publish"
-          variant="ghost"
+          variant="secondary"
           onClick={() => setNotifying(owners)}
           disabled={owners.length === 0}
           why="No laptops match, so there's no one to notify."

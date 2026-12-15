@@ -145,7 +145,7 @@ function Passkeys() {
           />
           <Button
             data-testid="add-a-passkey"
-            variant="ghost"
+            variant="secondary"
             busy={busy}
             disabled={name.trim() === ""}
             why="Name it first, so you can tell your passkeys apart."
@@ -384,7 +384,7 @@ function TagVocabulary() {
             ["danger", "Needs care"],
           ]}
         />
-        <Button data-testid="add-or-change-the" type="submit" variant="ghost">
+        <Button data-testid="add-or-change-the" type="submit" variant="secondary">
           Add or change the tag
         </Button>
       </form>

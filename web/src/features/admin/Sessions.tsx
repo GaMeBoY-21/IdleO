@@ -278,7 +278,7 @@ function SessionRecord({ id }: { id: string }) {
               {(summary.state === "RUNNING" || summary.state === "FINISHING") && (
                 <ActionButton
                   permission="sessions.stop"
-                  variant="ghost"
+                  variant="secondary"
                   className="self-start"
                   onClick={() => setStopping(true)}
                   disabled={summary.state === "FINISHING"}

@@ -351,7 +351,7 @@ function HostRecord({ id }: { id: string }) {
               <ActionButton
                 data-testid="activate"
                 permission="hosts.activate"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setAction("activate")}
                 disabled={found.status === "active" || found.status === "removed"}
                 why={found.status === "active" ? "It's active already." : "It was removed."}
@@ -361,7 +361,7 @@ function HostRecord({ id }: { id: string }) {
               <ActionButton
                 data-testid="suspend"
                 permission="hosts.suspend"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setAction("suspend")}
                 disabled={found.status === "suspended" || found.status === "removed"}
                 why={found.status === "suspended" ? "It's suspended already." : "It was removed."}
@@ -371,7 +371,7 @@ function HostRecord({ id }: { id: string }) {
               <ActionButton
                 data-testid="revoke"
                 permission="hosts.certificates.revoke"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setAction("revoke-certificates")}
                 disabled={found.certificates.every((certificate) => certificate.revokedAt !== null)}
                 why="Every certificate it has is revoked already."
@@ -381,13 +381,13 @@ function HostRecord({ id }: { id: string }) {
               <ActionButton
                 data-testid="run-self-test"
                 permission="hosts.self-test"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setAction("run-self-test")}
                 disabled={!selfTest.data?.canRun}
               >
                 Run self-test
               </ActionButton>
-              <Link href={`/admin/sessions/?host=${found.id}`} className={buttonClasses("ghost")}>
+              <Link href={`/admin/sessions/?host=${found.id}`} className={buttonClasses("secondary")}>
                 Sessions it ran
               </Link>
             </div>

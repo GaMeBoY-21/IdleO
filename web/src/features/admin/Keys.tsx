@@ -237,7 +237,7 @@ function KeysPanel({
           {HANDBOOK.title}
         </a>
       </section>
-      <Button variant="ghost" onClick={() => onOpenChange(false)}>
+      <Button variant="secondary" onClick={() => onOpenChange(false)}>
         Close
       </Button>
     </Sheet>
@@ -248,7 +248,7 @@ function KeysPanel({
 export function HelpButton() {
   const keys = useContext(Keys);
   return (
-    <Button variant="ghost" onClick={() => keys?.openHelp()} className="justify-between">
+    <Button variant="secondary" onClick={() => keys?.openHelp()} className="justify-between">
       Keys and help
       <kbd className="hidden text-caption text-ink-tertiary md:inline">?</kbd>
     </Button>

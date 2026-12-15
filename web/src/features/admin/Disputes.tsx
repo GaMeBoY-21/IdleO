@@ -184,7 +184,7 @@ function DisputeRecord({ id }: { id: string }) {
                 <ActionButton
                   data-testid="no-refund"
                   permission="disputes.decide"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => setAction("none")}
                 >
                   No refund

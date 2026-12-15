@@ -207,7 +207,7 @@ function Standing() {
         <ActionButton
           data-testid="check-the-chain"
           permission="audit.read"
-          variant="ghost"
+          variant="secondary"
           busy={checking}
           onClick={() => void check()}
         >

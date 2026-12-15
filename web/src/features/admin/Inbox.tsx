@@ -504,7 +504,7 @@ function Macros() {
           onChange={(body) => setForm({ ...form, body })}
           width="w-96"
         />
-        <Button data-testid="add" type="submit" variant="ghost">
+        <Button data-testid="add" type="submit" variant="secondary">
           Add
         </Button>
       </form>

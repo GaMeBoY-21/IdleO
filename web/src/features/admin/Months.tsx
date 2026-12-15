@@ -77,7 +77,7 @@ export function Months() {
                       <ActionButton
                         data-testid="reopen"
                         permission="periods.close"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => setActing({ period, action: "reopen" })}
                       >
                         Reopen

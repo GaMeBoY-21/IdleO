@@ -256,7 +256,7 @@ export function ListBar({
           )}
         </details>
         {can("export.create") && (
-          <Button data-testid="export-csv" variant="ghost" onClick={() => setExporting(true)}>
+          <Button data-testid="export-csv" variant="secondary" onClick={() => setExporting(true)}>
             Export CSV
           </Button>
         )}

@@ -212,7 +212,7 @@ function LearnableBuilds({ found, itemId }: { found: AbuseDetail; itemId: string
             ) : (
               <ActionButton
                 permission="abuse.blocklist"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setAdding({ sha256: signal.sha256, name: signal.detail })}
                 data-testid="add-to-blocklist"
               >
@@ -293,7 +293,7 @@ function WaitingBuilds() {
                 <Cell>
                   <ActionButton
                     permission="abuse.blocklist"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => setRemoving(entry)}
                     data-testid="take-back"
                   >
@@ -356,7 +356,7 @@ function AbuseRecord({ id }: { id: string }) {
                 {found.item.state === "open" && (
                   <ActionButton
                     permission="abuse.decide"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => setDeciding("confirm")}
                   >
                     Keep the suspension
@@ -366,7 +366,7 @@ function AbuseRecord({ id }: { id: string }) {
                   <ActionButton
                     data-testid="confirm-and-ban"
                     permission="abuse.decide"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => setDeciding("ban")}
                   >
                     Confirm and ban
@@ -469,7 +469,7 @@ function AbuseRecord({ id }: { id: string }) {
                   data-testid="add-the-note"
                   permission="abuse.decide"
                   type="submit"
-                  variant="ghost"
+                  variant="secondary"
                   busy={saving}
                   className="self-start"
                 >

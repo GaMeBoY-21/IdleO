@@ -242,7 +242,7 @@ export function ActionSheet({
           <Problem error={error} />
           <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
             <SheetClose asChild>
-              <Button variant="ghost" data-testid="keep">
+              <Button variant="secondary" data-testid="keep">
                 Cancel
               </Button>
             </SheetClose>

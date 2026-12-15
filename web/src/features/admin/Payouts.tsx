@@ -118,13 +118,13 @@ function RunsAndPayouts() {
       title="Runs and payouts"
       action={
         <div className="flex gap-2">
-          <ActionButton permission="payouts.release" variant="ghost" onClick={() => setRetrying("")}>
+          <ActionButton permission="payouts.release" variant="secondary" onClick={() => setRetrying("")}>
             Pay one person now
           </ActionButton>
           <ActionButton
             data-testid="prepare-a-batch-now"
             permission="payouts.run"
-            variant="ghost"
+            variant="secondary"
             onClick={() => setRunning(true)}
           >
             Prepare a batch now
@@ -356,7 +356,7 @@ function Reconciliation() {
         <ActionButton
           data-testid="run-a-day-now"
           permission="reconciliation.run"
-          variant="ghost"
+          variant="secondary"
           onClick={() => setRunning(true)}
         >
           Run a day now
@@ -552,7 +552,7 @@ function Batch({ id }: { id: string }) {
                 <ActionButton
                   data-testid="refresh-the-preview"
                   permission="payouts.run"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => setActing("refresh")}
                 >
                   Refresh the preview

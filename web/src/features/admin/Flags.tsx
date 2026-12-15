@@ -95,7 +95,7 @@ export function Flags() {
                     {item.paused && item.held ? null : item.paused ? (
                       <ActionButton
                         permission="flags.change"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => setActing({ flag: item, action: "resume" })}
                         data-testid="resume"
                       >

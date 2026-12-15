@@ -114,7 +114,7 @@ function BroadcastList() {
                     <ActionButton
                       data-testid="cancel"
                       permission="broadcasts.send"
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() =>
                         setCancelling({ id: item.id, subject: item.subject, version: item.version })
                       }

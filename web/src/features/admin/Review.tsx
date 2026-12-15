@@ -120,7 +120,7 @@ export function Review() {
                       <ActionButton
                         data-testid="charge"
                         permission="review.charge"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => setDeciding({ minute, charge: true })}
                       >
                         Charge
@@ -132,7 +132,7 @@ export function Review() {
                       <ActionButton
                         data-testid="waive"
                         permission="review.waive"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => setDeciding({ minute, charge: false })}
                       >
                         Waive

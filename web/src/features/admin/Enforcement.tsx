@@ -73,7 +73,7 @@ export function UserEnforcement({ id }: { id: string }) {
         <ActionButton
           data-testid="take-a-step"
           permission="enforcement.apply"
-          variant="ghost"
+          variant="secondary"
           onClick={() => setTaking(true)}
         >
           Take a step
@@ -369,7 +369,7 @@ function AppealRecord({ id }: { id: string }) {
                 <ActionButton
                   data-testid="keep-the-decision"
                   permission="appeals.decide"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => setOutcome("uphold")}
                 >
                   Keep the decision
@@ -377,7 +377,7 @@ function AppealRecord({ id }: { id: string }) {
                 <ActionButton
                   data-testid="reverse"
                   permission="appeals.decide"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => setOutcome("reverse")}
                 >
                   Reverse it

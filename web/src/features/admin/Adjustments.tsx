@@ -246,7 +246,7 @@ function Ask() {
               {legs.length > 2 && (
                 <Button
                   data-testid="remove"
-                  variant="ghost"
+                  variant="secondary"
                   onClick={() => setLegs(legs.filter((_, at) => at !== index))}
                 >
                   Remove
@@ -256,7 +256,7 @@ function Ask() {
           ))}
           <div>
             <Button
-              variant="ghost"
+              variant="secondary"
               onClick={() =>
                 setLegs([
                   ...legs,
@@ -404,7 +404,7 @@ function Posted() {
                     <ActionButton
                       data-testid="reverse"
                       permission="money.adjust"
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => {
                         setReference("");
                         setReversing(adjustment);

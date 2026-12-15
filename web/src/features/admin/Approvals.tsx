@@ -148,7 +148,7 @@ export function Approvals() {
                         <ActionButton
                           data-testid="approve"
                           permission={request.permission}
-                          variant="ghost"
+                          variant="secondary"
                           onClick={() => setDeciding({ request, kind: "approve" })}
                         >
                           Approve
@@ -174,7 +174,7 @@ export function Approvals() {
                     {request.downloadable && (
                       <Button
                         data-testid="fetch-the-file"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => void download(request)}
                       >
                         Fetch the file, once

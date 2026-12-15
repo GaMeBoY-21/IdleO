@@ -41,7 +41,7 @@ function Reconciliation() {
         <ActionButton
           data-testid="run-the-check-now"
           permission="reconciliation.run"
-          variant="ghost"
+          variant="secondary"
           onClick={() => setRunning(true)}
         >
           Run the check now

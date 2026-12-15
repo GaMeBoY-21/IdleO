@@ -239,7 +239,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         >
           <Button
             data-testid="menu"
-            variant="ghost"
+            variant="secondary"
             className="md:hidden"
             aria-expanded={menuOpen}
             aria-controls="admin-sections"
@@ -286,7 +286,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             <HelpButton />
           </div>
         </div>
-        <main className="mx-auto w-full max-w-content min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
+        <main className="w-full min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
       </div>
       <Toasts />
     </div>

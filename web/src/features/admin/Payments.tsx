@@ -210,7 +210,7 @@ function Reconciliation() {
         <ActionButton
           data-testid="run-a-day-now"
           permission="reconciliation.run"
-          variant="ghost"
+          variant="secondary"
           onClick={() => setRunning(true)}
         >
           Run a day now

@@ -126,7 +126,7 @@ export function BulkBar({
         {kind !== "close" && (
           <SmallField label={fieldLabel[kind] ?? "Value"} name="value" value={value} onChange={setValue} />
         )}
-        <Button data-testid="preview" variant="ghost" onClick={() => void look()}>
+        <Button data-testid="preview" variant="secondary" onClick={() => void look()}>
           Preview
         </Button>
         <Button variant="quiet" onClick={onDone}>
