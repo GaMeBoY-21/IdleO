@@ -17,7 +17,7 @@ import { HOST_QUESTIONS } from "@/site/host-questions";
 import { HELP_VIRTUALIZATION } from "@/site/paths";
 import { useHosts } from "@/api/hosting";
 import { DownloadButton } from "./AddMachine";
-import { WhatEachNeeds } from "./laptop/AtAGlance";
+import { WhatEachNeeds } from "./laptop/WhatEachNeeds";
 
 const ROW = "flex min-h-touch items-center gap-2 py-4 text-body hover:underline";
 

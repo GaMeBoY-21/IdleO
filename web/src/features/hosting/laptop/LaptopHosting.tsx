@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Tile, TileLink } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { DemandTile, EarningsHero, HelpTile, RecentPayoutsTile, ScoreTile } from "./HomeCards";
-import { MachineTile } from "./MachineTile";
+import { LaptopTable } from "./LaptopTable";
 import { HOST_PATHS } from "@/sites/host/paths";
 
 /** The card: what a machine needs, and that a one-time code links it. */
@@ -90,17 +90,12 @@ export function LaptopHosting({
       {machines === undefined ? (
         <>
           <span role="status" aria-label="Loading your laptops" className="sr-only" />
-          <Skeleton tile className="h-service-card md:col-span-3 xl:col-span-4 xl:h-host-machine" />
-          <Skeleton tile className="h-service-card md:col-span-3 xl:col-span-4 xl:h-host-machine" />
+          <Skeleton tile className="h-panel md:col-span-6 xl:col-span-12" />
         </>
       ) : (
-        machines.map((host) => (
-          <MachineTile
-            key={host.id}
-            host={host}
-            className="md:col-span-3 xl:col-span-4 xl:min-h-host-machine"
-          />
-        ))
+        machines.length > 0 && (
+          <LaptopTable machines={machines} enabled={enabled} className="md:col-span-6 xl:col-span-12" />
+        )
       )}
       <DemandTile host={first} enabled={enabled} />
       <ScoreTile host={first} />
