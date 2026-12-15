@@ -324,7 +324,11 @@ function Panels({ figures }: { figures: ControlRoom }) {
         </Panel>
         <Panel title="Health" at={figures.computedAt.health} stale={stale("health")}>
           {figures.health.length === 0 && <Empty title="No check has reported yet" />}
-          <ul aria-label="The control plane's checks" data-testid="checks" className="flex flex-col gap-2">
+          <ul
+            aria-label="The control plane's checks"
+            data-testid="checks"
+            className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-2"
+          >
             {figures.health.map((check) => (
               <li key={check.name} className="flex items-start gap-2 text-small">
                 <StatusChip size="sm" domain="health" state={check.ok ? "ok" : "look"} />
@@ -654,17 +658,20 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <Section title={title}>
-      <div className="flex flex-col gap-4">
-        {children}
-        <p className={stale ? "text-caption text-danger" : "text-caption text-ink-subtle"}>
+    // When its figures were worked out sits quietly in the card's header, as a dashboard's "updated" does; red when stale.
+    <Section
+      title={title}
+      action={
+        <p className={stale ? "text-caption text-danger" : "text-caption text-ink-tertiary"}>
           {at ? (
-            <RelativeTime value={at} prefix={stale ? "Stale: worked out" : "Worked out"} />
+            <RelativeTime value={at} prefix={stale ? "Stale: updated" : "Updated"} />
           ) : (
             "Not worked out yet"
           )}
         </p>
-      </div>
+      }
+    >
+      <div className="flex flex-col gap-4">{children}</div>
     </Section>
   );
 }

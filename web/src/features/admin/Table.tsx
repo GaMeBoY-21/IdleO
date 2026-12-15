@@ -392,134 +392,136 @@ export function Table({
       {selected.size > 0 && list !== undefined && (
         <BulkBar list={list} actions={actions} ids={[...selected]} onDone={() => setSelected(new Set())} />
       )}
-      {!plain && columns.filter((column) => column !== "").length >= 3 && (
-        <TableControls columns={columns} settings={settings} onChange={setSettings} caption={caption} />
-      )}
-      <div
-        ref={scroller}
-        className={cn(
-          "relative overflow-auto rounded-card border border-hairline bg-surface-1 px-4 py-2",
-          windowed ? "admin-table-window" : "md:admin-table-window",
+      {/* One card: the table's own tools in a strip along its top, the table under it. */}
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface-1">
+        {!plain && columns.filter((column) => column !== "").length >= 3 && (
+          <div className="border-b border-hairline px-2 py-1">
+            <TableControls columns={columns} settings={settings} onChange={setSettings} caption={caption} />
+          </div>
         )}
-        // A wide or long table scrolls; the keyboard must reach it.
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-        tabIndex={0}
-        role="region"
-        aria-label={caption}
-        data-table={name ?? list}
-        onFocusCapture={touch}
-        onPointerDownCapture={touch}
-      >
-        <table
-          className="admin-table tabular w-full min-w-max border-collapse text-small"
-          {...(windowed ? { "aria-rowcount": rows.length + 1 } : {})}
+        <div
+          ref={scroller}
+          className={cn("relative overflow-auto", windowed ? "admin-table-window" : "md:admin-table-window")}
+          // A wide or long table scrolls; the keyboard must reach it.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          role="region"
+          aria-label={caption}
+          data-table={name ?? list}
+          onFocusCapture={touch}
+          onPointerDownCapture={touch}
         >
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr className="border-b border-hairline text-start text-caption text-ink-tertiary">
-              {selectable && (
-                <th scope="col" className="sticky top-0 z-sticky bg-surface-1 px-0 py-0">
-                  <label className={TICK}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select every row shown, up to ${MOST_SELECTED}`}
-                      data-testid="select-all"
-                      checked={allSelected}
-                      onChange={() =>
-                        setSelected(allSelected ? new Set() : new Set(everyKey.slice(0, MOST_SELECTED)))
-                      }
-                    />
-                  </label>
-                </th>
-              )}
-              {order.map((index) => {
-                const column = columns[index] ?? "";
-                const key = sorts?.[column];
-                const at = key ? sortOrder.findIndex((part) => part.key === key) : -1;
-                const now = at >= 0 ? sortOrder[at]?.direction : undefined;
-                const width = settings.widths[columnId(column, index)];
-                const pin = pinWidths.get(index);
-                return (
-                  <th
-                    key={`${column}-${index}`}
-                    ref={(element) => {
-                      if (element) {
-                        headers.current.set(index, element);
-                      } else {
-                        headers.current.delete(index);
-                      }
-                    }}
-                    scope="col"
-                    data-index={index}
-                    data-column={column}
-                    data-sort={key}
-                    aria-sort={at === 0 ? (now === "asc" ? "ascending" : "descending") : undefined}
-                    style={{
-                      ...(width === undefined ? {} : { width, minWidth: width }),
-                      ...(pin === undefined ? {} : { left: pin }),
-                    }}
-                    className={cn(
-                      "group sticky top-0 bg-surface-1 px-2 py-2 font-medium text-ink-subtle",
-                      numeric.has(index) ? "text-end" : "text-start",
-                      pin === undefined ? "z-raised" : "z-sticky",
-                    )}
-                  >
-                    {key ? (
-                      <button
-                        type="button"
-                        title="Shift-click to sort by this as well"
-                        onClick={(event) => view.sortBy(key, event.shiftKey)}
-                        className="-my-2 inline-flex min-h-touch items-center underline md:min-h-0"
-                      >
-                        {column}
-                        {now === "asc" ? " ↑" : now === "desc" ? " ↓" : ""}
-                        {at >= 0 && sortOrder.length > 1 ? ` ${at + 1}` : ""}
-                      </button>
-                    ) : (
-                      column
-                    )}
-                    {column !== "" && (
-                      <span
-                        aria-hidden="true"
-                        onPointerDown={(event) => startResize(event, index, column)}
-                        className="absolute inset-y-0 end-0 w-2 cursor-col-resize opacity-0 group-hover:bg-hairline group-hover:opacity-100"
+          <table
+            className="admin-table tabular w-full min-w-max border-collapse text-small"
+            {...(windowed ? { "aria-rowcount": rows.length + 1 } : {})}
+          >
+            <caption className="sr-only">{caption}</caption>
+            <thead>
+              <tr className="border-b border-hairline text-start text-caption text-ink-subtle">
+                {selectable && (
+                  <th scope="col" className="sticky top-0 z-sticky bg-surface-1 px-0 py-0">
+                    <label className={TICK}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select every row shown, up to ${MOST_SELECTED}`}
+                        data-testid="select-all"
+                        checked={allSelected}
+                        onChange={() =>
+                          setSelected(allSelected ? new Set() : new Set(everyKey.slice(0, MOST_SELECTED)))
+                        }
                       />
-                    )}
+                    </label>
                   </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <TableShape.Provider value={shape}>
-            {windowed ? (
-              <>
-                <tbody aria-hidden="true">
-                  <tr style={{ height: firstStart }} />
-                </tbody>
-                {items.map((item) =>
-                  flicking ? (
-                    <tbody key={item.key} aria-hidden="true">
-                      <tr className="border-b border-hairline" style={{ height: item.size }}>
-                        <td colSpan={colSpan} />
-                      </tr>
-                    </tbody>
-                  ) : (
-                    <tbody key={item.key} data-index={item.index} ref={virtual.measureElement}>
-                      {wrap(rows[item.index], item.index)}
-                    </tbody>
-                  ),
                 )}
-                <tbody aria-hidden="true">
-                  <tr style={{ height: Math.max(0, virtual.getTotalSize() - lastEnd) }}>
-                    <td colSpan={colSpan} />
-                  </tr>
-                </tbody>
-              </>
-            ) : (
-              <tbody>{rows.map((child, index) => wrap(child, index))}</tbody>
-            )}
-          </TableShape.Provider>
-        </table>
+                {order.map((index) => {
+                  const column = columns[index] ?? "";
+                  const key = sorts?.[column];
+                  const at = key ? sortOrder.findIndex((part) => part.key === key) : -1;
+                  const now = at >= 0 ? sortOrder[at]?.direction : undefined;
+                  const width = settings.widths[columnId(column, index)];
+                  const pin = pinWidths.get(index);
+                  return (
+                    <th
+                      key={`${column}-${index}`}
+                      ref={(element) => {
+                        if (element) {
+                          headers.current.set(index, element);
+                        } else {
+                          headers.current.delete(index);
+                        }
+                      }}
+                      scope="col"
+                      data-index={index}
+                      data-column={column}
+                      data-sort={key}
+                      aria-sort={at === 0 ? (now === "asc" ? "ascending" : "descending") : undefined}
+                      style={{
+                        ...(width === undefined ? {} : { width, minWidth: width }),
+                        ...(pin === undefined ? {} : { left: pin }),
+                      }}
+                      className={cn(
+                        "group sticky top-0 bg-surface-1 px-2 py-2 font-medium text-ink-subtle first:ps-4 last:pe-4",
+                        numeric.has(index) ? "text-end" : "text-start",
+                        pin === undefined ? "z-raised" : "z-sticky",
+                      )}
+                    >
+                      {key ? (
+                        <button
+                          type="button"
+                          title="Shift-click to sort by this as well"
+                          onClick={(event) => view.sortBy(key, event.shiftKey)}
+                          className="-my-2 inline-flex min-h-touch items-center gap-1 hover:text-ink md:min-h-0"
+                        >
+                          {column}
+                          {now === "asc" ? " ↑" : now === "desc" ? " ↓" : ""}
+                          {at >= 0 && sortOrder.length > 1 ? ` ${at + 1}` : ""}
+                        </button>
+                      ) : (
+                        column
+                      )}
+                      {column !== "" && (
+                        <span
+                          aria-hidden="true"
+                          onPointerDown={(event) => startResize(event, index, column)}
+                          className="absolute inset-y-0 end-0 w-2 cursor-col-resize opacity-0 group-hover:bg-hairline group-hover:opacity-100"
+                        />
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <TableShape.Provider value={shape}>
+              {windowed ? (
+                <>
+                  <tbody aria-hidden="true">
+                    <tr style={{ height: firstStart }} />
+                  </tbody>
+                  {items.map((item) =>
+                    flicking ? (
+                      <tbody key={item.key} aria-hidden="true">
+                        <tr className="border-b border-hairline" style={{ height: item.size }}>
+                          <td colSpan={colSpan} />
+                        </tr>
+                      </tbody>
+                    ) : (
+                      <tbody key={item.key} data-index={item.index} ref={virtual.measureElement}>
+                        {wrap(rows[item.index], item.index)}
+                      </tbody>
+                    ),
+                  )}
+                  <tbody aria-hidden="true">
+                    <tr style={{ height: Math.max(0, virtual.getTotalSize() - lastEnd) }}>
+                      <td colSpan={colSpan} />
+                    </tr>
+                  </tbody>
+                </>
+              ) : (
+                <tbody>{rows.map((child, index) => wrap(child, index))}</tbody>
+              )}
+            </TableShape.Provider>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -620,7 +622,10 @@ export function Cell({
 }) {
   const { compact } = useContext(TableShape);
   return (
-    <td style={style} className={cn("px-2", compact ? "py-1" : "py-2", numeric && NUMERIC, className)}>
+    <td
+      style={style}
+      className={cn("px-2 first:ps-4 last:pe-4", compact ? "py-1" : "py-2", numeric && NUMERIC, className)}
+    >
       {children}
     </td>
   );

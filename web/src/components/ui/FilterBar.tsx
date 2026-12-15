@@ -20,7 +20,7 @@ export function FilterBar({ onSubmit, children }: { onSubmit?: () => void; child
       }}
     >
       {children}
-      <Button type="submit" variant="ghost">
+      <Button type="submit" variant="secondary">
         Search
       </Button>
     </form>
