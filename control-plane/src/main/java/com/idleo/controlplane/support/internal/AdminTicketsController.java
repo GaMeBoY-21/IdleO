@@ -11,6 +11,8 @@ import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.sql.Timestamp;
@@ -140,7 +142,8 @@ class AdminTicketsController {
     AdminTicketPage list(
             @RequestParam(required = false) @Nullable String topic,
             @RequestParam(required = false) @Nullable String status,
-            @RequestParam(required = false) @Nullable Integer olderThanDays,
+            // Ten years at most: further back is before IdleO, and a date PostgreSQL can't hold.
+            @RequestParam(required = false) @Min(0) @Max(3650) @Nullable Integer olderThanDays,
             @RequestParam(required = false) @Nullable UUID user,
             @RequestParam(required = false) @Nullable String tag,
             @RequestParam(required = false) @Nullable String sort,

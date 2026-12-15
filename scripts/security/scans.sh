@@ -67,14 +67,17 @@ if [[ "$mode" == fuzz ]]; then
     curl -sf -X POST "$api/v1/api-keys" -H "Authorization: Bearer $1" -H "Idempotency-Key: $(uuidgen)" \
       -H 'Content-Type: application/json' -d '{"name":"fuzz","scope":"full"}' | json_field key
   }
-  # Every operation whose path matches $2, with the headers after it; $1 names the run and its report.
+  # An event stream's answer never ends, so a fuzzer reading it whole can only time out: every run leaves them out.
+  streams='/(events|stream)$'
+  # Every operation whose path matches $2 and not $3 (Schemathesis keeps only the last of a repeated filter, so one
+  # pattern), with the headers after it; $1 names the run and its report.
   failed=()
   fuzz() {
-    local name="$1" paths="$2" status=0
-    shift 2
+    local name="$1" paths="$2" excluded="$3" status=0
+    shift 3
     log "Schemathesis over $paths, as $name"
     docker run --rm ${network[@]+"${network[@]}"} -v "$root/api:/spec:ro" -v "$out:/out" "$schemathesis" run /spec/openapi.yaml \
-      --url "http://$here:8080" --include-path-regex "$paths" "$@" \
+      --url "http://$here:8080" --include-path-regex "$paths" --exclude-path-regex "$excluded" "$@" \
       --checks not_a_server_error --max-examples 25 --request-timeout 15 --suppress-health-check filter_too_much \
       --report junit --report-junit-path "/out/$name.xml" >"$out/$name.txt" 2>&1 || status=$?
     tail -30 "$out/$name.txt"
@@ -86,12 +89,23 @@ if [[ "$mode" == fuzz ]]; then
     [[ "$status" == 0 ]] || failed+=("$name: $what (exit $status): $out/$name.txt")
   }
 
+  # Messages start paused, and a paused switch answers 503 (ADR 0056): this stack's database turns them on, so what
+  # they do is fuzzed, as agent-online.sh's messages journey does. Each instance reads the flags again within
+  # flags.refresh-every, and the public status lists what it has paused.
+  sql "update flags.flags set paused = false, until = null, resume_automatically = false,
+       reason = 'Fuzzing the local stack', changed_at = now() where key = 'messages'" >/dev/null
+  deadline=$((SECONDS + 90))
+  while curl -sf "$api/v1/public/status" | grep -q '"flag":"messages"'; do
+    ((SECONDS < deadline)) || fail "the control plane still had messages paused 90 s after they were turned on"
+    sleep 3
+  done
+
   # The stack's own renter, activated and with credit (agent-online.sh --keep-running's account): access is by invite.
   token="$(stack_token nikki)"
   [[ -n "$token" ]] || fail "no token from the development sign-in server"
   key="$(key_of "$token")"
   [[ -n "$key" ]] || fail "no API key for the run"
-  fuzz india '^/' -H "Authorization: Bearer $key"
+  fuzz india '^/' "$streams" -H "Authorization: Bearer $key"
 
   run="fuzz-$(date +%s)"
   ops create-invites --count 3 --note "'fuzz'" --expires 1d || fail "create-invites failed: $out/ops.log"
@@ -118,15 +132,15 @@ if [[ "$mode" == fuzz ]]; then
   [[ -n "$japan" && -n "$states" ]] || fail "no API key for a renter outside India"
   # Japan's payments are Stripe's, which this stack hasn't, so creating a top-up there is the catalog's 503
   # payments-unavailable before any yen amount is read; only this database edit opens Japan without it.
-  fuzz japan '^/v1/' --exclude-operation-id topUpCreate -H "Authorization: Bearer $japan"
-  fuzz closed-country '^/v1/' -H "Authorization: Bearer $states"
+  fuzz japan '^/v1/' "$streams" --exclude-operation-id topUpCreate -H "Authorization: Bearer $japan"
+  fuzz closed-country '^/v1/' "$streams" -H "Authorization: Bearer $states"
 
   # Last, since an Owner can stop the rest. Its own session and second factor are left alone, or it would sign itself out.
   token="$(stack_token "$run-admin")"
   activate "$token" "${codes[2]}"
   ops grant-admin "$run-admin@example.com" --reason "'Fuzzing the local stack'" --role owner || fail "grant-admin failed: $out/ops.log"
   session="$(python3 scripts/e2e/admin-session.py "$api" "$token")" || fail "no admin session for the run"
-  fuzz owner '^/admin/v1/' --exclude-path-regex '^/admin/v1/(session|second-factor)(/|$)' \
+  fuzz owner '^/admin/v1/' "^/admin/v1/(session|second-factor)(/|\$)|$streams" \
     -H "Authorization: Bearer $token" -H "Admin-Session: $session"
 
   if ((${#failed[@]})); then

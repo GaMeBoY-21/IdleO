@@ -7086,6 +7086,8 @@ paths:
         schema:
           type: integer
           format: int32
+          maximum: 3650
+          minimum: 0
       - in: query
         name: user
         required: false

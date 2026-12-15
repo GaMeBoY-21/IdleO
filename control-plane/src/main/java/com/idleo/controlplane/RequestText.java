@@ -1,7 +1,13 @@
 package com.idleo.controlplane;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JacksonModule;
@@ -11,13 +17,14 @@ import tools.jackson.databind.deser.jdk.StringDeserializer;
 import tools.jackson.databind.module.SimpleModule;
 
 /**
- * The text a JSON body may hold, decided once for every request: no NUL, which PostgreSQL can't store and would answer
+ * The text a request may hold, decided once for every request: no NUL, which PostgreSQL can't store and would answer
  * with a 500, and no half of a UTF-16 surrogate pair, which can't be written as UTF-8 at all and would be stored as
- * {@code ?}. Every string and every map key goes through it, so a body holding either is refused before a handler sees
- * it, as a 400 {@code validation-failed} naming the field, as any other invalid field is (ProblemDetailsAdvice).
+ * {@code ?}. Every string and every map key of a JSON body goes through it, and every query parameter's name and
+ * values, so a request holding either is refused before a handler sees it, as a 400 {@code validation-failed} naming
+ * the field or parameter, as any other invalid field is (ProblemDetailsAdvice).
  */
 @Configuration(proxyBeanMethods = false)
-class RequestText {
+class RequestText implements WebMvcConfigurer {
 
     /** Whether {@code text} is text the API takes. */
     static boolean readable(String text) {
@@ -42,6 +49,32 @@ class RequestText {
 
     /** What the refusal says, by which ProblemDetailsAdvice knows it for this one. */
     static final String UNREADABLE = "holds a NUL or half of a surrogate pair";
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new Parameters());
+    }
+
+    /** Refuses a request whose query parameters hold text the API doesn't take, naming the first such parameter. */
+    static final class Parameters implements HandlerInterceptor {
+
+        @Override
+        public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+            for (Map.Entry<String, String[]> parameter :
+                    request.getParameterMap().entrySet()) {
+                var name = parameter.getKey();
+                if (!readable(name)) {
+                    throw ApiProblem.invalid("query", "can't hold a NUL character or half of a surrogate pair.");
+                }
+                for (var value : parameter.getValue()) {
+                    if (value != null && !readable(value)) {
+                        throw ApiProblem.invalid(name, "can't hold a NUL character or half of a surrogate pair.");
+                    }
+                }
+            }
+            return true;
+        }
+    }
 
     @Bean
     JacksonModule readableText() {
