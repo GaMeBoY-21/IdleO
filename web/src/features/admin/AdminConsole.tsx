@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import "./states";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Toasts } from "@/components/shell/Toasts";
 import { Link, Route, Switch, useLocation } from "wouter";
+import { LogOut } from "lucide-react";
 import { Wordmark } from "@/brand/Wordmark";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -143,6 +144,9 @@ const GROUPS: { label: string; hrefs: readonly string[] }[] = [
   { label: "Settings", hrefs: ["/admin/security/"] },
 ];
 
+/** A count beside a section: a quiet pill, red when something is past its target. */
+const COUNT = "tabular ms-auto rounded-full bg-surface-3 px-2 text-caption text-ink-muted";
+
 /**
  * The console's frame (web/DESIGN.md "Account, sign-in and the rest"): the app's sidebar, denser: 240 px wide, its
  * sections in eight groups with items 36 px tall from 768 px, and the sidebar itself scrolls when the window is shorter
@@ -161,6 +165,10 @@ function Layout({ children }: { children: React.ReactNode }) {
   const menuOpen = menu === path;
   const waiting = useApprovalsWaiting();
   const counts = useQueueCounts();
+  const [icons, setIcons] = useState<typeof import("./navIcons") | null>(null);
+  useEffect(() => {
+    void import("./navIcons").then(setIcons);
+  }, []);
   const leave = async () => {
     await adminApi.DELETE("/admin/v1/session").catch(() => undefined);
     adminSession.clear();
@@ -169,38 +177,36 @@ function Layout({ children }: { children: React.ReactNode }) {
   };
   const item = (screen: (typeof ADMIN_SCREENS)[number]) => {
     const current = path === screen.href;
+    const Icon = icons ? (icons.ICONS[screen.href] ?? icons.FALLBACK) : null;
     return (
       <li key={screen.href}>
         <Link
           href={screen.href}
           aria-current={current ? "page" : undefined}
           className={cn(
-            "flex min-h-touch items-center gap-2 rounded-control border-s-2 px-2 text-button whitespace-nowrap md:min-h-control",
-            // The page you're on: a raised row with an ink bar at its edge, as the app's sidebar marks it.
+            "flex min-h-touch items-center gap-2 rounded-control px-2 text-small whitespace-nowrap transition-colors duration-press md:min-h-8",
             current
-              ? "border-ink bg-surface-3 font-semibold text-ink"
-              : "border-transparent text-ink-subtle hover:bg-surface-2 hover:text-ink",
+              ? "bg-surface-3 font-medium text-ink"
+              : "text-ink-subtle hover:bg-surface-2 hover:text-ink",
           )}
         >
-          {screen.label}
+          <span aria-hidden="true" className="flex size-4 shrink-0">
+            {Icon && <Icon className="size-4" strokeWidth={current ? 2 : 1.75} />}
+          </span>
+          <span className="truncate">{screen.label}</span>
           {screen.href === "/admin/inbox/" && counts.data && (
             <span
-              className="tabular ms-auto text-caption"
+              className={cn(COUNT, counts.data.breaching > 0 && "bg-danger text-danger-fg")}
               data-testid="inbox-count"
               aria-label={`${counts.data.mine} mine, ${counts.data.unassigned} unassigned, ${counts.data.breaching} breaching`}
             >
-              {/* In words: what's an admin's own, and what's past its target, when anything is. */}
+              {/* What's this admin's own; red when anything is past its target, with how many in its name. */}
               {counts.data.mine} mine
-              {counts.data.breaching > 0 && (
-                <span className="text-danger"> · {counts.data.breaching} late</span>
-              )}
+              {counts.data.breaching > 0 && ` · ${counts.data.breaching} late`}
             </span>
           )}
           {screen.href === "/admin/approvals/" && (waiting.data?.pending ?? 0) > 0 && (
-            <span
-              className="tabular ms-auto text-caption"
-              aria-label={`${waiting.data?.pending ?? 0} waiting`}
-            >
+            <span className={COUNT} aria-label={`${waiting.data?.pending ?? 0} waiting`}>
               {waiting.data?.pending}
             </span>
           )}
@@ -210,21 +216,27 @@ function Layout({ children }: { children: React.ReactNode }) {
   };
   return (
     <div className="dense flex min-h-dvh flex-col md:flex-row">
-      <header className="flex flex-wrap items-center gap-2 border-b border-hairline bg-surface-1 px-4 py-2 md:sticky md:top-0 md:h-dvh md:w-sidebar md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:overflow-y-auto md:border-e md:border-b-0 md:p-2">
-        <div className="flex basis-full items-center gap-2 md:basis-auto md:flex-col md:items-start">
+      <header className="flex flex-wrap items-center gap-2 border-b border-hairline bg-surface-1 px-4 py-2 md:sticky md:top-0 md:h-dvh md:w-sidebar md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-2 md:border-e md:border-b-0 md:p-0">
+        <div className="flex basis-full items-center gap-2 md:h-header md:basis-auto md:border-b md:border-hairline md:px-4">
           <Link
             href="/admin/"
-            className="flex min-h-touch items-center gap-2 text-ink md:h-header md:min-h-0 md:px-2"
+            className="flex min-h-touch items-center gap-2 text-ink md:min-h-0"
             aria-label="IdleO admin, control room"
           >
             <Wordmark className="text-section" />
           </Link>
-          <span className="text-eyebrow text-ink-tertiary md:hidden">Admin</span>
+          <span className="rounded-full border border-hairline-strong px-2 text-caption text-ink-subtle">
+            Admin
+          </span>
         </div>
-        <div className="flex gap-2 md:hidden">
+        <div className="flex gap-2 md:px-2 md:[&>button]:w-full">
           <PaletteButton />
         </div>
-        <nav aria-label="Admin" data-testid="admin-nav" className={cn("md:mt-2", menuOpen && "basis-full")}>
+        <nav
+          aria-label="Admin"
+          data-testid="admin-nav"
+          className={cn("md:min-h-0 md:flex-1 md:overflow-y-auto md:px-2 md:pb-4", menuOpen && "basis-full")}
+        >
           <Button
             data-testid="menu"
             variant="ghost"
@@ -237,12 +249,12 @@ function Layout({ children }: { children: React.ReactNode }) {
           </Button>
           <div
             id="admin-sections"
-            className={cn(menuOpen ? "flex" : "hidden", "flex-col gap-4 pt-4 md:flex md:pt-0")}
+            className={cn(menuOpen ? "flex" : "hidden", "flex-col gap-2 pt-4 md:flex md:pt-0")}
           >
             {GROUPS.filter((group) => screens.some((screen) => group.hrefs.includes(screen.href))).map(
               (group) => (
-                <div key={group.label} role="group" aria-label={group.label} className="flex flex-col gap-1">
-                  <h2 className="px-2 pt-2 pb-1 text-eyebrow text-ink-tertiary">{group.label}</h2>
+                <div key={group.label} role="group" aria-label={group.label} className="flex flex-col">
+                  <h2 className="px-2 pt-4 pb-1 text-caption font-medium text-ink-tertiary">{group.label}</h2>
                   <ul className="flex flex-col gap-px">
                     {screens.filter((screen) => group.hrefs.includes(screen.href)).map(item)}
                   </ul>
@@ -251,31 +263,30 @@ function Layout({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </nav>
-        <Button
-          data-testid="leave-the-console"
-          variant="quiet"
-          className="md:hidden"
-          onClick={() => void leave()}
-        >
-          Leave the console
-        </Button>
+        <div className="md:border-t md:border-hairline md:p-2">
+          <button
+            type="button"
+            data-testid="leave-the-console"
+            onClick={() => void leave()}
+            className="flex min-h-touch w-full items-center gap-2 rounded-control px-2 text-small text-ink-subtle hover:bg-surface-2 hover:text-ink md:min-h-8"
+          >
+            <LogOut aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            Leave the console
+          </button>
+        </div>
       </header>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-raised hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas px-8 md:flex">
-          <p className="truncate text-button text-ink-muted">
+        <div className="sticky top-0 z-raised hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas/80 px-8 backdrop-blur md:flex">
+          <p className="truncate text-small text-ink-subtle">
             {group && <span>{group.label}</span>}
-            {group && " / "}
-            <span className="text-ink">{here?.label ?? "Control room"}</span>
+            {group && <span className="px-2 text-ink-tertiary">/</span>}
+            <span className="font-medium text-ink">{here?.label ?? "Control room"}</span>
           </p>
           <div className="flex items-center gap-2">
-            <PaletteButton />
             <HelpButton />
-            <Button data-testid="leave-the-console" variant="ghost" onClick={() => void leave()}>
-              Leave the console
-            </Button>
           </div>
         </div>
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-6">{children}</main>
+        <main className="mx-auto w-full max-w-content min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
       </div>
       <Toasts />
     </div>

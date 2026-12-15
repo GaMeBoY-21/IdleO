@@ -115,11 +115,20 @@ export function Section({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} data-testid={testId} className="flex flex-col gap-4">
-      <SectionHeader id={id} action={action} description={help}>
-        {title}
-      </SectionHeader>
-      {children}
+    // A card, as Stripe's and Vercel's consoles set each block apart: its title in a header row, its content under it.
+    <section
+      aria-labelledby={id}
+      data-testid={testId}
+      className="flex min-w-0 flex-col rounded-card border border-hairline bg-surface-1"
+    >
+      <div className="flex min-h-12 items-center border-b border-hairline px-4 py-2">
+        <div className="min-w-0 flex-1">
+          <SectionHeader id={id} action={action} description={help}>
+            {title}
+          </SectionHeader>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 p-4">{children}</div>
     </section>
   );
 }

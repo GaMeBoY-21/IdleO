@@ -586,7 +586,7 @@ function Strip({ figures }: { figures: ControlRoom }) {
     <ul
       aria-label="At a glance"
       data-testid="at-a-glance"
-      className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col"
+      className="grid grid-cols-2 overflow-hidden rounded-card border border-hairline bg-surface-1 md:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:divide-x xl:divide-hairline"
     >
       {figures.marketplace && (
         <Figure
@@ -688,10 +688,10 @@ function Figure({
     <li>
       <Link
         href={href}
-        className="flex h-full min-h-24 flex-col justify-between gap-1 rounded-card border border-hairline bg-surface-1 p-4 transition-colors duration-press hover:bg-surface-2"
+        className="flex h-full min-h-24 flex-col justify-between gap-1 p-4 transition-colors duration-press hover:bg-surface-2"
       >
-        <span className="text-small font-medium text-ink-subtle">{label}</span>
-        <span className="tabular text-title">{value}</span>
+        <span className="text-caption font-medium text-ink-subtle">{label}</span>
+        <span className="tabular text-figure">{value}</span>
         <span className={cn("text-caption", late ? "text-danger" : "text-ink-subtle")}>
           {means ?? "\u00a0"}
         </span>
