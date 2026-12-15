@@ -44,10 +44,17 @@ export function Messages() {
         Messages
       </PageTitle>
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:fit-screen-h xl:flex-none xl:cols-rail-lg xl:grid-rows-1">
-        <div className={cn("min-h-0 flex-col", open ? "hidden xl:flex" : "flex")}>
+        {/* With no conversations at all, a laptop shows one calm panel across the screen, not an empty list beside it. */}
+        <div className={cn("min-h-0 flex-col", open ? "hidden xl:flex" : none ? "flex xl:hidden" : "flex")}>
           <ThreadList current={threadId} />
         </div>
-        <div className={cn("min-h-0 flex-col", open ? "flex" : "hidden xl:flex")}>
+        <div
+          className={cn(
+            "min-h-0 flex-col",
+            open ? "flex" : "hidden xl:flex",
+            none && !open && "xl:col-span-full",
+          )}
+        >
           {open ? (
             <Conversation key={threadId} threadId={threadId} sessionId={sessionId} />
           ) : (
