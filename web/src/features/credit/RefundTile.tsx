@@ -55,15 +55,25 @@ export function RefundTile({
     return null;
   }
   return (
-    <Tile as="section" aria-labelledby="refund-title" className="flex flex-col gap-2">
-      <h2 id="refund-title" className="text-section">
-        Refund unused credit
-      </h2>
-      <p className="text-small text-ink-subtle">
-        {refundablePaise > 0
-          ? `${formatMoney(refundablePaise)} of the credit you bought can go back to where you paid from. Free credit can't.`
-          : "Credit you bought can go back to where you paid from, once it isn't on hold. Free credit can't."}
-      </p>
+    <Tile as="section" aria-labelledby="refund-title" className="flex flex-col gap-2 px-6 py-4">
+      {/* One line, as a settings row is: what can go back on the left, the way to ask on the right. */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col">
+          <h2 id="refund-title" className="text-card font-semibold">
+            Refund unused credit
+          </h2>
+          <p className="text-small text-ink-subtle">
+            {refundablePaise > 0
+              ? `${formatMoney(refundablePaise)} you bought can go back to where you paid from.`
+              : "Bought credit can go back once it isn't on hold."}
+          </p>
+        </div>
+        {!asking && !open && refundablePaise > 0 && (
+          <Button variant="secondary" data-testid="ask-refund" onClick={() => setAsking(true)}>
+            Ask for a refund
+          </Button>
+        )}
+      </div>
       {latest && (
         <p className="text-small" data-testid="latest-refund" data-status={latest.status}>
           {refundWords(latest)}
@@ -74,22 +84,10 @@ export function RefundTile({
           {formatMoney(frozenPaise)} is held while your bank looks at a payment you disputed.
         </p>
       )}
-      {asking ? (
+      {asking && (
         <Suspense fallback={null}>
           <AskForm refundablePaise={refundablePaise} onDone={() => setAsking(false)} />
         </Suspense>
-      ) : (
-        !open &&
-        refundablePaise > 0 && (
-          <Button
-            variant="ghost"
-            className="self-start"
-            data-testid="ask-refund"
-            onClick={() => setAsking(true)}
-          >
-            Ask for a refund
-          </Button>
-        )
       )}
     </Tile>
   );

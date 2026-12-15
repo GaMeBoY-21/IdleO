@@ -62,9 +62,7 @@ test("shows bought and free credit, Add credit, billing details, refunds and the
   await expect(page.getByTestId("pay")).toContainText("₹500.00");
   await expect(region(page, "add-credit")).toContainText(words("Your receipt goes to you in Karnataka."));
   await expect(page.getByTestId("download-document")).toHaveAccessibleName(new RegExp(credit.receipt.number));
-  await expect(region(page, "refund-title")).toContainText(
-    words(/₹500.00 of the credit you bought can go back/),
-  );
+  await expect(region(page, "refund-title")).toContainText(words(/₹500.00 you bought can go back/));
   await expectAccessible(page);
   await capture(page, info, "credit-money-in");
 });

@@ -301,7 +301,7 @@ describe("refunding unused credit", () => {
         refunds={queryResult({ data: refunds() })}
       />,
     );
-    expect(screen.getByText(/₹200.00 of the credit you bought can go back/)).toBeInTheDocument();
+    expect(screen.getByText(/₹200.00 you bought can go back/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Ask for a refund" }));
     await userEvent.type(await screen.findByLabelText("How much, in ₹"), "250");
     expect(screen.getByText("At most ₹200.00.")).toBeInTheDocument();

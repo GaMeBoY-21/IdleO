@@ -278,7 +278,7 @@ function EntryRow({ entry, receipt }: { entry: HistoryEntry; receipt: Invoice | 
       </DataCell>
       <DataCell className="hidden md:table-cell">
         {session && (
-          <Link href={session} className={buttonClasses("secondary")}>
+          <Link href={session} className="text-ink-subtle underline-offset-4 hover:text-ink hover:underline">
             Open
           </Link>
         )}
