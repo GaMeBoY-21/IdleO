@@ -1,7 +1,24 @@
+import { useLocation } from "wouter";
 import { useServiceStatus } from "@/api/status";
 import { Banner } from "@/components/ui/Banner";
 import { useAfterFirstScreen } from "@/lib/after-first-screen";
 import { formatDateTime } from "@/lib/time";
+
+/**
+ * Where a paused service matters: its banner shows only there, so a pause in messages doesn't sit over Billing. Maintenance,
+ * and anything not listed, shows everywhere; signing up matters only to someone signed out, who never sees this frame.
+ */
+const WHERE: Record<string, string[]> = {
+  messages: ["/messages", "/sessions/"],
+  topups: ["/credit"],
+  signups: [],
+};
+
+/** Whether a pause belongs on this screen. */
+export function pausedHere(flag: string, pathname: string): boolean {
+  const places = WHERE[flag];
+  return places === undefined || places.some((place) => pathname.startsWith(place));
+}
 
 /**
  * What's paused, and maintenance (ADR 0056), in the frame under the header, so it pushes the screen down and never
@@ -14,7 +31,8 @@ export function StatusBanners() {
 
 function Paused() {
   const status = useServiceStatus();
-  const paused = status.data?.paused ?? [];
+  const [pathname] = useLocation();
+  const paused = (status.data?.paused ?? []).filter((item) => pausedHere(item.flag, pathname));
   if (paused.length === 0) {
     return null;
   }

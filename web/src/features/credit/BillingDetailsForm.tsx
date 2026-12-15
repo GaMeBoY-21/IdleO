@@ -49,60 +49,63 @@ export function DetailsForm({ details }: { details: BillingDetails }) {
       className="flex flex-col gap-4"
       noValidate
     >
-      <Select
-        label="Your state"
-        value={stateCode}
-        required
-        error={fieldError("stateCode")}
-        hint="Where you are, for your invoices."
-        onChange={(event) => setStateCode(event.target.value)}
-      >
-        <option value="" disabled>
-          Choose a state
-        </option>
-        {details.states.map((state) => (
-          <option key={state.code} value={state.code}>
-            {state.name}
-          </option>
-        ))}
-      </Select>
-      <Field
-        label="GSTIN (optional)"
-        value={gstin}
-        autoComplete="off"
-        spellCheck={false}
-        maxLength={15}
-        error={fieldError("gstin")}
-        hint="For a business that claims the GST back."
-        onChange={(event) => setGstin(event.target.value)}
-      />
-      <Field
-        label="Business name (optional)"
-        value={businessName}
-        autoComplete="organization"
-        maxLength={200}
-        error={fieldError("businessName")}
-        hint="As it should appear on the invoice."
-        onChange={(event) => setBusinessName(event.target.value)}
-      />
-      {/* Two lines, whichever it says, as its skeleton is. */}
-      <p className="min-h-9 text-caption text-ink-subtle">
-        {details.gstPercent > 0
-          ? `What you pay includes GST at ${details.gstPercent}%; your invoice shows it.`
-          : "We aren't registered for GST yet, so you get a receipt, not a tax invoice."}
-      </p>
-      <div className="flex items-center gap-2">
-        <Button type="submit" busy={save.isPending} disabled={stateCode === ""}>
-          Save
-        </Button>
-        <p
-          role={other ? "alert" : "status"}
-          data-testid="save-state"
-          data-state={other ? "refused" : saved ? "saved" : undefined}
-          className={other ? "text-small text-danger" : "text-small text-ink-subtle"}
+      <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
+        <Select
+          label="Your state"
+          value={stateCode}
+          required
+          error={fieldError("stateCode")}
+          onChange={(event) => setStateCode(event.target.value)}
         >
-          {other ?? (saved ? "Saved." : "")}
+          <option value="" disabled>
+            Choose a state
+          </option>
+          {details.states.map((state) => (
+            <option key={state.code} value={state.code}>
+              {state.name}
+            </option>
+          ))}
+        </Select>
+        <Field
+          label="GSTIN (optional)"
+          value={gstin}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={15}
+          error={fieldError("gstin")}
+          hint="Only for a business that claims GST back."
+          onChange={(event) => setGstin(event.target.value)}
+        />
+        <Field
+          label="Business name (optional)"
+          value={businessName}
+          autoComplete="organization"
+          maxLength={200}
+          error={fieldError("businessName")}
+          className="md:col-span-2"
+          onChange={(event) => setBusinessName(event.target.value)}
+        />
+      </div>
+      {/* The card's foot: what you'll get on the left, Save on the right, as a settings card's foot is. */}
+      <div className="-mx-6 -mb-6 flex flex-wrap items-center justify-between gap-4 rounded-b-card border-t border-hairline bg-surface-2 px-6 py-4">
+        <p className="text-small text-ink-subtle">
+          {details.gstPercent > 0
+            ? `Prices include GST at ${details.gstPercent}%; your invoice shows it.`
+            : "We aren't registered for GST yet, so you get a receipt, not a tax invoice."}
         </p>
+        <div className="flex items-center gap-2">
+          <p
+            role={other ? "alert" : "status"}
+            data-testid="save-state"
+            data-state={other ? "refused" : saved ? "saved" : undefined}
+            className={other ? "text-small text-danger" : "text-small text-ink-subtle"}
+          >
+            {other ?? (saved ? "Saved." : "")}
+          </p>
+          <Button type="submit" busy={save.isPending} disabled={stateCode === ""}>
+            Save
+          </Button>
+        </div>
       </div>
     </form>
   );

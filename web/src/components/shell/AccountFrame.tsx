@@ -47,7 +47,7 @@ export function AccountFrame({
         // The settings layout's shape: the sections' list beside the page, so nothing moves when the rail arrives.
         <div className={cn(FIT_FRAME, "grid grid-cols-1 gap-8 xl:cols-rail-sm")}>
           <Skeleton tile className="h-48" />
-          <Skeleton tile className="h-panel max-w-form" />
+          <Skeleton tile className="h-panel" />
         </div>
       }
     >

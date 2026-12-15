@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link } from "wouter";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { BillingDetails } from "@/api/wallet";
-import { Button, buttonClasses } from "@/components/ui/Button";
+import { useSaveBillingDetails, type BillingDetails } from "@/api/wallet";
+import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Inputs";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import { currencySign, formatMoney, formatShort, parseMoney } from "@/lib/money";
@@ -16,9 +16,6 @@ import { usePay, type Payment } from "./usePay";
 
 /** The packs offered first, until the wallet says what they are in the account's currency; any other amount can be typed. */
 const PACKS = [10_000, 50_000, 100_000, 200_000];
-
-/** Account's billing details, and the way back here once they're saved. */
-export const INVOICE_DETAILS = "/account/billing/?next=/credit/";
 
 /**
  * Add credit (ADR 0039), beside the balance in Credit's card: a pack or an amount, then Pay, which opens Razorpay's Checkout, or Stripe's page outside India. What it says under the button
@@ -52,8 +49,18 @@ export function AddCredit({
         ? "Whole rupees, more than nothing."
         : "Enter an amount, like 10."
       : undefined;
-  const stateSet = !inIndia || Boolean(details.data?.details?.stateCode);
-  const busy = payment.step === "ordering" || payment.step === "paying" || payment.step === "confirming";
+  // GST needs the buyer's state on every invoice (CBIC circular 242/2024), so a renter without one picks it here, once, beside
+  // Pay; it's saved as they pay and never asked again. GSTIN and a business name stay in Account's Billing.
+  const savedState = details.data?.details?.stateCode ?? null;
+  const [pickedState, setPickedState] = useState("");
+  const saveDetails = useSaveBillingDetails();
+  const askState = inIndia && details.data !== undefined && savedState === null;
+  const stateSet = !inIndia || savedState !== null || pickedState !== "";
+  const busy =
+    saveDetails.isPending ||
+    payment.step === "ordering" ||
+    payment.step === "paying" ||
+    payment.step === "confirming";
   // Outside India the provider has its own page, so there's no script for this build to name.
   const available = !inIndia || checkoutAvailable();
 
@@ -133,32 +140,59 @@ export function AddCredit({
           Any tax due where you live is added as you pay. Your receipt goes to the address you give there.
         </p>
       )}
-      {details.data && !stateSet ? (
-        // Not a dead button: without a state there's no invoice, so it takes the renter to the one field it needs.
-        <Link href={INVOICE_DETAILS} className={buttonClasses("secondary", true, true)}>
-          Choose your state to pay
-        </Link>
-      ) : (
-        <Button
-          block
-          large
-          data-testid="pay"
-          busy={busy}
-          disabled={!available || !stateSet || amountPaise === null}
-          why={
-            !available
-              ? "Payments aren't set up on this server"
-              : amountPaise === null
-                ? "Choose an amount first"
-                : stateSet
-                  ? undefined
-                  : "We need your billing details first, and they haven't loaded"
-          }
-          onClick={() => amountPaise !== null && void start(amountPaise)}
+      {askState && (
+        <Select
+          label="Your state"
+          data-testid="state"
+          value={pickedState}
+          disabled={busy}
+          error={saveDetails.isError ? problemMessage(saveDetails.error) : undefined}
+          hint="Asked once, for your receipts."
+          onChange={(event) => setPickedState(event.target.value)}
         >
-          {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
-        </Button>
+          <option value="" disabled>
+            Choose a state
+          </option>
+          {details.data.states.map((state) => (
+            <option key={state.code} value={state.code}>
+              {state.name}
+            </option>
+          ))}
+        </Select>
       )}
+      <Button
+        block
+        large
+        data-testid="pay"
+        busy={busy}
+        disabled={!available || !stateSet || amountPaise === null}
+        why={
+          !available
+            ? "Payments aren't set up on this server"
+            : amountPaise === null
+              ? "Choose an amount first"
+              : stateSet
+                ? undefined
+                : details.data
+                  ? "Choose your state first"
+                  : "We need your billing details first, and they haven't loaded"
+        }
+        onClick={() => {
+          if (amountPaise === null) {
+            return;
+          }
+          if (askState) {
+            saveDetails.mutate(
+              { stateCode: pickedState, gstin: null, businessName: null },
+              { onSuccess: () => void start(amountPaise) },
+            );
+          } else {
+            void start(amountPaise);
+          }
+        }}
+      >
+        {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
+      </Button>
       <PaymentLine payment={payment} available={available} inIndia={inIndia} />
     </section>
   );
@@ -195,7 +229,7 @@ function InvoiceLine({ details }: { details: UseQueryResult<BillingDetails> }) {
           {saved.gstin ? `, GSTIN ${saved.gstin}` : ""}.
         </>
       ) : (
-        <>Your state, in your invoice details, says who your invoice goes to.</>
+        <>Your receipt goes to you; a business adds its GSTIN in Account, Billing.</>
       )}
     </p>
   );

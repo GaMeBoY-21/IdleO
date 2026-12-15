@@ -99,8 +99,10 @@ export const Switch = forwardRef<
     label: string;
     error?: string | undefined;
     hint?: ReactNode;
+    /** In a table cell: no line kept under it for a message, unless there's an error to show. */
+    bare?: boolean;
   }
->(function Switch({ label, error, hint, className, ...props }, ref) {
+>(function Switch({ label, error, hint, bare = false, className, ...props }, ref) {
   const id = useId();
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -112,14 +114,14 @@ export const Switch = forwardRef<
             id={id}
             type="checkbox"
             role="switch"
-            aria-describedby={`${id}-message`}
+            aria-describedby={!bare || error ? `${id}-message` : undefined}
             className={SWITCH_TRACK}
             {...props}
           />
           <span aria-hidden="true" className={SWITCH_KNOB} />
         </span>
       </label>
-      <Message id={`${id}-message`} error={error} hint={hint} />
+      {(!bare || error) && <Message id={`${id}-message`} error={error} hint={hint} />}
     </div>
   );
 });

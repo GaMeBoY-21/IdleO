@@ -7,15 +7,15 @@ import { nav } from "@site/site";
 
 /**
  * Account's laptop frame (web/DESIGN.md "Account"): a settings layout, the sections as a plain list on the left that
- * stays in view, and the section's cards beside it, at most a form's width. Signing out is the account menu's.
+ * stays in view, and the section's cards beside it, filling the page's width. Signing out is the account menu's.
  */
 export function AccountRail({
   title,
-  trail,
   children,
   className,
 }: {
   title: string;
+  /** The pages above it: the bar over the page shows them on a laptop. */
   trail?: Crumb[];
   children: ReactNode;
   className?: string;
@@ -25,8 +25,9 @@ export function AccountRail({
       <div className="flex flex-col gap-4 xl:sticky xl:top-20 xl:self-start">
         <SectionNav />
       </div>
-      <div className="flex min-w-0 max-w-form flex-col gap-6">
-        <PageHeader title={title} trail={trail} />
+      <div className="flex min-w-0 flex-col gap-6">
+        {/* The bar over the page already says where this is (Account / Billing), so the page doesn't say it twice. */}
+        <PageHeader title={title} />
         {/* The screen's own layout (a grid, for some) is its content's, never the header's. */}
         <div className={cn("flex flex-col gap-6", className)}>{children}</div>
       </div>

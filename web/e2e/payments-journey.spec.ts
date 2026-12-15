@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
-import { expectAccessible, linkTo, region, signIn, watchConsole, words } from "./support";
+import { expectAccessible, region, signIn, watchConsole, words } from "./support";
 
 /**
  * Money in on the real stack (ADR 0039, scripts/e2e/agent-online.sh): E2E_PAYMENTS_USER, who has no free credit,
@@ -45,14 +45,8 @@ const results: Record<string, unknown> = {};
 
 test("adds ₹500 by test UPI, said only once the server has it, with its receipt", async ({ page }) => {
   await openCredit(page);
-  // Nothing to pay with until there's a state for the receipt: the button leads to it, in Account's billing, and back.
-  await expect(page.getByTestId("pay")).toHaveCount(0);
-  await linkTo(page, "/account/billing/?next=/credit/").click();
-  const details = region(page, "billing-details");
-  await details.getByRole("combobox").first().selectOption("29");
-  await details.locator('button[type="submit"]').click();
-  await expect(details.getByTestId("save-state")).toHaveAttribute("data-state", "saved");
-  await linkTo(page.getByRole("main"), "/credit/").click();
+  // The state for the receipt is asked beside Pay the first time, and saved as the renter pays.
+  await page.getByTestId("state").selectOption("29");
 
   const pressed = Date.now();
   await pay(page, 500, "captured");

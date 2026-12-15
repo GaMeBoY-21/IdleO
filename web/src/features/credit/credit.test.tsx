@@ -107,14 +107,11 @@ afterEach(() => {
 });
 
 describe("adding credit", () => {
-  it("asks for the renter's state before paying: Pay becomes the way to it", () => {
+  it("asks for the renter's state beside Pay, and Pay waits for it", () => {
     renderWith(<AddCredit details={queryResult({ data: withoutState })} />);
-    expect(screen.queryByRole("button", { name: "Pay ₹500.00" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Choose your state to pay" })).toHaveAttribute(
-      "href",
-      "/account/billing/?next=/credit/",
-    );
-    expect(screen.getByText(/in your invoice details/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Your state" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay ₹500.00" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("says it's adding until the server has the captured payment, and only then that it's added", async () => {

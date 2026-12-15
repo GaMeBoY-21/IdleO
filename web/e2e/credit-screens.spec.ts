@@ -5,7 +5,6 @@ import {
   capture,
   expectAccessible,
   fakeApi,
-  linkTo,
   region,
   signIn,
   watchConsole,
@@ -128,13 +127,13 @@ test("goes back to the start when Checkout is closed", async ({ page }) => {
 
 test("asks for the renter's state before the first payment", async ({ page }, info) => {
   await open(page, { "/v1/wallet/billing-details": { json: credit.noBillingDetails } });
-  // Pay without a state is the way to it, in Account's billing, never a dead button.
-  await expect(page.getByTestId("pay")).toHaveCount(0);
+  // The state is asked beside Pay, which waits for it: no trip to another page.
+  await expect(page.getByTestId("state")).toBeVisible();
+  await expect(page.getByTestId("pay")).toBeDisabled();
   await expectAccessible(page);
   await capture(page, info, "credit-no-state");
-  await linkTo(page, "/account/billing/?next=/credit/").click();
-  await expect(region(page, "billing-details").getByRole("combobox")).toBeVisible();
-  await expect(linkTo(page.getByRole("main"), "/credit/")).toBeVisible();
+  await page.getByTestId("state").selectOption("29");
+  await expect(page.getByTestId("pay")).toBeEnabled();
 });
 
 test("asks for a refund of bought credit", async ({ page }, info) => {
