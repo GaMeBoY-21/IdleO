@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
@@ -401,7 +402,8 @@ class Conversations {
                     .param("key", "messages:" + sender)
                     .query()
                     .listOfRows();
-            var now = clock.instant();
+            // To the microsecond, as PostgreSQL keeps it: a repeat's answer, rebuilt from the row, is the same.
+            var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
             limits.check(sender, mine.id(), now);
             var id = ids.newId();
             jdbc.sql("""
