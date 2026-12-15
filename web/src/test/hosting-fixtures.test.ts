@@ -70,8 +70,26 @@ describe("settling in windows", () => {
 
 describe("a laptop's rating", () => {
   it("is the mean of its renters' stars to one decimal place, from at least 5 of them", () => {
-    expect(data.ratingOf(data.ROG_STARS)).toEqual({ averageStars: 4.6, countAtLeast: 20 });
-    expect(data.hostRunning.rating).toEqual(data.ratingOf(data.ROG_STARS));
+    expect(data.ratingOf(data.ROG_STARS, data.ROG_TAGS)).toMatchObject({
+      averageStars: 4.6,
+      countAtLeast: 20,
+    });
+    // Each row and tag rounded down to fives, and shown from 5.
+    expect(data.ratingOf(data.ROG_STARS).stars).toEqual([
+      { stars: 5, countAtLeast: 15 },
+      { stars: 4, countAtLeast: 5 },
+      { stars: 3, countAtLeast: 0 },
+      { stars: 2, countAtLeast: 0 },
+      { stars: 1, countAtLeast: 0 },
+    ]);
+    expect(
+      data.ratingOf(data.ROG_STARS, data.ROG_TAGS).tags.map((tag) => [tag.tag, tag.countAtLeast]),
+    ).toEqual([
+      ["fast", 10],
+      ["stable", 5],
+      ["started-quickly", 5],
+    ]);
+    expect(data.hostRunning.rating).toEqual(data.ratingOf(data.ROG_STARS, data.ROG_TAGS));
     expect(data.hostPaused.rating).toBeUndefined();
     expect(data.ROG_STARS.length).toBeGreaterThanOrEqual(5);
   });

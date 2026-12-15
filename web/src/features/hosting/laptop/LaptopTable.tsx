@@ -1,3 +1,4 @@
+import { Star } from "lucide-react";
 import { Link } from "wouter";
 import { useEarnings, useTelemetry, type Host } from "@/api/hosting";
 import { DataCell, DataRow, DataTable, type Column } from "@/components/ui/DataTable";
@@ -17,6 +18,7 @@ const COLUMNS: readonly Column[] = [
   { label: "Status", width: "w-56" },
   { label: "GPU now", width: "w-36", wide: true },
   { label: "Price an hour", numeric: true, width: "w-32" },
+  { label: "Rating", numeric: true, width: "w-24", wide: true },
   { label: "Earned in all", numeric: true, width: "w-32", wide: true },
   { label: "Takes new sessions", width: "w-40", numeric: true },
 ];
@@ -72,6 +74,7 @@ export function LaptopTableSkeleton({ className }: { className?: string }) {
             </DataCell>
             <DataCell className="hidden md:table-cell" />
             <DataCell numeric />
+            <DataCell numeric className="hidden md:table-cell" />
             <DataCell numeric className="hidden md:table-cell" />
             <DataCell numeric />
           </DataRow>
@@ -139,6 +142,24 @@ function LaptopRow({ host, earned }: { host: Host; earned: number | undefined })
       </DataCell>
       <DataCell numeric className="text-ink">
         {host.listing ? formatMoney(host.listing.pricePerHour) : "—"}
+      </DataCell>
+      <DataCell numeric className="hidden text-ink tabular md:table-cell">
+        {/* The rating comes with the laptop, from 5 ratings (ADR 0028); under that, a dash. */}
+        {host.rating ? (
+          <span className="inline-flex items-center gap-1">
+            <Star
+              aria-hidden="true"
+              className="size-3.5 text-warning"
+              fill="currentColor"
+              strokeWidth={1.75}
+            />
+            <span className="sr-only">Rated </span>
+            {host.rating.averageStars.toFixed(1)}
+            <span className="sr-only"> out of 5</span>
+          </span>
+        ) : (
+          "—"
+        )}
       </DataCell>
       <DataCell numeric className="hidden text-ink md:table-cell">
         {/* A new figure, not "—" rewritten: a right-aligned line that grows would move its start. */}

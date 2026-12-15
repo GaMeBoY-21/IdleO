@@ -199,15 +199,35 @@ const base = (machine: { id: string; name: string; price: number }): Host => ({
  * rounded down to a multiple of 5, as the control plane works them; a machine needs 5 ratings before one shows.
  */
 export const ROG_STARS: number[] = [...Array<number>(16).fill(5), ...Array<number>(5).fill(4), 3, 2];
-export const ratingOf = (stars: number[]): NonNullable<Host["rating"]> => ({
+/** The quick tags those renters tapped, and how often: each shown from 5, rounded down to a multiple of 5. */
+export const ROG_TAGS: Record<string, number> = {
+  fast: 12,
+  stable: 9,
+  "started-quickly": 6,
+  "as-described": 3,
+};
+const PROBLEMS = new Set(["slow", "disconnected", "slow-to-start", "not-as-described"]);
+const fives = (count: number) => Math.floor(count / 5) * 5;
+export const ratingOf = (
+  stars: number[],
+  tags: Record<string, number> = {},
+): NonNullable<Host["rating"]> => ({
   averageStars: Math.round((stars.reduce((sum, star) => sum + star, 0) / stars.length) * 10) / 10,
-  countAtLeast: Math.floor(stars.length / 5) * 5,
+  countAtLeast: fives(stars.length),
+  stars: [5, 4, 3, 2, 1].map((row) => {
+    const count = stars.filter((star) => star === row).length;
+    return { stars: row, countAtLeast: count >= 5 ? fives(count) : 0 };
+  }),
+  tags: Object.entries(tags)
+    .filter(([, count]) => count >= 5)
+    .sort(([one, a], [other, b]) => b - a || one.localeCompare(other))
+    .map(([tag, count]) => ({ tag, good: !PROBLEMS.has(tag), countAtLeast: fives(count) })),
 });
 
 /** Running a session and earning. */
 export const hostRunning: Host = {
   ...base(ROG),
-  rating: ratingOf(ROG_STARS),
+  rating: ratingOf(ROG_STARS, ROG_TAGS),
   uploadCapKbps: 25_000,
   currentSession: {
     serviceName: runningRun.run.service[0],

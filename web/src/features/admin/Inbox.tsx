@@ -611,6 +611,7 @@ const TARGET_WORDS: Record<string, string> = {
   abuse: "An abuse review",
   "abuse-running": "An abuse review, session running",
   appeal: "An appeal",
+  "host-quality": "A host's ratings to look at",
   approval: "An approval",
   "data-request": "A request for someone's data",
   settlement: "A settlement mismatch",

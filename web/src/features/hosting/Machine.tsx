@@ -16,6 +16,7 @@ import { useAfterPaint } from "@/lib/after-first-screen";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { MessageRow } from "@/features/messages/MessageRow";
 import { GpuLine, PrivacyLine, RatingLine, ReliabilityLine, RightNow } from "./MachineFigures";
+import { RatingsCard } from "./RatingsCard";
 import { MachineLink } from "./MachineLink";
 import { ManageMachine } from "./ManageMachine";
 import { PauseControl } from "./PauseControl";
@@ -122,6 +123,7 @@ export function Machine() {
         </div>
       )}
       <PrivacyLine host={machine} />
+      <RatingsCard host={machine} />
       <div className="flex flex-col gap-2 xl:col-span-2">
         <MachineLink
           href={pricePath(machine.id)}

@@ -12,6 +12,7 @@ import { Timeline } from "./Timeline";
 import { AdminPage, Cell, Empty, Id, QueryView, Row, Section, Table } from "./ui";
 import { useListQuery } from "./listView";
 import { UserEnforcement } from "./Enforcement";
+import { tagWords } from "@/lib/rating-tags";
 
 /** One list in a tab, with its states. */
 function Listed<T, R>({
@@ -846,10 +847,11 @@ function SessionRatings({ id }: { id: string }) {
       name="rating"
       what="its rating"
       rows={(page) => page.ratings}
-      columns={["Stars", "Comment", "When"]}
+      columns={["Stars", "Tags", "Comment", "When"]}
       row={(rating) => (
         <Row key={rating.sessionId}>
           <Cell>{rating.stars}</Cell>
+          <Cell>{rating.tags.length > 0 ? rating.tags.map(tagWords).join(", ") : "—"}</Cell>
           <Cell>{rating.comment ?? "—"}</Cell>
           <Cell>{when(rating.ratedAt)}</Cell>
         </Row>

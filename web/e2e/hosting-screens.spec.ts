@@ -214,6 +214,11 @@ test.describe("one laptop", () => {
     // A screen reader hears "Rated 4.6 out of 5 from 20+ ratings"; the screen shows the star, 4.6 and the count.
     await expect(page.getByText(words(/4\.6 out of 5 from 20\+ ratings/))).toBeVisible();
     await expect(page.getByText(words("No ratings yet"))).toHaveCount(0);
+    // Its card: five rows of stars and the tags tapped most, each rounded down to fives, never one renter's.
+    const ratings = region(page, "ratings-title");
+    await expect(ratings.getByRole("listitem").filter({ has: page.locator(".sr-only") })).toHaveCount(5);
+    await expect(ratings.locator("li[data-tag]")).toHaveCount(3);
+    await expect(ratings.locator('li[data-tag="fast"]')).toContainText("10+");
     await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
     await expect(page.getByText(words(/^69°C of 85°C limit · 93% busy/))).toBeVisible();
     await expect(region(page, "right-now")).toHaveAttribute("data-state", "running");
@@ -353,8 +358,9 @@ test.describe("one laptop", () => {
 
   test("paused: when it ends, and Resume", async ({ page }, info) => {
     await open(page, at(hosting.hostPaused));
-    // Too few ratings to show an average.
-    await expect(page.getByText(words("No ratings yet"))).toBeVisible();
+    // Too few ratings to show an average, in the summary and in the card.
+    await expect(page.getByText(words("No ratings yet"))).toHaveCount(2);
+    await expect(region(page, "ratings-title").locator("li")).toHaveCount(0);
     // No speed check has reached the server yet for this one.
     await expect(page.getByText(words(/Jobs use a little of your upload/))).toBeVisible();
     // Until when, and what happens to a running session: the words are the point.

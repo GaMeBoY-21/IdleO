@@ -15,7 +15,18 @@ export interface Bar {
  * the biggest, the last (now) in the live colour, an empty one a thin line. A list, each item with its spoken name and
  * figure. The palette is muted: ink shades, with the live colour only on now.
  */
-export function Bars({ bars, label, tall = false }: { bars: Bar[]; label: string; tall?: boolean }) {
+export function Bars({
+  bars,
+  label,
+  tall = false,
+  marksNow = true,
+}: {
+  bars: Bar[];
+  label: string;
+  tall?: boolean;
+  /** Whether the last bar is now (a period's), in the live colour; false for bars that aren't over time. */
+  marksNow?: boolean;
+}) {
   const biggest = Math.max(0, ...bars.map((bar) => bar.value));
   return (
     <ul
@@ -29,7 +40,7 @@ export function Bars({ bars, label, tall = false }: { bars: Bar[]; label: string
     >
       {bars.map((bar, index) => {
         const percent = barPercent(bar.value, biggest);
-        const now = index === bars.length - 1;
+        const now = marksNow && index === bars.length - 1;
         return (
           <li key={bar.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             <span className="sr-only">{bar.spoken}</span>

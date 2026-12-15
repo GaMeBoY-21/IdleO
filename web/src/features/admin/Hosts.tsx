@@ -154,6 +154,7 @@ function HostScore({ score }: { score: AdminScore | null }) {
             ["Session score", score.sessionScore.toFixed(3)],
             ["Self-tests, 30 days", `${score.selfTestsPassed} passed, ${score.selfTestsFailed} failed`],
             ["Self-test score", score.selfTestScore.toFixed(3)],
+            ["Rating score, 90 days", score.ratingScore.toFixed(3)],
             ["Upheld reports", String(score.reportsUpheld)],
             ["Admin flags", String(score.flags)],
             ["Taken off", score.penalty.toFixed(3)],
