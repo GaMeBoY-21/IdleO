@@ -62,12 +62,7 @@ export function Summary({
   const nextAvailable = summary.pending.find((session) => session.availableAt != null)?.availableAt;
   return (
     <Tile as="section" aria-labelledby="payouts-title" className="flex flex-col gap-4 xl:p-8">
-      <div className="flex items-baseline justify-between gap-2">
-        <SectionHeader id="payouts-title">Payouts</SectionHeader>
-        <Link href={HOST_PATHS.payoutDetails} className="text-small font-semibold underline">
-          Payout details
-        </Link>
-      </div>
+      <SectionHeader id="payouts-title">Balance</SectionHeader>
       <StatGrid>
         <StatTile label={<>Available</>}>
           <Money paise={summary.availablePaise} />

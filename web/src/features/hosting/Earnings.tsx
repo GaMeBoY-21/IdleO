@@ -3,7 +3,7 @@ import { useEarnings, useHosts, type EarningsEntry, type OwnerEarnings } from "@
 import { StatGrid, StatTile } from "@/components/ui/KeyValues";
 import { PageTitle, SectionHeader } from "@/components/ui/Headers";
 import { Page } from "@/components/shell/AppShell";
-import { HostFlow } from "@/components/shell/HostFlow";
+import { FIT_FRAME } from "@/components/shell/Layout";
 import { Button } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
 import { Money } from "@/components/ui/Money";
@@ -58,29 +58,32 @@ export function Earnings() {
   };
 
   if (wide) {
-    // From 768 px: the totals in the left rail's raised card, the history beside it (web/DESIGN.md "Laptop layout").
+    // From 768 px: a tab of its own, so its title and no way "back"; the totals in the left rail, the history beside it.
     return (
-      <HostFlow
-        back={HOST_PATHS.home}
-        backLabel="Hosting"
-        summary={owner ? <Totals owner={owner} heading /> : <TotalsSkeleton />}
-      >
-        <PageTitle hidden>Earnings</PageTitle>
-        {since !== null && <StaleNotice updatedAt={since} />}
-        {owner && <WeeksTile owner={owner} />}
-        {owner && entries ? (
-          <History entries={entries} next={next} />
-        ) : earnings.isError ? (
-          <ErrorState
-            error={earnings.error}
-            what="your earnings"
-            onRetry={() => void earnings.refetch()}
-            retrying={earnings.isFetching}
-          />
-        ) : (
-          <HistorySkeleton />
-        )}
-      </HostFlow>
+      <div className={cn(FIT_FRAME, "flex flex-col gap-6")}>
+        <PageTitle>Earnings</PageTitle>
+        <div className="grid grid-cols-1 items-start gap-4 xl:cols-rail-lg">
+          <div className="flex min-w-0 flex-col gap-4">
+            {owner ? <Totals owner={owner} heading /> : <TotalsSkeleton />}
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {since !== null && <StaleNotice updatedAt={since} />}
+            {owner && <WeeksTile owner={owner} />}
+            {owner && entries ? (
+              <History entries={entries} next={next} />
+            ) : earnings.isError ? (
+              <ErrorState
+                error={earnings.error}
+                what="your earnings"
+                onRetry={() => void earnings.refetch()}
+                retrying={earnings.isFetching}
+              />
+            ) : (
+              <HistorySkeleton />
+            )}
+          </div>
+        </div>
+      </div>
     );
   }
 
