@@ -127,7 +127,47 @@ export function Notifications() {
 }
 
 /** One message; as a whole, the link to what it's about. */
-function Row({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
+export function Row({
+  item,
+  onOpen,
+  stacked = false,
+}: {
+  item: InboxItem;
+  onOpen: () => void;
+  /** In the bell's panel: the title over one line of its words, at any width. */
+  stacked?: boolean;
+}) {
+  if (stacked) {
+    return (
+      <li data-read={item.read} data-kind={item.kind}>
+        <AppLink
+          href={item.link}
+          site={item.site}
+          onClick={onOpen}
+          className="flex items-start gap-2 rounded-control px-2 py-2 hover:bg-surface-2"
+        >
+          <span
+            aria-hidden="true"
+            className={cn("mt-2 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-live")}
+          />
+          <span className="flex min-w-0 flex-1 flex-col" title={item.body}>
+            <span className="flex items-baseline justify-between gap-2">
+              <span
+                className={cn("truncate text-small", item.read ? "text-ink-muted" : "font-semibold text-ink")}
+              >
+                {item.read ? null : <span className="sr-only">Unread: </span>}
+                {item.title}
+              </span>
+              <span className="shrink-0 text-caption text-ink-subtle tabular">
+                <RelativeTime value={item.createdAt} />
+              </span>
+            </span>
+            <span className="truncate text-caption text-ink-subtle">{item.body}</span>
+          </span>
+        </AppLink>
+      </li>
+    );
+  }
   return (
     <li data-read={item.read} data-kind={item.kind}>
       <AppLink href={item.link} site={item.site} onClick={onOpen} className={cn(ROW, "hover:bg-surface-2")}>

@@ -79,7 +79,7 @@ export function TopBar() {
               {mac ? "Cmd" : "Ctrl"} K
             </kbd>
           </button>
-          <NotificationBell />
+          <NotificationBell panel />
         </div>
       </div>
       {searching && (

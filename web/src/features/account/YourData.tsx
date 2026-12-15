@@ -119,40 +119,31 @@ function Groups({ data }: { data: Data }) {
         { label: "Latest", width: "w-32", wide: true },
       ]}
     >
-      {data.groups.flatMap((group) => {
-        const items = group.items.filter((item) => item.count > 0);
-        return [
-          <tr key={group.group} data-group={group.group} data-held={items.length}>
-            <th scope="colgroup" colSpan={4} className="pt-6 pb-2 text-start text-small font-medium text-ink">
-              {GROUP_TITLES[group.group] ?? group.group}
-            </th>
-          </tr>,
-          ...(items.length === 0
-            ? [
-                <DataRow key={`${group.group}-none`}>
-                  <DataCell className="text-ink-subtle">Nothing</DataCell>
-                  <DataCell />
-                  <DataCell className="hidden md:table-cell" />
-                  <DataCell className="hidden md:table-cell" />
-                </DataRow>,
-              ]
-            : items.map((item) => (
-                <DataRow key={`${group.group}-${item.label}`}>
-                  <DataCell className="text-ink-muted">
-                    {item.label.charAt(0).toUpperCase()}
-                    {item.label.slice(1)}
-                  </DataCell>
-                  <DataCell numeric>{formatCount(item.count)}</DataCell>
-                  <DataCell className="hidden text-ink-subtle tabular md:table-cell">
-                    {item.earliest ? formatDay(item.earliest) : "—"}
-                  </DataCell>
-                  <DataCell className="hidden text-ink-subtle tabular md:table-cell">
-                    {item.latest ? formatDay(item.latest) : "—"}
-                  </DataCell>
-                </DataRow>
-              ))),
-        ];
-      })}
+      {data.groups.flatMap((group) =>
+        group.items
+          .filter((item) => item.count > 0)
+          .map((item, index, items) => (
+            // A kind's first row says what kind it is and how many things it holds, for anyone reading the page's
+            // structure; the reader sees one plain list of what we keep.
+            <DataRow
+              key={`${group.group}-${item.label}`}
+              data-group={index === 0 ? group.group : undefined}
+              data-held={index === 0 ? items.length : undefined}
+            >
+              <DataCell className="text-ink">
+                {item.label.charAt(0).toUpperCase()}
+                {item.label.slice(1)}
+              </DataCell>
+              <DataCell numeric>{formatCount(item.count)}</DataCell>
+              <DataCell className="hidden text-ink-subtle tabular md:table-cell">
+                {item.earliest ? formatDay(item.earliest) : "—"}
+              </DataCell>
+              <DataCell className="hidden text-ink-subtle tabular md:table-cell">
+                {item.latest ? formatDay(item.latest) : "—"}
+              </DataCell>
+            </DataRow>
+          )),
+      )}
     </DataTable>
   );
 }
