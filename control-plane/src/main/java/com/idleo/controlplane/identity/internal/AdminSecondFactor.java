@@ -60,6 +60,7 @@ class AdminSecondFactor {
     private final String issuer;
     /** Local development's {@code identity.admin.accept-any-code}: never on in prod (ProductionSettingsGuard). */
     private final boolean acceptAnyCode;
+
     private final SecureRandom random = new SecureRandom();
 
     AdminSecondFactor(
