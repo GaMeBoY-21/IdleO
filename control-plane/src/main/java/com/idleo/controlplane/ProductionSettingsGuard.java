@@ -26,6 +26,7 @@ import org.springframework.util.unit.DataSize;
  *
  * <ul>
  *   <li>{@code agentgateway.allow-development-hosts}, which lets a Mac or fake GPUs connect;
+ *   <li>{@code identity.admin.accept-any-code}, which lets any six digits through the console's second factor;
  *   <li>a trusted identity issuer that is plain HTTP or on this machine, like the local sign-in server;
  *   <li>{@code sessions.storage.provider: minio}, the local object storage (ADR 0016);
  *   <li>a {@code sessions.templates.catalog} other than the bundled one, such as templates/development.yaml
@@ -209,6 +210,9 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         var binder = Binder.get(environment);
         if (binder.bind("agentgateway.allow-development-hosts", Boolean.class).orElse(false)) {
             problems.add("agentgateway.allow-development-hosts is true");
+        }
+        if (binder.bind("identity.admin.accept-any-code", Boolean.class).orElse(false)) {
+            problems.add("identity.admin.accept-any-code is true");
         }
         if ("minio"
                 .equalsIgnoreCase(

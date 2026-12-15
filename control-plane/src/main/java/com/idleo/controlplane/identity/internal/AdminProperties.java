@@ -22,6 +22,9 @@ import org.springframework.validation.annotation.Validated;
  *       on it and under it, and is used on the admin site alone ({@code web.admin-origins}, admin.idleo.in, ADR 0058).
  *       {@code passkeys.rp-name} is what the device's prompt calls it. The prod profile refuses {@code localhost}, and an
  *       id the admin site isn't on.
+ *   <li>{@code accept-any-code}: local development only, while the console is being redesigned: any six digits pass
+ *       for a code from the authenticator, at sign-in and at step-up. Passkeys and recovery codes are unchanged, and the
+ *       prod profile refuses to start with it on ({@code ProductionSettingsGuard}).
  * </ul>
  */
 @ConfigurationProperties("identity.admin")
@@ -32,7 +35,8 @@ record AdminProperties(
         @DefaultValue("8h") Duration sessionMax,
         @DefaultValue("IdleO") String totpIssuer,
         @DefaultValue("5m") Duration stepUpWindow,
-        @DefaultValue Passkeys passkeys) {
+        @DefaultValue Passkeys passkeys,
+        @DefaultValue("false") boolean acceptAnyCode) {
 
     record Passkeys(
             @DefaultValue("localhost") String rpId,

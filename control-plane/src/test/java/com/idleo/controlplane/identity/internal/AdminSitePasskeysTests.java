@@ -59,7 +59,8 @@ class AdminSitePasskeysTests {
                         Duration.ofHours(8),
                         "IdleO",
                         Duration.ofMinutes(5),
-                        new AdminProperties.Passkeys("idleo.in", "IdleO")),
+                        new AdminProperties.Passkeys("idleo.in", "IdleO"),
+                        false),
                 environment);
     }
 

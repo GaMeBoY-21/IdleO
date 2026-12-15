@@ -343,7 +343,8 @@ class AdminAccessTests {
                         Duration.ofHours(8),
                         "IdleO",
                         Duration.ofMinutes(5),
-                        new AdminProperties.Passkeys("localhost", "IdleO")),
+                        new AdminProperties.Passkeys("localhost", "IdleO"),
+                        false),
                 security,
                 events,
                 insider);
