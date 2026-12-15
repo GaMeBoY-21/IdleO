@@ -68,11 +68,22 @@ def test_a_session_is_rated_and_reported(fake, tmp_path):
     data = session("COMPLETED")
     path = f"/v1/sessions/{data['id']}"
     fake.route("GET", path, lambda r: httpx.Response(200, json=data))
-    rated = {"sessionId": data["id"], "rateable": True, "stars": 5, "comment": "fast"}
+    rated = {
+        "sessionId": data["id"],
+        "rateable": True,
+        "stars": 5,
+        "comment": "fast",
+        "tags": ["fast", "stable"],
+        "dismissed": False,
+        "paused": False,
+    }
     fake.route("POST", f"{path}/rating", lambda r: httpx.Response(200, json=rated))
     fake.route("POST", "/v1/disputes", lambda r: httpx.Response(201, json=report()))
     one = fake.client(tmp_path).sessions.get(data["id"])
     assert one.rate(5, "fast").stars == 5
+    assert body(fake.calls("POST", f"{path}/rating")[0]) == {"stars": 5, "comment": "fast"}
+    assert one.rate(5, tags=["fast", "stable"]).tags == ["fast", "stable"]
+    assert body(fake.calls("POST", f"{path}/rating")[1]) == {"stars": 5, "tags": ["fast", "stable"]}
     assert one.report("slow", "half speed").state == "open"
     (post,) = fake.calls("POST", "/v1/disputes")
     assert body(post) == {"sessionId": data["id"], "reason": "slow", "details": "half speed"}

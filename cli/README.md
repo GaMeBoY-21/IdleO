@@ -143,7 +143,7 @@ $ idleo logs 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # the whole log so fa
 $ idleo logs 01a12ffa-824c-7565-8c16-74ed14ef1c3d -f       # and carry on until it ends
 $ idleo watch 01a12ffa-824c-7565-8c16-74ed14ef1c3d         # state changes, no logs
 $ idleo stop 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # after a last checkpoint; --no-checkpoint to stop at once
-$ idleo rate 01a12ffa-824c-7565-8c16-74ed14ef1c3d 5        # once it has ended; --comment for a few words
+$ idleo rate 01a12ffa-824c-7565-8c16-74ed14ef1c3d 5        # once it has ended; --comment for a few words, --tag fast for a quick tag
 $ idleo report 01a12ffa-824c-7565-8c16-74ed14ef1c3d --reason slow --details "half the usual speed"
 $ idleo reports                                           # what we did about each
 $ idleo usage                                             # this month, day by day

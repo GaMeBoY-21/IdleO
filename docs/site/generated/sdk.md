@@ -221,10 +221,12 @@ Cancels a session that hasn't started; nothing is charged.
 
 What a completed session made: `outputs.list()` and `outputs.download(folder)`.
 
-### `session.rate(stars: int, comment: str | None = None) -> SessionRating`
+### `session.rate(stars: int, comment: str | None = None, tags: list[str] | None = None) -> SessionRating`
 
 Rates the session from 1 to 5 stars once it has ended; only we read the comment. Rating again changes it,
-until `rateable_until`.
+until `rateable_until`. `tags` are quick tags: "fast", "stable", "started-quickly" or "as-described" with 4 or 5
+stars; "slow", "disconnected", "slow-to-start" or "not-as-described" with 1 to 3. Left out, the tags it had that
+still fit are kept.
 
 ### `session.rating() -> SessionRating`
 

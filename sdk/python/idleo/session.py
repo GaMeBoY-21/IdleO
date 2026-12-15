@@ -233,10 +233,12 @@ class Session:
         self.data = self._transport.post(f"/v1/sessions/{self.id}/cancel", SessionResponse)
         return self
 
-    def rate(self, stars: int, comment: str | None = None) -> SessionRating:
+    def rate(self, stars: int, comment: str | None = None, tags: list[str] | None = None) -> SessionRating:
         """Rates the session from 1 to 5 stars once it has ended; only we read the comment. Rating again changes it,
-        until `rateable_until`."""
-        body = RatingRequest(stars=stars, comment=comment)
+        until `rateable_until`. `tags` are quick tags: "fast", "stable", "started-quickly" or "as-described" with 4 or 5
+        stars; "slow", "disconnected", "slow-to-start" or "not-as-described" with 1 to 3. Left out, the tags it had that
+        still fit are kept."""
+        body = RatingRequest(stars=stars, comment=comment, tags=tags)
         return self._transport.post(f"/v1/sessions/{self.id}/rating", SessionRating, body)
 
     def rating(self) -> SessionRating:

@@ -23,6 +23,18 @@ pub async fn rate(ctx: &Context, args: &RateArgs) -> Result<()> {
             .map(TryInto::try_into)
             .transpose()
             .map_err(|_| CliError::usage("a comment is at most 500 characters"))?,
+        // None keeps the tags it had that still fit the stars; a tag of the wrong kind is the server's `invalid`.
+        tags: if args.tags.is_empty() {
+            None
+        } else {
+            Some(
+                args.tags
+                    .iter()
+                    .map(|tag| tag.code().parse())
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .map_err(|_| CliError::usage("that tag isn't one of the quick tags"))?,
+            )
+        },
     };
     let rating: SessionRating = ctx.client.post(&format!("/v1/sessions/{id}/rating"), &request, None).await?;
     ctx.result(&rating, || {

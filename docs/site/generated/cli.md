@@ -227,6 +227,7 @@ idleo rate <ID> <STARS> [OPTIONS]
 | `<ID>` | The session's id. |
 | `<STARS>` | How it went, from 1 to 5. |
 | `--comment <COMMENT>` | A few words about it, which only we read. |
+| `--tag <TAG>` | A quick tag; repeat it for more. Good ones go with 4 or 5 stars, problems with 1 to 3. Left out, the tags it had that still fit are kept. |
 
 ## `idleo report`
 

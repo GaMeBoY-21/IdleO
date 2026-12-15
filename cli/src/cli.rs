@@ -174,6 +174,40 @@ pub struct RateArgs {
     /// A few words about it, which only we read.
     #[arg(long)]
     pub comment: Option<String>,
+    /// A quick tag; repeat it for more. Good ones go with 4 or 5 stars, problems with 1 to 3. Left out, the tags it had
+    /// that still fit are kept.
+    #[arg(long = "tag", value_enum, value_name = "TAG")]
+    pub tags: Vec<RatingTag>,
+}
+
+/// The quick tags of a rating (ADR 0028).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum RatingTag {
+    Fast,
+    Stable,
+    StartedQuickly,
+    AsDescribed,
+    Slow,
+    Disconnected,
+    SlowToStart,
+    NotAsDescribed,
+}
+
+impl RatingTag {
+    /// The API's word for it.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Fast => "fast",
+            Self::Stable => "stable",
+            Self::StartedQuickly => "started-quickly",
+            Self::AsDescribed => "as-described",
+            Self::Slow => "slow",
+            Self::Disconnected => "disconnected",
+            Self::SlowToStart => "slow-to-start",
+            Self::NotAsDescribed => "not-as-described",
+        }
+    }
 }
 
 #[derive(Debug, Args)]
@@ -433,6 +467,11 @@ mod tests {
     fn a_rating_is_one_to_five_and_a_report_names_what_was_wrong() {
         assert!(Cli::try_parse_from(["idleo", "rate", "id", "5", "--comment", "fast"]).is_ok());
         assert!(Cli::try_parse_from(["idleo", "rate", "id", "6"]).is_err());
+        let cli =
+            Cli::try_parse_from(["idleo", "rate", "id", "5", "--tag", "fast", "--tag", "started-quickly"]).unwrap();
+        let Command::Rate(rate) = cli.command else { panic!("not rate") };
+        assert_eq!(rate.tags.iter().map(|tag| tag.code()).collect::<Vec<_>>(), ["fast", "started-quickly"]);
+        assert!(Cli::try_parse_from(["idleo", "rate", "id", "5", "--tag", "rude"]).is_err());
         assert!(Cli::try_parse_from(["idleo", "report", "id"]).is_err(), "a report needs its reason");
         let cli = Cli::try_parse_from(["idleo", "report", "id", "--reason", "wrong-output"]).unwrap();
         let Command::Report(report) = cli.command else { panic!("not report") };

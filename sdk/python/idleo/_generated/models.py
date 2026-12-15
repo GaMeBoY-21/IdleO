@@ -1427,12 +1427,15 @@ class QuoteResponse(BaseModel):
     vram_needed_mb: Annotated[int, Field(alias="vramNeededMb")]
 
 
-class Rating(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    average_stars: Annotated[float, Field(alias="averageStars")]
-    count_at_least: Annotated[int, Field(alias="countAtLeast")]
+class Tag(Enum):
+    fast = "fast"
+    stable = "stable"
+    started_quickly = "started-quickly"
+    as_described = "as-described"
+    slow = "slow"
+    disconnected = "disconnected"
+    slow_to_start = "slow-to-start"
+    not_as_described = "not-as-described"
 
 
 class RatingRequest(BaseModel):
@@ -1441,6 +1444,7 @@ class RatingRequest(BaseModel):
     )
     comment: Annotated[str | None, Field(max_length=500, min_length=0)] = None
     stars: Annotated[int, Field(ge=1, le=5)]
+    tags: Annotated[list[Tag] | None, Field(max_length=8, min_length=0)] = None
 
 
 class ReadRequest(BaseModel):
@@ -1665,11 +1669,14 @@ class SessionRating(BaseModel):
     )
     changed_at: Annotated[AwareDatetime | None, Field(alias="changedAt")] = None
     comment: str | None = None
+    dismissed: bool
+    paused: bool
     rateable: bool
     rateable_until: Annotated[AwareDatetime | None, Field(alias="rateableUntil")] = None
     rated_at: Annotated[AwareDatetime | None, Field(alias="ratedAt")] = None
     session_id: Annotated[UUID, Field(alias="sessionId")]
     stars: int | None = None
+    tags: list[str]
 
 
 class SessionResponse(BaseModel):
@@ -1709,6 +1716,14 @@ class SessionResponse(BaseModel):
     state: str
     template_id: Annotated[str, Field(alias="templateId")]
     vram_needed_mb: Annotated[int, Field(alias="vramNeededMb")]
+
+
+class StarCount(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    count_at_least: Annotated[int, Field(alias="countAtLeast")]
+    stars: int
 
 
 class StartCliLoginRequest(BaseModel):
@@ -1823,6 +1838,15 @@ class SupportTickets(BaseModel):
         populate_by_name=True,
     )
     tickets: list[SupportTicket]
+
+
+class TagCount(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    count_at_least: Annotated[int, Field(alias="countAtLeast")]
+    good: bool
+    tag: str
 
 
 class TaxNumberKind(BaseModel):
@@ -2331,31 +2355,6 @@ class HistoryPage(BaseModel):
     next_cursor: Annotated[str | None, Field(alias="nextCursor")] = None
 
 
-class HostResponse(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    agent_version: Annotated[str | None, Field(alias="agentVersion")] = None
-    created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
-    current_session: Annotated[CurrentSession | None, Field(alias="currentSession")] = None
-    gpus: list[GpuResponse]
-    id: UUID
-    last_seen_at: Annotated[AwareDatetime | None, Field(alias="lastSeenAt")] = None
-    listing: Listing | None = None
-    name: str
-    online: bool
-    online_since: Annotated[AwareDatetime | None, Field(alias="onlineSince")] = None
-    paused: bool
-    paused_until: Annotated[AwareDatetime | None, Field(alias="pausedUntil")] = None
-    presence: Presence
-    rating: Rating | None = None
-    reliability: Reliability
-    status: str
-    update_required: Annotated[bool, Field(alias="updateRequired")]
-    update_waiting: Annotated[bool, Field(alias="updateWaiting")]
-    upload_cap_kbps: Annotated[int | None, Field(alias="uploadCapKbps")] = None
-
-
 class ImageResult(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2533,6 +2532,16 @@ class PublicContact(BaseModel):
     topics: list[Topic]
 
 
+class Rating(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    average_stars: Annotated[float, Field(alias="averageStars")]
+    count_at_least: Annotated[int, Field(alias="countAtLeast")]
+    stars: list[StarCount]
+    tags: list[TagCount]
+
+
 class RefundList(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2655,11 +2664,29 @@ class Earnings(BaseModel):
     host_id: Annotated[UUID, Field(alias="hostId")]
 
 
-class HostList(BaseModel):
+class HostResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    hosts: list[HostResponse]
+    agent_version: Annotated[str | None, Field(alias="agentVersion")] = None
+    created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    current_session: Annotated[CurrentSession | None, Field(alias="currentSession")] = None
+    gpus: list[GpuResponse]
+    id: UUID
+    last_seen_at: Annotated[AwareDatetime | None, Field(alias="lastSeenAt")] = None
+    listing: Listing | None = None
+    name: str
+    online: bool
+    online_since: Annotated[AwareDatetime | None, Field(alias="onlineSince")] = None
+    paused: bool
+    paused_until: Annotated[AwareDatetime | None, Field(alias="pausedUntil")] = None
+    presence: Presence
+    rating: Rating | None = None
+    reliability: Reliability
+    status: str
+    update_required: Annotated[bool, Field(alias="updateRequired")]
+    update_waiting: Annotated[bool, Field(alias="updateWaiting")]
+    upload_cap_kbps: Annotated[int | None, Field(alias="uploadCapKbps")] = None
 
 
 class ImageResponse(BaseModel):
@@ -2684,6 +2711,13 @@ class TemplateList(BaseModel):
     )
     services: list[ServiceResponse]
     templates: list[TemplateResponse]
+
+
+class HostList(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    hosts: list[HostResponse]
 
 
 class ImageList(BaseModel):
