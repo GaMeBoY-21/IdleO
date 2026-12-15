@@ -3,6 +3,7 @@ package com.idleo.controlplane.hosts.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import com.idleo.controlplane.hosts.HostRatings;
 import com.idleo.controlplane.hosts.internal.HostReliability.Event;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 class HostReliabilityTests {
 
     private static final Instant NOW = Instant.parse("2026-10-25T10:00:00Z");
+    private static final HostRatings.Stars NONE = new HostRatings.Stars(0, 0);
 
     private static Instant daysAgo(int days) {
         return NOW.minus(Duration.ofDays(days));
@@ -28,7 +30,7 @@ class HostReliabilityTests {
     }
 
     private static HostReliability.Breakdown sessions(List<Event> sessions) {
-        return HostReliability.of(NOW, sessions, List.of(), List.of(), List.of());
+        return HostReliability.of(NOW, sessions, List.of(), List.of(), List.of(), NONE);
     }
 
     @Test
@@ -57,7 +59,8 @@ class HostReliabilityTests {
         double twenty = sessions(events(true, 20, 1)).reliability();
 
         assertThat(one).isBetween(0.5, 0.6);
-        assertThat(twenty).isGreaterThan(one).isGreaterThan(0.8);
+        // A host nobody has rated yet keeps the stars' share at neutral, so its record alone tops out at 0.925.
+        assertThat(twenty).isGreaterThan(one).isGreaterThan(0.75);
     }
 
     @Test
@@ -88,12 +91,12 @@ class HostReliabilityTests {
 
     @Test
     void passedSelfTestsRaiseItAndFailedOnesLowerIt() {
-        double neutral = HostReliability.of(NOW, List.of(), List.of(), List.of(), List.of())
+        double neutral = HostReliability.of(NOW, List.of(), List.of(), List.of(), List.of(), NONE)
                 .reliability();
 
-        double passed = HostReliability.of(NOW, List.of(), events(true, 4, 2), List.of(), List.of())
+        double passed = HostReliability.of(NOW, List.of(), events(true, 4, 2), List.of(), List.of(), NONE)
                 .reliability();
-        double failed = HostReliability.of(NOW, List.of(), events(false, 4, 2), List.of(), List.of())
+        double failed = HostReliability.of(NOW, List.of(), events(false, 4, 2), List.of(), List.of(), NONE)
                 .reliability();
 
         assertThat(passed).isGreaterThan(neutral);
@@ -105,8 +108,8 @@ class HostReliabilityTests {
         var good = events(true, 10, 1);
         double clean = sessions(good).reliability();
 
-        var reported = HostReliability.of(NOW, good, List.of(), List.of(daysAgo(1)), List.of());
-        var flagged = HostReliability.of(NOW, good, List.of(), List.of(), List.of(daysAgo(1)));
+        var reported = HostReliability.of(NOW, good, List.of(), List.of(daysAgo(1)), List.of(), NONE);
+        var flagged = HostReliability.of(NOW, good, List.of(), List.of(), List.of(daysAgo(1)), NONE);
 
         assertThat(reported.reliability()).isLessThan(clean);
         assertThat(flagged.reliability()).isLessThan(reported.reliability());
@@ -117,8 +120,8 @@ class HostReliabilityTests {
     @Test
     void aMarkFadesAsItGetsOlder() {
         var good = events(true, 10, 1);
-        var fresh = HostReliability.of(NOW, good, List.of(), List.of(), List.of(daysAgo(0)));
-        var old = HostReliability.of(NOW, good, List.of(), List.of(), List.of(daysAgo(25)));
+        var fresh = HostReliability.of(NOW, good, List.of(), List.of(), List.of(daysAgo(0)), NONE);
+        var old = HostReliability.of(NOW, good, List.of(), List.of(), List.of(daysAgo(25)), NONE);
 
         assertThat(old.reliability()).isGreaterThan(fresh.reliability());
     }
@@ -126,7 +129,7 @@ class HostReliabilityTests {
     @Test
     void thePenaltyIsCappedAndTheScoreStaysBetweenZeroAndOne() {
         var flags = events(false, 20, 0).stream().map(Event::at).toList();
-        var worst = HostReliability.of(NOW, events(false, 30, 0), events(false, 10, 0), flags, flags);
+        var worst = HostReliability.of(NOW, events(false, 30, 0), events(false, 10, 0), flags, flags, NONE);
 
         assertThat(worst.penalty()).isEqualTo(HostReliability.MAX_PENALTY);
         assertThat(worst.reliability()).isBetween(0.0, 1.0);
@@ -150,5 +153,40 @@ class HostReliabilityTests {
         input.addAll(events(false, 2, 1));
 
         assertThat(sessions(input)).isEqualTo(sessions(List.copyOf(input)));
+    }
+
+    @Test
+    void theSmoothedAverageStartsAtFourAndMovesWithTheRatings() {
+        assertThat(HostReliability.smoothedStars(NONE)).isEqualTo(4.0);
+        // (5 × 4 + 1) ÷ 6: one sour rating on a new host barely moves it
+        assertThat(HostReliability.smoothedStars(new HostRatings.Stars(1, 1))).isCloseTo(3.5, within(1e-9));
+        // (5 × 4 + 5 × 5) ÷ 10
+        assertThat(HostReliability.smoothedStars(new HostRatings.Stars(5, 25))).isCloseTo(4.5, within(1e-9));
+        // a body of ratings outweighs the prior
+        assertThat(HostReliability.smoothedStars(new HostRatings.Stars(95, 95 * 2)))
+                .isCloseTo(2.1, within(1e-9));
+    }
+
+    @Test
+    void fourStarsIsNeutralAndTheScoreStaysBetweenZeroAndOne() {
+        assertThat(HostReliability.ratingScore(NONE)).isEqualTo(0.5);
+        assertThat(HostReliability.ratingScore(new HostRatings.Stars(1000, 5000)))
+                .isCloseTo(1.0, within(0.01));
+        assertThat(HostReliability.ratingScore(new HostRatings.Stars(1000, 1000)))
+                .isZero();
+    }
+
+    @Test
+    void starsMoveTheScoreButNeverMoreThanTheirShare() {
+        var good = events(true, 10, 1);
+        var unrated = HostReliability.of(NOW, good, List.of(), List.of(), List.of(), NONE);
+        var loved = HostReliability.of(NOW, good, List.of(), List.of(), List.of(), new HostRatings.Stars(1000, 5000));
+        var hated = HostReliability.of(NOW, good, List.of(), List.of(), List.of(), new HostRatings.Stars(1000, 1000));
+
+        assertThat(loved.reliability()).isGreaterThan(unrated.reliability());
+        assertThat(hated.reliability()).isLessThan(unrated.reliability());
+        assertThat(loved.reliability() - hated.reliability()).isLessThanOrEqualTo(0.2);
+        assertThat(HostReliability.RATINGS_SHARE).isLessThanOrEqualTo(0.2);
+        assertThat(hated.ratingScore()).isZero();
     }
 }

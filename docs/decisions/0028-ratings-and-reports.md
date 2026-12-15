@@ -76,3 +76,18 @@ While a report is open, the session's host earnings are marked `payoutHeld` (a r
 
 - **A host's shown rating is worked out once a day** (`trust.ratings.refresh-cron`, 03:15 India time), into `trust.host_ratings`, never on each rating. With the average and the count changing right after one session, a host could have worked out that renter's stars. The count is shown rounded down to a multiple of 5 ("4.6 from 20+ ratings"; the API's field is `countAtLeast`), and a host still appears only from 5 ratings.
 - **A session is reported once, ever.** Allowing a new report after each resolution let a renter place a new payout hold every time. The database enforces it (a unique index on the session); a second report while the first is open is still `report-already-open`, and one after it was resolved is the new `report-already-made`. The web app already offered no second report once one existed.
+
+## Addendum (2026-12-15): quick tags, asking at the right time, and what a host sees
+
+- **Quick tags.** With the stars a renter may tap tags: Fast, Stable, Started quickly, As described for 4–5 stars; Slow,
+  Disconnected, Slow to start, Not as described for 1–3. A tag of the wrong kind is `invalid` on `tags`; moving the stars
+  across the line drops the tags of the other kind. Tags are kept in `trust.rating_tags` and change within the same 7 days
+  as the stars.
+- **Asking.** The end screen leads with the stars; Home shows one card for the latest ended, unrated session, and "Not now"
+  is kept on the server (`POST /v1/sessions/{id}/rating/dismiss`). One reminder email (`rating-reminder`, on by default, in
+  Account) goes an hour after a session of at least 10 minutes ends, at most one a day, never after "Not now" or a rating.
+- **What a host sees** is worked out in the daily refresh: the average from 5 ratings, a five-row distribution and the tag
+  counts over 90 days, each rounded down to fives, and a tag only once its rounded count is at least 5. Never who rated, a
+  comment, or a single rating.
+- **The `ratings` flag** (ADR 0056) pauses new ratings, changes, tags, dismissals and the reminder; it never touches sessions
+  or what's already shown.

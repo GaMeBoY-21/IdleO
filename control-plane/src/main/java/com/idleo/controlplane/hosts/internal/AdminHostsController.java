@@ -147,7 +147,8 @@ class AdminHostsController {
     /**
      * The host score in numbers, as of {@code computedAt}: {@code
      * reliability} and {@code bandwidth} from 0 to 1, the scheduler's two inputs; what reliability was made of (the
-     * session and self-test records, each a Bayesian average over the last 30 days, and the {@code penalty} taken off
+     * session and self-test records, each a Bayesian average over the last 30 days, {@code ratingScore} from renters'
+     * smoothed stars over 90 days, and the {@code penalty} taken off
      * for upheld reports and admin flags, with their counts); and {@code speedKbps}, the mean of the last upload and
      * download. Empty until the first is worked out.
      */
@@ -156,6 +157,7 @@ class AdminHostsController {
             double bandwidth,
             double sessionScore,
             double selfTestScore,
+            double ratingScore,
             double penalty,
             int sessionsFinished,
             int sessionsLost,
@@ -477,6 +479,7 @@ class AdminHostsController {
                 stored.bandwidth(),
                 b.sessionScore(),
                 b.selfTestScore(),
+                b.ratingScore(),
                 b.penalty(),
                 b.sessionsFinished(),
                 b.sessionsLost(),

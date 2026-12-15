@@ -1,5 +1,6 @@
 package com.idleo.controlplane.hosts.internal;
 
+import com.idleo.controlplane.hosts.HostRatings;
 import com.idleo.controlplane.hosts.HostScores;
 import com.idleo.controlplane.hosts.HostSessionResults;
 import com.idleo.controlplane.hosts.HostTrustSignals;
@@ -36,8 +37,11 @@ class HostScoreService implements HostScores {
     private final Clock clock;
     private final HostSessionResults sessions;
     private final HostTrustSignals trust;
+    private final HostRatings ratings;
 
-    HostScoreService(JdbcClient jdbc, Clock clock, HostSessionResults sessions, HostTrustSignals trust) {
+    HostScoreService(
+            JdbcClient jdbc, Clock clock, HostSessionResults sessions, HostTrustSignals trust, HostRatings ratings) {
+        this.ratings = ratings;
         this.jdbc = jdbc;
         this.clock = clock;
         this.sessions = sessions;
@@ -67,6 +71,8 @@ class HostScoreService implements HostScores {
                                             rs.getDouble("reliability"),
                                             rs.getDouble("session_score"),
                                             rs.getDouble("self_test_score"),
+                                            // A score worked out before ratings counted had none: the typical half.
+                                            rs.getObject("rating_score") == null ? 0.5 : rs.getDouble("rating_score"),
                                             rs.getDouble("penalty"),
                                             rs.getInt("sessions_finished"),
                                             rs.getInt("sessions_lost"),
@@ -80,6 +86,8 @@ class HostScoreService implements HostScores {
                 });
         return scores;
     }
+
+    private static final HostRatings.Stars NO_RATINGS = new HostRatings.Stars(0, 0);
 
     /** What a host with no data counts as: average on both. */
     static final double NEUTRAL_BANDWIDTH = 0.5;
@@ -138,6 +146,7 @@ class HostScoreService implements HostScores {
             bucket.computeIfAbsent(signal.hostId(), id -> new java.util.ArrayList<>())
                     .add(signal.at());
         }
+        var stars = ratings.starsOf(hostIds);
         var speeds = speeds(hostIds);
         double fleetP90 = fleetSpeedP90();
         for (var hostId : hostIds) {
@@ -146,7 +155,8 @@ class HostScoreService implements HostScores {
                     sessionEvents.getOrDefault(hostId, List.of()),
                     selfTests.getOrDefault(hostId, List.of()),
                     reports.getOrDefault(hostId, List.of()),
-                    flags.getOrDefault(hostId, List.of()));
+                    flags.getOrDefault(hostId, List.of()),
+                    stars.getOrDefault(hostId, NO_RATINGS));
             var speed = speeds.get(hostId);
             store(hostId, breakdown, speed, bandwidth(speed, fleetP90), now);
         }
@@ -204,14 +214,15 @@ class HostScoreService implements HostScores {
             UUID hostId, HostReliability.Breakdown b, @Nullable Integer speed, double bandwidth, Instant now) {
         jdbc.sql("""
                         insert into hosts.host_scores
-                            (host_id, reliability, bandwidth, session_score, self_test_score, penalty,
+                            (host_id, reliability, bandwidth, session_score, self_test_score, rating_score, penalty,
                              sessions_finished, sessions_lost, self_tests_passed, self_tests_failed, reports_upheld,
                              flags, speed_kbps, computed_at)
-                        values (:hostId, :reliability, :bandwidth, :sessionScore, :selfTestScore, :penalty,
+                        values (:hostId, :reliability, :bandwidth, :sessionScore, :selfTestScore, :ratingScore, :penalty,
                                 :finished, :lost, :passed, :failed, :reports, :flags, :speed, :now)
                         on conflict (host_id) do update
                         set reliability = excluded.reliability, bandwidth = excluded.bandwidth,
                             session_score = excluded.session_score, self_test_score = excluded.self_test_score,
+                            rating_score = excluded.rating_score,
                             penalty = excluded.penalty, sessions_finished = excluded.sessions_finished,
                             sessions_lost = excluded.sessions_lost, self_tests_passed = excluded.self_tests_passed,
                             self_tests_failed = excluded.self_tests_failed, reports_upheld = excluded.reports_upheld,
@@ -223,6 +234,7 @@ class HostScoreService implements HostScores {
                 .param("bandwidth", bandwidth)
                 .param("sessionScore", b.sessionScore())
                 .param("selfTestScore", b.selfTestScore())
+                .param("ratingScore", b.ratingScore())
                 .param("penalty", b.penalty())
                 .param("finished", b.sessionsFinished())
                 .param("lost", b.sessionsLost())

@@ -346,6 +346,7 @@ Rules:
 | `signups` | new accounts | Operations |
 | `hosts.link` | linking new laptops | Operations |
 | `images.custom` | renters' own images | Trust & Safety |
+| `ratings` | new ratings, their tags, "Not now" and the reminder email | Trust & Safety |
 | `maintenance` | every write in the app (it goes read-only) | Operations |
 
 **No switch stops a running session.** Running sessions carry on, and their minutes are metered and billed as usual. To stop one, use **Sessions, Force stop**.

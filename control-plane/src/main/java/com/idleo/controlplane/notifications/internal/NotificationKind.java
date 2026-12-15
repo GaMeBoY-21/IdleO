@@ -24,6 +24,7 @@ enum NotificationKind {
     WEEKLY_EARNINGS("weekly-earnings", "Weekly earnings", null, true),
     MESSAGES("messages", "Unread messages", null, true),
     PAYOUT("payout", "Payout sent or failed", "Payouts are your money.", true),
+    RATING_REMINDER("rating-reminder", "Rating reminder", null, true),
     REPORT_ANSWERED("report-answered", "Report answered", "It's about money you were charged.", true),
     TOP_UP_CONFIRMED("top-up-confirmed", "Top-up confirmed", "Top-ups are your money.", true),
     NEW_DEVICE_SIGN_IN("new-device-sign-in", "New device sign-in", "It protects your account.", true),

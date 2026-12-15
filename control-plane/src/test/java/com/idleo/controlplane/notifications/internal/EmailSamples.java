@@ -109,6 +109,12 @@ class EmailSamples {
                                 "/earnings/")
                         .onHostSite());
         samples.put(
+                NotificationKind.RATING_REMINDER,
+                new Message(
+                        "How was your Fine-tune a model session?",
+                        "Rate it in one tap. It helps us look after hosts, and the host never sees who rated.",
+                        "/session/?id=" + ID));
+        samples.put(
                 NotificationKind.REPORT_ANSWERED,
                 new Message(
                         "Your report was answered",

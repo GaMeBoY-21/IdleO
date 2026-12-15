@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.TestAgent;
+import com.idleo.controlplane.hosts.HostRatings;
 import com.idleo.controlplane.hosts.HostSessionResults;
 import com.idleo.controlplane.hosts.HostTrustSignals;
 import java.sql.Timestamp;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +66,18 @@ class HostScoreTests {
                         .toList(),
                 (Collection<UUID> hostIds, Instant since) -> signals.stream()
                         .filter(s -> hostIds.contains(s.hostId()))
-                        .toList());
+                        .toList(),
+                new HostRatings() {
+                    @Override
+                    public Map<UUID, Rating> of(Collection<UUID> hostIds) {
+                        return Map.of();
+                    }
+
+                    @Override
+                    public Map<UUID, Stars> starsOf(Collection<UUID> hostIds) {
+                        return Map.of();
+                    }
+                });
     }
 
     private UUID newHost() throws Exception {

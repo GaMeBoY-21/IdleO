@@ -73,6 +73,15 @@ class Messages {
         return new Message("Your report was answered", outcome + " " + reason, "/account/reports/");
     }
 
+    Message ratingWanted(Outcome session) {
+        return new Message(
+                session.serviceName() == null
+                        ? "How was your session?"
+                        : "How was your " + session.serviceName() + " session?",
+                "Rate it in one tap. It helps us look after hosts, and the host never sees who rated.",
+                sessionLink(session.sessionId()));
+    }
+
     Message lowCredit(Outcome session) {
         return new Message(
                 "Your credit is running low",

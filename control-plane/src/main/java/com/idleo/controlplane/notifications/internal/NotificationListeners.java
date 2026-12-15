@@ -23,6 +23,7 @@ import com.idleo.controlplane.sessions.SessionNeverRan;
 import com.idleo.controlplane.sessions.SessionOutcomes;
 import com.idleo.controlplane.sessions.SessionOutcomes.Outcome;
 import com.idleo.controlplane.sessions.SessionSettled;
+import com.idleo.controlplane.trust.RatingWanted;
 import com.idleo.controlplane.trust.ReportResolved;
 import java.util.Set;
 import java.util.UUID;
@@ -168,6 +169,20 @@ class NotificationListeners {
                     "image-blocked:" + image.imageId(),
                     messages.imageBlocked(image.reference(), event.reason()));
         }
+    }
+
+    /** A finished session still waits for its rating: the one reminder, once a session (ADR 0028's addendum). */
+    @NoticeListener
+    void on(RatingWanted event) {
+        var session = outcome(event.sessionId());
+        if (session == null) {
+            return;
+        }
+        notifier.tell(
+                event.renterId(),
+                NotificationKind.RATING_REMINDER,
+                "rating-reminder:" + event.sessionId(),
+                messages.ratingWanted(session));
     }
 
     /** The renter's report on a session was answered: once a report. */

@@ -10813,6 +10813,27 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - rating
+  /v1/sessions/{id}/rating/dismiss:
+    post:
+      operationId: ratingDismiss
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - rating
   /v1/sessions/{id}/stop:
     post:
       operationId: sessionStop
@@ -16139,12 +16160,17 @@ components:
         stars:
           type: integer
           format: int32
+        tags:
+          type: array
+          items:
+            type: string
       required:
       - changedAt
       - hostId
       - ratedAt
       - sessionId
       - stars
+      - tags
     AdminRatingPage:
       type: object
       properties:
@@ -16630,6 +16656,9 @@ components:
         penalty:
           type: number
           format: double
+        ratingScore:
+          type: number
+          format: double
         reliability:
           type: number
           format: double
@@ -16665,6 +16694,7 @@ components:
       - flags
       - label
       - penalty
+      - ratingScore
       - reliability
       - reportsUpheld
       - selfTestScore
@@ -22411,9 +22441,19 @@ components:
         countAtLeast:
           type: integer
           format: int32
+        stars:
+          type: array
+          items:
+            $ref: "#/components/schemas/StarCount"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/TagCount"
       required:
       - averageStars
       - countAtLeast
+      - stars
+      - tags
     RatingRequest:
       type: object
       properties:
@@ -22428,6 +22468,23 @@ components:
           format: int32
           maximum: 5
           minimum: 1
+        tags:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            enum:
+            - fast
+            - stable
+            - started-quickly
+            - as-described
+            - slow
+            - disconnected
+            - slow-to-start
+            - not-as-described
+          maxItems: 8
+          minItems: 0
       required:
       - stars
     ReadRequest:
@@ -23023,6 +23080,10 @@ components:
           type:
           - string
           - "null"
+        dismissed:
+          type: boolean
+        paused:
+          type: boolean
         rateable:
           type: boolean
         rateableUntil:
@@ -23043,9 +23104,16 @@ components:
           - integer
           - "null"
           format: int32
+        tags:
+          type: array
+          items:
+            type: string
       required:
+      - dismissed
+      - paused
       - rateable
       - sessionId
+      - tags
     SessionResponse:
       type: object
       properties:
@@ -23218,6 +23286,18 @@ components:
         timeout:
           type: integer
           format: int64
+    StarCount:
+      type: object
+      properties:
+        countAtLeast:
+          type: integer
+          format: int32
+        stars:
+          type: integer
+          format: int32
+      required:
+      - countAtLeast
+      - stars
     StartCliLoginRequest:
       type: object
       properties:
@@ -23474,6 +23554,20 @@ components:
       - order
       - pinned
       - widths
+    TagCount:
+      type: object
+      properties:
+        countAtLeast:
+          type: integer
+          format: int32
+        good:
+          type: boolean
+        tag:
+          type: string
+      required:
+      - countAtLeast
+      - good
+      - tag
     TagDefinition:
       type: object
       properties:

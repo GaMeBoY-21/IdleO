@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What trust holds about a renter (ADR 0037, docs/reference/personal-data-map.md): the reports they made, the ratings they gave,
+ * What trust holds about a renter (ADR 0037, docs/reference/personal-data-map.md): the reports they made, the ratings they
+ * gave with their quick tags, the rating asks they said "Not now" to and the reminders they were sent,
  * and the reviews of software no renter may run that their sessions raised (ADR 0038), with what each job did each minute.
  * A report or a review open stops the account being deleted until an admin has settled it. Erasure keeps a rating's stars for
  * the host's average and drops its author and comment, keeps a report as a money record without the person's words, and
@@ -39,6 +40,9 @@ class TrustPersonalData implements PersonalData {
         return List.of(
                 group("reports", "trust.disputes", "created_at", userId),
                 group("ratings", "trust.ratings", "rated_at", userId),
+                tags(userId),
+                group("rating asks you said not now to", "trust.rating_dismissals", "dismissed_at", userId),
+                group("rating reminders", "trust.rating_reminders", "sent_at", userId),
                 group("abuse reviews", "trust.abuse_items", "created_at", userId));
     }
 
@@ -48,6 +52,23 @@ class TrustPersonalData implements PersonalData {
                 .param("user", userId)
                 .query((rs, n) -> new Group(
                         "reports", label, rs.getLong(1), instant(rs.getTimestamp(2)), instant(rs.getTimestamp(3))))
+                .single();
+    }
+
+    /** The quick tags on their ratings: a tag is its rating's, which keeps who gave it. */
+    private Group tags(UUID userId) {
+        return jdbc.sql("""
+                        select count(*), min(t.tagged_at), max(t.tagged_at)
+                        from trust.rating_tags t join trust.ratings r on r.session_id = t.session_id
+                        where r.renter_id = :user
+                        """)
+                .param("user", userId)
+                .query((rs, n) -> new Group(
+                        "reports",
+                        "quick tags",
+                        rs.getLong(1),
+                        instant(rs.getTimestamp(2)),
+                        instant(rs.getTimestamp(3))))
                 .single();
     }
 
@@ -75,14 +96,21 @@ class TrustPersonalData implements PersonalData {
                                        resolved_at, refund_paise
                                 from trust.disputes where renter_id = :user order by created_at
                                 """, params)),
-                                new Part(
-                                        "reports",
-                                        "ratings",
-                                        rows.list(
-                                                jdbc,
-                                                "select session_id, stars, comment, rated_at, changed_at from trust.ratings"
-                                                        + " where renter_id = :user order by rated_at",
-                                                params)),
+                                new Part("reports", "ratings", rows.list(jdbc, """
+                                                select r.session_id, r.stars, r.comment,
+                                                       array(select t.tag from trust.rating_tags t
+                                                             where t.session_id = r.session_id order by t.tag) as tags,
+                                                       r.rated_at, r.changed_at
+                                                from trust.ratings r where r.renter_id = :user order by r.rated_at
+                                                """, params)),
+                                new Part("reports", "ratingAsksDismissed", rows.list(jdbc, """
+                                select session_id, dismissed_at from trust.rating_dismissals
+                                where renter_id = :user order by dismissed_at
+                                """, params)),
+                                new Part("reports", "ratingReminders", rows.list(jdbc, """
+                                select session_id, sent_at from trust.rating_reminders
+                                where renter_id = :user order by sent_at
+                                """, params)),
                                 new Part("reports", "abuseReviews", rows.list(jdbc, """
                                 select id, session_id, attempt, state, action, banned, created_at, resolved_at, resolution,
                                        refund_paise
@@ -149,6 +177,14 @@ class TrustPersonalData implements PersonalData {
                             resolution_reason = case when resolution_reason is null then null else '' end
                         where renter_id = :user and (details is not null or resolution_reason <> '')
                         """).param("user", userId).update();
+        // A rating's stars and tags stay for the host's figures, no longer anyone's; when it asked them, and their
+        // "Not now", go.
+        jdbc.sql("delete from trust.rating_dismissals where renter_id = :user")
+                .param("user", userId)
+                .update();
+        jdbc.sql("delete from trust.rating_reminders where renter_id = :user")
+                .param("user", userId)
+                .update();
         jdbc.sql("update trust.ratings set comment = null, renter_id = null where renter_id = :user")
                 .param("user", userId)
                 .update();

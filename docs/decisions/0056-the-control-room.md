@@ -30,6 +30,7 @@ One `flags` module, and one list: the kernel's `Flag`. Each flag says:
 | `signups` | Refuses someone signing in for the first time | running | no |
 | `hosts.link` | Refuses the app's link requests and their approval, adding a host and new enrolment codes | running | no |
 | `images.custom` | Refuses renters' own images, submitted or booked | **paused** | no |
+| `ratings` | Refuses new ratings, changes, quick tags and "Not now", and holds the reminder email; what hosts see stays | running | no |
 | `maintenance` | Makes the app read-only (below) | running | yes |
 
 The safe value is paused only where a wrong "running" could cost money or let something risky through unseen: payouts

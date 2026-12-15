@@ -127,3 +127,16 @@ was compiled into the runner, so a wrong entry could only leave with a new distr
   payout that becomes a clawback) and fails if the restored database lacks it, so `verify-ledger.sh`'s payout rules run on
   real rows.
 - **A Money dashboard** in Grafana (`ops/grafana/dashboards/idleo-money.json`).
+
+## Amendment (2026-12-15): renters' stars in the score
+
+- **A host's stars now count, a little.** The reliability score takes a fifth part from ratings: a smoothed average over 90
+  days, (5 × 4.0 + the sum of stars) / (5 + the count), mapped so 4.0 is the middle (0.5) and each star either way moves it by
+  half. It carries 15% of the reliability score, under the 20% ceiling, and the record keeps the other 85%. The reason:
+  sessions, self-tests and reports show whether a laptop worked, not whether it was as described or pleasant to use, and
+  renters say that in stars. Smoothing keeps one sour rating on a new host from outweighing its record; the prior of five
+  ratings at 4.0 means a host needs a body of ratings to move far either way.
+- **What a host sees stays the plain mean** (ADR 0028's daily, rounded figure); the smoothed number lives only in the score
+  and in the console's breakdown ("Rating score, 90 days", `host_scores.rating_score`).
+- **Stars never move money.** A low average or a run of problem tags opens a "Host quality" item (ADR 0053) for an admin,
+  who uses the warning, pause or review already there.

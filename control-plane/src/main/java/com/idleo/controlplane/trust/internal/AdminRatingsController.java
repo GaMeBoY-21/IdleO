@@ -28,7 +28,9 @@ class AdminRatingsController {
     /** The list, its filters, orders and CSV (ADR 0052). */
     static final AdminListing LIST = AdminListing.of("ratings", AdminPermission.RATINGS_READ, true)
             .bulk("user", "renter_id", "renter_id", "'Rating ' || right(cast(session_id as text), 8)", "tag", "warn")
-            .select("session_id, renter_id, host_id, stars, comment, rated_at, changed_at")
+            .select("session_id, renter_id, host_id, stars, comment, rated_at, changed_at,"
+                    + " array(select t.tag from trust.rating_tags t where t.session_id = ratings.session_id"
+                    + " order by t.tag) as tags")
             .from("trust.ratings")
             .id("session_id")
             .sort("session", AdminListing.Type.UUID, "session_id")
@@ -42,6 +44,10 @@ class AdminRatingsController {
             .csv("hostId", "host_id")
             .csv("stars", "stars")
             .csv("comment", "comment")
+            .csv(
+                    "tags",
+                    "array_to_string(array(select t.tag from trust.rating_tags t"
+                            + " where t.session_id = ratings.session_id order by t.tag), ' ')")
             .csv("ratedAt", "rated_at")
             .build();
 
@@ -53,13 +59,14 @@ class AdminRatingsController {
         this.jdbc = jdbc;
     }
 
-    /** One rating: the session, who gave it, the host it's for, the stars and what they wrote. */
+    /** One rating: the session, who gave it, the host it's for, the stars, the quick tags and what they wrote. */
     record AdminRating(
             UUID sessionId,
             @Nullable UUID renterId,
             UUID hostId,
             int stars,
             @Nullable String comment,
+            List<String> tags,
             Instant ratedAt,
             Instant changedAt) {}
 
@@ -88,6 +95,7 @@ class AdminRatingsController {
                         rs.getObject("host_id", UUID.class),
                         rs.getInt("stars"),
                         rs.getString("comment"),
+                        List.of((String[]) rs.getArray("tags").getArray()),
                         rs.getTimestamp("rated_at").toInstant(),
                         rs.getTimestamp("changed_at").toInstant()));
         return new AdminRatingPage(page.rows(), page.nextCursor());

@@ -13,6 +13,7 @@ Who: anyone with `flags.change` (the Owner, Operations, Finance, Trust & Safety)
 | A bot wave of new accounts | `signups` | Everyone with an account signs in as usual |
 | Bad or abusive machines linking | `hosts.link` | Linked machines carry on |
 | A bad image or scanner problem | `images.custom` | Running sessions carry on |
+| Ratings are being gamed, or the reminder email misfires | `ratings` | What hosts already see stays; sessions carry on |
 | You need the database still (an upgrade, a restore check) | `maintenance` | maintenance-mode.md |
 
 Pick **For how long** when you know: the switch runs again by itself then ("off for 2 h"), and renters see when we expect it back. Leave it open-ended when you don't.

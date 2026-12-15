@@ -542,6 +542,18 @@ public final class People {
                 ts(now),
                 ts(now));
         jdbc.update(
+                "insert into trust.rating_tags (session_id, tag, tagged_at) values (?, 'fast', ?)", session, ts(now));
+        jdbc.update(
+                "insert into trust.rating_dismissals (session_id, renter_id, dismissed_at) values (?, ?, ?)",
+                session,
+                me,
+                ts(now));
+        jdbc.update(
+                "insert into trust.rating_reminders (session_id, renter_id, sent_at) values (?, ?, ?)",
+                session,
+                me,
+                ts(now));
+        jdbc.update(
                 "insert into trust.disputes (id, session_id, renter_id, reason, details, state, created_at,"
                         + " resolution_reason, resolved_by, resolved_at)"
                         + " values (?, ?, ?, 'slow', ?, 'not_refunded', ?, 'it ran at full speed', 'admin', ?)",

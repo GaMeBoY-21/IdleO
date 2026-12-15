@@ -9,6 +9,7 @@ Version pilot-2026-12. This notice is for {{product}}'s invite-only pilot in Ind
 - **Security:** a log of sign-ins and important changes to your account, with the internet address and device, and signals of misuse from running jobs. We keep it to protect you, hosts and the service.
 - **Our server's logs:** the system and access logs of our server in Bengaluru, which record each request's time, internet address, site and result (not what you asked for or sent). India's CERT-In requires us to keep them for 180 days, and we use them only to keep the service safe and working.
 - **What you write to us:** support messages and our answers.
+- **Ratings:** the stars and quick tags you give a session you ran, any comment you add, and when you said "Not now" to being asked. A host sees only an average and counts rounded down to fives, never who rated or what you wrote; only we read comments.
 - **Messages with hosts and renters:** once you've had a session with someone, you can message each other on {{product}}. We keep the conversation, which sessions it's about, what each of you has read, and any block or report, so you both can read it and so we can act on a report. Admins read a conversation only when one of you reports it, and each reading is recorded with who read it and why. We hold back messages that look like contact details or a way to pay, so they're never sent.
 
 We don't collect anything we don't need for these, and nothing tracks you: the sites keep only what they need to work (that you're signed in, and choices such as light or dark).

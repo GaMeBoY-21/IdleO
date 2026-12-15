@@ -47,6 +47,7 @@ Targets are per kind, in `queues.sla_targets`, changed by the Owner (`queues.sla
 | `review-minute` | none | 24 h | No |
 | `approval` | none | when the request lapses | No |
 | `appeal` | none | 7 days (no target was set: our default) | No |
+| `host-quality` | none | 3 days: a host whose renters' stars or problem tags ask for a look (ADR 0028's addendum) | No |
 
 "Breaching soon" is the last quarter of a target, or the 48 hours before Razorpay's date for a chargeback. A breach is a daily-digest alert, except a chargeback, which pages. Prometheus has open items, the oldest's age, those past target, breaches, time to first reply and time to resolve, by kind; the `Inbox` dashboard shows them.
 

@@ -523,6 +523,8 @@ trust:
   ratings:
     refresh-cron: "0 15 3 * * *"
     zone: Asia/Kolkata
+    # How often the one reminder email is looked for (an hour after a session of 10 minutes or more ends).
+    reminders-every: 5m
 
 sessions:
   # The renter's session limits: new sessions an hour (fewer for an account

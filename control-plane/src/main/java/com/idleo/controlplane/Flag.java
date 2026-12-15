@@ -82,6 +82,14 @@ public enum Flag {
             false,
             false,
             "Messages are paused"),
+    RATINGS(
+            "ratings",
+            "Trust & Safety",
+            "Stops new ratings, changes, quick tags and \"Not now\", hides the app's asks and holds the reminder email."
+                    + " What hosts already see stays, and no session is touched.",
+            false,
+            false,
+            "Ratings are paused"),
     MAINTENANCE(
             "maintenance",
             "Operations",
