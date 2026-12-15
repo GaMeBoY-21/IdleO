@@ -13,7 +13,6 @@ import com.idleo.controlplane.sessions.SessionEnded;
 import com.idleo.controlplane.sessions.SessionNeverRan;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,7 +74,7 @@ class RatingTests {
     /** A session of the renter's on the host that ran {@code ranFor} and ended {@code endedAgo} ago. */
     private UUID endedSession(UUID renterId, UUID hostId, Duration ranFor, Duration endedAgo) {
         var sessionId = UUID.randomUUID();
-        var endedAt = clock.instant().truncatedTo(ChronoUnit.MICROS).minus(endedAgo);
+        var endedAt = clock.instant().minus(endedAgo);
         ended.on(new SessionEnded(sessionId, renterId, hostId, "COMPLETED", endedAt.minus(ranFor), endedAt));
         return sessionId;
     }
@@ -308,7 +307,7 @@ class RatingTests {
     void anEndedSessionIsRecordedFromTheSessionsModulesEvent() throws Exception {
         var sessionId = UUID.randomUUID();
         var hostId = UUID.randomUUID();
-        var endedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        var endedAt = clock.instant();
         transactions.executeWithoutResult(status -> events.publishEvent(new SessionEnded(
                 sessionId, renter.id(), hostId, "COMPLETED", endedAt.minus(Duration.ofMinutes(3)), endedAt)));
 

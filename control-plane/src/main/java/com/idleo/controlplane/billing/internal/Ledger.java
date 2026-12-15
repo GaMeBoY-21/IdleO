@@ -8,7 +8,6 @@ import com.idleo.controlplane.billing.HostEarningsChanged;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -540,6 +539,6 @@ class Ledger {
 
     /** Now, to the microsecond PostgreSQL stores, so a returned time equals the stored one on every OS. */
     private Instant now() {
-        return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        return Instant.now(clock);
     }
 }

@@ -12,7 +12,6 @@ import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.Session.Offer;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -255,7 +254,7 @@ class SessionMatcher {
         if (!reservations.reserve(request.renterId(), request.sessionId(), hold)) {
             throw new Rollback(Attempt.NO_CREDIT);
         }
-        var now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        var now = Instant.now(clock);
         var offer = new OfferStore.Offer(
                 ids.newId(),
                 request.sessionId(),

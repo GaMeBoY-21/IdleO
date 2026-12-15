@@ -5,7 +5,6 @@ import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -82,6 +81,6 @@ class AdminRoleChanges {
     }
 
     private Timestamp now() {
-        return Timestamp.from(clock.instant().truncatedTo(ChronoUnit.MICROS));
+        return Timestamp.from(clock.instant());
     }
 }

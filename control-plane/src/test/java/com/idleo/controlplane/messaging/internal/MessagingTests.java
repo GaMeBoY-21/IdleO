@@ -24,7 +24,6 @@ import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.sessions.SessionEnded;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
@@ -125,7 +124,7 @@ class MessagingTests {
     /** A session of the renter's on the laptop that ran five minutes and has ended. */
     private UUID ranSession(UUID renterId, UUID hostId) {
         var sessionId = UUID.randomUUID();
-        var endedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        var endedAt = clock.instant();
         listeners.on(new SessionEnded(
                 sessionId, renterId, hostId, "COMPLETED", endedAt.minus(Duration.ofMinutes(5)), endedAt));
         return sessionId;

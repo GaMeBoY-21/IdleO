@@ -10,7 +10,6 @@ import com.idleo.controlplane.identity.CurrentUser;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -82,7 +81,7 @@ class AuditLog implements AuditTrail {
                 .param("reason", entry.reason().strip())
                 .param("before", before)
                 .param("after", after)
-                .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                .param("now", Timestamp.from(Instant.now(clock)))
                 .param("requestId", AdminRequestContext.requestId())
                 .param("session", AdminRequestContext.adminSession())
                 .param("ip", AdminRequestContext.address())

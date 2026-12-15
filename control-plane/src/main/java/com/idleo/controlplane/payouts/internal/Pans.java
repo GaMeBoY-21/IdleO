@@ -10,7 +10,6 @@ import com.idleo.controlplane.payouts.TaxIdentity;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -392,6 +391,6 @@ class Pans implements VerifiedPans, PayeeNames {
     }
 
     private Instant now() {
-        return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        return Instant.now(clock);
     }
 }

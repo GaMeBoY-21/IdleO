@@ -7,7 +7,6 @@ import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
@@ -84,7 +83,7 @@ class AgentCommandService implements AgentCommands {
                 .param("messageId", messageId)
                 .param("requiresAck", requiresAck)
                 .param("expiresAt", expiresAt == null ? null : Timestamp.from(expiresAt))
-                .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                .param("now", Timestamp.from(Instant.now(clock)))
                 .update();
         if (inserted == 1) {
             // After commit, tell whichever instance holds the host's stream. Only a hint: the sweep and the next

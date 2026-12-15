@@ -4,7 +4,6 @@ import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -61,7 +60,7 @@ class AdminRoles {
                             """)
                     .param("userId", userId)
                     .param("by", actor.label())
-                    .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                    .param("now", Timestamp.from(Instant.now(clock)))
                     .update();
             boolean given = role != null && give(userId, role, actor);
             if (inserted == 0 && !given) {
@@ -76,7 +75,7 @@ class AdminRoles {
                                 update identity.admin_sessions set ended_at = :now
                                 where user_id = :userId and ended_at is null
                                 """)
-                        .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                        .param("now", Timestamp.from(Instant.now(clock)))
                         .param("userId", userId)
                         .update();
                 jdbc.sql("update identity.admins set version = version + 1 where user_id = :userId")
@@ -106,7 +105,7 @@ class AdminRoles {
                         .param("userId", userId)
                         .param("role", role)
                         .param("by", actor.label())
-                        .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                        .param("now", Timestamp.from(Instant.now(clock)))
                         .update()
                 == 1;
     }

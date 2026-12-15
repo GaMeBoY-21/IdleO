@@ -7,7 +7,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** The system clock, plus an offset tests can move forward, for expiry tests. */
+/**
+ * The system clock, plus an offset tests can move forward, for expiry tests. It ticks in microseconds like the
+ * application's clock ({@link SharedKernelConfiguration#asStored}), however far it's moved.
+ */
 public final class MutableClock extends Clock {
 
     private final AtomicReference<Duration> offset = new AtomicReference<>(Duration.ZERO);
@@ -22,7 +25,8 @@ public final class MutableClock extends Clock {
 
     @Override
     public Instant instant() {
-        return Instant.now().plus(offset.get());
+        return SharedKernelConfiguration.asStored(Clock.offset(Clock.systemUTC(), offset.get()))
+                .instant();
     }
 
     @Override

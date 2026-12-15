@@ -18,7 +18,6 @@ import com.idleo.controlplane.billing.internal.TestCredit;
 import com.idleo.controlplane.sessions.SessionEnded;
 import com.idleo.controlplane.sessions.SessionNeverRan;
 import java.time.Duration;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -119,7 +118,7 @@ class DisputeTests {
                 List.of(new SessionCharges.Part(hostId, Paise.of(CHARGED))),
                 Paise.ZERO)));
         transactions.executeWithoutResult(status -> reservations.release(sessionId));
-        var endedAt = clock.instant().truncatedTo(ChronoUnit.MICROS).minus(endedAgo);
+        var endedAt = clock.instant().minus(endedAgo);
         ended.on(new SessionEnded(
                 sessionId, renter.id(), hostId, "COMPLETED", endedAt.minus(Duration.ofMinutes(30)), endedAt));
         return sessionId;

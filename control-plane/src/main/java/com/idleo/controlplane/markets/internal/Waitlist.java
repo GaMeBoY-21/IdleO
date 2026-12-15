@@ -14,7 +14,6 @@ import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.UUID;
@@ -72,7 +71,7 @@ class Waitlist {
                 .param("side", side.code())
                 .param("email", email.strip().toLowerCase(Locale.ROOT))
                 .param("hash", hash(token))
-                .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                .param("now", Timestamp.from(Instant.now(clock)))
                 .update();
         return token;
     }

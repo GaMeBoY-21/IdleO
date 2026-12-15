@@ -9,7 +9,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -114,7 +113,7 @@ class BalanceCheck {
                         """)
                 .param("id", id)
                 .param("payday", payday)
-                .param("now", Timestamp.from(Instant.now(clock).truncatedTo(ChronoUnit.MICROS)))
+                .param("now", Timestamp.from(Instant.now(clock)))
                 .param("balance", balance)
                 .param("due", due)
                 .param("short", isShort)

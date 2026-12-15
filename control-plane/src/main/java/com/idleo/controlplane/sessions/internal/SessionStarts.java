@@ -13,7 +13,6 @@ import gpu.agent.v1.Session.StoragePermission;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -255,7 +254,7 @@ class SessionStarts implements SessionCredentials {
                         update sessions.attempts set grants_minted_at = :at, refresh_queued_at = null
                         where session_id = :sessionId and attempt = :attempt and host_id = :hostId
                         """)
-                .param("at", Timestamp.from(sentAt.truncatedTo(ChronoUnit.MICROS)))
+                .param("at", Timestamp.from(sentAt))
                 .param("sessionId", UUID.fromString(refresh.getSessionId()))
                 .param("attempt", refresh.getAttempt())
                 .param("hostId", hostId)
@@ -266,13 +265,12 @@ class SessionStarts implements SessionCredentials {
     @Transactional(propagation = Propagation.MANDATORY)
     public void delivered(UUID hostId, StartSession start, Instant sentAt) {
         var sessionId = UUID.fromString(start.getSessionId());
-        var at = sentAt.truncatedTo(ChronoUnit.MICROS);
         jdbc.sql("""
                         update sessions.attempts
                         set start_delivered_at = coalesce(start_delivered_at, :at), grants_minted_at = :at
                         where session_id = :sessionId and attempt = :attempt and command_id = :commandId
                         """)
-                .param("at", Timestamp.from(at))
+                .param("at", Timestamp.from(sentAt))
                 .param("sessionId", sessionId)
                 .param("attempt", start.getAttempt())
                 .param("commandId", UUID.fromString(start.getCommandId()))
@@ -283,13 +281,13 @@ class SessionStarts implements SessionCredentials {
                                 where id = :sessionId and attempt = :attempt and host_id = :hostId
                                   and state in ('PROVISIONING', 'RUNNING')
                                 """)
-                        .param("expiresAt", Timestamp.from(at.plus(leases.ttl())))
+                        .param("expiresAt", Timestamp.from(sentAt.plus(leases.ttl())))
                         .param("sessionId", sessionId)
                         .param("attempt", start.getAttempt())
                         .param("hostId", hostId)
                         .update()
                 == 1) {
-            leaseBook.record(sessionId, start.getAttempt(), at, leases.ttl());
+            leaseBook.record(sessionId, start.getAttempt(), sentAt, leases.ttl());
         }
     }
 

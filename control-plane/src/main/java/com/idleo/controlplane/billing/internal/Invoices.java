@@ -13,7 +13,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -385,7 +384,7 @@ class Invoices {
             List<String> lines,
             ObjectNode extra,
             Consumer<ObjectNode> parties) {
-        var issuedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        var issuedAt = Instant.now(clock);
         var year = financialYear(issuedAt);
         jdbc.sql("insert into billing.invoice_counters (financial_year, last_number) values (:year, 0)"
                         + " on conflict (financial_year) do nothing")

@@ -264,7 +264,7 @@ class QueueTests {
     void aChargebackRunsToRazorpaysDateAndCountsAsDueFortyEightHoursBefore() throws Exception {
         var person = TestUsers.signUp(mvc).id();
         var id = UUID.randomUUID();
-        var respondBy = clock.instant().plus(Duration.ofDays(5)).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        var respondBy = clock.instant().plus(Duration.ofDays(5));
         jdbc.update("""
                 insert into billing.chargebacks (id, dispute_id, payment_id, user_id, amount_paise, currency, status,
                     deducted_paise, frozen_paise, respond_by, opened_at, received_at, updated_at)

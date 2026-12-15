@@ -42,7 +42,7 @@ Charging (ADR 0017), rules every change must keep:
 
 ## IDs, times and clocks
 
-IDs are UUIDv7. Times are UTC (timestamptz). Never trust agent clocks for billing; every "now" comes from an injected clock.
+IDs are UUIDv7. Times are UTC (timestamptz). Never trust agent clocks for billing; every "now" comes from the one injected `Clock` bean, which ticks in microseconds (`SharedKernelConfiguration.asStored`, `Clock.tick` by 1 µs): what PostgreSQL keeps, so a time written reads back the same. Don't truncate a "now" yourself; tests' `MutableClock` ticks the same way. A time from elsewhere (storage, a request) is truncated where it's written if it must match a read.
 
 ## Control plane
 

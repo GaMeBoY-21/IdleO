@@ -4,7 +4,6 @@ import com.idleo.controlplane.IdGenerator;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -30,8 +29,7 @@ class LeaseBook {
     /** Records a lease sent at {@code sentAt} for {@code ttl}. The caller holds the session's row lock. */
     @Transactional(propagation = Propagation.MANDATORY)
     void record(UUID sessionId, int attempt, Instant sentAt, Duration ttl) {
-        var from = sentAt.truncatedTo(ChronoUnit.MICROS);
-        var until = from.plus(ttl);
+        var until = sentAt.plus(ttl);
         int extended = jdbc.sql("""
                         update sessions.lease_coverage set covered_until = greatest(covered_until, :until)
                         where id = (select id from sessions.lease_coverage
@@ -42,7 +40,7 @@ class LeaseBook {
                 .param("until", Timestamp.from(until))
                 .param("sessionId", sessionId)
                 .param("attempt", attempt)
-                .param("from", Timestamp.from(from))
+                .param("from", Timestamp.from(sentAt))
                 .update();
         if (extended == 0) {
             jdbc.sql("""
@@ -52,7 +50,7 @@ class LeaseBook {
                     .param("id", ids.newId())
                     .param("sessionId", sessionId)
                     .param("attempt", attempt)
-                    .param("from", Timestamp.from(from))
+                    .param("from", Timestamp.from(sentAt))
                     .param("until", Timestamp.from(until))
                     .update();
         }
