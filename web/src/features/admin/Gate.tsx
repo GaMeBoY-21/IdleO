@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PageTitle } from "@/components/ui/Headers";
+import { Wordmark } from "@/brand/Wordmark";
 import { data } from "@/api/client";
 import { ApiError } from "@/api/errors";
 import { useMe } from "@/api/queries";
@@ -89,8 +90,17 @@ function GateFrame({
       className="mx-auto flex min-h-dvh max-w-narrow flex-col justify-center gap-6 px-4 py-12"
       data-step={step}
     >
-      <PageTitle variant="dense">{title}</PageTitle>
-      {children}
+      {/* The console's mark over a card, as a staff sign-in is: whose console this is, then the one step. */}
+      <div className="flex items-center gap-2">
+        <Wordmark className="text-section" />
+        <span className="rounded-full border border-hairline-strong px-2 text-caption text-ink-subtle">
+          Admin
+        </span>
+      </div>
+      <div className="flex flex-col gap-6 rounded-panel border border-hairline bg-surface-1 p-6">
+        <PageTitle variant="dense">{title}</PageTitle>
+        {children}
+      </div>
     </main>
   );
 }
