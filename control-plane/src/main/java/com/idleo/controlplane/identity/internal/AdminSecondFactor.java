@@ -58,9 +58,6 @@ class AdminSecondFactor {
     private final SecurityLog security;
     private final AdminPasskeys passkeys;
     private final String issuer;
-    /** Local development's {@code identity.admin.accept-any-code}: never on in prod (ProductionSettingsGuard). */
-    private final boolean acceptAnyCode;
-
     private final SecureRandom random = new SecureRandom();
 
     AdminSecondFactor(
@@ -86,7 +83,6 @@ class AdminSecondFactor {
         this.ids = ids;
         this.clock = clock;
         this.issuer = properties.totpIssuer();
-        this.acceptAnyCode = properties.acceptAnyCode();
     }
 
     /** An admin whose access isn't locked, and whether their second factor is set up. */
@@ -243,9 +239,6 @@ class AdminSecondFactor {
 
     /** A TOTP code from the admin's secret, for a time step after the last one accepted. */
     private boolean totp(Row row, String code) {
-        if (acceptAnyCode) {
-            return code.matches("\\d{6}");
-        }
         var sealed = Objects.requireNonNull(row.sealedSecret());
         OptionalLong step = Totp.verify(
                 secrets.open(row.userId(), sealed),

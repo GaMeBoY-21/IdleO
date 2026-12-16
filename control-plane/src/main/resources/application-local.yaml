@@ -53,9 +53,6 @@ identity:
   invite-code-key: file:../private/dev-ca/invite-code.key
   admin:
     totp-key: file:../private/dev-ca/admin-totp.key
-    # While the console is being redesigned, any six digits pass for the authenticator's code here (and only here: the
-    # prod profile refuses it). Set to false, or delete the line, to ask for the real code again.
-    accept-any-code: true
 
 # PANs (ADR 0040): sealed under a key scripts/dev-ca.sh makes beside the others, and checked by the fake PAN check.
 payouts:

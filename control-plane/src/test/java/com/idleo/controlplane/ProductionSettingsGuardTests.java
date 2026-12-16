@@ -103,15 +103,6 @@ class ProductionSettingsGuardTests {
     }
 
     @Test
-    void prodRefusesToStartWithAnyCodeAcceptedForTheConsole() {
-        prod("identity.admin.accept-any-code=true", "identity.issuers[0].issuer-uri=" + GOOGLE)
-                .run(context -> assertThat(context)
-                        .hasFailed()
-                        .getFailure()
-                        .hasMessageContaining("identity.admin.accept-any-code is true"));
-    }
-
-    @Test
     void prodRefusesToStartWithALocalOrPlainHttpIssuer() {
         for (var issuer : new String[] {
             "http://localhost:8099/idleo-local",
