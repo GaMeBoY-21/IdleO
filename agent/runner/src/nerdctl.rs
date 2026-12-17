@@ -217,15 +217,15 @@ impl Finished {
 /// Runs `program` with `args`, writing `stdin` to its standard input (then closing it) when there is one: the only way a
 /// scratch disk's key ever reaches `cryptsetup`.
 async fn run(program: &str, args: &[&str], stdin: Option<&[u8]>, limit: Duration) -> Result<Finished, String> {
-    run_with(program, args, stdin, limit, &[]).await
+    run_with(program, args, stdin, Some(limit), &[]).await
 }
 
-/// [`run`], with `env` set for the program only: never for the runner itself.
+/// [`run`], with `env` set for the program only (never for the runner itself), and no time limit when `limit` is `None`.
 async fn run_with(
     program: &str,
     args: &[&str],
     stdin: Option<&[u8]>,
-    limit: Duration,
+    limit: Option<Duration>,
     env: &[(&str, &std::ffi::OsStr)],
 ) -> Result<Finished, String> {
     let mut command = Command::new(program);
@@ -245,16 +245,29 @@ async fn run_with(
         pipe.write_all(bytes).await.map_err(|e| format!("{program} didn't take its input: {e}"))?;
         drop(pipe);
     }
-    let result = tokio::time::timeout(limit, child.wait_with_output())
-        .await
-        .map_err(|_| format!("{program} took longer than {} s", limit.as_secs()))?
-        .map_err(|e| format!("{program} failed: {e}"))?;
+    let finished = child.wait_with_output();
+    let result = match limit {
+        Some(limit) => tokio::time::timeout(limit, finished)
+            .await
+            .map_err(|_| format!("{program} took longer than {} s", limit.as_secs()))?,
+        None => finished.await,
+    }
+    .map_err(|e| format!("{program} failed: {e}"))?;
     Ok(Finished {
         ok: result.status.success(),
         code: result.status.code().unwrap_or(-1),
         stdout: String::from_utf8_lossy(&result.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&result.stderr).into_owned(),
     })
+}
+
+/// The code a job's container exited with, from `nerdctl wait`, which prints it once the job ends; -1 if it can't be read.
+/// It waits as long as the job runs: the session's runtime limit and its lease stop a job, never a command's time limit.
+async fn exit_code(program: &str, args: &[&str]) -> i32 {
+    match run_with(program, args, None, None, &[]).await {
+        Ok(out) if out.ok => out.stdout.trim().parse::<i32>().unwrap_or(-1),
+        _ => -1,
+    }
 }
 
 async fn nerdctl(args: &[&str]) -> Result<Finished, String> {
@@ -559,10 +572,7 @@ impl Nerdctl {
         let (exit_tx, exit) = watch::channel(None);
         let waited = id.clone();
         tokio::spawn(async move {
-            let code = match nerdctl(&["wait", &waited]).await {
-                Ok(out) if out.ok => out.stdout.trim().parse::<i32>().unwrap_or(-1),
-                _ => -1,
-            };
+            let code = exit_code("nerdctl", &["--namespace", NAMESPACE, "wait", &waited]).await;
             exit_tx.send_replace(Some(Exit { code }));
         });
         Ok(Running { id, cgroup_events, oom, output: Mutex::new(Some(output)), exit, removed: AtomicBool::new(false) })
@@ -902,7 +912,7 @@ impl Machine for Nerdctl {
             // `--insecure-registry`, which makes it ignore that config and try HTTPS first.
             args.push(image);
             tracing::info!(image, ?args, private = login.is_some(), "pulling an image");
-            let pulling = run_with("nerdctl", &args, None, PULL_TIMEOUT, &env);
+            let pulling = run_with("nerdctl", &args, None, Some(PULL_TIMEOUT), &env);
             tokio::pin!(pulling);
             let mut ticks = tokio::time::interval(Duration::from_secs(1));
             let result = loop {
@@ -1420,6 +1430,13 @@ fn oom_kills(events: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_jobs_exit_is_waited_for_however_long_the_job_runs() {
+        // With the clock paused, time jumps to the next timer while the program runs: a time limit on the wait would end it
+        // at once, as two minutes of a real job would.
+        assert_eq!(exit_code("sh", &["-c", "sleep 1; echo 3"]).await, 3);
+    }
 
     #[test]
     fn a_pulls_login_names_the_images_registry_and_docker_hub_by_each_of_its_names() {
