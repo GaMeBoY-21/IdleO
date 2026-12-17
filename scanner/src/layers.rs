@@ -11,9 +11,11 @@
 //!   image's root, is refused: nothing here follows a link, but whatever unpacks the image later must not be pointed outside it.
 
 use std::collections::BTreeSet;
-use std::io::{self, Read};
+use std::io::{self, BufRead, BufReader, Read};
 
 use flate2::read::MultiGzDecoder;
+use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
+use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 use sha2::{Digest, Sha256};
 
 use crate::tar::{self, Kind, Reader};
@@ -114,7 +116,7 @@ impl Image {
         let stream: Box<dyn Read> = match compression {
             Compression::Gzip => Box::new(MultiGzDecoder::new(compressed)),
             Compression::Zstd => Box::new(
-                ruzstd::decoding::StreamingDecoder::new(compressed)
+                ZstdFrames::new(BufReader::new(compressed))
                     .map_err(|e| Refusal::Unreadable(format!("layer {} isn't zstd: {e}", index + 1)))?,
             ),
             Compression::None => Box::new(compressed),
@@ -262,6 +264,69 @@ fn escapes(path: &str, target: &str) -> bool {
 }
 
 /// Counts what passes through, and stops at the cap: one byte past it is read so that going over is seen.
+/// Every frame of a zstd stream in turn, skippable ones passed over, as containerd unpacks a layer. ruzstd's own reader stops
+/// at the end of the first frame, so whatever a later frame held would be unpacked on the host but never read here.
+struct ZstdFrames<R> {
+    source: R,
+    decoder: FrameDecoder,
+    in_frame: bool,
+}
+
+impl<R: BufRead> ZstdFrames<R> {
+    /// The stream, from its first frame: an error if it has none or doesn't start with one.
+    fn new(source: R) -> io::Result<Self> {
+        let mut frames = Self { source, decoder: FrameDecoder::new(), in_frame: false };
+        if !frames.next_frame()? {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "there's no frame"));
+        }
+        Ok(frames)
+    }
+
+    /// Starts the next frame, past any skippable ones; false at the end of the stream.
+    fn next_frame(&mut self) -> io::Result<bool> {
+        loop {
+            if self.source.fill_buf()?.is_empty() {
+                self.in_frame = false;
+                return Ok(false);
+            }
+            match self.decoder.reset(&mut self.source) {
+                Ok(()) => {
+                    self.in_frame = true;
+                    return Ok(true);
+                }
+                Err(FrameDecoderError::ReadFrameHeaderError(ReadFrameHeaderError::SkipFrame { length, .. })) => {
+                    let length = u64::from(length);
+                    if io::copy(&mut (&mut self.source).take(length), &mut io::sink())? < length {
+                        return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "a skippable frame is cut short"));
+                    }
+                }
+                Err(e) => return Err(io::Error::other(e)),
+            }
+        }
+    }
+}
+
+impl<R: BufRead> Read for ZstdFrames<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        while self.in_frame {
+            while self.decoder.can_collect() == 0 && !self.decoder.is_finished() {
+                self.decoder
+                    .decode_blocks(&mut self.source, BlockDecodingStrategy::UptoBlocks(1))
+                    .map_err(io::Error::other)?;
+            }
+            let read = self.decoder.read(buf)?;
+            if read > 0 {
+                return Ok(read);
+            }
+            self.next_frame()?;
+        }
+        Ok(0)
+    }
+}
+
 struct Capped<R> {
     inner: R,
     read: u64,
@@ -413,6 +478,21 @@ mod tests {
         let mut image = Image::default();
         image.read_layer(0, compressed.as_slice(), Compression::Zstd, ROOMY).unwrap();
         assert_eq!(image.executables[0].sha256, sha(&elf("z")));
+    }
+
+    #[test]
+    fn every_frame_of_a_zstd_layer_is_read() {
+        // containerd unpacks every frame of a layer, so what a second frame holds is checked and counted too; a skippable
+        // frame between them (zstd:chunked keeps its table of contents in one) is passed over.
+        let tar = Tar::default().file("etc/motd", b"hello").file("usr/bin/z", &elf("z")).done();
+        let fastest = ruzstd::encoding::CompressionLevel::Fastest;
+        let mut compressed = ruzstd::encoding::compress_to_vec(&tar[..1024], fastest);
+        compressed.extend_from_slice(&[0x50, 0x2A, 0x4D, 0x18, 3, 0, 0, 0, 1, 2, 3]);
+        compressed.extend(ruzstd::encoding::compress_to_vec(&tar[1024..], fastest));
+        let mut image = Image::default();
+        image.read_layer(0, compressed.as_slice(), Compression::Zstd, ROOMY).unwrap();
+        assert_eq!(image.executables.iter().map(|e| e.sha256.clone()).collect::<Vec<_>>(), [sha(&elf("z"))]);
+        assert_eq!(image.unpacked_bytes, tar.len() as u64);
     }
 
     #[test]
