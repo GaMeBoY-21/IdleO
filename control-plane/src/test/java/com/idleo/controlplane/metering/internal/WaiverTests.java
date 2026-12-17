@@ -112,14 +112,21 @@ class WaiverTests {
 
     /** Minutes {@code from} to {@code from + count - 1}, seen by both witnesses. */
     private void minutes(UUID sessionId, int from, int count) {
+        minutes(sessionId, from, count, 1);
+    }
+
+    /** Attempt {@code attempt}'s minutes {@code from} on, labelled from minute 0 by their index as metering does. */
+    private void minutes(UUID sessionId, int from, int count, int attempt) {
         for (int index = from; index < from + count; index++) {
             jdbcTemplate.update(
                     "insert into metering.usage_minutes (session_id, minute_index, minute_at, agent_reported,"
                             + " agent_attempt, gpu_seconds, lease_alive, lease_checked, lease_attempt)"
-                            + " values (?, ?, ?, true, 1, 60, true, true, 1)",
+                            + " values (?, ?, ?, true, ?, 60, true, true, ?)",
                     sessionId,
                     index,
-                    Timestamp.from(startedAt.plus(MINUTE.multipliedBy(index))));
+                    Timestamp.from(startedAt.plus(MINUTE.multipliedBy(index))),
+                    attempt,
+                    attempt);
         }
     }
 
@@ -180,6 +187,46 @@ class WaiverTests {
                 .isEqualTo(new SessionCharges.RefundPart(HOST, Paise.of(1), Paise.of(1)));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> Waivers.refundPart(part, Paise.of(21), null))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aLaterAttemptIsGivenBackFromItsOwnFirstRunningNotFromWhenItsHostAccepted() throws Exception {
+        var fixture = session();
+        // Attempt 1 ran ten minutes and was lost. Attempt 2's host accepted at minute 10, so its minutes are numbered
+        // from
+        // 11, but it spent eight minutes pulling the image and only ran from minute 18. It was lost too, with no
+        // checkpoint.
+        var other = UUID.randomUUID();
+        sessions.put(
+                new MeteredSessions.Session(
+                        fixture.sessionId(), fixture.renterId(), Paise.of(100_000), startedAt, 2, other, true),
+                new MeteredSessions.Attempt(
+                        1,
+                        HOST,
+                        TestRates.inr(2),
+                        TestRates.inr(2),
+                        null,
+                        0,
+                        startedAt,
+                        startedAt,
+                        startedAt.plus(Duration.ofMinutes(10))),
+                new MeteredSessions.Attempt(
+                        2,
+                        other,
+                        TestRates.inr(2),
+                        TestRates.inr(2),
+                        null,
+                        11,
+                        startedAt.plus(Duration.ofMinutes(10)),
+                        startedAt.plus(Duration.ofMinutes(18)),
+                        null));
+        minutes(fixture.sessionId(), 11, 6, 2);
+
+        tx(() -> waivers.waive(fixture.sessionId(), 2, null, clock.instant()));
+
+        assertThat(waived(fixture.sessionId()))
+                .as("every minute of its lost work")
+                .isEqualTo(6);
     }
 
     @Test

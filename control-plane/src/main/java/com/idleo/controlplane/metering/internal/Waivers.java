@@ -7,6 +7,7 @@ import com.idleo.controlplane.billing.SessionCharges;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -31,10 +32,15 @@ class Waivers {
 
     private static final Logger log = LoggerFactory.getLogger(Waivers.class);
 
-    /** A waived minute: a whole minute's work, any of which was lost, is given back whole. */
+    /**
+     * A waived minute: a whole minute's work, any of which was lost, is given back whole. Compared by index, as an
+     * attempt's minutes are numbered from its index base and counted from its first RUNNING; a waiver from before the
+     * index was kept compares their times.
+     */
     static final String WAIVED = """
             coalesce(u.agent_attempt, u.lease_attempt) = w.attempt
-            and u.minute_at + interval '1 minute' > w.waived_from""";
+            and (u.minute_index >= w.waived_from_minute
+                 or (w.waived_from_minute is null and u.minute_at + interval '1 minute' > w.waived_from))""";
 
     private final MeteredSessions sessions;
     private final SessionCharges charges;
@@ -124,12 +130,16 @@ class Waivers {
         }
         var waivedFrom =
                 checkpointAt != null && checkpointAt.isAfter(lost.runningAt()) ? checkpointAt : lost.runningAt();
+        // The attempt's minute k ran from its first RUNNING plus k minutes: the first whose work ends after waivedFrom.
+        int waivedFromMinute = Math.toIntExact(lost.minuteIndexBase()
+                + Duration.between(lost.runningAt(), waivedFrom).toMinutes());
         var txnId = txnId(sessionId, attempt);
         int recorded = jdbc.sql("""
                         insert into metering.waivers
-                            (session_id, attempt, host_id, checkpoint_at, waived_from, refund_txn, refunded_minutes,
-                             refunded_paise, host_refund_paise, platform_refund_paise, created_at)
-                        values (:sessionId, :attempt, :hostId, :checkpointAt, :waivedFrom, :txnId, 0, 0, 0, 0, :now)
+                            (session_id, attempt, host_id, checkpoint_at, waived_from, waived_from_minute, refund_txn,
+                             refunded_minutes, refunded_paise, host_refund_paise, platform_refund_paise, created_at)
+                        values (:sessionId, :attempt, :hostId, :checkpointAt, :waivedFrom, :waivedFromMinute, :txnId,
+                                0, 0, 0, 0, :now)
                         on conflict do nothing
                         """)
                 .param("sessionId", sessionId)
@@ -137,6 +147,7 @@ class Waivers {
                 .param("hostId", lost.hostId())
                 .param("checkpointAt", checkpointAt == null ? null : Timestamp.from(checkpointAt))
                 .param("waivedFrom", Timestamp.from(waivedFrom))
+                .param("waivedFromMinute", waivedFromMinute)
                 .param("txnId", txnId)
                 .param("now", Timestamp.from(now))
                 .update();
