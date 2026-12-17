@@ -130,6 +130,11 @@ impl<R: Read> Reader<R> {
                     "size" => {
                         size = value.parse().map_err(|_| Error::Malformed("a PAX size isn't a number".to_owned()))?;
                     }
+                    // A sparse file, as GNU tar writes one in PAX: containerd unpacks it to its full size, holes as zeros, so
+                    // its stored bytes are neither what's counted nor what's hashed. Refused, as type 'S' is.
+                    sparse if sparse.starts_with("GNU.sparse.") => {
+                        return Err(Error::Malformed("a sparse file".to_owned()));
+                    }
                     _ => {}
                 }
             }
@@ -401,6 +406,16 @@ mod tests {
         let read = entries(&tar).unwrap();
         assert_eq!(read[0].0.path, long);
         assert_eq!(read[0].1, b"abc");
+    }
+
+    #[test]
+    fn a_sparse_file_in_pax_records_is_refused() {
+        // A terabyte of holes stored in one byte: what the host would unpack is nothing like what was read.
+        let tar = Tar::default()
+            .pax(&[("GNU.sparse.major", "1"), ("GNU.sparse.minor", "0"), ("GNU.sparse.realsize", "1099511627776")])
+            .file("GNUSparseFile.0/big", b"a")
+            .done();
+        assert!(matches!(entries(&tar), Err(Error::Malformed(why)) if why == "a sparse file"));
     }
 
     #[test]
