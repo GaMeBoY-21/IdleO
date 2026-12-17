@@ -115,6 +115,9 @@ export function createFirebaseAdapter(): AuthAdapter {
         : Promise.reject(new AuthError("unknown"));
     },
     async getIdToken(forceRefresh) {
+      // The saved sign-in is read from IndexedDB after the page starts; until then there's no current user even for
+      // someone signed in, and a request made meanwhile would sign them out as expired.
+      await auth.authStateReady();
       return (await auth.currentUser?.getIdToken(forceRefresh)) ?? null;
     },
     async signOut() {
