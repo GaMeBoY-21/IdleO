@@ -184,6 +184,9 @@ test("a key is made, shown once, works, and is revoked", async ({ page, request 
   await row.getByRole("button").click();
   await expect(page.getByRole("dialog")).toContainText(KEY);
   await page.getByRole("dialog").getByTestId("confirm").click();
+  // The sheet closes once the server has revoked it; while it's open the list behind it is hidden from the reader, so
+  // the row's absence alone would be read before the revoke is done.
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(row).toHaveCount(0);
   expect((await request.get(`${API}/v1/me`, { headers: asKey })).status()).toBe(401);
   finish();
