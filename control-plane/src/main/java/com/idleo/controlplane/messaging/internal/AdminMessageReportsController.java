@@ -259,9 +259,10 @@ class AdminMessageReportsController {
 
     /**
      * The reported thread, hidden messages too: in both people's access log, with the admin and their reason, before
-     * anything is shown. Every reading is logged, the same admin's again too.
+     * anything is shown. Every reading is logged, the same admin's again too. Its answer is never kept for a repeat
+     * ({@code shownOnce}): the words stay sealed at rest (ADR 0079), and a repeat can't be answered without the log.
      */
-    @RequiresPermission(AdminPermission.MESSAGES_READ)
+    @RequiresPermission(value = AdminPermission.MESSAGES_READ, shownOnce = true)
     @PostMapping("/message-reports/{id}/thread")
     AdminMessageThread readThread(
             @AuthenticationPrincipal CurrentUser admin,

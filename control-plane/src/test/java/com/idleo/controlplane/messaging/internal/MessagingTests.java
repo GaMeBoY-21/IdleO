@@ -369,6 +369,26 @@ class MessagingTests {
                         admin.id()))
                 .as("in both people's access log")
                 .containsExactlyInAnyOrder(renter.id(), host.id());
+        // The words stay sealed at rest (ADR 0079): the answer isn't kept for a repeat, so a repeat can't skip the log.
+        var key = UUID.randomUUID().toString();
+        mvc.perform(admin.as(post("/admin/v1/message-reports/" + report + "/thread"))
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"checking it again\"}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from identity.idempotency_keys where user_id = ? and response_body like ?",
+                        Integer.class,
+                        admin.id(),
+                        "%Pay me outside%"))
+                .as("the opened words kept in plain")
+                .isZero();
+        mvc.perform(admin.as(post("/admin/v1/message-reports/" + report + "/thread"))
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"checking it again\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("/problems/secret-shown-once"));
 
         // Hidden from both sides, kept for the admins.
         mvc.perform(admin.as(post("/admin/v1/message-reports/" + report + "/messages/" + message + "/hide"))
