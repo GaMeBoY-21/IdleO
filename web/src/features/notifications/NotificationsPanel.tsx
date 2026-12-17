@@ -40,6 +40,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
     <section
       ref={panel}
       aria-label="Notifications"
+      data-testid="notifications-panel"
       tabIndex={-1}
       className="absolute end-0 top-full z-popover mt-2 flex max-h-bell-panel w-96 flex-col rounded-panel border border-hairline-strong bg-surface-1 shadow-menu outline-none"
     >

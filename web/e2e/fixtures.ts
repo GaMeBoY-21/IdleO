@@ -1013,6 +1013,22 @@ export const moved = find(4);
 export const stopped = find(6);
 export const cancelled = find(7);
 export const noHostFree = find(8);
+/**
+ * GET /v1/messages/sessions/{id}: the conversation a session opens once it runs (ADR 0078), as the server answers it for
+ * every session that started; the session's message row shows it.
+ */
+export const sessionThread = (me: "renter" | "host" = "renter"): Schemas["MessageThread"] => ({
+  id: "01a11300-0000-7000-8000-0000000c0001",
+  me,
+  other: { username: me === "renter" ? "kiran" : "asha", deleted: false },
+  gpu: "NVIDIA GeForce RTX 4080 Laptop GPU",
+  unread: 0,
+  blockedByMe: false,
+  blockedByThem: false,
+  paused: false,
+  activeAt: new Date(NOW.getTime() - 60 * 60_000).toISOString(),
+  sessions: [],
+});
 /** The session of Ravi's that was reported and part-refunded, and one that ran fine. */
 export const reportedSession = refunded.sessions.find((session) => session.id === id(41))!;
 export const unreportedSession = refunded.sessions.find((session) => session.id === id(42))!;

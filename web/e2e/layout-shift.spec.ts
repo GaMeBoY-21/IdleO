@@ -254,6 +254,8 @@ for (const screen of screens) {
         json: { chunks: data.logChunks(data.running), nextCursor: null, complete: true },
       },
       "/v1/sessions/[^/]+/outputs": { json: data.outputs },
+      // A session that ran has its conversation, whose row is kept while it's asked for (ADR 0078).
+      "/v1/messages/sessions/[^/]+": { json: data.sessionThread() },
       "/v1/sessions/[^/]+/rating": { json: trust.ratingOpen(data.completed) },
       // A session's report arrives with its status in a row of the same height as "Report a problem".
       "/v1/disputes": { json: trust.disputesPage() },

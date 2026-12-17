@@ -26,8 +26,12 @@ const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer
   ...overrides,
 });
 
-/** The bell: the one link to the list that says how many are unread. */
-const bell = (page: Page) => page.locator('a[href="/notifications/"][aria-label]').filter({ visible: true });
+/**
+ * The bell, whose name says how many are unread: on a phone the link to the list, on a laptop the button that opens its
+ * panel over the page.
+ */
+const bell = (page: Page) =>
+  page.locator('a[href="/notifications/"][aria-label], button[data-bell]').filter({ visible: true });
 const list = (page: Page) => region(page, "notifications-title");
 const [low, finished, failed, noHost] = data.inbox(3).items;
 
@@ -45,7 +49,14 @@ test.describe("the bell", () => {
     // A screen reader hears the count in the bell's name: the words are the point.
     await expect(bell(page)).toHaveAccessibleName(words("Notifications, 3 unread"));
     await expect(bell(page)).toContainText("3");
+    const opensPanel = await bell(page).evaluate((element) => element.tagName === "BUTTON");
     await bell(page).click();
+    if (opensPanel) {
+      // On a laptop the panel opens over the page, and its "see all" leads to the list.
+      const panel = page.getByTestId("notifications-panel");
+      await expect(panel).toBeVisible();
+      await panel.locator('a[href="/notifications/"]').click();
+    }
     await expect(page).toHaveURL(/\/notifications\/$/);
     await expect(list(page)).toBeVisible();
   });

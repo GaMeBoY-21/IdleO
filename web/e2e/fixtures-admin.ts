@@ -299,6 +299,7 @@ export const host = {
     reliability: 0.812,
     bandwidth: 0.74,
     sessionScore: 0.861,
+    ratingScore: 0.9,
     selfTestScore: 0.667,
     penalty: 0.1,
     sessionsFinished: 14,
@@ -310,22 +311,7 @@ export const host = {
     speedKbps: 64_000,
     label: "good",
     computedAt: ago(250),
-  } as {
-    reliability: number;
-    bandwidth: number;
-    sessionScore: number;
-    selfTestScore: number;
-    penalty: number;
-    sessionsFinished: number;
-    sessionsLost: number;
-    selfTestsPassed: number;
-    selfTestsFailed: number;
-    reportsUpheld: number;
-    flags: number;
-    speedKbps: number | null;
-    label: string;
-    computedAt: string;
-  } | null,
+  } satisfies Schemas["AdminScore"] as Schemas["AdminScore"] | null,
 };
 
 /** GET /admin/v1/hosts/{id}/self-test: nothing run from the web app yet, and the button is on. */
