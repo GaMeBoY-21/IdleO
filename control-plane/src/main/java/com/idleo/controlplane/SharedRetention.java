@@ -30,7 +30,8 @@ class SharedRetention {
                             select table_schema || '.' || table_name from information_schema.tables
                             where table_name = 'idempotency_keys' order by 1
                             """).query(String.class).list()) {
-                deleted += jdbc.sql("delete from " + table + " where expires_at < :now and state = 'completed'")
+                // Whatever became of its request: one whose instance died before it answered is left in progress.
+                deleted += jdbc.sql("delete from " + table + " where expires_at < :now")
                         .param("now", Timestamp.from(now))
                         .update();
             }
