@@ -98,10 +98,12 @@ class MessagingPersonalData implements PersonalData {
         if (step != ErasureStep.DELETE_RECORDS) {
             return;
         }
-        // The other side keeps the line, so their history still makes sense, but not a word of it.
+        // The other side keeps the line, so their history still makes sense, but not a word of it, nor an admin's
+        // reason
+        // for hiding it, which may quote it (a hidden line stays hidden, with a reason that says nothing).
         jdbc.sql("""
                         update messaging.messages set kind = 'erased', body = '', body_sealed = null, session_id = null,
-                            sender_id = null
+                            sender_id = null, hidden_reason = case when hidden_at is null then null else '' end
                         where sender_id = :user""").param("user", userId).update();
         jdbc.sql("update messaging.reports set reporter_id = null, details = null where reporter_id = :user")
                 .param("user", userId)

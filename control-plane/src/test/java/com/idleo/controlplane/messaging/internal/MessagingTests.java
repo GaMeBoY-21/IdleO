@@ -441,14 +441,26 @@ class MessagingTests {
                 .andExpect(jsonPath("$.messages[?(@.kind == 'renamed')].mine").value(contains(false)));
         assertThat(unread(renter)).as("a rename isn't a message to read").isZero();
 
-        // A deleted account's words go; the line stays, so the other side's history still makes sense.
+        // A deleted account's words go; the line stays, so the other side's history still makes sense. An admin's
+        // reason
+        // for hiding one of them may quote it, so it goes too.
+        send(renter, thread, "Call me on my number", UUID.randomUUID().toString())
+                .andExpect(status().isCreated());
+        jdbc.update(
+                "update messaging.messages set hidden_at = now(), hidden_by = ?,"
+                        + " hidden_reason = 'quoted: Call me on my number' where thread_id = ? and sender = 'renter'"
+                        + " and id = (select id from messaging.messages where thread_id = ? order by id desc limit 1)",
+                UUID.randomUUID(),
+                thread,
+                thread);
         personalData.erase(renter.id(), PersonalData.ErasureStep.DELETE_RECORDS);
         mvc.perform(get("/v1/messages/threads/" + thread + "/messages").header("Authorization", host.bearer()))
                 .andExpect(jsonPath("$.messages[?(@.kind == 'erased')].body").value(contains("")))
                 .andExpect(jsonPath("$.messages[?(@.kind == 'text')].body").value(contains("Your job finished early")));
         assertThat(jdbc.queryForObject(
                         "select count(*) from messaging.messages where thread_id = ? and sender = 'renter'"
-                                + " and (body_sealed is not null or coalesce(body, '') <> '')",
+                                + " and (body_sealed is not null or coalesce(body, '') <> ''"
+                                + " or coalesce(hidden_reason, '') <> '')",
                         Integer.class,
                         thread))
                 .isZero();
