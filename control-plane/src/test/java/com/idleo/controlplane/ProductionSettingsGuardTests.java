@@ -3,6 +3,7 @@ package com.idleo.controlplane;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -39,6 +40,9 @@ class ProductionSettingsGuardTests {
                         "images.scanner.token=production-scanner-token-0123456789abcdef",
                         "images.registry-token.key=" + PRODUCTION_KEY,
                         "messaging.seal-key=" + PRODUCTION_KEY,
+                        "markets.sanctions.ofac-url=https://ofac.example.invalid/sdn.xml",
+                        "markets.sanctions.un-url=https://un.example.invalid/consolidated.xml",
+                        "markets.sanctions.eu-url=https://eu.example.invalid/sanctions.xml",
                         "identity.provider-admin.credentials=file:/run/secrets/identity-provider-admin.json",
                         "legal.grievance.name=Asha Rao",
                         "legal.grievance.email=grievance@idleo.in",
@@ -81,6 +85,16 @@ class ProductionSettingsGuardTests {
         prod("e2e.clock-file=/tmp/offset", "identity.issuers[0].issuer-uri=" + GOOGLE)
                 .run(context ->
                         assertThat(context).hasFailed().getFailure().hasMessageContaining("e2e.clock-file is set"));
+    }
+
+    @Test
+    void prodRefusesToStartWithoutASanctionsList() {
+        // A local stack reads none (application-local.yaml): in production nobody would ever be held for a match.
+        for (var list : List.of("markets.sanctions.ofac-url", "markets.sanctions.un-url", "markets.sanctions.eu-url")) {
+            prod(list + "=", "identity.issuers[0].issuer-uri=" + GOOGLE)
+                    .run(context ->
+                            assertThat(context).hasFailed().getFailure().hasMessageContaining(list + " is missing"));
+        }
     }
 
     @Test
