@@ -17,6 +17,9 @@ process.env.TZ = "Asia/Kolkata";
 
 export default defineConfig({
   plugins: [words({ found: [] }), react()],
+  // No .env file: the tests see only the settings below, never a machine's own (web/.env.local's real sign-in made a
+  // credit test start the real sign-in, which jsdom can't hold, on the one machine that has it).
+  envDir: false,
   test: {
     environment: "jsdom",
     globals: true,
