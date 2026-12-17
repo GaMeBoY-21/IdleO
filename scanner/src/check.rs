@@ -212,7 +212,8 @@ async fn check(
     };
     let config_bytes = registry.config(&manifest.config).await.map_err(|e| pull_stop(&e))?;
     let (platform, config) = image_config(&config_bytes).map_err(|e| refuse("pull_failed", e))?;
-    let compressed: u64 = manifest.layers.iter().map(|layer| layer.size).sum();
+    let compressed = compressed_bytes(&manifest.layers)
+        .ok_or_else(|| refuse("pull_failed", "The image's manifest gives its layers sizes no image could have."))?;
     let layer_count = u32::try_from(manifest.layers.len()).unwrap_or(u32::MAX);
     let resolution = if platform == job.platform {
         Resolution {
@@ -351,9 +352,28 @@ fn fs2_free(_path: &Path) -> Option<u64> {
     None
 }
 
+/// What the layers weigh together, as the manifest says; `None` if that's more than a number holds, which no image could
+/// weigh: a sum that wrapped would pass the size limit and the free-space check with a tiny figure.
+fn compressed_bytes(layers: &[registry::Descriptor]) -> Option<u64> {
+    layers.iter().try_fold(0_u64, |total, layer| total.checked_add(layer.size))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layer_sizes_too_large_to_add_up_are_refused() {
+        let layer = |size| registry::Descriptor {
+            media_type: String::new(),
+            digest: String::new(),
+            size,
+            platform: None,
+            urls: Vec::new(),
+        };
+        assert_eq!(compressed_bytes(&[layer(3), layer(4)]), Some(7));
+        assert_eq!(compressed_bytes(&[layer(1 << 63), layer((1 << 63) + 5)]), None);
+    }
 
     #[test]
     fn only_the_cuda_variables_of_the_environment_are_kept() {
