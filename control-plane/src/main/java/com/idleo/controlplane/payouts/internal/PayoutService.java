@@ -399,6 +399,12 @@ class PayoutService {
             // A name matched since it was made (ADR 0066): it waits, made but unsent, until an admin clears it.
             return;
         }
+        if (standings.payoutsHeld(payout.userId()) || limits.payoutsHeld(payout.userId())) {
+            // Held since it was made (a suspension for misconduct, an enforcement): it waits, made but unsent, until
+            // that
+            // lifts, as nothing is paid while it holds.
+            return;
+        }
         if (flags.paused(Flag.PAYOUTS_SEND)) {
             // Payouts are paused (ADR 0056): it stays created, and resend() sends it once they run again.
             log.info("Payout {} waits: payouts.send is paused", payoutId);

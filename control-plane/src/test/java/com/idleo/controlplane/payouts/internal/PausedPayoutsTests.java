@@ -84,6 +84,32 @@ class PausedPayoutsTests {
     }
 
     @Test
+    void aWaitingPayoutIsNotSentWhileItsOwnerIsSuspended() throws Exception {
+        var owner = payees.earningAndVerified(1_000);
+        clock.advance(PayoutsTests.PAST_WINDOW);
+        TestFlags.pause(context, Flag.PAYOUTS_SEND);
+        var payout = payouts.create(owner.id(), "weekly", null, Paise.of(100)).payout();
+        var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+
+        // Suspended for misconduct while it waited: nothing is paid while that holds, however long ago it was made.
+        jdbc.update(
+                "update identity.users set status = 'suspended', suspension_cause = 'host_misconduct' where id = ?",
+                owner.id());
+        TestFlags.runAll(context);
+        clock.advance(Duration.ofMinutes(10));
+        payouts.resend();
+        assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("created");
+        assertThat(RAZORPAYX.payouts())
+                .noneMatch(their ->
+                        payout.id().toString().equals(their.path("reference_id").asString()));
+
+        jdbc.update("update identity.users set status = 'active', suspension_cause = null where id = ?", owner.id());
+        clock.advance(Duration.ofMinutes(10));
+        payouts.resend();
+        assertThat(payouts.find(payout.id()).orElseThrow().status()).isEqualTo("processing");
+    }
+
+    @Test
     @TestFlags.Enforces(Flag.MAINTENANCE)
     void razorpayXsWebhookLandsDuringMaintenance() throws Exception {
         var owner = payees.earningAndVerified(1_000);
