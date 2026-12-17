@@ -103,6 +103,30 @@ describe("the kept figures", () => {
     await fresh.forget();
   });
 
+  it("never keeps what hangs off the account, nor takes it for the account", async () => {
+    const first = new QueryClient();
+    await restoreFor(first, "asha");
+    // Account's decisions, read before the account itself: the first query whose key starts with "me".
+    first.setQueryData(["me", "enforcements"], {
+      enforcements: [{ id: "e1", title: "Suspended for misconduct", reason: "held-for-review" }],
+    });
+    first.setQueryData(["me"], {
+      displayName: null,
+      email: "asha@mail.example",
+      status: "active",
+      unreadNotifications: 0,
+      notices: { accepted: true },
+    });
+    first.setQueryData(["wallet"], { availablePaise: 7 });
+    await settle();
+
+    const written = [...stored.values()].join();
+    expect(written, "the decisions about the account").not.toContain("held-for-review");
+    expect(written, "the whole account").not.toContain("mail.example");
+    expect(written).toContain("emailName");
+    await forget();
+  });
+
   it("brings back an owner's laptops, a laptop and their earnings, but nothing that hangs off a laptop", async () => {
     const first = new QueryClient();
     await restoreFor(first, "asha");

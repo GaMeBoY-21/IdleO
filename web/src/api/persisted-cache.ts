@@ -19,15 +19,20 @@ import type { components } from "./schema.gen";
  */
 const KEPT = new Set(["me", KEPT_ME_KEY[0], "wallet", "sessions", "templates", "hosts", "host", "earnings"]);
 
-/** A kept query: one of KEPT's, but not what hangs off a machine (its telemetry, price band and sessions). */
+/**
+ * A kept query: one of KEPT's, but not what hangs off a machine (its telemetry, price band and sessions) or off the account
+ * (the decisions about it, say).
+ */
 const isKept = (key: readonly unknown[]) =>
-  KEPT.has(String(key[0])) && (key[0] !== "host" || key.length === 2);
+  KEPT.has(String(key[0])) &&
+  (key[0] !== "host" || key.length === 2) &&
+  (key[0] !== "me" || key.length === 1);
 const MAX_AGE_MS = 24 * 60 * 60_000;
 
 /** The account never goes into the browser whole: only what a first paint draws of it, under a key of its own (kept-me.ts). */
 function withKeptMe(client: PersistedClient): PersistedClient {
   const { queries } = client.clientState;
-  const me = queries.find((query) => query.queryKey[0] === "me");
+  const me = queries.find((query) => query.queryKey[0] === "me" && query.queryKey.length === 1);
   if (!me) {
     return client;
   }
