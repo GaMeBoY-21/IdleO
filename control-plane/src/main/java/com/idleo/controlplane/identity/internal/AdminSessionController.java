@@ -165,6 +165,7 @@ class AdminSessionController {
             @AuthenticationPrincipal CurrentUser user,
             Authentication authentication,
             @Valid @RequestBody AdminCodeRequest request) {
+        refusePhone(authentication);
         var accepted = accepted(secondFactor.confirm(user.id(), identity(authentication), request.totp()));
         var session = Objects.requireNonNull(accepted.session());
         return new AdminEnrolmentConfirmed(session.token(), session.expiresAt(), accepted.recoveryCodes());
@@ -176,15 +177,22 @@ class AdminSessionController {
             @AuthenticationPrincipal CurrentUser user,
             Authentication authentication,
             @Valid @RequestBody AdminSessionRequest request) {
+        refusePhone(authentication);
+        var accepted = accepted(secondFactor.signIn(user.id(), identity(authentication), request.factor()));
+        var session = Objects.requireNonNull(accepted.session());
+        return new AdminSessionResponse(session.token(), session.expiresAt());
+    }
+
+    /**
+     * Never a console session from a phone code (ADR 0068), whether it starts at sign-in or when a new authenticator is
+     * confirmed: a texted code is the weakest way in, and the console the most powerful place.
+     */
+    private static void refusePhone(Authentication authentication) {
         if (((IdentityAuthenticationToken) authentication).signInMethods().contains("phone")) {
-            // Never by phone (ADR 0068): a texted code is the weakest way in, and the console the most powerful place.
             throw ApiProblem.of(
                     Problem.ACCESS_DENIED,
                     "The console needs a sign-in with Google or an email link, not a phone code.");
         }
-        var accepted = accepted(secondFactor.signIn(user.id(), identity(authentication), request.factor()));
-        var session = Objects.requireNonNull(accepted.session());
-        return new AdminSessionResponse(session.token(), session.expiresAt());
     }
 
     /**

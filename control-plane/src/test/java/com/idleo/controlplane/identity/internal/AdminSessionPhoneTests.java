@@ -48,5 +48,14 @@ class AdminSessionPhoneTests {
                     assertThat(problem.detail()).contains("not a phone code");
                 });
         verifyNoInteractions(secondFactor, sessions);
+
+        // Confirming a new authenticator starts a session too: never from a phone code either.
+        assertThatThrownBy(() ->
+                        controller.confirm(admin, signedIn, new AdminSessionController.AdminCodeRequest("123456")))
+                .isInstanceOfSatisfying(ApiProblem.class, problem -> {
+                    assertThat(problem.problem()).isEqualTo(Problem.ACCESS_DENIED);
+                    assertThat(problem.detail()).contains("not a phone code");
+                });
+        verifyNoInteractions(secondFactor, sessions);
     }
 }
