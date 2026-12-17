@@ -653,11 +653,16 @@ impl Registry {
         };
         timings.resume = mark.elapsed();
         let mark = std::time::Instant::now();
-        let container = match step!(self.machine.start_container(plan)) {
+        // Not cut short by a stop or a lapse: a start dropped halfway would leave a container nothing holds, so nothing removes
+        // it. The start is bounded by its own commands' time limits; the interrupt is honoured as soon as the container is held.
+        let container = match self.machine.start_container(plan).await {
             Ok(container) => Arc::clone(held.container.insert(container)),
             Err(StartError::SandboxNotReady(why)) => return failed(code::SANDBOX_NOT_READY, why),
             Err(StartError::Failed(why)) => return failed(code::RUNNER_FAILED, why),
         };
+        if let Some(interrupt) = watch.check() {
+            return interrupted(interrupt);
+        }
         timings.container = mark.elapsed();
         timings.started = Some(std::time::Instant::now());
         timings.since_start = began.elapsed();

@@ -193,6 +193,19 @@ async fn a_stop_gives_the_job_its_grace_uploads_what_it_saved_and_ends_stopped()
 }
 
 #[tokio::test]
+async fn a_stop_while_the_container_is_starting_still_removes_it() {
+    let rig = rig();
+    // nerdctl has started the container and is still saying so when the owner starts playing.
+    *rig.machine.start_takes.lock().unwrap() = Duration::from_millis(500);
+    rig.registry.start(start(1)).unwrap();
+    let container = rig.machine.container().await;
+    rig.registry.stop(SESSION, 1, 0).unwrap();
+
+    assert_eq!(rig.ended(1).await, Ended::Stopped);
+    assert!(container.removed.load(Ordering::SeqCst), "nothing is left running unwatched");
+}
+
+#[tokio::test]
 async fn a_job_that_ignores_sigterm_is_killed_when_its_grace_runs_out_and_a_grace_of_zero_kills_at_once() {
     let rig = rig();
     *rig.machine.on_term.lock().unwrap() = OnTerm::Ignore;

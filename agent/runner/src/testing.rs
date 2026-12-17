@@ -205,6 +205,8 @@ pub struct FakeMachine {
     pub images_removed: Mutex<Vec<String>>,
     /// What starting a container does: nothing wrong, or this failure.
     pub start: Mutex<Option<StartError>>,
+    /// How long starting a container takes after the container has started (nerdctl still saying so).
+    pub start_takes: Mutex<Duration>,
     /// The list of software and pools to look for; the one built into the runner unless a test sets its own.
     pub blocklist: Mutex<Option<Arc<Blocklist>>>,
     pub scratch_free: AtomicU64,
@@ -228,6 +230,7 @@ impl FakeMachine {
             pulled_with: Mutex::new(Vec::new()),
             images_removed: Mutex::new(Vec::new()),
             start: Mutex::new(None),
+            start_takes: Mutex::new(Duration::ZERO),
             blocklist: Mutex::new(None),
             scratch_free: AtomicU64::new(10 * 1024 * 1024 * 1024),
             development: AtomicBool::new(false),
@@ -356,6 +359,10 @@ impl Machine for FakeMachine {
                 on_term: Mutex::new(*self.on_term.lock().unwrap()),
             });
             self.containers.lock().unwrap().push(Arc::clone(&container));
+            let takes = *self.start_takes.lock().unwrap();
+            if !takes.is_zero() {
+                tokio::time::sleep(takes).await;
+            }
             Ok(container as Arc<dyn Container>)
         })
     }
