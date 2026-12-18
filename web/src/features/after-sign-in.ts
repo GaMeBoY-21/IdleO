@@ -39,9 +39,9 @@ export function step(at: string, next: string | null): string {
 /** The Terms and privacy step, coming back to `next` after. */
 export const agreeStep = (next: string | null) => step("/agree/", next);
 
-/** Only a path in this app, never another site. */
+/** Only a path in this app, never another site: a browser reads a backslash after the first slash as a second slash. */
 export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return next && next.startsWith("/") && next[1] !== "/" && next[1] !== "\\" ? next : "/";
 }
 
 export function markWelcomed(userId: string): void {
