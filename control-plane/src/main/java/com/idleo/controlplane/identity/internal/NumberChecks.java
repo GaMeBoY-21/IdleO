@@ -21,8 +21,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * is checked once:
  *
  * <ul>
- *   <li>with a verified email ({@code email}): nothing is open to the phone sign-in until the person signs in once with
- *       that email (a link to it, or Google). That sign-in clears it and ends every sign-in before it, the phone's too;
+ *   <li>with a verified email ({@code email}): nothing is open to the phone sign-in until the person signs in once by a
+ *       link to that email. That sign-in clears it and ends every sign-in before it, the phone's too. Nothing else does:
+ *       whoever holds the number holds the provider's account too, so they could link their own Google account to it, or
+ *       change its email there, and a token's email is the provider account's, not the Google account's;
  *   <li>without one ({@code support}): the phone sign-in carries on, but top-ups, payouts and changes to the ways in are
  *       held until support clears it, audited.
  * </ul>
@@ -119,8 +121,8 @@ class NumberChecks {
     }
 
     /**
-     * Whether this request waits for the email check, with the address to sign in with, masked. A sign-in that isn't by
-     * phone, after the check began, clears it.
+     * Whether this request waits for the email check, with the address to sign in with, masked. A sign-in by a link to the
+     * account's own verified email, after the check began, clears it.
      */
     Optional<String> standing(UUID userId, SignInClaims claims) {
         var check = jdbc.sql("""
@@ -134,7 +136,11 @@ class NumberChecks {
             return Optional.empty();
         }
         var authTime = claims.authTime();
-        if (!WaysIn.PHONE.equals(claims.provider())
+        var stored = check.get().email();
+        if (WaysIn.EMAIL_LINK.equals(claims.provider())
+                && claims.emailVerified()
+                && stored != null
+                && stored.equalsIgnoreCase(claims.email())
                 && authTime != null
                 && authTime.isAfter(check.get().since())) {
             transactions.executeWithoutResult(status -> {

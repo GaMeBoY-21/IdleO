@@ -75,7 +75,9 @@ The button sets it, and so do a change of a way in, a suspension or a ban, and a
 
 **Recycled numbers.** A phone sign-in to an account none of whose ways in or API keys were used for 90 days
 (`identity.phone.recheck-unused-for`): with a verified email, the account asks for one email sign-in first (403
-`number-check-required`; any later non-phone sign-in clears it); without one, it lets the person in but holds top-ups,
+`number-check-required`; only a later sign-in by a link to the account's own verified email clears it, and nothing the
+provider says about the account's ways in or email is followed until then: the number's new holder holds the provider's
+account too, so could link their own Google account to it or change its email there); without one, it lets the person in but holds top-ups,
 payouts and changes to ways in (`account-check-required`) until support decides, from the console's number checks queue
 (a `WorkQueue` on `AdminListing`, due within two days). Support asks the person what only the owner would know, then
 clears the check, or refuses the number: every sign-in ends, the API keys made since the check began are revoked, and a

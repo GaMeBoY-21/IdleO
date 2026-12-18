@@ -95,14 +95,16 @@ class SignInService {
             }
             touch(identity);
             var checkStarted = signedIn(identity, claims);
-            if (identity.status() != UserStatus.ERASED) {
-                follower.follow(identity.userId(), identity.known(), claims);
-            }
             if (checkStarted || NumberChecks.EMAIL.equals(identity.numberCheck())) {
+                // Before the provider's ways in and email are followed: while the check stands, what the provider says
+                // the account has may be the number's new holder's doing, and the check compares the email it had.
                 var check = numberChecks.standing(identity.userId(), claims);
                 if (check.isPresent()) {
                     return new SignInOutcome.NumberCheck(identity.userId(), check.get());
                 }
+            }
+            if (identity.status() != UserStatus.ERASED) {
+                follower.follow(identity.userId(), identity.known(), claims);
             }
             return outcome(identity);
         }

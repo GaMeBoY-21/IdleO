@@ -173,4 +173,54 @@ class PhoneSignInTests {
                         user.toString()))
                 .isEqualTo(1);
     }
+
+    @Test
+    void onlyTheAccountsOwnEmailClearsTheCheckOnARecycledNumber() throws Exception {
+        var subject = UUID.randomUUID().toString();
+        var number = number();
+        var email = "owner-" + subject + "@example.com";
+        // The owner's account: their email and their number, both at the provider.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", email, number)))
+                .andExpect(status().isOk());
+        var user = jdbc.queryForObject(
+                "select user_id from identity.external_identities where subject = ?", UUID.class, subject);
+        // The number went to someone new, who signed in with it after months of disuse: the account wants its email.
+        jdbc.update(
+                "update identity.users set number_check = 'email', number_check_since = ? where id = ?",
+                Timestamp.from(clock.instant().minusSeconds(3600)),
+                user);
+
+        // They link a Google account of theirs at the provider (its SDK lets any signed-in person) and sign in with it.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "google.com", email, number)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
+        // Or they change the account's email at the provider to theirs, and sign in with a link to it.
+        var theirs = "new-holder-" + subject + "@example.com";
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", theirs, number)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
+        assertThat(jdbc.queryForMap("select email, number_check, ways_in::text from identity.users where id = ?", user))
+                .as("nothing a token says is taken while the check waits")
+                .containsEntry("email", email)
+                .containsEntry("number_check", "email")
+                .containsEntry("ways_in", "{email,phone}");
+
+        // The owner signs in with a link to their own email: the check clears.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", email, number)))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select number_check from identity.users where id = ?", String.class, user))
+                .isNull();
+    }
+
+    /** A sign-in to the provider's account {@code subject}, which has a verified {@code email} and {@code number}. */
+    private String signIn(String subject, String provider, String email, String number) {
+        var identities = provider.equals("google.com")
+                ? Map.of("google.com", List.of("g-" + subject), "email", List.of(email), "phone", List.of(number))
+                : Map.of("email", List.of(email), "phone", List.of(number));
+        return issuers.token(claims -> claims.subject(subject)
+                .claim("email", email)
+                .claim("email_verified", true)
+                .claim("phone_number", number)
+                .claim("firebase", Map.of("sign_in_provider", provider, "identities", identities)));
+    }
 }
