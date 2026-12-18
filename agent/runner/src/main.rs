@@ -2,6 +2,8 @@
 //! service), `attach` (the agent's transport), `load-rules` (what the sandbox's unit runs), `rules` (prints the rules as
 //! loaded) and `version`. It runs only on Linux; the program exists on other systems only so the workspace builds there.
 
+#![forbid(unsafe_code)]
+
 #[cfg(unix)]
 mod unix_main;
 
