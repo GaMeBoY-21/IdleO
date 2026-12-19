@@ -50,11 +50,7 @@ class ProductionSettingsGuardTests {
                         "management.otlp.metrics.export.url=" + OTLP + "/v1/metrics",
                         "management.opentelemetry.tracing.export.otlp.endpoint=" + OTLP + "/v1/traces",
                         "management.opentelemetry.logging.export.otlp.endpoint=" + OTLP + "/v1/logs",
-                        "backups.storage.endpoint=https://account.r2.example.invalid",
-                        "backups.storage.bucket=idleo-backups",
-                        "backups.storage.prefix=production",
-                        "backups.storage.access-key-id=reader",
-                        "backups.storage.secret-access-key=" + PRODUCTION_KEY,
+                        "backups.held-by=cloudnative-pg",
                         "identity.admin.passkeys.rp-id=idleo.example.invalid",
                         "web.admin-origins=https://admin.idleo.example.invalid",
                         "identity.audit.offsite.endpoint=https://account.r2.example.invalid",
@@ -465,18 +461,25 @@ class ProductionSettingsGuardTests {
                 "identity.audit.offsite.endpoint http://localhost:9100"
             },
             {"identity.audit.offsite.bucket=", "identity.audit.offsite.bucket is missing"},
-            {"backups.storage.endpoint=", "backups.storage.endpoint is missing"},
-            {"backups.storage.endpoint=http://localhost:9100", "backups.storage.endpoint http://localhost:9100"},
+            {"backups.held-by=wal-g", "backups.held-by is wal-g, not cloudnative-pg"},
             {"backups.create-bucket=true", "backups.create-bucket is true"}
         }) {
             prod("identity.issuers[0].issuer-uri=" + GOOGLE, setting[0])
                     .run(context -> assertThat(context).hasFailed().getFailure().hasMessageContaining(setting[1]));
         }
-        for (var setting : ProductionSettingsGuard.BACKUP_SETTINGS) {
-            prod("identity.issuers[0].issuer-uri=" + GOOGLE, setting + "=")
-                    .run(context ->
-                            assertThat(context).hasFailed().getFailure().hasMessageContaining(setting + " is missing"));
+    }
+
+    @Test
+    void prodNeedsNoBackupStorageWhereCloudNativePgHoldsTheBackups() {
+        // The prod profile says so itself; the cluster's database reports its own backups, and no bucket is watched.
+        try {
+            var yaml = new YamlPropertySourceLoader().load("prod", new ClassPathResource("application-prod.yaml"));
+            assertThat(yaml.getFirst().getProperty("backups.held-by")).isEqualTo("cloudnative-pg");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
         }
+        prod("identity.issuers[0].issuer-uri=" + GOOGLE, "backups.storage.endpoint=")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test

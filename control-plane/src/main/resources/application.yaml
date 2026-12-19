@@ -506,6 +506,9 @@ vitals:
 # list them, so the control plane can say how old the newest full backup is (BackupWatch). Off with no endpoint; the
 # prod profile refuses to start without one.
 backups:
+  # Who keeps them (BackupProperties): wal-g, ./start.sh's stack, whose bucket the control plane watches; the prod profile
+  # sets cloudnative-pg, the cluster's, which reports on its own backups.
+  held-by: wal-g
   storage:
     endpoint: ${BACKUPS_STORAGE_ENDPOINT:}
     bucket: ${BACKUPS_STORAGE_BUCKET:}

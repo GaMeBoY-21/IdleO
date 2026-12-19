@@ -38,14 +38,21 @@ groups:
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-archiving-failing
 
       - alert: DatabaseNoBaseBackup
-        # No base backup finished in 26 hours (one runs daily, at 03:00 India time).
-        expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="database"}) > 26 * 3600
+        # CloudNativePG's own word on its backups, as the Barman Cloud plugin reports them (the Cluster's
+        # lastSuccessfulBackup, and the ScheduledBackup's last attempt): no base backup finished in 26 hours (one runs
+        # daily, at 03:00 India time), or the newest attempt failed. Production's only backup watch: the control plane
+        # watches no bucket in the cluster (backups.held-by, ADR 0047).
+        expr: |
+          time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="database"}) > 26 * 3600
+          or
+          max(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{job="database"})
+            > max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="database"})
         for: 5m
         labels:
           severity: page
           env: production
         annotations:
-          summary: The database has had no base backup for more than a day.
+          summary: The database's newest base backup failed, or none has finished for more than a day.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-no-base-backup
 
       - alert: DatabaseFailover

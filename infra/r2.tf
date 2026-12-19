@@ -12,7 +12,6 @@ locals {
   bucket_tokens = {
     sessions      = { bucket = "sessions", permission = var.token_permissions.r2_bucket_write }
     backups       = { bucket = "backups", permission = var.token_permissions.r2_bucket_write }
-    backups-read  = { bucket = "backups", permission = var.token_permissions.r2_bucket_read }
     audit         = { bucket = "audit", permission = var.token_permissions.r2_bucket_write }
     releases      = { bucket = "releases", permission = var.token_permissions.r2_bucket_write }
     releases-read = { bucket = "releases", permission = var.token_permissions.r2_bucket_read }

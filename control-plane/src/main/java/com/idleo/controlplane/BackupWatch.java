@@ -37,8 +37,10 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
  *       on), else 0; the database user needs {@code pg_monitor} for the WAL check (docs/runbooks/deployment.md).
  * </ul>
  *
- * The no-backup alert reads all three (ops/alerts/backups.yaml). With no backup storage configured (tests, the
- * end-to-end stack) it watches nothing and has no meters; production refuses to start that way.
+ * The no-backup alert reads all three (ops/alerts/backups.yaml). It watches only WAL-G's backups ({@code
+ * backups.held-by=wal-g}, ./start.sh's stack), and nothing with no storage configured (tests, the end-to-end stack). In
+ * the cluster ({@code cloudnative-pg}, which production must be) it has no meters: CloudNativePG keeps the backups in a
+ * layout of its own, and its own status is what's watched there (DatabaseNoBaseBackup, DatabaseArchivingFailing).
  */
 @Component
 @EnableConfigurationProperties(BackupProperties.class)
@@ -63,7 +65,8 @@ class BackupWatch implements DisposableBean {
         this.clock = clock;
         this.watchingSince = Instant.now(clock);
         var storage = properties.storage();
-        if (storage.endpoint().isBlank()) {
+        if (!BackupProperties.WAL_G.equals(properties.heldBy())
+                || storage.endpoint().isBlank()) {
             this.s3 = null;
             return;
         }

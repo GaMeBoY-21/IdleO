@@ -95,7 +95,25 @@ tests:
         exp_alerts:
           - exp_labels: {env: production, severity: page}
             exp_annotations:
-              summary: The database has had no base backup for more than a day.
+              summary: The database's newest base backup failed, or none has finished for more than a day.
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-no-base-backup
+  # The last base backup finished at 0, and the scheduled one two hours on failed: said five minutes after.
+  - interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="database", pod="idleo-database-1"}'
+        values: '0x300'
+      - series: 'barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{job="database", pod="idleo-database-1"}'
+        values: '_x120 7200x180'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DatabaseNoBaseBackup
+        exp_alerts: []
+      - eval_time: 2h10m
+        alertname: DatabaseNoBaseBackup
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: The database's newest base backup failed, or none has finished for more than a day.
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#database-no-base-backup
   # A failover at minute 20: timeline 1 to 2. Said for 15 minutes, then quiet.
   - interval: 1m

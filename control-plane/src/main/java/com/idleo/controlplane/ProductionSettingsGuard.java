@@ -54,8 +54,10 @@ import org.springframework.util.unit.DataSize;
  *       tests lift them;
  *   <li>no OTLP endpoint for metrics, traces or logs, one that is plain HTTP or on this machine, or any of the three
  *       exports turned off ({@link #OTLP_ENDPOINTS}, ADR 0036);
- *   <li>no backup storage to watch ({@code backups.storage.*}), one that is plain HTTP or on this machine, or
- *       {@code backups.create-bucket}, development's (ADR 0036);
+ *   <li>backups held by anything but CloudNativePG ({@code backups.held-by}): WAL-G and the control plane's watch of its
+ *       bucket are ./start.sh's, and in the cluster that watch would read a layout CloudNativePG doesn't write and page
+ *       for a backup that happened; or {@code backups.create-bucket}, development's (ADR 0036, 0047). No
+ *       {@code backups.storage.*} is needed: CloudNativePG reports its own backups;
  *   <li>a passkey relying party ({@code identity.admin.passkeys.rp-id}) on this machine, where no passkey made for the
  *       real web app would work (ADR 0051); no admin site ({@code web.admin-origins}), or one that is plain HTTP, on this
  *       machine, or off the passkeys' domain (ADR 0058);
@@ -120,13 +122,6 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             "management.otlp.metrics.export.url", "management.otlp.metrics.export.enabled",
             "management.opentelemetry.tracing.export.otlp.endpoint", "management.tracing.export.otlp.enabled",
             "management.opentelemetry.logging.export.otlp.endpoint", "management.logging.export.otlp.enabled"));
-
-    /** Where the database's backups are (ADR 0036), besides the endpoint: all needed to watch them. */
-    static final List<String> BACKUP_SETTINGS = List.of(
-            "backups.storage.bucket",
-            "backups.storage.prefix",
-            "backups.storage.access-key-id",
-            "backups.storage.secret-access-key");
 
     /** The sanctions lists payees are screened against (ADR 0066), each read from its publisher. */
     private static final List<String> SANCTIONS_LISTS =
@@ -339,17 +334,10 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
                 problems.add(signal.getValue() + " is false");
             }
         }
-        var backupEndpoint =
-                binder.bind("backups.storage.endpoint", String.class).orElse("");
-        if (backupEndpoint.isBlank()) {
-            problems.add("backups.storage.endpoint is missing");
-        } else if (isDevelopmentIssuer(backupEndpoint)) {
-            problems.add("backups.storage.endpoint " + backupEndpoint + " is plain HTTP or on this machine");
-        }
-        for (var setting : BACKUP_SETTINGS) {
-            if (binder.bind(setting, String.class).orElse("").isBlank()) {
-                problems.add(setting + " is missing");
-            }
+        var heldBy = binder.bind("backups.held-by", String.class).orElse(BackupProperties.WAL_G);
+        if (!BackupProperties.CLOUDNATIVE_PG.equals(heldBy)) {
+            problems.add(
+                    "backups.held-by is " + heldBy + ", not cloudnative-pg: production's backups are CloudNativePG's");
         }
         if (binder.bind("backups.create-bucket", Boolean.class).orElse(false)) {
             problems.add("backups.create-bucket is true");

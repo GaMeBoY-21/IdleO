@@ -109,8 +109,6 @@ typed CLOUDFLARE_ACCOUNT_ID | control_plane SESSIONS_STORAGE_R2_ACCOUNT_ID
 from_tofu agents_keys_token | control_plane SESSIONS_STORAGE_R2_API_TOKEN
 storage HOSTS_RELEASES releases releases-read
 storage AUDIT_OFFSITE audit audit
-storage BACKUPS_STORAGE backups backups-read
-printf production | control_plane BACKUPS_STORAGE_PREFIX
 secret idleo idleo-control-plane
 
 # --- Flux and the monitoring (ADR 0046) ---

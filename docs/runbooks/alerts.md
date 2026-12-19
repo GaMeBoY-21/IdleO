@@ -175,7 +175,7 @@ Three alerts share this section.
 
 ## No backup
 
-**Means:** ./start.sh's development stack (WAL-G, ADR 0036): no full backup there has finished in 26 hours, its WAL archiving is more than 10 minutes behind, or the control plane can't read its backup bucket. `scripts/ops/alert-drill.sh` proves the alert. The cluster's database (staging and production) has its own alerts, below.
+**Means:** ./start.sh's development stack (WAL-G, ADR 0036): no full backup there has finished in 26 hours, its WAL archiving is more than 10 minutes behind, or the control plane can't read its backup bucket. `scripts/ops/alert-drill.sh` proves the alert. The cluster's database (staging and production) has its own alerts, below: there the control plane watches no bucket (`backups.held-by` is `cloudnative-pg`), so this one never fires there.
 
 **Check first:** `docker logs <the stack's postgres container> 2>&1 | grep -i archive`, which logs each failed `wal-g wal-push`, and `logs/backup.log`.
 
@@ -199,9 +199,9 @@ Three alerts share this section.
 
 ## Database no base backup
 
-**Means:** no base backup of the database has finished in 26 hours (one runs daily at 03:00 India time). Restores replay WAL from the last one, so they get slower, and if it's the storage, the WAL isn't going either.
+**Means:** CloudNativePG says no base backup of the database has finished in 26 hours (one runs daily at 03:00 India time), or its newest scheduled one failed: the Barman Cloud plugin's own report, the Cluster's last successful backup and the ScheduledBackup's last attempt. It's production's only backup watch; the control plane watches no bucket in the cluster. Restores replay WAL from the last one, so they get slower, and if it's the storage, the WAL isn't going either.
 
-**Check first:** `kubectl -n idleo get backups --sort-by=.metadata.creationTimestamp | tail -3`: the last one's phase and error.
+**Check first:** `kubectl -n idleo get cluster idleo-database -o jsonpath='{.status.lastSuccessfulBackup}'`, `kubectl -n idleo get scheduledbackup` (its last schedule) and `kubectl -n idleo get backups --sort-by=.metadata.creationTimestamp | tail -3`: the last one's phase and error.
 
 **Do:** docs/runbooks/backups.md, "When a backup fails"; then take one by hand and watch the alert clear.
 

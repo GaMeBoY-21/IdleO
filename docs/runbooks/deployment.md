@@ -76,7 +76,6 @@ The prod profile refuses to start without each of these (`ProductionSettingsGuar
 | What | Variables | Runbook |
 | --- | --- | --- |
 | Metrics, traces and logs, to Grafana Cloud's OTLP endpoint | `OTLP_ENDPOINT`, `OTLP_AUTHORIZATION`; and `IDLEO_RELEASE` (the build), `IDLEO_ENVIRONMENT` (`production`), `IDLEO_INSTANCE` (a stable name for each instance, so a redeploy keeps its series) | monitoring.md |
-| The backups, as the control plane watches them | `BACKUPS_STORAGE_ENDPOINT`, `_BUCKET`, `_PREFIX`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` (an R2 token that may only read the bucket) | backups.md |
 | The audit log's off-site store | `AUDIT_OFFSITE_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` (an R2 token for that bucket only, ADR 0051) | audit-chain.md |
 | The admin console's passkeys | `IDENTITY_ADMIN_PASSKEYS_RP_ID`: the registrable domain, `idleo.in`, without a scheme; the admin site (`WEB_ADMIN_ORIGINS`) must be on it. Changing it later strands every passkey, though codes still work (ADR 0051) | admin.md |
 | Email through Resend, and its bounce webhook | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `NOTIFICATIONS_EMAIL_FROM` (on our domain), `NOTIFICATIONS_EMAIL_WEBHOOK_SECRET` | email.md |

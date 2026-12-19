@@ -1,5 +1,10 @@
 # Production: every secret comes from the environment, never from a file.
 # The variables are listed, with fake values, in .env.example.
+
+# The cluster's database is CloudNativePG's, and so are its backups: its own status is watched (ops/alerts/database.yaml),
+# never WAL-G's bucket layout, which ./start.sh's stack uses (ADR 0047).
+backups:
+  held-by: cloudnative-pg
 spring:
   datasource:
     url: ${DATABASE_URL}
