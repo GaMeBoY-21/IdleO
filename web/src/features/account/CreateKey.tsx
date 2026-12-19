@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ApiError } from "@/api/errors";
 import { useCreateKey, type CreatedApiKey } from "@/api/keys";
 import { Tile } from "@/components/ui/Tile";
 import { Banner } from "@/components/ui/Banner";
@@ -7,6 +8,7 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { Field } from "@/components/ui/Field";
 import { RadioGroup } from "@/components/ui/Inputs";
 import { problemMessage } from "@/lib/problems";
+import { ConfirmWithPasskey } from "./ConfirmWithPasskey";
 
 const MAX_NAME = 60;
 
@@ -124,6 +126,10 @@ export function CreateKey() {
         Full access can book, stop and cancel sessions and revoke keys. Read only can only look.
       </p>
       {create.isError && <Banner tone="danger">{problemMessage(create.error)}</Banner>}
+      {/* A key needs a fresh sign-in: a passkey here proves one, and the same request goes again. */}
+      {create.error instanceof ApiError && create.error.type === "/problems/fresh-sign-in-required" && (
+        <ConfirmWithPasskey onConfirmed={() => void submit()} />
+      )}
       <div>
         <Button type="submit" busy={create.isPending}>
           Create key

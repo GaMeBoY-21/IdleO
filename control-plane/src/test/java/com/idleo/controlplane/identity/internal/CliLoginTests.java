@@ -184,7 +184,8 @@ class CliLoginTests {
         var login = start("slow");
         clock.advance(Duration.ofMinutes(10).plusSeconds(1));
 
-        approve(login, user.bearer())
+        // Signed in just now, so it's the login's age that refuses, not the sign-in's.
+        approve(login, TestUsers.signInAgain(user).bearer())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("/problems/cli-login-expired"));
         poll(login)

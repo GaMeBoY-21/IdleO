@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/errors";
 import type { ApiKey, CreatedApiKey } from "@/api/keys";
 import { CreateKey, keyNameProblem } from "./CreateKey";
 import { RevokeDialog } from "./RevokeDialog";
@@ -14,6 +15,9 @@ const create = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/keys", () => ({ useCreateKey: () => create }));
+const proveWithPasskey = vi.hoisted(() => vi.fn());
+vi.mock("@/api/ways-in", () => ({ proveWithPasskey }));
+vi.mock("@/lib/webauthn", () => ({ passkeysAvailable: () => true }));
 
 const made: CreatedApiKey = {
   id: "01a12ffa-246f-759d-8178-69cc2a07b3ce",
@@ -42,6 +46,25 @@ describe("a key's name", () => {
 });
 
 describe("creating a key", () => {
+  it("offers a passkey when the sign-in isn't fresh, then sends the same key again", async () => {
+    create.isError = true;
+    create.error = ApiError.of(403, {
+      type: "/problems/fresh-sign-in-required",
+      title: "Sign in again first",
+      detail: "Sign in again: making an API key needs a sign-in in the last 10 minutes.",
+    });
+    proveWithPasskey.mockResolvedValueOnce(undefined);
+    create.mutateAsync.mockResolvedValueOnce(made);
+    render(<CreateKey />);
+    await userEvent.type(screen.getByLabelText("Name"), "ci-box");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm with a passkey" }));
+
+    await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledTimes(1));
+    expect(create.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "ci-box", scope: "full" }),
+    );
+  });
+
   it("asks for a name before sending anything", async () => {
     render(<CreateKey />);
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));

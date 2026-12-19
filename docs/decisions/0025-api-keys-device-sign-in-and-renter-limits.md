@@ -30,7 +30,12 @@ Constraints:
 ### Scopes and what no key can do
 
 - A `read` key makes GET and HEAD requests only (403 `api-key-read-only` otherwise), and may revoke itself.
-- **No key, of any scope, may do what needs a browser's sign-in** (403 `browser-sign-in-required`), listed once in `KeyRules`: create a key, find or approve a CLI sign-in, add, remove or price a machine (`POST /v1/hosts`, `DELETE /v1/hosts/{id}`, `PUT /v1/hosts/{id}/listing`), issue a machine's enrolment code, and change notification choices.
+- **No key, of any scope, may do what needs a browser's sign-in** (403 `browser-sign-in-required`), listed once in `KeyRules`: create a key, find or approve a CLI sign-in, add, remove or price a machine (`POST /v1/hosts`, `DELETE /v1/hosts/{id}`, `PUT /v1/hosts/{id}/listing`), issue a machine's enrolment code, and change notification choices. Later rounds added the person's own account and data
+  to the list, among them asking for the data export and, since 2026-12-19, downloading it
+  (`GET /v1/me/exports/{id}/download`): a key that may only read never takes everything held about the person.
+- *Amended 2026-12-19:* making a key also needs a fresh sign-in (the last 10 minutes, or a passkey tap: 403
+  `fresh-sign-in-required`), as changing where payouts go does, both in Account (`POST /v1/api-keys`) and by approving a
+  CLI sign-in (`POST /v1/cli-logins/{id}/approve`), which makes the CLI a full key.
 - **A full key may list keys and revoke any of its owner's keys.** Revoking only ever takes access away, and `logout` and `keys revoke` need it. Creating a key always needs the browser: `idleo keys create` runs the same approval as `login`, so a stolen key can never make another.
 - The enrolment code is on the browser-only list although the prompt didn't name it: a stolen key that could issue one could enrol a rogue agent. Renaming, pausing and resuming a machine are allowed with a full key.
 

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
 import java.time.Duration;
 import java.util.UUID;
@@ -66,6 +67,42 @@ class ApiKeyTests {
 
     private static MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, String key) {
         return request.header("Authorization", "Bearer " + key);
+    }
+
+    @Test
+    void makingAKeyOrApprovingACliSignInNeedsAFreshSignIn() throws Exception {
+        var subject = jdbc.queryForObject(
+                "select subject from identity.external_identities where user_id = ?", String.class, user.id());
+        var email = jdbc.queryForObject("select email from identity.users where id = ?", String.class, user.id());
+        var stale = TestUsers.bearer(subject, email, TestTime.now().minus(Duration.ofMinutes(20)), Duration.ofHours(2));
+        var idempotencyKey = UUID.randomUUID().toString();
+        var make = (java.util.function.Function<String, MockHttpServletRequestBuilder>) bearer -> post("/v1/api-keys")
+                .header("Authorization", bearer)
+                .header("Idempotency-Key", idempotencyKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"laptop\",\"scope\":\"read\"}");
+
+        mvc.perform(make.apply(stale))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/fresh-sign-in-required"));
+        // Signed in again, the same request makes it: the refusal wasn't kept for the key.
+        mvc.perform(make.apply(user.bearer())).andExpect(status().isCreated());
+
+        // Approving a CLI sign-in makes it a full key, so it asks the same.
+        var login = json.readTree(mvc.perform(post("/v1/cli-logins")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"deviceName\":\"asha-laptop\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("id")
+                .asString();
+        mvc.perform(post("/v1/cli-logins/" + login + "/approve").header("Authorization", stale))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/fresh-sign-in-required"));
+        mvc.perform(post("/v1/cli-logins/" + login + "/approve").header("Authorization", user.bearer()))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -158,6 +195,8 @@ class ApiKeyTests {
                     .content("{\"name\":\"x\",\"scope\":\"full\"}"),
             get("/v1/cli-logins").param("code", "WDJB-MJHT"),
             post("/v1/cli-logins/" + login + "/approve"),
+            // Everything we hold about the person, which even a key that may only read never takes.
+            get("/v1/me/exports/" + UUID.randomUUID() + "/download"),
             post("/v1/hosts")
                     .header("Idempotency-Key", "h")
                     .contentType(MediaType.APPLICATION_JSON)

@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,10 +37,12 @@ class CliLoginController {
 
     private final CliLogins logins;
     private final IdentityProperties properties;
+    private final FreshSignInCheck fresh;
 
-    CliLoginController(CliLogins logins, IdentityProperties properties) {
+    CliLoginController(CliLogins logins, IdentityProperties properties, FreshSignInCheck fresh) {
         this.logins = logins;
         this.properties = properties;
+        this.fresh = fresh;
     }
 
     record StartCliLoginRequest(@NotBlank @Size(max = 60) String deviceName) {
@@ -107,7 +110,10 @@ class CliLoginController {
     @BrowserSignInOnly
     @OpenDuringMaintenance
     @PostMapping("/{id}/approve")
-    PendingCliLogin approve(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
+    PendingCliLogin approve(
+            @AuthenticationPrincipal CurrentUser user, Authentication authentication, @PathVariable UUID id) {
+        // Approving makes the CLI a full API key: as fresh a sign-in as making one here.
+        fresh.requireForAKey(authentication);
         return switch (logins.approve(id, user.id())) {
             case CliLogins.Approval.Approved approved -> PendingCliLogin.of(approved.login());
             case CliLogins.Approval.Expired _ -> throw expired();

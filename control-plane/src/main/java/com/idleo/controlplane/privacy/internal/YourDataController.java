@@ -94,9 +94,13 @@ class YourDataController {
 
     record ExportDownload(String url, Instant expiresAt) {}
 
-    /** A link to the person's own ready export, which works for 5 minutes; 404 for anyone else's. */
+    /**
+     * A link to the person's own ready export, which works for 5 minutes; 404 for anyone else's. Only in a browser, as
+     * asking for one is: an API key, even one that may only read, never takes everything we hold about the person.
+     */
     @OpenToWaitingUsers
     @OpenToHeldAccounts
+    @BrowserSignInOnly
     @GetMapping("/exports/{id}/download")
     ExportDownload download(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         var download = exports.download(user.id(), id);

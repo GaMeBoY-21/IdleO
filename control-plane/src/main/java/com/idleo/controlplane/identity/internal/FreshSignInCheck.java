@@ -1,5 +1,7 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.FreshSignIn;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -17,12 +19,24 @@ import org.springframework.stereotype.Component;
 @Component
 class FreshSignInCheck implements FreshSignIn {
 
+    /** How fresh a sign-in that makes an API key must be, as one that changes where payouts go. */
+    static final Duration FOR_A_KEY = Duration.ofMinutes(10);
+
     private final Clock clock;
     private final JdbcClient jdbc;
 
     FreshSignInCheck(Clock clock, JdbcClient jdbc) {
         this.clock = clock;
         this.jdbc = jdbc;
+    }
+
+    /** Refuses with {@code fresh-sign-in-required} unless the sign-in is fresh enough to make an API key. */
+    void requireForAKey(Authentication authentication) {
+        if (!within(authentication, FOR_A_KEY)) {
+            throw ApiProblem.of(
+                    Problem.FRESH_SIGN_IN_REQUIRED,
+                    "Sign in again: making an API key needs a sign-in in the last 10 minutes.");
+        }
     }
 
     @Override

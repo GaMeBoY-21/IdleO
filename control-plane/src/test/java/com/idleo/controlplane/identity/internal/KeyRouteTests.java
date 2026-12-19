@@ -145,6 +145,7 @@ class KeyRouteTests {
                         // The name everyone it rents with knows the account by (ADR 0077).
                         "PUT /v1/me/username",
                         "POST /v1/me/exports",
+                        "GET /v1/me/exports/{id}/download",
                         "POST /v1/me/deletion",
                         "POST /v1/me/deletion/confirm",
                         "DELETE /v1/me/deletion",

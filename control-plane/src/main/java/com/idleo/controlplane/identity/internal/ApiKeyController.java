@@ -20,6 +20,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,10 +44,12 @@ class ApiKeyController {
 
     private final ApiKeyStore keys;
     private final IdempotentRequests idempotency;
+    private final FreshSignInCheck fresh;
 
-    ApiKeyController(ApiKeyStore keys, IdempotentRequests idempotency) {
+    ApiKeyController(ApiKeyStore keys, IdempotentRequests idempotency, FreshSignInCheck fresh) {
         this.keys = keys;
         this.idempotency = idempotency;
+        this.fresh = fresh;
     }
 
     /** A key as a list shows it: its name, its first characters and its scope, never its secret. */
@@ -121,8 +124,11 @@ class ApiKeyController {
             content = @Content(schema = @Schema(implementation = CreatedApiKey.class)))
     ResponseEntity<String> create(
             @AuthenticationPrincipal CurrentUser user,
+            Authentication authentication,
             @RequestHeader(name = IdempotentRequests.HEADER, required = false) @Nullable String idempotencyKey,
             @Valid @RequestBody CreateApiKeyRequest request) {
+        // Before the request is kept, so the same key tried again after a fresh sign-in makes the key.
+        fresh.requireForAKey(authentication);
         var scope = ApiKeyStore.Scope.fromValue(request.scope())
                 .orElseThrow(() -> ApiProblem.invalid("scope", "must be read or full"));
         return idempotency.executeShownOnce(IDEMPOTENCY_TABLE, user.id(), idempotencyKey, request, () -> {
