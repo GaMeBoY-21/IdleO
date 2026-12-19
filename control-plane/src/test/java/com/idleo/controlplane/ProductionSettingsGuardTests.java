@@ -470,6 +470,28 @@ class ProductionSettingsGuardTests {
     }
 
     @Test
+    void prodRefusesADisputeWindowAChangeHoldOrALeaseShorterThanItsOwn() {
+        for (var setting : new String[][] {
+            {
+                "legal.payouts.dispute-window=6d",
+                "legal.payouts.dispute-window is PT144H, shorter than production's PT168H"
+            },
+            {"payouts.change-hold=24h", "payouts.change-hold is PT24H, shorter than production's PT48H"},
+            {"sessions.leases.ttl=90s", "sessions.leases.ttl is PT1M30S, shorter than production's PT2M"}
+        }) {
+            prod("identity.issuers[0].issuer-uri=" + GOOGLE, setting[0])
+                    .run(context -> assertThat(context).hasFailed().getFailure().hasMessageContaining(setting[1]));
+        }
+        // Today's values, and longer, start.
+        prod(
+                        "identity.issuers[0].issuer-uri=" + GOOGLE,
+                        "legal.payouts.dispute-window=7d",
+                        "payouts.change-hold=72h",
+                        "sessions.leases.ttl=2m")
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
     void prodNeedsNoBackupStorageWhereCloudNativePgHoldsTheBackups() {
         // The prod profile says so itself; the cluster's database reports its own backups, and no bucket is watched.
         try {

@@ -62,6 +62,7 @@ import org.springframework.util.unit.DataSize;
  *       real web app would work (ADR 0051); no admin site ({@code web.admin-origins}), or one that is plain HTTP, on this
  *       machine, or off the passkeys' domain (ADR 0058);
  *   <li>a cooling-off delay shorter, or a refund limit higher, than the approval engine's own (ADR 0051);
+ *   <li>a dispute window, a UPI-change hold or a lease shorter than production's own ({@link #PRODUCTION_FLOORS});
  *   <li>{@code console.seed.allowed}, which lets {@code seed-console} make up 100,000 people (ADR 0052);
  *   <li>{@code e2e.clock-file}, which lets a file move the whole control plane's time (ADR 0057);
  *   <li>no address for a sanctions list ({@code markets.sanctions.*-url}), as a local stack reads none: payees would be
@@ -122,6 +123,24 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             "management.otlp.metrics.export.url", "management.otlp.metrics.export.enabled",
             "management.opentelemetry.tracing.export.otlp.endpoint", "management.tracing.export.otlp.enabled",
             "management.opentelemetry.logging.export.otlp.endpoint", "management.logging.export.otlp.enabled"));
+
+    /**
+     * What no production setting may be made shorter than, each today's production value and why:
+     *
+     * <ul>
+     *   <li>{@code legal.payouts.dispute-window}, 7 days: a session's earnings wait this long before a payout takes them,
+     *       so a renter's report, which may come up to 7 days after the session (ADR 0028), still reaches money that's
+     *       there to give back (ADR 0040). Shorter pays hosts what a report may yet take back.
+     *   <li>{@code payouts.change-hold}, 48 hours: a changed UPI ID holds payouts this long, and the owner is told at once,
+     *       so a stolen sign-in that changes where payouts go is stopped before anything is paid there (ADR 0040).
+     *   <li>{@code sessions.leases.ttl}, 2 minutes: a batch session's lease (rule 2, ADR 0016), renewed every 30 seconds.
+     *       Shorter, one late renewal on home internet ends a session that's running fine, and the renter's work with it.
+     * </ul>
+     */
+    static final Map<String, Duration> PRODUCTION_FLOORS = new TreeMap<>(Map.of(
+            "legal.payouts.dispute-window", Duration.ofDays(7),
+            "payouts.change-hold", Duration.ofHours(48),
+            "sessions.leases.ttl", Duration.ofMinutes(2)));
 
     /** The sanctions lists payees are screened against (ADR 0066), each read from its publisher. */
     private static final List<String> SANCTIONS_LISTS =
@@ -372,6 +391,12 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
                 problems.add("admin origin " + origin + " is *, plain HTTP or on this machine");
             } else if (!WebOrigins.coversHost(rpId, origin)) {
                 problems.add("admin origin " + origin + " isn't on the passkeys' domain " + rpId.strip());
+            }
+        }
+        for (var floor : PRODUCTION_FLOORS.entrySet()) {
+            var value = binder.bind(floor.getKey(), Duration.class).orElse(floor.getValue());
+            if (value.compareTo(floor.getValue()) < 0) {
+                problems.add(floor.getKey() + " is " + value + ", shorter than production's " + floor.getValue());
             }
         }
         if (binder.bind("identity.approvals.cooling-money", Duration.class)
