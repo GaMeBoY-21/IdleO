@@ -1493,7 +1493,8 @@ while IFS= read -r line; do summary+=("$line"); done <"$out/summary-account.txt"
 # replies on the host site. Then the database holds one thread for the pair with the two messages, each side's.
 scenario_messages_web() {
   local talk_user="$user-talk" talk_token talk_id deadline thread sides
-  talk_token="$(stack_token "$talk_user")"
+  # Agreed to the notices but with no username: the journey's first step is choosing one in the browser.
+  talk_token="$(stack_token_without_username "$talk_user")"
   [[ -n "$talk_token" ]] || fail "no token for the messages journey's renter"
   invite_next=36
   activate_user "$talk_token"

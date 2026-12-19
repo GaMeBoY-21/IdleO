@@ -207,11 +207,18 @@ stack_await_sign_in() {
 # someone new instead.
 stack_token() {
   local token
+  token="$(stack_token_without_username "$1")"
+  stack_choose_username "$token" "$1"
+  printf '%s\n' "$token"
+}
+
+# As stack_token, but the person hasn't chosen a username yet: for a journey whose browser takes them through that step.
+stack_token_without_username() {
+  local token
   token="$(curl -sf -X POST "$sign_in/token" \
     -d grant_type=client_credentials -d "client_id=$1" -d client_secret=unused -d scope=openid -d "auth_time=$(date +%s)" |
     json_field access_token)"
   stack_agree "$token"
-  stack_choose_username "$token" "$1"
   printf '%s\n' "$token"
 }
 
