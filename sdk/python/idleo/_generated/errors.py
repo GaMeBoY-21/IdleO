@@ -175,11 +175,11 @@ class FreshSignInRequired(IdleoError):
 
 
 class NumberCheckRequired(IdleoError):
-    """Sign in with your email once (HTTP 403)."""
+    """Continue with a link to your email (HTTP 403)."""
 
     slug = "number-check-required"
     status = 403
-    title = "Sign in with your email once"
+    title = "Continue with a link to your email"
 
 
 class EmailRequired(IdleoError):

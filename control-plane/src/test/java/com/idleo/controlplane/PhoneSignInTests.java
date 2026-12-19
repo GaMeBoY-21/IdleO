@@ -219,10 +219,11 @@ class PhoneSignInTests {
                 .untilAsserted(() -> assertThat(ProviderAccountsProbe.lockdowns(providers))
                         .contains(subject + " keeps [password], ends sessions"));
 
-        // A Google account linked in the moment before is refused, as every other way in is.
+        // A Google account linked in the moment before is refused, as every other way in is, and told the one way back.
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "google.com", email, number)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
+                .andExpect(jsonPath("$.type").value("/problems/number-check-required"))
+                .andExpect(jsonPath("$.title").value("Continue with a link to your email"));
 
         // The owner's link to their own email lets them back in, and anything linked at the provider since comes off.
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + emailLink(subject, email)))

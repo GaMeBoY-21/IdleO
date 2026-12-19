@@ -97,8 +97,8 @@ export function SignIn() {
       <div className="flex flex-col gap-6">
         {search.get("check") === "email" && (
           <Banner tone="warning">
-            That phone number hadn&apos;t signed in for a while, so it may have a new owner. Sign in once with
-            your email, and then your phone works again.
+            This account&apos;s phone number hadn&apos;t signed in for a while, so it may have a new owner.
+            Continue with a link to your email to get back in, then add your number again in Account.
           </Banner>
         )}
         {search.get("check") === "refused" && (

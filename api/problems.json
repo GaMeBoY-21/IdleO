@@ -20,7 +20,7 @@
   { "slug": "messages-restricted", "status": 403, "title": "Messages restricted" },
   { "slug": "too-many-messages", "status": 429, "title": "Too many messages" },
   { "slug": "fresh-sign-in-required", "status": 403, "title": "Sign in again first" },
-  { "slug": "number-check-required", "status": 403, "title": "Sign in with your email once" },
+  { "slug": "number-check-required", "status": 403, "title": "Continue with a link to your email" },
   { "slug": "email-required", "status": 403, "title": "Add your email first" },
   { "slug": "account-check-required", "status": 403, "title": "Support has to check the account" },
   { "slug": "number-refused", "status": 403, "title": "This number can't sign in to this account" },

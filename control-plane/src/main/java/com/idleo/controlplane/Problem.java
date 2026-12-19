@@ -140,9 +140,10 @@ public enum Problem {
     NUMBER_CHECK_REQUIRED(
             "number-check-required",
             HttpStatus.FORBIDDEN,
-            "Sign in with your email once",
-            "This phone number hadn't signed in for a long time, and numbers are given to new people. Sign in once with "
-                    + "the account's email (a link to it, or Google); after that the number works as before."),
+            "Continue with a link to your email",
+            "This account's phone number hadn't signed in for a long time, and numbers are given to new people, so the "
+                    + "account wants one sign-in with a link to its own email: Google and the phone can't do it. After "
+                    + "that, add the number again in Account."),
     EMAIL_REQUIRED(
             "email-required",
             HttpStatus.FORBIDDEN,
