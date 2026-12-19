@@ -40,6 +40,7 @@ class ProviderAccountsTests {
     private String serviceAccount;
     private int deleteStatus = 200;
     private String deleteBody = "{}";
+    private final List<String> updates = new ArrayList<>();
 
     @BeforeEach
     void start() throws Exception {
@@ -93,6 +94,30 @@ class ProviderAccountsTests {
             exchange.getResponseBody().write(body.getBytes(StandardCharsets.UTF_8));
             exchange.close();
         });
+        google.createContext("/v1/projects/idleo-prod/accounts:lookup", exchange -> {
+            var authorised =
+                    "Bearer granted".equals(exchange.getRequestHeaders().getFirst("Authorization"));
+            var request = JSON.readTree(exchange.getRequestBody().readAllBytes());
+            // The number's new holder linked their Google account to the old owner's, which had an email and the
+            // number.
+            var body = authorised && request.get("localId").get(0).asString().equals("uid-asha") ? """
+                      {"users":[{"localId":"uid-asha","email":"asha@example.com","phoneNumber":"+919876543210",
+                        "providerUserInfo":[{"providerId":"password"},{"providerId":"phone"},
+                          {"providerId":"google.com"}]}]}""" : "{}";
+            exchange.sendResponseHeaders(authorised ? 200 : 401, body.length());
+            exchange.getResponseBody().write(body.getBytes(StandardCharsets.UTF_8));
+            exchange.close();
+        });
+        google.createContext("/v1/projects/idleo-prod/accounts:update", exchange -> {
+            var authorised =
+                    "Bearer granted".equals(exchange.getRequestHeaders().getFirst("Authorization"));
+            if (authorised) {
+                updates.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            }
+            exchange.sendResponseHeaders(authorised ? 200 : 401, 2);
+            exchange.getResponseBody().write("{}".getBytes(StandardCharsets.UTF_8));
+            exchange.close();
+        });
         google.start();
     }
 
@@ -140,5 +165,43 @@ class ProviderAccountsTests {
         assertThat(development.recorded())
                 .containsExactly(new ProviderAccount("http://localhost:8099/idleo-local", "asha"));
         assertThat(deleted).isEmpty();
+    }
+
+    @Test
+    void aLockdownTakesOffEveryWayInButThoseKeptAndEndsTheSessions() throws Exception {
+        var removed = accounts(serviceAccount)
+                .lockDown(
+                        new ProviderAccount("https://securetoken.google.com/idleo-prod", "uid-asha"),
+                        java.util.Set.of("password"),
+                        true);
+
+        assertThat(removed).containsExactlyInAnyOrder("google.com", "phone");
+        assertThat(updates).hasSize(1);
+        var update = JSON.readTree(updates.getFirst());
+        assertThat(update.get("localId").asString()).isEqualTo("uid-asha");
+        assertThat(List.of(
+                        update.get("deleteProvider").get(0).asString(),
+                        update.get("deleteProvider").get(1).asString()))
+                .containsExactly("google.com", "phone");
+        assertThat(Long.parseLong(update.get("validSince").asString()))
+                .isCloseTo(java.time.Instant.now().getEpochSecond(), org.assertj.core.data.Offset.offset(60L));
+    }
+
+    @Test
+    void aLockdownOfAUserAlreadyGoneOrWithNothingToTakeOffAsksNothingMore() {
+        var gone = accounts(serviceAccount)
+                .lockDown(
+                        new ProviderAccount("https://securetoken.google.com/idleo-prod", "uid-gone"),
+                        java.util.Set.of(),
+                        true);
+        var nothing = accounts(serviceAccount)
+                .lockDown(
+                        new ProviderAccount("https://securetoken.google.com/idleo-prod", "uid-asha"),
+                        java.util.Set.of("password", "phone", "google.com"),
+                        false);
+
+        assertThat(gone).isEmpty();
+        assertThat(nothing).isEmpty();
+        assertThat(updates).isEmpty();
     }
 }

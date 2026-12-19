@@ -75,14 +75,29 @@ The button sets it, and so do a change of a way in, a suspension or a ban, and a
 
 **Recycled numbers.** A phone sign-in to an account none of whose ways in or API keys were used for 90 days
 (`identity.phone.recheck-unused-for`): with a verified email, the account asks for one email sign-in first (403
-`number-check-required`; only a later sign-in by a link to the account's own verified email clears it, and nothing the
-provider says about the account's ways in or email is followed until then: the number's new holder holds the provider's
-account too, so could link their own Google account to it or change its email there); without one, it lets the person in but holds top-ups,
-payouts and changes to ways in (`account-check-required`) until support decides, from the console's number checks queue
-(a `WorkQueue` on `AdminListing`, due within two days). Support asks the person what only the owner would know, then
-clears the check, or refuses the number: every sign-in ends, the API keys made since the check began are revoked, and a
-phone sign-in to the account is refused (403 `number-refused`) until support clears it or the account's number is removed
-or changed; its other ways in still sign in. Each decision is audited and in the security log.
+`number-check-required`); without one, it lets the person in but holds top-ups, payouts and changes to ways in
+(`account-check-required`) until support decides, from the console's number checks queue (a `WorkQueue` on
+`AdminListing`, due within two days). Support asks the person what only the owner would know, then clears the check, or
+refuses the number: every sign-in ends, the API keys made since the check began are revoked, the number comes off the
+account, and a phone sign-in to the account is refused (403 `number-refused`) until support clears it; its other ways in
+still sign in. Each decision is audited and in the security log.
+
+*Amended 2026-12-19, after the bug hunt:* the number's new holder holds the provider's account too, and stays signed in
+there after we sign them out, so they could link their own Google account to it or change its email, and our server
+finds an account by the provider's user whatever way in a token used. So the check is closed at the provider as well:
+
+- As a check starts, the account is locked down at the provider through its admin API (`ProviderAccounts.lockDown`,
+  after the check's transaction, retried until it's done): every way in linked there since the account was last used
+  comes off, and every session it has there ends (`validSince`), which also makes the provider refuse the old ID tokens
+  for linking or changing the email. With an email to come back by, the number comes off too, here and there, and the
+  owner is told; without one it's the account's only way in, so it stays for support to decide.
+- Until the owner clears an email check by a link to the account's own email, nothing signs in, a linked Google account
+  included; while support checks an account, a way in it didn't have before is refused (403 `account-check-required`).
+  While any check stands the account follows nothing the provider says about its ways in, email or number.
+- Clearing an email check takes off at the provider anything linked in the moment before the lockdown; support refusing
+  a number takes the number off here and there and ends every session at the provider.
+- None of it depends on phone sign-in being offered: with it off (the pilot, ADR 0070) no check starts, and an account
+  checked before keeps working the same way.
 
 **No account enumeration.** Asking for a code answers the same for a number with an account and one without; the words
 on screen are the same for every number.
@@ -119,5 +134,5 @@ loosen how its owner signs in.
 - Open question: a change made straight at the provider (`verifyBeforeUpdateEmail` called with a stolen session) can't be
   refused by us; we sign out every device, log it and tell the person, and the provider emails the old address. A
   blocking function at the provider would refuse it outright.
-- The new holder of a refused number can't make an account with it: the number stays on the old account until its owner
-  removes it there. They sign up with Google or an email link.
+- A number a check takes off (an email check as it starts, or support refusing it) is free for its new holder to sign up
+  with; the owner adds it again from Account once they're back in.

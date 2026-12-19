@@ -94,16 +94,21 @@ class SignInService {
                 return new SignInOutcome.NumberRefused(identity.userId());
             }
             touch(identity);
-            var checkStarted = signedIn(identity, claims);
-            if (checkStarted || NumberChecks.EMAIL.equals(identity.numberCheck())) {
-                // Before the provider's ways in and email are followed: while the check stands, what the provider says
-                // the account has may be the number's new holder's doing, and the check compares the email it had.
-                var check = numberChecks.standing(identity.userId(), claims);
-                if (check.isPresent()) {
-                    return new SignInOutcome.NumberCheck(identity.userId(), check.get());
+            var started = signedIn(identity, claims);
+            var check = started != null ? started : identity.numberCheck();
+            if (NumberChecks.EMAIL.equals(check)) {
+                var standing = numberChecks.standing(identity.userId(), claims);
+                if (standing.isPresent()) {
+                    return new SignInOutcome.NumberCheck(identity.userId(), standing.get());
                 }
+                check = null;
             }
-            if (identity.status() != UserStatus.ERASED) {
+            if (check != null && !wayItHad(identity.known(), claims)) {
+                // A way in linked at the provider while the number's new holder had it: refused until support decides.
+                return new SignInOutcome.CheckHeld(identity.userId());
+            }
+            // While a check stands, what the provider says the account has may be the number's new holder's doing.
+            if (check == null && identity.status() != UserStatus.ERASED) {
                 follower.follow(identity.userId(), identity.known(), claims);
             }
             return outcome(identity);
@@ -194,6 +199,23 @@ class SignInService {
         return WaysIn.fromCodes(array == null ? null : (String[]) array.getArray());
     }
 
+    /**
+     * Whether this sign-in was by a way in the account had when it was last followed; any way, for an account whose ways in
+     * were never read.
+     */
+    static boolean wayItHad(WayInFollower.Known known, SignInClaims claims) {
+        if (known.seenAt() == null) {
+            return true;
+        }
+        var way = switch (claims.provider()) {
+            case WaysIn.GOOGLE -> WaysIn.Way.GOOGLE;
+            case WaysIn.EMAIL_LINK -> WaysIn.Way.EMAIL;
+            case WaysIn.PHONE -> WaysIn.Way.PHONE;
+            default -> null;
+        };
+        return way != null && known.ways().contains(way);
+    }
+
     /** A sign-in from before the account signed out everywhere, or one that doesn't say when it was. */
     private static boolean signedOut(KnownIdentity identity, SignInClaims claims) {
         return endedBy(identity.tokensValidAfter(), claims.authTime());
@@ -213,14 +235,15 @@ class SignInService {
 
     /**
      * A newer {@code auth_time} than this identity has had: recorded once, whichever request sees it first. A phone sign-in
-     * may start the recycled-number check, judged by when the account was last used, before this request touched it.
+     * may start the recycled-number check, judged by when the account was last used, before this request touched it: the
+     * check it started, if it did.
      */
-    private boolean signedIn(KnownIdentity identity, SignInClaims claims) {
+    private @Nullable String signedIn(KnownIdentity identity, SignInClaims claims) {
         var authTime = claims.authTime();
         if (authTime == null || (identity.signedInAt() != null && !authTime.isAfter(identity.signedInAt()))) {
-            return false;
+            return null;
         }
-        return Boolean.TRUE.equals(transactions.execute(status -> {
+        return transactions.execute(status -> {
             int updated = jdbc.sql("""
                             update identity.external_identities set signed_in_at = :authTime
                             where id = :id and (signed_in_at is null or signed_in_at < :authTime)
@@ -234,8 +257,8 @@ class SignInService {
                     return numberChecks.afterSignIn(identity.userId(), identity.lastSignInAt(), claims);
                 }
             }
-            return false;
-        }));
+            return null;
+        });
     }
 
     private void touch(KnownIdentity identity) {

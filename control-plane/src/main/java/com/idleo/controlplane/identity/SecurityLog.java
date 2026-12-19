@@ -34,18 +34,21 @@ public interface SecurityLog {
         DELETION_CANCELLED,
         /** A way in (ADR 0068) was linked to the account; {@code detail} says which: google, email or phone. */
         WAY_IN_ADDED,
-        /** A way in was removed; {@code detail} says which, and {@code unasked} when no fresh sign-in asked for it. */
+        /**
+         * A way in was removed; {@code detail} says which, with {@code unasked} when no fresh sign-in asked for it, or
+         * {@code phone_number_check} for a number a recycled-number check took off.
+         */
         WAY_IN_REMOVED,
         /** The email or the number changed; {@code detail} says which. */
         WAY_IN_CHANGED,
         /** A phone sign-in reached an account unused for long: {@code email} or {@code support} must clear it. */
         NUMBER_CHECK_STARTED,
-        /**
-         * It was cleared: by an email sign-in ({@code email}), by support ({@code support}), or, once refused, by the
-         * account's number being removed or changed ({@code number_changed}).
-         */
+        /** It was cleared: by a sign-in with a link to the account's email ({@code email}) or by support ({@code support}). */
         NUMBER_CHECK_CLEARED,
-        /** Support found the number isn't the account's: every sign-in ended, and phone sign-ins are refused. */
+        /**
+         * Support found the number isn't the account's: every sign-in ended, the number came off the account, and phone
+         * sign-ins are refused.
+         */
         NUMBER_CHECK_REFUSED,
         PASSKEY_ADDED,
         PASSKEY_REMOVED,

@@ -7,12 +7,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.idleo.controlplane.identity.SignInAccounts;
+import com.idleo.controlplane.identity.internal.ProviderAccountsProbe;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -31,6 +35,9 @@ class PhoneSignInTests {
 
     @Autowired
     MutableClock clock;
+
+    @Autowired
+    SignInAccounts providers;
 
     private final TestIssuers issuers = TestIssuers.get();
 
@@ -172,6 +179,92 @@ class PhoneSignInTests {
                         Integer.class,
                         user.toString()))
                 .isEqualTo(1);
+        // The number comes off the account, here and at the provider, and every session there ends.
+        assertThat(jdbc.queryForMap("select phone_number, ways_in::text from identity.users where id = ?", user))
+                .containsEntry("phone_number", null)
+                .containsEntry("ways_in", "{}");
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(ProviderAccountsProbe.lockdowns(providers))
+                        .contains(subject + " keeps [], ends sessions"));
+    }
+
+    @Test
+    void aRecycledNumbersCheckLocksTheAccountDownAndOnlyTheOwnersEmailLinkLetsThemBackIn() throws Exception {
+        var subject = UUID.randomUUID().toString();
+        var number = number();
+        var email = "owner-" + subject + "@example.com";
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", email, number)))
+                .andExpect(status().isOk());
+        var user = jdbc.queryForObject(
+                "select user_id from identity.external_identities where subject = ?", UUID.class, subject);
+        // Months unused, and then the number signs in: it may have a new owner.
+        jdbc.update(
+                "update identity.external_identities set last_sign_in_at = now() - interval '100 days',"
+                        + " signed_in_at = now() - interval '100 days' where subject = ?",
+                subject);
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + phoneToken(subject, number)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
+
+        // The number comes off the account, here and at the provider, with everything linked there since it was last
+        // used, and every session it has there ends: whoever holds the number can link nothing more.
+        assertThat(jdbc.queryForMap(
+                        "select phone_number, ways_in::text, number_check from identity.users where id = ?", user))
+                .containsEntry("phone_number", null)
+                .containsEntry("ways_in", "{email}")
+                .containsEntry("number_check", "email");
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(ProviderAccountsProbe.lockdowns(providers))
+                        .contains(subject + " keeps [password], ends sessions"));
+
+        // A Google account linked in the moment before is refused, as every other way in is.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "google.com", email, number)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
+
+        // The owner's link to their own email lets them back in, and anything linked at the provider since comes off.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + emailLink(subject, email)))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForMap("select number_check, ways_in::text from identity.users where id = ?", user))
+                .containsEntry("number_check", null)
+                .containsEntry("ways_in", "{email}");
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(10))
+                .untilAsserted(() ->
+                        assertThat(ProviderAccountsProbe.lockdowns(providers)).contains(subject + " keeps [password]"));
+    }
+
+    @Test
+    void whileSupportChecksAnAccountAWayInLinkedSinceIsRefusedAndNothingIsFollowed() throws Exception {
+        var subject = UUID.randomUUID().toString();
+        var number = number();
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + phoneToken(subject, number)))
+                .andExpect(status().isOk());
+        var user = jdbc.queryForObject(
+                "select user_id from identity.external_identities where subject = ?", UUID.class, subject);
+        jdbc.update(
+                "update identity.users set number_check = 'support', number_check_since = ? where id = ?",
+                Timestamp.from(clock.instant().minusSeconds(3600)),
+                user);
+
+        // The number's new holder links their Google account at the provider and signs in with it.
+        mvc.perform(get("/v1/me")
+                        .header(
+                                "Authorization",
+                                "Bearer " + signIn(subject, "google.com", "g-" + subject + "@example.com", number)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/account-check-required"));
+        // The number the account had still signs in, held for support, and nothing a token says is taken meanwhile.
+        mvc.perform(get("/v1/me")
+                        .header(
+                                "Authorization",
+                                "Bearer " + signIn(subject, "phone", "g-" + subject + "@example.com", number)))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForMap("select email, ways_in::text from identity.users where id = ?", user))
+                .containsEntry("email", null)
+                .containsEntry("ways_in", "{phone}");
     }
 
     @Test
@@ -210,6 +303,17 @@ class PhoneSignInTests {
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("select number_check from identity.users where id = ?", String.class, user))
                 .isNull();
+    }
+
+    /** A sign-in by a link to {@code email}, to the provider's account {@code subject}, which has no number any more. */
+    private String emailLink(String subject, String email) {
+        return issuers.token(claims -> claims.subject(subject)
+                .claim("email", email)
+                .claim("email_verified", true)
+                .claim("phone_number", null)
+                .claim(
+                        "firebase",
+                        Map.of("sign_in_provider", "password", "identities", Map.of("email", List.of(email)))));
     }
 
     /** A sign-in to the provider's account {@code subject}, which has a verified {@code email} and {@code number}. */

@@ -26,7 +26,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +50,9 @@ import tools.jackson.databind.json.JsonMapper;
  * ({@code IDENTITY_PROVIDER_ADMIN_CREDENTIALS}: the service account's JSON key, or {@code file:} and its path), signed
  * here (RFC 7523), so no Google library is needed. The prod profile refuses to start without it. Any other issuer is the
  * development sign-in server's, which has nothing to delete: the call is recorded and logged.
+ *
+ * <p>The same key locks an account down at the provider when a recycled number is checked (ADR 0068, {@link #lockDown}):
+ * {@code accounts:lookup} reads its ways in, {@code accounts:update} takes some off and ends its sessions.
  */
 @Component
 @EnableConfigurationProperties(ProviderAccounts.Settings.class)
@@ -75,6 +82,10 @@ class ProviderAccounts implements SignInAccounts {
     private final HttpClient http =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final List<ProviderAccount> recorded = new CopyOnWriteArrayList<>();
+    private final List<Lockdown> lockdowns = new CopyOnWriteArrayList<>();
+
+    /** A lockdown asked of the development sign-in server, recorded for tests. */
+    record Lockdown(ProviderAccount account, Set<String> keep, boolean endSessions) {}
 
     ProviderAccounts(JdbcClient jdbc, Settings settings, Clock clock, JsonMapper json, OutsideServices outside) {
         this.service = outside.service("sign-in-provider", 2);
@@ -101,15 +112,7 @@ class ProviderAccounts implements SignInAccounts {
         }
         var project = account.issuer().substring(GOOGLE_ISSUER.length());
         try {
-            var token = accessToken();
-            var response = send(
-                    HttpRequest.newBuilder(settings.apiUrl().resolve("/v1/projects/" + project + "/accounts:delete"))
-                            .timeout(Duration.ofSeconds(30))
-                            .header("Authorization", "Bearer " + token)
-                            .header("Content-Type", "application/json")
-                            .POST(HttpRequest.BodyPublishers.ofString(
-                                    json.writeValueAsString(java.util.Map.of("localId", account.subject()))))
-                            .build());
+            var response = post(project, "accounts:delete", Map.of("localId", account.subject()), accessToken());
             if (response.statusCode() == 200 || response.body().contains("USER_NOT_FOUND")) {
                 return;
             }
@@ -125,6 +128,79 @@ class ProviderAccounts implements SignInAccounts {
     /** The development calls, for tests. */
     List<ProviderAccount> recorded() {
         return List.copyOf(recorded);
+    }
+
+    /** The development server's lockdowns, for tests. */
+    List<Lockdown> lockdowns() {
+        return List.copyOf(lockdowns);
+    }
+
+    /**
+     * Takes every way in off the provider's user but {@code keep} (the provider's own ids: {@code google.com},
+     * {@code password} for the email link, {@code phone}), and with {@code endSessions} ends every session it has there: its
+     * refresh tokens, and the ID tokens it was given, which the provider then refuses for linking a way in or changing the
+     * email (ADR 0068). The ways it took off; none for a user already gone.
+     */
+    Set<String> lockDown(ProviderAccount account, Set<String> keep, boolean endSessions) {
+        if (!account.issuer().startsWith(GOOGLE_ISSUER)) {
+            lockdowns.add(new Lockdown(account, Set.copyOf(keep), endSessions));
+            log.info("Locked down a development sign-in account (recorded only; that server keeps no ways in)");
+            return Set.of();
+        }
+        var project = account.issuer().substring(GOOGLE_ISSUER.length());
+        try {
+            var token = accessToken();
+            var found = post(project, "accounts:lookup", Map.of("localId", List.of(account.subject())), token);
+            if (found.statusCode() != 200) {
+                throw new IllegalStateException("the provider didn't say what the account has: " + found.statusCode());
+            }
+            var users = json.readTree(found.body()).get("users");
+            if (users == null || users.isEmpty()) {
+                return Set.of();
+            }
+            var user = users.get(0);
+            var present = new TreeSet<String>();
+            var linked = user.get("providerUserInfo");
+            for (int i = 0; linked != null && i < linked.size(); i++) {
+                present.add(linked.get(i).get("providerId").asString());
+            }
+            if (user.hasNonNull("phoneNumber")) {
+                present.add(WaysIn.PHONE);
+            }
+            present.removeAll(keep);
+            if (present.isEmpty() && !endSessions) {
+                return Set.of();
+            }
+            var update = new LinkedHashMap<String, Object>();
+            update.put("localId", account.subject());
+            if (!present.isEmpty()) {
+                update.put("deleteProvider", List.copyOf(present));
+            }
+            if (endSessions) {
+                update.put("validSince", String.valueOf(Instant.now(clock).getEpochSecond()));
+            }
+            var updated = post(project, "accounts:update", update, token);
+            if (updated.statusCode() != 200 && !updated.body().contains("USER_NOT_FOUND")) {
+                throw new IllegalStateException(
+                        "the provider refused to lock the account down: " + updated.statusCode());
+            }
+            return Set.copyOf(present);
+        } catch (IOException e) {
+            throw new IllegalStateException("the provider couldn't be reached", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted", e);
+        }
+    }
+
+    private HttpResponse<String> post(String project, String method, Map<String, ?> body, String token)
+            throws IOException, InterruptedException {
+        return send(HttpRequest.newBuilder(settings.apiUrl().resolve("/v1/projects/" + project + "/" + method))
+                .timeout(Duration.ofSeconds(30))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                .build());
     }
 
     private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {

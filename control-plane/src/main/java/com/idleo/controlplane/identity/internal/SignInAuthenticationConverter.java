@@ -26,9 +26,12 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
 
     static final String NUMBER_REFUSED = "Support found this number isn't this account's any more.";
 
+    static final String CHECK_HELD =
+            "Support is checking this account after a sign-in with an old phone number, and this way in was added since.";
+
     static final String NUMBER_CHECK =
-            "This number hasn't signed in here for a while. To check it's still yours, sign in once with this account's"
-                    + " email";
+            "This account's phone number hadn't signed in here for a while. To check it's still yours, continue once with a"
+                    + " link to this account's email";
 
     private final SignInService signIn;
     private final SecurityLog security;
@@ -84,6 +87,10 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
             case SignInOutcome.NumberRefused refused -> {
                 security.record(SecurityLog.Kind.SIGN_IN_REFUSED, refused.userId(), "number_refused");
                 yield IdentityAuthenticationToken.denied(Problem.NUMBER_REFUSED, NUMBER_REFUSED);
+            }
+            case SignInOutcome.CheckHeld held -> {
+                security.record(SecurityLog.Kind.SIGN_IN_REFUSED, held.userId(), "number_check_new_way_in");
+                yield IdentityAuthenticationToken.denied(Problem.ACCOUNT_CHECK_REQUIRED, CHECK_HELD);
             }
             case SignInOutcome.EmailNotVerified _ -> {
                 security.record(SecurityLog.Kind.SIGN_IN_REFUSED, null, "email_not_verified");

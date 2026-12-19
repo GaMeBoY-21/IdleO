@@ -1,16 +1,21 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.PersonalDataMask;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.SecurityLog;
+import com.idleo.controlplane.identity.WayInChanged;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,18 +26,24 @@ import org.springframework.transaction.support.TransactionTemplate;
  * is checked once:
  *
  * <ul>
- *   <li>with a verified email ({@code email}): nothing is open to the phone sign-in until the person signs in once by a
- *       link to that email. That sign-in clears it and ends every sign-in before it, the phone's too. Nothing else does:
- *       whoever holds the number holds the provider's account too, so they could link their own Google account to it, or
- *       change its email there, and a token's email is the provider account's, not the Google account's;
+ *   <li>with a verified email ({@code email}): the number comes off the account, here and at the provider, and nothing
+ *       signs in until the person signs in once by a link to that email. That sign-in clears it and ends every sign-in
+ *       before it. Nothing else does: whoever holds the number held the provider's account too, so could have linked their
+ *       own Google account to it or changed its email there, and a token's email is the provider account's, not the Google
+ *       account's;
  *   <li>without one ({@code support}): the phone sign-in carries on, but top-ups, payouts and changes to the ways in are
  *       held until support clears it, audited.
  * </ul>
  *
+ * <p>Either way the account is locked down at the provider as the check starts ({@link ProviderLockdown}): every way in
+ * linked there since the account was last used comes off, and every session it has there ends, so nobody holding the
+ * number can link anything more. While a check stands the account doesn't follow the provider's ways in, email or number
+ * ({@link WayInFollower}), and only the ways it had before signs in ({@code SignInService}).
+ *
  * <p>Support decides a held account from the console's queue: cleared, the number is the account's and everything carries
- * on; refused ({@code refused}), it isn't, so every sign-in ends and no phone sign-in reaches the account until support
- * clears it or the account's number is removed or changed, while its other ways in still sign in. Each is audited and in
- * the security log.
+ * on; refused ({@code refused}), it isn't, so the number comes off the account here and at the provider, every session
+ * ends, and no phone sign-in reaches the account until support clears it, while its other ways in still sign in. Each is
+ * audited and in the security log.
  *
  * "Unused" is the latest of the account's sign-ins' last requests and its API keys' last use, before this sign-in. This is
  * the only step added to anyone's sign-in, and only in this rare case.
@@ -51,6 +62,8 @@ class NumberChecks {
     private final ApiKeyStore apiKeys;
     private final AuditTrail audit;
     private final IdentityProperties properties;
+    private final ApplicationEventPublisher events;
+    private final IdGenerator ids;
     private final Clock clock;
 
     NumberChecks(
@@ -61,6 +74,8 @@ class NumberChecks {
             ApiKeyStore apiKeys,
             AuditTrail audit,
             IdentityProperties properties,
+            ApplicationEventPublisher events,
+            IdGenerator ids,
             Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -69,6 +84,8 @@ class NumberChecks {
         this.apiKeys = apiKeys;
         this.audit = audit;
         this.properties = properties;
+        this.events = events;
+        this.ids = ids;
         this.clock = clock;
     }
 
@@ -81,10 +98,14 @@ class NumberChecks {
         return Optional.of(hasEmail ? EMAIL : SUPPORT);
     }
 
-    /** A new sign-in, in the caller's transaction: starts the check when it's needed and none is open; whether it did. */
-    boolean afterSignIn(UUID userId, Instant lastSignInAt, SignInClaims claims) {
+    /**
+     * A new sign-in, in the caller's transaction: starts the check when it's needed and none is open, and locks the account
+     * down at the provider; the check it started, if it did.
+     */
+    @Nullable
+    String afterSignIn(UUID userId, Instant lastSignInAt, SignInClaims claims) {
         if (!WaysIn.PHONE.equals(claims.provider())) {
-            return false;
+            return null;
         }
         var row = jdbc.sql("""
                         select (u.email is not null and u.email_verified) as has_email,
@@ -112,12 +133,72 @@ class NumberChecks {
                             .param("now", Timestamp.from(now))
                             .param("id", userId)
                             .update();
-                    if (started == 1) {
-                        security.record(SecurityLog.Kind.NUMBER_CHECK_STARTED, userId, check);
+                    if (started != 1) {
+                        return null;
                     }
-                    return started == 1 && check.equals(EMAIL);
+                    security.record(SecurityLog.Kind.NUMBER_CHECK_STARTED, userId, check);
+                    // With an email to come back by, the number goes; without one it's the only way in, kept for
+                    // support.
+                    lockDown(userId, check.equals(EMAIL), true);
+                    return check;
                 })
-                .orElse(false);
+                .orElse(null);
+    }
+
+    /** Every provider id a way in can have there: what's kept when the account never had its ways in read. */
+    private static final Set<String> EVERY_WAY = Set.of(WaysIn.GOOGLE, WaysIn.EMAIL_LINK, WaysIn.PHONE);
+
+    /**
+     * Asks the provider, after this transaction, to take off every way in the account didn't have when it was last used,
+     * and the number too with {@code takeNumber}, which also goes from the account here at once.
+     */
+    private void lockDown(UUID userId, boolean takeNumber, boolean endSessions) {
+        var keep = new HashSet<>(jdbc.sql("select ways_in, ways_in_seen_at from identity.users where id = :id")
+                .param("id", userId)
+                .query((rs, n) -> {
+                    if (rs.getTimestamp("ways_in_seen_at") == null) {
+                        return EVERY_WAY;
+                    }
+                    var codes = rs.getArray("ways_in");
+                    return providerIds(WaysIn.fromCodes(codes == null ? null : (String[]) codes.getArray()));
+                })
+                .single());
+        if (takeNumber) {
+            keep.remove(WaysIn.PHONE);
+            takeNumber(userId);
+        }
+        events.publishEvent(new ProviderLockdown(userId, Set.copyOf(keep), endSessions));
+    }
+
+    /** The provider's own ids for these ways in. */
+    static Set<String> providerIds(Set<WaysIn.Way> ways) {
+        var ids = new HashSet<String>();
+        for (var way : ways) {
+            ids.add(
+                    switch (way) {
+                        case GOOGLE -> WaysIn.GOOGLE;
+                        case EMAIL -> WaysIn.EMAIL_LINK;
+                        case PHONE -> WaysIn.PHONE;
+                    });
+        }
+        return Set.copyOf(ids);
+    }
+
+    /** The number comes off the account, so whoever holds it now can make an account of their own with it; the owner is told. */
+    private void takeNumber(UUID userId) {
+        var now = Instant.now(clock);
+        int taken = jdbc.sql("""
+                        update identity.users set phone_number = null, ways_in = array_remove(ways_in, 'phone'),
+                            updated_at = :now, version = version + 1
+                        where id = :id and phone_number is not null
+                        """)
+                .param("now", Timestamp.from(now))
+                .param("id", userId)
+                .update();
+        if (taken == 1) {
+            security.record(SecurityLog.Kind.WAY_IN_REMOVED, userId, "phone_number_check");
+            events.publishEvent(new WayInChanged(userId, ids.newId(), WaysIn.Way.PHONE.code(), "removed", now));
+        }
     }
 
     /**
@@ -155,6 +236,8 @@ class NumberChecks {
                 if (cleared == 1) {
                     security.record(SecurityLog.Kind.NUMBER_CHECK_CLEARED, userId, EMAIL);
                     signOuts.elsewhere(userId, authTime, "number_check");
+                    // Anything linked at the provider in the moment before the lockdown comes off too.
+                    lockDown(userId, false, false);
                 }
             });
             return Optional.empty();
@@ -221,6 +304,7 @@ class NumberChecks {
             } else {
                 signOuts.endAllNow(userId);
                 apiKeys.revokeMadeSince(userId, open.get().since());
+                lockDown(userId, true, true);
                 security.record(SecurityLog.Kind.NUMBER_CHECK_REFUSED, userId, SUPPORT);
             }
             audit.record(new AuditTrail.Entry(
