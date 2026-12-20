@@ -3,3 +3,7 @@
 # The "valkey/valkey sha256" false positive: a public image digest after a name ending in "key", read by generic-api-key
 # as a key. The line was rewritten as valkey/valkey@sha256:… in a09b9b7d, which the rule doesn't match.
 31b44b7b3852877c442fea36b44451b2f587cecc:.github/workflows/copy-images.yml:generic-api-key:49
+#
+# tofu.sh check's made-up Cloudflare token, the word "placeholder" repeated to a token's length, read by
+# cloudflare-api-key as one. The line was rewritten as forty zeros in the next commit, which the rule doesn't match.
+f5a247793313fd497158579eb6103ed90c508780:scripts/go-online/tofu.sh:cloudflare-api-key:24

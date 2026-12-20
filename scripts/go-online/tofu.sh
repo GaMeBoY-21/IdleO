@@ -21,7 +21,7 @@ case "$command" in
   check | user-data)
     state="$(mktemp -d)"
     trap 'rm -rf "$state"' EXIT
-    export TF_VAR_made_up_keys=true TF_VAR_cloudflare_api_token=placeholder0placeholder0placeholder0plac
+    export TF_VAR_made_up_keys=true TF_VAR_cloudflare_api_token="$(printf '%040d' 0)"
     export TF_VAR_cloudflare_account_id=00000000000000000000000000000000 TF_VAR_cloudflare_zone_id=00000000000000000000000000000000
     export TF_VAR_state_passphrase=placeholder-placeholder
     export TF_VAR_ssh_public_key='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPlaceholderPlaceholderPlaceholderPlaceholder placeholder'
