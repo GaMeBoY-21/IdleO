@@ -8,12 +8,9 @@ import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
-import { ConfirmWithPasskey } from "@/features/account/ConfirmWithPasskey";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
-
-const FRESH = "/problems/fresh-sign-in-required";
 
 /**
  * Where `idleo login` sends you (ADR 0025, shaped like RFC 8628): "Sign in the CLI on this computer?", with the code
@@ -121,10 +118,6 @@ function Approval() {
           {code.toUpperCase()}
         </p>
         {approve.isError && <Banner tone="danger">{problemMessage(approve.error)}</Banner>}
-        {/* Approving makes the terminal a key, so it needs a fresh sign-in: a passkey here proves one. */}
-        {approve.error instanceof ApiError && approve.error.type === FRESH && (
-          <ConfirmWithPasskey onConfirmed={() => login.data && approve.mutate(login.data.id)} />
-        )}
         <div className="flex flex-col gap-2">
           <Button
             large

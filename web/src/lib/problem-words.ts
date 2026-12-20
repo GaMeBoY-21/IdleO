@@ -24,7 +24,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
     "That code isn't one we can accept. Check it and try again, or ask the person who invited you.",
   "fresh-sign-in-required": "For your safety, sign out and sign in again, then try this within 10 minutes.",
   "number-check-required":
-    "This account's phone number hadn't signed in for a while, so it may have a new owner. Continue with a link to your email to get back in.",
+    "This number hasn't signed in for a while, so it may have a new owner. Continue with a link to your email.",
   "email-required": "Add your email address in Account first: receipts and payout notices go there.",
   "account-check-required":
     "We're checking this account after a sign-in with an old phone number. Write to us from Help to finish.",
