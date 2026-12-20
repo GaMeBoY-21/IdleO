@@ -7,7 +7,7 @@ Version pilot-2026-12. This notice is for {{product}}'s invite-only pilot in Ind
 - **Your machines, if you host:** each machine's name, its GPU and driver, its price and settings, when it was online, its self-tests, and what it earned. We need these to send it work and record its earnings.
 - **Credit:** every amount of free credit given, spent and earned, in a ledger. We keep money records like these for 8 years, because records of what was charged and earned have to be kept.
 - **Security:** a log of sign-ins and important changes to your account, with the internet address and device, and signals of misuse from running jobs. We keep it to protect you, hosts and the service.
-- **Our server's logs:** the system and access logs of our server in Bengaluru, which record each request's time, internet address, site and result (not what you asked for or sent). India's CERT-In requires us to keep them for 180 days, and we use them only to keep the service safe and working.
+- **Our server's logs:** the system and access logs of our server in {{server-city}}, which record each request's time, internet address, site and result (not what you asked for or sent). India's CERT-In requires us to keep them for 180 days, and we use them only to keep the service safe and working.
 - **What you write to us:** support messages and our answers.
 - **Ratings:** the stars and quick tags you give a session you ran, any comment you add, and when you said "Not now" to being asked. A host sees only an average and counts rounded down to fives, never who rated or what you wrote; only we read comments.
 - **Messages with hosts and renters:** once you've had a session with someone, you can message each other on {{product}}. We keep the conversation, which sessions it's about, what each of you has read, and any block or report, so you both can read it and so we can act on a report. Admins read a conversation only when one of you reports it, and each reading is recorded with who read it and why. We hold back messages that look like contact details or a way to pay, so they're never sent.
@@ -20,7 +20,7 @@ Only the services that run {{product}}, each for its own part:
 
 - **Google Firebase**, for signing in: your email, name and sign-in times.
 - **Resend**, to send our emails: your address and the email.
-- **DigitalOcean**, whose server in Bengaluru holds our database, and **Cloudflare**, which serves our sites and stores uploaded files and results.
+- **{{server-company}}**, whose server in {{server-city}} holds our database, and **Cloudflare**, which serves our sites and stores uploaded files and results.
 - **Grafana Cloud**, which keeps our server's logs and measurements for 14 days, with ids rather than names or email addresses.
 - **The host whose machine runs your job** gets your job's inputs while it runs, inside a sandbox, and they are deleted when the session ends. Hosts never learn who you are, and you never learn who they are: other people see you only by your username.
 - **The person you message** sees what you write to them and your username, never your name, email or number. If you delete your account, they keep what they wrote and lose what you wrote.
