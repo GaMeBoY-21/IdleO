@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { openFolds } from "../support";
 import type { Swept } from "./page";
 
 /**
@@ -46,6 +47,7 @@ const DIALOG = "[role=dialog],[role=alertdialog],[role=menu],[role=listbox]";
 
 /** Every control a person can see in `scope`, each marked `data-sweep` with its place in the list. */
 async function controls(page: Page, scope: "page" | "dialog"): Promise<Control[]> {
+  await openFolds(page);
   return page.evaluate(
     ({ selector, dialog, scope }) => {
       document.querySelectorAll("[data-sweep]").forEach((element) => element.removeAttribute("data-sweep"));
@@ -66,7 +68,13 @@ async function controls(page: Page, scope: "page" | "dialog"): Promise<Control[]
         const box = element.getBoundingClientRect();
         const shown = box.width > 1 && box.height > 1 ? box : label?.getBoundingClientRect();
         const style = getComputedStyle(element);
-        if (!shown || shown.height < 2 || style.visibility === "hidden" || element.closest("[inert]")) {
+        if (
+          !shown ||
+          shown.height < 2 ||
+          style.visibility === "hidden" ||
+          !(label ?? element).checkVisibility() ||
+          element.closest("[inert]")
+        ) {
           return [];
         }
         element.setAttribute("data-sweep", String(index));

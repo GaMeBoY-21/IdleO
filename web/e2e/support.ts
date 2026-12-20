@@ -30,6 +30,21 @@ export const words = <T extends string | RegExp>(text: T): T => text;
 export const region = (scope: Page | Locator, labelledBy: string): Locator =>
   scope.locator(`[aria-labelledby="${labelledBy}"]`);
 
+/**
+ * Opens every fold (`details`) whose contents are already in the page, as a person would before using them: a closed one's
+ * controls have a size to `getBoundingClientRect` but can't be seen, reached by Tab or pressed. A menu that drops over the
+ * page is left shut.
+ */
+export const openFolds = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    for (const fold of document.querySelectorAll<HTMLDetailsElement>("details:not([open])")) {
+      const inside = fold.querySelector(":scope > :not(summary)");
+      if (inside && getComputedStyle(inside).position !== "absolute") {
+        fold.open = true;
+      }
+    }
+  });
+
 /** A link, found by where it goes: the whole address as the page writes it. */
 export const linkTo = (scope: Page | Locator, href: string): Locator => scope.locator(`a[href="${href}"]`);
 
@@ -66,10 +81,12 @@ export async function signIn(page: Page, user: string, path = "/", origin = ""):
  */
 export async function chooseUsername(page: Page, user: string): Promise<void> {
   const own = Math.random().toString(36).slice(2, 6).replace(/\d/g, "x");
+  // Its digits as letters: a run's own number can read as a phone number, which no username may hold.
   const name = `${user
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^[^a-z]+/, "")
+    .replace(/\d/g, (digit) => "ghijklmnop".charAt(Number(digit)))
+    .replace(/[^a-z]+/g, "_")
+    .replace(/^_/, "")
     .slice(0, 14)}_${own}`;
   await page.getByTestId("username").fill(name);
   await expect(page.getByTestId("username-free")).toContainText(name);

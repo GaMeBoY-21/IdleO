@@ -653,7 +653,8 @@ test.describe("the account", () => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/");
     await page.getByTestId("account-menu").filter({ visible: true }).click();
-    await page.getByTestId("sign-out").click();
+    // In the menu: on a laptop the account page has one of its own too.
+    await page.getByRole("menu").getByTestId("sign-out").click();
     await page.waitForURL("**/sign-in/**");
     await expect(page.getByTestId("email-form")).toBeVisible();
   });

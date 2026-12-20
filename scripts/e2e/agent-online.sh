@@ -2151,6 +2151,9 @@ scenario_queues() {
     ((SECONDS < deadline)) || fail "the person wasn't told of the warning and the suspension within 30 s"
     sleep 0.5
   done
+  # The suspension signed them out everywhere (ADR 0068), up to the end of its second: they sign in again to appeal.
+  sleep 2
+  person_token="$(stack_token "$person")"
   curl -sf -X POST "$api/v1/me/enforcements/$enforcement/appeal" -H "Authorization: Bearer $person_token" -H 'Content-Type: application/json' \
     -H "Idempotency-Key: \"$user-appeal\"" -d '{"body": "It was not me: my brother used the laptop."}' >/dev/null || fail "appealing from a held account failed"
   step="$(sql "select id from trust.appeals where enforcement_id = '$enforcement'")"

@@ -14,7 +14,7 @@ const reads = (text: string): boolean =>
   !/=>|[{}]\s|[:)]\s?\S*;|;$|\bvar\(|^https?:/.test(text.replace(/\{\d\}/g, "0")) &&
   (/^(\{\d\} ?)?\p{Lu}(\p{Ll}|\s)/u.test(text) ||
     /^\p{Lu}[\p{Lu}\d]+s? (?=.*\p{Ll})[\p{L}(]/u.test(text) ||
-    (/\{\d\}/.test(text) && /^(· )?(\{\d\}|\p{L}+)((,|:| ·)? (\{\d\}|\p{L}+))+$/u.test(text)) ||
+    (/\{\d\}/.test(text) && /^(· )?(\{\d\}\+?|\p{L}+)((,|:| ·)? (\{\d\}\+?|\p{L}+))+$/u.test(text)) ||
     /^\p{Lu}{2,}s$/u.test(text) ||
     // A few small words, told from a class list by the ones only a sentence has: "not yet", "their tickets".
     /^(?=.*\b(not|yet|no|never|the|their|its|your|by|of|for|an?)\b)\p{Ll}+( \p{Ll}+)+$/u.test(text) ||
@@ -38,9 +38,9 @@ const template = (node: ts.TemplateExpression): string =>
 /** Whether a piece of text is shown as it stands, however few letters it has: an element's, or one `say` is given. */
 function shown(node: ts.Node): boolean {
   const { parent } = node;
-  // What a shared piece puts into its sentences: "We couldn't load {0}."
+  // What a shared piece puts into its sentences: "We couldn't load {0}.", "ended {0}".
   if (ts.isJsxAttribute(parent)) {
-    return parent.name.getText() === "what";
+    return ["what", "prefix"].includes(parent.name.getText());
   }
   if (ts.isJsxExpression(parent)) {
     return ts.isJsxElement(parent.parent) || ts.isJsxFragment(parent.parent);

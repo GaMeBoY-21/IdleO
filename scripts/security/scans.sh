@@ -154,8 +154,12 @@ fi
 log "ZAP's baseline scan of the four sites"
 for site in app:3000 host:3003 admin:3004 website:3002; do
   name="${site%%:*}"
-  docker run --rm ${network[@]+"${network[@]}"} -v "$out:/zap/wrk:rw" "$zap" zap-baseline.py \
-    -t "http://$here:${site#*:}/" -I -r "$name.html" -J "$name.json" >"$out/$name.txt" 2>&1 ||
+  scan() {
+    docker run --rm ${network[@]+"${network[@]}"} -v "$out:/zap/wrk:rw" "$zap" zap-baseline.py \
+      -t "http://$here:${site#*:}/" -I -r "$name.html" -J "$name.json" >"$out/$name.txt" 2>&1
+  }
+  # ZAP now and then stops as it starts, with no report: it gets one more go. What a scan finds is judged below, once.
+  scan || { log "ZAP stopped before it scanned $name; once more"; scan; } ||
     fail "ZAP couldn't scan $name: $out/$name.txt"
 done
 python3 - "$out" "$root/scripts/security/zap-accepted.tsv" <<'PY'

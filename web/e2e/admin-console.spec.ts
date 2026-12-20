@@ -9,6 +9,7 @@ import {
   expectAccessible,
   fakeApi,
   onPhone,
+  openFolds,
   signIn,
   type Answer,
   watchConsole,
@@ -122,11 +123,12 @@ test.describe("every screen", () => {
       await open(page, screen.href);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
+      await openFolds(page);
       const total = await page.locator(operable).evaluateAll(
         (found) =>
           found.filter((element) => {
             const box = element.getBoundingClientRect();
-            return box.width > 0 && box.height > 0;
+            return box.width > 0 && box.height > 0 && element.checkVisibility();
           }).length,
       );
       const reached = new Set<number>();
@@ -176,6 +178,7 @@ test.describe("every screen", () => {
               return (
                 box.width > 0 &&
                 box.height > 0 &&
+                element.checkVisibility() &&
                 !element.closest('[tabindex="-1"]') &&
                 !tabbed.includes(Number(element.getAttribute("data-tabbed")))
               );

@@ -125,9 +125,9 @@ test("the budgets hold on sign-in, Home, Book and the session screen", async () 
         }
         await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
       }
-      if (name === "book") {
-        // Booked after Home is measured, so Home's kept figures were its latest; then Home is opened, as a renter
-        // would, so its kept list holds the session the session screen is measured on.
+      if (name === "session") {
+        // Booked once Book is measured, so the ten-minute job is still running when its log's interactions are; then Home
+        // is opened, as a renter would, so its kept list holds the session the session screen is measured on.
         liveId = await bookOne(context.request, "home", "long-run");
         sessionId = liveId;
         const listed = page.waitForResponse(

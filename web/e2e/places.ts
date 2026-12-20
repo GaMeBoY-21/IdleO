@@ -49,7 +49,7 @@ function changed(value: unknown, state: State, key = "", depth = 0): unknown {
       return [];
     }
     // A chart's weeks and days are as many as it has, whoever's they are.
-    if (state === "many" && depth < 3 && !/^(weeks|days|hours|months|buckets)$/i.test(key)) {
+    if (state === "many" && depth < 3 && !/^(weeks|days|hours|months|buckets|stars)$/i.test(key)) {
       return Array.from({ length: Math.max(60, value.length) }, (_, index) => {
         const item = value[index % value.length] as Record<string, unknown>;
         return index < value.length ? item : withId(item, index);

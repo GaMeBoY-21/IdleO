@@ -88,6 +88,13 @@ export function sample(given: Schema, name = "", depth = 0): unknown {
       return depth > 5 || !schema.items ? [] : [sample(schema.items, name, depth + 1)];
     case "integer":
     case "number":
+      // What a browser needs to make a passkey: ES256, and time to make it in.
+      if (name === "algorithms") {
+        return -7;
+      }
+      if (name === "timeoutMs") {
+        return 60_000;
+      }
       return Math.max(schema.minimum ?? 1, 1);
     case "boolean":
       return true;
@@ -110,6 +117,10 @@ function text(schema: Schema, name: string): string {
   }
   if (/url$/i.test(name)) {
     return "http://localhost:9100/a-file";
+  }
+  if (name === "rpId") {
+    // A passkey is made for the page's own domain or the browser refuses it.
+    return "localhost";
   }
   if (/currency$/i.test(name)) {
     return "INR";

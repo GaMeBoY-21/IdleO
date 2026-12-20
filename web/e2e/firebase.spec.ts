@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import * as data from "./fixtures";
-import { capture, expectAccessible, fakeApi, linkTo, region, words } from "./support";
+import { capture, expectAccessible, fakeApi, linkTo, words } from "./support";
 
 /**
  * The production sign-in adapter, Firebase (ADR 0018), in a real browser: a build with placeholder Firebase
@@ -134,8 +134,9 @@ test("a link opened on another device signs the person in once they confirm thei
   await page.goto(LINK);
   await page.getByTestId("email-form").getByRole("textbox").fill(EMAIL);
   await page.getByTestId("email-form").getByRole("button").click();
-  // An account that has signed in before lands on its home: the question of what to run.
-  await expect(region(page, "question")).toBeVisible();
+  // An account that has signed in before lands on its home, whichever of its cards that leads with.
+  await page.waitForURL((url) => url.pathname === "/");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeAttached();
   // The header's credit chip is hidden on a phone, so the first one that is shown.
   await expect(page.getByText("₹462.12").locator("visible=true").first()).toBeVisible();
 });
