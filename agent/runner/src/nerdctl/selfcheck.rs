@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
+use jobcore::kernel::{self, Standing};
 use jobcore::protocol::{Check, CheckStatus, Spec};
 
 use super::{Nerdctl, SELF_CHECK_IMAGE, nerdctl};
@@ -15,6 +16,8 @@ use crate::sandbox;
 
 /// A probe finishes within this, or it's a failure.
 const PROBE_LIMIT: Duration = Duration::from_secs(45);
+/// What the self-test's throwaway containers are called.
+const PROBE_NAME: &str = "selfcheck";
 
 /// A CUDA matrix multiply on the GPU, checked against the CPU's answer.
 const MATMUL: &str = "import torch\ntorch.backends.cuda.matmul.allow_tf32 = False\n\
@@ -26,9 +29,9 @@ fn check(name: &str, status: CheckStatus, detail: impl Into<String>) -> Check {
     Check { name: name.to_owned(), status, detail: detail.into() }
 }
 
-struct Probe {
-    exit_code: i32,
-    stdout: String,
+pub(super) struct Probe {
+    pub(super) exit_code: i32,
+    pub(super) stdout: String,
     network: String,
 }
 
@@ -45,12 +48,92 @@ impl Nerdctl {
             self.scratch_check().await,
             self.leftovers_check().await,
             self.blocklist_check(),
+            Self::kernel_check(),
         ];
         if !quick {
+            checks.push(self.gpu_devices_check().await);
+            checks.push(self.gpu_scrub_check().await);
             checks.push(self.network_check().await);
             checks.push(self.cuda_check(cuda_image).await);
         }
         checks
+    }
+
+    /// `kernel_current` (ADR 0081): the kernel a job would share with the rest of this laptop has the fixes it must have.
+    fn kernel_check() -> Check {
+        const NAME: &str = "kernel_current";
+        let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+        let release = release.trim();
+        match kernel::running(release) {
+            Standing::Current => check(NAME, CheckStatus::Passed, format!("{release}, at least {}", kernel::minimum())),
+            Standing::TooOld(minimum) => check(
+                NAME,
+                CheckStatus::Failed,
+                format!(
+                    "WSL's Linux kernel {release} is older than {minimum}, which closes {}: run Windows Update or wsl --update, then restart",
+                    kernel::closes()
+                ),
+            ),
+            Standing::Unknown if Self::development() => check(
+                NAME,
+                CheckStatus::Skipped,
+                format!("a development distribution runs on this machine's own kernel, {release}, not WSL's"),
+            ),
+            Standing::Unknown => check(
+                NAME,
+                CheckStatus::Failed,
+                format!("{release} isn't Microsoft's kernel for WSL, so its fixes aren't known"),
+            ),
+        }
+    }
+
+    /// `gpu_devices` (ADR 0081): a container with the GPU, started as a job is, sees the GPU and no other device, and can't write
+    /// to the driver's files.
+    async fn gpu_devices_check(&self) -> Check {
+        const NAME: &str = "gpu_devices";
+        if !Self::gpu_present() {
+            return check(NAME, CheckStatus::Skipped, "no GPU is visible in this distribution");
+        }
+        let look = "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || exit 1; echo ---; ls /dev; echo ---; cat /proc/self/mountinfo";
+        let probe = match self
+            .probe(PROBE_NAME, SELF_CHECK_IMAGE, "bash", vec!["-c".to_owned(), look.to_owned()], true)
+            .await
+        {
+            Ok(probe) => probe,
+            Err(why) => return check(NAME, CheckStatus::Failed, why),
+        };
+        let mut parts = probe.stdout.split("---\n");
+        let (gpu, devices, mounts) =
+            (parts.next().unwrap_or_default(), parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+        let gpu = gpu.lines().next().unwrap_or_default().trim();
+        let beyond = crate::gpu::beyond_the_gpu(devices, mounts);
+        if probe.exit_code != 0 || devices.is_empty() || mounts.is_empty() {
+            check(NAME, CheckStatus::Failed, format!("nvidia-smi didn't run in a container: {gpu}"))
+        } else if beyond.is_empty() {
+            check(
+                NAME,
+                CheckStatus::Passed,
+                format!("{gpu}; a job sees only /dev/dxg and the driver's files, read-only"),
+            )
+        } else {
+            check(NAME, CheckStatus::Failed, format!("a job is given more than the GPU: {}", beyond.join(", ")))
+        }
+    }
+
+    /// `gpu_scrub` (ADR 0081): the GPU's memory can be cleared between sessions.
+    async fn gpu_scrub_check(&self) -> Check {
+        const NAME: &str = "gpu_scrub";
+        if !Self::gpu_present() {
+            return check(NAME, CheckStatus::Skipped, "no GPU is visible in this distribution");
+        }
+        match self.clear_gpu_again().await {
+            Ok(line) => check(NAME, CheckStatus::Passed, line.replace(" before this session", "")),
+            Err(why) => check(
+                NAME,
+                CheckStatus::Failed,
+                format!("the GPU's memory can't be cleared, so no job will run: {why}"),
+            ),
+        }
     }
 
     /// `abuse_blocklist` (ADR 0038): the runner has a list to judge sessions by. Without one it would judge them by nothing, so
@@ -122,12 +205,19 @@ impl Nerdctl {
     }
 
     /// Runs `args` in `image` in a container with the sandbox's flags, and returns what it printed.
-    async fn probe(&self, image: &str, entrypoint: &str, args: Vec<String>, gpu: bool) -> Result<Probe, String> {
-        let key = "selfcheck-probe";
-        let scratch = self.make_scratch(key, 64).await?;
+    pub(super) async fn probe(
+        &self,
+        name: &str,
+        image: &str,
+        entrypoint: &str,
+        args: Vec<String>,
+        gpu: bool,
+    ) -> Result<Probe, String> {
+        let container_name = format!("idleo-{name}");
+        let scratch = self.make_scratch(name, 64).await?;
         let plan = Plan {
-            name: "idleo-selfcheck".to_owned(),
-            session: "selfcheck".to_owned(),
+            name: container_name.clone(),
+            session: name.to_owned(),
             attempt: 0,
             network: String::new(),
             dns: Ipv4Addr::UNSPECIFIED,
@@ -178,7 +268,7 @@ impl Nerdctl {
                 }
             })
             .await;
-            let network = nerdctl(&["inspect", "--format", "{{range .NetworkSettings.Networks}}{{.NetworkID}}{{end}}", "idleo-selfcheck"])
+            let network = nerdctl(&["inspect", "--format", "{{range .NetworkSettings.Networks}}{{.NetworkID}}{{end}}", &container_name])
                 .await
                 .map(|out| out.stdout.trim().to_owned())
                 .unwrap_or_default();
@@ -221,7 +311,7 @@ impl Nerdctl {
             "for t in {} {public}; do ( timeout 3 bash -c \"exec 3<>/dev/tcp/${{t%:*}}/${{t#*:}}\" 2>/dev/null; echo \"$t $?\" ) & done; wait",
             targets.join(" ")
         );
-        let probe = match self.probe(SELF_CHECK_IMAGE, "bash", vec!["-c".to_owned(), script], false).await {
+        let probe = match self.probe(PROBE_NAME, SELF_CHECK_IMAGE, "bash", vec!["-c".to_owned(), script], false).await {
             Ok(probe) => probe,
             Err(why) => return check(NAME, CheckStatus::Failed, format!("the throwaway container didn't run: {why}")),
         };
@@ -289,7 +379,7 @@ impl Nerdctl {
         if !Self::image_present(image).await {
             return check(NAME, CheckStatus::Skipped, "the job image isn't downloaded yet");
         }
-        match self.probe(image, "python", vec!["-c".to_owned(), MATMUL.to_owned()], true).await {
+        match self.probe(PROBE_NAME, image, "python", vec!["-c".to_owned(), MATMUL.to_owned()], true).await {
             Ok(probe) if probe.exit_code == 0 && probe.stdout.contains("matmul ok") => {
                 check(NAME, CheckStatus::Passed, probe.stdout.trim().to_owned())
             }

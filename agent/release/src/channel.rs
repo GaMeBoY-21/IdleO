@@ -262,6 +262,9 @@ pub struct Status {
     /// The version an update installed lately (within a week), for "Updated to v…".
     #[serde(default)]
     pub updated_to: Option<String>,
+    /// The owner's other Linux apps, which share Windows' Linux layer with ours (ADR 0081).
+    #[serde(default)]
+    pub other_linux: Vec<String>,
 }
 
 impl Status {
@@ -647,6 +650,7 @@ mod tests {
             server_seen_at: None,
             version: "0.1.0".to_owned(),
             updated_to: None,
+            other_linux: Vec::new(),
         }
     }
 

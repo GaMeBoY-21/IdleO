@@ -23,6 +23,7 @@ pub mod limits;
 pub mod link;
 pub mod local;
 pub mod offers;
+pub mod other_linux;
 pub mod outbox;
 pub mod owner;
 pub mod pki;
@@ -37,7 +38,7 @@ pub mod telemetry;
 pub mod tls;
 pub mod updater;
 pub use idleo_release::version;
-pub use jobcore::{lease_clock, logs, staging, storage};
+pub use jobcore::{kernel, lease_clock, logs, staging, storage};
 
 /// The agent's own version, sent in `Hello`: the crate's, unless a release build sets `IDLEO_APP_VERSION`
 /// (scripts/release/publish.sh), which every program of the Windows app is built with.

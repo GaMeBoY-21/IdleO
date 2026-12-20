@@ -320,6 +320,7 @@ impl Registry {
                 stop: stop_rx,
                 tick: registry.tick,
             };
+            let had_gpu = start.spec.gpu;
             let ended = registry.attempt(&entry, &emitter, watch, start).await;
             {
                 let mut state = entry.state();
@@ -327,6 +328,10 @@ impl Registry {
                 state.ended = Some(ended.clone());
             }
             emitter.send(Event::Exited { ended });
+            // After the end is reported, so the time it takes is nobody's: not the renter's minute, nor the next one's.
+            if had_gpu && let Err(why) = registry.machine.clear_gpu().await {
+                tracing::warn!(%why, "the GPU's memory couldn't be cleared; no session starts until it is");
+            }
         });
         Ok(())
     }
@@ -550,6 +555,17 @@ impl Registry {
         // pulled or made, and the renter isn't charged (the host's fault, ADR 0038).
         if self.machine.abuse_blocklist().version().is_empty() {
             return failed(code::SANDBOX_NOT_READY, "the runner holds no abuse blocklist whose signature verified yet");
+        }
+        // The GPU's memory is cleared when a session ends, once its end is reported; a start that comes sooner waits for it here,
+        // before minute 0, and one after a failure tries again (ADR 0081).
+        if start.spec.gpu {
+            match self.machine.clear_gpu().await {
+                Ok(Some(line)) => log.line(line),
+                Ok(None) => {}
+                Err(why) => {
+                    return failed(code::SANDBOX_NOT_READY, format!("the GPU's memory couldn't be cleared: {why}"));
+                }
+            }
         }
         if self.machine.development() {
             // What the sessions before this one left in the distribution (nothing, if the runner cleans up after them), said in this

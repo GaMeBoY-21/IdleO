@@ -1,0 +1,37 @@
+{
+  "why": [
+    "The oldest WSL kernel a laptop may host on (ADR 0081): a job shares it with the laptop's other Linux apps, so a hole in it",
+    "that has a public way out of a container closes hosting until it's updated. The minimum is the newest `kernel` whose entry is",
+    "`required`. An entry that isn't says what protects a job until a stable WSL carries the fix; make it required then."
+  ],
+  "fixes": [
+    {
+      "cve": "CVE-2026-31431",
+      "name": "Copy Fail: an ordinary user becomes root through the kernel's crypto sockets",
+      "fixedIn": "6.18.22",
+      "kernel": "6.18.26.1",
+      "wsl": "2.7.8",
+      "required": true,
+      "sources": ["https://www.cve.org/CVERecord?id=CVE-2026-31431", "https://github.com/microsoft/WSL2-Linux-Kernel/releases/tag/linux-msft-wsl-6.18.26.1", "https://github.com/microsoft/WSL/issues/40365"]
+    },
+    {
+      "cve": "CVE-2026-80521",
+      "name": "A use after free in Unix sockets, with a public exploit that leaves a default container as root on the machine",
+      "fixedIn": "6.18.53",
+      "kernel": "6.18.54.1",
+      "wsl": "3.0.3",
+      "required": true,
+      "sources": ["https://www.cve.org/CVERecord?id=CVE-2026-80521", "https://github.com/microsoft/WSL2-Linux-Kernel/releases/tag/linux-msft-wsl-6.18.54.1", "https://github.com/microsoft/WSL/releases/tag/3.0.3"]
+    },
+    {
+      "cve": "CVE-2026-145930",
+      "name": "Dirty Wrap: an ordinary user becomes root through kernel TLS",
+      "fixedIn": "6.18.68",
+      "kernel": "6.18.68.2",
+      "wsl": "",
+      "required": false,
+      "until": "no stable WSL carries it yet (checked 2026-12-20); seccomp.json refuses a job the one socket setting that turns kernel TLS on",
+      "sources": ["https://www.cve.org/CVERecord?id=CVE-2026-145930", "https://github.com/microsoft/WSL2-Linux-Kernel/releases/tag/linux-msft-wsl-6.18.68.2", "https://github.com/microsoft/WSL/issues/42554"]
+    }
+  ]
+}

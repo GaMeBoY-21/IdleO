@@ -15,7 +15,9 @@ This folder builds it, with tests; `IdleO-Setup.exe` imports it (ADR 0033).
 | `wsl.conf` (`agent/distro/wsl.conf`) | The lockdown: no Windows drives mounted, no way to launch Windows programs, no Windows PATH. The same file Phase 0 applies by hand on the Asus. |
 | `verify-lockdown.sh` and `gpu-common.sh` in `/usr/local/share/idleo/` | The proof that the lockdown took effect, runnable inside the image on a real laptop. One file, `agent/distro/verify-lockdown.sh`, used here and by Phase 0. |
 | The `idleo` system user, no login shell, in no other group | What jobs run as. |
-| The GPU-check image, `/opt/idleo/images/gpu-check.tar` (`gpu-check.Dockerfile`), imported into containerd on first boot by `idleo-images.service` (`import-images.sh`) as `docker.io/idleo/gpu-check:local` | The self-test's "tiny CUDA job" until the real runner brings a CUDA kernel: run with the GPU, it prints the GPU's name and memory through the `nvidia-smi` and driver libraries the toolkit injects, which proves a container sees the GPU. It holds nothing of its own, from the same pinned Ubuntu base. Open question: replace it with a real CUDA kernel (a vector add) once the runner's image exists. |
+| The GPU-check image, `/opt/idleo/images/gpu-check.tar` (`gpu-check.Dockerfile`), imported into containerd on first boot by `idleo-images.service` (`import-images.sh`) as `docker.io/idleo/gpu-check:local` | The runner's own throwaway containers: the self-test's look at what a GPU container is given and at the network, and `idleo-gpu-scrub` (`gpu-scrub/scrub.c`), which writes zeros over the GPU's memory between sessions (ADR 0081). |
+| `60-idleo.conf`, a sysctl file | Nobody in the distribution can make a user namespace (ADR 0081). |
+| The seccomp profile (`seccomp.json`) and the oldest WSL kernel allowed (`wsl-kernel.json`) | Not files in the image: both are built into the programs that read them, the runner and the agent. |
 | nerdctl and the three CNI plugins a session network needs (bridge, host-local, loopback), each download checked against a SHA-256 in the `Dockerfile`; nftables | What the runner starts containers with, and the firewall that keeps a job off the home network. No Docker. |
 | `/usr/local/bin/idleo-runner`, built from `agent/runner/`, with `idleo-sandbox.service` (loads `sandbox.nft`, the one rules file) and `idleo-runner.service` | The runner (ADR 0035): a root-only socket the agent reaches over `wsl.exe`, which runs, limits and cleans up each job, and refuses to start one unless the rules are loaded. |
 | **Not in it:** an SSH server, a compiler, `sudo`, package caches, documentation, man pages | Nothing a job could use to get out or build something, and a smaller download. |
@@ -53,8 +55,8 @@ scripts/build-distro.sh --no-cache  # everything again
 
 `agent/distro/test.sh` (`--quick` skips the second build) checks that the image builds; its `wsl.conf` is the repository's;
 there is no `sshd`, compiler or `sudo`; the `idleo` user exists, is in no other group and can't log in; containerd and the
-NVIDIA container toolkit are the pinned versions and `nvidia-ctk` runs; the runner is the real one, with nerdctl, the CNI plugins and nftables at their pins and the units and rules the repository's; the GPU-check image is baked in for `linux/amd64` with its `nvidia-smi` entry point and the
-service that imports it; the compressed
+NVIDIA container toolkit are the pinned versions and `nvidia-ctk` runs; the runner is the real one, with nerdctl, the CNI plugins and nftables at their pins and the units and rules the repository's; the GPU-check image is baked in for `linux/amd64` with its `nvidia-smi` entry point, the scrub program and
+the service that imports it; the compressed
 tarball is under 400 MB; and two builds from the same inputs have the same package list. `scripts/check-all.sh` runs it
 as the `distro` suite, which downloads a few hundred MB, so there is no CI job for it yet and `--no-distro` leaves it out.
 

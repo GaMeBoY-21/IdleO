@@ -82,11 +82,13 @@
     },
     fix: function (s) {
       var final = s.button === "Close";
+      // Something to know, not something wrong.
+      var told = s.problem === "other_linux_apps";
       var action = s.problem === "cant_reach_idleo" || s.problem === "antivirus_blocked" ? "try_again" : "fix";
       var tone = final || s.problem === "cant_reach_idleo" || s.problem === "something_didnt_pass" ? "red" : "amber";
       var below = [];
       if (s.help) below.push(button(s.help, "help", "quiet"));
-      below.push(diagnostics());
+      if (!told) below.push(diagnostics());
       if (s.keep) below.push(button("Keep it for troubleshooting", "keep", "quiet"));
       return [
         el("div", { class: "head" }, [el("span", { class: "icon " + tone, "aria-hidden": "true", text: final ? "×" : "!" }), title(s.title)]),

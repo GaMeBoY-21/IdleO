@@ -4,7 +4,13 @@ import { Money } from "@/components/ui/Money";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
 import { Elapsed, RelativeTime } from "@/components/ui/Time";
-import { COMMISSION_PERCENT, reliabilityLowers, reliabilityWord, uploadLine } from "@/lib/hosting";
+import {
+  COMMISSION_PERCENT,
+  otherLinuxLine,
+  reliabilityLowers,
+  reliabilityWord,
+  uploadLine,
+} from "@/lib/hosting";
 import { gpuName, gigabytes } from "@/lib/gpu";
 
 /**
@@ -146,6 +152,7 @@ export function PrivacyLine({ host }: { host: Host }) {
   return (
     <div className="flex flex-col gap-1 text-small text-ink-subtle">
       <p>{uploadLine(host.uploadCapKbps)}</p>
+      {host.otherLinuxApps ? <p>{otherLinuxLine(host.otherLinuxApps)}</p> : null}
     </div>
   );
 }

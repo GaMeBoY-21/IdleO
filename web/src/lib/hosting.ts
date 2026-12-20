@@ -337,6 +337,13 @@ export function uploadLine(uploadCapKbps: number | null | undefined): string {
   return `Jobs use at most ${Number.isInteger(mbit) ? mbit : mbit.toFixed(1)} Mbit/s of your upload.`;
 }
 
+/** What the machine page says of the owner's other Linux apps, which share Windows' Linux layer with renters' jobs (ADR 0081). */
+export function otherLinuxLine(apps: number): string {
+  return apps === 1
+    ? "1 other Linux app shares Windows' Linux layer with IdleO. Keep no personal files in it."
+    : `${apps} other Linux apps share Windows' Linux layer with IdleO. Keep no personal files in them.`;
+}
+
 /** "v0.2.0 · 9.8 MB": the Download button's version and the setup program's size. */
 export function releaseLine(release: { version: string; setupSizeBytes: number }): string {
   return `v${release.version} · ${(release.setupSizeBytes / 1_000_000).toFixed(1)} MB`;

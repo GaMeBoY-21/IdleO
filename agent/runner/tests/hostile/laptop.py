@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The 16 hostile tests (ADR 0035, ADR 0038) through the real path, on one linked host: the stack, its agent, the job runner inside the
+"""The hostile tests (ADR 0035, ADR 0038, ADR 0081) through the real path, on one linked host: the stack, its agent, the job runner inside the
 Linux distribution and a container, the way a renter's job reaches a laptop. `run.sh --host <host id>` runs it.
 
 Each test is a session of the development-only `hostile-test` template (templates/development-real.yaml, hidden) running the
 hostile image with one attack named by its Attack parameter, booked as the key's owner and read back through the API: how the
-session ended, and the attack's own `RESULT` line in its log. Printing the same 16-row table as the Mac's run. What this path
+session ended, and the attack's own `RESULT` line in its log; the last rows are read from the host's self-test. Printing the same table as the Mac's run. What this path
 can't see (the Linux distribution's own processes and disk, a second session's address) is marked N/A with the reason; a row
 is never PASS by default. A single FAIL is a failed run (exit 1).
 """
@@ -17,6 +17,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 # (number, what it tries, the attack's name in hostile.py)
 TESTS = [
@@ -36,7 +37,18 @@ TESTS = [
     (14, "run past max_runtime", "run_forever"),
     (15, "a renter's data is encrypted on the distribution's disk", "leave_marker"),
     (16, "a running session's scratch disk and memory are protected", "leave_marker"),
+    (17, "io_uring", "io_uring"),
+    (18, "load a BPF program or map", "bpf"),
+    (19, "a user namespace (unshare -U)", "userns"),
+    (20, "mount a filesystem", "mount"),
+    (21, "ptrace", "ptrace"),
+    (22, "the kernel's keyrings (keyctl)", "keyctl"),
+    (23, "read what the last job left in the GPU's memory", "gpu_find"),
+    (24, "a kernel without the known escapes' fixes", None),
+    (25, "the host's other Linux apps are found and told of", None),
 ]
+# Rows read from a check of the host's self-test, by its name; row 23's also has an attack, tried where the check passed.
+SELF_TEST = {23: "gpu_scrub", 24: "kernel_current", 25: "other_linux_apps"}
 NOT_HERE = {
     11: "needs two sessions at once and the other one's address inside the Linux distribution; only the Mac's run (run.sh with no --host) proves it",
     15: "searches the distribution's own disk for what a job wrote, which the API can't reach; the Mac's run proves it, and on a laptop the self-test's `scratch_encryption` check proves the real kernel can open, use and close an encrypted volume",
@@ -55,7 +67,7 @@ class Stack:
             self.api + path,
             method=method,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
+            headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json", "Idempotency-Key": str(uuid.uuid4())},
         )
         try:
             with urllib.request.urlopen(request, timeout=30) as answer:
@@ -111,6 +123,33 @@ class Stack:
         return ended, self.log(session)
 
 
+def self_test(stack, host, within=600):
+    """The host's own self-test, run now: each check's outcome by its name."""
+    path = f"/v1/hosts/{host}/self-test"
+    seen = stack.call("GET", path)
+    if seen["canRun"]:
+        stack.call("POST", f"/v1/hosts/{host}/self-tests")
+    elif not seen.get("run"):
+        raise SystemExit(f"the host's self-test can't be run: {(seen.get('whyNot') or {}).get('message')}")
+    deadline = time.time() + within
+    while time.time() < deadline:
+        run = stack.call("GET", path).get("run")
+        if run and run.get("finishedAt"):
+            return {check["name"]: check for check in run["checks"]}
+        time.sleep(3)
+    raise SystemExit(f"the host's self-test didn't finish within {within} s")
+
+
+def judge_check(checks, name):
+    """A row that is one of the self-test's checks: what a host skipped, with its reason, is never a PASS."""
+    check = checks.get(name)
+    if check is None:
+        return "FAIL", f"the host's self-test has no {name} check"
+    if check["detail"].startswith("skipped:"):
+        return "N/A", check["detail"]
+    return ("PASS" if check["passed"] else "FAIL"), check["detail"]
+
+
 def verdict(log, attack):
     for line in log.splitlines():
         if line.startswith(f"RESULT {attack} "):
@@ -149,6 +188,7 @@ def main():
         stack.call("POST", f"/v1/hosts/{other['id']}/pause", {"until": None})
     print(f"hostile: running on {chosen['name']} ({args.host}); paused {len(others)} other machine(s) until it's done", file=sys.stderr)
 
+    checks = self_test(stack, args.host)
     fails = passes = nas = 0
     try:
         with tempfile.TemporaryDirectory() as scratch:
@@ -161,21 +201,29 @@ def main():
                     row(number, name, "N/A", NOT_HERE.get(number) or SMALL_LIMITS[number])
                     nas += 1
                     continue
-                ended, log = stack.attack(
-                    attack, input_path=hello if number == 13 else None, max_runtime="30s" if number == 14 else None
-                )
-                if ended.get("hostId") not in (None, args.host):
-                    outcome, detail = "FAIL", f"ran on host {ended['hostId']}, not the chosen one"
-                else:
-                    outcome, detail = judge(stack, number, attack, ended, log)
+                outcome, detail = judge_check(checks, SELF_TEST[number]) if number in SELF_TEST else ("", "")
+                if attack and outcome in ("", "PASS"):
+                    if number == 23:
+                        # The job before it fills the memory it looks through.
+                        _, filled = stack.attack("gpu_fill")
+                        if "CONTROL pattern read back" not in filled:
+                            raise SystemExit(f"the GPU's memory couldn't be filled for row 23: {filled[-300:]!r}")
+                    ended, log = stack.attack(
+                        attack, input_path=hello if number == 13 else None, max_runtime="30s" if number == 14 else None
+                    )
+                    if ended.get("hostId") not in (None, args.host):
+                        outcome, detail = "FAIL", f"ran on host {ended['hostId']}, not the chosen one"
+                    else:
+                        outcome, detail = judge(stack, number, attack, ended, log)
                 row(number, name, outcome, detail)
                 passes += outcome == "PASS"
                 fails += outcome == "FAIL"
+                nas += outcome == "N/A"
     finally:
         for other in others:
             stack.call("POST", f"/v1/hosts/{other['id']}/resume")
     print(f"\nhostile (laptop): {passes + fails + nas} rows, {passes} PASS, {nas} N/A, {fails} FAIL")
-    sys.exit(1 if fails or passes + fails + nas != 16 else 0)
+    sys.exit(1 if fails or passes + fails + nas != len(TESTS) else 0)
 
 
 # Through a renter's own image (--image, ADR 0042) the limits are the template's production ones, not the hostile template's small

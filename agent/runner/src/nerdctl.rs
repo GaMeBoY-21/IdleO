@@ -17,7 +17,7 @@ use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -33,9 +33,11 @@ use crate::container::{self, NAMESPACE, Plan};
 use crate::crypto;
 use crate::dns::{Forwarder, PoolLookup};
 use crate::fair;
+use crate::hardening;
 use crate::machine::{Container, Exit, Fut, Machine, Output, Progress, Scratch, StartError, Stream, Traffic};
 use crate::sandbox;
 
+mod gpu_memory;
 mod leftovers;
 mod selfcheck;
 
@@ -183,6 +185,10 @@ pub struct Nerdctl {
     encryption: tokio::sync::OnceCell<Result<(), String>>,
     /// The abuse blocklist in use and its last good copy (ADR 0038): [`Nerdctl::load_blocklist`] loads it at start.
     blocklist: BlocklistStore,
+    /// Held while the GPU is being cleared, with a line about the last time, until a session's log has told it (ADR 0081).
+    gpu: tokio::sync::Mutex<Option<String>>,
+    /// How many containers have the GPU now.
+    gpu_held: Arc<AtomicU32>,
 }
 
 struct Finished {
@@ -293,6 +299,8 @@ impl Nerdctl {
             held_containers: Arc::default(),
             held_scratch: Arc::default(),
             encryption: tokio::sync::OnceCell::new(),
+            gpu: tokio::sync::Mutex::new(None),
+            gpu_held: Arc::default(),
         }
     }
 
@@ -578,11 +586,12 @@ impl Nerdctl {
         Ok(Running { id, cgroup_events, oom, output: Mutex::new(Some(output)), exit, removed: AtomicBool::new(false) })
     }
 
-    /// Loads the sandbox's rules: what `idleo-sandbox.service` runs.
+    /// Loads the sandbox's rules and its hold on the kernel (ADR 0081): what `idleo-sandbox.service` runs.
     ///
     /// # Errors
-    /// If `nft` refuses them.
+    /// If `nft` refuses them, or the kernel the rest.
     pub async fn load_rules() -> Result<(), String> {
+        hardening::ready()?;
         let out = run("nft", &["-f", "-"], Some(sandbox::rendered().as_bytes()), COMMAND_TIMEOUT).await?;
         if out.ok { Ok(()) } else { Err(out.why("loading the network rules")) }
     }
@@ -628,6 +637,7 @@ impl Nerdctl {
     /// aren't exactly this runner's (changed by hand, half loaded, an older version) are loaded again once, which is one
     /// `nft` transaction with no moment between them, and checked again; a job starts only if they match then.
     async fn sandbox_ready(&self) -> Result<(), String> {
+        hardening::ready()?;
         if let Err(first) = Self::rules_match().await {
             tracing::warn!(%first, "the network rules aren't this runner's; loading them again");
             Self::load_rules().await?;
@@ -1017,8 +1027,18 @@ impl Machine for Nerdctl {
         })
     }
 
+    fn clear_gpu(&self) -> Fut<'_, Result<Option<String>, String>> {
+        Box::pin(self.clear_gpu_if_used())
+    }
+
     fn start_container(&self, mut plan: Plan) -> Fut<'_, Result<Arc<dyn Container>, StartError>> {
         Box::pin(async move {
+            // Checked when the attempt began too, but an image may have taken an hour to arrive since.
+            hardening::ready().map_err(StartError::SandboxNotReady)?;
+            if plan.spec.gpu {
+                Self::describe_gpu().await.map_err(StartError::SandboxNotReady)?;
+                self.mark_gpu_used().map_err(StartError::SandboxNotReady)?;
+            }
             let slot = self.take_slot().ok_or("every session network is in use")?;
             plan.network = format!("idleo-slot-{slot}");
             // The job's name server is its network's gateway address (`172.30.<N>.1`), where the runner's forwarder for the
@@ -1050,6 +1070,7 @@ impl Machine for Nerdctl {
             let started = self.launch(&plan, &args).await;
             match started {
                 Ok(running) => {
+                    let gpu = plan.spec.gpu.then(|| GpuHeld::new(&self.gpu_held));
                     self.held_containers.lock().unwrap_or_else(PoisonError::into_inner).insert(running.id.clone());
                     Ok(Arc::new(NerdctlContainer {
                         running,
@@ -1061,6 +1082,7 @@ impl Machine for Nerdctl {
                         ooms: Arc::clone(&self.ooms),
                         exits: Arc::clone(&self.exits),
                         held: Arc::clone(&self.held_containers),
+                        gpu: Mutex::new(gpu),
                     }) as Arc<dyn Container>)
                 }
                 Err(why) => {
@@ -1216,6 +1238,24 @@ struct NerdctlContainer {
     ooms: Arc<Mutex<std::collections::HashSet<String>>>,
     exits: Arc<Mutex<std::collections::HashSet<String>>>,
     held: Arc<Mutex<HashSet<String>>>,
+    /// Let go when the container is removed.
+    gpu: Mutex<Option<GpuHeld>>,
+}
+
+/// One container's hold on the GPU, counted while it lives.
+struct GpuHeld(Arc<AtomicU32>);
+
+impl GpuHeld {
+    fn new(count: &Arc<AtomicU32>) -> Self {
+        count.fetch_add(1, Ordering::SeqCst);
+        Self(Arc::clone(count))
+    }
+}
+
+impl Drop for GpuHeld {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl NerdctlContainer {
@@ -1396,6 +1436,7 @@ impl Container for NerdctlContainer {
                 return;
             }
             let _ = nerdctl(&["rm", "--force", &self.running.id]).await;
+            *self.gpu.lock().unwrap_or_else(PoisonError::into_inner) = None;
             // The verdict was read before this; what was kept for it isn't needed any more.
             self.held.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.running.id);
             self.exits.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.running.id);

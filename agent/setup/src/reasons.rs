@@ -50,8 +50,8 @@ pub const VIRTUALIZATION_OFF: &str = "virtualization_off";
 pub const MANIFEST_INVALID: &str = "manifest_invalid";
 /// IdleO couldn't be reached.
 pub const UNREACHABLE: &str = "unreachable";
-/// Updating WSL failed.
-pub const WSL_UPDATE: &str = "wsl_update";
+/// WSL, or its Linux kernel, is older than we host on.
+pub const LINUX_TOO_OLD: &str = "linux_too_old";
 /// Turning WSL on failed.
 pub const WSL_INSTALL: &str = "wsl_install";
 /// A download didn't match the release.
@@ -166,7 +166,7 @@ pub fn examples() -> Vec<String> {
         VIRTUALIZATION_OFF,
         MANIFEST_INVALID,
         UNREACHABLE,
-        WSL_UPDATE,
+        LINUX_TOO_OLD,
         WSL_INSTALL,
         DOWNLOAD_VERIFY,
         DOWNLOAD,
@@ -197,6 +197,8 @@ pub fn examples() -> Vec<String> {
         fix("windows_s_mode"),
         fix("arm_laptop"),
         fix("no_nvidia_gpu"),
+        fix("linux_too_old"),
+        fix("other_linux_apps"),
         fix("on_battery"),
         fix("antivirus_blocked"),
         fix("cant_reach_idleo"),

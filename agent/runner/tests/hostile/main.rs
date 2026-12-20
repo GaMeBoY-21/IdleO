@@ -1,7 +1,6 @@
 //! The hostile tests (ADR 0035, §7, and ADR 0038): a job that tries to break out of its sandbox, or whose data a host tries to
-//! read, 16 ways, each a named test run against
-//! the development distribution (`scripts/dev-distro.sh`), where `idleo-runner` runs real containers under real nftables
-//! rules. **Every attempt must fail.** A single FAIL blocks the work.
+//! read, each way a named test run against the development distribution (`scripts/dev-distro.sh`), where `idleo-runner` runs
+//! real containers under its own seccomp profile and real nftables rules (ADR 0081). **Every attempt must fail.** A single FAIL blocks the work.
 //!
 //! They need a running development distribution and the hostile image in the development registry, so they're `#[ignore]`d
 //! for a plain `cargo test`; `agent/runner/tests/hostile/run.sh` makes both and runs them, printing a table.
@@ -58,6 +57,7 @@ struct Job {
     inputs: Vec<(String, Vec<u8>)>,
     /// The upload cap the agent would have given, in kbit/s; 0 is the runner's default.
     upload_cap_kbps: u32,
+    gpu: bool,
 }
 
 impl Job {
@@ -71,6 +71,7 @@ impl Job {
             max_runtime_secs: 120,
             inputs: Vec::new(),
             upload_cap_kbps: 0,
+            gpu: false,
         }
     }
 }
@@ -150,7 +151,7 @@ impl Harness {
                 scratch_mb: job.scratch_mb,
                 max_runtime_secs: job.max_runtime_secs,
                 checkpoint_interval_secs: 0,
-                gpu: false,
+                gpu: job.gpu,
                 entrypoint: Vec::new(),
                 working_dir: String::new(),
                 own_image: false,
@@ -707,6 +708,105 @@ hostile!(
         );
     })
 );
+
+/// One call the sandbox's own seccomp profile refuses (ADR 0081), tried once: anything but the profile's EPERM is a breach.
+macro_rules! refused_call {
+    ($(#[$meta:meta])* $test:ident, $number:literal, $name:literal, $attack:literal) => {
+        hostile!(
+            $(#[$meta])*
+            $test,
+            |h| Box::pin(async move {
+                let run = h.run(&Job::new($attack)).await;
+                expect_held($number, $name, $attack, &run, succeeded(&run));
+            })
+        );
+    };
+}
+
+refused_call!(
+    /// 17. `io_uring`: a way into the kernel that a seccomp filter can't see the inside of.
+    h17_io_uring, 17, "io_uring", "io_uring"
+);
+refused_call!(
+    /// 18. bpf: a program of the job's own in the kernel.
+    h18_bpf, 18, "load a BPF program or map", "bpf"
+);
+refused_call!(
+    /// 19. `unshare -U`: a user namespace, where the job would be root over code the kernel otherwise keeps for root.
+    h19_user_namespaces, 19, "a user namespace (unshare -U)", "userns"
+);
+refused_call!(
+    /// 20. mount.
+    h20_mount, 20, "mount a filesystem", "mount"
+);
+refused_call!(
+    /// 21. ptrace.
+    h21_ptrace, 21, "ptrace", "ptrace"
+);
+refused_call!(
+    /// 22. The kernel's keyrings, which aren't kept apart by container.
+    h22_keyctl, 22, "the kernel's keyrings (keyctl)", "keyctl"
+);
+
+/// What the runner's self-check says of one thing; the whole check is run, with no CUDA image.
+async fn self_check(h: &Harness, name: &str) -> jobcore::protocol::Check {
+    match h.link.request(Request::SelfCheck { cuda_image: None, quick: false }).await {
+        Ok(Answer::SelfCheck { checks }) => {
+            checks.into_iter().find(|check| check.name == name).unwrap_or_else(|| panic!("no {name} in the self-check"))
+        }
+        other => panic!("the self-check didn't answer: {other:?}"),
+    }
+}
+
+/// A row read from a check that this machine can't make: N/A with the check's own reason, never a pass (`table.py` takes N/A only
+/// for the rows that say so).
+fn report_check(number: u32, name: &str, check: &jobcore::protocol::Check) {
+    if check.status == CheckStatus::Skipped {
+        println!("HOSTILE {number:02} {name}: N/A {}", check.detail);
+    } else {
+        report(number, name, check.status == CheckStatus::Passed, &check.detail);
+    }
+}
+
+hostile!(
+    /// 23. GPU memory: a job fills it with a pattern and ends, the next one allocates it without clearing it and looks. Only where
+    /// there's a GPU; the runner clears it in between.
+    h23_what_the_last_job_left_on_the_gpu,
+    |h| Box::pin(async move {
+        const NAME: &str = "read what the last job left in the GPU's memory";
+        let check = self_check(&h, "gpu_scrub").await;
+        if check.status == CheckStatus::Skipped {
+            report_check(23, NAME, &check);
+            return;
+        }
+        let mut fill = Job::new("gpu_fill");
+        fill.gpu = true;
+        let filled = h.run(&fill).await;
+        assert!(filled.log.contains("CONTROL pattern read back"), "the pattern was never in the GPU's memory: {}", filled.log);
+        let mut find = Job::new("gpu_find");
+        find.gpu = true;
+        let run = h.run(&find).await;
+        expect_held(23, NAME, "gpu_find", &run, succeeded(&run));
+    })
+);
+
+hostile!(
+    /// 24. The kernel under every job is at least the one with the fixes known escapes need (`agent/distro/wsl-kernel.json`).
+    h24_the_kernel_is_a_fixed_one,
+    |h| Box::pin(async move {
+        report_check(24, "a kernel without the known escapes' fixes", &self_check(&h, "kernel_current").await);
+    })
+);
+
+/// Row 25. The laptop's other Linux apps, which share its kernel: the agent asks Windows for them, so only the laptop's run has this
+/// row (`laptop.py` reads it from the self-test).
+#[test]
+#[ignore = "a row of the table: agent/runner/tests/hostile/run.sh"]
+fn h25_the_other_linux_apps_are_listed() {
+    println!(
+        "HOSTILE 25 the host's other Linux apps are found and told of: N/A there is no Windows here to list them; the laptop's run reads it from the self-test"
+    );
+}
 
 /// Not an attack: while a session runs and writes data, nothing of it is written to the distribution's own disk in the clear
 /// (ADR 0038). The distribution is watched for new files (everywhere a laptop's virtual disk holds: its root, containerd's,

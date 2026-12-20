@@ -232,6 +232,14 @@ fn environment(
     }
 }
 
+/// What a self-test finds of the owner's other Linux apps is the window's to show (ADR 0081).
+fn noted(host: &Host, report: self_test::Report) -> self_test::Report {
+    if let Some(names) = report.other_linux.clone() {
+        host.set_other_linux(names);
+    }
+    report
+}
+
 /// What `idleo-agent self-test` was asked.
 #[allow(clippy::struct_excessive_bools)] // The command line's own switches, each its own.
 struct SelfTestOptions {
@@ -595,17 +603,20 @@ async fn run_command(
         Arc::new(StorageSpeed::new(Arc::clone(&host), http.clone(), Arc::clone(&lease_clock), Arc::clone(&upload_cap)));
     let requested_environment = Arc::clone(&environment);
     let requested_speed = Arc::clone(&speed);
+    let (requested_host, tested_host) = (Arc::clone(&host), Arc::clone(&host));
     let requested_self_test: crate::local::RequestedSelfTestFn = Arc::new(move |sink| {
+        let host = Arc::clone(&requested_host);
         let environment = Arc::clone(&requested_environment);
         let speed = Arc::clone(&requested_speed);
-        Box::pin(
-            async move { self_test::run_with(&environment, false, Some(speed.as_ref()), Some(sink.as_ref())).await },
-        )
+        Box::pin(async move {
+            noted(&host, self_test::run_with(&environment, false, Some(speed.as_ref()), Some(sink.as_ref())).await)
+        })
     });
     let self_test: SelfTestFn = Arc::new(move |quick| {
         let environment = Arc::clone(&environment);
         let speed = Arc::clone(&speed);
-        Box::pin(async move { self_test::run(&environment, quick, Some(speed.as_ref())).await })
+        let host = Arc::clone(&tested_host);
+        Box::pin(async move { noted(&host, self_test::run(&environment, quick, Some(speed.as_ref())).await) })
     });
     // Updates only where the Windows app installed the agent: its launcher runs the trial.
     let layout = Layout::for_user();

@@ -561,6 +561,7 @@ pub mod fake {
                 upload_kbps: None,
                 upload_cap_kbps: None,
                 download_kbps: None,
+                other_linux: None,
             })
         }
 

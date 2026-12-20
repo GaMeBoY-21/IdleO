@@ -42,7 +42,8 @@ class HostViews {
      * its renters' average over the last 90 days, empty until 5 of them have rated it (ADR 0028). {@code
      * updateWaiting} says a newer release of the Windows app is offered to it, which it installs once it's idle (ADR
      * 0034). {@code uploadCapKbps} is the most a job may upload at once on it, in kbit/s: half of the upload its agent
-     * measured, never under its floor (ADR 0038); empty until the first speed check.
+     * measured, never under its floor (ADR 0038); empty until the first speed check. {@code otherLinuxApps} is how many other
+     * Linux apps its owner has on it, which share Windows' Linux layer with ours (ADR 0081).
      */
     record HostResponse(
             UUID id,
@@ -62,6 +63,7 @@ class HostViews {
             HostListings.@Nullable Listing listing,
             HostRatings.@Nullable Rating rating,
             @Nullable Integer uploadCapKbps,
+            @Nullable Integer otherLinuxApps,
             Reliability reliability,
             Instant createdAt) {}
 
@@ -114,7 +116,7 @@ class HostViews {
         var gpus = hosts.gpus(ids);
         var current = work.current(ids);
         var rated = ids.isEmpty() ? Map.<UUID, HostRatings.Rating>of() : ratings.of(ids);
-        var caps = hosts.uploadCaps(ids);
+        var tested = hosts.found(ids);
         var scored = scores.stored(ids);
         var now = Instant.now(clock);
         return list.stream()
@@ -142,7 +144,10 @@ class HostViews {
                                     .toList(),
                             listings.listing(host.id()).orElse(null),
                             rated.get(host.id()),
-                            caps.get(host.id()),
+                            tested.getOrDefault(host.id(), HostService.Found.NOTHING)
+                                    .uploadCapKbps(),
+                            tested.getOrDefault(host.id(), HostService.Found.NOTHING)
+                                    .otherLinuxApps(),
                             reliability(scored.get(host.id())),
                             host.createdAt());
                 })

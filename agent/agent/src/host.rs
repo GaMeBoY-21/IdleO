@@ -28,6 +28,7 @@ use tokio::time::Instant;
 
 use crate::availability::{Availability, Inputs, OwnerPause, State};
 use crate::new_message_id;
+use crate::other_linux::OtherLinux;
 use crate::outbox::Outbox;
 use crate::owner::MachineInputs;
 use crate::settings;
@@ -142,6 +143,8 @@ struct Inner {
     disk_used_percent: Option<u32>,
     /// The version an update installed lately, for "Updated to".
     updated_to: Option<String>,
+    /// The owner's other Linux apps, as the last self-test found them.
+    other_linux: Vec<String>,
     update: UpdatePhase,
     outbox: Vec<Pending>,
     leaving: Leaving,
@@ -226,6 +229,7 @@ impl Host {
             disk_full: false,
             disk_used_percent: None,
             updated_to: None,
+            other_linux: OtherLinux::load(&data_dir).names,
             update: UpdatePhase::Idle,
             outbox: Vec::new(),
             leaving: Leaving::No,
@@ -325,6 +329,20 @@ impl Host {
         self.publish(&inner);
     }
 
+    /// A self-test found these other Linux apps on the laptop: kept for the window, and for the next start.
+    pub fn set_other_linux(&self, names: Vec<String>) {
+        let mut inner = self.lock();
+        if inner.other_linux == names {
+            return;
+        }
+        let known = OtherLinux { names: names.clone(), ..OtherLinux::load(&self.data_dir) };
+        if let Err(e) = known.save(&self.data_dir) {
+            tracing::warn!(error = %e, "the list of other Linux apps couldn't be saved");
+        }
+        inner.other_linux = names;
+        self.publish(&inner);
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -397,6 +415,7 @@ impl Host {
             server_seen_at: inner.server_seen_at,
             version: crate::AGENT_VERSION.to_owned(),
             updated_to: inner.updated_to.clone(),
+            other_linux: inner.other_linux.clone(),
         }
     }
 

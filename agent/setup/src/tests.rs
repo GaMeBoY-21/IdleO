@@ -10,6 +10,7 @@ use idleo_release::install::{self, Machine, RUNONCE_KEY, RUNONCE_VALUE, UNINSTAL
 use idleo_release::manifest::{Artifact, Distro, Manifest};
 use idleo_release::paths;
 use idleo_release::wsl::Wsl;
+use idleo_release::wsl::fake::FakeWsl;
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 
@@ -296,6 +297,54 @@ async fn each_other_fix_screen_has_its_text_and_button() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_old_linux_kernel_is_updated_by_itself_and_where_that_changes_nothing_setup_waits_for_windows_update() {
+    let old = |system: &FakeSystem| {
+        let mut wsl = system.machine.wsl.state();
+        (wsl.version, wsl.kernel) = (Some("2.7.8.0".into()), "6.18.33.1-1".into());
+    };
+    let current = || (FakeWsl::VERSION.to_owned(), FakeWsl::KERNEL.to_owned());
+    let system = laptop();
+    old(&system);
+    system.machine.wsl.state().update = Some(current());
+    let (ending, screens) = run(&system, &[FromPage::SetUp], false).await;
+    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![]));
+
+    let system = laptop();
+    old(&system);
+    let (ending, screens) = run_reactive(&system, &[FromPage::SetUp], |screen| {
+        matches!(screen, ToPage::Fix { .. }).then(|| {
+            let mut wsl = system.machine.wsl.state();
+            (wsl.version, wsl.kernel) = (Some(current().0), current().1);
+            FromPage::Fix
+        })
+    })
+    .await;
+    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![Problem::LinuxTooOld]));
+    assert_eq!(system.opened.borrow()[0], "ms-settings:windowsupdate");
+    assert!(
+        system.events.borrow().iter().any(|e| e.reason.as_deref() == Some("fix:linux_too_old") && e.outcome == "fixed")
+    );
+}
+
+#[tokio::test]
+async fn the_owners_other_linux_apps_are_named_once_and_only_on_the_laptop() {
+    let system = laptop();
+    system.machine.wsl.add_foreign("Ubuntu");
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![Problem::OtherLinuxApps]));
+    assert!(
+        screens.iter().any(|s| matches!(s, ToPage::Fix { text, button, .. } if text.contains("other Linux apps (Ubuntu). Keep no personal files inside them") && button == "Got it"))
+    );
+    assert!(!format!("{:?}", system.events.borrow()).contains("Ubuntu"), "no measurement names them");
+    // A repair says nothing again, until there's a new one.
+    let (_, screens) = run(&system, &[FromPage::SetUp], false).await;
+    assert_eq!(fixes(&screens), []);
+    system.machine.wsl.add_foreign("docker-desktop");
+    let (_, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(fixes(&screens), [Problem::OtherLinuxApps]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn on_battery_asks_to_plug_in_and_carries_on_by_itself_once_it_is() {
     let mut unplugged = laptop();
     unplugged.on_battery = true;
@@ -327,7 +376,7 @@ async fn closing_mid_way_undoes_every_step_done() {
     let system = laptop();
     system.machine.wsl.add_foreign("Ubuntu");
     *system.links.borrow_mut() = VecDeque::from([LinkGoes::Denied]);
-    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::ConfirmClose], false).await;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix, FromPage::ConfirmClose], false).await;
     assert_eq!(ending, Ending::Undo);
     assert!(screens.iter().any(|s| matches!(s, ToPage::LinkFailed { message } if message.contains("wasn't approved"))));
     assert!(install::is_installed(&system), "everything up to the link was done");

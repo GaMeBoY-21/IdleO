@@ -8,6 +8,7 @@
 //! - Per-monitor DPI awareness: sharp on a laptop's high-DPI screen.
 #![forbid(unsafe_code)]
 
+pub mod shared_layer;
 pub mod words;
 
 /// The brand's volt, as the web app's primary and a ready tray use it: #C8FF3D.

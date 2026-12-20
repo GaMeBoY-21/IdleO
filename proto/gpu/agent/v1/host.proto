@@ -33,6 +33,10 @@ message SelfTestReport {
   // The run this report answers, from RunSelfTest; empty for a self-test the
   // agent ran on its own.
   string run_id = 7;
+  // How many other Linux distributions the owner has in WSL, which share its
+  // one kernel with the agent's. Never their names. Absent when the check
+  // didn't run, and from agents older than this field.
+  optional uint32 other_linux_apps = 8;
 }
 
 // One named check of a self-test.

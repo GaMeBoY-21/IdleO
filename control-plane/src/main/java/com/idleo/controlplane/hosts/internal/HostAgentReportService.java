@@ -72,16 +72,17 @@ class HostAgentReportService implements HostAgentReports {
         jdbc.sql("""
                         insert into hosts.self_tests
                             (host_id, passed, distro_version, agent_version, checks, reported_at,
-                             upload_kbps, upload_cap_kbps, download_kbps)
+                             upload_kbps, upload_cap_kbps, download_kbps, other_linux_apps)
                         values (:hostId, :passed, :distro, (select agent_version from hosts.hosts where id = :hostId),
-                                cast(:checks as jsonb), :now, :upload, :cap, :download)
+                                cast(:checks as jsonb), :now, :upload, :cap, :download, :linux)
                         on conflict (host_id) do update
                         set passed = excluded.passed, distro_version = excluded.distro_version,
                             agent_version = excluded.agent_version, checks = excluded.checks,
                             reported_at = excluded.reported_at,
                             upload_kbps = coalesce(excluded.upload_kbps, hosts.self_tests.upload_kbps),
                             upload_cap_kbps = coalesce(excluded.upload_cap_kbps, hosts.self_tests.upload_cap_kbps),
-                            download_kbps = coalesce(excluded.download_kbps, hosts.self_tests.download_kbps)
+                            download_kbps = coalesce(excluded.download_kbps, hosts.self_tests.download_kbps),
+                            other_linux_apps = coalesce(excluded.other_linux_apps, hosts.self_tests.other_linux_apps)
                         """)
                 .param("hostId", hostId)
                 .param("passed", selfTest.passed())
@@ -92,6 +93,7 @@ class HostAgentReportService implements HostAgentReports {
                 .param("upload", selfTest.uploadKbps() > 0 ? selfTest.uploadKbps() : null)
                 .param("cap", selfTest.uploadCapKbps() > 0 ? selfTest.uploadCapKbps() : null)
                 .param("download", selfTest.downloadKbps() > 0 ? selfTest.downloadKbps() : null)
+                .param("linux", selfTest.otherLinuxApps())
                 .update();
         // The pass rate of the last days is part of the host score; hosts.self_tests keeps only the latest self-test.
         jdbc.sql("""

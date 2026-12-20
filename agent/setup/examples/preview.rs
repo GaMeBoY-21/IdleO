@@ -62,6 +62,7 @@ fn fix(problem: Problem, keep: bool) -> ToPage {
         file: "idleo-distro.tar.gz".into(),
         proxy: false,
         driver: "511.65".into(),
+        other_linux: vec!["Ubuntu".to_owned(), "docker-desktop".to_owned()],
     };
     let (title, text) = problem.words(&facts);
     ToPage::Fix {
@@ -195,6 +196,7 @@ fn ready() -> Status {
         server_seen_at: Some(at()),
         version: "0.2.0".into(),
         updated_to: None,
+        other_linux: vec!["Ubuntu".to_owned()],
     }
 }
 

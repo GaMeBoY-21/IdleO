@@ -251,6 +251,7 @@
         note("live", "You're live"), note("first_job", "Your first job"), note("paused_when_back", "A job paused because you came back"),
         note("payout", "A payout was sent"), note("update", "An update was installed"), note("problems", "A problem that needs you")]),
       tile([select("theme", "Theme", [["system", "Follow Windows"], ["light", "Light"], ["dark", "Dark"]], s.theme, function (value) { save(function (next) { next.theme = value; }); })]),
+      state.other_linux ? tile([el("h3", { text: "Your other Linux apps" }), el("p", { class: "muted small", text: state.other_linux })]) : null,
       tile([el("h3", { text: "Updates" }), el("p", { class: "muted small", text: state.channel }),
         el("p", { class: "small", style: "margin-top:6px", text: state.updated_to ? "Updated to v" + state.updated_to : "Version " + state.version })]),
       el("div", { class: "row" }, [el("button", { type: "button", class: "secondary", "data-action": "send_diagnostics", text: "Send diagnostics" })]),
@@ -290,7 +291,7 @@
     conn.hidden = connected();
     var children = [];
     if (!connected()) children.push(el("p", { class: "note", role: "status", text: "IdleO is starting. You can change settings once it's running." }));
-    RENDERERS[tab]().forEach(function (node) { children.push(node); });
+    RENDERERS[tab]().forEach(function (node) { if (node) children.push(node); });
     panel.replaceChildren.apply(panel, children);
     panel.scrollTop = scroll;
     renderTabs();

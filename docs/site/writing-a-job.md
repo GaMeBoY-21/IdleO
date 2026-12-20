@@ -11,7 +11,7 @@ A job is your code, running on someone else's GPU, inside a sealed container. **
 
 - Python 3.12 with PyTorch (built for CUDA 12.8), transformers, peft, trl, accelerate, datasets, bitsandbytes, safetensors, numpy, pandas, scikit-learn and the other common libraries. If your folder has a `requirements.txt`, it is installed before your command runs, so add what you need there. Packages come from the public internet over HTTPS.
 - You are a normal user, not root. The system is read-only. The one place you can write, other than a 1 GiB `/tmp`, is `/work`, a scratch disk of the size the service shows. Everything in it is deleted when the session ends.
-- There is no compiler and no `sudo`.
+- There is no compiler and no `sudo`. Debuggers (`gdb`, `strace`), `perf`, containers inside your job and `io_uring` don't work either: the sandbox refuses the system calls they need, with "operation not permitted".
 - The network is **HTTPS (port 443), HTTP (port 80) and DNS, to the public internet, and nothing else**. You can't reach the host's home network, the host's computer, or other renters. Nothing can connect in to you. There is no IPv6.
 - One GPU, and the memory you chose. Memory, CPU and process counts have limits; going over memory ends the session with "out of memory".
 

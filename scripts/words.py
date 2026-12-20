@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 JAVA = ROOT / "control-plane/src/main/java"
-RUST = [ROOT / "agent" / part for part in ("tray/src", "setup/src", "launcher/src")]
+RUST = [ROOT / "agent" / part for part in ("brand/src", "tray/src", "setup/src", "launcher/src")]
 PAGES = [ROOT / "agent/tray/assets", ROOT / "agent/setup/assets"]
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 

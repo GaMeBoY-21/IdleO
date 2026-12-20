@@ -433,6 +433,7 @@ pub(crate) mod tests {
             server_seen_at: None,
             version: "0.2.0".to_owned(),
             updated_to: None,
+            other_linux: Vec::new(),
         }
     }
 

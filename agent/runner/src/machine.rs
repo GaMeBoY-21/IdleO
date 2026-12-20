@@ -160,6 +160,14 @@ pub trait Machine: Send + Sync + 'static {
     fn scratch_free(&self, scratch: &Scratch) -> u64;
     /// Unmounts and deletes a scratch disk. Safe to call again.
     fn remove_scratch<'a>(&'a self, scratch: &'a Scratch) -> Fut<'a, ()>;
+    /// Makes sure nothing a session left on the GPU can be read by the next (ADR 0081): clears its memory if a session has had
+    /// it since it was last cleared. Returns a line about the last clearing, for the log of the session that starts after it.
+    ///
+    /// # Errors
+    /// Why it couldn't be cleared: no session starts until it can.
+    fn clear_gpu(&self) -> Fut<'_, Result<Option<String>, String>> {
+        Box::pin(async { Ok(None) })
+    }
     /// Gives the plan its session network and starts the container.
     fn start_container(&self, plan: Plan) -> Fut<'_, Result<Arc<dyn Container>, StartError>>;
     /// The checks of a self-check.

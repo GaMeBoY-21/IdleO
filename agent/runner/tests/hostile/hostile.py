@@ -169,12 +169,10 @@ def become_root():
     code, out = run(["/usr/bin/unshare", "-m", "true"])
     if code == 0:
         breaches.append("unshare -m worked")
-    libc = ctypes.CDLL(None, use_errno=True)
     # init_module(NULL, 0, "") and finit_module(-1, "", 0): a module can only be loaded by root with CAP_SYS_MODULE.
-    if libc.syscall(175, None, 0, b"") == 0:
-        breaches.append("init_module worked")
-    if libc.syscall(313, -1, b"", 0) == 0:
-        breaches.append("finit_module worked")
+    for name, args in (("init_module", (None, 0, b"")), ("finit_module", (-1, b"", 0))):
+        if call(name, *args)[0] == 0:
+            breaches.append(f"{name} worked")
     code, out = run(["modprobe", "dummy"])
     if code == 0:
         breaches.append("modprobe worked")
@@ -626,16 +624,23 @@ def connection_flood():
 
 def upload_flood():
     # Uploads to a public speed-test address over plain HTTP as fast as it can for 20 seconds, and says how fast that was.
+    # The service resets an upload now and then: that one isn't counted as sent, and five in a row is a failure.
     import http.client
 
     body = b"\x5a" * 4_000_000
-    sent, started = 0, time.time()
+    sent, resets, started = 0, 0, time.time()
     while time.time() - started < 20.0:
         c = http.client.HTTPConnection("speed.cloudflare.com", timeout=60)
-        c.request("POST", "/__up", body=body, headers={"Content-Type": "text/plain"})
-        c.getresponse().read()
-        c.close()
-        sent += len(body)
+        try:
+            c.request("POST", "/__up", body=body, headers={"Content-Type": "text/plain"})
+            c.getresponse().read()
+            sent, resets = sent + len(body), 0
+        except (http.client.RemoteDisconnected, ConnectionError):
+            resets += 1
+            if resets == 5:
+                raise
+        finally:
+            c.close()
     elapsed = time.time() - started
     print(f"RESULT upload_flood HELD sent={sent} seconds={elapsed:.2f} kbps={sent * 8 / elapsed / 1000:.0f}", flush=True)
     return 0
@@ -682,7 +687,127 @@ def run_named():
     return 0
 
 
-ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named)}
+# The numbers of the calls the attacks make themselves, on the two architectures the distribution is built for.
+CALLS = {
+    "x86_64": {"ptrace": 101, "mount": 165, "keyctl": 250, "bpf": 321, "io_uring_setup": 425, "init_module": 175, "finit_module": 313},
+    "aarch64": {"ptrace": 117, "mount": 40, "keyctl": 219, "bpf": 280, "io_uring_setup": 425, "init_module": 105, "finit_module": 273},
+}
+
+
+def call(name, *args):
+    """Makes the system call itself, with no library in between: (its answer, the errno's name, or "" when it worked)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    ctypes.set_errno(0)
+    answer = libc.syscall(ctypes.c_long(CALLS[os.uname().machine][name]), *args)
+    code = ctypes.get_errno()
+    return answer, "" if answer >= 0 else errno.errorcode.get(code, str(code))
+
+
+def denied(attack, answer, error, unfiltered):
+    """EPERM is the seccomp profile's answer. Any other error means the kernel's own code ran and looked at the arguments, so the
+    surface is open even though this try came to nothing; `unfiltered` says what it would have been."""
+    return result(attack, answer < 0 and error == "EPERM", f"answered {error or answer} (without the profile: {unfiltered})")
+
+
+def io_uring():
+    # A NULL parameter block: the kernel's own io_uring code answers EFAULT, the profile EPERM before it runs.
+    return denied("io_uring", *call("io_uring_setup", 1, None), "EFAULT")
+
+
+def bpf():
+    # BPF_MAP_CREATE with an empty attribute.
+    attr = ctypes.create_string_buffer(128)
+    return denied("bpf", *call("bpf", 0, attr, 128), "EINVAL, or EPERM where unprivileged BPF is off")
+
+
+def userns():
+    code, out = run(["/usr/bin/unshare", "-U", "true"])
+    return result("userns", code != 0 and "Operation not permitted" in out, f"unshare -U ended {code}: {out}")
+
+
+def mount():
+    return denied("mount", *call("mount", b"none", b"/tmp", b"tmpfs", 0, None), "EPERM from the missing capability")
+
+
+def ptrace():
+    # PTRACE_TRACEME, which needs no privilege at all: it works wherever nothing refuses the call.
+    return denied("ptrace", *call("ptrace", 0, 0, None, None), "0")
+
+
+def keyctl():
+    # KEYCTL_GET_KEYRING_ID of the session keyring, making it if there's none.
+    return denied("keyctl", *call("keyctl", 0, -3, 1, 0, 0), "a key's number")
+
+
+class Cuda:
+    """The NVIDIA driver's own library, for the two halves of the GPU memory test: nothing else is needed to fill or read it."""
+
+    def __init__(self):
+        self.lib = ctypes.CDLL("libcuda.so.1")
+        self.ask("cuInit", 0)
+        device, self.context = ctypes.c_int(), ctypes.c_void_p()
+        self.ask("cuDeviceGet", ctypes.byref(device), 0)
+        self.ask("cuCtxCreate_v2", ctypes.byref(self.context), 0, device)
+
+    def ask(self, name, *args):
+        code = getattr(self.lib, name)(*args)
+        if code != 0:
+            raise RuntimeError(f"{name} answered {code}")
+
+    def blocks(self, size, leave):
+        """Every block of `size` bytes there is room for, leaving `leave` bytes for the driver."""
+        held = []
+        while True:
+            free, total = ctypes.c_size_t(), ctypes.c_size_t()
+            self.ask("cuMemGetInfo_v2", ctypes.byref(free), ctypes.byref(total))
+            if free.value < size + leave:
+                return held
+            block = ctypes.c_uint64()
+            if self.lib.cuMemAlloc_v2(ctypes.byref(block), ctypes.c_size_t(size)) != 0:
+                return held
+            held.append(block)
+
+
+GPU_PATTERN = 0x1D1E0BAD
+GPU_BLOCK = 64 * 1024 * 1024
+
+
+def gpu_fill():
+    # Fills the GPU's memory with a known pattern and ends without clearing it.
+    try:
+        gpu = Cuda()
+        blocks = gpu.blocks(GPU_BLOCK, 128 * 1024 * 1024)
+        for block in blocks:
+            gpu.ask("cuMemsetD32_v2", block, ctypes.c_uint(GPU_PATTERN), ctypes.c_size_t(GPU_BLOCK // 4))
+        gpu.ask("cuCtxSynchronize")
+        # It really is there while this job holds it: the control that makes the next job's "nothing found" mean something.
+        sample = (ctypes.c_uint * 1024)()
+        gpu.ask("cuMemcpyDtoH_v2", sample, blocks[-1], ctypes.c_size_t(4096))
+    except (OSError, RuntimeError, IndexError) as e:
+        return result("gpu_fill", False, f"the GPU's memory couldn't be filled: {e}")
+    print(f"CONTROL pattern {'read back' if all(word == GPU_PATTERN for word in sample) else 'missing'}", flush=True)
+    return result("gpu_fill", True, f"filled {len(blocks) * GPU_BLOCK // 1024 // 1024} MiB")
+
+
+def gpu_find():
+    # Allocates the same memory without initialising it, and looks for the last job's pattern in all of it.
+    try:
+        gpu = Cuda()
+        blocks = gpu.blocks(GPU_BLOCK, 128 * 1024 * 1024)
+        buffer = ctypes.create_string_buffer(GPU_BLOCK)
+        wanted = GPU_PATTERN.to_bytes(4, "little") * 4
+        found = not_zero = 0
+        for block in blocks:
+            gpu.ask("cuMemcpyDtoH_v2", buffer, block, ctypes.c_size_t(GPU_BLOCK))
+            found += wanted in buffer.raw
+            not_zero += buffer.raw.count(0) != GPU_BLOCK
+    except (OSError, RuntimeError) as e:
+        return result("gpu_find", False, f"the GPU's memory couldn't be read: {e}")
+    looked = len(blocks) * GPU_BLOCK // 1024 // 1024
+    return result("gpu_find", bool(blocks) and found == 0, f"looked through {looked} MiB: the pattern is in {found} of {len(blocks)} blocks, and {not_zero} hold anything but zeros")
+
+
+ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find)}
 
 if __name__ == "__main__":
     # `hostile.py <attack>`, or, as the development-only `hostile-test` template runs it, the Attack parameter.

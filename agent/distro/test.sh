@@ -103,6 +103,10 @@ for unit in idleo-sandbox.service idleo-runner.service; do
 done
 diff <(in_image cat /usr/local/share/idleo/sandbox.nft) agent/distro/sandbox.nft >/dev/null &&
   pass "the sandbox's rules in the image are agent/distro/sandbox.nft" || fail "the sandbox's rules in the image are agent/distro/sandbox.nft"
+diff <(in_image cat /usr/local/share/idleo/seccomp.json) agent/distro/seccomp.json >/dev/null &&
+  pass "the seccomp profile in the image is agent/distro/seccomp.json" || fail "the seccomp profile in the image is agent/distro/seccomp.json"
+in_image grep -qx 'user.max_user_namespaces = 0' /etc/sysctl.d/60-idleo.conf &&
+  pass "user namespaces are off from boot (user.max_user_namespaces = 0)" || fail "user namespaces are off from boot"
 # The rules file is valid nftables (a syntax check, which changes nothing), with its hash filled in as the runner does it.
 diff <(in_image cat /usr/local/share/idleo/blocklist.json) agent/distro/blocklist.json >/dev/null &&
   pass "the abuse blocklist in the image is agent/distro/blocklist.json" || fail "the abuse blocklist in the image is agent/distro/blocklist.json"

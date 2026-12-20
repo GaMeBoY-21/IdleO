@@ -48,7 +48,8 @@ public interface HostAgentReports {
      * A self-test: every check that ran, whether all passed, and the distro's version (empty without one); {@code downloadKbps}
      * is how fast the machine downloaded in the same check, {@code runId} the requested run it answers, if any; {@code
      * uploadKbps} is how fast the machine uploaded to our storage and {@code uploadCapKbps} the most a job may upload at
-     * once on it (ADR 0038), both in kbit/s and 0 when this self-test didn't measure the speed.
+     * once on it (ADR 0038), both in kbit/s and 0 when this self-test didn't measure the speed; {@code otherLinuxApps} is how
+     * many other Linux distributions share its one kernel with ours (ADR 0081), empty from an agent that doesn't count them.
      */
     record SelfTest(
             boolean passed,
@@ -57,7 +58,8 @@ public interface HostAgentReports {
             int uploadKbps,
             int uploadCapKbps,
             int downloadKbps,
-            @Nullable UUID runId) {
+            @Nullable UUID runId,
+            @Nullable Integer otherLinuxApps) {
 
         public SelfTest {
             checks = List.copyOf(checks);
@@ -66,7 +68,7 @@ public interface HostAgentReports {
         /** A self-test the agent ran on its own that measured an upload speed and no download speed. */
         public SelfTest(
                 boolean passed, String distroVersion, List<SelfTestCheck> checks, int uploadKbps, int uploadCapKbps) {
-            this(passed, distroVersion, checks, uploadKbps, uploadCapKbps, 0, null);
+            this(passed, distroVersion, checks, uploadKbps, uploadCapKbps, 0, null, null);
         }
 
         /** A self-test that measured no speed. */

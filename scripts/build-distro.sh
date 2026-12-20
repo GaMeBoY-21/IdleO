@@ -51,6 +51,7 @@ trap 'rm -rf "$context"; docker rm -f "idleo-distro-export-$$" >/dev/null 2>&1 |
 
 # The build context is only what the image copies in, so nothing else in the repository can reach it.
 cp "$distro/Dockerfile" "$distro/wsl.conf" "$distro/verify-lockdown.sh" "$distro/sandbox.nft" \
+  "$distro/seccomp.json" "$distro/60-idleo.conf" \
   "$distro/import-images.sh" "$distro/idleo-images.service" "$distro/idleo-sandbox.service" \
   "$distro/idleo-runner.service" "$context/"
 cp "$root/phase0/wsl/gpu-common.sh" "$context/"

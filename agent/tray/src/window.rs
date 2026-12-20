@@ -113,6 +113,8 @@ pub struct WindowState {
     pub version: String,
     /// "Updated to v0.2.0", for a week after an update.
     pub updated_to: Option<String>,
+    /// What the host is told about their other Linux apps, if they have any (ADR 0081).
+    pub other_linux: Option<String>,
     /// The update channel, in words.
     pub channel: String,
     /// A development build.
@@ -224,6 +226,7 @@ pub fn view(
             .filter(|version| !version.is_empty())
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned()),
         updated_to: status.and_then(|status| status.updated_to.clone()),
+        other_linux: status.and_then(|status| idleo_brand::shared_layer::words(&status.other_linux)),
         channel: "Stable: updates install by themselves, only while your laptop is idle and never during a job."
             .to_owned(),
         dev_build: status.map_or(idleo_release::keys::DEV_BUILD, |status| status.dev_build),

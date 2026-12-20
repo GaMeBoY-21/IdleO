@@ -244,6 +244,8 @@ final class AgentMessages {
     static final int MAX_DETAIL = 300;
     /** The fastest upload a self-test may report, in kbit/s: 100 Gbit/s. */
     static final int MAX_KBPS = 100_000_000;
+    /** The most other Linux distributions a self-test may count. */
+    static final int MAX_OTHER_LINUX_APPS = 1_000;
 
     /** A self-test ready to record, or the reason it's invalid. */
     sealed interface SelfTestResult {
@@ -281,6 +283,9 @@ final class AgentMessages {
                 || report.getDownloadKbps() < 0) {
             return new SelfTestResult.Invalid("a speed over " + MAX_KBPS + " kbit/s");
         }
+        if (report.getOtherLinuxApps() < 0 || report.getOtherLinuxApps() > MAX_OTHER_LINUX_APPS) {
+            return new SelfTestResult.Invalid("more than " + MAX_OTHER_LINUX_APPS + " other Linux apps");
+        }
         UUID runId = null;
         if (!report.getRunId().isEmpty()) {
             runId = uuid(report.getRunId());
@@ -295,7 +300,8 @@ final class AgentMessages {
                 report.getUploadKbps(),
                 report.getUploadCapKbps(),
                 report.getDownloadKbps(),
-                runId));
+                runId,
+                report.hasOtherLinuxApps() ? report.getOtherLinuxApps() : null));
     }
 
     /** A requested self-test's progress, or why it isn't valid. */

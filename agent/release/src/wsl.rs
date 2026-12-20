@@ -11,8 +11,12 @@ use std::path::Path;
 
 /// Every distribution we make starts with this, and nothing else is ever touched.
 pub const DISTRO_PREFIX: &str = "IdleO-";
-/// The oldest WSL we use: the Store's WSL 2 with systemd, `--import --version 2` and `--no-distribution`.
-pub const MIN_WSL_VERSION: &str = "2.0.0";
+/// The oldest WSL we use: the first with the fix for CVE-2026-57968, which let an ordinary Windows user become the system
+/// through WSL 2 (<https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-57968>). Its Linux kernel has a minimum of its
+/// own (`agent/distro/wsl-kernel.json`, ADR 0081), which a newer WSL brings.
+pub const MIN_WSL_VERSION: &str = "2.7.8";
+/// Distributions that are parts of another one's app rather than an app of their own: Docker Desktop keeps two.
+const PARTS_OF_ANOTHER: [&str; 1] = ["docker-desktop-data"];
 
 /// What a command printed, and how it ended.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -227,6 +231,25 @@ impl<R: Runner> Wsl<R> {
         Ok(self.list()?.into_iter().filter(|name| name.starts_with(DISTRO_PREFIX)).collect())
     }
 
+    /// The owner's other distributions: they share Windows' one Linux kernel with ours (ADR 0081).
+    ///
+    /// # Errors
+    /// If they can't be listed.
+    pub fn others(&self) -> Result<Vec<String>, WslError> {
+        Ok(self
+            .list()?
+            .into_iter()
+            .filter(|name| !name.starts_with(DISTRO_PREFIX) && !PARTS_OF_ANOTHER.contains(&name.as_str()))
+            .collect())
+    }
+
+    /// The version of the Linux kernel this WSL brings, from `wsl --version`, for example `6.18.58.1-1`.
+    #[must_use]
+    pub fn kernel(&self) -> Option<String> {
+        let output = self.runner.run(&self.program, &["--version"]).ok().filter(Output::ok)?;
+        versions(&output.stdout).nth(1)
+    }
+
     /// Imports a tarball as a WSL 2 distribution whose disk lives in `dir`.
     ///
     /// # Errors
@@ -284,12 +307,20 @@ fn ours(name: &str) -> Result<(), WslError> {
     if name.starts_with(DISTRO_PREFIX) { Ok(()) } else { Err(WslError::NotOurs(name.to_owned())) }
 }
 
-/// `WSL version: 2.3.26.0` → `2.3.26`, from the first line that has one.
+/// `WSL version: 3.0.5.0` → `3.0.5`, from the first line that has one.
 fn parse_version(text: &str) -> Option<String> {
-    text.lines().find_map(|line| {
-        let value = line.split(':').nth(1)?.trim();
-        let parts: Vec<&str> = value.split('.').take(3).collect();
-        (parts.len() == 3 && parts.iter().all(|part| part.parse::<u32>().is_ok())).then(|| parts.join("."))
+    let version = versions(text).next()?;
+    let parts: Vec<&str> = version.split('.').take(3).collect();
+    parts.iter().all(|part| part.parse::<u32>().is_ok()).then(|| parts.join("."))
+}
+
+/// The versions in what `wsl --version` prints, one a line, in its order: WSL, the Linux kernel, then the rest. Windows prints
+/// the words around them in its own language (and its own colon), so only the number is looked for.
+fn versions(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.lines().filter_map(|line| {
+        line.split(|c: char| c.is_whitespace() || matches!(c, ':' | '\u{ff1a}'))
+            .find(|word| word.starts_with(|c: char| c.is_ascii_digit()) && word.split('.').count() >= 3)
+            .map(str::to_owned)
     })
 }
 
@@ -307,6 +338,10 @@ pub mod fake {
     pub struct State {
         /// `None`: wsl.exe isn't there. Otherwise what `--version` says.
         pub version: Option<String>,
+        /// The Linux kernel `--version` says it brings.
+        pub kernel: String,
+        /// What `--update` brings: the new WSL and its kernel; none, and it changes nothing.
+        pub update: Option<(String, String)>,
         /// True: `--install` asks for a restart, and `--version` fails until [`FakeWsl::restart`].
         pub install_needs_restart: bool,
         /// Waiting for a restart.
@@ -321,16 +356,27 @@ pub mod fake {
         pub import_error: Option<String>,
     }
 
+    impl State {
+        fn become_current(&mut self) {
+            (self.version, self.kernel) = (Some(FakeWsl::VERSION.to_owned()), FakeWsl::KERNEL.to_owned());
+        }
+    }
+
     /// A fake `wsl.exe`. Clones share the same state.
     #[derive(Debug, Clone, Default)]
     pub struct FakeWsl(pub Arc<Mutex<State>>);
 
     impl FakeWsl {
-        /// A machine with WSL ready at 2.3.26 and nothing registered.
+        /// The fake's WSL, once it is there.
+        pub const VERSION: &'static str = "3.0.5.0";
+        /// The kernel that comes with it.
+        pub const KERNEL: &'static str = "6.18.58.1-1";
+
+        /// A machine with a current WSL and nothing registered.
         #[must_use]
         pub fn ready() -> Self {
             let fake = Self::default();
-            fake.state().version = Some("2.3.26.0".to_owned());
+            fake.state().become_current();
             fake
         }
 
@@ -344,7 +390,7 @@ pub mod fake {
             let mut state = self.state();
             if state.restart_pending {
                 state.restart_pending = false;
-                state.version = Some("2.3.26.0".to_owned());
+                state.become_current();
             }
         }
 
@@ -362,7 +408,7 @@ pub mod fake {
             let fail = |stderr: &str| Ok(Output { code: 1, stdout: String::new(), stderr: stderr.to_owned() });
             match args {
                 ["--version"] => match (&state.version, state.restart_pending) {
-                    (Some(version), false) => ok(format!("WSL version: {version}\nKernel version: 5.15\n")),
+                    (Some(version), false) => ok(format!("WSL version: {version}\nKernel version: {}\n", state.kernel)),
                     _ => fail("not installed"),
                 },
                 ["--status"] if state.restart_pending => fail("Please restart your computer to finish."),
@@ -375,12 +421,14 @@ pub mod fake {
                         state.restart_pending = true;
                         ok("The requested operation is successful. Changes will not be effective until the system is rebooted.".to_owned())
                     } else {
-                        state.version = Some("2.3.26.0".to_owned());
+                        state.become_current();
                         ok("The operation completed successfully.".to_owned())
                     }
                 }
                 ["--update"] => {
-                    state.version = Some("2.3.26.0".to_owned());
+                    if let Some((version, kernel)) = state.update.clone() {
+                        (state.version, state.kernel) = (Some(version), kernel);
+                    }
                     ok(String::new())
                 }
                 ["--list", "--quiet"] if state.distros.is_empty() => fail("no installed distributions"),
@@ -435,12 +483,19 @@ mod tests {
     #[test]
     fn versions_are_read_and_compared() {
         assert_eq!(parse_version("WSL version: 2.3.26.0\nKernel version: 5.15.167.4-1"), Some("2.3.26".to_owned()));
+        // As a Chinese and a French Windows print it.
+        for printed in
+            ["WSL 版本： 3.0.5.0\n内核版本： 6.18.58.1-1\n", "Version WSL : 3.0.5.0\nVersion du noyau : 6.18.58.1-1\n"]
+        {
+            assert_eq!(versions(printed).collect::<Vec<_>>(), ["3.0.5.0", "6.18.58.1-1"], "{printed}");
+        }
         assert_eq!(parse_version("nothing"), None);
         let wsl = Wsl::new(FakeWsl::ready());
-        assert_eq!(wsl.state(), WslState::Ready("2.3.26".to_owned()));
+        assert_eq!(wsl.state(), WslState::Ready("3.0.5".to_owned()));
         let old = FakeWsl::ready();
         old.state().version = Some("1.2.5.0".to_owned());
         assert_eq!(Wsl::new(old).state(), WslState::TooOld("1.2.5".to_owned()));
+        assert_eq!(wsl.kernel().as_deref(), Some("6.18.58.1-1"));
     }
 
     #[test]
@@ -452,7 +507,7 @@ mod tests {
         assert!(wsl.install().unwrap());
         assert_eq!(wsl.state(), WslState::NeedsRestart);
         fake.restart();
-        assert_eq!(wsl.state(), WslState::Ready("2.3.26".to_owned()));
+        assert_eq!(wsl.state(), WslState::Ready("3.0.5".to_owned()));
     }
 
     #[test]
@@ -462,6 +517,10 @@ mod tests {
         let wsl = Wsl::new(fake.clone());
         wsl.import("IdleO-0.1.0", Path::new("/disk"), Path::new("/tar.gz")).unwrap();
         assert_eq!(wsl.ours().unwrap(), ["IdleO-0.1.0"]);
+        fake.add_foreign("docker-desktop");
+        fake.add_foreign("docker-desktop-data");
+        assert_eq!(wsl.others().unwrap(), ["Ubuntu", "docker-desktop"], "ours and Docker's second half aren't others");
+        fake.state().distros.retain(|name, _| !name.starts_with("docker"));
         assert_eq!(wsl.wsl_version_of("IdleO-0.1.0").unwrap(), Some(2));
         for refused in
             [wsl.unregister("Ubuntu"), wsl.terminate("Ubuntu"), wsl.import("Ubuntu", Path::new("/d"), Path::new("/t"))]

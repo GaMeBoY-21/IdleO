@@ -139,6 +139,10 @@ COPY --from=fetch /out/nerdctl /usr/local/bin/nerdctl
 COPY --from=fetch /out/cni/ /opt/cni/bin/
 COPY --from=runner /out/idleo-runner /usr/local/bin/idleo-runner
 COPY sandbox.nft /usr/local/share/idleo/sandbox.nft
+# What a job may ask of the kernel it shares with the laptop (ADR 0081): the seccomp profile, built into the runner too, and no
+# user namespaces, set at boot and checked by the runner before every job.
+COPY seccomp.json /usr/local/share/idleo/seccomp.json
+COPY 60-idleo.conf /etc/sysctl.d/60-idleo.conf
 # The abuse blocklist (ADR 0038) the runner starts from, with its signature and the release key that checks it: the runner uses a
 # list only if its signature verifies. A newer one, signed and handed over by the agent, replaces it without a new distribution,
 # and the runner keeps the last good copy in /var/lib/idleo/blocklist/.

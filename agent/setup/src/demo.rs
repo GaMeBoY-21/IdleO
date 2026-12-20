@@ -45,6 +45,7 @@ fn facts() -> Facts {
         file: "idleo-distro.tar.gz".to_owned(),
         proxy: false,
         driver: "511.65".to_owned(),
+        other_linux: vec!["Ubuntu".to_owned(), "docker-desktop".to_owned()],
     }
 }
 

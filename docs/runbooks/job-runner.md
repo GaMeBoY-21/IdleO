@@ -7,7 +7,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 
 | What | Where |
 | --- | --- |
-| The host's self-test, with the runner's checks (`runner`, `scratch_encryption`, `gpu_in_container`, `cuda_matmul`, `network_lockdown`) | Admin console, Hosts, the host; or `scripts/install-report.sh` for a laptop on the local stack |
+| The host's self-test, with the runner's checks (`runner`, `scratch_encryption`, `kernel_current`, `gpu_in_container`, `gpu_scrub`, `cuda_matmul`, `network_lockdown`) | Admin console, Hosts, the host; or `scripts/install-report.sh` for a laptop on the local stack |
 | The ending a session had | The session's page in the admin console; its code is one of `api/endings.json` |
 | The runner's own log, one line for each step of an attempt, with how long each took (`timings`) | In the distribution: `journalctl -u idleo-runner` (a laptop: `wsl -d IdleO-<version> -u root -- journalctl -u idleo-runner`; the local stack: `scripts/dev-distro.sh exec -- journalctl -u idleo-runner`) |
 | The sandbox's rules as loaded | `idleo-runner rules` inside the distribution; its table comment carries the hash of `agent/distro/sandbox.nft` |
@@ -18,7 +18,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `image_pull_failed` | The job image couldn't be downloaded, or isn't pinned by digest | Is the registry reachable from the laptop? Does the catalog's digest exist there (`scripts/images/publish.sh`)? A digest that isn't in the registry is never committed. |
-| `sandbox_not_ready` | The nftables rules aren't loaded, or this machine's kernel can't encrypt a scratch disk, so no job runs | `systemctl status idleo-sandbox` inside the distribution. For encryption see "Scratch encryption" below. The runner refuses to start a job without either, on purpose; never work around it. |
+| `sandbox_not_ready` | The network rules, the seccomp profile or the user-namespace setting aren't as they should be even after being put right, the kernel can't encrypt a scratch disk, or the GPU's memory couldn't be cleared, so no job runs | The session's log says which. Rules: `systemctl status idleo-sandbox` inside the distribution. The others: "Scratch encryption" and "The kernel and the GPU" below. The runner refuses to start a job without any of them, on purpose; never work around it. |
 | `abuse_stopped` | The runner stopped the job for running a listed build or looking up a mining pool a second time | An admin's decision, not a fault: docs/runbooks/abuse.md. |
 | `invalid_input` | An input or a resume checkpoint couldn't be staged or used | The renter's, and the job's own words say how. If every input of every renter fails, look at storage. |
 | `out_of_memory`, `scratch_full`, `timed_out` | A limit the template set was reached | Not a fault; the renter chooses more memory, less disk use or more time. If a template's limits are wrong, change the catalog. |
@@ -28,7 +28,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 
 ## A job that reaches somewhere it shouldn't
 
-Treat it as a security incident. The 16 hostile tests (`agent/runner/tests/hostile/run.sh`) and the self-test's
+Treat it as a security incident. The 25 hostile tests (`agent/runner/tests/hostile/run.sh`) and the self-test's
 `network_lockdown` exist to say it can't. If a host's self-test reports `network_lockdown` failed ("a job can reach the
 home network"), suspend the host (`suspend-host`, docs/runbooks/hosts.md) and keep its report: it names the addresses that
 answered.
@@ -49,6 +49,26 @@ volume whose key it no longer has is simply unreadable, which is the point.
   link onto it). If you find a file of a session's elsewhere in the distribution, that is a leak: keep it, suspend the
   host, and hostile test 15 or the watch test in `agent/runner/tests/hostile/` needs a new case.
 - **A host with administrator rights can still read a running job's memory.** Say so if asked; don't promise otherwise.
+
+## The kernel and the GPU
+
+What a job may ask of the laptop's kernel, and what's left on its GPU (ADR 0081).
+
+- **`kernel_current` failed:** WSL's kernel is older than `agent/distro/wsl-kernel.json` allows. The owner opens PowerShell,
+  runs `wsl --update`, then `wsl --shutdown`, and runs the self-test again. If it still fails, they have a custom `kernel=`
+  line in `%USERPROFILE%\.wslconfig`: they remove it. If `wsl --update` finds nothing, Windows Update has it.
+- **A renter's program says "operation not permitted"** where it works elsewhere: it makes a call the profile refuses
+  (`agent/distro/seccomp.json` lists them). Debuggers, `strace`, `perf` and programs that insist on `io_uring` do. Inside the
+  distribution, `journalctl -k | grep -i seccomp` doesn't show them, since a refusal isn't logged: run the program under
+  `strace` on your own machine to see which call it is. Allow one back only for real work that can't do without it, with why.
+- **A host says Podman, or a browser in their Ubuntu, stopped working:** IdleO turns user namespaces off, and WSL's
+  distributions share that setting. It comes back when IdleO's distribution isn't running and WSL restarts
+  (`wsl --shutdown`). It can't be on while jobs run. Docker Desktop's ordinary containers aren't affected.
+- **`gpu_scrub` failed, or sessions end `sandbox_not_ready` with the scrub's words:** the GPU's memory couldn't be cleared, so
+  the host takes no session until it is. The usual cause is another program holding the GPU (a game); close it and run the
+  self-test. The mark that says a session had the GPU is `/var/lib/idleo/gpu-used`. Never delete it by hand to get past this.
+- **`gpu_in_container` failed with "a job is given more than the GPU":** a container got a device or a file that isn't the driver's.
+  Suspend the host, keep its report and read `agent/runner/src/gpu.rs`: NVIDIA's toolkit describes something new.
 
 ## Fair use of the host's internet
 

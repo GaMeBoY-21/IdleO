@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Runs the 16 hostile tests (ADR 0035, §7, and ADR 0038) against the development distribution and prints a table. A single FAIL, or a
+# Runs the hostile tests (ADR 0035, §7, ADR 0038 and ADR 0081) against the development distribution and prints a table. A single FAIL, or a
 # row that never reached its verdict (table.py), exits non-zero.
 #
 #   agent/runner/tests/hostile/run.sh            use the running distribution and registry (start them if they aren't)
 #   agent/runner/tests/hostile/run.sh --fresh    remove the distribution first, so it starts cold
-#   agent/runner/tests/hostile/run.sh --host ID  the same 16, through the real path on a linked host: the stack, the agent, the
+#   agent/runner/tests/hostile/run.sh --host ID  the same rows, through the real path on a linked host: the stack, the agent, the
 #                                                job runner in its Linux distribution (the Windows laptop on laptop day), by
 #                                                booking the development-only hostile-test template as the key's owner
 #                                                (IDLEO_API_KEY, IDLEO_API_URL; ./start.sh --lan --real-runner publishes the
-#                                                template's image) and reading each session back; two it can't prove from there
-#                                                are N/A with the reason. A single FAIL stops the laptop day.
+#                                                template's image) and reading each session back; what it can't prove from there
+#                                                is N/A with the reason. A single FAIL stops the laptop day.
 #
 # It needs Docker, the sealed image (scripts/build-distro.sh) and the internet (HTTPS to a public address is the positive
 # control that makes a "blocked" mean something, and the fair-use tests flood a public speed-test address: speed.cloudflare.com).

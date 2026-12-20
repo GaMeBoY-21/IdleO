@@ -1,7 +1,7 @@
 //! The setup window's messages (ADR 0033, ADR 0061): one typed module for what Rust tells the page and what the page tells Rust,
 //! as JSON. Rust sends with `evaluate_script("window.idleo.receive(…)")`; the page sends with `window.ipc.postMessage`.
 //!
-//! Every way setup can go wrong is a [`Problem`]: it has plain words ([`Problem::words`]), one button ([`Problem::button`]) and,
+//! Every way setup can go wrong, and the one thing it only says (their other Linux apps), is a [`Problem`]: it has plain words ([`Problem::words`]), one button ([`Problem::button`]) and,
 //! where there is somewhere to go to fix it, one address ([`Problem::address`]). `reasons.rs` is the other half: the short
 //! codes the same problems are measured under.
 
@@ -25,6 +25,10 @@ pub enum Problem {
     DriverTooOld,
     /// Virtualization is off in the firmware.
     VirtualizationOff,
+    /// WSL, or the Linux kernel it brings, is older than we host on, and updating it didn't change that.
+    LinuxTooOld,
+    /// Nothing wrong: the owner has other Linux apps, which share Windows' Linux layer with ours (ADR 0081). Said once.
+    OtherLinuxApps,
     /// Not enough free disk.
     NotEnoughDisk,
     /// Running on battery.
@@ -54,11 +58,13 @@ pub struct Facts {
     pub proxy: bool,
     /// The graphics driver found.
     pub driver: String,
+    /// The owner's other Linux apps, by name.
+    pub other_linux: Vec<String>,
 }
 
 impl Problem {
     /// Every problem, for the preview and the tests.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::WindowsTooOld,
         Self::WindowsSMode,
         Self::ArmLaptop,
@@ -66,6 +72,8 @@ impl Problem {
         Self::NoRtxGpu,
         Self::DriverTooOld,
         Self::VirtualizationOff,
+        Self::LinuxTooOld,
+        Self::OtherLinuxApps,
         Self::NotEnoughDisk,
         Self::OnBattery,
         Self::AntivirusBlocked,
@@ -84,6 +92,8 @@ impl Problem {
             Self::NoRtxGpu => "no_rtx_gpu",
             Self::DriverTooOld => "driver_too_old",
             Self::VirtualizationOff => "virtualization_off",
+            Self::LinuxTooOld => "linux_too_old",
+            Self::OtherLinuxApps => "other_linux_apps",
             Self::NotEnoughDisk => "not_enough_disk",
             Self::OnBattery => "on_battery",
             Self::AntivirusBlocked => "antivirus_blocked",
@@ -123,6 +133,14 @@ impl Problem {
             Self::VirtualizationOff => (
                 "Virtualization is off".to_owned(),
                 "It's one setting in your laptop's startup menu (the BIOS). Turn on Virtualization (it may be called Intel VT-x, AMD-V or SVM), restart, then open IdleO setup again. If you've done it already, check again.".to_owned(),
+            ),
+            Self::LinuxTooOld => (
+                "Windows' Linux layer needs an update".to_owned(),
+                "It's missing security fixes that keep renters' jobs apart from your laptop: run Windows Update, restart, and we'll carry on by ourselves.".to_owned(),
+            ),
+            Self::OtherLinuxApps => (
+                "You have other Linux apps".to_owned(),
+                idleo_brand::shared_layer::words(&facts.other_linux).unwrap_or_default(),
             ),
             Self::NotEnoughDisk => {
                 let drive = if facts.drive.is_empty() { "your drive" } else { facts.drive.as_str() };
@@ -165,7 +183,8 @@ impl Problem {
     #[must_use]
     pub fn button(self) -> &'static str {
         match self {
-            Self::WindowsTooOld => "Open Windows Update",
+            Self::WindowsTooOld | Self::LinuxTooOld => "Open Windows Update",
+            Self::OtherLinuxApps => "Got it",
             Self::NoNvidiaGpu | Self::DriverTooOld => "Get NVIDIA's driver",
             Self::VirtualizationOff | Self::OnBattery => "Check again",
             Self::NotEnoughDisk => "Open Storage settings",
@@ -178,7 +197,7 @@ impl Problem {
     #[must_use]
     pub fn address(self) -> Option<&'static str> {
         match self {
-            Self::WindowsTooOld => Some("ms-settings:windowsupdate"),
+            Self::WindowsTooOld | Self::LinuxTooOld => Some("ms-settings:windowsupdate"),
             Self::NoNvidiaGpu | Self::DriverTooOld => Some(NVIDIA_DRIVERS),
             Self::NotEnoughDisk => Some("ms-settings:storagesense"),
             _ => None,
@@ -194,6 +213,7 @@ impl Problem {
                 | Self::NoNvidiaGpu
                 | Self::DriverTooOld
                 | Self::VirtualizationOff
+                | Self::LinuxTooOld
                 | Self::NotEnoughDisk
                 | Self::OnBattery
         )
@@ -421,6 +441,7 @@ mod tests {
             file: "idleo-distro.tar.gz".into(),
             proxy: false,
             driver: "511.00".into(),
+            other_linux: vec!["Ubuntu".into(), "docker-desktop".into()],
         }
     }
 

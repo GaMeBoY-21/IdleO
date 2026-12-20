@@ -8,6 +8,7 @@
 
 #[cfg(any(test, feature = "testing"))]
 pub mod fakes3;
+pub mod kernel;
 pub mod lease_clock;
 pub mod link;
 pub mod logs;

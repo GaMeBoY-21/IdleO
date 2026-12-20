@@ -266,6 +266,7 @@ mod tests {
             server_seen_at: None,
             version: String::new(),
             updated_to: None,
+            other_linux: Vec::new(),
             prefetch: None,
         }
     }

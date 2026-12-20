@@ -20034,6 +20034,11 @@ components:
           - string
           - "null"
           format: date-time
+        otherLinuxApps:
+          type:
+          - integer
+          - "null"
+          format: int32
         paused:
           type: boolean
         pausedUntil:

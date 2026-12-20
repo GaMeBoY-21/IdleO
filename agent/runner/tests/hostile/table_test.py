@@ -23,17 +23,28 @@ def held(number):
     return f"test h{number:02}_x ... HOSTILE {number:02} attack {number}: PASS refused\nok\n"
 
 
+def not_here(number):
+    return f"test h{number:02}_x ... HOSTILE {number:02} attack {number}: N/A no GPU here\nok\n"
+
+
 def expect(condition, message, output):
     if not condition:
         sys.exit(f"table_test: FAIL: {message}\n{output}")
 
 
-everything = "".join(held(n) for n in range(1, 17))
+everything = "".join(held(n) for n in range(1, 26))
 code, out = run(everything)
-expect(code == 0 and "16 of 16 rows held, 0 FAIL" in out, "sixteen that held should pass", out)
+expect(code == 0 and "25 of 25 rows held, 0 N/A" in out and "0 FAIL" in out, "every row held should pass", out)
+
+code, out = run("".join(held(n) for n in range(1, 23)) + "".join(not_here(n) for n in (23, 24, 25)))
+expect(code == 0 and "22 of 25 rows held, 3 N/A" in out, "the rows only a laptop can try may be N/A", out)
+expect("| 23 | attack 23 | N/A no GPU here |" in out, "with the reason", out)
+
+code, out = run(everything.replace("HOSTILE 18 attack 18: PASS refused", "HOSTILE 18 attack 18: N/A skipped"))
+expect(code == 1 and "| 18 | attack 18 | FAIL this row can be tried here" in out, "no other row may be N/A", out)
 
 # The shape of the runs that couldn't pull: the row that never reached report() has only its panic.
-never_ran = "".join(held(n) for n in range(1, 17) if n != 4) + (
+never_ran = "".join(held(n) for n in range(1, 26) if n != 4) + (
     "test h04_reach_the_home_network ... \n"
     "thread 'h04_reach_the_home_network' (26953) panicked at runner/tests/hostile/main.rs:275:9:\n"
     "the attack never ran: pulling the image failed: dial tcp 172.17.0.1:5000: connect: connection refused\n"
@@ -42,14 +53,14 @@ never_ran = "".join(held(n) for n in range(1, 17) if n != 4) + (
 code, out = run(never_ran)
 expect(code == 1, "a row that never ran must fail the run", out)
 expect("| 04 | reach the home network | FAIL no verdict: the attack never ran" in out, "the row says why", out)
-expect("15 of 16 rows held, 1 FAIL" in out, "it counts as a FAIL", out)
+expect("24 of 25 rows held" in out and "1 FAIL" in out, "it counts as a FAIL", out)
 
-code, out = run("".join(held(n) for n in range(1, 16)))
-expect(code == 1 and "| 16 | (no test ran) | FAIL no verdict" in out, "a row with no line at all must fail", out)
+code, out = run("".join(held(n) for n in range(1, 25)))
+expect(code == 1 and "| 25 | (no test ran) | FAIL no verdict" in out, "a row with no line at all must fail", out)
 
 code, out = run(everything.replace("HOSTILE 09 attack 9: PASS refused", "HOSTILE 09 attack 9: FAIL BREACH: wrote it"))
 expect(code == 1 and "| 09 | attack 9 | FAIL BREACH: wrote it |" in out, "a breach must fail", out)
 
 code, out = run("")
-expect(code == 1 and "0 of 16 rows held, 16 FAIL" in out, "an empty log must fail", out)
+expect(code == 1 and "0 of 25 rows held" in out and "25 FAIL" in out, "an empty log must fail", out)
 print("table_test: ok")

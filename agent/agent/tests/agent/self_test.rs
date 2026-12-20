@@ -27,6 +27,7 @@ fn report(passed: bool) -> Report {
         upload_kbps: Some(40_000),
         upload_cap_kbps: Some(20_000),
         download_kbps: Some(90_000),
+        other_linux: None,
     }
 }
 

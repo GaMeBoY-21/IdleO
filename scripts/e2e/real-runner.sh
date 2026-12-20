@@ -11,7 +11,7 @@
 #      starts attempt 2, which resumes from the checkpoint the first one left.
 #   4. A tiny CPU fine-tune of a tiny model made inside the image, booked from the CLI with its model and examples, the
 #      adapter downloaded.
-#   5. The 16 hostile tests (agent/runner/tests/hostile/laptop.py) through this same path: 13 PASS, 3 N/A, 0 FAIL.
+#   5. The hostile tests (agent/runner/tests/hostile/laptop.py) through this same path: 19 PASS, 6 N/A, 0 FAIL.
 #   6. An abuse stop and a clear (ADR 0038): a build listed in the development distribution's marker file runs in a session, the
 #      runner stops it and the control plane suspends its renter and opens a review item; an admin (a real second-factor
 #      session) sees it, clears it, and the renter is back and has their credit again.
@@ -280,15 +280,15 @@ assert len([k for k in header if k != "__metadata__"]) > 0
 PY
 summary+=("4 tiny CPU fine-tune through the CLI: completed in $(seconds_since "$started") s, adapter $(wc -c <"$work/out4/adapter_model.safetensors" | tr -d ' ') bytes: PASS")
 
-# 5. The 16 hostile tests through the real path (ADR 0035, ADR 0038, agent/runner/tests/hostile/run.sh --host): the stack, the agent
-#    and the runner in the distribution, as on a laptop. Thirteen must PASS and three (11, 15, 16) say N/A with their reasons; a
-#    FAIL fails this.
+# 5. The hostile tests through the real path (ADR 0035, ADR 0038, ADR 0081, agent/runner/tests/hostile/run.sh --host): the stack, the
+#    agent and the runner in the distribution, as on a laptop. Nineteen must PASS and six (11, 15 and 16, which only the Mac's run
+#    proves, and 23 to 25, which need a Windows laptop with a GPU) say N/A with their reasons; a FAIL fails this.
 started="$(now_ms)"
 IDLEO_API_KEY="$key" IDLEO_API_URL="$api" python3 agent/runner/tests/hostile/laptop.py --host "$host" --cli "$idleo" \
   >"$work/hostile.txt" 2>"$out/hostile.err" || { cat "$work/hostile.txt" >&2; fail "the hostile tests through the real path failed; see private/real-runner/hostile.err"; }
 cp "$work/hostile.txt" "$out/hostile-table.txt"
-grep -q "16 rows, 13 PASS, 3 N/A, 0 FAIL" "$work/hostile.txt" || fail "the hostile tests' table isn't 13 PASS, 3 N/A: $(tail -3 "$work/hostile.txt")"
-summary+=("5 the 16 hostile tests through the real path: 13 PASS, 3 N/A (11, 15 and 16, with their reasons), 0 FAIL, $(seconds_since "$started") s: PASS")
+grep -q "25 rows, 19 PASS, 6 N/A, 0 FAIL" "$work/hostile.txt" || fail "the hostile tests' table isn't 19 PASS, 6 N/A: $(tail -3 "$work/hostile.txt")"
+summary+=("5 the hostile tests through the real path: 19 PASS, 6 N/A (11, 15, 16 and 23 to 25, with their reasons), 0 FAIL, $(seconds_since "$started") s: PASS")
 
 # 6. An abuse stop and a clear (ADR 0038). The development distribution's marker lists the SHA-256 of the hostile image's `sleep`
 #    (a release distribution reads no such line); a second renter runs a copy of it, so the runner finds a listed build, stops the
@@ -574,7 +574,7 @@ summary+=("7i an image downloaded at 200 KB/s past the 8 s limit failed the sess
 
 # 7j. The hostile job, once more, as a renter's own image (ADR 0042): the same image the hostile-test template runs, submitted
 #     for a check like any other, booked as `custom-image` with the renter's command. The sandbox is the same whatever the image's
-#     name: the table must read as scenario 5's, except the two attacks that need the hostile template's small memory and disk limits (11 PASS, 5 N/A, 0 FAIL). Running through this path is the point.
+#     name: the table must read as scenario 5's, except the two attacks that need the hostile template's small memory and disk limits (17 PASS, 8 N/A, 0 FAIL). Running through this path is the point.
 started_hostile="$(now_ms)"
 hostile_ref="$img_host/idleo/hostile@${hostile_image##*@}"
 hostile_check="$(submit_image "$hostile_ref")"
@@ -582,6 +582,6 @@ hostile_check="$(submit_image "$hostile_ref")"
 IDLEO_API_KEY="$key" IDLEO_API_URL="$api" python3 agent/runner/tests/hostile/laptop.py --host "$host" --cli "$idleo" --image "$hostile_check" \
   >"$work/hostile-custom.txt" 2>"$out/hostile-custom.err" || { cat "$work/hostile-custom.txt" >&2; fail "the hostile tests as a custom image failed; see private/real-runner/hostile-custom.err"; }
 cp "$work/hostile-custom.txt" "$out/hostile-custom-table.txt"
-grep -q "16 rows, 11 PASS, 5 N/A, 0 FAIL" "$work/hostile-custom.txt" || fail "the hostile tests as a custom image aren't 11 PASS, 5 N/A: $(tail -3 "$work/hostile-custom.txt")"
-summary+=("7j the 16 hostile tests with the hostile job as a custom image (checked, then booked with the renter's command): 11 PASS, 5 N/A (11, 15, 16 as before, and 08, 09, which need the hostile template's small limits: they stay in scenario 5), 0 FAIL, $(seconds_since "$started_hostile") s: PASS")
+grep -q "25 rows, 17 PASS, 8 N/A, 0 FAIL" "$work/hostile-custom.txt" || fail "the hostile tests as a custom image aren't 17 PASS, 8 N/A: $(tail -3 "$work/hostile-custom.txt")"
+summary+=("7j the hostile tests with the hostile job as a custom image (checked, then booked with the renter's command): 17 PASS, 8 N/A (11, 15, 16 and 23 to 25 as before, and 08, 09, which need the hostile template's small limits: they stay in scenario 5), 0 FAIL, $(seconds_since "$started_hostile") s: PASS")
 summary+=("7 renters' own images, all of 7a to 7j, $(seconds_since "$started") s: PASS")

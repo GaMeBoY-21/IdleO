@@ -5,7 +5,7 @@
 //!
 //! Every time: the image pinned by digest; user 10001:10001; a read-only root with a 1 GiB `/tmp`; `/work` the session's
 //! scratch disk and the inputs (and a resume checkpoint) mounted read-only inside it, and nothing else from the machine;
-//! all capabilities dropped, `no-new-privileges` and the default seccomp profile; limits on memory (with no swap beyond
+//! all capabilities dropped, `no-new-privileges` and our own seccomp profile (ADR 0081); limits on memory (with no swap beyond
 //! it), CPUs and processes; its own PID, IPC and network namespaces; its own bridge network, with DNS only to the public
 //! resolvers the sandbox's rules allow; no IPv6; the GPU only when there is one. Its environment is the spec's
 //! `SESSION_PARAM_*` and `SESSION_INPUT_*`, plus the variables of the job contract, and never a grant or a token.
@@ -30,6 +30,8 @@ pub const TMP_MIB: u32 = 1024;
 pub const SHM_MAX_MIB: u32 = 2048;
 /// Open files, soft and hard.
 pub const NOFILE: (u32, u32) = (1024, 4096);
+/// Our own seccomp profile (ADR 0081), as [`crate::hardening`] keeps it on disk.
+const SECCOMP: &str = "seccomp=/run/idleo/seccomp.json";
 
 /// What one container needs to be built.
 #[derive(Debug, Clone)]
@@ -184,7 +186,7 @@ fn create_arguments_unchecked(plan: &Plan) -> Result<Vec<String>, Refused> {
     if let Some(resume) = &plan.resume {
         add(&["--mount", &format!("type=bind,src={},dst={WORK}/resume,ro", resume.display())]);
     }
-    add(&["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--security-opt", "seccomp=builtin"]);
+    add(&["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--security-opt", SECCOMP]);
     add(&["--memory", &format!("{}m", spec.memory_mb), "--memory-swap", &format!("{}m", spec.memory_mb)]);
     add(&["--cpus", &format!("{:.3}", f64::from(spec.cpu_millicores) / 1000.0)]);
     add(&["--pids-limit", &spec.pids_limit.to_string()]);
@@ -193,6 +195,8 @@ fn create_arguments_unchecked(plan: &Plan) -> Result<Vec<String>, Refused> {
     // never gives (a test holds that no `--pid` appears).
     add(&["--ipc", "private"]);
     if spec.gpu {
+        // Only what the runner's own description of the GPU says: `/dev/dxg` and the driver's files, read-only (ADR 0081).
+        args.extend(["--cdi-spec-dirs".to_owned(), crate::gpu::CDI_FOLDER.to_owned()]);
         args.extend(["--gpus".to_owned(), "all".to_owned()]);
     }
     let workdir = if spec.working_dir.is_empty() { WORK } else { spec.working_dir.as_str() };
@@ -272,7 +276,7 @@ mod tests {
             &["--user", "10001:10001"][..],
             &["--cap-drop", "ALL"],
             &["--security-opt", "no-new-privileges"],
-            &["--security-opt", "seccomp=builtin"],
+            &["--security-opt", "seccomp=/run/idleo/seccomp.json"],
             &["--memory", "8192m"],
             &["--memory-swap", "8192m"],
             &["--cpus", "4.000"],
@@ -286,6 +290,7 @@ mod tests {
             &["--tmpfs", "/tmp:rw,nosuid,nodev,size=1024m"],
             &["--pull", "never"],
             &["--gpus", "all"],
+            &["--cdi-spec-dirs", "/run/idleo/cdi"],
             &["--workdir", "/work"],
         ] {
             assert!(has(&args, pair), "{pair:?} missing from {args:?}");

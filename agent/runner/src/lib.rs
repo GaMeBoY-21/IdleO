@@ -16,6 +16,8 @@ pub mod container;
 pub mod crypto;
 pub mod dns;
 pub mod fair;
+pub mod gpu;
+pub mod hardening;
 pub mod machine;
 pub mod nerdctl;
 pub mod safefs;

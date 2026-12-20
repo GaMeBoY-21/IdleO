@@ -6,6 +6,8 @@
 //!
 //! 1. `distro_registered`: our distribution is registered, as WSL 2.
 //! 2. `lockdown_config`: its `/etc/wsl.conf` is `agent/distro/wsl.conf`, byte for byte.
+//!    `other_linux_apps` (ADR 0081): how many other distributions share Windows' Linux kernel with ours. Never a failure: their
+//!    owner is told, in setup and in the window.
 //! 3. `gpu_visible`: `nvidia-smi` inside it lists the GPU NVML sees on Windows.
 //! 4. `container_runtime`: containerd answers.
 //! 5. `runner`: the job runner (ADR 0035) answers, the sandbox's network rules are loaded, a scratch disk can be made and
@@ -15,20 +17,23 @@
 //!    made with a key of its own, written, read, closed and erased, and its image never held what was written in the clear.
 //!    A laptop that can't is not listed: the runner refuses its jobs (`sandbox_not_ready`), so a renter's files are never on a
 //!    plain disk. A development distribution that can't only says so (skipped), and makes plain disks.
-//! 6. `gpu_in_container`: the GPU-check image prints the GPU's name and memory from inside a container, and, once the
+//!    `kernel_current` (ADR 0081): that kernel has the fixes it must have (`agent/distro/wsl-kernel.json`).
+//! 6. `gpu_in_container`: the runner starts the GPU-check image as it starts a job: it prints the GPU's name and memory, and has
+//!    no device but the GPU; and, once the
 //!    job image is on the laptop, a real CUDA calculation (a matrix multiply through `PyTorch`, checked against the CPU's
 //!    answer) runs in it; before it's downloaded that part is "skipped: image not downloaded yet", not a failure.
 //! 7. `lockdown`: `verify-lockdown.sh` passes inside the distribution.
 //! 8. `network_lockdown`: in a throwaway container on a session network, the gateway, an address in each private range
 //!    and a link-local address are unreachable, and a public HTTPS address is reachable (when the laptop is online). This
 //!    is the real check that a renter's job can't reach the owner's home network.
+//!    `gpu_scrub` (ADR 0081): the GPU's memory can be cleared, as it is between sessions; without that no job runs.
 //! 9. `disk`: free space where the distribution's disk lives.
 //! 10. `storage_speed`: 32 MB up to our storage and back, only in the running agent once linked.
 //!
 //! Beside the checks, a development build's setup can ask for environment facts (`--facts`, [`crate::facts`]); they never
 //! change whether the test passed.
 //!
-//! `--quick` skips the slow ones (`gpu_in_container`, `lockdown`, `storage_speed`). On Linux and macOS, and with fake
+//! `--quick` skips the slow ones (`gpu_in_container`, `lockdown`, `network_lockdown`, `gpu_scrub`, `storage_speed`). On Linux and macOS, and with fake
 //! GPUs, every check is skipped and the test passes, so the local stack is unchanged.
 
 use std::future::Future;
@@ -44,8 +49,6 @@ use crate::telemetry::GpuSource;
 
 /// The lockdown the distribution must carry: the repository's own file.
 pub const WSL_CONF: &str = include_str!("../../distro/wsl.conf");
-/// Where the GPU-check image's tarball is baked into the distribution (`agent/distro/`).
-pub const GPU_CHECK_IMAGE: &str = "docker.io/idleo/gpu-check:local";
 /// The least free disk, in GB, for a host to pass: room for the default 20 GB the owner keeps and a job's files.
 pub const MIN_FREE_GB: u64 = 30;
 /// The size of the speed check's object.
@@ -121,6 +124,9 @@ pub struct Report {
     /// What the speed check measured this laptop's download from our storage to be, in kbit/s, when it ran.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub download_kbps: Option<u32>,
+    /// The owner's other Linux apps (ADR 0081): for setup and the window only. The control plane is told how many, never which.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_linux: Option<Vec<String>>,
 }
 
 impl Report {
@@ -141,6 +147,7 @@ impl Report {
             upload_cap_kbps: self.upload_cap_kbps.unwrap_or(0),
             download_kbps: self.download_kbps.unwrap_or(0),
             run_id: run_id.to_owned(),
+            other_linux_apps: self.other_linux.as_ref().map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX)),
         }
     }
 }
@@ -268,6 +275,14 @@ pub async fn run_with(
         Ok(output) => (false, first_line(&output.text())),
         Err(e) => (false, e.to_string()),
     }));
+    let others = wsl.others();
+    checks.push(timed("other_linux_apps", || match &others {
+        Ok(names) if names.is_empty() => (true, "no other Linux apps are installed".to_owned()),
+        Ok(names) => {
+            (true, format!("{} installed beside IdleO: they share Windows' Linux kernel with it", names.len()))
+        }
+        Err(e) => (false, e.to_string()),
+    }));
     let gpu = environment.gpus.gpus().ok().and_then(|gpus| gpus.into_iter().next()).map(|gpu| gpu.name);
     checks.push(timed("gpu_visible", || {
         let Some(gpu) = &gpu else { return (false, "NVML found no GPU on Windows".to_owned()) };
@@ -339,26 +354,31 @@ pub async fn run_with(
         detail: cut(&runner_detail),
         took_ms: millis(runner_started),
     });
-    if results.as_ref().is_some_and(Result::is_ok) {
-        checks.push(timed("scratch_encryption", || match found("scratch_encryption") {
+    // The checks that are the runner's own, as it answered them: one it skipped passes and says why.
+    let answered = |name: &str| {
+        timed(name, || match found(name) {
             Some(check) if check.status == jobcore::protocol::CheckStatus::Failed => (false, check.detail.clone()),
             Some(check) if check.status == jobcore::protocol::CheckStatus::Skipped => {
                 (true, format!("skipped: {}", check.detail))
             }
             Some(check) => (true, check.detail.clone()),
             None => (false, "the job runner didn't run it".to_owned()),
-        }));
+        })
+    };
+    if results.as_ref().is_some_and(Result::is_ok) {
+        checks.push(answered("scratch_encryption"));
+        checks.push(answered("kernel_current"));
     }
     if !quick {
         checks.push(timed("gpu_in_container", || {
-            let args = ["run", "--rm", "--gpus", "0", GPU_CHECK_IMAGE, "idleo-gpu-check"];
-            let smi = match wsl.exec(&name, "ctr", &args) {
-                Ok(output) if output.ok() && gpu.as_ref().is_some_and(|gpu| output.stdout.contains(gpu.trim())) => {
-                    Ok(first_line(&output.stdout))
+            // The runner starts it as it starts a job, so what is checked is what a job gets: the GPU and no other device.
+            let smi = match found("gpu_devices") {
+                Some(check) if check.status != jobcore::protocol::CheckStatus::Passed => Err(check.detail.clone()),
+                Some(check) if gpu.as_ref().is_some_and(|gpu| check.detail.contains(gpu.trim())) => {
+                    Ok(check.detail.clone())
                 }
-                Ok(output) if output.ok() => Err(format!("the container saw {:?}", first_line(&output.stdout))),
-                Ok(output) => Err(first_line(&output.text())),
-                Err(e) => Err(e.to_string()),
+                Some(check) => Err(format!("the container saw another GPU: {}", check.detail)),
+                None => Err("the job runner didn't run it".to_owned()),
             };
             // Then the real calculation, in the job image, once it's here: skipped (not failed) before.
             match (smi, found("cuda_matmul")) {
@@ -378,14 +398,8 @@ pub async fn run_with(
             Ok(output) => (false, last_line(&output.text())),
             Err(e) => (false, e.to_string()),
         }));
-        checks.push(timed("network_lockdown", || match found("network_lockdown") {
-            Some(check) if check.status == jobcore::protocol::CheckStatus::Failed => (false, check.detail.clone()),
-            Some(check) if check.status == jobcore::protocol::CheckStatus::Skipped => {
-                (true, format!("skipped: {}", check.detail))
-            }
-            Some(check) => (true, check.detail.clone()),
-            None => (false, "the job runner didn't run it".to_owned()),
-        }));
+        checks.push(answered("network_lockdown"));
+        checks.push(answered("gpu_scrub"));
     }
     checks.push(timed("disk", || match (environment.free_bytes)(&environment.disk_dir) {
         Ok(bytes) => {
@@ -408,20 +422,23 @@ pub async fn run_with(
         };
         checks.push(Check { name: "storage_speed".to_owned(), passed, detail, took_ms: millis(started) });
     }
-    finish(checks.list, version, (upload_kbps, download_kbps), environment.min_upload_kbps)
+    let report = finish(checks.list, version, (upload_kbps, download_kbps), environment.min_upload_kbps);
+    Report { other_linux: others.ok(), ..report }
 }
 
 fn names(quick: bool, speed: bool) -> Vec<&'static str> {
     let mut names = vec![
         "distro_registered",
         "lockdown_config",
+        "other_linux_apps",
         "gpu_visible",
         "container_runtime",
         "runner",
         "scratch_encryption",
+        "kernel_current",
     ];
     if !quick {
-        names.extend(["gpu_in_container", "lockdown", "network_lockdown"]);
+        names.extend(["gpu_in_container", "lockdown", "network_lockdown", "gpu_scrub"]);
     }
     names.push("disk");
     if !quick && speed {
@@ -445,6 +462,7 @@ fn finish(
         upload_kbps,
         upload_cap_kbps: upload_kbps.map(|measured| crate::fair_use::cap_kbps(measured, floor_kbps)),
         download_kbps,
+        other_linux: None,
     }
 }
 
@@ -526,6 +544,13 @@ mod tests {
                     check("sandbox_rules", CheckStatus::Passed, "loaded"),
                     check("scratch_encryption", CheckStatus::Passed, "opened, written, read, closed and erased"),
                     check("scratch_disk", CheckStatus::Passed, "made, written and removed"),
+                    check(
+                        "kernel_current",
+                        CheckStatus::Passed,
+                        "6.18.58.1-microsoft-standard-WSL2, at least 6.18.54.1",
+                    ),
+                    check("gpu_devices", CheckStatus::Passed, &format!("{GPU}, 12282 MiB; a job sees only /dev/dxg")),
+                    check("gpu_scrub", CheckStatus::Passed, "cleared 11.2 GB in 0.9 s"),
                     check("leftovers", CheckStatus::Passed, "nothing is left from finished sessions"),
                     check(
                         "network_lockdown",
@@ -562,7 +587,11 @@ mod tests {
                         !quick
                             || matches!(
                                 c.name.as_str(),
-                                "sandbox_rules" | "scratch_encryption" | "scratch_disk" | "leftovers"
+                                "sandbox_rules"
+                                    | "scratch_encryption"
+                                    | "scratch_disk"
+                                    | "leftovers"
+                                    | "kernel_current"
                             )
                     })
                     .cloned()
@@ -599,7 +628,6 @@ mod tests {
         let mut state = fake.state();
         state.exec.insert("cat".to_owned(), (0, WSL_CONF.to_owned()));
         state.exec.insert("nvidia-smi".to_owned(), (0, format!("{GPU}\n")));
-        state.exec.insert("ctr".to_owned(), (0, format!("{GPU}, 12282 MiB\n")));
         state.exec.insert("/usr/local/share/idleo/verify-lockdown.sh".to_owned(), (0, "PASS all\n".to_owned()));
         drop(state);
         fake
@@ -625,20 +653,23 @@ mod tests {
             [
                 "distro_registered",
                 "lockdown_config",
+                "other_linux_apps",
                 "gpu_visible",
                 "container_runtime",
                 "runner",
                 "scratch_encryption",
+                "kernel_current",
                 "gpu_in_container",
                 "lockdown",
                 "network_lockdown",
+                "gpu_scrub",
                 "disk",
                 "storage_speed"
             ]
         );
         assert!(report.passed, "{report:?}");
         assert_eq!(report.distro_version, "0.1.0");
-        assert_eq!(report.to_message().checks.len(), 11);
+        assert_eq!(report.to_message().checks.len(), 14);
         let in_container = report.checks.iter().find(|c| c.name == "gpu_in_container").unwrap();
         assert!(
             in_container.detail.contains("CUDA calculation skipped: the job image isn't downloaded yet"),
@@ -713,10 +744,12 @@ mod tests {
             [
                 "distro_registered",
                 "lockdown_config",
+                "other_linux_apps",
                 "gpu_visible",
                 "container_runtime",
                 "runner",
                 "scratch_encryption",
+                "kernel_current",
                 "disk"
             ]
         );
@@ -825,6 +858,25 @@ mod tests {
         let report = run(&with_runner(&fake, 120, older), true, None).await;
         let encryption = report.checks.iter().find(|c| c.name == "scratch_encryption").unwrap();
         assert!(!encryption.passed && encryption.detail.contains("didn't run it"), "{encryption:?}");
+    }
+
+    #[tokio::test]
+    async fn an_old_kernel_or_a_gpu_that_cant_be_cleared_fails_and_other_linux_apps_are_only_counted() {
+        let fake = healthy();
+        fake.add_foreign("Asha's Ubuntu");
+        let report = run(&environment(&fake, 120), false, None).await;
+        assert!(report.passed, "other Linux apps fail nothing: {report:?}");
+        assert_eq!(report.other_linux.as_deref(), Some(["Asha's Ubuntu".to_owned()].as_slice()));
+        let message = report.to_message();
+        assert_eq!(message.other_linux_apps, Some(1));
+        assert!(!format!("{message:?}").contains("Asha"), "which they are never leaves the laptop");
+
+        for (name, words) in [("kernel_current", "is older than 6.18.54.1"), ("gpu_scrub", "no job will run")] {
+            let bad = FakeRunner::healthy().with(check(name, CheckStatus::Failed, words));
+            let report = run(&with_runner(&fake, 120, bad), false, None).await;
+            assert!(report.checks.iter().any(|c| c.name == name && !c.passed && c.detail.contains(words)), "{name}");
+            assert!(!report.passed, "{name}");
+        }
     }
 
     #[tokio::test]

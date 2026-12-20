@@ -2678,6 +2678,7 @@ class HostResponse(BaseModel):
     name: str
     online: bool
     online_since: Annotated[AwareDatetime | None, Field(alias="onlineSince")] = None
+    other_linux_apps: Annotated[int | None, Field(alias="otherLinuxApps")] = None
     paused: bool
     paused_until: Annotated[AwareDatetime | None, Field(alias="pausedUntil")] = None
     presence: Presence

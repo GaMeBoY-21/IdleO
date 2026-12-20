@@ -5,7 +5,8 @@
 //!    at or above `drivers::min_nvidia_driver()`, virtualization on, 40 GB free plus the 20 GB a host keeps, and plugged in
 //!    (a warning only). Each problem gets its one screen and one button; most check again every 10 seconds and carry
 //!    on by themselves.
-//! 2. `wsl`: WSL ready, updated, or turned on, with the one restart it may need.
+//! 2. `wsl`: WSL ready, updated (it and its Linux kernel have a minimum), or turned on, with the one restart it may need; and
+//!    the owner's other Linux apps, which share it, named once (ADR 0081).
 //! 3. `download`: the app zip and the distro tarball, resumed, checked against the signed manifest.
 //! 4. `install`: the programs, `current`, the Run entry, the shortcut, the Uninstall entry and `agent.toml`.
 //! 5. `distro`: our distribution imported.
@@ -20,7 +21,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use idleo_agent::kernel;
 use idleo_agent::link::{LinkError, Progress};
+use idleo_agent::other_linux::OtherLinux;
 use idleo_release::apps::Apps;
 use idleo_release::channel::LinkState;
 use idleo_release::download::DownloadError;
@@ -28,7 +31,7 @@ use idleo_release::install::{self, RUN_KEY, RUN_VALUE, RUNONCE_KEY, RUNONCE_VALU
 use idleo_release::manifest::{self, Manifest};
 use idleo_release::paths;
 use idleo_release::registry::Value;
-use idleo_release::wsl::{Wsl, WslState};
+use idleo_release::wsl::{MIN_WSL_VERSION, Wsl, WslState};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -429,6 +432,7 @@ impl<'a, S: System> Engine<'a, S> {
             file: String::new(),
             proxy: self.system.proxy_configured(),
             driver: self.gpus.first().map(|gpu| gpu.driver.clone()).unwrap_or_default(),
+            other_linux: Vec::new(),
         }
     }
 
@@ -893,29 +897,58 @@ impl<S: System> Engine<'_, S> {
     async fn wsl(&mut self) -> Result<(), Stop> {
         let wsl = self.wsl_tool();
         match wsl.state() {
-            WslState::Ready(_) => Ok(()),
-            WslState::TooOld(found) => {
-                self.detail = Some("Updating WSL".to_owned());
-                self.show_progress();
-                wsl.update().map_err(|e| {
-                    self.fail(reasons::WSL_UPDATE, format!("WSL {found}: {e}"));
-                    Stop::from(Ending::Undo)
-                })
-            }
+            WslState::Ready(_) | WslState::TooOld(_) => {}
             WslState::Missing => {
                 self.detail = Some("Windows will ask for permission".to_owned());
                 self.show_progress();
                 match wsl.install() {
-                    Ok(false) => Ok(()),
-                    Ok(true) => self.restart().await,
+                    Ok(false) => {}
+                    Ok(true) => return self.restart().await,
                     Err(e) => {
                         self.fail(reasons::WSL_INSTALL, e);
-                        self.something_didnt_pass().await
+                        return self.something_didnt_pass().await;
                     }
                 }
             }
-            WslState::NeedsRestart => self.restart().await,
+            WslState::NeedsRestart => return self.restart().await,
         }
+        if old_linux(&wsl).is_some() {
+            self.detail = Some("Updating WSL".to_owned());
+            self.show_progress();
+            let updated = wsl.update();
+            // Windows Update brings the same WSL where the Store's update is turned off or can't get through.
+            if let Some(found) = old_linux(&wsl) {
+                let words = updated.err().map_or_else(|| found.clone(), |e| format!("{found}; {e}"));
+                self.fail(reasons::LINUX_TOO_OLD, words);
+                let (system, log) = (self.system, self.log.clone());
+                self.fix(Problem::LinuxTooOld, move || {
+                    old_linux(&Wsl::new(LoggingRunner::new(system.wsl_runner(), log.clone()))).is_none()
+                })
+                .await?;
+            }
+        }
+        self.other_linux_apps(&wsl).await
+    }
+
+    /// The owner's other Linux apps share Windows' one Linux kernel with ours (ADR 0081): said once, in plain words, and what was
+    /// said is kept in the agent's folder, so a repair only says it again for a new one.
+    async fn other_linux_apps(&mut self, wsl: &Wsl<LoggingRunner<'_>>) -> Result<(), Stop> {
+        let Ok(names) = wsl.others() else { return Ok(()) };
+        let dir = self.system.layout().agent_dir();
+        let mut known = OtherLinux { names, ..OtherLinux::load(&dir) };
+        if known.untold() {
+            let facts = Facts { other_linux: known.names.clone(), ..self.facts() };
+            self.show_fix(Problem::OtherLinuxApps, &facts, false);
+            self.flush().await;
+            self.wait_for(&FromPage::Fix).await?;
+            self.click(&reasons::fix(Problem::OtherLinuxApps.name()));
+            known.told.clone_from(&known.names);
+            self.show_progress();
+        }
+        if let Err(e) = known.save(&dir) {
+            self.log.line(&format!("the other Linux apps couldn't be noted: {e}"));
+        }
+        Ok(())
     }
 
     /// Windows needs one restart to finish turning WSL on: a copy of setup and a RunOnce entry carry it on after.
@@ -1339,6 +1372,19 @@ pub fn host_and_port(url: &str) -> Option<String> {
         (false, true, _) => Some(authority.to_owned()),
         (false, false, "https") => Some(format!("{authority}:443")),
         (false, false, _) => Some(format!("{authority}:80")),
+    }
+}
+
+/// What is too old about the Linux layer, if anything: WSL itself, or the kernel it brings (`agent/distro/wsl-kernel.json`).
+fn old_linux<R: idleo_release::wsl::Runner>(wsl: &Wsl<R>) -> Option<String> {
+    match wsl.state() {
+        WslState::Ready(version) => {
+            let kernel = wsl.kernel().unwrap_or_default();
+            (kernel::installed(&kernel) != kernel::Standing::Current)
+                .then(|| format!("WSL {version} with Linux {kernel}; this needs Linux {}", kernel::minimum()))
+        }
+        WslState::TooOld(version) => Some(format!("WSL {version}; this needs {MIN_WSL_VERSION}")),
+        WslState::Missing | WslState::NeedsRestart => Some("WSL doesn't answer".to_owned()),
     }
 }
 

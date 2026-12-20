@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -196,21 +197,32 @@ class HostService implements HostOwners, HostGpus {
     }
 
     /**
-     * The most a job may upload at once on each of these hosts, in kbit/s (ADR 0038): what its agent worked out from its
-     * latest speed check. A host that has not measured its upload is not in the map.
+     * What a host's latest self-test found out about the laptop, for its machine page.
+     *
+     * @param uploadCapKbps the most a job may upload at once on it, in kbit/s (ADR 0038), from its latest speed check; empty
+     *     until it has measured its upload
+     * @param otherLinuxApps how many other Linux distributions share one kernel with ours (ADR 0081)
      */
-    Map<UUID, Integer> uploadCaps(Collection<UUID> hostIds) {
+    record Found(@Nullable Integer uploadCapKbps, @Nullable Integer otherLinuxApps) {
+        static final Found NOTHING = new Found(null, null);
+    }
+
+    /** What each of these hosts' latest self-test found; a host that has run none isn't in the map. */
+    Map<UUID, Found> found(Collection<UUID> hostIds) {
         if (hostIds.isEmpty()) {
             return Map.of();
         }
-        var caps = new HashMap<UUID, Integer>();
-        jdbc.sql("""
-                        select host_id, upload_cap_kbps from hosts.self_tests
-                        where host_id in (:hostIds) and upload_cap_kbps is not null
-                        """).param("hostIds", hostIds).query(rs -> {
-            caps.put(rs.getObject("host_id", UUID.class), rs.getInt("upload_cap_kbps"));
-        });
-        return caps;
+        var found = new HashMap<UUID, Found>();
+        jdbc.sql("select host_id, upload_cap_kbps, other_linux_apps from hosts.self_tests where host_id in (:hostIds)")
+                .param("hostIds", hostIds)
+                .query(rs -> {
+                    found.put(
+                            rs.getObject("host_id", UUID.class),
+                            new Found(
+                                    rs.getObject("upload_cap_kbps", Integer.class),
+                                    rs.getObject("other_linux_apps", Integer.class)));
+                });
+        return found;
     }
 
     /** A new one-time code for the host, replacing any earlier one; empty if it isn't the owner's. */
