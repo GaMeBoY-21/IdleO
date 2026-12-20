@@ -4,14 +4,9 @@ import { Money } from "@/components/ui/Money";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
 import { Elapsed, RelativeTime } from "@/components/ui/Time";
-import {
-  COMMISSION_PERCENT,
-  otherLinuxLine,
-  reliabilityLowers,
-  reliabilityWord,
-  uploadLine,
-} from "@/lib/hosting";
+import { COMMISSION_PERCENT, reliabilityLowers, reliabilityWord } from "@/lib/hosting";
 import { gpuName, gigabytes } from "@/lib/gpu";
+import { otherLinuxLine, uploadLine } from "@/lib/machine-privacy";
 
 /**
  * The machine's GPU, and how hot and busy it is against the limit its owner set (docs/design/hosting/machine-phone.html),

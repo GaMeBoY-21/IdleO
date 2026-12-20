@@ -224,7 +224,7 @@ describe("the week's bars", () => {
 
 describe("the laptop page's line about the owner's upload", () => {
   it("says the most a job may use, in whole Mbit/s when it is, and what holds before the first check", async () => {
-    const { uploadLine } = await import("./hosting");
+    const { uploadLine } = await import("./machine-privacy");
     expect(uploadLine(25_000)).toBe("Jobs use at most 25 Mbit/s of your upload.");
     expect(uploadLine(7_500)).toBe("Jobs use at most 7.5 Mbit/s of your upload.");
     expect(uploadLine(5_000)).toContain("at most 5 Mbit/s");

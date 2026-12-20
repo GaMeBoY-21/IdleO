@@ -225,7 +225,10 @@ class PhoneSignInTests {
                 .andExpect(jsonPath("$.type").value("/problems/number-check-required"))
                 .andExpect(jsonPath("$.title").value("Continue with a link to your email"));
 
-        // The owner's link to their own email lets them back in, and anything linked at the provider since comes off.
+        // The owner's link to their own email, opened a moment later, lets them back in, and anything linked at the
+        // provider since comes off. (A token says when it signed in only to the second: one from the check's own second
+        // is earlier.)
+        clock.advance(Duration.ofSeconds(1));
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + emailLink(subject, email)))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForMap("select number_check, ways_in::text from identity.users where id = ?", user))
