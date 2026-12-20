@@ -57,7 +57,8 @@ export function YourData() {
       <Tile
         as="section"
         aria-labelledby="held-title"
-        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-6"
+        // Last when they're one column: how long it is isn't known until it's in, and nothing under it may move.
+        className="flex flex-col gap-1 max-xl:order-last md:p-6 xl:col-span-2 xl:p-6"
       >
         <SectionHeader id="held-title">What we hold</SectionHeader>
         {held.data ? (

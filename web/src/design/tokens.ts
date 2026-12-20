@@ -312,7 +312,7 @@ export const spacing = {
   "sidebar-icons": 56,
   /** The running session's row of the GPU's panel (with the loss chart over it) and the log: the same before the log is
    * read and after, so the steps under it never move. */
-  "session-row": 580,
+  "session-row": 640,
   /** The live session's training-loss chart. */
   loss: 200,
   "credit-row": 216,

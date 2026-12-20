@@ -332,7 +332,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
             {figures.health.map((check) => (
               <li key={check.name} className="flex items-start gap-2 text-small">
                 <StatusChip size="sm" domain="health" state={check.ok ? "ok" : "look"} />
-                <span>
+                <span className="min-w-0 wrap-anywhere">
                   {HEALTH_LINKS[check.name] !== undefined ? (
                     <Link
                       href={HEALTH_LINKS[check.name] ?? "/admin/"}
