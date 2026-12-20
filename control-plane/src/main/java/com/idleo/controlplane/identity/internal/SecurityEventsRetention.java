@@ -31,10 +31,11 @@ class SecurityEventsRetention implements RetentionRule {
         var before = Timestamp.from(now.minus(legal.retention().securityEvents()));
         long deleted = 0;
         int batch;
+        // An array, not IN: joined to a whole year's log, the planner reads all of it for each batch.
         do {
             batch = jdbc.sql("""
-                            delete from identity.security_events where id in (
-                                select id from identity.security_events where at < :before limit :batch)
+                            delete from identity.security_events where id = any(array(
+                                select id from identity.security_events where at < :before order by at limit :batch))
                             """).param("before", before).param("batch", BATCH).update();
             deleted += batch;
         } while (batch == BATCH);
