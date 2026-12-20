@@ -32,7 +32,7 @@ root="$(pwd)"
 helm_image=ghcr.io/gameboy-21/ci-images:helm-unittest-4.3.0-1.2.1@sha256:28ea86c3e0b07f501f0c2e9c08b9f41e240f4a4b571cb5106b36cf0f0607e989
 kubeconform_image=ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
 # The Flux CLI of the Flux the clusters run (deploy/flux), for flux build.
-flux_image=ghcr.io/fluxcd/flux-cli:v2.10.1@sha256:0253c5c82a8d98858f33dfe722afdfde83aa17dce05571f5846c26ea40d71b50
+flux_image=ghcr.io/fluxcd/flux-cli:v2.10.2@sha256:93ea80c999baa0638323fda24a74780ec74ae28c2866f8a1c8dfb39d0466122f
 # The schemas: Kubernetes' for k3s's release (deploy/k3s), and the custom resources' from the CRDs catalog at a pinned
 # commit (the Gateway API's, cert-manager's, Flux's and Flagger's).
 kubernetes_version=1.36.0

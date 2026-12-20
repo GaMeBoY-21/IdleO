@@ -39,7 +39,7 @@ globalContextEntries:
         spec:
           containers:
           - name: main
-            image: docker.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+            image: docker.io/valkey/valkey:9.1.5@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e
 - name: idleo-daemonsets
   resources:
   - apiVersion: apps/v1
@@ -51,7 +51,7 @@ globalContextEntries:
         spec:
           containers:
           - name: main
-            image: docker.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+            image: docker.io/valkey/valkey:9.1.5@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e
 - name: idleo-jobs
   resources:
   - apiVersion: batch/v1
@@ -63,7 +63,7 @@ globalContextEntries:
         spec:
           containers:
           - name: main
-            image: docker.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+            image: docker.io/valkey/valkey:9.1.5@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e
 - name: idleo-cronjobs
   resources:
   - apiVersion: batch/v1
@@ -77,7 +77,7 @@ globalContextEntries:
             spec:
               containers:
               - name: main
-                image: docker.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+                image: docker.io/valkey/valkey:9.1.5@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e
 results:
 - policy: idleo-images-pinned
   resources:

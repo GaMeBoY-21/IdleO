@@ -1,4 +1,4 @@
-# CloudNativePG 1.30.1 and its Barman Cloud plugin v0.16.0 (ADR 0047): the operator that runs IdleO's database (the
+# CloudNativePG 1.30.3 and its Barman Cloud plugin v0.16.0 (ADR 0047): the operator that runs IdleO's database (the
 # chart's Cluster, a primary and a standby it fails over to by itself), and the plugin that archives its WAL and base
 # backups to object storage. Both charts are pinned by digest and their signatures checked against CloudNativePG's own
 # release workflow before Flux installs them; their images are pinned by digest too. The plugin lives beside the
@@ -31,8 +31,8 @@ spec:
   interval: 1h
   url: oci://ghcr.io/cloudnative-pg/charts/cloudnative-pg
   ref:
-    tag: 0.29.1
-    digest: sha256:3245fa051bb21d0dd9246272f57a2760b4234817a164a3167d2a1e7fb9f63fd9
+    tag: 0.29.2
+    digest: sha256:3bfb3670ccb80c7f2e6bef3189c1599ad4b6d6f0a52fb745f986ac5b511d2fc0
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
@@ -60,7 +60,7 @@ spec:
   values:
     image:
       # the image: ghcr.io/cloudnative-pg/cloudnative-pg
-      tag: 1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07
+      tag: 1.30.3@sha256:9f17767e19b273220953f92a5554da7ed6b4aef8c99eae64340c3f8215136357
     # The platform: evicted last (ADR 0048).
     priorityClassName: idleo-platform
     resources:

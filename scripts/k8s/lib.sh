@@ -7,7 +7,7 @@ cluster=idleo
 namespace=idleo
 # k3s pinned by digest: the release the server runs too (S5), and kubeconform's schemas (scripts/checks/deploy.sh).
 k3s_image='ghcr.io/gameboy-21/ci-images:k3s-v1.36.4-k3s1@sha256:edad48e12bf81c3a09ac1c05c0c0ffaaa22145980b989d6fae84543a76b83657'
-cert_manager_version=v1.21.3
+cert_manager_version=v1.21.4
 # The cluster's own registry: pushed to from this machine as localhost:<port>, pulled from inside as <name>:<port>.
 registry_name=k3d-idleo-registry
 registry_port=5050
@@ -78,7 +78,7 @@ k8s_tools() {
 # Under Flux (up.sh --gitops, ADR 0046): the repository it follows, its release (deploy/flux) and the chart's own
 # version, which the local build is published as <version>-<image tag>.
 flux_repository=https://github.com/GaMeBoY-21/IdleO
-flux_version=v2.10.1
+flux_version=v2.10.2
 chart_version="$(sed -n 's/^version: //p' "$k8s_root/deploy/helm/idleo/Chart.yaml")"
 
 # CloudNativePG's HelmRelease $1 as Flux installs it (deploy/infrastructure/base/cloudnative-pg.yaml), for plain Helm:

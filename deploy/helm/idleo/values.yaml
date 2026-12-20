@@ -88,7 +88,7 @@ canary:
   # The canary's floor of traffic (canary.yaml): one curl a second at the canary, so a quiet hour still gives each step
   # something to judge. The curl project's image, pinned (its signature can't be verified: digest only, ADR 0048).
   load:
-    image: docker.io/curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+    image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
     resources:
       requests: { cpu: 5m, memory: 8Mi }
       limits: { memory: 16Mi }
@@ -128,7 +128,7 @@ web:
 valkey:
   # The official image, pinned (the same as compose.yaml and the tests'), its registry named as the image policy
   # wants (ADR 0048). It holds only what may expire (ADR 0011): nothing is saved to disk.
-  image: docker.io/valkey/valkey:9.1.4@sha256:27dd9c06d1b21ee6043699c635a9a2ce8f0d17d32c826190f9fdfcab83bf8508
+  image: docker.io/valkey/valkey:9.1.5@sha256:92ba8a0e8a8830667bf251bf1784f154bbe9ac3087d80d2c65463ac079f4397e
   # Its one user (ADR 0048), whose password is the Secret's "password" (and, during a rotation, "previous-password"):
   # a SOPS file, made outside the chart.
   user: idleo
@@ -148,7 +148,7 @@ valkey:
 database:
   name: controlplane
   # PostgreSQL 18.6, CloudNativePG's minimal image (no Barman inside: the backup plugin's sidecar has it), pinned.
-  image: ghcr.io/cloudnative-pg/postgresql:18.6-minimal-trixie@sha256:ec2ed3404e89fff99643901b58a2a34c46a46345fe69a3d96500b82f995c327b
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:219bfbb7aba55a5bb19af7e4969aed6c8c88d1b6e86439a38df66ff3ce84fdcd
   instances: 2
   # Each instance's volume.
   storage: 20Gi
