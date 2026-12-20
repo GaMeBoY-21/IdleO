@@ -1,8 +1,8 @@
 name: server
 
-# Production's server, made for real on the machine GitHub lends (ADR 0069): OpenTofu's plan against made-up keys, then the
-# cloud-init the droplet is given, run by cloud-init, then the checks launch.sh runs on the droplet. Only when what makes the
-# server changes.
+# Production's server, made for real on the machine GitHub lends (ADR 0069): OpenTofu's plan for each provider (ADR 0080)
+# against made-up keys, then the cloud-init the server is given at either, run by cloud-init, then the checks launch.sh runs
+# on the server. Only when what makes the server changes.
 on:
   push:
     branches: [main]
@@ -26,14 +26,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: OpenTofu's plan, with made-up keys
+      - name: OpenTofu's plan at each provider, with made-up keys
         run: scripts/go-online/tofu.sh check
       - name: The server sets itself up
         run: |
           scripts/go-online/tofu.sh user-data >user-data.yaml
           command -v cloud-init >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq cloud-init; }
           cloud-init schema -c user-data.yaml
-          # The droplet gets its files and commands from cloud-init; so does this machine, by the same modules.
+          # The server gets its files and commands from cloud-init; so does this machine, by the same modules.
           sudo cp user-data.yaml /root/user-data.yaml
           sudo cloud-init single --name cc_write_files --frequency always --file /root/user-data.yaml
           sudo test -x /usr/local/sbin/idleo-set-up

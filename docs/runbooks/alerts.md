@@ -38,7 +38,7 @@ Before reopening after any restore of the database: `ops/backup/verify-ledger.sh
 
 **Check first:** Platform health, "Slowest routes, p95", and "Database pool" (waiting connections) and "CPU". A slow trace in Tempo shows where the time went.
 
-**Do:** a database query: find it in the trace, check its plan (`EXPLAIN ANALYZE`) against the indexes in the migrations. CPU at the limit: one instance is too small; add one or a bigger droplet. Valkey slow: see Platform health, "Valkey command latency"; requests carry on without Valkey, but slowly if it hangs (its timeout is 1 s).
+**Do:** a database query: find it in the trace, check its plan (`EXPLAIN ANALYZE`) against the indexes in the migrations. CPU at the limit: one instance is too small; add one or a bigger server (going-online.md, "Changing the server"). Valkey slow: see Platform health, "Valkey command latency"; requests carry on without Valkey, but slowly if it hangs (its timeout is 1 s).
 
 ## Disk
 
@@ -46,7 +46,7 @@ Before reopening after any restore of the database: `ops/backup/verify-ledger.sh
 
 **Check first:** `df -h` and `du -sh /var/lib/docker/* | sort -h`. WAL piling up because archiving is failing shows as a large `pg_wal` (see [No backup](#no-backup)).
 
-**Do:** `docker system prune` for old images and stopped containers; rotate container logs (Docker's `max-size`); if `pg_wal` is large, fix archiving first and the WAL clears itself. Otherwise resize the droplet's volume.
+**Do:** `docker system prune` for old images and stopped containers; rotate container logs (Docker's `max-size`); if `pg_wal` is large, fix archiving first and the WAL clears itself. Otherwise grow the server's disk (going-online.md, "Changing the server").
 
 ## Database
 

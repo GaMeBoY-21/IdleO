@@ -11,7 +11,7 @@ resource "cloudflare_dns_record" "api" {
   zone_id = var.cloudflare_zone_id
   name    = local.api_host
   type    = "A"
-  content = digitalocean_droplet.production.ipv4_address
+  content = local.server_address
   proxied = true
   ttl     = 1
 }
@@ -21,7 +21,7 @@ resource "cloudflare_dns_record" "agents" {
   zone_id = var.cloudflare_zone_id
   name    = "agents.${local.domain}"
   type    = "A"
-  content = digitalocean_droplet.production.ipv4_address
+  content = local.server_address
   proxied = false
   ttl     = 300
 }

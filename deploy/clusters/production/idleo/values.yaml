@@ -18,7 +18,8 @@ controlPlane:
   # Beside the addresses the domain gives (the chart's configmap.yaml); every secret is in idleo-control-plane.
   settings:
     IDLEO_ENVIRONMENT: production
-    # Resend on 2587: DigitalOcean blocks 25, 465 and 587 (docs.digitalocean.com/support/why-is-smtp-blocked).
+    # Resend on 2587, which neither provider blocks (ADR 0080): DigitalOcean blocks 25, 465 and 587
+    # (docs.digitalocean.com/support/why-is-smtp-blocked), AWS 25.
     MAIL_HOST: smtp.resend.com
     MAIL_PORT: "2587"
     MAIL_USERNAME: resend

@@ -1,9 +1,13 @@
-# OpenTofu's version and its two providers (ADR 0069). infra/README.md says how to run it: always through
+# OpenTofu's version and its providers (ADR 0069, ADR 0080). infra/README.md says how to run it: always through
 # scripts/go-online/tofu.sh, which pins OpenTofu itself.
 terraform {
   required_version = "~> 1.13.0"
 
   required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "6.75.0"
+    }
     cloudflare = {
       source  = "cloudflare/cloudflare"
       version = "5.30.0"
@@ -34,10 +38,6 @@ terraform {
   }
 
   backend "local" {}
-}
-
-provider "digitalocean" {
-  token = var.digitalocean_token
 }
 
 provider "cloudflare" {

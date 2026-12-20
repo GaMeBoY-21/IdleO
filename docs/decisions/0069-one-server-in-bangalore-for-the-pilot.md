@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
+- **Since:** whose server it is, is one setting, and the pilot runs at AWS in Mumbai on its free credit first ([ADR 0080](0080-the-servers-provider-is-a-setting.md)).
 
 ## Context
 

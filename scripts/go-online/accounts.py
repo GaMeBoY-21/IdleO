@@ -8,6 +8,9 @@ service itself. It changes nothing, sends no email, and never prints a key.
 """
 
 import base64
+import datetime
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -49,12 +52,16 @@ def read_keys(path):
     return keys
 
 
+def setting(name):
+    """What deploy/domain.env says it is: the one place it's written."""
+    value = read_keys(os.path.join(ROOT, "deploy", "domain.env")).get(name)
+    if not value:
+        raise SystemExit(f"deploy/domain.env names no {name}")
+    return value
+
+
 def domain():
-    with open(os.path.join(ROOT, "deploy", "domain.env"), encoding="utf-8") as lines:
-        for line in lines:
-            if line.startswith("IDLEO_DOMAIN="):
-                return line.strip().partition("=")[2]
-    raise SystemExit("deploy/domain.env names no IDLEO_DOMAIN")
+    return setting("IDLEO_DOMAIN")
 
 
 def call(url, body=None, headers=None, method=None):
@@ -105,6 +112,189 @@ def dns(name, kind):
     return [record["data"].strip('"').rstrip(".") for record in answer.get("Answer") or []]
 
 
+# --- AWS: its requests are signed here, so nothing needs installing ---
+
+AWS_REGION = "ap-south-1"
+AWS_USER = "idleo-opentofu"
+AWS_POLICY = "infra/aws-policy.json"
+# The quota an on-demand server of our type counts against: "Running On-Demand Standard (A, C, D, H, I, M, R, T, Z)
+# instances", in vCPUs.
+AWS_VCPU_QUOTA = "L-1216C47A"
+
+
+def aws(keys, service, host, body, target=None, region=AWS_REGION, version="1.1"):
+    """The status and the text AWS answers a POST with, signed with Signature Version 4."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    stamp, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+    if target:
+        data = json.dumps(body).encode()
+        headers = {"content-type": f"application/x-amz-json-{version}", "x-amz-target": target}
+    else:
+        data = urllib.parse.urlencode(body).encode()
+        headers = {"content-type": "application/x-www-form-urlencoded"}
+    headers |= {"host": host, "x-amz-date": stamp}
+    signed = ";".join(sorted(headers))
+    listed = "".join(f"{name}:{headers[name]}\n" for name in sorted(headers))
+    request = "\n".join(["POST", "/", "", listed, signed, hashlib.sha256(data).hexdigest()])
+    scope = f"{day}/{region}/{service}/aws4_request"
+    to_sign = "\n".join(["AWS4-HMAC-SHA256", stamp, scope, hashlib.sha256(request.encode()).hexdigest()])
+    key = ("AWS4" + keys["AWS_SECRET_ACCESS_KEY"]).encode()
+    for part in (day, region, service, "aws4_request"):
+        key = hmac.new(key, part.encode(), hashlib.sha256).digest()
+    signature = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
+    headers["authorization"] = (
+        f"AWS4-HMAC-SHA256 Credential={keys['AWS_ACCESS_KEY_ID']}/{scope}, SignedHeaders={signed}, Signature={signature}"
+    )
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"https://{host}/", data, headers), timeout=20) as answer:
+            return answer.status, answer.read().decode()
+    except urllib.error.HTTPError as refused:
+        return refused.code, refused.read().decode()
+
+
+def tag(text, name):
+    """The first <name> in what EC2 or STS answered."""
+    found = re.search(rf"<{name}>([^<]*)</{name}>", text)
+    return found[1] if found else ""
+
+
+def ec2(keys, action, **parameters):
+    body = {"Action": action, "Version": "2016-11-15"} | {k.replace("_", "."): v for k, v in parameters.items()}
+    return aws(keys, "ec2", f"ec2.{AWS_REGION}.amazonaws.com", body)
+
+
+def aws_default(name):
+    """A variable's default in infra/variables.tf."""
+    with open(os.path.join(ROOT, "infra", "variables.tf"), encoding="utf-8") as file:
+        return re.search(rf'variable "{name}" {{.*?default\s*=\s*"?([^"\n]+)', file.read(), re.S)[1]
+
+
+def may_make_the_server(keys, kind, image):
+    """Each change infra/aws.tf makes, asked as a dry run: AWS answers whether it would have, and does nothing. What an
+    action acts on is made up, and only a plain refusal counts: anything else it says is about the made-up thing."""
+    made_up = {
+        "VpcId": "vpc-00000000000000000",
+        "SubnetId": "subnet-00000000000000000",
+        "RouteTableId": "rtb-00000000000000000",
+        "InternetGatewayId": "igw-00000000000000000",
+        "GroupId": "sg-00000000000000000",
+        "NetworkInterfaceId": "eni-00000000000000000",
+        "AllocationId": "eipalloc-00000000000000000",
+        "InstanceId": "i-00000000000000000",
+        "VolumeId": "vol-00000000000000000",
+    }
+
+    def about(*names):
+        return {name: made_up[name] for name in names}
+
+    rule = {"IpPermissions_1_IpProtocol": "tcp", "IpPermissions_1_FromPort": "9443", "IpPermissions_1_ToPort": "9443",
+            "IpPermissions_1_IpRanges_1_CidrIp": "192.0.2.1/32"}
+    dry_runs = {
+        "AllocateAddress": {"Domain": "vpc"},
+        "AssociateAddress": about("AllocationId", "NetworkInterfaceId"),
+        "AssociateRouteTable": about("RouteTableId", "SubnetId"),
+        "AttachInternetGateway": about("InternetGatewayId", "VpcId"),
+        "AuthorizeSecurityGroupEgress": about("GroupId") | rule,
+        "AuthorizeSecurityGroupIngress": about("GroupId") | rule,
+        "CreateInternetGateway": {},
+        "CreateNetworkInterface": about("SubnetId"),
+        "CreateRoute": about("RouteTableId", "InternetGatewayId") | {"DestinationCidrBlock": "0.0.0.0/0"},
+        "CreateRouteTable": about("VpcId"),
+        "CreateSecurityGroup": about("VpcId") | {"GroupName": "preflight", "GroupDescription": "preflight"},
+        "CreateSubnet": about("VpcId") | {"CidrBlock": "172.20.0.0/24"},
+        "CreateTags": {"ResourceId_1": made_up["VpcId"], "Tag_1_Key": "Name", "Tag_1_Value": "preflight"},
+        "CreateVpc": {"CidrBlock": "172.20.0.0/24"},
+        "DisableSerialConsoleAccess": {},
+        "ImportKeyPair": {"KeyName": "preflight", "PublicKeyMaterial": "cHJlZmxpZ2h0"},
+        "ModifyInstanceAttribute": about("InstanceId") | {"DisableApiTermination_Value": "true"},
+        "ModifyInstanceMetadataOptions": about("InstanceId") | {"HttpTokens": "required"},
+        "ModifyNetworkInterfaceAttribute": about("NetworkInterfaceId") | {"Description_Value": "preflight"},
+        "ModifyVolume": about("VolumeId") | {"Size": "100"},
+        "RevokeSecurityGroupEgress": about("GroupId") | rule,
+        "RevokeSecurityGroupIngress": about("GroupId") | rule,
+        "RunInstances": {"InstanceType": kind, "ImageId": image, "MinCount": "1", "MaxCount": "1"},
+        "StartInstances": {"InstanceId_1": made_up["InstanceId"]},
+        "StopInstances": {"InstanceId_1": made_up["InstanceId"]},
+    }
+    missing, problems = [], []
+    for action, parameters in dry_runs.items():
+        _, text = ec2(keys, action, DryRun="true", **parameters)
+        code = tag(text, "Code")
+        if code == "UnauthorizedOperation":
+            missing.append(f"ec2:{action}")
+        elif action == "RunInstances" and code not in ("DryRunOperation", "MissingInput", "VPCIdNotSpecified"):
+            problems.append(f"AWS wouldn't start a {kind}: {tag(text, 'Message') or code}")
+    if missing:
+        problems.insert(0, f"{AWS_USER} may not: {', '.join(missing)}. Give it {AWS_POLICY} as it is")
+    return problems
+
+
+def amazon(keys):
+    status, text = aws(
+        keys, "sts", f"sts.{AWS_REGION}.amazonaws.com", {"Action": "GetCallerIdentity", "Version": "2011-06-15"}
+    )
+    if status != 200:
+        return [f"AWS doesn't know AWS_ACCESS_KEY_ID with AWS_SECRET_ACCESS_KEY ({tag(text, 'Code') or status})"]
+    arn, account = tag(text, "Arn"), tag(text, "Account")
+    if arn.endswith(":root"):
+        return ["these are the root user's keys, which can do anything to the account: delete them (Security credentials "
+                f"> Access keys) and make the IAM user {AWS_USER} its own"]
+    if not arn.endswith(f":user/{AWS_USER}"):
+        return [f"these are the keys of {arn.rpartition(':')[2]}, not of the IAM user {AWS_USER}"]
+
+    problems = []
+    status, text = aws(keys, "freetier", "freetier.us-east-1.api.aws", {}, "AWSFreeTierService.GetAccountPlanState",
+                       region="us-east-1", version="1.0")
+    plan = json.loads(text).get("accountPlanType") if status == 200 else None
+    if plan == "FREE":
+        problems.append("the account is on AWS's Free plan, which closes it and its server when the credit is used or "
+                        "after six months: upgrade it to the Paid plan (the credit is still spent first)")
+    elif plan != "PAID":
+        by_hand.append("AWS didn't say which plan the account is on: look yourself that it's the Paid plan, as the "
+                       "runbook's section says, before launching")
+
+    kind = aws_default("aws_instance_type")
+    _, text = ec2(keys, "DescribeInstanceTypeOfferings", LocationType="availability-zone",
+                  Filter_1_Name="instance-type", Filter_1_Value_1=kind)
+    if tag(text, "Code"):
+        problems.append(f"{AWS_USER} may not read Mumbai's servers ({tag(text, 'Code')}). Give it {AWS_POLICY} as it is")
+        return problems
+    if not tag(text, "location"):
+        problems.append(f"Mumbai has no {kind}: choose another type in infra/variables.tf (ADR 0080 says what it must be)")
+        return problems
+
+    name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+    status, text = aws(keys, "ssm", f"ssm.{AWS_REGION}.amazonaws.com", {"Name": name}, "AmazonSSM.GetParameter")
+    if status != 200:
+        problems.append(f"{AWS_USER} may not read Ubuntu's newest image (ssm:GetParameter). Give it {AWS_POLICY} as it is")
+    else:
+        problems += may_make_the_server(keys, kind, json.loads(text)["Parameter"]["Value"])
+    status, text = aws(keys, "budgets", "budgets.amazonaws.com", {"AccountId": account, "BudgetName": "idleo-credit-used"},
+                    "AWSBudgetServiceGateway.DescribeBudget", region="us-east-1")
+    if status == 403 or "AccessDenied" in text:
+        problems.append(f"{AWS_USER} may not read our budgets (budgets:ViewBudget). Give it {AWS_POLICY} as it is")
+
+    _, text = ec2(keys, "DescribeInstanceTypes", InstanceType_1=kind)
+    needed = int(tag(text, "defaultVCpus") or 0)
+    quota = None
+    for action in ("GetServiceQuota", "GetAWSDefaultServiceQuota"):
+        status, text = aws(keys, "servicequotas", f"servicequotas.{AWS_REGION}.amazonaws.com",
+                           {"ServiceCode": "ec2", "QuotaCode": AWS_VCPU_QUOTA}, f"ServiceQuotasV20190624.{action}")
+        if status == 200:
+            quota = json.loads(text)["Quota"]["Value"]
+            break
+    if quota is None:
+        problems.append(f"{AWS_USER} may not read the account's quotas (servicequotas:GetServiceQuota). Give it "
+                        f"{AWS_POLICY} as it is")
+    elif quota < needed:
+        problems.append(
+            f"the account may run {quota:g} vCPUs in Mumbai and the server needs {needed}: ask for {needed} in Service "
+            'Quotas > AWS services > Amazon EC2 > "Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances" '
+            "> Request increase at account level (region Mumbai); AWS answers by email, often within a day"
+        )
+    return problems
+
+
 # --- The checks: each a list of what's wrong, as words that say what to do ---
 
 
@@ -152,6 +342,10 @@ def cloudflare_token(keys):
             problems.append(f"Cloudflare lists no token permission called {', '.join(missing)}: "
                             "scripts/go-online/accounts.py names them")
     return problems
+
+
+# What a check can't settle itself, printed under its section: it doesn't hold a launch up.
+by_hand = []
 
 
 def digitalocean(keys):
@@ -307,6 +501,21 @@ def github(keys):
     return []
 
 
+# The server's account is the chosen provider's alone (ADR 0080): nothing is asked of the other, or for its keys.
+SERVERS = {
+    "aws": (
+        {"AWS_ACCESS_KEY_ID": r"AKIA[A-Z0-9]{16}", "AWS_SECRET_ACCESS_KEY": r"[A-Za-z0-9/+]{40}"},
+        lambda keys, folder: amazon(keys),
+    ),
+    "digitalocean": (
+        {"DIGITALOCEAN_TOKEN": r"dop_v1_[0-9a-f]{64}"},
+        lambda keys, folder: digitalocean(keys),
+    ),
+}
+PROVIDER = setting("IDLEO_SERVER_PROVIDER")
+if PROVIDER not in SERVERS:
+    raise SystemExit(f"IDLEO_SERVER_PROVIDER in deploy/domain.env must be {' or '.join(SERVERS)}, not {PROVIDER}")
+
 # The runbook's section, the keys it needs with what each looks like, and the check once they're all there.
 SECTIONS = (
     (
@@ -314,7 +523,7 @@ SECTIONS = (
         {"CLOUDFLARE_ACCOUNT_ID": r"[0-9a-f]{32}", "CLOUDFLARE_API_TOKEN": r"[A-Za-z0-9_-]{40,}"},
         lambda keys, folder: the_domain(keys) + cloudflare_token(keys),
     ),
-    ("The server's account", {"DIGITALOCEAN_TOKEN": r"dop_v1_[0-9a-f]{64}"}, lambda keys, folder: digitalocean(keys)),
+    ("The server's account", *SERVERS[PROVIDER]),
     ("The private network", {"TAILSCALE_AUTH_KEY": r"tskey-auth-.+"}, lambda keys, folder: []),
     (
         "Sign-in",
@@ -355,9 +564,12 @@ def check(path):
     wrong = 0
     for section, needed, ask in SECTIONS:
         problems = []
+        by_hand.clear()
         for name, pattern in needed.items():
             value = keys.get(name, "")
-            if not value:
+            if name not in keys:
+                problems.append(f"{name} is missing: add the line {name}= with it to private/go-online/keys.env")
+            elif not value:
                 problems.append(f"{name} is missing")
             elif not re.fullmatch(pattern, value):
                 problems.append(f"{name} doesn't look right")
@@ -374,6 +586,8 @@ def check(path):
                 print(f"           - {problem}")
         else:
             print(f"  ready  {section}")
+        for note in by_hand:
+            print(f"           ! {note}")
     return 1 if wrong else 0
 
 

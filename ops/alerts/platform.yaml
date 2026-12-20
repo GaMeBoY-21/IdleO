@@ -18,7 +18,7 @@ groups:
 
       # The API's errors and speed are alerted on as their error budgets burn (slo.yaml, ADR 0076).
       - alert: DiskFilling
-        # The server's disk, as each instance sees it (the database shares the droplet's disk).
+        # The server's disk, as each instance sees it (the database shares it).
         expr: max by (instance) (1 - disk_free_bytes{job="control-plane"} / disk_total_bytes{job="control-plane"}) > 0.8
         for: 10m
         labels:

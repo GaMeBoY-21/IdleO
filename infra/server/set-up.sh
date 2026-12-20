@@ -20,6 +20,15 @@ systemctl enable --now idleo-firewall.service
 systemctl restart systemd-journald.service
 systemctl enable --now idleo-keep-logs.timer
 
+# The other ways in that Canonical's image for AWS comes with (ADR 0080), which nothing here uses: Session Manager's agent
+# and EC2 Instance Connect's keys. Elsewhere there's nothing to take away.
+if command -v snap >/dev/null && snap list amazon-ssm-agent >/dev/null 2>&1; then snap remove --purge amazon-ssm-agent; fi
+if dpkg-query -W ec2-instance-connect >/dev/null 2>&1; then
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq ec2-instance-connect
+  systemctl daemon-reload
+  systemctl try-restart ssh.service
+fi
+
 # k3s itself, checked against the release's own checksums; its installer only writes the service.
 download="$(mktemp -d)"
 trap 'rm -rf "$download"' EXIT

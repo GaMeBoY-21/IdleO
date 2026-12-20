@@ -1,6 +1,6 @@
 # The server's logs, kept 180 days
 
-India's CERT-In directions (April 2022) ask anyone running a service in India to keep its systems' logs for a rolling 180 days, in India. Production's server is in Bengaluru (ADR 0069), and keeps them there:
+India's CERT-In directions (April 2022) ask anyone running a service in India to keep its systems' logs for a rolling 180 days, in India. Production's server is in India at either provider (Mumbai at AWS, Bengaluru at DigitalOcean; ADR 0080), and keeps them there:
 
 | What | Where on the server | Kept |
 | --- | --- | --- |

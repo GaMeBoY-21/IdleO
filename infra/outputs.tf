@@ -4,9 +4,14 @@ output "domain" {
   value = local.domain
 }
 
+output "provider" {
+  description = "Whose server it is (deploy/domain.env)"
+  value       = local.provider
+}
+
 output "server_address" {
   description = "The server's public address, which deploy/clusters/production/server.env holds"
-  value       = digitalocean_droplet.production.ipv4_address
+  value       = local.server_address
 }
 
 output "r2" {

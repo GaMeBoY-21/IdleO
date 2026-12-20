@@ -1,12 +1,23 @@
-# Production's one server for the pilot (ADR 0069): a DigitalOcean droplet in Bangalore, which makes itself a hardened
-# k3s server as it first boots (cloud-init.yaml.tftpl).
+# Production's one server for the pilot (ADR 0069), which makes itself a hardened k3s server as it first boots
+# (cloud-init.yaml.tftpl). Whose machine it is, is one setting (ADR 0080): aws.tf or digitalocean.tf makes it, never both.
 
 locals {
+  # The one place the provider is written. Anything but these two names fails the plan.
+  provider        = regex("(?m)^IDLEO_SERVER_PROVIDER=(aws|digitalocean)$", file("${path.module}/../deploy/domain.env"))[0]
+  on_aws          = local.provider == "aws" ? 1 : 0
+  on_digitalocean = local.provider == "digitalocean" ? 1 : 0
+
+  # Its name at the provider, its hostname, and its name on the private network (scripts/go-online/lib.sh).
+  server_name = "idleo-production"
+  # What the API's and the agents' DNS records point at.
+  server_address = one(concat(aws_eip.production[*].public_ip, digitalocean_droplet.production[*].ipv4_address))
+
   k3s = "${path.module}/../deploy/k3s"
 
   # What the server is told as it's made. It holds no secret: anything on the server can read it back from the metadata
-  # address for as long as the droplet lives.
+  # address for as long as it lives.
   user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
+    server_name   = local.server_name
     k3s_config    = file("${local.k3s}/server/config.yaml")
     sysctl        = file("${local.k3s}/server/sysctl.conf")
     traefik       = file("${local.k3s}/server/traefik.yaml")
@@ -21,39 +32,4 @@ locals {
     logs_timer    = file("${path.module}/server/idleo-keep-logs.timer")
     journald      = file("${path.module}/server/journald.conf")
   })
-}
-
-resource "digitalocean_ssh_key" "operator" {
-  name       = "idleo-production"
-  public_key = var.ssh_public_key
-}
-
-resource "digitalocean_droplet" "production" {
-  name   = "idleo-production"
-  region = "blr1"
-  size   = var.droplet_size
-  image  = "ubuntu-24-04-x64"
-
-  ssh_keys  = [digitalocean_ssh_key.operator.id]
-  user_data = local.user_data
-
-  # IPv4 only: the firewall, the pods' network policies and the certificate's DNS records are all written for it.
-  ipv6 = false
-  # DigitalOcean's agents aren't needed: Grafana Cloud watches the server, and their web console needs SSH open to them.
-  droplet_agent = false
-  monitoring    = false
-
-  lifecycle {
-    # It holds the database: never destroyed or made again by an apply. A change to what it's told as it's made doesn't
-    # reach a server that is already running (docs/runbooks/going-online.md, "Changing the server").
-    prevent_destroy = true
-    ignore_changes  = [user_data, ssh_keys, image]
-  }
-}
-
-resource "digitalocean_project" "production" {
-  name        = "IdleO"
-  purpose     = "Service or API"
-  environment = "Production"
-  resources   = [digitalocean_droplet.production.urn]
 }

@@ -1,7 +1,36 @@
+# Only the chosen provider's keys are needed (IDLEO_SERVER_PROVIDER, deploy/domain.env): scripts/go-online/tofu.sh gives
+# them, and stops if they're missing.
+variable "aws_access_key_id" {
+  description = "The access key of the IAM user idleo-opentofu, which has aws-policy.json and nothing else"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "aws_secret_access_key" {
+  description = "Its secret"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "alerts_to" {
+  description = "Who AWS emails as its credit is used up (ALERTS_TO in the keys file)"
+  type        = string
+  default     = ""
+}
+
 variable "digitalocean_token" {
   description = "DigitalOcean's API token (docs/runbooks/going-online.md has its scopes)"
   type        = string
   sensitive   = true
+  default     = ""
+}
+
+variable "made_up_keys" {
+  description = "Set by scripts/go-online/tofu.sh check alone: plan without asking AWS anything"
+  type        = bool
+  default     = false
 }
 
 variable "cloudflare_api_token" {
@@ -42,8 +71,24 @@ variable "setup_from" {
   }
 }
 
-# The smallest droplet that holds the measured peak, 5.3 GiB, with 30% to spare, 6.9 GiB (docs/reference/capacity.md):
-# 4 vCPU and 8 GB (ADR 0069).
+# The cheapest x86 server in Mumbai that fits (ADR 0080): the measured memory at its peak, 5.3 GiB, with 30% to spare,
+# 6.9 GiB; the CPU production's pods reserve, 2.3 at rest and 2.8 during a release, which leaves pods unscheduled on 2
+# vCPU; and no CPU credits to run out of. 4 vCPU and 8 GiB. Changing it stops the server for a few minutes.
+variable "aws_instance_type" {
+  description = "The EC2 instance's type"
+  type        = string
+  default     = "c6a.xlarge"
+}
+
+# A year of production (ADR 0080): the database's three copies, its backups' working space, images and 180 days of logs,
+# under the 80% at which DiskFilling pages. It can grow while the server runs, and never shrink.
+variable "aws_disk_gb" {
+  description = "The EC2 instance's disk, in GB"
+  type        = number
+  default     = 100
+}
+
+# The smallest droplet that fits the same (ADR 0069): 4 vCPU and 8 GB.
 variable "droplet_size" {
   description = "The droplet's size"
   type        = string

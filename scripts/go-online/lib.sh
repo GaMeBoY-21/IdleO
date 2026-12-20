@@ -16,6 +16,16 @@ stop() { printf 'go-online: STOPPED: %s\n' "$*" >&2; exit 1; }
 # The domain, from the one place it's written (ADR 0069).
 domain() { sed -n 's/^IDLEO_DOMAIN=//p' "$root/deploy/domain.env"; }
 
+# Whose server production runs on, from the one place it's written (ADR 0080): aws or digitalocean.
+provider() {
+  local chosen
+  chosen="$(sed -n 's/^IDLEO_SERVER_PROVIDER=//p' "$root/deploy/domain.env")"
+  case "$chosen" in
+    aws | digitalocean) printf '%s\n' "$chosen" ;;
+    *) stop "IDLEO_SERVER_PROVIDER in deploy/domain.env must be aws or digitalocean, not \"$chosen\"" ;;
+  esac
+}
+
 # The value of $1 in the file $2 (the keys file when not given), without the quotes round it; nothing if it isn't there. The
 # file is read, never run.
 key() {
@@ -46,7 +56,7 @@ private_folder() {
     stop "refusing to write keys: $online isn't gitignored"
 }
 
-# The server over the private network. Its name there is the droplet's own.
+# The server over the private network. Its name there is its own (infra/server.tf).
 server_name=idleo-production
 tailscale_cli() {
   local candidate

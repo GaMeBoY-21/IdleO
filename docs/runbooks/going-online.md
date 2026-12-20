@@ -1,6 +1,6 @@
 # Going online (by the product owner)
 
-How production goes online, start to finish (ADR 0069): one DigitalOcean server in Bangalore running k3s, the four sites on Cloudflare Pages, and the files in R2. You do the parts that need an account, a key or a payment. You type each key yourself into the gitignored files named below. One command does the rest:
+How production goes online, start to finish (ADR 0069): one server in India running k3s, at AWS in Mumbai or DigitalOcean in Bangalore as one setting says (ADR 0080), the four sites on Cloudflare Pages, and the files in R2. You do the parts that need an account, a key or a payment. You type each key yourself into the gitignored files named below. One command does the rest:
 
 ```sh
 scripts/go-online/preflight.sh     # what's still missing, in order; run it as often as you like
@@ -11,12 +11,22 @@ scripts/go-online/launch.sh        # once preflight says ready: about two hours
 
 **The pilot (ADR 0070)** is the first one or two months: invited friends, on free credit, with no money in or out. So production doesn't need Razorpay, RazorpayX, phone sign-in or a code-signing certificate yet, and preflight doesn't ask for them. `IDLEO_PILOT=true` in `deploy/clusters/production/server.env` makes its database start with top-ups and payouts paused, which can't run again until their provider's keys are set, and builds the sites without phone sign-in. Sign-up is invite-only, as production always is. The console says what's off beside India ("Free credit only · payouts off"); renters' Credit page and hosts' Earnings say it in their own words. going-live-payments.md is what ends it.
 
-**What it costs:** the droplet, $48 a month (Basic, 4 vCPU, 8 GB, 160 GB in BLR1; digitalocean.com/pricing/droplets, read 2026-12-10), plus the domain. Everything else runs on free plans: Cloudflare (DNS, Pages, the WAF, R2 up to 10 GB), Tailscale, Firebase (up to 50,000 monthly users), Resend (100 emails a day), Grafana Cloud and UptimeRobot.
+**What it costs:** the server, plus the domain. Prices are before tax.
+
+| | AWS, Mumbai (read 2026-12-20) | DigitalOcean, Bangalore (read 2026-12-10) |
+| --- | --- | --- |
+| The server | $68.26: `c6a.xlarge`, 4 vCPU, 8 GiB, $0.0935 an hour (aws.amazon.com/ec2/pricing/on-demand) | $48: Basic, 4 vCPU, 8 GB (digitalocean.com/pricing/droplets) |
+| Its disk | $9.12: gp3, 100 GB at $0.0912 (aws.amazon.com/ebs/pricing) | 160 GB, included |
+| Its public address | $3.65: $0.005 an hour (aws.amazon.com/vpc/pricing) | Included |
+| Data out | The first 100 GB a month free, then $0.1093 a GB (aws.amazon.com/ec2/pricing/on-demand, "Data Transfer") | Included, up to the droplet's allowance |
+| **A month** | **About $81**, paid from the free credit while it lasts: $200 is about two and a half months | **$48** |
+
+Everything else runs on free plans: Cloudflare (DNS, Pages, the WAF, R2 up to 10 GB), Tailscale, Firebase (up to 50,000 monthly users), Resend (100 emails a day), Grafana Cloud and UptimeRobot.
 
 **The order:**
 
 1. The domain, and Cloudflare's keys.
-2. DigitalOcean's token.
+2. The server's account: AWS's, or DigitalOcean's.
 3. Tailscale's key.
 4. Firebase's authorised domains and the service account's key.
 5. Resend's domain and key.
@@ -67,6 +77,34 @@ Preflight checks each permission by asking Cloudflare for what it would need it 
 
 ## The server's account
 
+Whose server production runs on is one setting: `IDLEO_SERVER_PROVIDER` in `deploy/domain.env`, `aws` (Mumbai; what it says now) or `digitalocean` (Bangalore) (ADR 0080). Do only the chosen one's part below; preflight asks for nothing of the other's. Choose before the first launch: afterwards it's a move ("Moving to the other provider", below).
+
+### AWS
+
+1. **Make the account with the advanced sign-up.** AWS has two since September 2026, and its ordinary one (signing in with Google or an email) puts an account with an Indian address in Sydney, with no choice of region. Our logs have to stay in India. On the sign-up page, choose **Sign up for AWS (advanced)** (docs.aws.amazon.com/accounts/latest/reference/getting-started.html links to it), with a root email address, an Indian address and a card (AWS India takes ₹2 and gives it back). When it asks for a plan, choose **Paid**. A new customer's credit is the same on either plan, and is spent first.
+   - **If the account is already there,** look at the region menu at the top right of the console. If it offers **Asia Pacific (Mumbai)**, it's an ordinary account: carry on. If not, it's the new kind: at settings.aws.com, **Billing → Upgrade**, then **Projects →** activate **advanced features**, which opens every region. That can't be undone, and no more credit can be earned afterwards, so do step 3 first.
+2. **The Paid plan.** On the Free plan AWS closes the account, with the server in it, when the credit is used or after six months. On the console's home page, the **Cost and usage** box shows the plan: if it says Free, press **Upgrade plan**. Preflight checks it too, and says so if AWS won't tell it. **Set no spend limit** (settings.aws.com offers one): at the limit AWS stops the server until the next month.
+3. **The credit.** $100 comes with the account. Up to $100 more is earned at $20 each in the console home's **Explore AWS** box (filter: Earn AWS credits): launching and terminating an EC2 instance, setting up a budget, a Lambda function, a Bedrock prompt, and a database or an Amplify app. Terminate and delete whatever they made. "AWS's credit", below, says how long it lasts.
+4. **The root user:** sign in as root once, then **your name (top right) → Security credentials → Multi-factor authentication → Assign MFA device**. If there's anything under **Access keys**, delete it: the root user's keys are never used, and preflight refuses them.
+5. **The region:** in the menu at the top right, **Asia Pacific (Mumbai) ap-south-1**, before anything below.
+6. **The policy:** **IAM → Policies → Create policy → JSON**. Replace what's there with the whole of `infra/aws-policy.json`, **Next**, name it `idleo-opentofu`, **Create policy**. It can make and change the server in Mumbai, and delete nothing.
+7. **The user:** **IAM → Users → Create user**, named `idleo-opentofu` exactly. Leave console access off. **Next → Attach policies directly →** tick `idleo-opentofu` **→ Next → Create user**.
+8. **Its key:** open the user **→ Security credentials → Access keys → Create access key → Application running outside AWS**. Copy the two values into `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the keys file. The secret is shown once. If the keys file was made before these lines existed, add them.
+9. **The quota:** a new account may be allowed fewer CPUs than the server's 4. Preflight says so. If it does: **Service Quotas → AWS services → Amazon Elastic Compute Cloud (Amazon EC2) → Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances → Request increase at account level**, value 4 or more, with the region still Mumbai. AWS answers by email, usually within a day or two.
+
+The budgets that watch the credit aren't yours to make: `launch.sh` makes them, and they email `ALERTS_TO`. The server gets no password SSH would take and no SSH from the internet. If you ever need to get in with Tailscale down, see "In an emergency" below.
+
+### AWS's credit
+
+The server costs about **$81 a month** (the table above), so $200 lasts **about two and a half months**, and the first $100 about five weeks. The credit also has an end date of its own: AWS's pages say both 6 and 12 months from opening the account, so read it off the page.
+
+- **How much is left:** **Billing and Cost Management → Credits** (or settings.aws.com → **Billing → Credits remaining**): the amount, and the day it expires.
+- **What warns you:** two budgets (`infra/aws-budget.tf`, **Billing and Cost Management → Budgets**). `idleo-credit-used` adds up everything since December 2026 at full price, credit left out, and emails at $50, $100, $150 and $180. A budget left at its defaults counts credit as money off, and would see nothing until the first bill. `idleo-charged` is the other way round: credit taken off, so it emails once a month has really cost more than $1. AWS works both out from bills it updates about once a day, so an email can be a day late.
+- **When the $150 email comes** (or the $50 one, if only the first $100 was earned), about two to three weeks are left: decide whether to pay AWS or move to DigitalOcean at $48 a month ("Moving to the other provider", below).
+- **Nothing stops by itself** when the credit ends: the Paid plan charges the card.
+
+### DigitalOcean
+
 1. **Make the account** at digitalocean.com and add a card. The droplet is billed by the hour, up to $48 a month.
 2. **The token:** in the control panel, **API** in the left menu (cloud.digitalocean.com/account/api/tokens) → **Tokens → Generate New Token**. Name it `idleo-opentofu`, choose an expiry (90 days at most is sensible: a new token is a new line in the keys file), and choose **Custom Scopes**:
    - **droplet:** create, read, update, delete. It adds the read scopes it needs, such as regions, sizes, actions, images, snapshots and VPCs: leave them on;
@@ -85,7 +123,7 @@ SSH and the Kubernetes API are closed to the internet. You reach them over Tails
 
 1. **Make the account** at tailscale.com, with the same Google account you use for the rest, and install Tailscale on this Mac (above).
 2. **The key the server joins with:** in the admin console, the **Keys** page (login.tailscale.com/admin/settings/keys) → **Generate auth key**. Leave Reusable off and Ephemeral off. Set its expiry to the days until launch, and turn on Pre-approved if it's offered (only shown when device approval is on). Copy it (`tskey-auth-…`) into `TAILSCALE_AUTH_KEY`. It's used once, and only ever sent to the server over SSH.
-3. **After launch** (it's on the checklist): in **Machines**, open `idleo-production`'s **⋯** menu, then **Disable key expiry**. Otherwise the server drops off the private network after 180 days, and only the Recovery Console reaches it.
+3. **After launch** (it's on the checklist): in **Machines**, open `idleo-production`'s **⋯** menu, then **Disable key expiry**. Otherwise the server drops off the private network after 180 days, and only the way in under "In an emergency" reaches it.
 
 ## Sign-in
 
@@ -107,7 +145,7 @@ Resend, as email.md says, on `mail.<domain>`.
 3. **API Keys → Create API key:** Sending access, domain `mail.<domain>` only. Copy it (`re_…`) into `RESEND_API_KEY`.
 4. **Webhooks → Add endpoint:** `https://api.<domain>/v1/email-events/resend`, events `email.bounced` and `email.complained`. It's fine that the address doesn't answer yet. Copy its signing secret (`whsec_…`) into `RESEND_WEBHOOK_SECRET`.
 
-DigitalOcean blocks the usual mail ports (25, 465 and 587), so production sends on Resend's port 2587 (`deploy/clusters/production/idleo/values.yaml`). Preflight logs in there with the key.
+DigitalOcean blocks the usual mail ports (25, 465 and 587) and AWS blocks 25, so production sends on Resend's port 2587 at either (`deploy/clusters/production/idleo/values.yaml`). Preflight logs in there with the key.
 
 ## Alerts
 
@@ -169,7 +207,7 @@ It runs eight steps in order. Each can run again, and anything already done is l
 | Step | What it does | About |
 | --- | --- | --- |
 | 1. preflight | Everything above, once more | 1 min |
-| 2. server | OpenTofu makes the droplet, its firewall, the DNS, HTTPS, WAF and rate rules, the Pages projects and the R2 buckets with their tokens. It shows the plan first, and refuses one that deletes or replaces anything. The server sets itself up as a hardened k3s server. SSH is open to this Mac's address alone until the server joins Tailscale, then closed again. Then it checks the server's settings (`check-server.sh`), runs the CIS benchmark (`kube-bench.sh`), and checks from outside that only 80, 443 and 9443 answer | 15 min |
+| 2. server | OpenTofu makes the server at the chosen provider, its firewall, the DNS, HTTPS, WAF and rate rules, the Pages projects and the R2 buckets with their tokens. It shows the plan first, and refuses one that deletes or replaces anything. The server sets itself up as a hardened k3s server. SSH is open to this Mac's address alone until the server joins Tailscale, then closed again. Then it checks the server's settings (`check-server.sh`), runs the CIS benchmark (`kube-bench.sh`), and checks from outside that only 80, 443 and 9443 answer | 15 min |
 | 3. deploy | Writes the server's address, whether its countries start closed and the encrypted Secrets (`secrets.sh`), commits them and pushes to main after the fast checks. It gives the cluster its age key and starts Flux, then waits for the pinned release, its canary, Flux's report of it on the commit on GitHub, the API's certificate from Let's Encrypt, and `https://api.<domain>` answering | 30 min |
 | 4. security | `security-test.sh`: attacks from a broken-into pod, which must all fail. Every check must pass, the signed-image checks among them, and nothing is excused: a run with a rehearsal's settings (`IDLEO_SERVER_EXEC`, `IDLEO_ONLINE`, `CURL_HOME`) is refused before any step. It kills pods on purpose, so it runs before anyone uses production. The table is kept in `private/go-online/security-test.txt` | 20 min |
 | 5. backups | Waits for the database's first backup in R2, restores it beside the live one, timed, checks its money adds up (`verify-ledger.sh`), and removes the copy | 20 min |
@@ -186,9 +224,11 @@ It runs eight steps in order. Each can run again, and anything already done is l
 It printed what failed and what to do, and the step to carry on from: `scripts/go-online/launch.sh --from <step>`. By step:
 
 - **2, OpenTofu refused or stopped partway:** the whole of it is in `private/go-online/tofu/plan.log` or `apply.log`. A refused permission names the token that lacks it (above). Running it again carries on.
-- **2, the server didn't finish setting itself up:** `scripts/go-online/cluster.sh ssh` (or, before Tailscale, the Recovery Console), then `less /var/log/cloud-init-output.log`.
+- **2, the server didn't finish setting itself up:** `scripts/go-online/cluster.sh ssh` (or, before Tailscale, the way in under "In an emergency"; at AWS, **EC2 → Instances → idleo-production → Actions → Monitor and troubleshoot → Get system log** shows it with no way in at all), then `less /var/log/cloud-init-output.log`.
 - **2, it couldn't join Tailscale:** the auth key was used or expired. Make a new one, put it in the keys file, and run step 2 again.
-- **2, a port is open that shouldn't be:** look at the droplet's firewall in DigitalOcean (**Networking → Firewalls → idleo-production**), and at `infra/firewall.tf`.
+- **2, a port is open that shouldn't be:** look at the server's firewall at AWS (**EC2 → Security Groups → idleo-production → Inbound rules**) or DigitalOcean (**Networking → Firewalls → idleo-production**), and at `infra/firewall.tf`.
+- **2, AWS wouldn't start the server:** `apply.log` says why. `VcpuLimitExceeded` is the quota ("The server's account", step 9). `InsufficientInstanceCapacity` means that part of Mumbai has none free just now: run step 2 again in an hour. `UnauthorizedOperation` means the policy isn't `infra/aws-policy.json` as it is.
+- **2, it says production's server is at the other provider:** `IDLEO_SERVER_PROVIDER` was changed after the server was made. Put it back, or do the move ("Moving to the other provider").
 - **3, the release isn't up:** `scripts/go-online/cluster.sh kubectl -n flux-system get kustomizations`, then deploying.md, "A failed canary".
 - **3, Flux hasn't reported to GitHub:** `scripts/go-online/cluster.sh kubectl -n flux-system describe alert github` and `… logs deploy/notification-controller`. Usually the token in `GITHUB_STATUS_TOKEN` can't write commit statuses (above).
 - **3, no certificate:** `scripts/go-online/cluster.sh kubectl -n idleo describe certificate`. Let's Encrypt reaches `http://api.<domain>/.well-known/acme-challenge/` through Cloudflare, so check the DNS record for `api` is there and proxied.
@@ -253,16 +293,44 @@ Until we have a code-signing certificate (`IDLEO_SIGN_CERT`, `IDLEO_SIGN_KEY`), 
 
 ## Changing the server
 
-The droplet is never made again by OpenTofu: what it was told as it first booted reaches only a new server.
+The server is never made again by OpenTofu: what it was told as it first booted reaches only a new server.
 
 - **Its firewall, DNS, Cloudflare's rules, Pages or R2:** change `infra/`, push, then `scripts/go-online/launch.sh --from 2`. It shows the plan and applies it, and refuses anything that deletes or replaces.
 - **k3s's settings** (`deploy/k3s/server/`): after pushing, copy the changed file to `/etc/rancher/k3s/` on the server (`scripts/go-online/cluster.sh ssh`), then `systemctl restart k3s`. Then check it: `scripts/go-online/cluster.sh scripts/k8s/kube-bench.sh`.
 - **k3s's version:** change it and its checksums in `infra/server/set-up.sh`, push, copy the script to `/usr/local/sbin/idleo-set-up` on the server and run it. It installs that version in place and waits for the node.
 - **Ubuntu's own updates** install by themselves (unattended-upgrades). A kernel update needs a reboot: `reboot` from the server's shell, at a quiet hour. The whole service is down for a few minutes, longer than a batch lease (2 minutes), so running jobs stop: turn maintenance mode on first, wait for the running sessions to end, and turn it off once it's back (maintenance-mode.md).
-- **A bigger droplet:** `droplet_size` in `infra/variables.tf`, then `launch.sh --from 2`. DigitalOcean resizes it in place, with the server off for a few minutes, and its disk grows too (the provider's `resize_disk`), which can't be undone: there's no going back to a smaller size. The database's volumes are folders on that disk, so they grow with it. Leave `database.storage` as it is: local-path can't resize a claim, and CloudNativePG would stop at the failed resize and make no new standby after a failover (the rehearsal on the Mac found it).
+- **A bigger server at AWS:** `aws_instance_type` in `infra/variables.tf`, then `launch.sh --from 2`. It's off for a few minutes, keeps its address and its disk, and can go back to a smaller type the same way. **A bigger disk:** `aws_disk_gb`, then `launch.sh --from 2`. It grows while the server runs; then, on the server, `growpart /dev/nvme0n1 1 && resize2fs /dev/nvme0n1p1` gives Ubuntu the room. It can never shrink.
+- **A bigger droplet at DigitalOcean:** `droplet_size` in `infra/variables.tf`, then `launch.sh --from 2`. DigitalOcean resizes it in place, with the server off for a few minutes, and its disk grows too (the provider's `resize_disk`), which can't be undone: there's no going back to a smaller size. At either, the database's volumes are folders on that disk, so they grow with it. Leave `database.storage` as it is: local-path can't resize a claim, and CloudNativePG would stop at the failed resize and make no new standby after a failover (the rehearsal on the Mac found it).
+
+## Moving to the other provider
+
+Changing `IDLEO_SERVER_PROVIDER` on running production doesn't move it: it would make a second, empty server and leave the data on the first. `launch.sh` refuses, as long as the first is in OpenTofu's state. A move is a new server with the database restored on it, about two hours with the service down, so choose a quiet day:
+
+1. **The new provider's account** and its keys in the keys file ("The server's account").
+2. **Stop new work:** turn maintenance mode on and wait for the running sessions to end (maintenance-mode.md).
+3. **Stop the old server.** First see that the database's newest change is in R2: `scripts/go-online/cluster.sh kubectl -n idleo get cluster,backups` says `Continuous archiving` is working (backups.md), and wait a minute after the last write. Then stop the server at its provider, so nothing more is written there. Don't delete it yet.
+4. **Change the setting** in `deploy/domain.env`. The privacy notice then names the other company and city: LEGAL(confirm). In the same commit have production's database start from its backups, in `deploy/clusters/production/idleo/values.yaml` (backups.md, "Reopening on the backups", says what each is): `database.recovery.from: idleo-database`, and `database.backups.name: idleo-database-2`, a name its backups never had. Push.
+5. **Let go of the old server** in OpenTofu's state, which deletes nothing. From AWS: `scripts/go-online/tofu.sh state rm $(scripts/go-online/tofu.sh state list | grep '^aws_')`. From DigitalOcean: the same with `'^digitalocean_'`.
+6. **A new Tailscale key** (the first was used up), and in Tailscale's **Machines** remove the old `idleo-production`, so the new one gets the name.
+7. **The new server:** `scripts/go-online/launch.sh --from 2`. It makes it, points the DNS at it, and starts the release on the restored database. Then the money check: `scripts/go-online/cluster.sh ops/backup/verify-ledger.sh --cluster idleo-database`.
+8. **Maintenance mode off,** `scripts/go-online/smoke.sh`, and a look at it for a few days.
+9. **Then delete the old one by hand,** or it goes on costing money. At AWS, in this order: EC2 → the instance → **Actions → Instance settings → Change termination protection** off, then **Instance state → Terminate**; **Elastic IPs → Release**; **Network Interfaces → Delete**; **VPC → Your VPCs → Delete**; the two budgets; and the IAM user's access key. At DigitalOcean: the droplet → **Destroy**, its firewall, and the API token.
 
 ## In an emergency
 
-If Tailscale is down, or the server is off it: DigitalOcean's control panel → the droplet → **Settings → Recovery Console → Launch Console**. It works whatever the network does. It asks for root's password, which the droplet doesn't have until you press **Reset Root** under the same Settings; DigitalOcean emails one. Change it at once, and once you're back in over Tailscale, lock it again (`passwd -l root`).
+If Tailscale is down, or the server is off it, both providers have a console that works whatever the network does and opens no port.
 
-If the server is lost: make a new one (`launch.sh --from 2` after taking the old droplet out of OpenTofu's state, `scripts/go-online/tofu.sh state rm digitalocean_droplet.production`), and restore the database from R2 (backups.md, "Restoring"). Then run `launch.sh --from 3`.
+**At AWS: the EC2 Serial Console.** It's off for the whole account until you turn it on.
+
+1. In the console as yourself (the root user, or an administrator; `idleo-opentofu` can't), region Mumbai: **EC2 → Dashboard → Account attributes → EC2 Serial Console → Manage → Allow → Update**.
+2. **EC2 → Instances → idleo-production → Connect → EC2 serial console → Connect**, then press Enter.
+3. Sign in as `root` with `SERVER_CONSOLE_PASSWORD` from `private/go-online/made.env` (or the password manager). `launch.sh` made it, and it works here only: SSH never takes a password.
+4. Afterwards, sign out (`exit`) and turn it off again at the same place. The next `launch.sh --from 2` turns it off too.
+
+**At DigitalOcean: the Recovery Console.** DigitalOcean's control panel → the droplet → **Settings → Recovery Console → Launch Console**. It works whatever the network does. It asks for root's password, which the droplet doesn't have until you press **Reset Root** under the same Settings; DigitalOcean emails one. Change it at once, and once you're back in over Tailscale, lock it again (`passwd -l root`).
+
+**If the server is lost,** make a new one at the same provider and start it on the database's backups in R2:
+
+1. At AWS, if the instance is still listed, terminate it (termination protection off first); its address stays and goes to the new one. At DigitalOcean, take the old droplet out of OpenTofu's state: `scripts/go-online/tofu.sh state rm 'digitalocean_droplet.production[0]'`.
+2. Put the database's two values in git, as in step 4 of "Moving to the other provider", and push.
+3. In Tailscale, remove the old `idleo-production` and make a new auth key (its step 6), then `scripts/go-online/launch.sh --from 2`, and the money check.

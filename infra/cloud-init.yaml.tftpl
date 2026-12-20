@@ -1,6 +1,12 @@
 #cloud-config
-# What production's server does as it first boots (server.tf fills in the files; ADR 0069). It holds no secret, and nothing
-# that depends on one: user data stays readable from the metadata address for the droplet's whole life.
+# What production's server does as it first boots, at either provider (server.tf fills in the files; ADR 0069, ADR
+# 0080). It holds no secret, and nothing that depends on one: user data stays readable from the metadata address for the
+# server's whole life.
+hostname: ${server_name}
+# root alone signs in, by key, as DigitalOcean's image has it: Canonical's own, which AWS uses, would make a user "ubuntu"
+# with sudo instead and refuse root.
+users: []
+disable_root: false
 package_update: true
 package_upgrade: true
 packages: [curl, gnupg, nftables]

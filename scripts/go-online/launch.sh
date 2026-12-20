@@ -33,6 +33,11 @@ fi
 steps=(preflight server deploy security backups sites alerts smoke)
 [[ "$from" =~ ^[0-9]+$ ]] && ((from >= 1 && from <= ${#steps[@]})) || stop "--from takes a step, 1 to ${#steps[@]}"
 name="$(domain)"
+provider="$(provider)"
+case "$provider" in
+  aws) server_at="an EC2 instance at AWS in Mumbai" firewall_at="AWS (EC2 → Security Groups → $server_name)" ;;
+  digitalocean) server_at="a droplet at DigitalOcean in Bangalore" firewall_at="DigitalOcean (Networking → Firewalls → $server_name)" ;;
+esac
 repository=GaMeBoY-21/IdleO
 export KUBECONFIG="$server_kubeconfig" IDLEO_CLUSTER=production
 will() { printf '    - %s\n' "$*"; }
@@ -73,6 +78,28 @@ apply_infrastructure() {
   in_tofu apply -input=false -no-color /state/launch.plan >"$online/tofu/apply.log" 2>&1 ||
     { tail -30 "$online/tofu/apply.log" >&2; stop "OpenTofu stopped partway; running launch.sh again carries on from there"; }
 }
+# Changing the provider is a move to another machine, done by hand (the runbook): with the other's server still in
+# OpenTofu's state, going on would leave production's data on one and its name on the other.
+refuse_a_switch() {
+  [[ -s "$online/tofu/production.tfstate" ]] || return 0
+  local theirs other
+  case "$provider" in
+    aws) theirs=digitalocean_droplet other=DigitalOcean ;;
+    digitalocean) theirs=aws_instance other=AWS ;;
+  esac
+  local held
+  held="$(in_tofu state list)" || stop "OpenTofu's state couldn't be read"
+  ! grep -q "^$theirs\\.production" <<<"$held" ||
+    stop "production's server is at $other, and deploy/domain.env now says $provider. That's a move, not a setting to change back and forth: docs/runbooks/going-online.md, \"Moving to the other provider\""
+}
+# AWS's serial console, the way in when the network is gone, asks for a password, and AWS has no button that makes one.
+# SSH never takes it (infra/server/sshd.conf), and the console itself stays off (infra/aws.tf).
+give_the_console_a_password() {
+  [[ "$provider" == aws ]] || return 0
+  local password
+  password="$(made SERVER_CONSOLE_PASSWORD openssl rand -hex 12)" || stop "the console's password couldn't be made"
+  printf 'root:%s\n' "$password" | on_server chpasswd || stop "the server didn't take its console's password"
+}
 reach_publicly() { ssh "${ssh_options[@]}" "root@$public_address" "$@"; }
 reach_privately() { [[ -n "$(server_private_address)" ]] && on_server true; }
 shut_the_door() {
@@ -101,17 +128,19 @@ first_way_in() {
   shut_the_door
 }
 step_server() {
-  will "make what infra/ says: the droplet, its firewall, the DNS, Cloudflare's rules, Pages' projects and R2's buckets"
+  will "make what infra/ says: $server_at, its firewall, the DNS, Cloudflare's rules, Pages' projects and R2's buckets"
   will "wait for the server to set itself up with k3s, hardened, and put it on the private network"
   will "check it (scripts/go-online/check-server.sh), then the k3s CIS benchmark (scripts/k8s/kube-bench.sh)"
   will "check from here that only what should be open is"
   if $dry_run; then in_tofu check; return; fi
   mkdir -p "$online/tofu"
+  refuse_a_switch
   if reach_privately; then
     apply_infrastructure -var 'setup_from=[]'
   else
     first_way_in
   fi
+  give_the_console_a_password
   public_address="$(in_tofu output -raw server_address)"
   on_server bash -s <scripts/go-online/check-server.sh || stop "the server isn't as it should be: each FAIL above says what"
   (umask 077 && on_server cat /etc/rancher/k3s/k3s.yaml | sed "s|https://127.0.0.1:6443|https://127.0.0.1:$tunnel_port|" >"$server_kubeconfig")
@@ -120,7 +149,7 @@ step_server() {
   local port
   for port in 22 80 443 6443 10250; do
     ! nc -z -w 5 "$public_address" "$port" 2>/dev/null ||
-      stop "port $port of the server is open to the internet: look at its firewall in DigitalOcean, and at infra/firewall.tf"
+      stop "port $port of the server is open to the internet: look at its firewall at $firewall_at, and at infra/firewall.tf"
   done
   say "only Cloudflare and the agents can reach the server"
 }
