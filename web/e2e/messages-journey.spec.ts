@@ -19,6 +19,15 @@ test.skip(
 );
 test.use({ ...laptop });
 
+/**
+ * What makes each run's words its own, in letters: a long run of digits, like a time in milliseconds, reads as a phone
+ * number to the contact check (identity.ContactHandles), which refuses the message.
+ */
+const stamp = () =>
+  Date.now()
+    .toString(36)
+    .replace(/\d/g, (digit) => "abcdefghij"[Number(digit)]!);
+
 const bearer = async (request: APIRequestContext, who: string) => ({
   Authorization: `Bearer ${await token(request, who)}`,
 });
@@ -87,7 +96,7 @@ test("a renter messages the host from the session page, and the host replies on 
   await expect(toHost).toBeVisible({ timeout: 30_000 });
   await toHost.click();
   await page.waitForURL("**/messages/**");
-  const question = `Is the session on your laptop going well? ${Date.now()}`;
+  const question = `Is the session on your laptop going well? ${stamp()}`;
   await page.getByTestId("composer").fill(question);
   await page.getByTestId("composer").press("Enter");
   const renterLines = page.getByTestId("message");
@@ -106,7 +115,7 @@ test("a renter messages the host from the session page, and the host replies on 
   const hostLines = hostPage.getByTestId("message");
   await expect(hostLines.last()).toHaveAttribute("data-mine", "no");
   await expect(hostLines.last()).toContainText(words(question));
-  const reply = `It's going fine, thanks. ${Date.now()}`;
+  const reply = `It's going fine, thanks. ${stamp()}`;
   await hostPage.getByTestId("composer").fill(reply);
   await hostPage.getByTestId("send").click();
   await expect(hostLines.last()).toHaveAttribute("data-mine", "yes");
