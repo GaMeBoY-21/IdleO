@@ -226,9 +226,12 @@ class PhoneSignInTests {
                 .andExpect(jsonPath("$.title").value("Continue with a link to your email"));
 
         // The owner's link to their own email, opened a moment later, lets them back in, and anything linked at the
-        // provider since comes off. (A token says when it signed in only to the second: one from the check's own second
-        // is earlier.)
-        clock.advance(Duration.ofSeconds(1));
+        // provider since comes off. (A token says when it signed in only to the second, so the check is put a second
+        // back: one from its own second would be earlier. Never the shared clock, which dates other tests'
+        // certificates.)
+        jdbc.update(
+                "update identity.users set number_check_since = number_check_since - interval '1 second' where id = ?",
+                user);
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + emailLink(subject, email)))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForMap("select number_check, ways_in::text from identity.users where id = ?", user))
