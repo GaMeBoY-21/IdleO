@@ -1,6 +1,6 @@
 {
-  "_about": "What the job runner (ADR 0038) looks for in a session. A process whose name is listed is FLAGGED for an admin to look at; one whose executable's SHA-256 is listed is STOPPED. A lookup of a listed pool domain (or any name below it) is answered NXDOMAIN and FLAGGED; a second in the same session STOPS it. Every entry names its source. Add to it with docs/runbooks/abuse.md; it ships inside the runner, so a new list is a new distribution.",
-  "version": "2026-10-22",
+  "_about": "What the job runner (ADR 0038) looks for in a session. A process whose name is listed is FLAGGED for an admin to look at; one whose executable's SHA-256 is listed is STOPPED. A lookup of a listed pool domain (or any name below it) is answered NXDOMAIN and FLAGGED; a second in the same session STOPS it. Every entry names its source. Add to it with docs/runbooks/abuse.md; a signed copy ships in every distribution, and a newer one is published on its own (scripts/release/blocklist.sh) and reaches running agents within minutes.",
+  "version": "2026-12-21",
   "names": [
     {
       "name": "xmrig",
@@ -68,7 +68,98 @@
       "source": "https://github.com/vanhauser-thc/thc-hydra"
     }
   ],
-  "hashes": [],
+  "hashes": [
+    {
+      "sha256": "d4eeeea12d4c0f2e9e5c1e5421c7993f2627af00521465c9ad942457e519888c",
+      "name": "xmrig 6.27.0 linux static x64",
+      "kind": "miner",
+      "source": "https://github.com/xmrig/xmrig/releases/tag/v6.27.0"
+    },
+    {
+      "sha256": "fe806d0c71a29ec4eac1d6ec63a83e404df866b6fb7c2591357b2e541a3dda7d",
+      "name": "xmrig 6.27.0 ubuntu jammy x64",
+      "kind": "miner",
+      "source": "https://github.com/xmrig/xmrig/releases/tag/v6.27.0"
+    },
+    {
+      "sha256": "26c60c577bb5c1d7b6ef6683cc76d29f4da45500f455cf82c93cceb80babd3a9",
+      "name": "xmrig 6.27.0 ubuntu noble x64",
+      "kind": "miner",
+      "source": "https://github.com/xmrig/xmrig/releases/tag/v6.27.0"
+    },
+    {
+      "sha256": "edbbef9cf19cd1ce623cb93a47b522027bab1134eff21871144b751b12558796",
+      "name": "xmrig 6.27.0 ubuntu resolute x64",
+      "kind": "miner",
+      "source": "https://github.com/xmrig/xmrig/releases/tag/v6.27.0"
+    },
+    {
+      "sha256": "4cb248c3185fa86fba03a75cef3da4b22e2411c928bc763d80e9094c7571a8c5",
+      "name": "ethminer 0.18.0 cuda 8 linux",
+      "kind": "miner",
+      "source": "https://github.com/ethereum-mining/ethminer/releases/tag/v0.18.0"
+    },
+    {
+      "sha256": "274fabc7dea01750c5f0cbb659e10f15bcbf05f304d8e50f730ddfe54b7dd255",
+      "name": "ethminer 0.18.0 cuda 9 linux",
+      "kind": "miner",
+      "source": "https://github.com/ethereum-mining/ethminer/releases/tag/v0.18.0"
+    },
+    {
+      "sha256": "30f102242d8cbc5177397b894b86f0005348daf65e32b7a3c2ff861f971d4c83",
+      "name": "cpuminer (minerd) 2.5.1 linux x86_64",
+      "kind": "miner",
+      "source": "https://github.com/pooler/cpuminer/releases/tag/v2.5.1"
+    },
+    {
+      "sha256": "2434f71db9a79ffb70703b9b67b410b3fb47e595273ad3a07825f5286da41887",
+      "name": "nbminer 42.3 linux",
+      "kind": "miner",
+      "source": "https://github.com/NebuTech/NBMiner/releases/tag/v42.3"
+    },
+    {
+      "sha256": "decd1f03573fe4b7171af8edd3c342799be4e6b4431ed8c2a6ed9c3728af5bad",
+      "name": "t-rex 0.26.8 linux",
+      "kind": "miner",
+      "source": "https://github.com/trexminer/T-Rex/releases/tag/0.26.8"
+    },
+    {
+      "sha256": "23c3719c7f949d6074fd3505928116df52de0e95e18a0a9e8c966b276b08e4ee",
+      "name": "lolminer 1.98a linux",
+      "kind": "miner",
+      "source": "https://github.com/Lolliedieb/lolMiner-releases/releases/tag/1.98a"
+    },
+    {
+      "sha256": "b71c87e4689b5f2c185d59a4ca1ff7346f9b6f941b2ea5dc7dd8afe6057ae31d",
+      "name": "teamredminer 0.10.21 linux",
+      "kind": "miner",
+      "source": "https://github.com/todxx/teamredminer/releases/tag/v0.10.21"
+    },
+    {
+      "sha256": "d0f3b8bf1aa20287db93fb4b34f88df7744ade0d5ec638b73aaa8bfc8806a7ea",
+      "name": "srbminer-multi 3.9.9 linux",
+      "kind": "miner",
+      "source": "https://github.com/doktor83/SRBMiner-Multi/releases/tag/3.9.9"
+    },
+    {
+      "sha256": "22b1c5ae9b0d6d6f45b4589548fc625221e541abac641a1648b4e8c419e373dc",
+      "name": "nanominer 3.10.0 linux",
+      "kind": "miner",
+      "source": "https://github.com/nanopool/nanominer/releases/tag/v3.10.0"
+    },
+    {
+      "sha256": "3b705f70e9a3a7020b605c7c1ea980f681ed88465c3787e5e16371a4b43fc7d5",
+      "name": "bzminer 100.99 linux",
+      "kind": "miner",
+      "source": "https://github.com/bzminer/bzminer/releases/tag/v100.99"
+    },
+    {
+      "sha256": "e2a9422678fd923bd93a771c309935a5f004a7f34d8c2e21298a5cc285ac0fbb",
+      "name": "hashcat 8.1.0 linux (hashcat.bin)",
+      "kind": "password_cracker",
+      "source": "https://github.com/hashcat/hashcat/releases/tag/v8.1.0"
+    }
+  ],
   "pools": [
     {
       "domain": "nanopool.org",

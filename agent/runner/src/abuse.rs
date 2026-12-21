@@ -518,9 +518,10 @@ mod tests {
         let list = Blocklist::built_in();
         let (names, hashes, pools) = list.counts();
         assert!(names >= 10 && pools >= 10, "{names} names, {pools} pools");
-        assert_eq!(hashes, 0, "no executable hash is listed until a source publishes one (docs/runbooks/abuse.md)");
+        // Each from a project's official release page, hashed and deleted unrun (docs/runbooks/abuse.md).
+        assert!(hashes >= 15, "{hashes} hashes");
         assert!(list.version().starts_with("2026-"), "{}", list.version());
-        assert!(!list.has_hashes());
+        assert!(list.has_hashes());
     }
 
     #[test]

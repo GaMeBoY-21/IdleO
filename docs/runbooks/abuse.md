@@ -103,8 +103,11 @@ and the runner stops a session whose program has exactly that build, whatever it
    never run them, never commit them; and put the release URL in `source` beside the hash:
    `{ "sha256": "…", "name": "xmrig 6.22.0 windows", "kind": "miner", "source": "https://github.com/xmrig/xmrig/releases/tag/v6.22.0" }`
    (the `source` must be an https address; a hash is 64 lower-case hex digits).
-   Do it on a machine that isn't a laptop that hosts. As of 2026-10-22 the list has **no hashes**: nothing stops on a hash
-   alone until someone fills them in.
+   Do it on a machine that isn't a laptop that hosts. On 2026-12-21 the list took the Linux builds of each project's latest
+   release (ADR 0081): xmrig (static and Ubuntu builds), ethminer, cpuminer, NBMiner, T-Rex, lolMiner, TeamRedMiner,
+   SRBMiner-Multi, nanominer, BzMiner and hashcat. ccminer publishes only Windows builds and Hydra only source, so they
+   have names and no hash. A job runs Linux programs, so a Windows build's hash would never match. A new release of each
+   is a new build: hash it the same way when it comes out.
 3. Bump `version` (a date), then run `cargo test -p runner abuse` from `agent/` (the file must parse, every entry needs a
    source, and a release distribution takes no test entries).
 4. Publish it: `scripts/release/blocklist.sh`. Watch **Abuse** and the `AbuseStops` alert for honest renters being stopped; if

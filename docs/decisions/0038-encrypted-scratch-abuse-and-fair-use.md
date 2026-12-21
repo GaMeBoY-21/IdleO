@@ -74,7 +74,8 @@ blocklist"). Every entry names its source. It holds 13 program names
 Hashes need the executables of each release, from each project's official release page, hashed and then deleted, never
 run, never committed. I did not do that in this round: fetching and handling live miner and cracker binaries is a step to be
 taken by a person who has decided to, in an environment prepared for it, and the list is useful (names flag, pools stop)
-without it. Until someone fills `hashes`, **nothing stops on a hash alone**, and the report says so. The tests use test
+without it. Until someone fills `hashes`, **nothing stops on a hash alone**, and the report says so. (ADR 0081 filled them,
+on 2026-12-21, with the Linux builds of each project's latest release.) The tests use test
 entries that only a development distribution's marker file (`/etc/idleo/development`) adds; a release distribution has none.
 
 **The DNS forwarder.** A job's DNS goes to its bridge gateway, where the runner answers for that session only: it refuses
