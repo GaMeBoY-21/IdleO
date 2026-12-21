@@ -42,7 +42,7 @@ use idleo_release::registry::Registry;
 use idleo_release::update_state::{Outcome, UpdateState};
 use idleo_release::wsl::fake::FakeWsl;
 use idleo_release::wsl::{Output, Runner, SystemRunner, Wsl};
-use idleo_setup::ipc::{FromPage, ToPage};
+use idleo_setup::ipc::{FromPage, Problem, ToPage};
 use idleo_setup::scrub::Identity;
 use idleo_setup::steps::{Config, Ending, Engine};
 use idleo_setup::system::{FactsRequest, Gpu, InstallEvent, Latest, Rejected, System};
@@ -519,8 +519,11 @@ async fn installed_updated_rolled_back_and_gone() {
     send.send(FromPage::SetUp).unwrap();
     let mut last = None;
     let mut page = |screen: ToPage| {
-        if let ToPage::Fix { problem, text, .. } = &screen {
-            panic!("setup stopped at {problem:?}: {text}\n{}", logs());
+        match &screen {
+            // The person's own Ubuntu is named once, and they say "Got it".
+            ToPage::Fix { problem: Problem::OtherLinuxApps, .. } => send.send(FromPage::Fix).unwrap(),
+            ToPage::Fix { problem, text, .. } => panic!("setup stopped at {problem:?}: {text}\n{}", logs()),
+            _ => {}
         }
         last = Some(screen);
     };
