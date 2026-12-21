@@ -50,8 +50,13 @@
         ? [button("Open IdleO", "open_idleo"), button("Repair", "set_up", "secondary")]
         : [button(s.unfinished ? "Repair" : "Set up", "set_up")];
       var hint = s.unfinished ? "Carries on from the step that didn't pass." : s.already_set_up ? "Repair checks everything again. Your link stays." : "About 5 minutes. Renters never see your files.";
+      // Until the programs are signed: what Windows' SmartScreen showed before this window opened, and why it's safe to go on.
+      var smartscreen = s.unsigned && !s.already_set_up
+        ? el("p", { class: "muted small", text: "Windows may have said it protected your PC: IdleO setup isn't signed with a publisher's certificate yet, so More info, then Run anyway, opens it. Everything setup downloads is checked against IdleO's own signature before it's used." })
+        : null;
       return [
         title(heading),
+        smartscreen,
         el("div", { class: "tiles" }, tiles.map(function (t) {
           return el("section", { class: "tile" }, [
             el("span", { class: "badge", "aria-hidden": "true", text: t[0] }),
@@ -83,7 +88,7 @@
     fix: function (s) {
       var final = s.button === "Close";
       // Something to know, not something wrong.
-      var told = s.problem === "other_linux_apps";
+      var told = s.problem === "other_linux_apps" || s.problem === "admin_permission" || s.problem === "metered";
       var action = s.problem === "cant_reach_idleo" || s.problem === "antivirus_blocked" ? "try_again" : "fix";
       var tone = final || s.problem === "cant_reach_idleo" || s.problem === "something_didnt_pass" ? "red" : "amber";
       var below = [];
@@ -118,10 +123,13 @@
         el("div", { class: "below" }, [diagnostics()])
       ];
     },
-    restart: function () {
+    restart: function (s) {
       return [
-        title("Windows needs one restart to finish."),
-        el("p", { id: "text", class: "muted", text: "Setup carries on by itself after you sign in again. You don't need to open it." }),
+        title(s.update_waiting ? "Windows needs a restart first." : "Windows needs one restart to finish."),
+        el("p", { id: "text", class: "muted", text: s.update_waiting
+          ? "A Windows update is waiting for it, and the Linux layer can't be turned on until it's done. Setup carries on by itself after you sign in again."
+          : "Setup carries on by itself after you sign in again. You don't need to open it." }),
+        el("p", { class: "muted small", text: "Restarting later? Choose Restart: Shut down doesn't finish it." }),
         el("div", { class: "grow" }),
         el("div", { class: "row" }, [button("Restart now", "restart_now"), button("Later", "later", "secondary")])
       ];

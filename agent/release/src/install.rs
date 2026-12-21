@@ -8,6 +8,8 @@
 //! - `HKCU\Software\Classes\idleo`: the `idleo:` address a toast opens, which the launcher turns into the right tab of
 //!   the IdleO window.
 //! - Our WSL distributions (`IdleO-…`), the data folder and the programs folder.
+//! - `%ProgramData%\IdleO\host-account.json`: which Windows account hosts on this laptop. One laptop hosts from one
+//!   account, or two accounts' agents would rent out one GPU twice; setup in another account is refused while it's there.
 //!
 //! The owner's own distributions, `.wslconfig` and anything else of theirs are never touched.
 
@@ -63,6 +65,55 @@ pub fn run_command(layout: &Layout) -> String {
 #[must_use]
 pub fn resume_command(setup_copy: &Path) -> String {
     format!("\"{}\" --resume", setup_copy.display())
+}
+
+/// Which account hosts on this laptop, as `host-account.json` holds it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HostAccount {
+    /// The Windows user name, for the words another account's setup shows.
+    pub user: String,
+    /// That account's data folder (`%LOCALAPPDATA%\IdleO`), which tells one account's install from another's.
+    pub data: PathBuf,
+}
+
+/// Notes that this account hosts on this laptop.
+///
+/// # Errors
+/// If the file can't be written.
+pub fn claim(machine: &dyn Machine, user: &str) -> io::Result<()> {
+    let layout = machine.layout();
+    fs::create_dir_all(layout.shared())?;
+    let account = HostAccount { user: user.to_owned(), data: layout.data().to_owned() };
+    let temporary = layout.shared().join("host-account.json.tmp");
+    fs::write(&temporary, serde_json::to_vec_pretty(&account).map_err(io::Error::other)?)?;
+    fs::rename(temporary, layout.host_account())
+}
+
+/// The account `host-account.json` names, if it is one of ours.
+fn our_claim(layout: &Layout) -> Option<HostAccount> {
+    let account: HostAccount = serde_json::from_slice(&fs::read(layout.host_account()).ok()?).ok()?;
+    same_folder(&account.data, layout.data()).then_some(account)
+}
+
+/// The Windows user another account of this laptop hosts as, if one does. The file outlives an account deleted without
+/// uninstalling, so it counts only while that account's data folder may still be there: gone (not found) frees the
+/// laptop; there, or unreadable because it is another person's, still holds it.
+#[must_use]
+pub fn another_account(machine: &dyn Machine) -> Option<String> {
+    let layout = machine.layout();
+    let account: HostAccount = serde_json::from_slice(&fs::read(layout.host_account()).ok()?).ok()?;
+    if same_folder(&account.data, layout.data()) {
+        return None;
+    }
+    match fs::metadata(&account.data) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        _ => Some(account.user),
+    }
+}
+
+/// Whether two folders are the same as Windows compares them: ignoring case.
+fn same_folder(a: &Path, b: &Path) -> bool {
+    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
 /// Writes the Run entry, so the launcher starts at sign-in.
@@ -138,6 +189,9 @@ pub fn inventory(machine: &dyn Machine, keep_earnings: bool) -> Vec<String> {
         for name in ours {
             list.push(format!("The Linux space {name}, with its disk"));
         }
+    }
+    if our_claim(machine.layout()).is_some() {
+        list.push("The note that this Windows account hosts on this laptop".to_owned());
     }
     if !keep_earnings {
         list.push("The earnings history kept on this laptop".to_owned());
@@ -223,6 +277,13 @@ pub fn remove_all_keeping(machine: &dyn Machine, running: Option<&Path>, keep: K
         removal.problems.push(format!("the Start-menu shortcut: {e}"));
     }
     let layout = machine.layout();
+    // Only this account's claim: another account's stays, and so does the folder it's in.
+    if our_claim(layout).is_some() {
+        if let Err(e) = remove_file(&layout.host_account()) {
+            removal.problems.push(format!("{}: {e}", layout.host_account().display()));
+        }
+        let _ = fs::remove_dir(layout.shared());
+    }
     let data_result = match keep {
         Keep::Nothing => remove_dir(layout.data()),
         Keep::Logs => remove_all_but(layout.data(), &layout.logs()),
@@ -281,6 +342,9 @@ pub fn leftovers(machine: &dyn Machine) -> Vec<String> {
     }
     if machine.shortcut_path().exists() {
         left.push("the Start-menu shortcut".to_owned());
+    }
+    if our_claim(layout).is_some() {
+        left.push(layout.host_account().display().to_string());
     }
     if let Ok(ours) = Wsl::new(machine.wsl_runner()).ours() {
         left.extend(ours);
@@ -459,6 +523,41 @@ mod tests {
         register(machine, "0.2.0", 12_000).unwrap();
         machine.registry().set(RUNONCE_KEY, RUNONCE_VALUE, &Value::Text("x".into())).unwrap();
         Wsl::new(machine.wsl_runner()).import("IdleO-0.1.0", Path::new("/disk"), Path::new("/t")).unwrap();
+        claim(machine, "Asha").unwrap();
+    }
+
+    #[test]
+    fn one_laptop_hosts_from_one_windows_account() {
+        let asha = FakeMachine::new();
+        installed(&asha);
+        let mut ravi = FakeMachine::new();
+        ravi.layout = ravi.layout.clone().sharing_with(asha.layout());
+        assert_eq!(another_account(&asha), None, "the account that hosts can repair");
+        assert_eq!(another_account(&ravi).as_deref(), Some("Asha"));
+
+        // Another account's uninstall or undo leaves the claim alone.
+        let _ = remove_all(&ravi, None);
+        assert_eq!(another_account(&ravi).as_deref(), Some("Asha"));
+        assert!(leftovers(&ravi).is_empty(), "another account's claim isn't ravi's leftover");
+
+        // Asha's uninstall frees the laptop, and leaves the shared folder empty and gone.
+        let _ = remove_all(&asha, None);
+        assert_eq!(another_account(&ravi), None);
+        assert!(!asha.layout().shared().exists());
+    }
+
+    #[test]
+    fn an_account_deleted_without_uninstalling_frees_the_laptop() {
+        let asha = FakeMachine::new();
+        installed(&asha);
+        let mut ravi = FakeMachine::new();
+        ravi.layout = ravi.layout.clone().sharing_with(asha.layout());
+        // Windows removed Asha's profile, and her data folder with it.
+        fs::remove_dir_all(asha.layout().data()).unwrap();
+        assert_eq!(another_account(&ravi), None);
+        fs::create_dir_all(ravi.layout().data()).unwrap();
+        claim(&ravi, "Ravi").unwrap();
+        assert_eq!(another_account(&asha).as_deref(), Some("Ravi"));
     }
 
     #[test]
@@ -543,6 +642,7 @@ mod tests {
             "log files",
             "Downloads",
             "IdleO-0.1.0",
+            "this Windows account hosts",
             "earnings history",
         ] {
             assert!(all.contains(expected), "{expected:?} isn't in\n{all}");

@@ -17,8 +17,10 @@ pub enum Problem {
     WindowsSMode,
     /// The processor is ARM, which IdleO doesn't support yet.
     ArmLaptop,
-    /// No NVIDIA graphics card is visible: none, or no NVIDIA driver.
+    /// An NVIDIA graphics card is in the laptop, but Windows can't use it: it's switched off, or has no driver.
     NoNvidiaGpu,
+    /// No NVIDIA graphics card at all: only Intel or AMD graphics.
+    NoNvidiaCard,
     /// An NVIDIA graphics card, but not an RTX with 8 GB.
     NoRtxGpu,
     /// The NVIDIA driver is older than we support.
@@ -29,6 +31,23 @@ pub enum Problem {
     LinuxTooOld,
     /// Nothing wrong: the owner has other Linux apps, which share Windows' Linux layer with ours (ADR 0081). Said once.
     OtherLinuxApps,
+    /// Nothing wrong: turning WSL on asks for an administrator, so the prompt is explained first. Said once, and again if it
+    /// was declined.
+    AdminPermission,
+    /// WSL is set to mirrored networking (`.wslconfig`), which the sandbox wasn't built for.
+    MirroredNetwork,
+    /// Another Windows account of this laptop hosts already: one laptop hosts from one account.
+    AnotherAccount,
+    /// This account's app folder is on a network share or inside `OneDrive`, where a WSL disk can't live.
+    AppFolderElsewhere,
+    /// The clock is too wrong for a secure connection.
+    ClockWrong,
+    /// Nothing wrong: the connection is metered, and setup says how much it downloads before it does. Said once.
+    Metered,
+    /// Windows sees the NVIDIA card, but its Linux layer doesn't.
+    GpuNotInLinux,
+    /// Windows is online, but its Linux layer can't reach the internet (a VPN or a company network, most often).
+    LinuxOffline,
     /// Not enough free disk.
     NotEnoughDisk,
     /// Running on battery.
@@ -60,20 +79,33 @@ pub struct Facts {
     pub driver: String,
     /// The owner's other Linux apps, by name.
     pub other_linux: Vec<String>,
+    /// The Windows user another account hosts as.
+    pub other_account: String,
+    /// How many GB setup still downloads.
+    pub download_gb: u64,
 }
 
 impl Problem {
     /// Every problem, for the preview and the tests.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 23] = [
         Self::WindowsTooOld,
         Self::WindowsSMode,
         Self::ArmLaptop,
         Self::NoNvidiaGpu,
+        Self::NoNvidiaCard,
         Self::NoRtxGpu,
         Self::DriverTooOld,
         Self::VirtualizationOff,
         Self::LinuxTooOld,
         Self::OtherLinuxApps,
+        Self::AdminPermission,
+        Self::MirroredNetwork,
+        Self::AnotherAccount,
+        Self::AppFolderElsewhere,
+        Self::ClockWrong,
+        Self::Metered,
+        Self::GpuNotInLinux,
+        Self::LinuxOffline,
         Self::NotEnoughDisk,
         Self::OnBattery,
         Self::AntivirusBlocked,
@@ -89,11 +121,20 @@ impl Problem {
             Self::WindowsSMode => "windows_s_mode",
             Self::ArmLaptop => "arm_laptop",
             Self::NoNvidiaGpu => "no_nvidia_gpu",
+            Self::NoNvidiaCard => "no_nvidia_card",
             Self::NoRtxGpu => "no_rtx_gpu",
             Self::DriverTooOld => "driver_too_old",
             Self::VirtualizationOff => "virtualization_off",
             Self::LinuxTooOld => "linux_too_old",
             Self::OtherLinuxApps => "other_linux_apps",
+            Self::AdminPermission => "admin_permission",
+            Self::MirroredNetwork => "mirrored_network",
+            Self::AnotherAccount => "another_account",
+            Self::AppFolderElsewhere => "app_folder_elsewhere",
+            Self::ClockWrong => "clock_wrong",
+            Self::Metered => "metered",
+            Self::GpuNotInLinux => "gpu_not_in_linux",
+            Self::LinuxOffline => "linux_offline",
             Self::NotEnoughDisk => "not_enough_disk",
             Self::OnBattery => "on_battery",
             Self::AntivirusBlocked => "antivirus_blocked",
@@ -104,6 +145,7 @@ impl Problem {
 
     /// The big words and the plain ones under them.
     #[must_use]
+    #[allow(clippy::too_many_lines)] // One arm a problem, each with its words: the whole table reads best in one place.
     pub fn words(self, facts: &Facts) -> (String, String) {
         let (title, text) = match self {
             Self::WindowsTooOld => (
@@ -119,8 +161,12 @@ impl Problem {
                 "It has an ARM processor. IdleO works on laptops with an Intel or AMD processor for now.".to_owned(),
             ),
             Self::NoNvidiaGpu => (
-                "We can't see an NVIDIA graphics card".to_owned(),
-                "IdleO needs a laptop with an NVIDIA RTX card. If this one has an NVIDIA card, install NVIDIA's driver and we'll carry on by ourselves.".to_owned(),
+                "We can't see your NVIDIA graphics card".to_owned(),
+                "It's switched off or has no driver. If your laptop's own app has a graphics mode such as Eco or Integrated, choose Standard; otherwise install NVIDIA's driver. We'll carry on by ourselves.".to_owned(),
+            ),
+            Self::NoNvidiaCard => (
+                "This laptop has no NVIDIA graphics card".to_owned(),
+                "IdleO rents out NVIDIA RTX graphics cards. Intel and AMD graphics can't run the jobs renters bring, so this laptop can't host.".to_owned(),
             ),
             Self::NoRtxGpu => (
                 "This graphics card can't run jobs yet".to_owned(),
@@ -141,6 +187,41 @@ impl Problem {
             Self::OtherLinuxApps => (
                 "You have other Linux apps".to_owned(),
                 idleo_brand::shared_layer::words(&facts.other_linux).unwrap_or_default(),
+            ),
+            Self::AdminPermission => (
+                "Windows will ask for permission".to_owned(),
+                "Turning on Windows' Linux layer needs an administrator's yes, once. If this account isn't an administrator, someone who is types their password in the box Windows shows.".to_owned(),
+            ),
+            Self::MirroredNetwork => (
+                "WSL shares Windows' network".to_owned(),
+                "WSL is set to mirrored networking, which IdleO's safe space wasn't built for. Remove networkingMode=mirrored from .wslconfig in your user folder, restart, and we'll carry on by ourselves.".to_owned(),
+            ),
+            Self::AnotherAccount => {
+                let who = if facts.other_account.is_empty() { "another account" } else { facts.other_account.as_str() };
+                (
+                    "IdleO is set up for another Windows account".to_owned(),
+                    format!("One laptop hosts from one Windows account, and here that's {who}. Sign in as {who} to host, or remove IdleO there first."),
+                )
+            }
+            Self::AppFolderElsewhere => (
+                "Your app folder isn't on this laptop".to_owned(),
+                "This Windows account keeps its app folder on a network drive or in OneDrive, and IdleO's Linux space must be on the laptop's own disk. Use an account whose folders are on this laptop.".to_owned(),
+            ),
+            Self::ClockWrong => (
+                "Your laptop's clock is wrong".to_owned(),
+                "Secure connections need the right time. Turn on Set time automatically in Windows' date and time settings, and we'll carry on by ourselves.".to_owned(),
+            ),
+            Self::Metered => (
+                "You're on a metered connection".to_owned(),
+                format!("Setup downloads about {} GB. If your data is limited, connect to Wi-Fi without a limit first; otherwise, carry on.", facts.download_gb.max(1)),
+            ),
+            Self::GpuNotInLinux => (
+                "Linux can't see your graphics card".to_owned(),
+                "Windows sees your NVIDIA card, but its Linux layer doesn't. Restart the laptop, choose Standard if its own app has a graphics mode, update NVIDIA's driver, then check again.".to_owned(),
+            ),
+            Self::LinuxOffline => (
+                "Linux apps can't reach the internet".to_owned(),
+                "Windows is online, but its Linux layer isn't. A VPN or a company network often does this: turn the VPN off or try another network, then check again.".to_owned(),
             ),
             Self::NotEnoughDisk => {
                 let drive = if facts.drive.is_empty() { "your drive" } else { facts.drive.as_str() };
@@ -185,11 +266,24 @@ impl Problem {
         match self {
             Self::WindowsTooOld | Self::LinuxTooOld => "Open Windows Update",
             Self::OtherLinuxApps => "Got it",
+            Self::AdminPermission => "Continue",
+            Self::Metered => "Download anyway",
+            Self::ClockWrong => "Open time settings",
             Self::NoNvidiaGpu | Self::DriverTooOld => "Get NVIDIA's driver",
-            Self::VirtualizationOff | Self::OnBattery => "Check again",
+            Self::VirtualizationOff
+            | Self::OnBattery
+            | Self::MirroredNetwork
+            | Self::GpuNotInLinux
+            | Self::LinuxOffline => "Check again",
             Self::NotEnoughDisk => "Open Storage settings",
             Self::AntivirusBlocked | Self::CantReachIdleo => "Try again",
-            Self::WindowsSMode | Self::ArmLaptop | Self::NoRtxGpu | Self::SomethingDidntPass => "Close",
+            Self::WindowsSMode
+            | Self::ArmLaptop
+            | Self::NoNvidiaCard
+            | Self::NoRtxGpu
+            | Self::AnotherAccount
+            | Self::AppFolderElsewhere
+            | Self::SomethingDidntPass => "Close",
         }
     }
 
@@ -200,6 +294,7 @@ impl Problem {
             Self::WindowsTooOld | Self::LinuxTooOld => Some("ms-settings:windowsupdate"),
             Self::NoNvidiaGpu | Self::DriverTooOld => Some(NVIDIA_DRIVERS),
             Self::NotEnoughDisk => Some("ms-settings:storagesense"),
+            Self::ClockWrong => Some("ms-settings:dateandtime"),
             _ => None,
         }
     }
@@ -216,13 +311,23 @@ impl Problem {
                 | Self::LinuxTooOld
                 | Self::NotEnoughDisk
                 | Self::OnBattery
+                | Self::MirroredNetwork
+                | Self::ClockWrong
         )
     }
 
     /// Whether the person has nothing to fix: the laptop can't host, and the button closes setup.
     #[must_use]
     pub fn is_final(self) -> bool {
-        matches!(self, Self::WindowsSMode | Self::ArmLaptop | Self::NoRtxGpu)
+        matches!(
+            self,
+            Self::WindowsSMode
+                | Self::ArmLaptop
+                | Self::NoNvidiaCard
+                | Self::NoRtxGpu
+                | Self::AnotherAccount
+                | Self::AppFolderElsewhere
+        )
     }
 
     /// A second, quiet link under the button, if there is one: "Show me how for my laptop".
@@ -264,6 +369,9 @@ pub enum ToPage {
         /// The demo: nothing is installed, and the page says so.
         #[serde(default)]
         demo: bool,
+        /// This build isn't signed with a code-signing certificate yet, so the page says what Windows' `SmartScreen` showed.
+        #[serde(default)]
+        unsigned: bool,
     },
     /// The steps, ticked as they go.
     Progress {
@@ -308,7 +416,11 @@ pub enum ToPage {
         message: String,
     },
     /// Windows needs one restart.
-    Restart,
+    Restart {
+        /// A Windows update is waiting for a restart, so it comes before WSL is turned on.
+        #[serde(default)]
+        update_waiting: bool,
+    },
     /// Set up.
     Done {
         /// The host waits for IdleO's check (the pilot); false when it's live.
@@ -395,7 +507,7 @@ mod tests {
     #[test]
     fn messages_round_trip_as_json() {
         let messages = [
-            ToPage::Welcome { already_set_up: false, dev_build: true, unfinished: false, demo: false },
+            ToPage::Welcome { already_set_up: false, dev_build: true, unfinished: false, demo: false, unsigned: true },
             ToPage::Fix {
                 problem: Problem::DriverTooOld,
                 title: "Your graphics driver is too old".into(),
@@ -418,7 +530,10 @@ mod tests {
             let text = serde_json::to_string(&message).unwrap();
             assert_eq!(serde_json::from_str::<ToPage>(&text).unwrap(), message);
         }
-        assert!(script(&ToPage::Restart).starts_with("window.idleo.receive({\"screen\":\"restart\"}"));
+        assert!(
+            script(&ToPage::Restart { update_waiting: false })
+                .starts_with("window.idleo.receive({\"screen\":\"restart\",\"update_waiting\":false}")
+        );
     }
 
     #[test]
@@ -442,6 +557,8 @@ mod tests {
             proxy: false,
             driver: "511.00".into(),
             other_linux: vec!["Ubuntu".into(), "docker-desktop".into()],
+            other_account: "Asha".into(),
+            download_gb: 3,
         }
     }
 
@@ -484,6 +601,18 @@ mod tests {
         assert_eq!(Problem::VirtualizationOff.help(), Some("Show me how for my laptop"));
         assert!(words(Problem::AntivirusBlocked).contains("idleo-distro.tar.gz"));
         assert!(words(Problem::CantReachIdleo).contains("online"));
+        assert!(
+            words(Problem::AnotherAccount).contains("that's Asha")
+                && words(Problem::AnotherAccount).contains("Sign in as Asha")
+        );
+        assert!(words(Problem::Metered).contains("about 3 GB"));
+        assert!(words(Problem::MirroredNetwork).contains("networkingMode=mirrored"));
+        assert!(words(Problem::NoNvidiaCard).contains("Intel and AMD"));
+        assert!(words(Problem::AdminPermission).contains("administrator"));
+        assert_eq!(Problem::ClockWrong.address(), Some("ms-settings:dateandtime"));
+        for told in [Problem::AdminPermission, Problem::Metered, Problem::OtherLinuxApps] {
+            assert!(!told.is_final() && !told.rechecks() && told.address().is_none(), "{told:?} only says something");
+        }
     }
 
     #[test]

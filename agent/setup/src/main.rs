@@ -4,8 +4,6 @@
 
 #[cfg(windows)]
 mod ui;
-#[cfg(windows)]
-mod windows_system;
 
 fn main() -> std::process::ExitCode {
     #[cfg(windows)]

@@ -19,6 +19,8 @@ pub const TABS: [&str; 5] = ["now", "schedule", "limits", "earnings", "settings"
 pub const NVIDIA_DRIVERS: &str = "https://www.nvidia.com/en-us/software/nvidia-app/";
 /// Windows' own storage page, for "Your disk is nearly full".
 pub const STORAGE_SETTINGS: &str = "ms-settings:storagesense";
+/// The Windows Settings page a wrong clock opens.
+pub const CLOCK_SETTINGS: &str = "ms-settings:dateandtime";
 
 /// One finished job in the list: when, how long, what it paid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -184,6 +186,7 @@ fn problem_view(problem: Problem) -> ProblemView {
     let (action, button) = match problem {
         Problem::DriverTooOld => (Some("driver"), Some("Get the driver")),
         Problem::DiskNearlyFull => (Some("storage"), Some("Open Storage settings")),
+        Problem::ClockWrong => (Some("clock"), Some("Open Date & time settings")),
         Problem::Crashing => (Some("diagnostics"), Some("Send diagnostics")),
         Problem::TooHot | Problem::OfflineTooLong => (None, None),
     };
@@ -308,6 +311,7 @@ pub fn meaning(ask: &FromWindow, now: OffsetDateTime, offset: UtcOffset) -> Do {
         FromWindow::Fix { action } => match action.as_str() {
             "driver" => Do::Open(NVIDIA_DRIVERS.to_owned()),
             "storage" => Do::Open(STORAGE_SETTINGS.to_owned()),
+            "clock" => Do::Open(CLOCK_SETTINGS.to_owned()),
             "diagnostics" => Do::Diagnostics,
             _ => Do::Nothing,
         },
@@ -470,6 +474,7 @@ mod tests {
         };
         assert_eq!(button(Problem::DriverTooOld), (Some("driver"), Some("Get the driver")));
         assert_eq!(button(Problem::DiskNearlyFull), (Some("storage"), Some("Open Storage settings")));
+        assert_eq!(button(Problem::ClockWrong), (Some("clock"), Some("Open Date & time settings")));
         assert_eq!(button(Problem::TooHot), (None, None));
         assert_eq!(button(Problem::Crashing), (Some("diagnostics"), Some("Send diagnostics")));
         let crashing = view(None, at(), ist(), true, None);
@@ -516,6 +521,7 @@ mod tests {
         assert_eq!(meant(r#"{"type":"resume"}"#), Do::Send(Request::Resume));
         assert_eq!(meant(r#"{"type":"fix","action":"driver"}"#), Do::Open(NVIDIA_DRIVERS.to_owned()));
         assert_eq!(meant(r#"{"type":"fix","action":"storage"}"#), Do::Open("ms-settings:storagesense".to_owned()));
+        assert_eq!(meant(r#"{"type":"fix","action":"clock"}"#), Do::Open("ms-settings:dateandtime".to_owned()));
         assert_eq!(meant(r#"{"type":"fix","action":"diagnostics"}"#), Do::Diagnostics);
         assert_eq!(meant(r#"{"type":"fix","action":"format_disk"}"#), Do::Nothing, "only the buttons we drew");
         assert_eq!(meant(r#"{"type":"open_host_site"}"#), Do::HostSite);

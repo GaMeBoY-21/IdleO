@@ -1,79 +1,158 @@
-# Trying the Windows app on a laptop
+# Laptop day
 
-A checklist for the first real install, on a Windows RTX laptop on the same Wi-Fi as the Mac. Everything the laptop
-reports lands in the Mac's database, so there's nothing to copy off the laptop.
+One script, in order, for two people: the **friend** whose Windows RTX laptop it is, and the **product owner**, on the Mac. Everything runs against production (`https://host.idleo.in`; the domain is `deploy/domain.env`'s), so what passes here is what a host gets.
 
-## Before you start (on the Mac)
+Stop at the first step whose result isn't the one written, do what its "If it differs" says, and only then carry on. A **FAIL** in step 3 ends the day: no renter's job runs on that laptop until it's understood.
 
-1. `./start.sh --lan`. The first time it builds the Windows app and the sealed Linux image, which takes several
-   minutes. When it's ready it prints the Mac's address, for example `http://192.168.1.20:3002`.
-2. If macOS asks to allow incoming connections (Java, node), click **Allow**.
-3. On the Mac, sign in at http://localhost:3000 as nikki@example.com. Leave that browser open: approvals happen here,
-   because the laptop's browser can't sign in over plain `http`.
+Give the friend the parts marked **Friend**. Nothing there needs a terminal except one check in step 6.
 
-The laptop needs Windows 10 22H2 or 11, an NVIDIA RTX GPU with at least 8 GB, a driver of 527.41 or newer, and 60 GB
-free.
+## Before the day
 
-## Install (target: under 5 minutes, 3 clicks)
+**Product owner:**
 
-| Do | You should see |
+1. Production is up and closed to everyone but invited people (docs/runbooks/going-online.md), and `scripts/nightly-status.sh` is green.
+2. Publish the Windows app **from main**, never from an older checkout: `git switch main && git pull`, then
+   `IDLEO_RELEASE_KEY=<the key> scripts/go-online/release-app.sh --version 0.1.0 --rollout 100` and the workflow it names. Every fix the laptop needs is already in main.
+3. Publish the abuse blocklist: `scripts/release/blocklist.sh` (docs/runbooks/abuse.md).
+4. Put the hostile job where production can check it, as any renter's image is:
+   `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, and make that package public.
+5. In your own account on the renter app: a verified PAN (Payouts → Verification in the console confirms it), some credit (docs/runbooks/granting-credits.md) and a full API key (Account, API keys).
+6. Invite the friend (docs/runbooks/invites.md).
+
+**Friend:**
+
+- Windows 11, or Windows 10 22H2, up to date; an NVIDIA RTX GPU with at least 8 GB; 60 GB free; the charger; your home Wi-Fi.
+- If Windows Update is waiting for a restart, restart first.
+- About three hours in which you don't need the laptop. While you touch it, IdleO pauses, on purpose, for 10 minutes: that is right, and it is why steps 2 to 4 say to leave it alone.
+
+## 1. Download, install and link
+
+**Friend,** with the product owner beside them or on a call. Target: under 5 minutes and 3 clicks, without the downloads.
+
+For the day, the laptop belongs to the **product owner's** account: step 3 can only aim its jobs at a machine of the account that books them. So the product owner signs in on the laptop's browser first, in a private window, and closes it after the approval. Afterwards the friend links the laptop to their own account by installing again.
+
+| Do | You should see | If it differs |
+| --- | --- | --- |
+| Open `https://host.idleo.in`, then **Add a laptop** → **Download for Windows** | The button names a version and a size. `IdleO-Setup.exe` lands in Downloads. | "Coming soon": the release isn't published (product owner, "Before the day", 2). |
+| Open `IdleO-Setup.exe` | A blue window, "Windows protected your PC". Press **More info**, then **Run anyway**. It says so because the app isn't signed with a publisher's certificate yet. | No **Run anyway** button: the laptop is managed by a company or school, or Smart App Control is on. Stop: this laptop can't be used. |
+| Read the first screen, then **Set up** | "Setting up", each step ticking. Before Windows asks for an administrator, a screen says why; then Windows' own prompt, once. | The prompt was declined: the same screen again, **Continue** asks again. |
+| If it asks to restart, **Restart now**, and sign in again | Setup opens by itself and carries on. | It didn't open: open `IdleO-Setup.exe` again; it carries on from where it was. |
+| If a screen names something to fix | One screen, plain words, one button. Fix it, and setup carries on by itself or with **Check again**. | **Send diagnostics** on that screen, and send the zip to the product owner. |
+| "We opened your browser. Approve this laptop there." | The browser shows this laptop, its GPU and a price. Check that it is yours, then **Approve and start earning**. | It shows another laptop: **This isn't my laptop**, and stop. |
+| Back in the app | "You're set." and "We check every new laptop before it goes live." The IdleO icon is by the clock. | No icon: open IdleO from the Start menu. Still none: Downloads → open the newest log from **Send diagnostics**. |
+
+**Product owner:** console → Hosts → the laptop. Its first self-test is there: don't approve it before step 2 has passed.
+
+## 2. The self-test, every check named
+
+**Friend:** plug the laptop in and leave it alone. **Product owner:** press **Run self-test** on the laptop's page on the host site; the console's host page shows the same results.
+
+Every one of these has to say passed. The words in brackets are what each proves.
+
+| Check | Passes with | If it fails |
+| --- | --- | --- |
+| `distro_registered` | our Linux space is there, as WSL 2 | setup again → **Repair** |
+| `lockdown_config` | its settings are exactly ours | setup again → **Repair** |
+| `other_linux_apps` | how many other Linux apps there are (never a failure; the owner is told of them) | |
+| `kernel_current` | a Linux kernel of 6.18.54.1 or newer | `wsl --update` in a terminal, then again |
+| `gpu_visible` | the GPU's name | a laptop in Eco or Integrated graphics mode: switch it to Hybrid or Standard in the maker's app, restart, again |
+| `container_runtime`, `runner` | the job runner answers, its rules are loaded, nothing is left from finished sessions | **Send diagnostics**; stop |
+| `scratch_encryption` | "opened in … ms": **write both times down**, they are the encryption's cost on this laptop | write down its words; stop. The runner refuses jobs on this laptop, on purpose |
+| `gpu_in_container` | the GPU's name and memory inside a job's box; after the job image has downloaded, a real CUDA calculation too | the driver: NVIDIA's app, update, restart, again |
+| `lockdown`, `network_lockdown` | the home network can't be reached, and the internet can | a VPN on the laptop: turn it off, again. Without one: stop |
+| `gpu_scrub` | the GPU's memory was cleared, with its time: **write it down** | stop: no job runs without it |
+| `disk`, `storage_speed` | room for a job, and the line's speed | free up space; a slow line is only a number |
+
+Then, **product owner:** console → Hosts → the laptop → **Approve**. The tray turns green: "Ready for renters".
+
+## 3. The hostile run
+
+The most important hour of the day: 29 ways a job could try to break out, run as a renter's own job on this laptop. **Friend:** leave it alone. **Product owner,** on the Mac:
+
+```sh
+export IDLEO_API_URL=https://api.idleo.in IDLEO_API_KEY=<your full key>
+cd cli && cargo build --release && cd ..
+cli/target/release/idleo images submit ghcr.io/<you>/hostile:laptop-day --wait      # prints the image's id
+agent/runner/tests/hostile/run.sh --host <the laptop's id> --image <the image's id>
+```
+
+The laptop's id is in its page's address on the host site. The run pauses the account's other machines and resumes them after.
+
+**Expected:** 29 rows, 24 PASS, 5 N/A, 0 FAIL, and exit status 0. The five that can't be tried from outside, each with its reason, are:
+
+- 8 and 9 (a memory bomb, a full disk): production's limits are bigger than is kind to try on somebody's laptop. The Mac's run proves them.
+- 11, 15 and 16 (another session's things, the encrypted disk from the Linux space's side): they need to be inside the Linux space. The Mac's run proves them, and `scratch_encryption` above proves the real kernel does the encryption.
+
+An N/A is not a pass, and any other N/A is worth asking about. The rows nothing but a laptop can prove are:
+
+| Row | What it proves here for the first time |
 | --- | --- |
-| On the laptop, open the address `start.sh` printed, then **Download for Windows** (click 1) | The button shows the version and size, for example "v0.1.0 · 6.8 MB". The browser saves `IdleO-Setup.exe`. |
-| Open `IdleO-Setup.exe` | SmartScreen warns, because development builds aren't signed. Choose **More info**, then **Run anyway**. A small window titled "IdleO setup — Development build". |
-| **Set up** (click 2) | "Setting up", with each step ticking: checking your laptop, turning on Linux support, downloading, installing, the safe space, testing it, linking. |
-| If it asks to turn on Linux support | Windows asks for admin rights once (this is Windows' own prompt). If it says a restart is needed, choose **Restart now**; setup carries on by itself after you sign in again. |
-| If a check fails | One screen with one button, for example "Update your NVIDIA driver". Fix it, and setup carries on by itself within 10 seconds. |
-| If "Something didn't pass" | A development build also has a small **Keep it for troubleshooting** button. See "If something didn't pass" below. |
-| "We opened your browser. Approve this laptop there." | The laptop's browser opens a page it can't sign in on: ignore it. On the Mac, the approval page has opened by itself (`start.sh` prints "a laptop asks to be linked"). Check the name and price, then **Approve and start earning** (click 3). |
-| Back on the laptop | "You're set." and "We check every new laptop before it goes live." Close it. The tray icon is there (apricot: waiting for our checks). |
-| On the Mac, activate it | Admin console → Hosts → the laptop → **Approve**, or `activate-host` (docs/runbooks/hosts.md). The self-test's checks are on that page. The tray turns green: "Ready for renters" once the job runner in the Linux space answers (until then it says "Linked · renters' jobs start when the job runner arrives in an update"). |
+| 23 | a job can't read what the last one left in the GPU's memory |
+| 24 | this laptop's own Linux kernel has the known escapes' fixes |
+| 25 | other Linux apps are found, and their owner told |
+| 1 to 7, 10, 12 to 14, 17 to 22, 26 to 29 | the same box, under WSL's kernel and Windows' network instead of the Mac's |
 
-## Run a real job
+**If any row says FAIL: stop.** Copy the whole table, press **Pause** on the laptop's page, ask the friend for **Send diagnostics** (the IdleO window → Settings), and run no job on this laptop.
 
-This needs the job image on the Mac's registry, so start the stack with `./start.sh --lan --real-runner` instead (the first time it
-builds the CUDA image, about 6 GB, which takes a while; the fake laptops take no jobs). The Windows app's setup then points
-the laptop's Linux space at the Mac's registry (a development build only), and its self-test also does the following. When
-the laptop is idle and not on a metered connection it downloads the job image by itself (the tray says "Getting ready for
-renters · N GB downloaded").
+## 4. Two real jobs
 
-| Do | You should see |
+**Product owner,** in the renter app, with the laptop left alone. The first job waits for its image to download (several GB, once).
+
+| Do | You should see | If it differs |
+| --- | --- | --- |
+| **Run your code**: upload `agent/images/pytorch/tests/project/`, Command `SESSION_PARAM_STEPS=120 SESSION_PARAM_PAUSE=1 python main.py`, GPU memory 8 GB | "Runs on" your laptop. `step 1/120`, a checkpoint every 5 steps, outputs to download, charged by the minute it ran. **Write down** the seconds from Booked to the first log line. | It failed: the session's ending says why in words; keep its id. |
+| While it runs, the friend touches the mouse | Within 2 seconds the tray goes grey. The job saves its progress and stops: "owner returned". | The job carries on: **Send diagnostics**; stop. |
+| While another run is going, with the charger in, leave the laptop past its usual sleep time | It stays awake until the job ends, and sleeps as usual after. (`powercfg /requests` in an administrator's terminal lists `idleo-hostd.exe` while the job runs.) | It slept: write down Settings → System → Power, and send diagnostics. |
+| Run it once more and close the lid | The laptop sleeps. Within 2 minutes the session ends by itself and nothing after the lid closed is charged. Open the lid: "Ready for renters" within seconds. | Charged past the sleep, or offline for more than a minute after: keep the session's id, send diagnostics. |
+| **Fine-tune a model**: a small model folder (a few hundred MB) and a JSONL of examples | The model loads on the GPU, the loss falls, and "You get" has `adapter_model.safetensors`. | As above. |
+| Run your code, Command `python -c "import urllib.request as u; print(u.urlopen('https://pypi.org/simple/pip/').status)"`, then the same with `https://example.com` | 200, then a name that doesn't exist: a job reaches only the sites on its list. The session's page says which. | Both open, or neither: stop; it is row 27 failing. |
+
+## 5. Pause, update, roll back
+
+| Do | You should see | If it differs |
+| --- | --- | --- |
+| **Friend:** tray → **Pause for 1 hour**, then **Resume** | The laptop's page says paused, with the time, then ready, within seconds each way. The same from the page's own Pause. | Send diagnostics. |
+| **Product owner:** publish `--version 0.1.1 --rollout 100` from the same main, then console → **Fleet** → **Widen** to 100% | Within minutes the tray says "Update ready · installs when idle", then the icon goes and comes back; the window's Settings say "Updated to v0.1.1". Its page and the console's host page show 0.1.1, "Last update: installed". | "Failed verification" on the host page: the release wasn't signed with the key in `agent/release-keys/`; an update that isn't is refused, always. |
+| **Product owner:** publish `0.1.2` and widen it. **Friend:** when the tray says "Update ready", turn Wi-Fi **off**, leave the laptop alone for 10 minutes, then turn it on | The new version can't confirm itself without IdleO, so 5 minutes after it starts the old one is put back. Once on Wi-Fi: 0.1.1 again, and "Last update: rolled back" on the host page. | Still 0.1.2: it was confirmed before Wi-Fi went off; publish 0.1.3 and try once more. |
+
+The control plane doesn't offer a rolled-back version to that laptop again.
+
+## 6. Uninstall, and nothing is left
+
+**Friend:** Settings → Apps → Installed apps → **IdleO** → **Uninstall**. If a job is running it asks first; choose to remove the earnings history too.
+
+"IdleO is removed." and "Nothing is left on your laptop. (WSL stays: it's part of Windows.)"
+
+Then paste this into PowerShell. It prints one line for everything it finds, and nothing but "done" when there's nothing:
+
+```powershell
+$found = @()
+$found += "$env:LOCALAPPDATA\Programs\IdleO", "$env:LOCALAPPDATA\IdleO", "$env:ProgramData\IdleO", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\IdleO.lnk" | Where-Object { Test-Path $_ }
+$found += "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\IdleO", "HKCU:\Software\Classes\idleo" | Where-Object { Test-Path $_ }
+foreach ($run in "Run", "RunOnce") { $found += (Get-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\$run").Property | Where-Object { $_ -like "IdleO*" } }
+$found += Get-ScheduledTask | Where-Object TaskName -like "*IdleO*" | ForEach-Object TaskName
+$found += Get-Process idleo* -ErrorAction SilentlyContinue | ForEach-Object Name
+$env:WSL_UTF8 = 1; $found += wsl -l -q | Where-Object { $_ -like "IdleO-*" }
+$found; "done"
+```
+
+| You should see | If it differs |
 | --- | --- |
-| On the Mac, `scripts/install-report.sh`, after the laptop's setup | The self-test lists `runner` passed, `network_lockdown` passed ("the home network is unreachable and the internet is reachable"), and, once the image has downloaded, `gpu_in_container` and `cuda_matmul` passed. |
-| Sign in at http://localhost:3000 as nikki@example.com, **Run your code**, upload `agent/images/pytorch/tests/project/`, Command `SESSION_PARAM_STEPS=120 SESSION_PARAM_PAUSE=1 python main.py`, GPU memory 8 GB | The session starts on the laptop. The first time, if the image isn't there yet, the session waits for the download (minutes); after that the first log line comes within a few seconds. `step 1/120 …`, a `checkpoint` every 5 steps. |
-| While it runs, on the laptop, touch the mouse | Within 2 seconds the tray goes grey. The job saves a checkpoint and stops, "owner returned", and the session carries on on another laptop if there is one. |
-| Run it again and, on the laptop, open Task Manager | `vmmem` (the Linux space's memory) is there while the job runs. 5 minutes after the job ends it's gone: the Linux space shuts itself down. |
-| **Fine-tune your model** with a small model folder you have (a few hundred MB) and a JSONL of examples | Logs show the model loading on the GPU, the loss falling and the adapter saved; "You get" lists `adapter_model.safetensors`. |
-| In the job, run `curl -m 5 http://192.168.1.1` (use your router's address) or `ping` it, from a Run-your-code command | It times out. `curl -m 5 https://example.com` works. This is the home-network block; the report counts any other answer as a failure. |
-| On the Mac, `scripts/install-report.sh`: the self-test's `scratch_encryption` check (ADR 0038) | **Passed**, with a detail like "opened in 100 ms, written, read, closed and erased in 200 ms; its image holds nothing in the clear" (write both times down: they are the encryption's cost on this laptop). This is the one proof of dm-crypt under the real WSL kernel (the source says `CONFIG_DM_CRYPT=m`; nothing has run it on a laptop yet). If it **fails**, write down its words and the output of `wsl -d IdleO-<version> -u root -- uname -r` and `modprobe dm_crypt`, and stop: the runner refuses jobs on this laptop on purpose (`sandbox_not_ready`). |
-| Run any job (the **Run your code** one above), and while it runs on the laptop, in a Windows terminal: `wsl -d IdleO-<version> -u root -- sh -c 'lsblk; ls /dev/mapper; mount | grep idleo'` | The scratch disk is a `crypt` device under `/dev/mapper/idleo-…`. After the job ends, `ls /dev/mapper` shows none and no `idleo` mounts remain. Note how long the job took to start (the first log line), and write it with and without a comparable earlier run: the cost of encryption on this laptop's CPU and disk is unmeasured. |
-| Run a job that uploads as fast as it can (**Run your code**, Command `python -c "import urllib.request,os;urllib.request.urlopen(urllib.request.Request('https://speed.cloudflare.com/__up',data=os.urandom(200_000_000)))"`) while you watch the laptop's network use in Task Manager, and open the machine page in the web app | The machine page says "Jobs use at most N Mbit/s of your upload" (half of what the host app measured, never under 5). The job's upload stays near that number, not above it, and the laptop's other internet use (a video, a page) stays usable. Write down N and the line's real upload speed. |
-| **The 16 hostile tests on the laptop (do this first: a single FAIL stops the laptop day).** In the web app make an API key (Account, API keys, full), find the laptop's host id (its address on the Hosting screen, `/hosting/machine/?id=…`), and on the Mac: `IDLEO_API_KEY=idleo_… IDLEO_API_URL=http://<the Mac's LAN address>:8080 agent/runner/tests/hostile/run.sh --host <host id>` | A 16-row table, each row PASS (or N/A with its reason): the job tried to write to the root, become root, open raw sockets, reach the home network (every private and reserved range, and the other sessions' networks; the router, the Windows host and the Linux space's own addresses are probed by the laptop's self-test, `network_lockdown`, and row 4 says so), use any port but 80, 443 and DNS, use IPv6, fork-bomb, use too much memory (`out_of_memory`), fill its disk (`scratch_full`), find the storage keys, write to its read-only input, and run too long (`timed_out`). Your other machines are paused while it runs and resumed after. The same check, `leftovers`, is in the laptop's self-test (the `runner` check fails with its words if a finished session left anything). Rows 11, 15 and 16 say **N/A** with their reasons (11 needs two sessions at once; 15 searches the Linux space's disk for what a job wrote, and 16 tries to open a running session's disk from inside the Linux space, which the API can't reach; the Mac's own run, `run.sh` without `--host`, is where they are proved, and the first two rows below prove the encryption on the laptop itself): an N/A is not a PASS. Rows 4 and 5 also try the DNS forwarder on the session's own gateway: only port 53 there answers. Row 12 (nothing left behind) is **read through the runner**: after the attack starts a background process and ends, the next session's log, in a development build, carries the runner's own line, "idleo-runner (development): nothing is left from finished sessions", or what is left (containers, processes, mounts, loop devices, scratch files, session network interfaces and address leases); the row is PASS only on the first. If any row says FAIL, stop: write down the row's words and don't run any job on this laptop. |
+| Only "done". The Linux space's line matters most: Windows' own CI proves the rest on every push, and only a laptop proves that the Linux space and its disk go. | Copy the lines. An `IdleO-…` one: `wsl --unregister <that name>` removes it; the other folders can be deleted by hand. |
+| The laptop's page on the host site says it was removed. | Remove it there. |
 
-If a job fails to start, the session's ending says why in plain words (for instance "Couldn't download the job files"), and
-`scripts/install-report.sh` and the admin console's host page show the runner's self-test checks. The runner's own log is
-`wsl -d IdleO-<version> -u root -- journalctl -u idleo-runner` (a development build only).
+## What to send, and what to write down
 
-## Auto-pause
+- **Send diagnostics** (the IdleO window → Settings, or any setup screen that stopped) saves one zip in Downloads. It holds every log, each self-test's checks, the settings, what WSL and the NVIDIA driver say about themselves and the job runner's own log, and no key, no name and nothing of a renter's. One zip, taken at the moment something went wrong, should be all it takes.
+- The numbers only this day gives: setup's minutes (console → Installs), `scratch_encryption`'s two times, `gpu_scrub`'s time, the seconds from Booked to the first log line, and the hostile table.
 
-- Touch the mouse or a key. Within 2 seconds the tray goes grey: "Paused while you use your laptop · starts again 10
-  min after you stop".
-- Leave the laptop alone for 10 minutes. The tray goes green again.
-- Open a game or a full-screen video: grey, "Paused while a game is open". Unplug the charger: "Paused while
-  unplugged".
-- The IdleO window's **Schedule** tab turns each of these off, and changes the 10 minutes ("Start again after").
-- If a renter's job is running when you come back, it saves its progress and stops; the renter's session carries on
-  on another laptop.
+## What CI can't prove, and this day does
 
-## Pausing, both ways
+The Windows CI job installs, updates, rolls back and uninstalls the real programs on every push, with WSL and the GPU stood in for. Only a real laptop shows: WSL's own install, its administrator prompt and its restart; the real kernel, encryption and GPU; sleep, hibernate, the lid and Fast Startup; a hybrid-graphics laptop; mirrored networking; and the Linux space's disk being deleted.
 
-- In the tray's menu: **Pause for 1 hour**. Within a few seconds the machine on the web (Hosting, on the Mac) says
-  paused, with the time. **Resume** in the tray: the web says idle.
-- On the web: pause the machine. The tray goes grey, "Paused until …". Resume it on the web: green again.
-- The tray's **Pause** (until you resume): "Paused · until you resume" in the tray and paused on the web.
+## If there's time: the window, the tray and notifications (ADR 0061)
 
-## The IdleO window, the tray and notifications (ADR 0061)
-
-Each row needs the real laptop; "you should see" is what proves it. Set Windows to dark, then light, and the display to 100%, 150% and 200% (Settings → System → Display) for the first rows.
+Set Windows to dark, then light, and the display to 100%, 150% and 200% (Settings → System → Display) for the first rows.
 
 | Do | You should see |
 | --- | --- |
@@ -105,9 +184,9 @@ Each row needs the real laptop; "you should see" is what proves it. Set Windows 
 | Right-click the tray icon → **Quit IdleO**, with a job running | "A renter's job is running. It'll save its progress and stop within 2 minutes." Stop it and quit: the tray, the agent and the launcher all end, and nothing comes back until the next sign-in. |
 | Window → Settings → **Remove IdleO**, or Settings → Apps → IdleO → Uninstall | It asks whether to keep the earnings history on this laptop. Afterwards `%LOCALAPPDATA%\Programs\IdleO` and `%LOCALAPPDATA%\IdleO` are gone (or hold only the earnings history, if you kept it), the Start menu item, the Run entry, `HKCU\Software\Classes\idleo` and the `IdleO-…` WSL distribution are gone, and the machine on the web shows as removed. |
 
-### Setup's screens and every way it can fail
+## If there's time: setup's failure screens
 
-`IdleO-Setup-Demo.exe` (made by `scripts/build-windows.sh`) walks through every screen with pretend progress and changes nothing: its title bar says "Demo". The same screens are on the Mac in the browser: `cd agent && cargo run -p setup --example preview`, then open `agent/target/preview/index.html` (Alt+arrows step; the theme and scale are at the top).
+`IdleO-Setup-Demo.exe` (made by `scripts/build-windows.sh`) walks through every screen with pretend progress and changes nothing: its title bar says "Demo". The same screens are on the Mac in the browser: `cd agent && cargo run -p setup --example preview`, then open `agent/target/preview/index.html`.
 
 | Do | You should see |
 | --- | --- |
@@ -122,76 +201,11 @@ Each row needs the real laptop; "you should see" is what proves it. Set Windows 
 | Open `IdleO-Setup.exe` on an installed laptop | **Open IdleO** and **Repair**. |
 | Windows in S mode, an ARM laptop, a GTX card, an old driver, no NVIDIA driver | Each has its own plain screen; only the old driver and no driver carry on by themselves, with a link to NVIDIA's driver page. |
 | **Send diagnostics** on any failure screen | A scrubbed zip in Downloads, and "Show in folder". |
+| Turn off a hybrid laptop's NVIDIA GPU (Eco or Integrated mode) | A screen that names the Eco or Integrated mode, and it carries on by itself once the GPU is back. |
+| `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig` | A screen that names the line to change, before anything is installed. |
+| Set the clock two days ahead | "Your laptop's clock is wrong", with **Open Date & time settings**; it carries on by itself once it's right. With IdleO installed, the window says the same. |
+| Sign in to a second Windows account and run setup there | It says the other account already hosts on this laptop, and stops. |
 
-## An update
+## On a development stack instead
 
-1. On the Mac: `scripts/release/publish.sh --dev --version 0.1.1 --rollout 100` (one more than the version
-   `start.sh` published; it says which). It reuses the laptop's addresses.
-2. Within about a minute the machine page on the web says "Updating when idle", and the tray's menu says "Downloading
-   an update", then "Update ready · installs when idle".
-3. Leave the laptop idle. It installs between jobs: the tray disappears for a moment and comes back.
-4. The machine page shows the new version, the admin console's host page shows "Last update: installed", the IdleO window's Settings tab says "Updated to v0.1.1" for a week, and a toast says "IdleO updated".
-
-## A rollback
-
-1. On the Mac: `IDLEO_TEST_FAIL_TRIAL=1 scripts/release/publish.sh --dev --version 0.1.2 --rollout 100`. That build
-   never confirms its trial (development builds only).
-2. The laptop installs it when idle. About 5 minutes later the launcher puts the previous version back.
-3. The admin console's host page shows "Last update: rolled back", and the machine page shows 0.1.1 again. The
-   control plane never offers 0.1.2 to that laptop again; publish 0.1.3 to carry on.
-
-## If something didn't pass
-
-A development build tells the Mac why, and can leave the install on the laptop to look at. A release build never
-does either: one calm screen, and nothing left behind.
-
-1. **On the Mac,** run `scripts/install-report.sh`. The failed step or self-test check is under its install, with a
-   `why:` line, the words the laptop found (scrubbed of the Windows user name, the profile path and the computer's
-   name). Under `facts:` it also shows what a development build found out about the laptop, on a pass as well as a
-   fail: WSL's version and networking mode, the kernel, the NVIDIA driver and the CUDA version `nvidia-smi` reports,
-   the laptop's RAM and what the WSL VM is using, and what the distribution can reach (the gateway, one address in
-   each common LAN range, and our storage). The LAN lines are expected to say `silent` or `unreachable`; they are
-   facts, not failures. Send that to Claude. If the laptop's last screen says "Couldn't report to IdleO: …", the Mac didn't get
-   it: read the setup log (step 2) instead.
-2. **On the laptop,** press **Keep it for troubleshooting**. The window says where the setup log is; it is
-   `%LOCALAPPDATA%\IdleO\logs\setup-<date-time>.log` (UTC) and has every step with its duration, every command with its
-   exit code and output, and the self-test's JSON. Then open PowerShell and run the self-test again by hand, with
-   `--json`:
-
-   ```powershell
-   $version = (Get-Content "$env:LOCALAPPDATA\Programs\IdleO\current").Trim()
-   $distro = (Get-Content "$env:LOCALAPPDATA\IdleO\distro").Trim()
-   & "$env:LOCALAPPDATA\Programs\IdleO\app-$version\idleo-agent.exe" self-test --json --distro $distro
-   ```
-
-   (`IdleO\distro` exists once the Linux space was imported. If that step is the one that failed, `wsl -l -v` shows
-   whether an `IdleO-…` distribution is there.)
-3. **Fix what's needed,** then run `IdleO-Setup.exe` again. It says "Setup didn't finish on this laptop" and offers
-   **Repair**, which carries on from the step that didn't pass, not from the start.
-4. **When done,** Settings → Apps → IdleO → **Uninstall**, then check that nothing is left, as below. The uninstall
-   removes the log folder too.
-
-If the install is undone instead (OK, or a failure before anything was installed), a development build keeps only
-the `logs` folder, and its last screen says where it is. Delete `%LOCALAPPDATA%\IdleO` by hand when you're done with it.
-
-## Uninstall, and check nothing is left
-
-1. Settings → Apps → IdleO → **Uninstall** (or the Start menu: IdleO, right-click, Uninstall).
-2. If a renter's job is running, it asks first: "A renter's job is running. It'll save its progress and stop within
-   2 minutes."
-3. It ends with "IdleO is removed." and "Nothing is left on your laptop. (WSL stays: it's part of Windows.)"
-4. Check:
-   - `%LOCALAPPDATA%\Programs\IdleO` and `%LOCALAPPDATA%\IdleO` are gone (paste each into Explorer's address bar);
-   - `wsl -l -v` in a terminal lists no `IdleO-…` distribution;
-   - Settings → Apps has no IdleO;
-   - the machine on the web shows as removed.
-
-## Where the results are
-
-- **The number:** `scripts/install-report.sh` on the Mac: for each install, the minutes from opening setup to listed,
-  the clicks, each step's duration and where it stopped.
-- **The admin console** (http://localhost:3004/admin/): the Installs card on the dashboard (installs, listed, median
-  minutes, failures by step and reason), and the host page (agent version, self-test checks, last update).
-- **Logs on the laptop**, if something goes wrong: `%LOCALAPPDATA%\IdleO\logs\` (`setup-<date-time>.log` for each run
-  of setup). On the Mac: `logs/control-plane.log`
-  and `logs/release.log`.
+`./start.sh --lan --real-runner` on a Mac on the same Wi-Fi serves a development build (the address it prints replaces `host.idleo.in`; docs/runbooks/local-stack.md). There, `scripts/install-report.sh` prints every install's steps, reasons and self-test; setup's failure screens can keep the install for troubleshooting; the hostile run needs no `--image` (26 PASS, 3 N/A); and `IDLEO_TEST_FAIL_TRIAL=1 scripts/release/publish.sh --dev --version <next> --rollout 100` makes a version that never confirms itself.

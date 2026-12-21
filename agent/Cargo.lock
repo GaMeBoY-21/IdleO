@@ -3402,12 +3402,16 @@ name = "setup"
 version = "0.1.0"
 dependencies = [
  "agent",
+ "agent-proto",
  "agent-windows",
  "base64 0.23.1",
  "brand",
  "ed25519-dalek",
+ "launcher",
+ "rcgen",
  "release",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.1",

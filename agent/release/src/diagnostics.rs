@@ -1,6 +1,6 @@
 //! "Send diagnostics" (ADR 0061): one zip a host can send to support, made on the laptop, scrubbed of the person and the
-//! machine, and holding only what helps: the logs, setup's and the update's progress, the settings, and a few lines about
-//! the laptop. Never a key, a certificate, the identity files, a job's files or anything a renter sent.
+//! machine, and holding only what helps: the logs (every self-test's checks are in them), setup's and the update's progress, the settings, what
+//! `wsl.exe` and the NVIDIA driver say, and the job runner's own log from the Linux space ([`laptop`]). Never a key, a certificate, the identity files, a job's files or anything a renter sent.
 //!
 //! The setup window, the IdleO window, the tray and the launcher all call [`write_zip`]; it needs no agent, so it works
 //! when the agent is the thing that is broken.
@@ -8,15 +8,82 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
 
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 
 use crate::paths::Layout;
 use crate::scrub::{Identity, scrub};
+use crate::wsl::Runner;
 
 /// The most of one file that goes in: its last megabyte (a log's newest lines are the useful ones).
 pub const MAX_FILE_BYTES: u64 = 1024 * 1024;
+
+/// How long the laptop's own programs have to answer: a hung `wsl.exe` is itself the answer, and never holds up the zip.
+pub const LAPTOP_ANSWERS_IN: Duration = Duration::from_secs(25);
+
+/// What the laptop's own programs say, as files for the zip: WSL's version, state and distributions, the kernel and the job
+/// runner's log in our own one, the NVIDIA driver, and the owner's `.wslconfig` (it decides WSL's networking and memory). All
+/// asked at once, each given [`LAPTOP_ANSWERS_IN`]; one that isn't there or doesn't answer says so in its place.
+#[must_use]
+pub fn laptop(runner: &Arc<dyn Runner>, layout: &Layout) -> Vec<(String, String)> {
+    let distro = fs::read_to_string(layout.data().join("distro")).unwrap_or_default();
+    let distro = crate::manifest::distro_name(distro.trim());
+    let inside = ["-d", &distro, "-u", "root", "--"];
+    let journal = ["journalctl", "-u", "idleo-runner", "-n", "2000", "--no-pager", "-o", "short-iso"];
+    let asks: [(&str, &str, Vec<&str>); 6] = [
+        ("wsl-version.txt", "wsl.exe", vec!["--version"]),
+        ("wsl-status.txt", "wsl.exe", vec!["--status"]),
+        ("wsl-list.txt", "wsl.exe", vec!["-l", "-v"]),
+        ("wsl-kernel.txt", "wsl.exe", [&inside[..], &["uname", "-r"]].concat()),
+        ("logs/runner.log", "wsl.exe", [&inside[..], &journal].concat()),
+        ("gpu.txt", "nvidia-smi", vec!["--query-gpu=name,driver_version,memory.total,temperature.gpu", "--format=csv"]),
+    ];
+    let (said, answers) = mpsc::channel();
+    for (name, program, args) in &asks {
+        let (said, runner) = (said.clone(), Arc::clone(runner));
+        let (name, program) = ((*name).to_owned(), (*program).to_owned());
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        std::thread::spawn(move || {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let text = match runner.run(&program, &args) {
+                Ok(output) => format!(
+                    "$ {program} {}\nexit {}\n{}\n{}",
+                    args.join(" "),
+                    output.code,
+                    output.stdout.trim_end(),
+                    output.stderr.trim_end()
+                ),
+                Err(e) => format!("$ {program} {}\ncouldn't be started: {e}", args.join(" ")),
+            };
+            let _ = said.send((name, text));
+        });
+    }
+    drop(said);
+    let until = Instant::now() + LAPTOP_ANSWERS_IN;
+    let mut heard = Vec::new();
+    while let Ok(answer) = answers.recv_timeout(until.saturating_duration_since(Instant::now())) {
+        heard.push(answer);
+    }
+    let mut notes: Vec<_> = asks
+        .iter()
+        .map(|(name, program, args)| {
+            let text = heard.iter().find(|(from, _)| from == name).map_or_else(
+                || format!("$ {program} {}\nno answer in {} seconds", args.join(" "), LAPTOP_ANSWERS_IN.as_secs()),
+                |(_, text)| text.clone(),
+            );
+            ((*name).to_owned(), text)
+        })
+        .collect();
+    if let Some(text) = std::env::var_os("USERPROFILE")
+        .and_then(|profile| fs::read_to_string(PathBuf::from(profile).join(".wslconfig")).ok())
+    {
+        notes.push(("wslconfig.txt".to_owned(), text));
+    }
+    notes
+}
 
 /// The files that go in the zip: where they are, and their names inside it.
 #[must_use]
@@ -65,7 +132,8 @@ fn about(now: OffsetDateTime, version: &str, names: &[String]) -> String {
     format!(
         "IdleO diagnostics\nMade {when} by IdleO {version}\n\nThis file was made on your laptop and has not been sent anywhere.\n\
          Your name, your computer's name and your user folder were taken out. It holds no keys, no certificates and nothing\n\
-         from a renter's job. Send it to support if they ask for it.\n\nIt holds:\n{}\n",
+         from a renter's job. It does hold what WSL says, with the names of any other Linux apps you have. Send it to support\n\
+         if they ask for it.\n\nIt holds:\n{}\n",
         names.iter().map(|name| format!("  {name}")).collect::<Vec<_>>().join("\n")
     )
 }

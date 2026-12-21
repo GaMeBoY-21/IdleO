@@ -16,14 +16,13 @@ use std::time::Duration;
 use idleo_setup::demo;
 use idleo_setup::ipc::{self, FromPage, ToPage};
 use idleo_setup::steps::{self, Ending, Engine};
+use idleo_setup::windows_system::WindowsSystem;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::WindowBuilder;
 use tokio::sync::{mpsc, oneshot};
 use wry::{WebContext, WebViewBuilder};
-
-use crate::windows_system::WindowsSystem;
 
 /// Where Windows' WebView2 runtime is downloaded, for the rare Windows 10 without it.
 const WEBVIEW2_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";

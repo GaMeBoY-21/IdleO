@@ -2,6 +2,7 @@
 //! and the agent's updater all use these.
 //!
 //! - [`browser`]: opening an address in the person's default browser.
+//! - [`clock`]: whether this machine's clock is too wrong for a secure connection.
 //! - [`keys`]: the release key baked into this build, and what a development build refuses.
 //! - [`blocklist`]: the abuse blocklist as a signed file of its own, and which of two is newer.
 //! - [`manifest`]: the signed release manifest, verified with Ed25519.
@@ -26,6 +27,7 @@ pub mod apps;
 pub mod blocklist;
 pub mod browser;
 pub mod channel;
+pub mod clock;
 pub mod crash;
 pub mod diagnostics;
 pub mod distro;

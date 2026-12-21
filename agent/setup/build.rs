@@ -4,6 +4,7 @@
 //! The addresses come from the environment at build time: `IDLEO_SETUP_API_URL`, `IDLEO_SETUP_HOST_URL`,
 //! `IDLEO_SETUP_SITE_URL`, `IDLEO_SETUP_CONTROL_PLANE` (`host:port`) and `IDLEO_SETUP_CA_ROOT` (a PEM file); and, for a
 //! development build only, `IDLEO_SETUP_REGISTRY` (`host:port`), where the development image registry is (ADR 0035).
+//! `IDLEO_SIGN_CERT`, when set, says the programs are signed in the same run (scripts/release/sign-windows.sh).
 //! `./start.sh --lan` sets them to the Mac's LAN address and the development CA. Without them a development build
 //! points at this machine's local stack; a release build (`prod-keys`) refuses to build without every one.
 
@@ -54,11 +55,15 @@ fn main() {
     if let Some(path) = std::env::var_os("IDLEO_SETUP_CA_ROOT") {
         println!("cargo:rerun-if-changed={}", Path::new(&path).display());
     }
+    // Whether the programs are signed with the code-signing certificate: scripts/release/sign-windows.sh signs them in the
+    // same run when IDLEO_SIGN_CERT is set, so its presence here is the build's own answer.
+    println!("cargo:rerun-if-env-changed=IDLEO_SIGN_CERT");
+    let code_signed = std::env::var("IDLEO_SIGN_CERT").is_ok_and(|path| !path.trim().is_empty());
     let out = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("setup_config.rs");
     std::fs::write(
         out,
         format!(
-            "/// The addresses and root baked into this build.\n#[must_use]\n#[allow(clippy::manual_string_new)]\npub fn baked() -> crate::steps::Config {{\n    crate::steps::Config {{\n        api_url: {api:?}.to_owned(),\n        host_url: {host_site:?}.to_owned(),\n        site_url: {site:?}.to_owned(),\n        control_plane_host: {host:?}.to_owned(),\n        control_plane_port: {port},\n        ca_root_pem: {root:?}.to_owned(),\n        registry: {registry:?}.map(str::to_owned),\n    }}\n}}\n",
+            "/// The addresses and root baked into this build.\n#[must_use]\n#[allow(clippy::manual_string_new)]\npub fn baked() -> crate::steps::Config {{\n    crate::steps::Config {{\n        api_url: {api:?}.to_owned(),\n        host_url: {host_site:?}.to_owned(),\n        site_url: {site:?}.to_owned(),\n        control_plane_host: {host:?}.to_owned(),\n        control_plane_port: {port},\n        ca_root_pem: {root:?}.to_owned(),\n        registry: {registry:?}.map(str::to_owned),\n        code_signed: {code_signed},\n    }}\n}}\n",
             registry = registry.as_deref()
         ),
     )

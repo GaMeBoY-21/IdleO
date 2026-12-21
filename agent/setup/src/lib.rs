@@ -15,6 +15,8 @@ pub mod reasons;
 pub mod scrub;
 pub mod steps;
 pub mod system;
+#[cfg(windows)]
+pub mod windows_system;
 
 /// Where this build points: the addresses and root `build.rs` baked in.
 pub mod config {

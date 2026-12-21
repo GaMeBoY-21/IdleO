@@ -55,8 +55,9 @@ jobs:
         run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
 
   # The Windows app itself (ADR 0061): its four programs and the setup demo are built, the logic that is easy to get wrong is
-  # tested, and the demo is started for a few seconds to prove the window and its page load. Everything else about it needs a
-  # real laptop (docs/windows-laptop-test.md).
+  # tested, and the demo is started for a few seconds to prove the window and its page load. Then its whole life runs for real
+  # but for WSL and the GPU, which this machine doesn't have: installed, updated, rolled back, uninstalled, nothing left. The
+  # rest needs a real laptop (docs/windows-laptop-test.md).
   windows-app:
     name: windows app
     runs-on: windows-latest
@@ -87,6 +88,18 @@ jobs:
           $demo = Start-Process -FilePath "target/release/IdleO-Setup-Demo.exe" -ArgumentList "--smoke" -PassThru
           if (-not $demo.WaitForExit(60000)) { $demo.Kill(); throw "the demo window never closed" }
           if ($demo.ExitCode -ne 0) { throw "the demo's page didn't load (exit code $($demo.ExitCode))" }
+      # The app folder is under a name with a space and letters that aren't English, as many hosts' are.
+      - name: "The app's whole life: installed, updated, rolled back, uninstalled, nothing left"
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p setup --example agent_with_an_invented_gpu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p setup --test windows_life --no-run
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:IDLEO_LIFE_PROGRAMS = "$PWD\target\release"
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\Asha Śarmā आशा\AppData\Local"
+          cargo test --locked -p setup --test windows_life -- --ignored --nocapture
+          exit $LASTEXITCODE
 
   deny:
     name: agent deny

@@ -373,7 +373,7 @@ impl Nerdctl {
             check(
                 NAME,
                 CheckStatus::Skipped,
-                "the home network is unreachable; the internet wasn't tried because this machine is offline",
+                format!("the home network is unreachable; {}", jobcore::protocol::MACHINE_OFFLINE),
             )
         }
     }

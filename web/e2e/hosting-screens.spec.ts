@@ -727,7 +727,7 @@ test.describe("adding a laptop", () => {
     // No release yet, so there's no download to offer.
     await expect(page.getByTestId("coming-soon")).toBeDisabled();
     await expect(setup(page)).toHaveCount(0);
-    await expect(page.getByText(words("Windows 10 or 11 · NVIDIA RTX graphics · 40 GB free"))).toBeVisible();
+    await expect(page.getByText(words("Windows 10 or 11 · NVIDIA RTX graphics · 60 GB free"))).toBeVisible();
     await expect(page.getByText(words("idleo-agent link"))).toBeVisible();
     await expect(page.getByText(words(/enrolment code|one-time code|countdown/i))).toHaveCount(0);
     await expectAccessible(page);

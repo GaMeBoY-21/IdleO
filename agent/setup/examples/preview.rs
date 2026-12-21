@@ -63,6 +63,8 @@ fn fix(problem: Problem, keep: bool) -> ToPage {
         proxy: false,
         driver: "511.65".into(),
         other_linux: vec!["Ubuntu".to_owned(), "docker-desktop".to_owned()],
+        other_account: "Asha".into(),
+        download_gb: 3,
     };
     let (title, text) = problem.words(&facts);
     ToPage::Fix {
@@ -80,19 +82,43 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
     let mut all: Vec<(String, Vec<ToPage>)> = vec![
         (
             "welcome".into(),
-            vec![ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: false, demo: false }],
+            vec![ToPage::Welcome {
+                already_set_up: false,
+                dev_build: false,
+                unfinished: false,
+                demo: false,
+                unsigned: true,
+            }],
         ),
         (
             "welcome-open-or-repair".into(),
-            vec![ToPage::Welcome { already_set_up: true, dev_build: false, unfinished: false, demo: false }],
+            vec![ToPage::Welcome {
+                already_set_up: true,
+                dev_build: false,
+                unfinished: false,
+                demo: false,
+                unsigned: true,
+            }],
         ),
         (
             "welcome-unfinished".into(),
-            vec![ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: true, demo: false }],
+            vec![ToPage::Welcome {
+                already_set_up: false,
+                dev_build: false,
+                unfinished: true,
+                demo: false,
+                unsigned: true,
+            }],
         ),
         (
             "welcome-demo".into(),
-            vec![ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: false, demo: true }],
+            vec![ToPage::Welcome {
+                already_set_up: false,
+                dev_build: false,
+                unfinished: false,
+                demo: true,
+                unsigned: true,
+            }],
         ),
         ("step-1-checking".into(), vec![progress(0, Some("Checking Windows, the graphics card and the space"), None)]),
         ("step-2-linux-support".into(), vec![progress(1, Some("Windows will ask for permission"), None)]),
@@ -116,7 +142,8 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
                 message: "The link ran out after 10 minutes. Try again to get a new one.".into(),
             }],
         ),
-        ("restart".into(), vec![ToPage::Restart]),
+        ("restart".into(), vec![ToPage::Restart { update_waiting: false }]),
+        ("restart-update".into(), vec![ToPage::Restart { update_waiting: true }]),
         ("done-live".into(), vec![ToPage::Done { pending: false, report_problem: None }]),
         ("done-pending".into(), vec![ToPage::Done { pending: true, report_problem: None }]),
         (

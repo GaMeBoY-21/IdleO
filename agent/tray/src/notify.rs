@@ -301,7 +301,7 @@ impl Notifier {
             let tab = match problem {
                 Problem::DiskNearlyFull | Problem::TooHot => "limits",
                 Problem::Crashing => "settings",
-                Problem::DriverTooOld | Problem::OfflineTooLong => "now",
+                Problem::DriverTooOld | Problem::ClockWrong | Problem::OfflineTooLong => "now",
             };
             toasts.push(Toast { kind: Kind::Problem, title: title.to_owned(), text: fix.to_owned(), tab });
         }
@@ -466,11 +466,12 @@ mod tests {
             [
                 tab(Problem::DriverTooOld),
                 tab(Problem::DiskNearlyFull),
+                tab(Problem::ClockWrong),
                 tab(Problem::TooHot),
                 tab(Problem::OfflineTooLong),
                 tab(Problem::Crashing)
             ],
-            ["now", "limits", "limits", "now", "settings"]
+            ["now", "limits", "now", "limits", "now", "settings"]
         );
     }
 

@@ -4,6 +4,8 @@
 //!   `app-<version>\` folder per installed version (two at most).
 //! - Data: `%LOCALAPPDATA%\IdleO\`: `agent\` (the agent's config, identity and settings), `updates\` (downloads),
 //!   `setup\` (setup's progress), `wsl\<distro version>\` (our distribution's disk), `update-state.json`, `logs\`.
+//! - Shared by every Windows account on the laptop: `%ProgramData%\IdleO\host-account.json`, which account hosts here
+//!   (one laptop hosts from one account; [`crate::install::another_account`]).
 //!
 //! [`Layout::under`] puts the same tree under any folder, which is how the tests on the Mac run the setup, the launcher
 //! and the updater against a fake disk.
@@ -34,6 +36,7 @@ pub fn exe(name: &str) -> String {
 pub struct Layout {
     programs: PathBuf,
     data: PathBuf,
+    shared: PathBuf,
 }
 
 impl Layout {
@@ -49,7 +52,9 @@ impl Layout {
                 },
                 PathBuf::from,
             );
-            Self::under(&local)
+            let shared =
+                std::env::var_os("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
+            Self { shared: shared.join(crate::PRODUCT), ..Self::under(&local) }
         } else {
             let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/".into()));
             let base = if cfg!(target_os = "macos") {
@@ -61,10 +66,33 @@ impl Layout {
         }
     }
 
-    /// The same tree under `root`, as `%LOCALAPPDATA%` would hold it.
+    /// The same tree under `root`, as `%LOCALAPPDATA%` would hold it, with the folder every account shares beside it.
     #[must_use]
     pub fn under(root: &Path) -> Self {
-        Self { programs: root.join("Programs").join(crate::PRODUCT), data: root.join(crate::PRODUCT) }
+        Self {
+            programs: root.join("Programs").join(crate::PRODUCT),
+            data: root.join(crate::PRODUCT),
+            shared: root.join("ProgramData").join(crate::PRODUCT),
+        }
+    }
+
+    /// The folder every Windows account on the laptop shares: `%ProgramData%\IdleO`.
+    #[must_use]
+    pub fn shared(&self) -> &Path {
+        &self.shared
+    }
+
+    /// This tree with `other`'s shared folder: two Windows accounts of one laptop, in the tests.
+    #[cfg(any(test, feature = "fakes"))]
+    #[must_use]
+    pub fn sharing_with(self, other: &Self) -> Self {
+        Self { shared: other.shared.clone(), ..self }
+    }
+
+    /// Which account hosts on this laptop: written by setup, removed by the uninstall that removes that account's IdleO.
+    #[must_use]
+    pub fn host_account(&self) -> PathBuf {
+        self.shared.join("host-account.json")
     }
 
     /// `…\Programs\IdleO`.
@@ -176,9 +204,53 @@ impl Layout {
     }
 }
 
+/// Whether `folder` is kept somewhere other than this laptop's own disk: on a network share (`\\server\…`), or inside a
+/// folder `OneDrive` keeps in step with the cloud (`synced`, from Windows' `OneDrive…` variables). A WSL disk can't live on a
+/// share, and one inside `OneDrive` would be uploaded as it changes.
+#[must_use]
+pub fn kept_elsewhere(folder: &Path, synced: &[PathBuf]) -> bool {
+    let text = folder.to_string_lossy();
+    let network = text.starts_with(r"\\?\UNC\")
+        || (text.starts_with(r"\\") && !text.starts_with(r"\\?\") && !text.starts_with(r"\\.\"));
+    let lower = text.to_lowercase();
+    network
+        || synced.iter().filter(|root| !root.as_os_str().is_empty()).any(|root| {
+            let root = root.to_string_lossy().to_lowercase();
+            let root = root.trim_end_matches(['\\', '/']);
+            lower == root || lower.starts_with(&format!("{root}\\")) || lower.starts_with(&format!("{root}/"))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_on_a_share_or_inside_onedrive_is_kept_elsewhere_and_the_usual_one_is_not() {
+        let onedrive =
+            [PathBuf::from(r"C:\Users\Asha Rao\OneDrive"), PathBuf::from(r"C:\Users\Asha Rao\OneDrive - Acme")];
+        assert!(!kept_elsewhere(Path::new(r"C:\Users\Asha Rao\AppData\Local\IdleO"), &onedrive));
+        assert!(
+            !kept_elsewhere(Path::new(r"C:\Users\Ásha Rāo 日本\AppData\Local\IdleO"), &onedrive),
+            "letters of any language"
+        );
+        assert!(kept_elsewhere(Path::new(r"C:\Users\Asha Rao\OneDrive\AppData\Local\IdleO"), &onedrive));
+        assert!(
+            kept_elsewhere(Path::new(r"c:\users\asha rao\onedrive - acme\Local\IdleO"), &onedrive),
+            "as Windows compares, ignoring case"
+        );
+        assert!(
+            !kept_elsewhere(Path::new(r"C:\Users\Asha Rao\OneDriveBackup\IdleO"), &onedrive),
+            "a folder that only starts the same"
+        );
+        assert!(kept_elsewhere(Path::new(r"\\fileserver\profiles\asha\AppData\Local\IdleO"), &[]));
+        assert!(kept_elsewhere(Path::new(r"\\?\UNC\fileserver\profiles\IdleO"), &[]));
+        assert!(!kept_elsewhere(Path::new(r"\\?\C:\Users\Asha\AppData\Local\IdleO"), &[]), "a long local path");
+        assert!(
+            !kept_elsewhere(Path::new(r"C:\Users\Asha\AppData\Local\IdleO"), &[PathBuf::new()]),
+            "an empty variable"
+        );
+    }
 
     #[test]
     fn the_tree_is_the_same_under_any_root() {
@@ -188,5 +260,6 @@ mod tests {
         assert_eq!(layout.app_dir("0.2.0"), Path::new("/fake/Local/Programs/IdleO/app-0.2.0"));
         assert_eq!(layout.agent_config(), Path::new("/fake/Local/IdleO/agent/agent.toml"));
         assert_eq!(layout.wsl_dir("0.1.0"), Path::new("/fake/Local/IdleO/wsl/0.1.0"));
+        assert_eq!(layout.host_account(), Path::new("/fake/Local/ProgramData/IdleO/host-account.json"));
     }
 }

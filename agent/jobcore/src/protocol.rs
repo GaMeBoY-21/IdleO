@@ -469,6 +469,10 @@ pub struct Check {
     pub detail: String,
 }
 
+/// How `network_lockdown` says it skipped the internet because the distribution itself is offline: setup tells a VPN that cuts
+/// Linux off from a laptop that is offline by it, since setup itself has just reached IdleO from Windows.
+pub const MACHINE_OFFLINE: &str = "the internet wasn't tried because this machine is offline";
+
 /// How a check went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

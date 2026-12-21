@@ -1,6 +1,7 @@
 //! The real machine for setup: NVML, the registry, `wsl.exe`, the network and the processes it starts.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -12,17 +13,19 @@ use idleo_release::install::{Machine, SystemMachine};
 use idleo_release::manifest::Artifact;
 use idleo_release::paths::Layout;
 use idleo_release::registry::Registry;
-use idleo_release::wsl::Runner;
-use idleo_setup::scrub::Identity;
-use idleo_setup::steps::Config;
-use idleo_setup::system::{FactsRequest, Gpu, InstallEvent, Latest, Rejected, System};
+use idleo_release::wsl::{Runner, SystemRunner};
 use uuid::Uuid;
+
+use crate::scrub::Identity;
+use crate::steps::Config;
+use crate::system::{FactsRequest, Gpu, InstallEvent, Latest, Rejected, System};
 
 /// `CREATE_NO_WINDOW`: no console flashes up.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// How long to wait for the agent's first word from IdleO after starting it.
 const LISTED_WAITS: Duration = Duration::from_secs(180);
 
+/// The laptop itself.
 pub struct WindowsSystem {
     machine: SystemMachine,
     client: reqwest::Client,
@@ -30,6 +33,10 @@ pub struct WindowsSystem {
 }
 
 impl WindowsSystem {
+    /// This laptop, with the addresses `config` names.
+    ///
+    /// # Errors
+    /// If the HTTP client can't be made.
     pub fn new(config: Config) -> Result<Self, String> {
         Ok(Self { machine: SystemMachine::new(), client: idleo_release::download::http_client()?, config })
     }
@@ -85,8 +92,58 @@ impl System for WindowsSystem {
             .collect())
     }
 
+    fn nvidia_card(&self) -> bool {
+        // Windows' own list of display adapters, with or without a driver: an NVIDIA one has PCI vendor 10DE in its
+        // instance id. If the list can't be had, the card counts as there, and setup asks for the driver as before.
+        use std::os::windows::process::CommandExt;
+        match std::process::Command::new("pnputil")
+            .args(["/enum-devices", "/class", "Display"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        {
+            Ok(output) if output.status.success() => {
+                String::from_utf8_lossy(&output.stdout).to_ascii_uppercase().contains("VEN_10DE")
+            }
+            _ => true,
+        }
+    }
+
     fn virtualization_enabled(&self) -> bool {
         agent_windows::virtualization_enabled()
+    }
+
+    fn synced_folders(&self) -> Vec<std::path::PathBuf> {
+        ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+            .iter()
+            .filter_map(std::env::var_os)
+            .map(std::path::PathBuf::from)
+            .collect()
+    }
+
+    fn restart_pending(&self) -> bool {
+        // Windows Update's and the servicing stack's own marks, readable by any account.
+        use std::os::windows::process::CommandExt;
+        [
+            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired",
+            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending",
+        ]
+        .iter()
+        .any(|key| {
+            std::process::Command::new("reg")
+                .args(["query", key])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .is_ok_and(|output| output.status.success())
+        })
+    }
+
+    fn metered(&self) -> bool {
+        agent_windows::connection_is_metered().unwrap_or(false)
+    }
+
+    fn wslconfig(&self) -> Option<String> {
+        let profile = std::env::var_os("USERPROFILE")?;
+        std::fs::read_to_string(std::path::Path::new(&profile).join(".wslconfig")).ok()
     }
 
     fn free_disk_bytes(&self) -> Result<u64, String> {
@@ -136,6 +193,11 @@ impl System for WindowsSystem {
         idleo_release::diagnostics::default_folder()
     }
 
+    fn laptop_notes(&self) -> Vec<(String, String)> {
+        let runner: Arc<dyn Runner> = Arc::new(SystemRunner);
+        idleo_release::diagnostics::laptop(&runner, self.layout())
+    }
+
     fn reveal(&self, path: &Path) {
         let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
     }
@@ -164,6 +226,11 @@ impl System for WindowsSystem {
         if !response.status().is_success() {
             return Err(format!("IdleO answered {}", response.status()));
         }
+        let server_time = response
+            .headers()
+            .get(reqwest::header::DATE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(idleo_release::clock::parse_http_date);
         let body: LatestResponse = response.json().await.map_err(|e| e.to_string())?;
         let signature = base64::engine::general_purpose::STANDARD.decode(body.signature).map_err(|e| e.to_string())?;
         Ok(Latest {
@@ -171,6 +238,7 @@ impl System for WindowsSystem {
             signature,
             app_url: body.urls.app,
             distro_url: body.urls.distro,
+            server_time,
         })
     }
 

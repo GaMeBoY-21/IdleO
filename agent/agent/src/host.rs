@@ -30,7 +30,7 @@ use crate::availability::{Availability, Inputs, OwnerPause, State};
 use crate::new_message_id;
 use crate::other_linux::OtherLinux;
 use crate::outbox::Outbox;
-use crate::owner::MachineInputs;
+use crate::owner::{MachineInputs, stays_awake};
 use crate::settings;
 
 /// What a queued message is, so its ack can be acted on.
@@ -131,6 +131,10 @@ struct Inner {
     server_seen_at: Option<OffsetDateTime>,
     /// Since when IdleO hasn't been reachable, while it hasn't.
     offline_since: Option<OffsetDateTime>,
+    /// The last connection failed because a certificate was out of date by this laptop's clock: the clock is wrong.
+    clock_wrong: bool,
+    /// The laptop is being kept from sleeping by itself, for the job that runs.
+    awake: bool,
     /// Since when the GPU has been over the host's limit.
     hot_since: Option<OffsetDateTime>,
     /// The NVIDIA driver is new enough for the job runner.
@@ -223,6 +227,8 @@ impl Host {
             earnings,
             server_seen_at: None,
             offline_since: Some(OffsetDateTime::now_utc()),
+            clock_wrong: false,
+            awake: false,
             hot_since: None,
             driver_ok: true,
             disk_free_mb: None,
@@ -449,6 +455,11 @@ impl Host {
         };
         let came_back = matches!(after, State::AutoPaused { .. }) && !matches!(before, State::AutoPaused { .. });
         let active = inner.availability.owner_active();
+        let awake = stays_awake(session_running, sample.on_battery);
+        if awake != inner.awake {
+            inner.awake = awake;
+            self.inputs.stay_awake(awake);
+        }
         self.publish(&inner);
         (active, came_back)
     }
@@ -484,11 +495,20 @@ impl Host {
         if reachable {
             inner.server_seen_at = Some(now);
             inner.offline_since = None;
+            inner.clock_wrong = false;
         } else if inner.reachable || inner.offline_since.is_none() {
             // The moment it went away (or the agent started and hasn't reached it yet).
             inner.offline_since = Some(now);
         }
         inner.reachable = reachable;
+        self.publish(&inner);
+    }
+
+    /// Why the last connection failed, in its own words: one that says a certificate is out of date by this laptop's clock
+    /// means the clock is wrong (IdleO's own certificates are renewed long before they end), which only the host can put right.
+    pub fn connection_failed(&self, why: &str) {
+        let mut inner = self.lock();
+        inner.clock_wrong = idleo_release::clock::in_error(why);
         self.publish(&inner);
     }
 
@@ -823,13 +843,16 @@ fn valid_date(date: &str) -> bool {
         && bytes.iter().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { *b == b'-' } else { b.is_ascii_digit() })
 }
 
-/// The problem the host should hear about, if there is one: the driver, the disk, the heat or a long time offline.
+/// The problem the host should hear about, if there is one: the driver, the disk, the clock, the heat or a long time offline.
 fn problem(inner: &Inner, wall: OffsetDateTime) -> Option<Problem> {
     if !inner.driver_ok {
         return Some(Problem::DriverTooOld);
     }
     if inner.disk_free_mb.is_some_and(|free| free < DISK_NEARLY_FULL_MB) {
         return Some(Problem::DiskNearlyFull);
+    }
+    if inner.clock_wrong && !inner.reachable {
+        return Some(Problem::ClockWrong);
     }
     let hot_long = inner.hot_since.is_some_and(|since| wall - since >= HOT_PROBLEM_AFTER);
     if hot_long {
@@ -1218,6 +1241,53 @@ mod tests {
         host.set_driver_ok(true);
         host.set_disk(Some(50_000), false);
         assert_eq!(host.status().problem, None);
+    }
+
+    #[test]
+    fn a_certificate_out_of_date_by_our_clock_is_told_as_a_wrong_clock_until_we_connect() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = quiet_host_in(dir.path());
+        host.set_reachable(false);
+        host.connection_failed("transport error: connection refused");
+        assert_eq!(host.status().problem, None);
+        host.connection_failed("transport error: invalid peer certificate: NotValidYet");
+        assert_eq!(host.status().problem, Some(Problem::ClockWrong));
+        host.set_reachable(true);
+        assert_eq!(host.status().problem, None);
+    }
+
+    /// The machine the owner uses, on battery or not, and every change of "stay awake" it was told.
+    #[derive(Default)]
+    struct Power {
+        on_battery: std::sync::atomic::AtomicBool,
+        told: Mutex<Vec<bool>>,
+    }
+
+    impl MachineInputs for Power {
+        fn sample(&self) -> Sample {
+            Sample { on_battery: self.on_battery.load(std::sync::atomic::Ordering::SeqCst), ..Sample::QUIET }
+        }
+
+        fn stay_awake(&self, awake: bool) {
+            self.told.lock().unwrap().push(awake);
+        }
+    }
+
+    #[test]
+    fn windows_is_asked_once_to_stay_awake_for_a_job_and_let_go_when_it_ends_or_the_charger_goes() {
+        let dir = tempfile::tempdir().unwrap();
+        let power = Arc::new(Power::default());
+        let host = Host::new(power.clone(), dir.path().to_owned(), true);
+        host.step(false);
+        host.step(true);
+        host.step(true);
+        power.on_battery.store(true, std::sync::atomic::Ordering::SeqCst);
+        host.step(true);
+        power.on_battery.store(false, std::sync::atomic::Ordering::SeqCst);
+        host.step(true);
+        host.step(false);
+        host.step(false);
+        assert_eq!(*power.told.lock().unwrap(), [true, false, true, false]);
     }
 
     #[test]

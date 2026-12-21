@@ -36,8 +36,28 @@ pub const ON_BATTERY: &str = "on_battery";
 pub const NO_RTX_GPU: &str = "no_rtx_gpu";
 /// No NVIDIA GPU is visible: none, or no NVIDIA driver.
 pub const NO_NVIDIA_GPU: &str = "no_nvidia_gpu";
+/// No NVIDIA card at all: only Intel or AMD graphics.
+pub const NO_NVIDIA_CARD: &str = "no_nvidia_card";
 /// Windows runs in S mode.
 pub const WINDOWS_S_MODE: &str = "windows_s_mode";
+/// Another Windows account of the laptop hosts already.
+pub const ANOTHER_ACCOUNT: &str = "another_account";
+/// The account's app folder is on a network share or inside `OneDrive`.
+pub const APP_FOLDER_ELSEWHERE: &str = "app_folder_elsewhere";
+/// WSL is set to mirrored networking.
+pub const MIRRORED_NETWORK: &str = "mirrored_network";
+/// The clock is too far from IdleO's, or a certificate was out of date by it.
+pub const CLOCK_WRONG: &str = "clock_wrong";
+/// The prompt for an administrator was declined.
+pub const PERMISSION_DECLINED: &str = "permission_declined";
+/// A Windows update was waiting for a restart before WSL could be turned on.
+pub const RESTART_PENDING: &str = "restart_pending";
+/// The connection is metered (said, not a failure).
+pub const METERED: &str = "metered";
+/// Windows sees the NVIDIA card and its Linux layer doesn't.
+pub const GPU_NOT_IN_LINUX: &str = "gpu_not_in_linux";
+/// The Linux layer can't reach the internet while Windows can.
+pub const LINUX_OFFLINE: &str = "linux_offline";
 /// An ARM processor.
 pub const ARM_LAPTOP: &str = "arm_laptop";
 /// An antivirus took a file.
@@ -159,7 +179,17 @@ pub fn examples() -> Vec<String> {
         ON_BATTERY,
         NO_RTX_GPU,
         NO_NVIDIA_GPU,
+        NO_NVIDIA_CARD,
         WINDOWS_S_MODE,
+        ANOTHER_ACCOUNT,
+        APP_FOLDER_ELSEWHERE,
+        MIRRORED_NETWORK,
+        CLOCK_WRONG,
+        PERMISSION_DECLINED,
+        RESTART_PENDING,
+        METERED,
+        GPU_NOT_IN_LINUX,
+        LINUX_OFFLINE,
         ARM_LAPTOP,
         ANTIVIRUS_BLOCKED,
         PROXY,
@@ -202,6 +232,15 @@ pub fn examples() -> Vec<String> {
         fix("on_battery"),
         fix("antivirus_blocked"),
         fix("cant_reach_idleo"),
+        fix("no_nvidia_card"),
+        fix("admin_permission"),
+        fix("mirrored_network"),
+        fix("another_account"),
+        fix("app_folder_elsewhere"),
+        fix("clock_wrong"),
+        fix("metered"),
+        fix("gpu_not_in_linux"),
+        fix("linux_offline"),
         check("gpu_in_container"),
         check("Lockdown"),
         check("network_lockdown"),

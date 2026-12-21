@@ -117,7 +117,13 @@ export function AddMachine() {
       </ol>
       <Tile className="flex flex-col gap-2">
         <DownloadButton />
-        <p className="text-small text-ink-subtle">Windows 10 or 11 · NVIDIA RTX graphics · 40 GB free</p>
+        {/* Until the app is signed with a publisher's certificate (docs/runbooks/going-online.md, "The Windows app"). */}
+        <p className="text-small text-ink-subtle">
+          Windows will say it protected your PC: choose <span className="font-semibold">More info</span>, then{" "}
+          <span className="font-semibold">Run anyway</span>. It says so because the app isn&apos;t signed with
+          a publisher&apos;s certificate yet.
+        </p>
+        <p className="text-small text-ink-subtle">Windows 10 or 11 · NVIDIA RTX graphics · 60 GB free</p>
         <p className="text-small text-ink-subtle">
           Have a developer setup? Run <span className="font-semibold">idleo-agent link</span> on the laptop.
         </p>

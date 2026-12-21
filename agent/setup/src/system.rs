@@ -38,6 +38,8 @@ pub struct Latest {
     pub app_url: String,
     /// The distro tarball's link.
     pub distro_url: String,
+    /// The time IdleO's answer was sent (its `Date`), to tell a clock that is badly wrong.
+    pub server_time: Option<time::OffsetDateTime>,
 }
 
 /// One measurement, as `POST /v1/host-installs/{id}/events` takes it.
@@ -101,8 +103,24 @@ pub trait System: Machine {
     /// If NVML can't be loaded (no NVIDIA driver at all).
     fn gpus(&self) -> Result<Vec<Gpu>, String>;
 
+    /// Whether an NVIDIA graphics card is in the laptop at all, with a driver or not and switched on or not, as Windows'
+    /// list of display adapters has it. It tells "install the driver" from "this laptop has only Intel or AMD graphics".
+    fn nvidia_card(&self) -> bool;
+
     /// Whether firmware virtualization is on (or a hypervisor already runs).
     fn virtualization_enabled(&self) -> bool;
+
+    /// The folders `OneDrive` keeps in step with the cloud (Windows' `OneDrive`, `OneDriveConsumer` and `OneDriveCommercial`).
+    fn synced_folders(&self) -> Vec<std::path::PathBuf>;
+
+    /// Whether Windows is waiting for a restart to finish an update.
+    fn restart_pending(&self) -> bool;
+
+    /// Whether the connection is metered, as Windows says; unknown counts as not.
+    fn metered(&self) -> bool;
+
+    /// The owner's `.wslconfig`, if there is one.
+    fn wslconfig(&self) -> Option<String>;
 
     /// Free bytes on the drive the app installs to.
     ///
@@ -127,6 +145,9 @@ pub trait System: Machine {
 
     /// Where a diagnostics zip is saved: somewhere that survives an undo.
     fn diagnostics_folder(&self) -> std::path::PathBuf;
+
+    /// What WSL, the driver and the job runner say, for the diagnostics ([`idleo_release::diagnostics::laptop`]).
+    fn laptop_notes(&self) -> Vec<(String, String)>;
 
     /// Shows a file in Explorer.
     fn reveal(&self, path: &Path);
@@ -289,6 +310,24 @@ pub mod fake {
         pub gpus: Shared<VecDeque<Vec<Gpu>>>,
         /// Firmware virtualization.
         pub virtualization: bool,
+        /// An NVIDIA card is in the laptop, whatever NVML sees.
+        pub nvidia_card: bool,
+        /// The folders `OneDrive` keeps.
+        pub synced: Vec<PathBuf>,
+        /// A Windows update waits for a restart, until the fake WSL's restart.
+        pub restart_pending: Shared<bool>,
+        /// A metered connection.
+        pub metered: bool,
+        /// The owner's `.wslconfig`.
+        pub wslconfig: Shared<Option<String>>,
+        /// How far IdleO's clock is from the laptop's, in seconds, as each fetch sees it; the last one stays.
+        pub server_offset: Shared<VecDeque<i64>>,
+        /// How many fetches fail as a certificate out of date by the laptop's clock does.
+        pub clock_errors: Shared<u32>,
+        /// How many self-tests in a row say the GPU isn't in the distribution.
+        pub gpu_not_in_linux: Shared<u32>,
+        /// How many self-tests in a row find the distribution offline.
+        pub linux_offline: Shared<u32>,
         /// Free disk.
         pub free_bytes: u64,
         /// On battery.
@@ -362,6 +401,15 @@ pub mod fake {
                 windows_build: 26_100,
                 gpus: Shared::new(VecDeque::from([vec![rtx()]])),
                 virtualization: true,
+                nvidia_card: true,
+                synced: Vec::new(),
+                restart_pending: Shared::new(false),
+                metered: false,
+                wslconfig: Shared::new(None),
+                server_offset: Shared::new(VecDeque::from([0])),
+                clock_errors: Shared::new(0),
+                gpu_not_in_linux: Shared::new(0),
+                linux_offline: Shared::new(0),
                 free_bytes: 200_000_000_000,
                 on_battery: false,
                 hang_at: None,
@@ -436,8 +484,28 @@ pub mod fake {
             Ok(front)
         }
 
+        fn nvidia_card(&self) -> bool {
+            self.nvidia_card
+        }
+
         fn virtualization_enabled(&self) -> bool {
             self.virtualization
+        }
+
+        fn synced_folders(&self) -> Vec<PathBuf> {
+            self.synced.clone()
+        }
+
+        fn restart_pending(&self) -> bool {
+            *self.restart_pending.borrow()
+        }
+
+        fn metered(&self) -> bool {
+            self.metered
+        }
+
+        fn wslconfig(&self) -> Option<String> {
+            self.wslconfig.borrow().clone()
         }
 
         fn free_disk_bytes(&self) -> Result<u64, String> {
@@ -478,6 +546,10 @@ pub mod fake {
             self.machine.root.path().join("Downloads")
         }
 
+        fn laptop_notes(&self) -> Vec<(String, String)> {
+            vec![("wsl-version.txt".to_owned(), "WSL version: 3.0.5.0".to_owned())]
+        }
+
         fn reveal(&self, path: &Path) {
             self.revealed.borrow_mut().push(path.to_owned());
         }
@@ -497,7 +569,25 @@ pub mod fake {
                     return Err("no route to host".to_owned());
                 }
             }
-            self.latest.clone()
+            {
+                let mut fails = self.clock_errors.borrow_mut();
+                if *fails > 0 {
+                    *fails -= 1;
+                    return Err("error sending request: invalid peer certificate: NotValidYet".to_owned());
+                }
+            }
+            let offset = {
+                let mut offsets = self.server_offset.borrow_mut();
+                let front = offsets.front().copied().unwrap_or(0);
+                if offsets.len() > 1 {
+                    offsets.pop_front();
+                }
+                front
+            };
+            self.latest.clone().map(|latest| Latest {
+                server_time: Some(time::OffsetDateTime::now_utc() + time::Duration::seconds(offset)),
+                ..latest
+            })
         }
 
         async fn download(
@@ -543,7 +633,7 @@ pub mod fake {
         ) -> Result<Report, String> {
             assert!(agent.exists(), "the installed agent runs the self-test");
             self.facts_asked.borrow_mut().push(facts.cloned());
-            let checks = self.self_test_checks.clone().unwrap_or_else(|| {
+            let mut checks = self.self_test_checks.clone().unwrap_or_else(|| {
                 vec![Check {
                     name: "gpu_in_container".into(),
                     passed: self.self_test_passes,
@@ -551,6 +641,31 @@ pub mod fake {
                     took_ms: 900,
                 }]
             });
+            let take = |count: &Shared<u32>| {
+                let mut left = count.borrow_mut();
+                let now = *left > 0;
+                *left = left.saturating_sub(1);
+                now
+            };
+            if take(&self.gpu_not_in_linux) {
+                checks.push(Check {
+                    name: "gpu_visible".into(),
+                    passed: false,
+                    detail: "nvidia-smi lists \"\", not NVIDIA GeForce RTX 4080 Laptop GPU".into(),
+                    took_ms: 300,
+                });
+            }
+            if take(&self.linux_offline) {
+                checks.push(Check {
+                    name: "network_lockdown".into(),
+                    passed: true,
+                    detail: format!(
+                        "skipped: the home network is unreachable; {}",
+                        idleo_agent::self_test::MACHINE_OFFLINE
+                    ),
+                    took_ms: 4_000,
+                });
+            }
             let passed = checks.iter().all(|check| check.passed);
             let facts = if facts.is_some() { self.facts.clone() } else { Vec::new() };
             Ok(Report {

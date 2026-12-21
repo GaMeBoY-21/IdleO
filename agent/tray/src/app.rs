@@ -419,6 +419,7 @@ impl App {
     /// Saves the diagnostics zip (scrubbed, no keys) and shows where it is.
     fn save_diagnostics(&self) {
         let now = self.now();
+        let layout = self.layout.clone();
         let who = idleo_release::scrub::Identity::from_environment();
         let status =
             self.current.as_ref().and_then(|status| serde_json::to_string_pretty(status).ok()).unwrap_or_default();
@@ -428,27 +429,33 @@ impl App {
             env!("CARGO_PKG_VERSION"),
             self.crashing
         );
-        let notes = vec![("status.json".to_owned(), status), ("system.txt".to_owned(), system)];
-        match idleo_release::diagnostics::write_zip(
-            &self.layout,
-            &who,
-            env!("CARGO_PKG_VERSION"),
-            now,
-            &notes,
-            &idleo_release::diagnostics::default_folder(),
-        ) {
-            Ok(path) => {
-                let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
-                agent_windows::message_box(
-                    "IdleO",
-                    &say(&format!(
-                        "Saved diagnostics to:\n{}\n\nYour name and your computer's name were taken out. Send it to support if they ask.",
-                        path.display()
-                    )),
-                );
+        let mut notes = vec![("status.json".to_owned(), status), ("system.txt".to_owned(), system)];
+        // On a thread of its own: WSL may take many seconds to answer, and the window mustn't stop with it.
+        std::thread::spawn(move || {
+            let runner: std::sync::Arc<dyn idleo_release::wsl::Runner> =
+                std::sync::Arc::new(idleo_release::wsl::SystemRunner);
+            notes.extend(idleo_release::diagnostics::laptop(&runner, &layout));
+            match idleo_release::diagnostics::write_zip(
+                &layout,
+                &who,
+                env!("CARGO_PKG_VERSION"),
+                now,
+                &notes,
+                &idleo_release::diagnostics::default_folder(),
+            ) {
+                Ok(path) => {
+                    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+                    agent_windows::message_box(
+                        "IdleO",
+                        &say(&format!(
+                            "Saved diagnostics to:\n{}\n\nYour name and your computer's name were taken out. Send it to support if they ask.",
+                            path.display()
+                        )),
+                    );
+                }
+                Err(e) => agent_windows::message_box("IdleO", &say(&format!("Diagnostics couldn't be saved: {e}"))),
             }
-            Err(e) => agent_windows::message_box("IdleO", &say(&format!("Diagnostics couldn't be saved: {e}"))),
-        }
+        });
     }
 
     /// Remove IdleO: the uninstaller, which asks about a running job and about earnings history kept on this laptop.

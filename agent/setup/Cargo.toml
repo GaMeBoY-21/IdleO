@@ -56,4 +56,12 @@ release = { path = "../release", features = ["fakes"] }
 sha2 = "0.11.0"
 tempfile = "3.27.0"
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
-tokio = { version = "1.53.2", features = ["macros", "rt", "sync", "test-util", "time"] }
+tokio = { version = "1.53.2", features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+
+# The whole life on a real Windows (tests/windows_life.rs): the uninstaller's own code, an update's offer, and a certificate for a
+# laptop that never links.
+[target.'cfg(windows)'.dev-dependencies]
+agent-proto = { path = "../agent-proto" }
+launcher = { path = "../launcher" }
+rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring", "x509-parser"] }
+rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }

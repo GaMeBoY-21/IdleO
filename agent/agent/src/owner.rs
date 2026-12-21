@@ -30,6 +30,19 @@ impl Sample {
 pub trait MachineInputs: Send + Sync {
     /// One sample, now. Never fails: a reading that can't be taken is reported the safe way (see each system).
     fn sample(&self) -> Sample;
+
+    /// Keeps the machine from going to sleep by itself, or lets it again. Called only when the answer changes. Where nobody
+    /// sleeps (Linux and macOS, as test hosts), nothing.
+    fn stay_awake(&self, _awake: bool) {}
+}
+
+/// Whether the laptop is kept from going to sleep by itself: only while a renter's job runs, and only on mains power. On
+/// battery Windows' own sleep timer stands, whatever the host's "pause on battery" says: the owner may let jobs run on battery,
+/// but not at the price of a flat laptop. A laptop that sleeps all the same (its lid closed, Sleep chosen) stops counting its
+/// lease, which lapses cleanly: the job ends and only the minutes seen are charged.
+#[must_use]
+pub fn stays_awake(session_running: bool, on_battery: bool) -> bool {
+    session_running && !on_battery
 }
 
 /// How long a reading of the connection's cost is kept: it changes when someone flips a switch, not every second.
@@ -41,6 +54,9 @@ const METERED_FOR: Duration = Duration::from_secs(5);
 pub struct SystemOwner {
     #[cfg(windows)]
     metered: std::sync::Mutex<Option<(std::time::Instant, bool)>>,
+    /// The request to Windows not to sleep, while there is one.
+    #[cfg(windows)]
+    awake: std::sync::Mutex<Option<agent_windows::KeepAwake>>,
 }
 
 #[cfg(windows)]
@@ -68,6 +84,20 @@ impl MachineInputs for SystemOwner {
         let fullscreen = agent_windows::user_notification_state().is_ok_and(is_fullscreen);
         let on_battery = agent_windows::ac_line_status().is_ok_and(is_on_battery);
         Sample { idle, fullscreen, on_battery, metered: self.metered() }
+    }
+
+    #[cfg(windows)]
+    fn stay_awake(&self, awake: bool) {
+        let mut held = self.awake.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        *held = if awake {
+            agent_windows::KeepAwake::new("A renter's job is running on IdleO")
+                .inspect_err(
+                    |e| tracing::warn!(error = %e, "Windows wouldn't keep the laptop awake for the running job"),
+                )
+                .ok()
+        } else {
+            None
+        };
     }
 
     #[cfg(not(windows))]
@@ -99,6 +129,14 @@ mod tests {
         assert!(is_on_battery(0));
         assert!(!is_on_battery(1));
         assert!(!is_on_battery(255));
+    }
+
+    #[test]
+    fn the_laptop_is_kept_awake_only_for_a_job_on_mains_power() {
+        assert!(stays_awake(true, false));
+        assert!(!stays_awake(true, true), "never at the price of the battery");
+        assert!(!stays_awake(false, false), "an idle laptop sleeps as its owner set it");
+        assert!(!stays_awake(false, true));
     }
 
     #[test]

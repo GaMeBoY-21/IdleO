@@ -47,6 +47,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::telemetry::GpuSource;
 
+pub use jobcore::protocol::MACHINE_OFFLINE;
+
+/// Whether the report found the distribution offline: `network_lockdown` skipped the internet because the distribution
+/// couldn't reach it. Setup, which has just reached IdleO from Windows, takes that as Linux being cut off (a VPN, most often).
+#[must_use]
+pub fn distribution_offline(report: &Report) -> bool {
+    report.checks.iter().any(|check| check.name == "network_lockdown" && check.detail.contains(MACHINE_OFFLINE))
+}
+
 /// The lockdown the distribution must carry: the repository's own file.
 pub const WSL_CONF: &str = include_str!("../../distro/wsl.conf");
 /// The least free disk, in GB, for a host to pass: room for the default 20 GB the owner keeps and a job's files.

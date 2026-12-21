@@ -26,12 +26,13 @@ use idleo_agent::link::{LinkError, Progress};
 use idleo_agent::other_linux::OtherLinux;
 use idleo_release::apps::Apps;
 use idleo_release::channel::LinkState;
+use idleo_release::clock;
 use idleo_release::download::DownloadError;
 use idleo_release::install::{self, RUN_KEY, RUN_VALUE, RUNONCE_KEY, RUNONCE_VALUE};
 use idleo_release::manifest::{self, Manifest};
 use idleo_release::paths;
 use idleo_release::registry::Value;
-use idleo_release::wsl::{MIN_WSL_VERSION, Wsl, WslState};
+use idleo_release::wsl::{self, MIN_WSL_VERSION, Wsl, WslState};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -119,6 +120,9 @@ pub struct Config {
     /// A development build's image registry, `host:port` (ADR 0035): written into the distribution so its runner can pull
     /// the development catalog's images over plain HTTP. Always `None` in a release build.
     pub registry: Option<String>,
+    /// The build was signed with the code-signing certificate (`IDLEO_SIGN_CERT` was set when it was built). Until it is,
+    /// the first screen says what Windows' `SmartScreen` showed and why.
+    pub code_signed: bool,
 }
 
 /// Setup's saved progress.
@@ -175,6 +179,7 @@ pub const RECHECK_EVERY: Duration = Duration::from_secs(10);
 pub const AUTO_RETRIES: u8 = 3;
 
 /// The setup run.
+#[allow(clippy::struct_excessive_bools)] // Facts about this run, each its own.
 pub struct Engine<'a, S: System> {
     system: &'a S,
     config: Config,
@@ -212,6 +217,12 @@ pub struct Engine<'a, S: System> {
     network_failures: u8,
     /// The diagnostics zip saved on this run, for "Show in folder".
     diagnostics: Option<PathBuf>,
+    /// Windows' prompt for an administrator was explained on this run (and not declined since).
+    permission_told: bool,
+    /// The metered connection was named on this run.
+    metered_told: bool,
+    /// The clock's screen is showing.
+    clock_shown: bool,
 }
 
 /// Refused or unanswered batches in a row after which setup stops reporting, so a server that is down costs a few
@@ -272,6 +283,9 @@ impl<'a, S: System> Engine<'a, S> {
             report_failures: 0,
             network_failures: 0,
             diagnostics: None,
+            permission_told: false,
+            metered_told: false,
+            clock_shown: false,
         }
     }
 
@@ -433,6 +447,8 @@ impl<'a, S: System> Engine<'a, S> {
             proxy: self.system.proxy_configured(),
             driver: self.gpus.first().map(|gpu| gpu.driver.clone()).unwrap_or_default(),
             other_linux: Vec::new(),
+            other_account: String::new(),
+            download_gb: 0,
         }
     }
 
@@ -448,13 +464,15 @@ impl<'a, S: System> Engine<'a, S> {
             ),
             idleo_agent::AGENT_VERSION
         );
+        let mut notes = vec![("system.txt".to_owned(), system_text)];
+        notes.extend(self.system.laptop_notes());
         let layout = self.system.layout().clone();
         let written = idleo_release::diagnostics::write_zip(
             &layout,
             &self.identity,
             idleo_agent::AGENT_VERSION,
             time::OffsetDateTime::now_utc(),
-            &[("system.txt".to_owned(), system_text)],
+            &notes,
             &self.system.diagnostics_folder(),
         );
         match written {
@@ -526,6 +544,7 @@ impl<'a, S: System> Engine<'a, S> {
                 dev_build: idleo_release::keys::DEV_BUILD,
                 unfinished: true,
                 demo: false,
+                unsigned: !self.config.code_signed,
             });
             self.wait_for(&FromPage::SetUp).await?;
             self.click(reasons::CLICK_REPAIR);
@@ -536,6 +555,7 @@ impl<'a, S: System> Engine<'a, S> {
                 dev_build: idleo_release::keys::DEV_BUILD,
                 unfinished: false,
                 demo: false,
+                unsigned: !self.config.code_signed,
             });
             // Open IdleO opens the installed one and ends setup; Repair checks everything again, and keeps the link.
             loop {
@@ -561,6 +581,7 @@ impl<'a, S: System> Engine<'a, S> {
                 dev_build: idleo_release::keys::DEV_BUILD,
                 unfinished: false,
                 demo: false,
+                unsigned: !self.config.code_signed,
             });
             self.wait_for(&FromPage::SetUp).await?;
             self.click(reasons::CLICK_SET_UP);
@@ -667,6 +688,15 @@ impl<S: System> Engine<'_, S> {
             self.fail(reasons::WINDOWS_S_MODE, "Windows is in S mode");
             return self.final_screen(Problem::WindowsSMode).await;
         }
+        if paths::kept_elsewhere(self.system.layout().data(), &self.system.synced_folders()) {
+            self.fail(reasons::APP_FOLDER_ELSEWHERE, "the app folder is on a network share or inside OneDrive");
+            return self.final_screen(Problem::AppFolderElsewhere).await;
+        }
+        if let Some(user) = install::another_account(self.system) {
+            self.fail(reasons::ANOTHER_ACCOUNT, "another Windows account hosts on this laptop");
+            let facts = Facts { other_account: user, ..self.facts() };
+            return self.final_screen_saying(Problem::AnotherAccount, &facts).await;
+        }
         let minimum = self.latest.as_ref().map_or(19_045, |(_, manifest)| manifest.min_windows_build);
         let build = self.system.windows_build().unwrap_or(0);
         self.windows_build = Some(build);
@@ -678,6 +708,10 @@ impl<S: System> Engine<'_, S> {
         // NVML answers with no cards, or not at all, when there is no NVIDIA card or no NVIDIA driver: the person is sent to
         // NVIDIA's driver page, and setup carries on by itself when a card shows. A card that can't host is final.
         let seen = self.system.gpus();
+        if seen.as_ref().map_or(true, Vec::is_empty) && !self.system.nvidia_card() {
+            self.fail(reasons::NO_NVIDIA_CARD, "no NVIDIA card among Windows' display adapters");
+            return self.final_screen(Problem::NoNvidiaCard).await;
+        }
         if seen.as_ref().map_or(true, Vec::is_empty) {
             self.fail(
                 reasons::NO_NVIDIA_GPU,
@@ -710,6 +744,12 @@ impl<S: System> Engine<'_, S> {
             let system = self.system;
             self.fix(Problem::VirtualizationOff, move || system.virtualization_enabled()).await?;
         }
+        if self.system.wslconfig().is_some_and(|text| wsl::is_mirrored(&text)) {
+            self.fail(reasons::MIRRORED_NETWORK, ".wslconfig sets networkingMode=mirrored");
+            let system = self.system;
+            self.fix(Problem::MirroredNetwork, move || !system.wslconfig().is_some_and(|text| wsl::is_mirrored(&text)))
+                .await?;
+        }
         let free_gb = self.system.free_disk_bytes().unwrap_or(0) / 1_000_000_000;
         if free_gb < NEEDED_FREE_GB {
             self.fail(reasons::disk(free_gb), format!("{free_gb} GB free; {NEEDED_FREE_GB} GB needed"));
@@ -738,6 +778,17 @@ impl<S: System> Engine<'_, S> {
                         Some(key) => manifest::verify(&latest.manifest, &latest.signature, &key),
                         None => Err(manifest::ManifestError::NoKey),
                     };
+                    let wrong =
+                        latest.server_time.and_then(|server| clock::off_by(time::OffsetDateTime::now_utc(), server));
+                    if let Some(off) = wrong {
+                        self.fail(
+                            reasons::CLOCK_WRONG,
+                            format!("this laptop's clock is {} minutes from IdleO's", off.as_secs() / 60),
+                        );
+                        self.clock_wrong().await?;
+                        continue;
+                    }
+                    self.clock_fixed();
                     return match verified {
                         Ok(manifest) => {
                             self.latest = Some((latest, manifest));
@@ -749,11 +800,52 @@ impl<S: System> Engine<'_, S> {
                         }
                     };
                 }
+                Err(e) if clock::in_error(&e) => {
+                    self.fail(reasons::CLOCK_WRONG, e);
+                    self.clock_wrong().await?;
+                }
                 Err(e) => {
                     self.fail(if self.system.proxy_configured() { reasons::PROXY } else { reasons::UNREACHABLE }, e);
                     self.network_down().await?;
                 }
             }
+        }
+    }
+
+    /// The clock is wrong: its screen (once), whose button opens Windows' time settings; then setup asks IdleO again after
+    /// [`RECHECK_EVERY`], or at once on the button, and carries on when IdleO's time and the clock agree.
+    async fn clock_wrong(&mut self) -> Result<(), Stop> {
+        if !self.clock_shown {
+            self.clock_shown = true;
+            let facts = self.facts();
+            self.show_fix(Problem::ClockWrong, &facts, false);
+            self.flush().await;
+        }
+        tokio::select! {
+            event = self.events.recv() => match event {
+                Some(FromPage::Fix) => {
+                    self.click(&reasons::fix(Problem::ClockWrong.name()));
+                    if let Some(address) = Problem::ClockWrong.address() {
+                        self.system.open_url(address);
+                    }
+                }
+                Some(FromPage::Diagnostics) => self.diagnostics(),
+                Some(FromPage::ShowDiagnostics) => self.show_diagnostics(),
+                Some(FromPage::ConfirmClose) | None => return Err(Ending::Undo.into()),
+                Some(_) => {}
+            },
+            () = tokio::time::sleep(RECHECK_EVERY) => {}
+        }
+        Ok(())
+    }
+
+    /// The clock agrees with IdleO's again, after its screen was shown.
+    fn clock_fixed(&mut self) {
+        if std::mem::take(&mut self.clock_shown) {
+            self.measure(Step::Checks.name(), "fixed", Some(reasons::fix(Problem::ClockWrong.name())), None);
+            self.reason = None;
+            self.failure = None;
+            self.show_progress();
         }
     }
 
@@ -824,7 +916,12 @@ impl<S: System> Engine<'_, S> {
     /// A laptop that can't host: the plain screen, its one button (OK), and everything is undone.
     async fn final_screen(&mut self, problem: Problem) -> Result<(), Stop> {
         let facts = self.facts();
-        self.show_fix(problem, &facts, false);
+        self.final_screen_saying(problem, &facts).await
+    }
+
+    /// [`Self::final_screen`], with facts of its own for the words.
+    async fn final_screen_saying(&mut self, problem: Problem, facts: &Facts) -> Result<(), Stop> {
+        self.show_fix(problem, facts, false);
         self.flush().await;
         self.wait_for(&FromPage::Fix).await?;
         self.click(&reasons::fix(problem.name()));
@@ -899,20 +996,34 @@ impl<S: System> Engine<'_, S> {
         match wsl.state() {
             WslState::Ready(_) | WslState::TooOld(_) => {}
             WslState::Missing => {
-                self.detail = Some("Windows will ask for permission".to_owned());
-                self.show_progress();
-                match wsl.install() {
-                    Ok(false) => {}
-                    Ok(true) => return self.restart().await,
-                    Err(e) => {
-                        self.fail(reasons::WSL_INSTALL, e);
-                        return self.something_didnt_pass().await;
+                // An update waiting for a restart can make turning WSL on fail, so the restart comes first.
+                if self.system.restart_pending() {
+                    self.measure(Step::Wsl.name(), "failed", Some(reasons::RESTART_PENDING.to_owned()), None);
+                    return self.restart(true).await;
+                }
+                loop {
+                    self.ask_permission().await?;
+                    self.detail = Some("Windows will ask for permission".to_owned());
+                    self.show_progress();
+                    match wsl.install() {
+                        Ok(false) => break,
+                        Ok(true) => return self.restart(false).await,
+                        // "No" to the prompt, or no administrator to hand: explained again, and asked again.
+                        Err(e) if wsl::declined(&e.to_string()) => {
+                            self.fail(reasons::PERMISSION_DECLINED, e);
+                            self.permission_told = false;
+                        }
+                        Err(e) => {
+                            self.fail(reasons::WSL_INSTALL, e);
+                            return self.something_didnt_pass().await;
+                        }
                     }
                 }
             }
-            WslState::NeedsRestart => return self.restart().await,
+            WslState::NeedsRestart => return self.restart(false).await,
         }
         if old_linux(&wsl).is_some() {
+            self.ask_permission().await?;
             self.detail = Some("Updating WSL".to_owned());
             self.show_progress();
             let updated = wsl.update();
@@ -951,14 +1062,42 @@ impl<S: System> Engine<'_, S> {
         Ok(())
     }
 
-    /// Windows needs one restart to finish turning WSL on: a copy of setup and a RunOnce entry carry it on after.
-    async fn restart(&mut self) -> Result<(), Stop> {
+    /// Windows' prompt for an administrator, explained before it comes: once a run, and again after a "no".
+    async fn ask_permission(&mut self) -> Result<(), Stop> {
+        if self.permission_told {
+            return Ok(());
+        }
+        let facts = self.facts();
+        self.show_fix(Problem::AdminPermission, &facts, false);
+        self.flush().await;
+        self.wait_for(&FromPage::Fix).await?;
+        self.click(&reasons::fix(Problem::AdminPermission.name()));
+        self.permission_told = true;
+        self.show_progress();
+        Ok(())
+    }
+
+    /// A screen whose button checks again: the self-test is run again when it's pressed.
+    async fn check_again(&mut self, problem: Problem) -> Result<(), Stop> {
+        let facts = self.facts();
+        self.show_fix(problem, &facts, false);
+        self.flush().await;
+        self.wait_for(&FromPage::Fix).await?;
+        self.click(&reasons::fix(problem.name()));
+        self.detail = Some("Checking again".to_owned());
+        self.show_progress();
+        Ok(())
+    }
+
+    /// Windows needs one restart, to finish turning WSL on or, first, to finish an update that waits for one: a copy of
+    /// setup and a RunOnce entry carry it on after.
+    async fn restart(&mut self, update_waiting: bool) -> Result<(), Stop> {
         let copy = self.system.layout().setup_dir().join(paths::exe(paths::SETUP_EXE));
         if let Err(e) = self.system.copy_self(&copy) {
             tracing::warn!(error = %e, "setup couldn't copy itself; the Downloads copy carries on after the restart");
         }
         let _ = self.system.registry().set(RUNONCE_KEY, RUNONCE_VALUE, &Value::Text(install::resume_command(&copy)));
-        self.show(ToPage::Restart);
+        self.show(ToPage::Restart { update_waiting });
         self.flush().await;
         loop {
             match self.next_event().await? {
@@ -985,6 +1124,15 @@ impl<S: System> Engine<'_, S> {
         let app = updates.join(file_name(&manifest.app.file));
         let tarball = updates.join(file_name(&manifest.distro.file));
         let total = manifest.app.size + manifest.distro.size;
+        // A metered connection: how much is still to come, said once before any of it.
+        let left: u64 = [(&app, manifest.app.size), (&tarball, manifest.distro.size)]
+            .iter()
+            .filter(|(file, _)| !file.exists())
+            .map(|(_, size)| size)
+            .sum();
+        if left > 0 && !self.metered_told && self.system.metered() {
+            self.tell_metered(left).await?;
+        }
         loop {
             let mut shown_mb = u64::MAX;
             let mut done_before = 0;
@@ -1068,6 +1216,19 @@ impl<S: System> Engine<'_, S> {
         }
     }
 
+    /// A metered connection: how much is still to come (`left` bytes), said once before any of it.
+    async fn tell_metered(&mut self, left: u64) -> Result<(), Stop> {
+        self.measure(Step::Download.name(), "started", Some(reasons::METERED.to_owned()), None);
+        let facts = Facts { download_gb: left.div_ceil(1_000_000_000), ..self.facts() };
+        self.show_fix(Problem::Metered, &facts, false);
+        self.flush().await;
+        self.wait_for(&FromPage::Fix).await?;
+        self.click(&reasons::fix(Problem::Metered.name()));
+        self.metered_told = true;
+        self.show_progress();
+        Ok(())
+    }
+
     /// An antivirus took a file: which one, and what to allow. "Try again" starts the step again (a download resumes).
     async fn antivirus(&mut self, file: &str) -> Result<(), Stop> {
         let facts = Facts { file: file.to_owned(), ..self.facts() };
@@ -1109,6 +1270,7 @@ impl<S: System> Engine<'_, S> {
                 let size_kb = folder_size(&layout.app_dir(&manifest.version)) / 1024;
                 install::register(self.system, &manifest.version, u32::try_from(size_kb).unwrap_or(u32::MAX))
                     .map_err(|e| e.to_string())?;
+                install::claim(self.system, &self.identity.user).map_err(|e| e.to_string())?;
                 self.write_agent_files().map_err(|e| e.to_string())?;
                 let _ = std::fs::remove_file(&zip);
                 Ok(())
@@ -1189,38 +1351,65 @@ impl<S: System> Engine<'_, S> {
         // A development build also asks for facts about the laptop, which never make the test fail.
         let request = self.dev_build.then(|| FactsRequest { storage: self.storage_address() });
         let facts_flag = if request.is_some() { " --facts" } else { "" };
-        self.log.line(&format!("ran `{} self-test --json --distro {distro}{facts_flag}`", agent.display()));
-        match self.system.self_test(&agent, &distro, request.as_ref()) {
-            Ok(report) => {
-                self.log.block("self-test answered:", &serde_json::to_string_pretty(&report).unwrap_or_default());
-                self.report_facts(&report.facts);
-                if report.passed {
-                    self.detail = Some(format!("{} checks passed", report.checks.len()));
-                    self.show_progress();
-                    return Ok(());
+        loop {
+            self.log.line(&format!("ran `{} self-test --json --distro {distro}{facts_flag}`", agent.display()));
+            match self.system.self_test(&agent, &distro, request.as_ref()) {
+                Ok(report) => {
+                    self.log.block("self-test answered:", &serde_json::to_string_pretty(&report).unwrap_or_default());
+                    self.report_facts(&report.facts);
+                    // Two failures the person can fix, each with its screen and the self-test run again on the button: the card
+                    // Windows sees is missing in Linux, or Linux is offline while Windows (which just reached IdleO) isn't.
+                    let hidden = report.checks.iter().find(|check| check.name == "gpu_visible" && !check.passed);
+                    let offline = report.passed && idleo_agent::self_test::distribution_offline(&report);
+                    if hidden.is_some() || offline {
+                        let (problem, reason) = if hidden.is_some() {
+                            (Problem::GpuNotInLinux, reasons::GPU_NOT_IN_LINUX)
+                        } else {
+                            (Problem::LinuxOffline, reasons::LINUX_OFFLINE)
+                        };
+                        let words = hidden.map_or_else(
+                            || "the distribution can't reach the internet".to_owned(),
+                            |check| check.detail.clone(),
+                        );
+                        self.measure_detail(
+                            Step::SelfTest.name(),
+                            "failed",
+                            Some(reason.to_owned()),
+                            Some(&words),
+                            None,
+                        );
+                        self.check_again(problem).await?;
+                        continue;
+                    }
+                    if report.passed {
+                        self.detail = Some(format!("{} checks passed", report.checks.len()));
+                        self.show_progress();
+                        return Ok(());
+                    }
+                    // Each failed check is its own measurement, with what it found and how long it took.
+                    let mut first = None;
+                    for check in report.checks.iter().filter(|check| !check.passed) {
+                        let reason = reasons::check(&check.name);
+                        let words = format!("{} (took {} ms)", check.detail, check.took_ms);
+                        self.measure_detail(
+                            Step::SelfTest.name(),
+                            "failed",
+                            Some(reason.clone()),
+                            Some(&words),
+                            Some(Duration::from_millis(check.took_ms)),
+                        );
+                        first.get_or_insert((reason, words));
+                    }
+                    self.reported = true;
+                    let (reason, words) =
+                        first.unwrap_or_else(|| (reasons::SELF_TEST_RUN.to_owned(), "failed".to_owned()));
+                    self.fail(reason, words);
+                    return self.something_didnt_pass().await;
                 }
-                // Each failed check is its own measurement, with what it found and how long it took.
-                let mut first = None;
-                for check in report.checks.iter().filter(|check| !check.passed) {
-                    let reason = reasons::check(&check.name);
-                    let words = format!("{} (took {} ms)", check.detail, check.took_ms);
-                    self.measure_detail(
-                        Step::SelfTest.name(),
-                        "failed",
-                        Some(reason.clone()),
-                        Some(&words),
-                        Some(Duration::from_millis(check.took_ms)),
-                    );
-                    first.get_or_insert((reason, words));
+                Err(e) => {
+                    self.fail(reasons::SELF_TEST_RUN, e);
+                    return self.something_didnt_pass().await;
                 }
-                self.reported = true;
-                let (reason, words) = first.unwrap_or_else(|| (reasons::SELF_TEST_RUN.to_owned(), "failed".to_owned()));
-                self.fail(reason, words);
-                self.something_didnt_pass().await
-            }
-            Err(e) => {
-                self.fail(reasons::SELF_TEST_RUN, e);
-                self.something_didnt_pass().await
             }
         }
     }

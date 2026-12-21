@@ -324,6 +324,42 @@ fn versions(text: &str) -> impl Iterator<Item = String> + '_ {
     })
 }
 
+/// The networking mode `.wslconfig`'s `[wsl2]` section sets (`networkingMode=`), lower-case, if it sets one. WSL reads only
+/// that section's key, case-insensitively; a `#` or `;` starts a comment.
+#[must_use]
+pub fn networking_mode(wslconfig: &str) -> Option<String> {
+    let mut section = String::new();
+    let mut mode = None;
+    for line in wslconfig.lines() {
+        let line = line.split(['#', ';']).next().unwrap_or_default().trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
+            section = name.trim().to_lowercase();
+        } else if section == "wsl2"
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim().eq_ignore_ascii_case("networkingmode")
+        {
+            mode = Some(value.trim().trim_matches('"').to_lowercase());
+        }
+    }
+    mode
+}
+
+/// Whether `.wslconfig` puts WSL on mirrored networking, where Linux shares Windows' own network addresses. The sandbox
+/// (ADR 0035) was built and proven on WSL's usual network (NAT), so setup asks for that.
+#[must_use]
+pub fn is_mirrored(wslconfig: &str) -> bool {
+    networking_mode(wslconfig).as_deref() == Some("mirrored")
+}
+
+/// Whether turning WSL on failed because the person said no to Windows' prompt for an administrator (or nobody gave one's
+/// password): `wsl.exe` names the error by its code, `0x800704c7` ("The operation was canceled by the user"), in every
+/// language.
+#[must_use]
+pub fn declined(error: &str) -> bool {
+    let error = error.to_lowercase();
+    error.contains("800704c7") || error.contains("error_cancelled")
+}
+
 /// A fake `wsl.exe` for tests: distributions in memory, answers scripted, every call recorded.
 #[cfg(any(test, feature = "fakes"))]
 pub mod fake {
@@ -354,6 +390,8 @@ pub mod fake {
         pub calls: Vec<String>,
         /// When set, `--import` fails with this on stderr.
         pub import_error: Option<String>,
+        /// How many more times `--install` fails as if the prompt for an administrator was declined.
+        pub install_declined: u32,
     }
 
     impl State {
@@ -416,6 +454,10 @@ pub mod fake {
                     Some(_) => ok("Default Version: 2".to_owned()),
                     None => fail("WSL is not installed"),
                 },
+                ["--install", "--no-distribution"] if state.install_declined > 0 => {
+                    state.install_declined -= 1;
+                    fail("The operation was canceled by the user.\nError code: Wsl/0x800704c7")
+                }
                 ["--install", "--no-distribution"] => {
                     if state.install_needs_restart {
                         state.restart_pending = true;
@@ -471,6 +513,28 @@ pub mod fake {
 #[cfg(test)]
 mod tests {
     use super::fake::FakeWsl;
+
+    #[test]
+    fn mirrored_networking_is_read_from_the_wsl2_section_as_wsl_reads_it() {
+        assert!(is_mirrored("[wsl2]\nnetworkingMode=mirrored\n"));
+        assert!(is_mirrored("[WSL2]\r\nmemory=8GB\r\n  NetworkingMode = Mirrored  # for my dev box\r\n"));
+        assert!(!is_mirrored("[wsl2]\n# networkingMode=mirrored\n"), "a comment");
+        assert!(!is_mirrored("[wsl2]\nnetworkingMode=nat\n"));
+        assert!(!is_mirrored("[experimental]\nnetworkingMode=mirrored\n"), "only [wsl2] counts");
+        assert!(!is_mirrored(""));
+        assert_eq!(
+            networking_mode("[wsl2]\nnetworkingMode=mirrored\nnetworkingMode=nat\n").as_deref(),
+            Some("nat"),
+            "the last one wins"
+        );
+    }
+
+    #[test]
+    fn a_declined_prompt_for_an_administrator_is_told_from_other_failures() {
+        assert!(declined("turning on WSL failed: The operation was canceled by the user.\nError code: Wsl/0x800704c7"));
+        assert!(declined("Der Vorgang wurde vom Benutzer abgebrochen.\nFehlercode: Wsl/0x800704C7"), "in any language");
+        assert!(!declined("turning on WSL failed: Error code: Wsl/InstallDistro/0x80370102"));
+    }
     use super::*;
 
     #[test]

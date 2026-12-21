@@ -32,6 +32,7 @@ fn config() -> Config {
         control_plane_host: "192.168.1.20".into(),
         control_plane_port: 9443,
         registry: Some("192.168.1.20:5000".into()),
+        code_signed: false,
         ca_root_pem: "-----BEGIN CERTIFICATE-----\nroot\n-----END CERTIFICATE-----\n".into(),
     }
 }
@@ -87,7 +88,8 @@ fn release(tamper: bool, wrong_file: bool) -> (Latest, Vec<(String, Vec<u8>)>) {
     if wrong_file {
         served_zip[12] ^= 0xff;
     }
-    let latest = Latest { manifest: bytes, signature, app_url: "app".into(), distro_url: "distro".into() };
+    let latest =
+        Latest { manifest: bytes, signature, app_url: "app".into(), distro_url: "distro".into(), server_time: None };
     (latest, vec![("app".into(), served_zip), ("distro".into(), tarball)])
 }
 
@@ -234,9 +236,10 @@ async fn after_the_restart_wsl_needed_setup_carries_on_after_wsl() {
         wsl.version = None;
         wsl.install_needs_restart = true;
     }
-    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::RestartNow], false).await;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix, FromPage::RestartNow], false).await;
     assert_eq!(ending, Ending::Restarting);
-    assert!(matches!(screens.last(), Some(ToPage::Restart)));
+    assert_eq!(fixes(&screens), [Problem::AdminPermission], "the prompt for an administrator is explained first");
+    assert!(matches!(screens.last(), Some(ToPage::Restart { update_waiting: false })));
     assert!(*system.restarted.borrow());
     let resume = system.registry().get(RUNONCE_KEY, RUNONCE_VALUE).unwrap();
     assert!(resume.ends_with("\" --resume") && resume.contains("setup"));
@@ -306,20 +309,25 @@ async fn an_old_linux_kernel_is_updated_by_itself_and_where_that_changes_nothing
     let system = laptop();
     old(&system);
     system.machine.wsl.state().update = Some(current());
-    let (ending, screens) = run(&system, &[FromPage::SetUp], false).await;
-    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![]));
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![Problem::AdminPermission]));
 
     let system = laptop();
     old(&system);
-    let (ending, screens) = run_reactive(&system, &[FromPage::SetUp], |screen| {
-        matches!(screen, ToPage::Fix { .. }).then(|| {
+    let (ending, screens) = run_reactive(&system, &[FromPage::SetUp], |screen| match screen {
+        ToPage::Fix { problem: Problem::LinuxTooOld, .. } => {
             let mut wsl = system.machine.wsl.state();
             (wsl.version, wsl.kernel) = (Some(current().0), current().1);
-            FromPage::Fix
-        })
+            Some(FromPage::Fix)
+        }
+        ToPage::Fix { .. } => Some(FromPage::Fix),
+        _ => None,
     })
     .await;
-    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![Problem::LinuxTooOld]));
+    assert_eq!(
+        (ending, fixes(&screens)),
+        (Ending::Done { pending: true }, vec![Problem::AdminPermission, Problem::LinuxTooOld])
+    );
     assert_eq!(system.opened.borrow()[0], "ms-settings:windowsupdate");
     assert!(
         system.events.borrow().iter().any(|e| e.reason.as_deref() == Some("fix:linux_too_old") && e.outcome == "fixed")
@@ -1167,4 +1175,211 @@ async fn the_download_screen_carries_its_own_percentage_and_the_overall() {
     let (detail, percent, overall) = download.expect("a download screen with a percentage");
     assert!(detail.starts_with("Downloading · ") && detail.contains(" MB"), "{detail}");
     assert!(percent > 0 && overall >= 25, "{percent} {overall}");
+}
+
+// Every way a laptop differs (ADR 0061): each is handled, or refused before anything is installed.
+
+#[tokio::test]
+async fn a_laptop_with_only_intel_or_amd_graphics_is_told_so_and_nothing_is_installed() {
+    let mut system = laptop();
+    *system.gpus.borrow_mut() = VecDeque::from([vec![]]);
+    system.nvidia_card = false;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Undo);
+    assert_eq!(fixes(&screens), [Problem::NoNvidiaCard]);
+    assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { button, rechecking: false, .. } if button == "Close")));
+    assert!(system.opened.borrow().is_empty(), "no driver page for a card that isn't there");
+    assert_eq!(undo(&system, None).problems, Vec::<String>::new());
+    nothing_left(&system);
+}
+
+#[tokio::test]
+async fn a_second_windows_account_is_refused_and_the_first_accounts_install_is_left_alone() {
+    let asha = laptop();
+    assert_eq!(run(&asha, &[FromPage::SetUp], false).await.0, Ending::Done { pending: true });
+    let claim = asha.layout().host_account();
+    assert!(std::fs::read_to_string(&claim).unwrap().contains("\"Asha\""), "setup notes which account hosts");
+
+    let mut ravi = laptop();
+    ravi.machine.layout = ravi.machine.layout.clone().sharing_with(asha.layout());
+    let (ending, screens) = run(&ravi, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Undo);
+    assert_eq!(fixes(&screens), [Problem::AnotherAccount]);
+    assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { text, .. } if text.contains("Sign in as Asha"))));
+    assert_eq!(undo(&ravi, None).problems, Vec::<String>::new());
+    nothing_left(&ravi);
+    assert!(claim.exists(), "Ravi's undo leaves Asha's claim");
+    assert!(install::is_installed(&asha));
+}
+
+#[tokio::test]
+async fn an_app_folder_in_onedrive_or_on_a_share_is_refused_before_anything_is_installed() {
+    let mut system = laptop();
+    system.synced = vec![system.layout().data().parent().unwrap().to_owned()];
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Undo);
+    assert_eq!(fixes(&screens), [Problem::AppFolderElsewhere]);
+    assert_eq!(undo(&system, None).problems, Vec::<String>::new());
+    nothing_left(&system);
+}
+
+#[tokio::test(start_paused = true)]
+async fn mirrored_networking_waits_until_wsl_is_back_on_its_usual_network() {
+    let system = laptop();
+    *system.wslconfig.borrow_mut() = Some("[wsl2]\nnetworkingMode=mirrored\n".into());
+    let (ending, screens) = run_reactive(&system, &[FromPage::SetUp], |screen| {
+        matches!(screen, ToPage::Fix { problem: Problem::MirroredNetwork, .. }).then(|| {
+            *system.wslconfig.borrow_mut() = Some("[wsl2]\nmemory=8GB\n".into());
+            FromPage::Help
+        })
+    })
+    .await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::MirroredNetwork]);
+    assert!(
+        screens.iter().any(|s| matches!(s, ToPage::Fix { problem: Problem::MirroredNetwork, rechecking: true, .. }))
+    );
+    assert!(measured(&system).contains(&"checks fixed".to_owned()), "checked again by itself");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_clock_days_out_is_named_and_setup_carries_on_once_it_agrees_with_idleo() {
+    let system = laptop();
+    *system.server_offset.borrow_mut() = VecDeque::from([2 * 86_400, 2 * 86_400, 0]);
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::ClockWrong], "one screen, however often it asks again");
+    assert_eq!(system.opened.borrow()[0], "ms-settings:dateandtime");
+    assert!(
+        system.events.borrow().iter().any(|e| e.reason.as_deref() == Some("fix:clock_wrong") && e.outcome == "fixed"),
+        "measured as fixed"
+    );
+
+    // A clock so far out that the certificate fails first is the same screen.
+    let system = laptop();
+    *system.clock_errors.borrow_mut() = 2;
+    let (ending, screens) = run(&system, &[FromPage::SetUp], false).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::ClockWrong]);
+}
+
+#[tokio::test]
+async fn a_declined_prompt_for_an_administrator_is_explained_again_and_asked_again() {
+    let system = laptop();
+    {
+        let mut wsl = system.machine.wsl.state();
+        wsl.version = None;
+        wsl.install_declined = 1;
+    }
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::AdminPermission, Problem::AdminPermission]);
+    assert_eq!(system.machine.wsl.state().calls.iter().filter(|c| c.starts_with("--install")).count(), 2);
+}
+
+#[tokio::test]
+async fn a_windows_update_waiting_for_a_restart_comes_before_turning_wsl_on() {
+    let system = laptop();
+    system.machine.wsl.state().version = None;
+    *system.restart_pending.borrow_mut() = true;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::RestartNow], false).await;
+    assert_eq!(ending, Ending::Restarting);
+    assert!(matches!(screens.last(), Some(ToPage::Restart { update_waiting: true })));
+    assert!(system.machine.wsl.state().calls.iter().all(|c| !c.starts_with("--install")), "WSL waits for the restart");
+    assert!(system.registry().get(RUNONCE_KEY, RUNONCE_VALUE).is_some());
+
+    // After the restart, setup carries on by itself and turns WSL on.
+    *system.restart_pending.borrow_mut() = false;
+    let (ending, screens) = run(&system, &[FromPage::Fix], true).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::AdminPermission]);
+}
+
+#[tokio::test]
+async fn shutting_down_instead_of_restarting_asks_for_the_restart_again_and_nothing_fails() {
+    // With Fast Startup, "Shut down" doesn't finish turning WSL on: after it, WSL still waits for a restart.
+    let system = laptop();
+    {
+        let mut wsl = system.machine.wsl.state();
+        wsl.version = None;
+        wsl.install_needs_restart = true;
+    }
+    let (ending, _) = run(&system, &[FromPage::SetUp, FromPage::Fix, FromPage::Later], false).await;
+    assert_eq!(ending, Ending::Later);
+    let (ending, screens) = run(&system, &[FromPage::Later], true).await;
+    assert_eq!(ending, Ending::Later);
+    assert!(matches!(screens.last(), Some(ToPage::Restart { update_waiting: false })));
+    assert!(!measured(&system).iter().any(|e| e.starts_with("wsl failed")), "{:?}", measured(&system));
+
+    system.machine.wsl.restart();
+    assert_eq!(run(&system, &[], true).await.0, Ending::Done { pending: true });
+}
+
+#[tokio::test]
+async fn a_metered_connection_is_told_how_much_is_downloaded_once_before_any_of_it() {
+    let mut system = laptop();
+    system.metered = true;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::Metered]);
+    assert!(screens.iter().any(
+        |s| matches!(s, ToPage::Fix { button, text, .. } if button == "Download anyway" && text.contains("about 1 GB"))
+    ));
+    let downloads = screens.iter().position(|s| matches!(s, ToPage::Progress { steps, .. } if steps.iter().any(|step| step.detail.as_deref().is_some_and(|d| d.starts_with("Downloading")))));
+    let told = screens.iter().position(|s| matches!(s, ToPage::Fix { problem: Problem::Metered, .. }));
+    assert!(told < downloads, "said before the download starts");
+}
+
+#[tokio::test]
+async fn a_graphics_card_linux_cant_see_is_named_and_check_again_runs_the_self_test_again() {
+    let system = laptop();
+    *system.gpu_not_in_linux.borrow_mut() = 1;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::GpuNotInLinux]);
+    assert_eq!(system.facts_asked.borrow().len(), 2, "the self-test ran again on the button");
+    let reasons: Vec<String> = system.events.borrow().iter().filter_map(|e| e.reason.clone()).collect();
+    assert!(reasons.contains(&"gpu_not_in_linux".to_owned()), "{reasons:?}");
+}
+
+#[tokio::test]
+async fn linux_cut_off_by_a_vpn_while_windows_is_online_is_named_and_checked_again() {
+    let system = laptop();
+    *system.linux_offline.borrow_mut() = 1;
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Done { pending: true });
+    assert_eq!(fixes(&screens), [Problem::LinuxOffline]);
+    assert_eq!(system.facts_asked.borrow().len(), 2);
+}
+
+#[tokio::test]
+async fn a_windows_user_name_with_spaces_and_letters_of_any_language_installs_and_quotes_every_path() {
+    let mut system = laptop();
+    let profile = system.machine.root.path().join("Users").join("Ásha Rāo 日本");
+    system.machine.layout = paths::Layout::under(&profile.join("AppData").join("Local"));
+    {
+        let mut wsl = system.machine.wsl.state();
+        wsl.version = None;
+        wsl.install_needs_restart = true;
+    }
+    let (ending, _) = run(&system, &[FromPage::SetUp, FromPage::Fix, FromPage::RestartNow], false).await;
+    assert_eq!(ending, Ending::Restarting);
+    let resume = system.registry().get(RUNONCE_KEY, RUNONCE_VALUE).unwrap();
+    assert!(resume.starts_with('"') && resume.contains("Ásha Rāo 日本") && resume.ends_with("\" --resume"), "{resume}");
+
+    system.machine.wsl.restart();
+    assert_eq!(run(&system, &[], true).await.0, Ending::Done { pending: true });
+    let run_entry = system.registry().get(install::RUN_KEY, install::RUN_VALUE).unwrap();
+    assert_eq!(run_entry, install::run_command(system.layout()));
+    assert!(run_entry.starts_with('"') && run_entry.contains("Ásha Rāo 日本"), "{run_entry}");
+    let uninstall = system.registry().get(UNINSTALL_KEY, "UninstallString").unwrap();
+    assert!(uninstall.starts_with('"') && uninstall.ends_with("\" uninstall"), "{uninstall}");
+    assert!(Apps::new(system.layout().clone()).current().is_some());
+    let imported = system.machine.wsl.state().distros.values().cloned().collect::<Vec<_>>();
+    assert!(
+        imported.iter().all(|disk| disk.contains("Ásha Rāo 日本")),
+        "the disk is in the user's own folder: {imported:?}"
+    );
+    assert_eq!(undo(&system, None).problems, Vec::<String>::new());
+    nothing_left(&system);
 }

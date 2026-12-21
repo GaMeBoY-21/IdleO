@@ -359,6 +359,8 @@ pub enum Problem {
     DriverTooOld,
     /// The laptop's disk is nearly full.
     DiskNearlyFull,
+    /// The laptop's clock is wrong, so no secure connection can be made.
+    ClockWrong,
     /// The GPU is hotter than the host's limit.
     TooHot,
     /// Offline for more than an hour while it should be available.

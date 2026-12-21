@@ -6,9 +6,6 @@
 #[cfg(windows)]
 #[path = "ui.rs"]
 mod ui;
-#[cfg(windows)]
-#[path = "windows_system.rs"]
-mod windows_system;
 
 fn main() -> std::process::ExitCode {
     #[cfg(windows)]

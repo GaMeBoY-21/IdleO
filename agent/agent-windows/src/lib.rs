@@ -6,7 +6,7 @@
 //!   the lease clock (`QueryPerformanceCounter`), and creating a file whose access list allows only SYSTEM and the
 //!   signed-in owner, applied atomically at creation, for `host.key`.
 //! - `session`: the owner's SID, whether a game or full-screen app is open (`SHQueryUserNotificationState`), the power
-//!   line (`GetSystemPowerStatus`), and whether firmware virtualization is on.
+//!   line (`GetSystemPowerStatus`), whether firmware virtualization is on, and keeping Windows awake (`PowerSetRequest`).
 //! - `network`: whether the internet connection is metered (the `WinRT` `NetworkInformation` API, which needs no `unsafe`).
 //! - `toast`: Windows toasts (the `WinRT` `ToastNotification` API, which needs no `unsafe` either).
 //! - [`registry`]: `HKEY_CURRENT_USER` only: the Run, RunOnce and Uninstall entries.
@@ -39,7 +39,9 @@ mod shell;
 #[cfg(windows)]
 pub use crate::network::connection_is_metered;
 #[cfg(windows)]
-pub use crate::session::{ac_line_status, current_user_sid, user_notification_state, virtualization_enabled};
+pub use crate::session::{
+    KeepAwake, ac_line_status, current_user_sid, user_notification_state, virtualization_enabled,
+};
 #[cfg(windows)]
 pub use crate::shell::{Progress, ask, create_pipe_server, create_shortcut, message_box, progress};
 #[cfg(windows)]

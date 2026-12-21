@@ -375,6 +375,9 @@ impl Manager {
             if matches!(&outcome, Outcome::Ended { reason: EndReason::Refused(_), .. }) {
                 self.options.host.refused();
             }
+            if let Outcome::Ended { reason: EndReason::Failed(why), .. } = &outcome {
+                self.options.host.connection_failed(why);
+            }
             let (reason, healthy_for) = match outcome {
                 Outcome::Shutdown => return Ok(()),
                 Outcome::Renewed => continue,

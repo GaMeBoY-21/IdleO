@@ -46,6 +46,8 @@ fn facts() -> Facts {
         proxy: false,
         driver: "511.65".to_owned(),
         other_linux: vec!["Ubuntu".to_owned(), "docker-desktop".to_owned()],
+        other_account: "Asha".to_owned(),
+        download_gb: 3,
     }
 }
 
@@ -154,7 +156,7 @@ pub async fn run(show: &mut dyn FnMut(ToPage), events: &mut mpsc::UnboundedRecei
     let mut tour = Tour { show, events, pace };
     if !tour
         .screen(
-            ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: false, demo: true },
+            ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: false, demo: true, unsigned: true },
             &[FromPage::SetUp],
         )
         .await
@@ -201,10 +203,11 @@ pub async fn run(show: &mut dyn FnMut(ToPage), events: &mut mpsc::UnboundedRecei
         }
     });
     let more = [
-        ToPage::Restart,
+        ToPage::Restart { update_waiting: false },
+        ToPage::Restart { update_waiting: true },
         ToPage::LinkFailed { message: "The link ran out after 10 minutes. Try again to get a new one.".to_owned() },
-        ToPage::Welcome { already_set_up: true, dev_build: false, unfinished: false, demo: true },
-        ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: true, demo: true },
+        ToPage::Welcome { already_set_up: true, dev_build: false, unfinished: false, demo: true, unsigned: true },
+        ToPage::Welcome { already_set_up: false, dev_build: false, unfinished: true, demo: true, unsigned: true },
     ];
     let moves_on =
         [FromPage::Fix, FromPage::TryAgain, FromPage::Later, FromPage::SetUp, FromPage::OpenIdleo, FromPage::Close];
@@ -292,7 +295,7 @@ mod tests {
             ToPage::Welcome { .. } => Some(FromPage::SetUp),
             ToPage::Approve { .. } => Some(FromPage::OpenAgain),
             ToPage::Fix { .. } | ToPage::LinkFailed { .. } => Some(FromPage::Fix),
-            ToPage::Restart => Some(FromPage::Later),
+            ToPage::Restart { .. } => Some(FromPage::Later),
             ToPage::Done { .. } => Some(FromPage::Close),
             _ => None,
         }

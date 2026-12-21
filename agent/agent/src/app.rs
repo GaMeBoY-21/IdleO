@@ -232,8 +232,12 @@ fn environment(
     }
 }
 
-/// What a self-test finds of the owner's other Linux apps is the window's to show (ADR 0081).
+/// What a self-test finds of the owner's other Linux apps is the window's to show (ADR 0081), and every check goes in the log,
+/// for "Send diagnostics".
 fn noted(host: &Host, report: self_test::Report) -> self_test::Report {
+    for check in &report.checks {
+        tracing::info!(check = %check.name, passed = check.passed, detail = %check.detail, took_ms = check.took_ms, "self-test");
+    }
     if let Some(names) = report.other_linux.clone() {
         host.set_other_linux(names);
     }

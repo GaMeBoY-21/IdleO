@@ -147,6 +147,10 @@ pub fn problem_words(problem: Problem) -> (&'static str, &'static str) {
             ("Update your NVIDIA driver", "IdleO needs a newer graphics driver to run renters' jobs.")
         }
         Problem::DiskNearlyFull => ("Your disk is nearly full", "Free up some space so IdleO can keep working."),
+        Problem::ClockWrong => (
+            "This laptop's clock is wrong",
+            "IdleO can't connect safely until it's right. In Date & time, turn on Set time automatically, then choose Sync now.",
+        ),
         Problem::TooHot => (
             "Your GPU is too hot",
             "IdleO paused hosting. Check the laptop's vents are clear and it isn't on a soft surface.",
@@ -544,6 +548,7 @@ pub(crate) mod tests {
         for problem in [
             Problem::DriverTooOld,
             Problem::DiskNearlyFull,
+            Problem::ClockWrong,
             Problem::TooHot,
             Problem::OfflineTooLong,
             Problem::Crashing,

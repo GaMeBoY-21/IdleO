@@ -289,7 +289,7 @@ gh workflow run release.yml -f version=0.1.0
 
 `release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. The workflow then attests the files on GitHub. Later releases roll out as rolling-out-an-agent-release.md says.
 
-Until we have a code-signing certificate (`IDLEO_SIGN_CERT`, `IDLEO_SIGN_KEY`), Windows says "Windows protected your PC" and names an unknown publisher. We accept that for invited pilot hosts only, and the host guide tells them so.
+Until we have a code-signing certificate (`IDLEO_SIGN_CERT`, `IDLEO_SIGN_KEY`), Windows says "Windows protected your PC" and names an unknown publisher. We accept that for invited pilot hosts only; the host guide, the host site's Add a laptop page and setup's first screen say so, with the way past it. Setup's words go by themselves in a build signed with the certificate. The page's (`web/src/features/hosting/AddMachine.tsx`) and the guide's (`docs/site/host-guide.md`) are taken out in the change that adds the certificate.
 
 ## Changing the server
 
