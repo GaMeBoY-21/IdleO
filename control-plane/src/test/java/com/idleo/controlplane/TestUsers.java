@@ -109,12 +109,16 @@ public final class TestUsers {
                 .andExpect(status().isOk());
     }
 
-    /** A username nobody has: twelve random letters after a t. */
+    /**
+     * A username nobody has: twelve random letters after a t. None is a vowel or an f, so chance never spells one of the
+     * refused names (reserved-usernames.txt).
+     */
     public static String freshUsername() {
+        var letters = "bcdghjklmnpqrstvwxyz";
         var random = ThreadLocalRandom.current();
         var name = new StringBuilder("t");
         for (int i = 0; i < 12; i++) {
-            name.append((char) ('a' + random.nextInt(26)));
+            name.append(letters.charAt(random.nextInt(letters.length())));
         }
         return name.toString();
     }
