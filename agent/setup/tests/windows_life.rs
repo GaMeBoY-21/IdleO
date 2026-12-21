@@ -542,10 +542,13 @@ async fn installed_updated_rolled_back_and_gone() {
         registry.get(&format!(r"{}\shell\open\command", install::PROTOCOL_KEY), ""),
         Some(format!("\"{launcher}\" open \"%1\""))
     );
+    // Read through Explorer's own object: `WScript.Shell` can't read a path with letters outside Windows' code page.
+    let shortcut = laptop.shortcut_path();
     let link = powershell(&format!(
-        "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); \
-         \"$(Test-Path -LiteralPath $s.TargetPath)|$(Split-Path -Leaf $s.TargetPath)|$($s.Arguments)\"",
-        laptop.shortcut_path().display()
+        "$l = (New-Object -ComObject Shell.Application).NameSpace('{}').ParseName('{}').GetLink; \
+         \"$(Test-Path -LiteralPath $l.Path)|$(Split-Path -Leaf $l.Path)|$($l.Arguments)\"",
+        shortcut.parent().unwrap().display(),
+        shortcut.file_name().unwrap().display()
     ));
     assert_eq!(link, format!("True|{}|open", paths::exe(paths::LAUNCHER_EXE)), "the Start-menu item");
     assert_eq!(ours(&laptop), ["IdleO-0.1.0"]);
@@ -553,8 +556,11 @@ async fn installed_updated_rolled_back_and_gone() {
     assert_eq!(tasks_and_firewall_rules(), "");
 
     // The Start-menu item finds the running app and has it open its window.
-    let opened = Command::new(layout.launcher()).arg("open").status().unwrap();
-    assert!(opened.success(), "the running app didn't answer the Start-menu item: {opened}\n{}", logs());
+    let opened = powershell(&format!(
+        "(Start-Process -FilePath '{}' -PassThru -Wait).ExitCode",
+        laptop.shortcut_path().display()
+    ));
+    assert_eq!(opened, "0", "the running app didn't answer the Start-menu item\n{}", logs());
 
     // An update to a newer build of this commit, with a new Linux space, which confirms itself.
     let newer = release(&files, &base, &key, "0.3.0", "0.2.0");
