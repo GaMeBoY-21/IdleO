@@ -127,7 +127,7 @@ Then paste this into PowerShell. It prints one line for everything it finds, and
 
 ```powershell
 $found = @()
-$found += "$env:LOCALAPPDATA\Programs\IdleO", "$env:LOCALAPPDATA\IdleO", "$env:ProgramData\IdleO", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\IdleO.lnk" | Where-Object { Test-Path $_ }
+$found += "$env:LOCALAPPDATA\Programs\IdleO", "$env:LOCALAPPDATA\IdleO", "$env:ProgramData\IdleO", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\IdleO.lnk", "$env:TEMP\IdleO-Setup-WebView", "$env:TEMP\idleo-uninstall-*.exe" | Where-Object { Test-Path $_ }
 $found += "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\IdleO", "HKCU:\Software\Classes\idleo" | Where-Object { Test-Path $_ }
 foreach ($run in "Run", "RunOnce") { $found += (Get-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\$run").Property | Where-Object { $_ -like "IdleO*" } }
 $found += Get-ScheduledTask | Where-Object TaskName -like "*IdleO*" | ForEach-Object TaskName

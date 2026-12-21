@@ -190,21 +190,8 @@ fn uninstall_command(layout: &Layout, from_temp: bool) -> ExitCode {
     }
     let _ = worker.join();
     if from_temp {
-        delete_after_exit(&exe);
+        // This copy of the uninstaller goes a moment after it exits.
+        idleo_release::install::remove_after_exit(&exe);
     }
     ExitCode::SUCCESS
-}
-
-/// Deletes this copy of the uninstaller a moment after it exits.
-fn delete_after_exit(exe: &Path) {
-    let command = format!("ping 127.0.0.1 -n 3 > nul & del /f /q \"{}\"", exe.display());
-    let mut cmd = std::process::Command::new("cmd");
-    cmd.args(["/c", &command]);
-    {
-        use std::os::windows::process::CommandExt;
-        /// `CREATE_NO_WINDOW`.
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    let _ = cmd.spawn();
 }

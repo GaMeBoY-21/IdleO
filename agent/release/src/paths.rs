@@ -31,12 +31,16 @@ pub fn exe(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
+/// The folder of setup's window in `%TEMP%`.
+const SETUP_WINDOW: &str = "IdleO-Setup-WebView";
+
 /// The app's folders.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     programs: PathBuf,
     data: PathBuf,
     shared: PathBuf,
+    setup_window: PathBuf,
 }
 
 impl Layout {
@@ -54,7 +58,11 @@ impl Layout {
             );
             let shared =
                 std::env::var_os("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
-            Self { shared: shared.join(crate::PRODUCT), ..Self::under(&local) }
+            Self {
+                shared: shared.join(crate::PRODUCT),
+                setup_window: std::env::temp_dir().join(SETUP_WINDOW),
+                ..Self::under(&local)
+            }
         } else {
             let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/".into()));
             let base = if cfg!(target_os = "macos") {
@@ -73,7 +81,15 @@ impl Layout {
             programs: root.join("Programs").join(crate::PRODUCT),
             data: root.join(crate::PRODUCT),
             shared: root.join("ProgramData").join(crate::PRODUCT),
+            setup_window: root.join("Temp").join(SETUP_WINDOW),
         }
+    }
+
+    /// Where setup's window keeps its browser profile: in `%TEMP%`, not beside the program (which may be in Downloads), nor in
+    /// our own folders (which an undo removes while the window is open).
+    #[must_use]
+    pub fn setup_window(&self) -> &Path {
+        &self.setup_window
     }
 
     /// The folder every Windows account on the laptop shares: `%ProgramData%\IdleO`.

@@ -104,10 +104,9 @@ pub fn run(mode: Mode) -> ExitCode {
         }
     };
     let page_proxy = event_loop.create_proxy();
-    // WebView2 keeps its profile in a folder: not beside the program (which may be in Downloads), and not in IdleO's own
-    // folders (which an undo removes while it is open). The temporary folder is the right place, and goes with the machine's
-    // next clean-up.
-    let mut context = WebContext::new(Some(std::env::temp_dir().join("IdleO-Setup-WebView")));
+    // WebView2 keeps its profile in a folder, which goes when the window does.
+    let layout = idleo_release::paths::Layout::for_user();
+    let mut context = WebContext::new(Some(layout.setup_window().to_owned()));
     let webview = match WebViewBuilder::new_with_web_context(&mut context)
         .with_html(idleo_setup::page::page())
         .with_devtools(false)
@@ -202,6 +201,7 @@ pub fn run(mode: Mode) -> ExitCode {
                     let _ = webview.evaluate_script("window.idleo.askClose();");
                 }
             }
+            Event::LoopDestroyed => idleo_release::install::remove_after_exit(layout.setup_window()),
             _ => {}
         }
     })

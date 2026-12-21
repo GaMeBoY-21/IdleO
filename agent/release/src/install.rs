@@ -284,6 +284,8 @@ pub fn remove_all_keeping(machine: &dyn Machine, running: Option<&Path>, keep: K
         }
         let _ = fs::remove_dir(layout.shared());
     }
+    // Setup's own window may still be open on it, during an undo: setup then removes it as it exits.
+    let _ = remove_dir(layout.setup_window());
     let data_result = match keep {
         Keep::Nothing => remove_dir(layout.data()),
         Keep::Logs => remove_all_but(layout.data(), &layout.logs()),
@@ -317,12 +319,32 @@ pub fn remove_all_keeping(machine: &dyn Machine, running: Option<&Path>, keep: K
     removal
 }
 
+/// Deletes `path`, a file or a folder this program still has open, once the program has exited: tried every two seconds or so,
+/// for about twenty.
+#[cfg(windows)]
+pub fn remove_after_exit(path: &Path) {
+    use std::os::windows::process::CommandExt;
+    /// `CREATE_NO_WINDOW`.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let path = path.display();
+    // Raw, because `cmd` doesn't read quotes escaped as Rust escapes them.
+    let _ = std::process::Command::new("cmd")
+        .raw_arg(format!(
+            "/d /s /c \"for /l %i in (1,1,10) do if exist \"{path}\" (ping 127.0.0.1 -n 3 & rd /s /q \"{path}\" & del /f /q \"{path}\")\""
+        ))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+}
+
 /// Whether anything of ours is left: the folders, the registry entries, the shortcut or a distribution.
 #[must_use]
 pub fn leftovers(machine: &dyn Machine) -> Vec<String> {
     let mut left = Vec::new();
     let layout = machine.layout();
-    for folder in [layout.data(), layout.programs()] {
+    for folder in [layout.data(), layout.programs(), layout.setup_window()] {
         if folder.exists() {
             left.push(folder.display().to_string());
         }
@@ -578,6 +600,8 @@ mod tests {
         let machine = FakeMachine::new();
         machine.wsl.add_foreign("Ubuntu");
         installed(&machine);
+        fs::create_dir_all(machine.layout().setup_window().join("EBWebView")).unwrap();
+        assert_eq!(leftovers(&machine).iter().filter(|left| left.contains("WebView")).count(), 1);
         let removal = remove_all(&machine, None);
         assert_eq!(removal.problems, Vec::<String>::new());
         assert_eq!(removal.distros, ["IdleO-0.1.0"]);

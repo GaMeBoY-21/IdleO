@@ -513,6 +513,21 @@ async fn installed_updated_rolled_back_and_gone() {
     assert_eq!(install::leftovers(&laptop), Vec::<String>::new(), "this machine isn't new");
     let layout = laptop.layout().clone();
     let apps = Apps::new(layout.clone());
+    // What the job's earlier steps left in the temporary folder (the unit tests' own folders) isn't the app's.
+    let before = left_behind();
+    // Setup's window isn't opened here, so this stands for its browser's folder. The programs delete what they still have open
+    // (that folder, the uninstaller's own copy) once they've exited, whatever the path's letters.
+    std::fs::create_dir_all(layout.setup_window().join("EBWebView")).unwrap();
+    for (name, folder) in [("a folder", true), ("a file.exe", false)] {
+        let path = PathBuf::from(&local).join(name);
+        if folder {
+            std::fs::create_dir_all(path.join("in it")).unwrap();
+        } else {
+            std::fs::write(&path, "x").unwrap();
+        }
+        install::remove_after_exit(&path);
+        until(&format!("{name} left open goes"), Duration::from_secs(30), || !path.exists()).await;
+    }
 
     // Setup, from its first screen to its last.
     let (send, mut events) = mpsc::unbounded_channel();
@@ -601,6 +616,8 @@ async fn installed_updated_rolled_back_and_gone() {
         }
     }
     println!("LIFE diagnostics hold {names:?}");
+    drop(saved);
+    std::fs::remove_dir_all(&folder).unwrap();
     for name in ["logs/hostd.log", "logs/tray.log", "logs/launcher.log", "wsl-version.txt", "gpu.txt", "agent.toml"] {
         assert!(names.iter().any(|held| held == name), "{name} isn't in {names:?}");
     }
@@ -634,7 +651,14 @@ async fn installed_updated_rolled_back_and_gone() {
     assert_eq!(laptop.wsl.0.state().distros.keys().collect::<Vec<_>>(), ["Ubuntu"], "only ours went");
     assert!(!layout.shared().exists());
     assert_eq!(tasks_and_firewall_rules(), "");
-    let left = powershell(
+    let left: Vec<String> = left_behind().into_iter().filter(|found| !before.contains(found)).collect();
+    assert_eq!(left, Vec::<String>::new(), "left behind");
+    println!("LIFE nothing is left");
+}
+
+/// Files, folders and registry entries of this account that name IdleO.
+fn left_behind() -> Vec<String> {
+    powershell(
         "$ours = '\\bidleo\\b'; \
          $folders = $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData, \"$env:USERPROFILE\\AppData\\Local\", \"$env:USERPROFILE\\Desktop\"; \
          Get-ChildItem -LiteralPath $folders -Recurse -Force -ErrorAction SilentlyContinue | \
@@ -645,14 +669,12 @@ async fn installed_updated_rolled_back_and_gone() {
            (Get-ItemProperty \"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\$run\" -ErrorAction SilentlyContinue).PSObject.Properties | \
            Where-Object { \"$($_.Name) $($_.Value)\" -match $ours } | ForEach-Object { \"$run $($_.Name)\" } }; \
          exit 0",
-    );
+    )
+    .lines()
     // Windows' own record that an app once sent a notification or was opened isn't ours to delete, and does nothing.
-    let left: Vec<&str> = left
-        .lines()
-        .filter(|line| !["\\Notifications\\", "\\Explorer\\", "\\Search\\"].iter().any(|own| line.contains(own)))
-        .collect();
-    assert_eq!(left, Vec::<&str>::new(), "left behind");
-    println!("LIFE nothing is left");
+    .filter(|line| !["Notifications\\", "\\Explorer\\", "\\Search\\"].iter().any(|own| line.contains(own)))
+    .map(str::to_owned)
+    .collect()
 }
 
 /// Scheduled tasks and firewall rules that name IdleO or run one of its programs.
