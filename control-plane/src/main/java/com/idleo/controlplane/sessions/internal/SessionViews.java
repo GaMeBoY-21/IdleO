@@ -104,6 +104,7 @@ class SessionViews {
      * @param hostsIn where the renter let its host be
      * @param conversion how the host's price became this one, when it's paid in another currency
      * @param imageDownload while PROVISIONING, how far its host has got downloading the renter's own image; null otherwise
+     * @param internet what its job reaches (ADR 0081), as booked, for Run again to book the same
      */
     record SessionResponse(
             UUID id,
@@ -144,7 +145,8 @@ class SessionViews {
             @Schema(allowableValues = {"anywhere", "my-country", "eu"})
             String hostsIn,
 
-            @Nullable CurrencyConversion conversion) {}
+            @Nullable CurrencyConversion conversion,
+            CreateSessionRequest.Internet internet) {}
 
     /**
      * How the host's price became the renter's, when the host is paid in another currency (ADR 0066): its own price an hour,
@@ -245,7 +247,9 @@ class SessionViews {
                 session.price() == null ? null : session.price().perHour().minorUnits(),
                 session.maxPrice().perHour().minorUnits(),
                 session.hostsIn().code(),
-                conversion(session));
+                conversion(session),
+                new CreateSessionRequest.Internet(
+                        session.internet().mode(), session.internet().sites()));
     }
 
     private @Nullable ImageDownload download(SessionStore.Session session) {

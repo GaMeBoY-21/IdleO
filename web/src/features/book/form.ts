@@ -33,6 +33,10 @@ export interface BookValues {
   maxPerHour: string;
   /** Advanced: where its host may be, and so where the renter's data goes (ADR 0066). */
   hostsIn: "anywhere" | "my-country" | "eu";
+  /** Advanced: what the job reaches on the internet (ADR 0081): the package and model sites, or only its links' sites. */
+  internet: "packages" | "none";
+  /** Advanced: more sites it may reach, as typed, one a line; the server checks each. */
+  sites: string;
   /** The budget, the spending cap, in the account's currency: a chip's amount, or what's typed under "Other amount". */
   budget: string;
   otherBudget: boolean;
@@ -65,6 +69,8 @@ export function defaultValues(template: Template): BookValues {
     vramMb: "",
     maxPerHour: "",
     hostsIn: "anywhere",
+    internet: "packages",
+    sites: "",
     budget: moneyInput(budgetOf(template).initial),
     otherBudget: false,
     ...runtimeParts(template.defaultMaxRuntimeSeconds),
@@ -104,6 +110,8 @@ export function valuesFrom(template: Template, session: Session): BookValues {
     gpuGb: gpu ? String(Math.round(session.vramNeededMb / 1_000)) : "",
     vramMb: !gpu && session.vramNeededMb > template.minVramMb ? String(session.vramNeededMb) : "",
     hostsIn: session.hostsIn,
+    internet: session.internet.mode === "none" ? "none" : "packages",
+    sites: (session.internet.sites ?? []).join("\n"),
     budget: moneyInput(session.maxSpendPaise),
     otherBudget: !chips.includes(session.maxSpendPaise),
     ...runtimeParts(Math.min(session.maxRuntimeSeconds, template.maxRuntimeCapSeconds)),
@@ -116,6 +124,10 @@ const runtimeSeconds = (values: Pick<BookValues, "runtimeHours" | "runtimeMinute
   (Number(values.runtimeHours || "0") * 60 + Number(values.runtimeMinutes || "0")) * 60;
 
 const WHOLE = /^\d{1,3}$/;
+/** The most sites a booking adds (the server's InternetSites.MOST_ADDED). */
+export const MOST_SITES = 10;
+/** The sites typed under Advanced, one a line (commas and spaces split them too). */
+export const sitesOf = (typed: string) => typed.split(/[\s,]+/).filter(Boolean);
 export const LINK = /^https:\/\/[^\s/]+\.[^\s]*$/i;
 
 /** "2 hours", "1 hour 30 minutes", "45 minutes". */
@@ -154,6 +166,10 @@ export function bookSchema(template: Template) {
           ),
         ),
       hostsIn: z.enum(["anywhere", "my-country", "eu"]),
+      internet: z.enum(["packages", "none"]),
+      sites: z
+        .string()
+        .check(z.refine((value) => sitesOf(value).length <= MOST_SITES, `Add at most ${MOST_SITES} sites.`)),
       budget: z
         .string()
         .check(z.refine((value) => (parseMoney(value) ?? 0) >= 1, "Enter an amount, like 50 or 12.50.")),
@@ -235,8 +251,17 @@ export function toRequest(template: Template, values: BookValues, uploads: Uploa
     vramNeededMb: vramToAsk(template, values, uploads),
     maxPricePerHour: values.maxPerHour.trim() === "" ? null : (parseMoney(values.maxPerHour) ?? 1),
     ...(values.hostsIn === "anywhere" ? {} : { hostsIn: values.hostsIn }),
+    ...internetOf(values),
     maxSpendPaise: parseMoney(values.budget) ?? 1,
     maxRuntimeSeconds: runtimeSeconds(values),
     ...(template.ownImage && values.imageId !== "" ? { imageId: values.imageId } : {}),
   };
+}
+
+/** What the job reaches, as the request says it: nothing when it's the default list and no more sites. */
+function internetOf(values: Pick<BookValues, "internet" | "sites">): Pick<CreateSession, "internet"> {
+  const sites = values.internet === "none" ? [] : sitesOf(values.sites);
+  return values.internet === "packages" && sites.length === 0
+    ? {}
+    : { internet: { mode: values.internet, sites } };
 }

@@ -103,6 +103,8 @@ idleo quote <TEMPLATE> [OPTIONS]
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
+| `--internet <WHAT>` | What the job reaches on the internet: `packages`, the default (the package and model sites, and your links' sites), or `none` (only your links' sites). |
+| `--allow-site <NAME>` | One more site the job may reach, as `example.org`, or `*.example.org` for its names one level down; repeat it, up to 10. |
 
 ## `idleo run`
 
@@ -123,6 +125,8 @@ idleo run <TEMPLATE> [OPTIONS]
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
+| `--internet <WHAT>` | What the job reaches on the internet: `packages`, the default (the package and model sites, and your links' sites), or `none` (only your links' sites). |
+| `--allow-site <NAME>` | One more site the job may reach, as `example.org`, or `*.example.org` for its names one level down; repeat it, up to 10. |
 | `--detach` | Book and print the session's id, without following it. |
 
 ## `idleo ls`

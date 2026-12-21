@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useFormContext, useFormState } from "react-hook-form";
 import type { Template } from "@/api/queries";
 import { Field } from "@/components/ui/Field";
-import { Select } from "@/components/ui/Inputs";
+import { Select, TextArea } from "@/components/ui/Inputs";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { countryName } from "@/lib/countries";
@@ -21,6 +21,7 @@ export function advancedSummary(template: Template): string {
     "time limit",
     "the most per hour",
     "where it can run",
+    "what it can reach",
   ];
   // "Learning rate" reads "learning rate" mid-line; "LoRA rank" stays as it is.
   const inLine = (name: string) =>
@@ -29,6 +30,20 @@ export function advancedSummary(template: Template): string {
     .map((name, i) => (i === 0 ? name.charAt(0).toUpperCase() + name.slice(1) : inLine(name)))
     .join(", ");
   return `${line} · sensible defaults set`;
+}
+
+/**
+ * What the job reaches (ADR 0081): the package and model sites (PyPI, Hugging Face, GitHub, PyTorch, NVIDIA, conda), or
+ * only its links' sites; and, with none, what the template's own job then can't download.
+ */
+function internetHint(template: Template, internet: BookValues["internet"]): string {
+  if (internet === "packages") {
+    return "PyPI, Hugging Face, GitHub, PyTorch, NVIDIA and conda, and your links' sites. Nothing else.";
+  }
+  const needs = template.internetNeeds;
+  return needs.length > 0
+    ? `Only your links' sites. This job downloads from ${needs.join(" and ")}, so it can't without them.`
+    : "Only your links' sites.";
 }
 
 /**
@@ -51,6 +66,7 @@ export function Advanced({
   const { errors } = useFormState({ control: form.control });
   const runtimeError = errors.runtimeHours?.message ?? errors.runtimeMinutes?.message;
   const more = GPU_CLASSES_GB.map(classMb).filter((mb) => mb > neededMb);
+  const internet = form.watch("internet");
 
   return (
     <Tile as="section" className="flex flex-col gap-4">
@@ -112,6 +128,25 @@ export function Advanced({
               <option value="my-country">Only hosts in {countryName(region().country)}</option>
               <option value="eu">Only hosts in the EU</option>
             </Select>
+            <Select
+              label="What it can reach on the internet"
+              hint={internetHint(template, internet)}
+              {...form.register("internet")}
+            >
+              <option value="packages">Package and model sites</option>
+              <option value="none">No internet</option>
+            </Select>
+            {internet === "packages" && (
+              <TextArea
+                label="More sites (optional)"
+                hint="One a line, up to 10: example.org, or *.example.org for its sites one level down."
+                rows={2}
+                spellCheck={false}
+                autoCapitalize="none"
+                error={errors.sites?.message}
+                {...form.register("sites")}
+              />
+            )}
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-small font-medium">Time limit</legend>
               <div className="grid grid-cols-2 gap-2">

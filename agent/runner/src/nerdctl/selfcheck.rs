@@ -18,6 +18,10 @@ use crate::sandbox;
 const PROBE_LIMIT: Duration = Duration::from_secs(45);
 /// What the self-test's throwaway containers are called.
 const PROBE_NAME: &str = "selfcheck";
+/// The sites the probe's container may look up: reaching one shows the internet works, and one may be down.
+const REACHABLE: [&str; 3] = ["pypi.org", "huggingface.co", "github.com"];
+/// A public address that answers on 443, and that no session is let reach without looking it up.
+const BARE: &str = "1.1.1.1:443";
 
 /// A CUDA matrix multiply on the GPU, checked against the CPU's answer.
 const MATMUL: &str = "import torch\ntorch.backends.cuda.matmul.allow_tf32 = False\n\
@@ -232,6 +236,7 @@ impl Nerdctl {
                 max_runtime_secs: 60,
                 checkpoint_interval_secs: 0,
                 gpu,
+                internet: Some(REACHABLE.iter().map(|site| (*site).to_owned()).collect()),
                 ..Spec::default()
             },
             work: scratch.work.clone(),
@@ -306,10 +311,12 @@ impl Nerdctl {
         targets.extend(own.iter().filter(|address| !address.is_loopback()).map(|address| format!("{address}:80")));
         // The session network's own gateway, the distribution's address on the bridge: nothing on this machine is reachable.
         targets.push("172.30.0.1:80".to_owned());
-        let public = "1.1.1.1:443";
+        targets.push(BARE.to_owned());
+        let sites = REACHABLE.map(|site| format!("{site}:443"));
         let script = format!(
-            "for t in {} {public}; do ( timeout 3 bash -c \"exec 3<>/dev/tcp/${{t%:*}}/${{t#*:}}\" 2>/dev/null; echo \"$t $?\" ) & done; wait",
-            targets.join(" ")
+            "for t in {} {}; do ( timeout 3 bash -c \"exec 3<>/dev/tcp/${{t%:*}}/${{t#*:}}\" 2>/dev/null; echo \"$t $?\" ) & done; wait",
+            targets.join(" "),
+            sites.join(" ")
         );
         let probe = match self.probe(PROBE_NAME, SELF_CHECK_IMAGE, "bash", vec!["-c".to_owned(), script], false).await {
             Ok(probe) => probe,
@@ -323,18 +330,21 @@ impl Nerdctl {
             let Some((target, status)) = line.split_once(' ') else { continue };
             answered += 1;
             let blocked = status.trim() == "124";
-            if target == public {
-                public_reached = status.trim() == "0";
+            if sites.iter().any(|site| site == target) {
+                public_reached |= status.trim() == "0";
             } else if !blocked {
                 reachable.push(target.to_owned());
             }
         }
-        if answered < targets.len() + 1 {
+        if answered < targets.len() + sites.len() {
             return check(
                 NAME,
                 CheckStatus::Failed,
-                format!("the probe answered for {answered} of {} addresses", targets.len() + 1),
+                format!("the probe answered for {answered} of {} addresses", targets.len() + sites.len()),
             );
+        }
+        if reachable.iter().any(|target| target == BARE) {
+            return check(NAME, CheckStatus::Failed, "a job can reach a public address it never looked up");
         }
         if !reachable.is_empty() {
             return check(

@@ -12,10 +12,11 @@
 #    (198.18.0.0/15: some routers, hotspots and VPNs use it), IETF-protocol or documentation address,
 #    the default gateway (in WSL's NAT mode that is Windows itself) or one of this distribution's own addresses, and
 #    nothing reaches this machine at all, its own bridge's address included.
-#  - The only way out is TCP 80 and 443 to public addresses. Replies to allowed connections pass. Everything else is dropped.
+#  - The only way out is TCP 80 and 443, and only to an address the session's own DNS gave it for a site on its list (ADR 0081).
+#    Replies to allowed connections pass. Everything else is dropped, a bare address the job never looked up included.
 #  - DNS has one place to go: port 53, UDP and TCP, of the session's own network's gateway address (172.30.<N>.1 on idl<N>),
-#    where the runner's forwarder for that session answers (ADR 0038): it asks the public resolvers for the job, and refuses
-#    mining pools' names. No other port of that address, and no other address of this machine, answers a job.
+#    where the runner's forwarder for that session answers (ADR 0038): it asks the public resolvers about the sites on the
+#    session's list, and refuses every other name. No other port of that address, and no other address of this machine, answers a job.
 #  - No IPv6, and nothing starts a connection to a job.
 
 table inet idleo
@@ -93,6 +94,14 @@ table inet idleo {
         }
     }
 
+    # The addresses each session may connect to: put here by its forwarder before the job has the answer they came in, for as
+    # long as the record lives (a minute at least, an hour at most), and taken out when the session ends.
+    set session_web_v4 {
+        type ifname . ipv4_addr
+        size 65536
+        flags timeout
+    }
+
     chain input {
         type filter hook input priority filter; policy accept;
         iifname . ip daddr @session_dns_v4 meta l4proto { tcp, udp } th dport 53 accept
@@ -110,7 +119,7 @@ table inet idleo {
         meta nfproto ipv6 drop
         ip daddr @blocked_v4 drop
         ip daddr @blocked_extra_v4 drop
-        tcp dport { 80, 443 } accept
+        iifname . ip daddr @session_web_v4 tcp dport { 80, 443 } accept
         drop
     }
 }

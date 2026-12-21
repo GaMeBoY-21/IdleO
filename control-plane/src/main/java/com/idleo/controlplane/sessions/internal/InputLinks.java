@@ -10,9 +10,9 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a link input may be (ADR 0019): https, at most 2,048 characters, with no user info, and not {@code localhost}
- * or a private, loopback or link-local address literal. The job fetches it inside its sandbox, where private networks
- * are blocked too; the agent never does.
+ * What a link input may be (ADR 0019): https, at most 2,048 characters, with no user info, not {@code localhost}, and
+ * a site's name, never an address: the job fetches it inside its sandbox, which reaches only sites it looked up by name
+ * (ADR 0081), and where private networks are blocked too; the agent never does.
  */
 final class InputLinks {
 
@@ -48,6 +48,9 @@ final class InputLinks {
         var literal = literal(host);
         if (literal != null && !isPublic(literal)) {
             return Optional.of("can't point at a private, loopback or link-local address.");
+        }
+        if (literal != null) {
+            return Optional.of("must name a site, not an address: a job reaches only sites it looks up by name.");
         }
         return Optional.empty();
     }

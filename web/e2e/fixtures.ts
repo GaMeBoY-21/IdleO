@@ -207,6 +207,7 @@ const BUDGET = { budgetChips: [5_000, 10_000, 50_000], defaultBudgetPaise: 10_00
 export const templateList: Template[] = [
   {
     id: "qlora-finetune",
+    internetNeeds: [],
     ownImage: false,
     currency: "INR",
     service: "fine-tune",
@@ -317,6 +318,7 @@ export const templateList: Template[] = [
   },
   {
     id: "run-python",
+    internetNeeds: ["Python packages"],
     ownImage: false,
     currency: "INR",
     service: "run-code",
@@ -384,6 +386,7 @@ export const templateList: Template[] = [
   },
   {
     id: "custom-image",
+    internetNeeds: [],
     ownImage: true,
     currency: "INR",
     service: "run-code",
@@ -440,6 +443,7 @@ export const templateList: Template[] = [
   },
   {
     id: "echo-input",
+    internetNeeds: [],
     ownImage: false,
     currency: "INR",
     service: "diagnostics",
@@ -494,6 +498,7 @@ export const templateList: Template[] = [
   },
   {
     id: "cuda-smoke-test",
+    internetNeeds: [],
     ownImage: false,
     currency: "INR",
     service: "diagnostics",
@@ -722,6 +727,7 @@ function build(spec: Spec): Built {
       pricePerHour: spec.state === "REQUESTED" || spec.state === "NO_HOST_FREE" ? null : price * 60,
       maxPricePerHour: maxPrice * 60,
       hostsIn: "anywhere",
+      internet: { mode: "packages", sites: [] },
       conversion: null,
       maxSpendPaise: maxSpend,
       vramNeededMb: template.minVramMb,

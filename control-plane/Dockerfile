@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/root/.m2 --mount=type=bind,from=maven-repository,
 COPY proto /src/proto
 COPY templates/catalog.yaml /src/templates/catalog.yaml
 COPY locales /src/locales
-COPY api/endings.json api/cuda-drivers.json /src/api/
+COPY api/endings.json api/cuda-drivers.json api/internet-sites.json /src/api/
 COPY control-plane/src src
 # The tests run in CI's control-plane workflow, not here.
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -Dmaven.test.skip=true -Djacoco.skip=true \

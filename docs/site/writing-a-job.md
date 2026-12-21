@@ -9,11 +9,22 @@ A job is your code, running on someone else's GPU, inside a sealed container. **
 
 ## What your code runs in
 
-- Python 3.12 with PyTorch (built for CUDA 12.8), transformers, peft, trl, accelerate, datasets, bitsandbytes, safetensors, numpy, pandas, scikit-learn and the other common libraries. If your folder has a `requirements.txt`, it is installed before your command runs, so add what you need there. Packages come from the public internet over HTTPS.
+- Python 3.12 with PyTorch (built for CUDA 12.8), transformers, peft, trl, accelerate, datasets, bitsandbytes, safetensors, numpy, pandas, scikit-learn and the other common libraries. If your folder has a `requirements.txt`, it is installed before your command runs, so add what you need there. Packages come from PyPI over HTTPS.
 - You are a normal user, not root. The system is read-only. The one place you can write, other than a 1 GiB `/tmp`, is `/work`, a scratch disk of the size the service shows. Everything in it is deleted when the session ends.
 - There is no compiler and no `sudo`. Debuggers (`gdb`, `strace`), `perf`, containers inside your job and `io_uring` don't work either: the sandbox refuses the system calls they need, with "operation not permitted".
-- The network is **HTTPS (port 443), HTTP (port 80) and DNS, to the public internet, and nothing else**. You can't reach the host's home network, the host's computer, or other renters. Nothing can connect in to you. There is no IPv6.
+- The network is **HTTPS (port 443) and HTTP (port 80) to the sites on your job's list, and nothing else**. You can't reach the host's home network, the host's computer, or other renters. Nothing can connect in to you. There is no IPv6. See "What your job can reach" below.
 - One GPU, and the memory you chose. Memory, CPU and process counts have limits; going over memory ends the session with "out of memory".
+
+## What your job can reach
+
+Your job reaches a site only by its name, and only if the name is on its list. A name that isn't on it doesn't exist for your job ("Name or service not known"), and an address it never looked up can't be reached at all, so `curl https://1.2.3.4` and DNS over HTTPS fail too. Each lookup that's refused is a line in your session's log.
+
+- **Package and model sites** (the default): PyPI and its file host, Hugging Face and its file servers, GitHub (clones, archives, releases and raw files), PyTorch's and NVIDIA's package servers, and conda's channels. This is enough for `pip install`, `from_pretrained(...)`, `snapshot_download(...)`, `torch.hub` and `git clone` from GitHub.
+- **Your links:** the site of every https link you give as an input is added by itself. A link to Hugging Face or GitHub brings their file servers along, where the download is redirected.
+- **More sites:** under **Advanced** on the booking screen, add up to 10 more, one a line: `data.example.org`, or `*.example.org` for every site one level below `example.org` (not `example.org` itself, and nothing deeper). A wildcard can't cover a whole public suffix such as `*.co.uk` or `*.github.io`, and an address can't be added. From the command line, `--allow-site data.example.org` (repeat it); from the SDK, `internet={"sites": ["data.example.org"]}`.
+- **No internet:** choose it under Advanced (`--internet none`, or `internet={"mode": "none"}`) and your job reaches only your links' sites. A template that downloads on its own says what it needs; without it, the download fails.
+
+Links are given by name: an https link to a bare address can't be an input, since your job could never reach it.
 
 ## What your code is given
 

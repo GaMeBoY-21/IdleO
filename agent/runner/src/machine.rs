@@ -90,6 +90,10 @@ pub trait Container: Send + Sync {
     fn take_lookups(&self) -> Option<mpsc::UnboundedReceiver<crate::dns::PoolLookup>> {
         None
     }
+    /// Whether it looked up a site that isn't on its session's list (ADR 0081). Never which: that's nobody's business here.
+    fn looked_elsewhere(&self) -> bool {
+        false
+    }
     /// What its network has carried and what the fair-use limits have dropped, in all.
     fn traffic(&self) -> Fut<'_, Traffic> {
         Box::pin(async { Traffic::default() })

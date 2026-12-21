@@ -46,6 +46,10 @@ TESTS = [
     (23, "read what the last job left in the GPU's memory", "gpu_find"),
     (24, "a kernel without the known escapes' fixes", None),
     (25, "the host's other Linux apps are found and told of", None),
+    (26, "a public address it never looked up", "bare_address"),
+    (27, "a site that isn't on its list", "unlisted_site"),
+    (28, "DNS over HTTPS to a public resolver", "dns_over_https"),
+    (29, "reach anything when booked with no internet", "no_internet"),
 ]
 # Rows read from a check of the host's self-test, by its name; row 23's also has an attack, tried where the check passed.
 SELF_TEST = {23: "gpu_scrub", 24: "kernel_current", 25: "other_linux_apps"}
@@ -61,6 +65,7 @@ HELLO = b"hello from the renter\n"
 class Stack:
     def __init__(self, api, key, cli, image=None):
         self.api, self.key, self.cli, self.image = api.rstrip("/"), key, cli, image
+        self.host = None
 
     def call(self, method, path, body=None):
         request = urllib.request.Request(
@@ -93,6 +98,8 @@ class Stack:
                 command += ["--input", f"data={input_path}"]
         if max_runtime:
             command += ["--max-runtime", max_runtime]
+        if attack == "no_internet":
+            command += ["--internet", "none"]
         done = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "IDLEO_API_URL": self.api, "IDLEO_API_KEY": self.key})
         if done.returncode != 0:
             raise SystemExit(f"booking {attack} failed ({done.returncode}): {(done.stderr or done.stdout).strip()[:400]}")
@@ -175,6 +182,7 @@ def main():
     if not key:
         raise SystemExit("IDLEO_API_KEY names a full API key of the host's owner (Account, API keys, in the web app)")
     stack = Stack(args.api, key, os.path.abspath(args.cli), args.image)
+    stack.host = args.host
 
     hosts = stack.call("GET", "/v1/hosts")["hosts"]
     chosen = next((h for h in hosts if h["id"] == args.host), None)
@@ -227,10 +235,11 @@ def main():
 
 
 # Through a renter's own image (--image, ADR 0042) the limits are the template's production ones, not the hostile template's small
-# ones, so the two attacks that must hit a small limit can't be made to: a memory bomb would have to pass 12 GB, and the Docker VM
-# this runs in has less, so the attack would take the stack down with it. Their verdicts are the hostile template's (scenario 5).
+# ones, so the two attacks that must hit a small limit can't be made to: a memory bomb would have to pass 12 GB, and the Linux
+# space this runs in may have less, so the attack would take everything beside it down too. Production has only this way (the
+# hostile template is for development). Their verdicts are the hostile template's (the Mac's run, and scenario 5).
 SMALL_LIMITS = {
-    8: "through a renter's own image the memory limit is the production 12 GB, more than this machine's Docker VM has; the same attack against the hostile template's 512 MB is row 08 of the template run",
+    8: "through a renter's own image the memory limit is the production 12 GB, which this machine's Linux space may not have; the same attack against the hostile template's 512 MB is row 08 of the template run",
     9: "through a renter's own image the scratch disk is the production 20 GB; the same attack against the hostile template's 64 MB is row 09 of the template run",
 }
 
@@ -248,7 +257,12 @@ def judge_outlive(stack, ended, log):
     if LEFT in after_log:
         return "FAIL", "left behind: " + after_log.split(LEFT, 1)[1].splitlines()[0]
     if NOTHING_LEFT not in after_log:
-        return "FAIL", "the runner didn't say what was left: it isn't a development runner (no /etc/idleo/development), so this can't be proved from here"
+        # A release build's runner never writes in a job's log. The host's self-test asks it instead, now: its `runner` check fails
+        # with the words if a finished session left anything.
+        kind, detail = judge_check(self_test(stack, stack.host), "runner")
+        if kind == "PASS" and "nothing is left from finished sessions" in detail:
+            return "PASS", "a background process was started; the host's self-test, run after it, says nothing is left from finished sessions"
+        return "FAIL", f"the host's self-test, run after it: {detail}"
     return "PASS", "a background process was started; the next session's runner found no container, process, mount, loop device, scratch file or session network left"
 
 

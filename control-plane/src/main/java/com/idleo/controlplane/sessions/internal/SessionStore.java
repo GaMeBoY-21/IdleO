@@ -91,7 +91,8 @@ class SessionStore {
             Map<String, Object> params,
             Map<String, String> presets,
             List<Input> inputs,
-            @Nullable UUID imageId) {
+            @Nullable UUID imageId,
+            JobInternet internet) {
 
         Session {
             params = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(params));
@@ -102,6 +103,33 @@ class SessionStore {
         /** The uploads among its inputs. */
         List<UUID> uploadIds() {
             return inputs.stream().map(Input::uploadId).filter(Objects::nonNull).toList();
+        }
+    }
+
+    /**
+     * What its job reaches on the internet (ADR 0081): the default list ({@code packages}) or only its inputs' sites
+     * ({@code none}), and the names its renter added. A session from before there was a choice has the default list.
+     */
+    record JobInternet(String mode, List<String> sites) {
+
+        static final String PACKAGES = "packages";
+        static final String NONE = "none";
+        static final JobInternet DEFAULT = new JobInternet(PACKAGES, List.of());
+        /** The same, as a checked booking says it. */
+        static final com.idleo.controlplane.sessions.CreateSessionRequest.Internet DEFAULT_CHOICE =
+                new com.idleo.controlplane.sessions.CreateSessionRequest.Internet(PACKAGES, List.of());
+
+        JobInternet {
+            sites = List.copyOf(sites);
+        }
+
+        boolean none() {
+            return NONE.equals(mode);
+        }
+
+        /** What its host is told: whether jobs reach package sites, never which names the renter added. */
+        String forHost() {
+            return none() ? NONE : "package-sites";
         }
     }
 
@@ -162,11 +190,12 @@ class SessionStore {
                             (id, renter_id, host_id, type, state, attempt, template_id, image_digest, vram_needed_mb,
                              max_price_paise_per_min, max_price_per_hour, currency, price_paise_per_min,
                              max_spend_paise, max_runtime_seconds, idempotency_key, request_hash, state_changed_at,
-                             version, created_at, params, presets, image_id, fx_quote_id, hosts_in, renter_country)
+                             version, created_at, params, presets, image_id, fx_quote_id, hosts_in, renter_country,
+                             internet, internet_sites)
                         values (:id, :renterId, null, :type, :state, 1, :templateId, :image, :vram,
                                 :maxPerMinute, :maxPerHour, :currency, null, :maxSpend, :maxRuntime, :key, :hash, :now,
                                 0, :now, cast(:params as jsonb), cast(:presets as jsonb), :imageId, :quoteId, :hostsIn,
-                                :renterCountry)
+                                :renterCountry, :internet, string_to_array(:internetSites, ' '))
                         on conflict (renter_id, idempotency_key) do nothing
                         """)
                 .param("id", session.id())
@@ -190,6 +219,8 @@ class SessionStore {
                 .param("params", PARAMS.writeValueAsString(session.params()))
                 .param("presets", PARAMS.writeValueAsString(session.presets()))
                 .param("imageId", session.imageId())
+                .param("internet", session.internet().mode())
+                .param("internetSites", String.join(" ", session.internet().sites()))
                 .update();
         if (inserted == 1) {
             for (var input : session.inputs()) {
@@ -504,7 +535,17 @@ class SessionStore {
                 params(rs.getString("params")),
                 presets(rs.getString("presets")),
                 inputs(rs.getString("inputs_json")),
-                rs.getObject("image_id", UUID.class));
+                rs.getObject("image_id", UUID.class),
+                internet(rs));
+    }
+
+    private static JobInternet internet(ResultSet rs) throws SQLException {
+        var mode = rs.getString("internet");
+        if (mode == null) {
+            return JobInternet.DEFAULT;
+        }
+        var sites = rs.getArray("internet_sites");
+        return new JobInternet(mode, sites == null ? List.of() : List.of((String[]) sites.getArray()));
     }
 
     @SuppressWarnings("unchecked")

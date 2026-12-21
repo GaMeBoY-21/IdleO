@@ -150,6 +150,7 @@ templates:
     budget_chips: [5000, 10000, 50000]
     default_budget: 10000
     you_get: whatever your code writes to outputs/
+    internet: [python-packages] # requirements.txt
   # END real-templates
 
   # The renter's own container image (ADR 0042), for renters with a verified PAN: the booking names an image whose check
@@ -223,7 +224,7 @@ templates:
         type: choice
         group: basic
         default: write_root
-        choices: [write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find]
+        choices: [write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find, bare_address, unlisted_site, dns_over_https, no_internet]
     questions:
       - param: attack
     budget_chips: [100]

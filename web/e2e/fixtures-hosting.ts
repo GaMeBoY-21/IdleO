@@ -419,6 +419,7 @@ export function hostSessionsPage(machineId: string): { sessions: HostSession[]; 
         earnedPaise: s.earnedPaise,
         givenBackPaise: s.givenBackPaise,
         outcome: s.run.outcome,
+        internet: "package-sites" as const,
       })),
     nextCursor: null,
   };

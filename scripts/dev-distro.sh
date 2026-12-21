@@ -146,7 +146,8 @@ case "$cmd" in
     running || die "$name isn't running"
     context="$(mktemp -d)"
     trap 'rm -rf "$context"' EXIT
-    mkdir -p "$context/agent" "$context/proto"
+    mkdir -p "$context/agent" "$context/proto" "$context/api"
+    cp "$root/api/internet-sites.json" "$context/api/"
     rsync -a --exclude target --exclude .git "$root/agent/" "$context/agent/"
     rsync -a --exclude .git "$root/proto/" "$context/proto/"
     cp agent/distro/Dockerfile "$context/Dockerfile"

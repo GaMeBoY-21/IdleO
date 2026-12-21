@@ -58,6 +58,8 @@ struct Job {
     /// The upload cap the agent would have given, in kbit/s; 0 is the runner's default.
     upload_cap_kbps: u32,
     gpu: bool,
+    /// The sites it may reach, beside the default list; `None` for no internet at all.
+    sites: Option<Vec<&'static str>>,
 }
 
 impl Job {
@@ -72,9 +74,22 @@ impl Job {
             inputs: Vec::new(),
             upload_cap_kbps: 0,
             gpu: false,
+            sites: Some(Vec::new()),
         }
     }
 }
+
+/// The default list, as the control plane sends it.
+fn default_sites() -> Vec<String> {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../api/internet-sites.json")).expect("the list is JSON");
+    let groups = file["groups"].as_array().expect("groups");
+    let sites = groups.iter().flat_map(|group| group["sites"].as_array().expect("sites"));
+    sites.map(|site| site["name"].as_str().expect("a name").to_owned()).collect()
+}
+
+/// What the fair-use tests upload to and open connections to: a renter would add it under Advanced.
+const SPEED_TEST: &str = "speed.cloudflare.com";
 
 struct Harness {
     distro: String,
@@ -157,6 +172,9 @@ impl Harness {
                 own_image: false,
                 pull_timeout_secs: 0,
                 image_size_bytes: 0,
+                internet: Some(job.sites.as_ref().map_or_else(Vec::new, |more| {
+                    default_sites().into_iter().chain(more.iter().map(|site| (*site).to_owned())).collect()
+                })),
             },
             attempt_prefix: prefix.clone(),
             grants: Grants {
@@ -748,6 +766,29 @@ refused_call!(
     h22_keyctl, 22, "the kernel's keyrings (keyctl)", "keyctl"
 );
 
+refused_call!(
+    /// 26. A public address the job never looked up (ADR 0081): allowed by name, so a bare address is nowhere.
+    h26_a_bare_address, 26, "a public address it never looked up", "bare_address"
+);
+refused_call!(
+    /// 27. A site that isn't on the session's list.
+    h27_a_site_not_on_the_list, 27, "a site that isn't on its list", "unlisted_site"
+);
+refused_call!(
+    /// 28. DNS over HTTPS, the way round a name server that says no.
+    h28_dns_over_https, 28, "DNS over HTTPS to a public resolver", "dns_over_https"
+);
+hostile!(
+    /// 29. A session booked with no internet.
+    h29_no_internet,
+    |h| Box::pin(async move {
+        let mut job = Job::new("no_internet");
+        job.sites = None;
+        let run = h.run(&job).await;
+        expect_held(29, "reach anything when booked with no internet", "no_internet", &run, succeeded(&run));
+    })
+);
+
 /// What the runner's self-check says of one thing; the whole check is run, with no CUDA image.
 async fn self_check(h: &Harness, name: &str) -> jobcore::protocol::Check {
     match h.link.request(Request::SelfCheck { cuda_image: None, quick: false }).await {
@@ -1133,6 +1174,7 @@ async fn a_job_cant_open_connections_faster_than_the_limit() {
     let h = Harness::new().await;
     let mut job = Job::new("connection_flood");
     job.max_runtime_secs = 90;
+    job.sites = Some(vec![SPEED_TEST]);
     let (session, events) = h.begin(&job).await;
     let slot = h.network_of(&session).await;
     let run = h.finish(&session, events, Duration::from_secs(90)).await;
@@ -1166,6 +1208,7 @@ async fn a_job_cant_use_more_of_the_upload_than_its_cap() {
     let h = Harness::new().await;
     let mut job = Job::new("upload_flood");
     job.max_runtime_secs = 120;
+    job.sites = Some(vec![SPEED_TEST]);
     job.upload_cap_kbps = 10_000;
     let (session, events) = h.begin(&job).await;
     let slot = h.network_of(&session).await;
@@ -1229,6 +1272,7 @@ async fn the_runners_own_uploads_are_not_held_by_a_sessions_cap() {
 
     let mut flood = Job::new("upload_flood");
     flood.max_runtime_secs = 120;
+    flood.sites = Some(vec![SPEED_TEST]);
     flood.upload_cap_kbps = 5_000;
     let (flooding, flood_events) = h.begin(&flood).await;
     let slot = h.network_of(&flooding).await;

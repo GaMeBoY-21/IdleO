@@ -17,7 +17,7 @@ use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -31,9 +31,10 @@ use crate::abuse::{Blocklist, ProcessSeen};
 use crate::blocklist_store::BlocklistStore;
 use crate::container::{self, NAMESPACE, Plan};
 use crate::crypto;
-use crate::dns::{Forwarder, PoolLookup};
+use crate::dns::{self, Forwarder, PoolLookup};
 use crate::fair;
 use crate::hardening;
+use crate::internet::{self, Door, Sites};
 use crate::machine::{Container, Exit, Fut, Machine, Output, Progress, Scratch, StartError, Stream, Traffic};
 use crate::sandbox;
 
@@ -265,6 +266,12 @@ async fn run_with(
         stdout: String::from_utf8_lossy(&result.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&result.stderr).into_owned(),
     })
+}
+
+/// Gives `nft` a script, which it applies whole or not at all.
+pub(crate) async fn nft(script: &str, what: &str) -> Result<(), String> {
+    let out = run("nft", &["-f", "-"], Some(script.as_bytes()), COMMAND_TIMEOUT).await?;
+    if out.ok { Ok(()) } else { Err(out.why(what)) }
 }
 
 /// The code a job's container exited with, from `nerdctl wait`, which prints it once the job ends; -1 if it can't be read.
@@ -726,12 +733,26 @@ impl Nerdctl {
         fair::verify_session(&listing.stdout, slot, cap_kbps)
     }
 
-    /// Takes a session's limits out of its network's chain; a chain nobody uses holds nothing.
-    async fn clear_fair_use(slot: u8) {
-        let script = fair::clear_script(slot);
-        if let Err(why) = run("nft", &["-f", "-"], Some(script.as_bytes()), COMMAND_TIMEOUT).await {
-            tracing::warn!(%why, slot, "a session's fair-use limits couldn't be cleared");
+    /// Takes a session's limits out of its network's chain, and the addresses it could reach out of their set; a network nobody
+    /// uses holds nothing.
+    async fn clear_network(slot: u8) {
+        let cleared = async {
+            nft(&fair::clear_script(slot), "clearing a session's fair-use limits").await?;
+            Self::close_web(slot).await
+        };
+        if let Err(why) = cleared.await {
+            tracing::warn!(%why, slot, "a session's network couldn't be cleared");
         }
+    }
+
+    /// Closes every address the session on network `slot` could reach (ADR 0081).
+    async fn close_web(slot: u8) -> Result<(), String> {
+        let listing = run("nft", &["-j", "list", "set", "inet", "idleo", internet::SET], None, COMMAND_TIMEOUT).await?;
+        if !listing.ok {
+            return Err(listing.why("reading the addresses sessions may reach"));
+        }
+        let script = internet::close_script(&listing.stdout, slot);
+        if script.is_empty() { Ok(()) } else { nft(&script, "closing the addresses a session could reach").await }
     }
 
     /// Whether this kernel can encrypt a scratch disk, found once by making a small encrypted volume and seeing that what is
@@ -1053,17 +1074,30 @@ impl Machine for Nerdctl {
                 self.release_slot(slot);
                 refused.0
             })?;
-            // The session's limits on the owner's internet are in place before its container exists (ADR 0038).
-            if let Err(why) = Self::apply_fair_use(slot, fair::effective_cap_kbps(plan.upload_cap_kbps)).await {
+            // The session's limits on the owner's internet are in place before its container exists (ADR 0038), and no address
+            // an earlier session on this network could reach is left open (ADR 0081).
+            let limits = async {
+                Self::close_web(slot).await?;
+                Self::apply_fair_use(slot, fair::effective_cap_kbps(plan.upload_cap_kbps)).await
+            };
+            if let Err(why) = limits.await {
                 self.release_slot(slot);
                 return Err(StartError::SandboxNotReady(why));
             }
             let (lookups, refused) = mpsc::unbounded_channel();
-            let forwarder = match Forwarder::start(plan.dns, self.abuse_blocklist(), Self::dns_resolvers(), lookups) {
+            let rules = dns::Rules {
+                blocklist: self.abuse_blocklist(),
+                sites: Sites::of(plan.spec.internet.as_deref()),
+                opener: Box::new(Door::new(slot)),
+                resolvers: Self::dns_resolvers(),
+                lookups,
+                refused: AtomicU64::new(0),
+            };
+            let forwarder = match Forwarder::start(plan.dns, rules) {
                 Ok(forwarder) => forwarder,
                 Err(why) => {
                     self.release_slot(slot);
-                    Self::clear_fair_use(slot).await;
+                    Self::clear_network(slot).await;
                     return Err(StartError::SandboxNotReady(format!("the session's DNS can't start: {why}")));
                 }
             };
@@ -1087,7 +1121,7 @@ impl Machine for Nerdctl {
                 }
                 Err(why) => {
                     self.release_slot(slot);
-                    Self::clear_fair_use(slot).await;
+                    Self::clear_network(slot).await;
                     Err(StartError::Failed(why))
                 }
             }
@@ -1344,6 +1378,10 @@ impl Container for NerdctlContainer {
         self.refused.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
+    fn looked_elsewhere(&self) -> bool {
+        self.forwarder.refused() > 0
+    }
+
     fn traffic(&self) -> Fut<'_, Traffic> {
         Box::pin(async move {
             let bridge = format!("/sys/class/net/{}{}/statistics", sandbox::BRIDGE_PREFIX, self.slot);
@@ -1442,7 +1480,7 @@ impl Container for NerdctlContainer {
             self.exits.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.running.id);
             self.ooms.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.running.id);
             self.forwarder.stop();
-            Nerdctl::clear_fair_use(self.slot).await;
+            Nerdctl::clear_network(self.slot).await;
             self.slots.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.slot);
         })
     }

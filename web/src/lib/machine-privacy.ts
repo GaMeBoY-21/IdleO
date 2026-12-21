@@ -13,6 +13,15 @@ export function uploadLine(uploadCapKbps: number | null | undefined): string {
   return `Jobs use at most ${Number.isInteger(mbit) ? mbit : mbit.toFixed(1)} Mbit/s of your upload.`;
 }
 
+/** What the machine page says jobs reach on the internet (ADR 0081): never which sites a renter added. */
+export const INTERNET_LINE =
+  "Jobs reach only package and model sites, like PyPI and Hugging Face, or no internet, as each renter chooses.";
+
+/** A session's line on what it could reach: "Internet: limited to package sites", or "Internet: none". */
+export function sessionInternetLine(internet: "package-sites" | "none"): string {
+  return internet === "none" ? "Internet: none" : "Internet: limited to package sites";
+}
+
 /** What the machine page says of the owner's other Linux apps, which share Windows' Linux layer with renters' jobs (ADR 0081). */
 export function otherLinuxLine(apps: number): string {
   return apps === 1

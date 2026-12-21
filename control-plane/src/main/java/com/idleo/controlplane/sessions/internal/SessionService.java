@@ -176,7 +176,9 @@ class SessionService {
                     checked.inputs().stream()
                             .map(input -> new SessionStore.Input(input.name(), input.uploadId(), input.url()))
                             .toList(),
-                    checked.image() == null ? null : checked.image().id());
+                    checked.image() == null ? null : checked.image().id(),
+                    new SessionStore.JobInternet(
+                            checked.internet().mode(), checked.internet().sites()));
             if (!store.insert(session)) {
                 // A concurrent request with the same key got there first.
                 return repeat(store.findByKey(renterId, idempotencyKey).orElseThrow(), hash);
@@ -316,7 +318,12 @@ class SessionService {
                 // Only a session of the renter's own image names one, so every other request's fingerprint is as it
                 // was.
                 + (checked.image() == null ? "" : "|image=" + checked.image().id())
-                + (hostsIn == null || hostsIn.equals("anywhere") ? "" : "|hosts=" + hostsIn);
+                + (hostsIn == null || hostsIn.equals("anywhere") ? "" : "|hosts=" + hostsIn)
+                // Only a booking that chose what its job reaches says so, so every other request's is as it was.
+                + (checked.internet().equals(SessionStore.JobInternet.DEFAULT_CHOICE)
+                        ? ""
+                        : "|internet=" + checked.internet().mode()
+                                + checked.internet().sites());
         try {
             return HexFormat.of()
                     .formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));

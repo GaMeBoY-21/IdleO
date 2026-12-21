@@ -166,8 +166,24 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
         max_runtime_seconds: shape.max_runtime,
         vram_needed_mb: shape.vram_mb,
         image_id,
+        internet: internet(args),
     };
     Ok(Prepared { request, asked, uploaded })
+}
+
+/// What the job reaches (ADR 0081), from `--internet` and `--allow-site`; left out, the server's default list. The server
+/// checks the names.
+fn internet(args: &BookingArgs) -> Option<crate::api::Internet> {
+    if args.internet.is_none() && args.allow_site.is_empty() {
+        return None;
+    }
+    Some(crate::api::Internet {
+        mode: args.internet.map(|chosen| match chosen {
+            crate::cli::Internet::Packages => crate::api::InternetMode::Packages,
+            crate::cli::Internet::None => crate::api::InternetMode::None,
+        }),
+        sites: (!args.allow_site.is_empty()).then(|| args.allow_site.clone()),
+    })
 }
 
 /// The renter's own image for a template that runs one (ADR 0042), from `--image`; none for any other.

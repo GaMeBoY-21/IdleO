@@ -28,6 +28,9 @@ import org.springframework.stereotype.Component;
  *   <li>An upload must be the renter's own ({@code not-found} otherwise), ready ({@code upload-not-ready}), and no
  *       larger than the input takes ({@code input-too-large}).
  *   <li>A link must pass {@link InputLinks}. The job fetches it inside its sandbox; the agent never does.
+ *   <li>What the job reaches on the internet (ADR 0081): {@code packages} or {@code none}, and with {@code packages} up to
+ *       {@link InternetSites#MOST_ADDED} sites the renter adds, each a site's name or {@code *.} and one level, never an
+ *       address or a whole public suffix ({@code site-not-allowed}, naming {@code internet.sites[i]}).
  *   <li>A template that runs the renter's own image (ADR 0042) needs {@code imageId}: one of theirs, checked and not
  *       blocked ({@link CheckedImages#forBooking}); any other template takes none. A command typed for an image without
  *       {@code /bin/sh} is refused, since it couldn't run.
@@ -101,7 +104,41 @@ class SessionRequestChecks implements SessionRequests {
         long imageBytes = image == null ? 0 : image.compressedBytes() + image.unpackedBytes();
         int disk = SessionDisk.neededMb(
                 template, inputs.stream().mapToLong(Input::uploadBytes).sum() + imageBytes);
-        return new Checked(template, vram, disk, maxRuntime, params, presets, inputs, env, image);
+        return new Checked(
+                template, vram, disk, maxRuntime, params, presets, inputs, env, image, internet(request.internet()));
+    }
+
+    /** What the job reaches, checked: the default list unless the renter chose none, and their sites as kept. */
+    private static CreateSessionRequest.Internet internet(CreateSessionRequest.@Nullable Internet given) {
+        var mode = given == null || given.mode() == null ? SessionStore.JobInternet.PACKAGES : given.mode();
+        var sites = given == null || given.sites() == null ? List.<String>of() : given.sites();
+        if (sites.isEmpty()) {
+            return new CreateSessionRequest.Internet(mode, List.of());
+        }
+        if (SessionStore.JobInternet.NONE.equals(mode)) {
+            throw siteNotAllowed(
+                    "internet.sites",
+                    "With no internet, a job reaches only its inputs' sites. Leave these out, or choose package sites.");
+        }
+        if (sites.size() > InternetSites.MOST_ADDED) {
+            throw siteNotAllowed(
+                    "internet.sites",
+                    "A booking adds at most " + InternetSites.MOST_ADDED + " sites; this adds " + sites.size() + ".");
+        }
+        var kept = new java.util.LinkedHashSet<String>();
+        for (int i = 0; i < sites.size(); i++) {
+            var site = sites.get(i);
+            switch (InternetSites.check(site == null ? "" : site)) {
+                case InternetSites.Checked.Site(var name) -> kept.add(name);
+                case InternetSites.Checked.Refused(var why) ->
+                    throw siteNotAllowed("internet.sites[" + i + "]", site + ": " + why);
+            }
+        }
+        return new CreateSessionRequest.Internet(mode, List.copyOf(kept));
+    }
+
+    private static ApiProblem siteNotAllowed(String field, String why) {
+        return ApiProblem.of(Problem.SITE_NOT_ALLOWED, why, List.of(new FieldError(field, why)));
     }
 
     /** The renter's own image for a template that runs one; none for any other. */

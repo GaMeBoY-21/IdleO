@@ -42,8 +42,9 @@ class SessionJobs {
         return catalog.find(session.templateId()).flatMap(template -> {
             var maxRuntime = Duration.ofSeconds(session.maxRuntimeSeconds());
             var env = SessionParams.env(session.params(), session.inputs());
+            var internet = InternetSites.names(session.internet(), session.inputs());
             if (!template.ownImage()) {
-                return Optional.of(SessionSpecs.batch(template, session.vramNeededMb(), maxRuntime, env));
+                return Optional.of(SessionSpecs.batch(template, session.vramNeededMb(), maxRuntime, env, internet));
             }
             return image(session)
                     .map(image -> SessionSpecs.ownImage(
@@ -53,7 +54,8 @@ class SessionJobs {
                             maxRuntime,
                             env,
                             session.params(),
-                            images.pullTimeLimit()));
+                            images.pullTimeLimit(),
+                            internet));
         });
     }
 

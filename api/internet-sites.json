@@ -1,0 +1,81 @@
+{
+  "why": [
+    "The sites a job reaches unless its renter chose otherwise (ADR 0081): \"Packages and models\". The control plane sends the",
+    "names with each session; the runner resolves nothing else. `*.` stands for exactly one level. A template's `internet:`",
+    "names the groups its own job downloads from. Add a site only when a real job needs it, with what it's for.",
+    "`sources` is where the names come from: a page that lists them, or what the site itself answered on 2026-12-21."
+  ],
+  "groups": [
+    {
+      "id": "python-packages",
+      "name": "Python packages",
+      "sites": [
+        { "name": "pypi.org", "why": "the index pip reads" },
+        { "name": "files.pythonhosted.org", "why": "where PyPI keeps every file" }
+      ],
+      "sources": ["https://pypi.org/simple/numpy/ links every file to files.pythonhosted.org"]
+    },
+    {
+      "id": "hugging-face",
+      "name": "Hugging Face",
+      "sites": [
+        { "name": "huggingface.co", "why": "models and datasets: their pages, small files and the API" },
+        { "name": "hf.co", "why": "its short address, which redirects to huggingface.co" },
+        { "name": "*.hf.co", "why": "its file CDN for repositories not yet on its newer storage (cdn-lfs-us-1.hf.co)" },
+        { "name": "*.aws.cdn.hf.co", "why": "its file CDN, where a download is redirected (us.aws.cdn.hf.co)" },
+        { "name": "*.gcp.cdn.hf.co", "why": "the same at its other provider (us.gcp.cdn.hf.co)" },
+        { "name": "*.xethub.hf.co", "why": "its newer storage, which huggingface_hub asks in pieces (cas-server, cas-bridge, transfer)" }
+      ],
+      "sources": [
+        "https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors redirects to us.aws.cdn.hf.co",
+        "https://huggingface.co/api/models/openai-community/gpt2/xet-read-token/main names cas-server.xethub.hf.co"
+      ]
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "sites": [
+        { "name": "github.com", "why": "git clone, and the links to archives and releases" },
+        { "name": "codeload.github.com", "why": "archives of a repository" },
+        { "name": "api.github.com", "why": "torch.hub asks it about a repository before loading from it" },
+        { "name": "raw.githubusercontent.com", "why": "one file of a repository" },
+        { "name": "objects.githubusercontent.com", "why": "release downloads and large files" },
+        { "name": "release-assets.githubusercontent.com", "why": "where a release download is redirected" },
+        { "name": "media.githubusercontent.com", "why": "one large file (Git LFS) of a repository" },
+        { "name": "github-cloud.githubusercontent.com", "why": "Git LFS" },
+        { "name": "github-cloud.s3.amazonaws.com", "why": "Git LFS" }
+      ],
+      "sources": ["https://docs.github.com/en/actions/reference/runners/self-hosted-runners"]
+    },
+    {
+      "id": "pytorch",
+      "name": "PyTorch",
+      "sites": [
+        { "name": "download.pytorch.org", "why": "PyTorch's own wheels for each CUDA version, and torchvision's weights" },
+        { "name": "download-r2.pytorch.org", "why": "where those files are" }
+      ],
+      "sources": ["https://download.pytorch.org/whl/cu128/torch/ links every wheel to download-r2.pytorch.org"]
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA",
+      "sites": [
+        { "name": "pypi.nvidia.com", "why": "NVIDIA's Python packages (RAPIDS, DALI)" },
+        { "name": "developer.download.nvidia.com", "why": "NVIDIA's downloads that aren't Python packages" }
+      ],
+      "sources": ["https://pypi.nvidia.com/nvidia-dali-cuda120/"]
+    },
+    {
+      "id": "conda",
+      "name": "conda",
+      "sites": [
+        { "name": "conda.anaconda.org", "why": "conda-forge and the other channels" },
+        { "name": "repo.anaconda.com", "why": "Anaconda's own packages, and the Miniconda installer" }
+      ],
+      "sources": [
+        "https://conda.anaconda.org/conda-forge/linux-64/repodata.json.zst",
+        "https://repo.anaconda.com/pkgs/main/linux-64/repodata.json.bz2"
+      ]
+    }
+  ]
+}

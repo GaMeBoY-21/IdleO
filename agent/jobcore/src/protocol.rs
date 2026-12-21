@@ -332,6 +332,10 @@ pub struct Spec {
     /// the machine when the attempt ends, since it may hold the renter's code.
     #[serde(default)]
     pub own_image: bool,
+    /// The sites the job may reach (ADR 0081), lower-case; `*.example.org` is one level. Empty is no internet. `None` is an
+    /// agent from before there was a list: the runner's own default holds, never the whole internet.
+    #[serde(default)]
+    pub internet: Option<Vec<String>>,
     /// How long pulling a renter's own image may take; 0 for the runner's own limit.
     #[serde(default)]
     pub pull_timeout_secs: u64,
@@ -734,6 +738,7 @@ mod tests {
                 own_image: true,
                 pull_timeout_secs: 1200,
                 image_size_bytes: 8_400_000_000,
+                internet: Some(vec!["pypi.org".to_owned(), "*.example.org".to_owned()]),
             },
             attempt_prefix: "sessions/s/attempt-2/".to_owned(),
             grants: Grants { attempt: grant(), read: None },

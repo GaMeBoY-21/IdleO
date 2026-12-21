@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +36,7 @@ import org.jspecify.annotations.Nullable;
  * @param inputs what the renter brings, by the template's input names (ADR 0022)
  * @param imageId the renter's own image to run, checked first, for a template that runs one (ADR 0042); left out for
  *     every other template
+ * @param internet what the job reaches on the internet (ADR 0081); left out, the package and model sites
  */
 public record CreateSessionRequest(
         @NotBlank String templateId,
@@ -60,7 +62,39 @@ public record CreateSessionRequest(
         @Nullable @Schema(allowableValues = {"anywhere", "my-country", "eu"}) @Matches("anywhere|my-country|eu")
         String hostsIn,
 
-        @Nullable UUID fxQuoteId) {
+        @Nullable UUID fxQuoteId,
+
+        @Nullable @Valid Internet internet) {
+
+    /** Everything from before a renter chose what a job reaches. */
+    public CreateSessionRequest(
+            String templateId,
+            @Nullable Integer maxPricePaisePerMin,
+            Long maxSpendPaise,
+            @Nullable Integer vramNeededMb,
+            @Nullable Integer maxRuntimeSeconds,
+            @Nullable Map<String, Object> params,
+            @Nullable Map<String, String> presets,
+            @Nullable Map<String, SessionInput> inputs,
+            @Nullable UUID imageId,
+            @Nullable Long maxPricePerHour,
+            @Nullable String hostsIn,
+            @Nullable UUID fxQuoteId) {
+        this(
+                templateId,
+                maxPricePaisePerMin,
+                maxSpendPaise,
+                vramNeededMb,
+                maxRuntimeSeconds,
+                params,
+                presets,
+                inputs,
+                imageId,
+                maxPricePerHour,
+                hostsIn,
+                fxQuoteId,
+                null);
+    }
 
     /** Everything from before there were currencies and countries. */
     public CreateSessionRequest(
@@ -121,6 +155,20 @@ public record CreateSessionRequest(
      */
     public record SessionInput(
             @Nullable UUID uploadId, @Nullable String url) {}
+
+    /**
+     * What a job reaches on the internet (ADR 0081): only sites it looks up by name, never an address it was given.
+     *
+     * @param mode {@code packages} (the default): the package and model sites (PyPI, Hugging Face, GitHub, PyTorch's,
+     *     NVIDIA's and conda's), the inputs' sites, and {@code sites}; {@code none}: only the inputs' sites
+     * @param sites up to 10 more sites, with {@code packages}: a name such as {@code example.org}, or {@code *.} and one
+     *     level, such as {@code *.example.org}; never an address or a whole public suffix
+     */
+    public record Internet(
+            @Nullable @Schema(allowableValues = {"packages", "none"}) @Matches("packages|none")
+            String mode,
+
+            @Nullable List<String> sites) {}
 
     /** A parameter's value. */
     @Schema(types = {"string", "integer", "number", "boolean"})

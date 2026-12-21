@@ -78,6 +78,8 @@ class TemplateController {
      * @param vramFromInput how the GPU memory needed grows with the renter's uploaded model; null when it doesn't
      * @param youGet what the renter gets back, in a few words ("A LoRA adapter for your model"); null if it doesn't say
      * @param image the container image it runs, pinned by digest; null when it runs the renter's own
+     * @param internetNeeds the sites its job downloads from, by name ("Hugging Face"): all on the default list, and
+     *     unreachable when a booking chooses no internet (ADR 0081)
      * @param ownImage it runs the renter's own image (ADR 0042): a booking names one by {@code imageId}, checked first
      */
     record TemplateResponse(
@@ -98,7 +100,8 @@ class TemplateController {
             TemplateViews.@Nullable VramFromInputView vramFromInput,
             @Nullable String youGet,
             boolean ownImage,
-            String currency) {
+            String currency,
+            List<String> internetNeeds) {
 
         static TemplateResponse of(Template template, Currency currency, RoundAmounts amounts) {
             return new TemplateResponse(
@@ -129,7 +132,11 @@ class TemplateController {
                             : TemplateViews.VramFromInputView.of(template.vramFromInput()),
                     template.youGet(),
                     template.ownImage(),
-                    currency.getCurrencyCode());
+                    currency.getCurrencyCode(),
+                    template.internet().stream()
+                            .flatMap(group -> InternetSites.group(group).stream())
+                            .map(InternetSites.Group::name)
+                            .toList());
         }
     }
 

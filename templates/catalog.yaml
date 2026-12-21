@@ -67,6 +67,8 @@
 #                          known, so it needs min_vram_mb
 #   you_get                optional: what the renter gets back, in a few words, for the booking screen's
 #                          summary ("adapter_model.safetensors and its training log")
+#   internet               optional: the groups of api/internet-sites.json its own job downloads from
+#                          (ADR 0081), shown on the booking screen; a booking with no internet goes without
 #
 # A template's inputs, questions and parameters are described here once; the web form, the CLI's flags and the
 # SDK's arguments are all made from GET /v1/templates.

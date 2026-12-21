@@ -32,6 +32,7 @@ def template(**over: Any) -> dict[str, Any]:
         "minVramMb": 6144,
         "ownImage": False,
         "currency": "INR",
+        "internetNeeds": [],
         "inputs": [
             {
                 "name": "model",
@@ -110,6 +111,7 @@ def session(state: str = "REQUESTED", settled: bool = False, **over: Any) -> dic
         "maxPricePerHour": 300,
         "currency": "INR",
         "hostsIn": "anywhere",
+        "internet": {"mode": "packages", "sites": []},
         "maxRuntimeSeconds": 300,
         "maxSpendPaise": 1000,
         "vramNeededMb": 6144,

@@ -44,9 +44,10 @@ pub struct Expected {
 }
 
 /// A table as `nft -j list table` reports it, made comparable: the metainfo (nft's version) and every `handle` (the
-/// kernel's numbering of what was added when) are left out, and so are the members of the one set that depends on the
-/// laptop's network and is refreshed before every start ([`extra_blocked_script`]). Everything else is kept, in order:
-/// every set and its members, every chain and its type, hook and priority, every rule and what it matches and does.
+/// kernel's numbering of what was added when) are left out, and so are the members of the two sets that change by themselves:
+/// the laptop's own addresses, refreshed before every start ([`extra_blocked_script`]), and the addresses each session may
+/// reach ([`crate::internet`]). Everything else is kept, in order: every set and its members, every chain and its type, hook
+/// and priority, every rule and what it matches and does.
 ///
 /// # Errors
 /// If the text isn't what `nft -j` prints.
@@ -55,7 +56,8 @@ pub fn normalize(listing: &str) -> Result<Value, String> {
         match value {
             Value::Object(map) => {
                 map.remove("handle");
-                if map.get("name").and_then(Value::as_str) == Some("blocked_extra_v4") && map.contains_key("type") {
+                let name = map.get("name").and_then(Value::as_str);
+                if matches!(name, Some("blocked_extra_v4" | crate::internet::SET)) && map.contains_key("type") {
                     map.remove("elem");
                 }
                 map.values_mut().for_each(strip);
@@ -186,7 +188,7 @@ mod tests {
         let accepts: Vec<&str> = session.lines().map(str::trim).filter(|line| line.ends_with("accept")).collect();
         assert_eq!(
             accepts,
-            ["ct state established,related accept", "tcp dport { 80, 443 } accept"],
+            ["ct state established,related accept", "iifname . ip daddr @session_web_v4 tcp dport { 80, 443 } accept"],
             "nothing else is let through: DNS is not, from a session to anywhere it can forward to (ADR 0038)"
         );
         assert_eq!(

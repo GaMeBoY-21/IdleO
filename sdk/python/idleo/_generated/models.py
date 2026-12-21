@@ -194,27 +194,6 @@ class HostsIn(Enum):
     eu = "eu"
 
 
-class CreateSessionRequest(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    fx_quote_id: Annotated[UUID | None, Field(alias="fxQuoteId")] = None
-    hosts_in: Annotated[HostsIn | None, Field(alias="hostsIn")] = None
-    image_id: Annotated[UUID | None, Field(alias="imageId")] = None
-    inputs: dict[str, Any] | None = None
-    max_price_paise_per_min: Annotated[int | None, Field(alias="maxPricePaisePerMin", ge=1)] = None
-    max_price_per_hour: Annotated[int | None, Field(alias="maxPricePerHour", ge=1)] = None
-    max_runtime_seconds: Annotated[int | None, Field(alias="maxRuntimeSeconds", ge=1)] = None
-    max_spend_paise: Annotated[int, Field(alias="maxSpendPaise", ge=1)]
-    params: Annotated[
-        dict[str, Any] | None,
-        Field(description="The template's parameters by name: strings, numbers and booleans. Never put secrets here."),
-    ] = None
-    presets: dict[str, Any] | None = None
-    template_id: Annotated[str, Field(alias="templateId", min_length=1)]
-    vram_needed_mb: Annotated[int | None, Field(alias="vramNeededMb", ge=1)] = None
-
-
 class Purpose(Enum):
     files = "files"
     appeal = "appeal"
@@ -499,6 +478,11 @@ class Presence(Enum):
     unknown = "UNKNOWN"
 
 
+class Internet1(Enum):
+    package_sites = "package-sites"
+    none = "none"
+
+
 class HostSession(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -507,6 +491,7 @@ class HostSession(BaseModel):
     ended_at: Annotated[AwareDatetime | None, Field(alias="endedAt")] = None
     given_back_paise: Annotated[int, Field(alias="givenBackPaise")]
     id: UUID
+    internet: Internet1
     minutes: int
     outcome: str
     running_label: Annotated[str, Field(alias="runningLabel")]
@@ -655,6 +640,19 @@ class InstallEventsRequest(BaseModel):
         populate_by_name=True,
     )
     events: Annotated[list[InstallEvent], Field(max_length=20, min_length=0)]
+
+
+class Mode(Enum):
+    packages = "packages"
+    none = "none"
+
+
+class Internet(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    mode: Mode | None = None
+    sites: list[str] | None = None
 
 
 class InvoiceSummary(BaseModel):
@@ -1285,6 +1283,7 @@ class Type(Enum):
     field_problems_session_not_running = "/problems/session-not-running"
     field_problems_outputs_not_ready = "/problems/outputs-not-ready"
     field_problems_input_not_accepted = "/problems/input-not-accepted"
+    field_problems_site_not_allowed = "/problems/site-not-allowed"
     field_problems_input_not_usable = "/problems/input-not-usable"
     field_problems_input_required = "/problems/input-required"
     field_problems_input_too_large = "/problems/input-too-large"
@@ -1701,6 +1700,7 @@ class SessionResponse(BaseModel):
     image_download: Annotated[ImageDownload | None, Field(alias="imageDownload")] = None
     image_id: Annotated[UUID | None, Field(alias="imageId")] = None
     inputs: dict[str, SessionInputView]
+    internet: Internet
     low_credit: Annotated[bool, Field(alias="lowCredit")]
     max_price_paise_per_min: Annotated[int, Field(alias="maxPricePaisePerMin")]
     max_price_per_hour: Annotated[int, Field(alias="maxPricePerHour")]
@@ -2271,6 +2271,28 @@ class CompletedFile(BaseModel):
     path: Annotated[str, Field(min_length=1)]
 
 
+class CreateSessionRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    fx_quote_id: Annotated[UUID | None, Field(alias="fxQuoteId")] = None
+    hosts_in: Annotated[HostsIn | None, Field(alias="hostsIn")] = None
+    image_id: Annotated[UUID | None, Field(alias="imageId")] = None
+    inputs: dict[str, Any] | None = None
+    internet: Internet | None = None
+    max_price_paise_per_min: Annotated[int | None, Field(alias="maxPricePaisePerMin", ge=1)] = None
+    max_price_per_hour: Annotated[int | None, Field(alias="maxPricePerHour", ge=1)] = None
+    max_runtime_seconds: Annotated[int | None, Field(alias="maxRuntimeSeconds", ge=1)] = None
+    max_spend_paise: Annotated[int, Field(alias="maxSpendPaise", ge=1)]
+    params: Annotated[
+        dict[str, Any] | None,
+        Field(description="The template's parameters by name: strings, numbers and booleans. Never put secrets here."),
+    ] = None
+    presets: dict[str, Any] | None = None
+    template_id: Annotated[str, Field(alias="templateId", min_length=1)]
+    vram_needed_mb: Annotated[int | None, Field(alias="vramNeededMb", ge=1)] = None
+
+
 class CreateUploadRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2598,6 +2620,7 @@ class TemplateResponse(BaseModel):
     id: str
     image: str | None = None
     inputs: list[TemplateInput]
+    internet_needs: Annotated[list[str], Field(alias="internetNeeds")]
     max_runtime_cap_seconds: Annotated[int, Field(alias="maxRuntimeCapSeconds")]
     min_vram_mb: Annotated[int, Field(alias="minVramMb")]
     name: str

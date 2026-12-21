@@ -1,18 +1,19 @@
 //! The DNS a session uses (ADR 0038): a small forwarder the runner starts for each session on its network's gateway address
 //! (`172.30.<N>.1`, port 53, UDP and TCP), which is the only place the sandbox's rules let a job ask a DNS question.
 //!
-//! It forwards every question to the same four public resolvers the sandbox allowed before (1.1.1.1 and 8.8.8.8 are tried in
-//! turn), and answers `NXDOMAIN` itself for a name that is, or is below, a mining pool in the blocklist
-//! ([`crate::abuse::Blocklist::pool_matching`]), telling the session's watcher so it can flag the session (a second lookup
-//! stops it). **It logs no other question**: what a renter looks up is the renter's private business, and nothing here writes a
-//! name down, counts one, or keeps one, unless it is a pool's. A miner that uses DNS-over-HTTPS or a bare address beats this;
-//! that is what the behaviour reports are for.
+//! It forwards a question about a site on the session's list ([`crate::internet::Sites`], ADR 0081) to a public resolver
+//! (1.1.1.1 and 8.8.8.8 are tried in turn), lets the session connect to the addresses in the answer, and only then hands the
+//! answer over. Any other name gets `NXDOMAIN` and goes nowhere. A name that is, or is below, a mining pool in the blocklist
+//! ([`crate::abuse::Blocklist::pool_matching`]) gets it too, whatever the list says, and the session's watcher is told so it can
+//! flag the session (a second lookup stops it). **It logs no other question**: what a renter looks up is the renter's private
+//! business, and nothing here writes a name down or keeps one, unless it is a pool's; of the rest refused it keeps how many.
 //!
-//! The question is read from the packet (RFC 1035 §4.1: a header of 12 bytes, then the first question's labels); answers
-//! pass through untouched, so DNSSEC, EDNS and every record type work as the resolver gave them.
+//! The question is read from the packet (RFC 1035 §4.1: a header of 12 bytes, then the one question's labels); answers pass
+//! through as the resolver gave them, but for a record's time, which is never longer than its address stays reachable.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use socket2::{Domain, Protocol, Socket, Type};
@@ -22,6 +23,7 @@ use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinHandle;
 
 use crate::abuse::Blocklist;
+use crate::internet::{Opener, Sites, addresses};
 
 /// The public resolvers a question is forwarded to, in the order they are tried.
 pub const RESOLVERS: [Ipv4Addr; 2] = [Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(8, 8, 8, 8)];
@@ -57,8 +59,8 @@ pub fn question_name(message: &[u8]) -> Option<String> {
     }
     let flags = u16::from_be_bytes([message[2], message[3]]);
     let questions = u16::from_be_bytes([message[4], message[5]]);
-    // A query (QR 0), and with a question.
-    if flags & 0x8000 != 0 || questions == 0 {
+    // A query (QR 0), and with one question: a second would go to the resolver unread.
+    if flags & 0x8000 != 0 || questions != 1 {
         return None;
     }
     let mut name = String::new();
@@ -73,6 +75,10 @@ pub fn question_name(message: &[u8]) -> Option<String> {
             return None;
         }
         let label = message.get(at + 1..at + 1 + length)?;
+        // A dot inside a label would read as two labels here and as one to the resolver.
+        if label.contains(&b'.') {
+            return None;
+        }
         if !name.is_empty() {
             name.push('.');
         }
@@ -90,6 +96,11 @@ pub fn question_name(message: &[u8]) -> Option<String> {
 /// An `NXDOMAIN` answer to `query`: its id and question, the response bit and `RA` set, response code 3, no records.
 #[must_use]
 pub fn nxdomain_reply(query: &[u8]) -> Option<Vec<u8>> {
+    refusal(query, 3)
+}
+
+/// An answer to `query` with a response code and no records.
+fn refusal(query: &[u8], code: u8) -> Option<Vec<u8>> {
     question_name(query)?;
     // The header and the first question only: its end is after the name's zero byte and the 4 bytes of type and class.
     let mut at = 12;
@@ -100,7 +111,7 @@ pub fn nxdomain_reply(query: &[u8]) -> Option<Vec<u8>> {
     let mut reply = query.get(..end)?.to_vec();
     let recursion_desired = reply[2] & 0x01;
     reply[2] = 0x80 | (reply[2] & 0x78) | recursion_desired; // QR, the opcode, RD
-    reply[3] = 0x80 | 0x03; // RA, response code NXDOMAIN
+    reply[3] = 0x80 | code; // RA, the response code
     reply[4..6].copy_from_slice(&1_u16.to_be_bytes()); // one question
     reply[6..12].fill(0); // no answers, authorities or additionals
     Some(reply)
@@ -113,8 +124,25 @@ pub struct PoolLookup {
     pub domain: String,
 }
 
+/// What a session's questions are answered by.
+pub struct Rules {
+    /// The mining pools.
+    pub blocklist: Arc<Blocklist>,
+    /// The sites the session may reach.
+    pub sites: Sites,
+    /// Who lets it reach an answer's addresses.
+    pub opener: Box<dyn Opener>,
+    /// Where an allowed question is sent.
+    pub resolvers: Arc<[Ipv4Addr]>,
+    /// Who is told of a pool's lookup.
+    pub lookups: mpsc::UnboundedSender<PoolLookup>,
+    /// How many questions were refused for a name that's on neither list.
+    pub refused: AtomicU64,
+}
+
 /// A session's forwarder, running until it is dropped or [`Forwarder::stop`]ped.
 pub struct Forwarder {
+    rules: Arc<Rules>,
     tasks: Vec<JoinHandle<()>>,
     udp: SocketAddr,
     tcp: SocketAddr,
@@ -126,25 +154,16 @@ impl Forwarder {
     ///
     /// # Errors
     /// If the ports can't be bound.
-    pub fn start(
-        gateway: Ipv4Addr,
-        blocklist: Arc<Blocklist>,
-        resolvers: Arc<[Ipv4Addr]>,
-        lookups: mpsc::UnboundedSender<PoolLookup>,
-    ) -> Result<Self, String> {
-        Self::start_on(SocketAddr::from((gateway, PORT)), blocklist, resolvers, lookups)
+    pub fn start(gateway: Ipv4Addr, rules: Rules) -> Result<Self, String> {
+        Self::start_on(SocketAddr::from((gateway, PORT)), rules)
     }
 
     /// The same on any address and port (0 for any free one), which is how the tests run it.
     ///
     /// # Errors
     /// If the sockets can't be bound.
-    pub fn start_on(
-        address: SocketAddr,
-        blocklist: Arc<Blocklist>,
-        resolvers: Arc<[Ipv4Addr]>,
-        lookups: mpsc::UnboundedSender<PoolLookup>,
-    ) -> Result<Self, String> {
+    pub fn start_on(address: SocketAddr, rules: Rules) -> Result<Self, String> {
+        let rules = Arc::new(rules);
         let udp = bound(Type::DGRAM, Protocol::UDP, address)?;
         let tcp = bound(Type::STREAM, Protocol::TCP, address)?;
         tcp.listen(128).map_err(|e| format!("DNS on {address} couldn't listen: {e}"))?;
@@ -157,8 +176,7 @@ impl Forwarder {
         let limit = Arc::new(Semaphore::new(IN_FLIGHT));
         let udp = Arc::new(udp);
         let udp_task = {
-            let (blocklist, resolvers, lookups, limit, socket) =
-                (Arc::clone(&blocklist), Arc::clone(&resolvers), lookups.clone(), Arc::clone(&limit), Arc::clone(&udp));
+            let (rules, limit, socket) = (Arc::clone(&rules), Arc::clone(&limit), Arc::clone(&udp));
             tokio::spawn(async move {
                 let mut buffer = vec![0_u8; MAX_MESSAGE];
                 while let Ok((length, from)) = socket.recv_from(&mut buffer).await {
@@ -166,10 +184,9 @@ impl Forwarder {
                     let Ok(permit) = Arc::clone(&limit).try_acquire_owned() else {
                         continue; // Too many in flight: a UDP question is retried by its sender.
                     };
-                    let (blocklist, resolvers, lookups, socket) =
-                        (Arc::clone(&blocklist), Arc::clone(&resolvers), lookups.clone(), Arc::clone(&socket));
+                    let (rules, socket) = (Arc::clone(&rules), Arc::clone(&socket));
                     tokio::spawn(async move {
-                        if let Some(reply) = answer(&message, &blocklist, &resolvers, &lookups, false).await {
+                        if let Some(reply) = answer(&message, &rules, false).await {
                             let _ = socket.send_to(&reply, from).await;
                         }
                         drop(permit);
@@ -177,17 +194,24 @@ impl Forwarder {
                 }
             })
         };
+        let asked = Arc::clone(&rules);
         let tcp_task = tokio::spawn(async move {
             while let Ok((stream, _)) = tcp.accept().await {
                 let Ok(permit) = Arc::clone(&limit).try_acquire_owned() else { continue };
-                let (blocklist, resolvers, lookups) = (Arc::clone(&blocklist), Arc::clone(&resolvers), lookups.clone());
+                let rules = Arc::clone(&asked);
                 tokio::spawn(async move {
-                    serve_tcp(stream, &blocklist, &resolvers, &lookups).await;
+                    serve_tcp(stream, &rules).await;
                     drop(permit);
                 });
             }
         });
-        Ok(Self { tasks: vec![udp_task, tcp_task], udp: udp_address, tcp: tcp_address })
+        Ok(Self { rules, tasks: vec![udp_task, tcp_task], udp: udp_address, tcp: tcp_address })
+    }
+
+    /// How many lookups were refused because the site isn't on the session's list.
+    #[must_use]
+    pub fn refused(&self) -> u64 {
+        self.rules.refused.load(Ordering::Relaxed)
     }
 
     /// Where it answers over UDP and over TCP.
@@ -222,25 +246,31 @@ fn bound(kind: Type, protocol: Protocol, address: SocketAddr) -> Result<Socket, 
     Ok(socket)
 }
 
-/// The answer to one question: ours for a pool, else whatever a resolver says. `None` when no resolver answered.
-async fn answer(
-    message: &[u8],
-    blocklist: &Blocklist,
-    resolvers: &[Ipv4Addr],
-    lookups: &mpsc::UnboundedSender<PoolLookup>,
-    over_tcp: bool,
-) -> Option<Vec<u8>> {
-    if let Some(name) = question_name(message)
-        && let Some(domain) = blocklist.pool_matching(&name)
-    {
-        let _ = lookups.send(PoolLookup { domain: domain.to_owned() });
+/// The answer to one question: ours for a pool or a site that isn't on the session's list, else a resolver's, once its
+/// addresses can be reached. `None` for what isn't a question, and when no resolver answered.
+async fn answer(message: &[u8], rules: &Rules, over_tcp: bool) -> Option<Vec<u8>> {
+    let name = question_name(message)?;
+    if let Some(domain) = rules.blocklist.pool_matching(&name) {
+        let _ = rules.lookups.send(PoolLookup { domain: domain.to_owned() });
         return nxdomain_reply(message);
     }
-    for &resolver in resolvers {
+    if !rules.sites.allow(&name) {
+        rules.refused.fetch_add(1, Ordering::Relaxed);
+        return nxdomain_reply(message);
+    }
+    for &resolver in rules.resolvers.iter() {
         let result = if over_tcp { ask_tcp(message, resolver).await } else { ask_udp(message, resolver).await };
-        if result.is_some() {
-            return result;
+        let Some((found, reply)) = result.and_then(addresses) else { continue };
+        if found.is_empty() {
+            return Some(reply);
         }
+        return match rules.opener.open(found).await {
+            Ok(()) => Some(reply),
+            Err(why) => {
+                tracing::warn!(%why, "an allowed site can't be reached");
+                refusal(message, 2) // SERVFAIL
+            }
+        };
     }
     None
 }
@@ -268,12 +298,7 @@ async fn ask_tcp(message: &[u8], resolver: Ipv4Addr) -> Option<Vec<u8>> {
 }
 
 /// One TCP connection from a job: length-prefixed questions until it goes quiet or closes.
-async fn serve_tcp(
-    mut stream: TcpStream,
-    blocklist: &Blocklist,
-    resolvers: &[Ipv4Addr],
-    lookups: &mpsc::UnboundedSender<PoolLookup>,
-) {
+async fn serve_tcp(mut stream: TcpStream, rules: &Rules) {
     loop {
         let mut length = [0_u8; 2];
         match tokio::time::timeout(TCP_IDLE, stream.read_exact(&mut length)).await {
@@ -288,7 +313,7 @@ async fn serve_tcp(
         if !matches!(tokio::time::timeout(TCP_IDLE, stream.read_exact(&mut message)).await, Ok(Ok(_))) {
             return;
         }
-        let Some(reply) = answer(&message, blocklist, resolvers, lookups, true).await else { return };
+        let Some(reply) = answer(&message, rules, true).await else { return };
         let Ok(prefix) = u16::try_from(reply.len()) else { return };
         if stream.write_all(&prefix.to_be_bytes()).await.is_err() || stream.write_all(&reply).await.is_err() {
             return;
@@ -311,6 +336,26 @@ mod tests {
         message
     }
 
+    /// Opens nothing: no answer with an address reaches these tests.
+    struct Nowhere;
+
+    impl Opener for Nowhere {
+        fn open(&self, _: crate::internet::Timed) -> crate::machine::Fut<'_, Result<(), String>> {
+            Box::pin(async { Err("a test has no rules".to_owned()) })
+        }
+    }
+
+    fn rules(lookups: mpsc::UnboundedSender<PoolLookup>) -> Rules {
+        Rules {
+            blocklist: Arc::new(Blocklist::built_in()),
+            sites: Sites::of(None),
+            opener: Box::new(Nowhere),
+            resolvers: Arc::from(RESOLVERS),
+            lookups,
+            refused: AtomicU64::new(0),
+        }
+    }
+
     #[test]
     fn the_name_asked_is_read_from_the_question_lower_cased() {
         assert_eq!(question_name(&query("Eth.2Miners.com")).as_deref(), Some("eth.2miners.com"));
@@ -329,6 +374,14 @@ mod tests {
         let mut empty = query("a.b");
         empty[5] = 0;
         assert_eq!(question_name(&empty), None);
+        // Two questions, the second of which nobody here would have read.
+        let mut two = query("a.b");
+        two[5] = 2;
+        assert_eq!(question_name(&two), None);
+        // One label that reads like two.
+        let mut dotted = query("a-b");
+        dotted[14] = b'.';
+        assert_eq!(question_name(&dotted), None);
         // A compression pointer where a label should be.
         let mut pointer = query("a.b");
         pointer[12] = 0xC0;
@@ -363,31 +416,25 @@ mod tests {
 
     #[tokio::test]
     async fn a_pool_lookup_is_refused_and_told_and_nothing_else_is_ever_told() {
-        let list = Blocklist::built_in();
         let (lookups, mut told) = mpsc::unbounded_channel();
-        let refused = answer(&query("eu.NanoPool.org"), &list, &RESOLVERS, &lookups, false).await.unwrap();
+        let rules = rules(lookups);
+        let refused = answer(&query("eu.NanoPool.org"), &rules, false).await.unwrap();
         assert_eq!(refused[3] & 0x0F, 3);
         assert_eq!(told.recv().await, Some(PoolLookup { domain: "nanopool.org".to_owned() }));
         // A name that isn't a pool's is forwarded (and here, in a test with no network, goes unanswered): nothing is told.
-        let forwarded = tokio::time::timeout(
-            Duration::from_millis(50),
-            answer(&query("pypi.org"), &list, &RESOLVERS, &lookups, false),
-        )
-        .await;
+        let forwarded =
+            tokio::time::timeout(Duration::from_millis(50), answer(&query("pypi.org"), &rules, false)).await;
         let _ = forwarded;
+        // One that isn't on the session's list is refused here, counted, and asked of nobody.
+        assert_eq!(answer(&query("example.com"), &rules, false).await.unwrap()[3] & 0x0F, 3);
+        assert_eq!(rules.refused.load(Ordering::Relaxed), 1);
         assert!(told.try_recv().is_err(), "a lookup that is no pool's is never recorded");
     }
 
     #[tokio::test]
     async fn the_forwarder_answers_a_pool_over_udp_and_tcp_and_tells_the_session() {
         let (lookups, mut told) = mpsc::unbounded_channel();
-        let forwarder = Forwarder::start_on(
-            "127.0.0.1:0".parse().unwrap(),
-            Arc::new(Blocklist::built_in()),
-            Arc::from(RESOLVERS),
-            lookups,
-        )
-        .unwrap();
+        let forwarder = Forwarder::start_on("127.0.0.1:0".parse().unwrap(), rules(lookups)).unwrap();
         let (udp, tcp) = forwarder.addresses();
         let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         socket.send_to(&query("pool.nanopool.org"), udp).await.unwrap();

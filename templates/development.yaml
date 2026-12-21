@@ -154,6 +154,7 @@ templates:
     budget_chips: [5000, 10000, 50000]
     default_budget: 10000
     you_get: whatever your code writes to outputs/
+    internet: [python-packages] # requirements.txt
   # The renter's own container image (ADR 0042), for renters with a verified PAN: the booking names an image whose check
   # on our server is complete (POST /v1/images), pinned by digest; it's pulled at the start (never charged) and deleted
   # from the host after. The sandbox and the job contract are the same as for every template.

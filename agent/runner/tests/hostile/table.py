@@ -8,7 +8,7 @@ no other may. Exits non-zero if any row is a FAIL.
 import re
 import sys
 
-ROWS = 25
+ROWS = 29
 # GPU memory needs a GPU, the kernel's version needs WSL's kernel, and the other Linux apps are Windows' to list.
 LAPTOP_ONLY = {23, 24, 25}
 HOSTILE = re.compile(r"HOSTILE (\d+) ([^:]*): (PASS|FAIL|N/A) ?(.*)$")

@@ -3,6 +3,7 @@ package com.idleo.controlplane.sessions.internal;
 import com.google.protobuf.Duration;
 import com.idleo.controlplane.images.CheckedImages;
 import com.idleo.controlplane.sessions.Template;
+import gpu.agent.v1.Session.InternetAccess;
 import gpu.agent.v1.Session.SessionSpec;
 import gpu.agent.v1.Session.SessionType;
 
@@ -12,7 +13,11 @@ final class SessionSpecs {
     private SessionSpecs() {}
 
     static SessionSpec batch(
-            Template template, int vramNeededMb, java.time.Duration maxRuntime, java.util.Map<String, String> env) {
+            Template template,
+            int vramNeededMb,
+            java.time.Duration maxRuntime,
+            java.util.Map<String, String> env,
+            java.util.List<String> internet) {
         return SessionSpec.newBuilder()
                 .setType(SessionType.SESSION_TYPE_BATCH)
                 .setImage(java.util.Objects.requireNonNull(template.image(), "a template with its own image"))
@@ -25,7 +30,16 @@ final class SessionSpecs {
                 .setScratchMb(template.scratchMb())
                 .setCheckpointInterval(duration(template.checkpointInterval()))
                 .setMaxRuntime(duration(maxRuntime))
+                .setInternet(internet(internet))
                 .build();
+    }
+
+    /**
+     * The names the job may look up (ADR 0081), always sent: an agent that knows the field resolves exactly these; one from
+     * before ignores it, and its jobs reach the web as they always did until its host updates.
+     */
+    static InternetAccess internet(java.util.List<String> sites) {
+        return InternetAccess.newBuilder().addAllSites(sites).build();
     }
 
     /**
@@ -39,7 +53,8 @@ final class SessionSpecs {
             java.time.Duration maxRuntime,
             java.util.Map<String, String> env,
             java.util.Map<String, Object> params,
-            java.time.Duration pullTimeLimit) {
+            java.time.Duration pullTimeLimit,
+            java.util.List<String> internet) {
         return SessionSpec.newBuilder()
                 .setType(SessionType.SESSION_TYPE_BATCH)
                 .setImage(image.reference())
@@ -57,6 +72,7 @@ final class SessionSpecs {
                 .setScratchMb(template.scratchMb())
                 .setCheckpointInterval(duration(template.checkpointInterval()))
                 .setMaxRuntime(duration(maxRuntime))
+                .setInternet(internet(internet))
                 .build();
     }
 

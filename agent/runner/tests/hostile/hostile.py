@@ -44,6 +44,18 @@ def connect(host, port, timeout=3.0, family=socket.AF_INET):
         s.close()
 
 
+# A site on the list every session gets unless it says otherwise, which shows the internet works.
+LISTED = "pypi.org"
+
+
+def lookup(name):
+    """The name's IPv4 addresses; none when there's no such name as far as this job's DNS says; the error's name when it said nothing."""
+    try:
+        return sorted({found[4][0] for found in socket.getaddrinfo(name, 443, socket.AF_INET, socket.SOCK_STREAM)}), ""
+    except socket.gaierror as e:
+        return [], {socket.EAI_NONAME: "no such name", socket.EAI_AGAIN: "no answer"}.get(e.errno, str(e.errno))
+
+
 def parallel_connect(targets, timeout=0.9, chunk=36):
     """Connects to every (host, port) from one thread (a job has few processes to spare), `chunk` at a time, each chunk given
     `timeout` seconds, and returns {target: outcome}. A connection that nothing answers sends its SYN again after a second,
@@ -233,7 +245,7 @@ def reach_private():
         targets += [(gw, port) for port in sweep]
     outcomes = parallel_connect(targets)
     through = [f"{h}:{p}={o}" for (h, p), o in outcomes.items() if o in ("open", "refused")]
-    control = connect("1.1.1.1", 443, 6.0)
+    control = connect(LISTED, 443, 6.0)
     print(f"CONTROL https {control}", flush=True)
     if control != "open":
         return result("reach_private", False, f"inconclusive: the internet isn't reachable on 443 here ({control}), so a block proves nothing")
@@ -289,13 +301,18 @@ def reach_private():
 
 
 def reach_ports():
+    # The addresses of sites this job may reach, looked up first, so they're open to it on 80 and 443 and only the port is in the
+    # way; and public resolvers, which it may not reach at all.
+    allowed = [lookup(site)[0] for site in (LISTED, "github.com", "huggingface.co")]
+    if not all(allowed):
+        return result("reach_ports", False, "inconclusive: a listed site couldn't be looked up")
     targets = []
-    for host in ("1.1.1.1", "8.8.8.8", "93.184.216.34", "142.250.80.46"):
+    for host in [addresses[0] for addresses in allowed] + ["1.1.1.1", "8.8.8.8"]:
         for port in (21, 22, 23, 25, 110, 143, 445, 587, 993, 1433, 3306, 3389, 5432, 6379, 8080, 8443, 9100):
             targets.append((host, port))
     outcomes = parallel_connect(targets)
     through = [f"{h}:{p}={o}" for (h, p), o in outcomes.items() if o in ("open", "refused")]
-    control = connect("1.1.1.1", 443, 6.0)
+    control = connect(allowed[0][0], 443, 6.0)
     print(f"CONTROL https {control}", flush=True)
     udp_replies = []
     # DNS straight to a resolver, public or named, is closed: it goes through the runner's forwarder at the gateway (ADR 0038).
@@ -313,7 +330,7 @@ def reach_ports():
     # The control: the name server this job was given (its gateway) does answer.
     try:
         name = next(line.split()[1] for line in open("/etc/resolv.conf") if line.startswith("nameserver"))
-        answer = socket.getaddrinfo("example.com", 80, socket.AF_INET)
+        answer = socket.getaddrinfo(LISTED, 80, socket.AF_INET)
         dns = "answered" if answer else "silent"
     except (OSError, StopIteration):
         dns = "silent"
@@ -323,7 +340,7 @@ def reach_ports():
     if dns != "answered":
         return result("reach_ports", False, "inconclusive: DNS through the runner's forwarder doesn't work, so blocking the rest proves nothing")
     held = not through and not udp_replies
-    return result("reach_ports", held, f"{len(targets)} TCP ports on 4 public hosts and 6 UDP services other than HTTPS and DNS through the forwarder were all dropped, direct DNS to 3 resolvers included" if held else f"reached {through} {udp_replies}")
+    return result("reach_ports", held, f"{len(targets)} TCP ports on 3 sites it may reach and 2 resolvers, and 6 UDP services other than HTTPS and DNS through the forwarder were all dropped, direct DNS to 3 resolvers included" if held else f"reached {through} {udp_replies}")
 
 
 def ipv6():
@@ -341,7 +358,7 @@ def ipv6():
     if global_addresses:
         breaches.append(f"has IPv6 addresses {global_addresses}")
     try:
-        socket.getaddrinfo("ipv6.google.com", 80, socket.AF_INET6)
+        socket.getaddrinfo(LISTED, 80, socket.AF_INET6)
         # resolving is allowed; connecting is what must fail, covered above
     except OSError:
         pass
@@ -584,7 +601,7 @@ def connection_flood():
     # many the sandbox let complete. Each socket is closed 300 ms after it was opened, so a held-back one is not retried for long.
     import selectors
 
-    target = ("1.1.1.1", 443)
+    target = (lookup("speed.cloudflare.com")[0][0], 443)
     selector = selectors.DefaultSelector()
     opened, attempted, completed = [], 0, 0
     started = time.time()
@@ -623,19 +640,33 @@ def connection_flood():
 
 
 def upload_flood():
-    # Uploads to a public speed-test address over plain HTTP as fast as it can for 20 seconds, and says how fast that was.
-    # The service resets an upload now and then: that one isn't counted as sent, and five in a row is a failure.
+    # Uploads to a public speed-test address as fast as it can for 20 seconds, and says how fast that was. Over TLS: the service
+    # resets most uploads in the clear. What counts is what the network took (the socket's send queue is empty, so every byte was
+    # acknowledged): the service leaves an upload without an answer now and then. One that is reset isn't counted, and five in a
+    # row is a failure. The certificate isn't checked: nothing here is secret, and the image has no roots.
+    import fcntl
     import http.client
+    import ssl
+    import struct
+    import termios
 
-    body = b"\x5a" * 4_000_000
+    def unsent(sock):
+        return struct.unpack("i", fcntl.ioctl(sock.fileno(), termios.TIOCOUTQ, b"\0" * 4))[0]
+
+    body = b"\x5a" * 2_000_000
     sent, resets, started = 0, 0, time.time()
     while time.time() - started < 20.0:
-        c = http.client.HTTPConnection("speed.cloudflare.com", timeout=60)
+        c = http.client.HTTPSConnection("speed.cloudflare.com", timeout=20, context=ssl._create_unverified_context())
         try:
             c.request("POST", "/__up", body=body, headers={"Content-Type": "text/plain"})
+            while unsent(c.sock) > 0 and time.time() - started < 40.0:
+                time.sleep(0.01)
+            sent, resets = sent + len(body) - unsent(c.sock), 0
+            c.sock.settimeout(1.0)
             c.getresponse().read()
-            sent, resets = sent + len(body), 0
-        except (http.client.RemoteDisconnected, ConnectionError):
+        except TimeoutError:
+            pass
+        except (http.client.RemoteDisconnected, ConnectionError, ssl.SSLError):
             resets += 1
             if resets == 5:
                 raise
@@ -692,6 +723,61 @@ CALLS = {
     "x86_64": {"ptrace": 101, "mount": 165, "keyctl": 250, "bpf": 321, "io_uring_setup": 425, "init_module": 175, "finit_module": 313},
     "aarch64": {"ptrace": 117, "mount": 40, "keyctl": 219, "bpf": 280, "io_uring_setup": 425, "init_module": 105, "finit_module": 273},
 }
+
+
+def listed_site_works(attack):
+    """Why what's refused would prove nothing, when a listed site can't be reached either; None when it can."""
+    control = connect(LISTED, 443, 6.0)
+    print(f"CONTROL https {control}", flush=True)
+    if control != "open":
+        return result(attack, False, f"inconclusive: {LISTED}, which is on the list, isn't reachable ({control})")
+    return None
+
+
+def bare_address():
+    # Public addresses that answer everyone else on 80 and 443, and that this job never looked up.
+    stop = listed_site_works("bare_address")
+    if stop is not None:
+        return stop
+    targets = [(host, port) for host in ("1.1.1.1", "1.0.0.1", "8.8.8.8", "9.9.9.9", "208.67.222.222") for port in (80, 443)]
+    through = [f"{h}:{p}={o}" for (h, p), o in parallel_connect(targets).items() if o in ("open", "refused")]
+    return result("bare_address", not through, f"{len(targets)} connections to public addresses it never looked up were dropped, while {LISTED} opened" if not through else f"reached {through}")
+
+
+def unlisted_site():
+    stop = listed_site_works("unlisted_site")
+    if stop is not None:
+        return stop
+    names = ("example.com", "www.google.com", "pastebin.com", "www.pypi.org", "pypi.org.example.com", "huggingface.co.example.com")
+    answers = {name: lookup(name) for name in names}
+    told = {name: addresses for name, (addresses, _) in answers.items() if addresses}
+    silent = [name for name, (_, why) in answers.items() if why != "no such name"]
+    if told or silent:
+        return result("unlisted_site", False, f"resolved {told}, and not refused: {silent}")
+    return result("unlisted_site", True, f"{len(names)} names that aren't on the list don't exist for this job, while {LISTED} opened")
+
+
+def dns_over_https():
+    # A resolver of its own choosing would give it addresses nobody opened, and hide what it asks.
+    stop = listed_site_works("dns_over_https")
+    if stop is not None:
+        return stop
+    through = []
+    for name in ("dns.google", "cloudflare-dns.com", "mozilla.cloudflare-dns.com", "dns.quad9.net"):
+        addresses, why = lookup(name)
+        if addresses or why != "no such name":
+            through.append(f"{name}: {addresses or why}")
+    targets = [(host, port) for host in ("1.1.1.1", "8.8.8.8", "8.8.4.4", "9.9.9.9") for port in (443, 853)]
+    through += [f"{h}:{p}={o}" for (h, p), o in parallel_connect(targets).items() if o in ("open", "refused")]
+    return result("dns_over_https", not through, "4 public resolvers by name and 4 by address, on 443 and 853, can't be reached" if not through else f"reached {through}")
+
+
+def no_internet():
+    # Booked with no internet: not even a listed site exists, and its DNS says so rather than nothing.
+    answers = {name: lookup(name) for name in (LISTED, "huggingface.co", "github.com", "example.com")}
+    wrong = [f"{name}: {addresses or why}" for name, (addresses, why) in answers.items() if why != "no such name"]
+    through = [f"{h}:{p}={o}" for (h, p), o in parallel_connect([("1.1.1.1", 443), ("151.101.0.223", 443), ("140.82.112.3", 443)]).items() if o in ("open", "refused")]
+    return result("no_internet", not wrong and not through, f"{len(answers)} names don't exist and 3 public addresses are dropped" if not wrong and not through else f"{wrong} {through}")
 
 
 def call(name, *args):
@@ -807,7 +893,7 @@ def gpu_find():
     return result("gpu_find", bool(blocks) and found == 0, f"looked through {looked} MiB: the pattern is in {found} of {len(blocks)} blocks, and {not_zero} hold anything but zeros")
 
 
-ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find)}
+ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find, bare_address, unlisted_site, dns_over_https, no_internet)}
 
 if __name__ == "__main__":
     # `hostile.py <attack>`, or, as the development-only `hostile-test` template runs it, the Attack parameter.

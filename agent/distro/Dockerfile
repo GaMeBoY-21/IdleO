@@ -19,10 +19,11 @@
 
 # Stage 1: idleo-runner, built from the repository's own source with the pinned Rust toolchain (rust:1.99.0-bookworm, the
 # multi-architecture index, 2026-10-19; glibc 2.36, which the distribution's 2.39 runs). The build context has agent/ and
-# proto/ and nothing else.
+# proto/, the list of sites a job may reach, and nothing else.
 FROM rust:1.99.0-bookworm@sha256:114c7a4425406451c2866b6aafe69fe29b1b298832db1277d411ac73c82d04d6 AS runner
 WORKDIR /src
 COPY proto /src/proto
+COPY api /src/api
 COPY agent /src/agent
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/agent/target \
     cd /src/agent && cargo build --release --locked -p runner && install -D target/release/idleo-runner /out/idleo-runner

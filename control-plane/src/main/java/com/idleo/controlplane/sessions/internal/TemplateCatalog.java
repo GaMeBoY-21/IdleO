@@ -44,6 +44,7 @@ class TemplateCatalog {
             "id",
             "service",
             "name",
+            "internet",
             "description",
             "image",
             "args",
@@ -223,6 +224,19 @@ class TemplateCatalog {
                 budget == null ? null : budget.defaultChip(),
                 CatalogInputs.vramFromInput(fields, inputs, where),
                 optionalText(fields, "you_get", where),
-                ownImage);
+                ownImage,
+                internet(fields, where));
+    }
+
+    /** The groups of the default internet list the template's job downloads from, each one the list has. */
+    private static List<String> internet(Map<?, ?> fields, String where) {
+        var groups = CatalogFields.strings(fields, "internet", where);
+        for (var group : groups) {
+            if (InternetSites.group(group).isEmpty()) {
+                throw new IllegalStateException(
+                        where + ": internet names " + group + ", which api/internet-sites.json hasn't.");
+            }
+        }
+        return groups;
     }
 }

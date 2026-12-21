@@ -28,7 +28,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 
 ## A job that reaches somewhere it shouldn't
 
-Treat it as a security incident. The 25 hostile tests (`agent/runner/tests/hostile/run.sh`) and the self-test's
+Treat it as a security incident. The 29 hostile tests (`agent/runner/tests/hostile/run.sh`) and the self-test's
 `network_lockdown` exist to say it can't. If a host's self-test reports `network_lockdown` failed ("a job can reach the
 home network"), suspend the host (`suspend-host`, docs/runbooks/hosts.md) and keep its report: it names the addresses that
 answered.
@@ -69,6 +69,19 @@ What a job may ask of the laptop's kernel, and what's left on its GPU (ADR 0081)
   self-test. The mark that says a session had the GPU is `/var/lib/idleo/gpu-used`. Never delete it by hand to get past this.
 - **`gpu_in_container` failed with "a job is given more than the GPU":** a container got a device or a file that isn't the driver's.
   Suspend the host, keep its report and read `agent/runner/src/gpu.rs`: NVIDIA's toolkit describes something new.
+
+## A job that can't reach a site
+
+A job reaches only the names on its session's list (ADR 0081): the package and model sites of `api/internet-sites.json`
+unless its renter chose no internet, its https links' sites, and up to 10 its renter added. A name off the list is
+"Name or service not known" to the job, and its log says "this job looked up a site that isn't on its list, and was refused"
+with a count. The renter adds the site under Advanced when they book again (docs/site/writing-a-job.md, "What your job can
+reach"). If a site on the default list has moved its downloads (a new CDN name, so every `pip install` or Hugging Face
+download fails), add the new name to its group in `api/internet-sites.json` with why and where it was seen: the control
+plane sends it with the next start, and the runner's own copy, used only for agents that send no list, moves with the next
+release. A self-test's `network_lockdown` failing with "the home network is unreachable, but so is the internet" means
+none of pypi.org, huggingface.co and github.com opened from a job: the same thing for all three, or the forwarder. If it
+says "a job can reach a public address it never looked up", the list isn't enforced: treat it as the section above.
 
 ## Fair use of the host's internet
 

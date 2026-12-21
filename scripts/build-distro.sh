@@ -63,6 +63,8 @@ cp "$root/phase0/wsl/gpu-common.sh" "$context/"
 mkdir -p "$context/agent" "$context/proto"
 rsync -a --exclude target --exclude .git "$root/agent/" "$context/agent/"
 rsync -a --exclude .git "$root/proto/" "$context/proto/"
+mkdir -p "$context/api"
+cp "$root/api/internet-sites.json" "$context/api/"
 
 started=$SECONDS
 # The GPU-check image first, saved as an archive containerd imports (docker save keeps its name).

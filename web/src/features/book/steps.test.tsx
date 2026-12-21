@@ -52,11 +52,11 @@ describe("a service's screen, from its template", () => {
       "prompt_template",
     ]);
     expect(advancedSummary(fineTune)).toBe(
-      "Epochs, learning rate, LoRA rank, pack short examples together, prompt format, GPU memory, time limit, the most per hour, where it can run · sensible defaults set",
+      "Epochs, learning rate, LoRA rank, pack short examples together, prompt format, GPU memory, time limit, the most per hour, where it can run, what it can reach · sensible defaults set",
     );
     // Run your code asks for GPU memory as a question, so Advanced doesn't.
     expect(advancedSummary(runCode)).toBe(
-      "Time limit, the most per hour, where it can run · sensible defaults set",
+      "Time limit, the most per hour, where it can run, what it can reach · sensible defaults set",
     );
   });
 

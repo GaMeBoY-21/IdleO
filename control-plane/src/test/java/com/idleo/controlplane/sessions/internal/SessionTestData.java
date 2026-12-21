@@ -48,7 +48,8 @@ final class SessionTestData {
                         java.util.Map.of(),
                         java.util.Map.of(),
                         java.util.List.of(),
-                        null)));
+                        null,
+                        SessionStore.JobInternet.DEFAULT)));
         return id;
     }
 }

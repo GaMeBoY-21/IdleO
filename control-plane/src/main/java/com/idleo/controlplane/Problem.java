@@ -410,6 +410,13 @@ public enum Problem {
             "Template takes no such input",
             "The input doesn't take this kind: an upload where it takes only a link, or a link where it takes only "
                     + "an upload."),
+    SITE_NOT_ALLOWED(
+            "site-not-allowed",
+            HttpStatus.BAD_REQUEST,
+            "That site can't be on the job's list",
+            "A site added to what the job reaches isn't one it may be given (ADR 0081): an address, a name no public "
+                    + "site has, a wildcard deeper than one level or over a whole public suffix, more than 10 sites, or "
+                    + "any site with no internet. The detail and the field say which."),
     INPUT_NOT_USABLE(
             "input-not-usable",
             HttpStatus.UNPROCESSABLE_CONTENT,

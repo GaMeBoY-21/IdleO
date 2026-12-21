@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The sessions a host ran, one row per attempt that ran on it, newest first (ADR 0023). A host sees the service, the
- * time and the money, never the renter, the session's inputs or its parameters.
+ * time and the money, never the renter, the session's inputs or its parameters, and of what the job reached only
+ * whether it was the package sites or nothing (ADR 0081).
  */
 @Component
 class HostSessionRows {
@@ -35,7 +36,8 @@ class HostSessionRows {
             @Nullable Instant endedAt,
             int minutes,
             Outcome outcome,
-            HostEarnings.Earned earned) {}
+            HostEarnings.Earned earned,
+            SessionStore.JobInternet internet) {}
 
     record Page(List<Row> rows, @Nullable String nextCursor) {}
 
@@ -47,7 +49,8 @@ class HostSessionRows {
             @Nullable Instant endedAt,
             int latestAttempt,
             String state,
-            boolean stopped) {}
+            boolean stopped,
+            boolean noInternet) {}
 
     private final JdbcClient jdbc;
     private final HostEarnings earnings;
@@ -63,7 +66,7 @@ class HostSessionRows {
         var after = cursor == null ? null : Cursors.hostAttempt(cursor);
         var statement = jdbc.sql("""
                         select a.session_id, a.attempt, s.template_id, a.running_at, a.ended_at,
-                               s.attempt as latest_attempt, s.state,
+                               s.attempt as latest_attempt, s.state, s.internet,
                                exists (select 1 from sessions.session_events e
                                        where e.session_id = s.id and e.to_state = 'COMPLETED'
                                          and e.reason = 'stopped') as stopped
@@ -94,7 +97,8 @@ class HostSessionRows {
                                 : rs.getTimestamp("ended_at").toInstant(),
                         rs.getInt("latest_attempt"),
                         rs.getString("state"),
-                        rs.getBoolean("stopped")))
+                        rs.getBoolean("stopped"),
+                        SessionStore.JobInternet.NONE.equals(rs.getString("internet"))))
                 .list();
         var shown = raw.size() > limit ? raw.subList(0, limit) : raw;
         var earned = earnings.bySession(
@@ -109,7 +113,10 @@ class HostSessionRows {
                         r.endedAt(),
                         minutes(r.startedAt(), r.endedAt() == null ? now : r.endedAt()),
                         outcome(r),
-                        earnedOn(earned, r, shown)))
+                        earnedOn(earned, r, shown),
+                        r.noInternet()
+                                ? new SessionStore.JobInternet(SessionStore.JobInternet.NONE, List.of())
+                                : SessionStore.JobInternet.DEFAULT))
                 .toList();
         var next = raw.size() > limit
                 ? Cursors.ofHostAttempt(

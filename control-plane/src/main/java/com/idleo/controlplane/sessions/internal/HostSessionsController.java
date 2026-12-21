@@ -4,6 +4,7 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.CurrentUser;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +45,8 @@ class HostSessionsController {
      * @param givenBackPaise what was taken back for lost time
      * @param outcome {@code running}, {@code completed}, {@code stopped} (the renter stopped it), {@code failed} or
      *     {@code lost} (the host went away; its minutes after the last checkpoint are given back)
+     * @param internet what the job could reach (ADR 0081): {@code package-sites}, the package and model sites (and its
+     *     renter's own few, which a host is never told), or {@code none}
      */
     record HostSession(
             UUID id,
@@ -54,7 +57,10 @@ class HostSessionsController {
             int minutes,
             long earnedPaise,
             long givenBackPaise,
-            String outcome) {}
+            String outcome,
+
+            @Schema(allowableValues = {"package-sites", "none"})
+            String internet) {}
 
     record HostSessionPage(
             List<HostSession> sessions, @Nullable String nextCursor) {}
@@ -84,7 +90,8 @@ class HostSessionsController {
                                     row.minutes(),
                                     row.earned().netPaise(),
                                     row.earned().givenBackPaise(),
-                                    row.outcome().name().toLowerCase(java.util.Locale.ROOT));
+                                    row.outcome().name().toLowerCase(java.util.Locale.ROOT),
+                                    row.internet().forHost());
                         })
                         .toList(),
                 page.nextCursor());

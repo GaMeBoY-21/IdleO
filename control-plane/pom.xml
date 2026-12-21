@@ -75,6 +75,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
+        <!-- InternetDomainName and its copy of the public suffix list: a renter's site is never a whole public
+             suffix (ADR 0081). gRPC brings it too, at the version chosen above. -->
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+        </dependency>
         <!-- The OpenAPI document of /v1, committed as api/openapi.yaml (ADR 0018). No UI. -->
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -291,6 +297,8 @@
                     <include>endings.json</include>
                     <!-- The NVIDIA driver each CUDA version needs, shared with the agent (ADR 0042). -->
                     <include>cuda-drivers.json</include>
+                    <!-- The sites a job reaches by default, shared with the runner (ADR 0081). -->
+                    <include>internet-sites.json</include>
                 </includes>
             </resource>
         </resources>

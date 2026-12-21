@@ -9,3 +9,5 @@ A text writes the product's name as `{{product}}`, and who holds our server and 
 To put a lawyer's text in force: add its file here, and in the same commit set its version in `legal.texts.<set>` to the lawyer's own, without "draft" in it. Everyone in those countries is then asked to accept it once. While an open country's version still says "draft", production refuses to start.
 
 India's are the invite-only pilot's own (ADR 0070): short and plain, written for a free pilot with no money in or out, version `pilot-2026-12`, each starting with its version. They change before paying or payouts open: a lawyer's text replaces each, with a new version.
+
+LEGAL(confirm), India's host terms: what a job reaches on the host's internet (ADR 0081) was added to "Leave the sandbox alone" in `pilot-2026-12` before the pilot opened, without a new version. Whether a lawyer's text must say more about traffic from the host's connection (the sites a renter adds, which the host isn't told), and who answers for it.

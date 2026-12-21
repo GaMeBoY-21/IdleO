@@ -253,6 +253,7 @@ mod tests {
                 own_image: false,
                 pull_timeout_secs: 0,
                 image_size_bytes: 0,
+                internet: None,
             },
             work: PathBuf::from("/var/lib/idleo/mnt/s-1/work"),
             input: PathBuf::from("/var/lib/idleo/mnt/s-1/input"),

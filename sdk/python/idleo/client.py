@@ -25,6 +25,7 @@ from idleo._generated.models import (
     CreateSessionRequest,
     HistoryEntry,
     HistoryPage,
+    Internet,
     MeResponse,
     MonthUsage,
     QuoteResponse,
@@ -150,6 +151,7 @@ class Sessions:
         progress: bool | None = None,
         max_spend: int | None = None,
         image: ImageArg | None = None,
+        internet: Mapping[str, Any] | None = None,
     ) -> Session:
         """Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
 
@@ -159,6 +161,9 @@ class Sessions:
         template's usual budget if left out. `max_runtime` is seconds or a timedelta. `progress` shows the upload as it
         goes: by default only in a notebook. `max_spend` is the old name of `max_spend_paise`, kept for one release.
         `image` is your own image, or its id, for the `custom-image` template: checked and ready (`client.images`).
+        `internet` is what the job reaches: left out, the package and model sites (PyPI, Hugging Face, GitHub, PyTorch,
+        NVIDIA, conda) and your links' sites; `{"sites": ["data.example.org", "*.example.org"]}` adds up to 10 more;
+        `{"mode": "none"}` leaves only your links' sites.
         """
         budget = _budget(max_spend_paise, max_spend)
 
@@ -171,7 +176,7 @@ class Sessions:
 
         found = self._templates.get(template)
         request, asked = self._request(
-            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image
+            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image, internet
         )
         return self._book(request, asked, kept)
 
@@ -187,6 +192,7 @@ class Sessions:
         max_runtime: int | timedelta | None = None,
         max_spend: int | None = None,
         image: ImageArg | None = None,
+        internet: Mapping[str, Any] | None = None,
     ) -> Session:
         """Books a session without uploading anything: each input is an https:// link or the id of an upload made
         with `client.uploads.upload()`. It doesn't follow the session either. The arguments are `run()`'s."""
@@ -197,7 +203,7 @@ class Sessions:
 
         found = self._templates.get(template)
         request, asked = self._request(
-            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image
+            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image, internet
         )
         return self._book(request, asked, [])
 
@@ -213,6 +219,7 @@ class Sessions:
         max_runtime: int | timedelta | None = None,
         progress: bool | None = None,
         image: ImageArg | None = None,
+        internet: Mapping[str, Any] | None = None,
     ) -> QuoteResponse:
         """What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
         `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
@@ -225,7 +232,7 @@ class Sessions:
 
         found = self._templates.get(template)
         request, _ = self._request(
-            found, inputs, params, presets, gpu_memory_gb, max_spend_paise, max_runtime, upload, image
+            found, inputs, params, presets, gpu_memory_gb, max_spend_paise, max_runtime, upload, image, internet
         )
         return self._transport.post("/v1/session-quotes", QuoteResponse, request)
 
@@ -255,6 +262,7 @@ class Sessions:
         max_runtime: int | timedelta | None,
         upload: Callable[[str, Path], uuid.UUID],
         image: ImageArg | None = None,
+        internet: Mapping[str, Any] | None = None,
     ) -> tuple[CreateSessionRequest, str]:
         """Everything is checked against the template first; only then is anything uploaded, in the order the
         template names its inputs. Returns the request and what was asked for (`_run_args.asked_for`)."""
@@ -288,6 +296,10 @@ class Sessions:
             request.image_id = image_id
             # The renter's own image is part of what was asked for; without one the key is as it always was.
             asked += f"|image={image_id}"
+        if internet is not None:
+            request.internet = Internet.model_validate(dict(internet))
+            # What the job reaches is part of what was asked for, when it's said.
+            asked += "|internet=" + request.internet.model_dump_json(exclude_none=True)
         return request, asked
 
     def _book(self, request: CreateSessionRequest, asked: str, kept: builtins.list[Uploaded]) -> Session:

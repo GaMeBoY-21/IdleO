@@ -106,7 +106,7 @@ Deletes an upload. Sessions that already used it keep their outputs.
 
 Booking, finding and following sessions.
 
-### `client.sessions.run(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, max_spend: int | None = None, image: ImageArg | None = None) -> Session`
+### `client.sessions.run(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None) -> Session`
 
 Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
 
@@ -116,8 +116,11 @@ you made before. `max_spend_paise` is the most the session may cost, in paise (`
 template's usual budget if left out. `max_runtime` is seconds or a timedelta. `progress` shows the upload as it
 goes: by default only in a notebook. `max_spend` is the old name of `max_spend_paise`, kept for one release.
 `image` is your own image, or its id, for the `custom-image` template: checked and ready (`client.images`).
+`internet` is what the job reaches: left out, the package and model sites (PyPI, Hugging Face, GitHub, PyTorch,
+NVIDIA, conda) and your links' sites; `{"sites": ["data.example.org", "*.example.org"]}` adds up to 10 more;
+`{"mode": "none"}` leaves only your links' sites.
 
-### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None) -> QuoteResponse`
+### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None) -> QuoteResponse`
 
 What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
 `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
@@ -125,7 +128,7 @@ What booking exactly this would set aside to start (`hold_paise`; the most it ca
 It's the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check
 reads them; `run()` with the same files then uses that upload. The arguments are `run()`'s.
 
-### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None) -> Session`
+### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None) -> Session`
 
 Books a session without uploading anything: each input is an https:// link or the id of an upload made
 with `client.uploads.upload()`. It doesn't follow the session either. The arguments are `run()`'s.
@@ -449,6 +452,7 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `SessionNotRunning` | `session-not-running` | 409 | 1 |
 | `OutputsNotReady` | `outputs-not-ready` | 409 | 1 |
 | `InputNotAccepted` | `input-not-accepted` | 400 | 1 |
+| `SiteNotAllowed` | `site-not-allowed` | 400 | 1 |
 | `InputNotUsable` | `input-not-usable` | 422 | 1 |
 | `InputRequired` | `input-required` | 400 | 1 |
 | `InputTooLarge` | `input-too-large` | 400 | 1 |

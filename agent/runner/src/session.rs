@@ -842,6 +842,11 @@ impl Registry {
             }
         };
         let oom = container.oom_killed().await;
+        if container.looked_elsewhere() {
+            log.line(
+                "this job looked up a site that isn't on its list, and was refused. Add the site under Advanced when you book",
+            );
+        }
         container.remove().await;
         if let Some(pump) = pump {
             let _ = tokio::time::timeout(DRAIN, pump).await;

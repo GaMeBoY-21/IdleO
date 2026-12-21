@@ -114,6 +114,20 @@ message SessionSpec {
   // The image's compressed size in bytes, as checked: what its download
   // counts up to. Zero when not known.
   int64 image_size_bytes = 16;
+  // The internet the job may reach (ADR 0081). Absent from a control plane
+  // older than the field: the runner's own default list holds, never the
+  // whole internet.
+  InternetAccess internet = 17;
+}
+
+// The sites a job may reach, by name: nothing else resolves for it, and it
+// can open no connection to an address it didn't look up.
+message InternetAccess {
+  // Host names, lower-case, checked when the session was booked.
+  // "*.example.org" is any one label before "example.org". Empty is no
+  // internet at all. The renter's own names are among them: an agent never
+  // shows or logs them.
+  repeated string sites = 1;
 }
 
 // What a StorageGrant allows.

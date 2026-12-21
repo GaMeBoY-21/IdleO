@@ -215,6 +215,7 @@ impl ContainerRunner {
                 entrypoint: spec.entrypoint.clone(),
                 working_dir: spec.working_dir.clone(),
                 own_image: spec.own_image,
+                internet: spec.internet.as_ref().map(|allowed| allowed.sites.clone()),
                 pull_timeout_secs: spec
                     .image_pull_timeout
                     .and_then(|limit| Duration::try_from(limit).ok())

@@ -62,6 +62,7 @@ fn start(attempt: i32) -> Start {
             own_image: false,
             pull_timeout_secs: 0,
             image_size_bytes: 0,
+            internet: None,
         },
         attempt_prefix: prefix(attempt),
         grants: Grants { attempt: grant(&[&prefix(attempt)], true), read: None },
@@ -424,6 +425,8 @@ async fn a_list_that_is_older_or_unsafe_is_refused_and_the_one_in_use_stays() {
 #[tokio::test]
 async fn a_list_without_a_signature_is_refused_and_the_one_in_use_stays() {
     let rig = rig();
+    // A list older than the one offered, so only the missing signature can refuse it.
+    *rig.machine.blocklist.lock().unwrap() = Some(list_with_a_build(&"e".repeat(64)));
     let newer = r#"{"version":"2026-10-25T09:30:00Z","names":[],"hashes":[],"pools":[]}"#;
     let unsigned = jobcore::protocol::Request::Blocklist { file: newer.to_owned(), signature: Vec::new() };
     assert!(matches!(

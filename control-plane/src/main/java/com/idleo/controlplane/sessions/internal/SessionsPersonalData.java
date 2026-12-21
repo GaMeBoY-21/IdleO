@@ -80,7 +80,8 @@ class SessionsPersonalData implements PersonalData {
                 new Part("sessions", "sessions", rows.list(jdbc, """
                                 select id, template_id, type, state, attempt, created_at, started_at, state_changed_at,
                                        error_code, price_paise_per_min, max_price_paise_per_min, max_spend_paise,
-                                       max_runtime_seconds, vram_needed_mb, params, presets
+                                       max_runtime_seconds, vram_needed_mb, params, presets, internet,
+                                       array_to_string(internet_sites, ' ') as internet_sites
                                 from sessions.sessions where renter_id = :user order by created_at
                                 """, params)),
                 new Part("sessions", "inputs", rows.list(jdbc, """
@@ -223,11 +224,11 @@ class SessionsPersonalData implements PersonalData {
             }
             case DE_IDENTIFY -> {
                 // The columns are required, so emptied rather than nulled: no parameter, no preset, and a key that
-                // is only the session's own id.
+                // is only the session's own id. The sites the renter added go too.
                 jdbc.sql("""
                                 update sessions.sessions
                                 set params = '{}'::jsonb, presets = '{}'::jsonb, idempotency_key = id::text,
-                                    request_hash = ''
+                                    request_hash = '', internet_sites = null
                                 where renter_id = :user and idempotency_key <> id::text
                                 """).param("user", userId).update();
                 // The owner's GPUs' own uuids, hardware ids, in the attempts their machines ran.

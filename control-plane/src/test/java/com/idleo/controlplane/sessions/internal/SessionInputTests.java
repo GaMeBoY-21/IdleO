@@ -198,6 +198,7 @@ class SessionInputTests {
             "https://100.100.100.100/a",
             "https://[::1]/a",
             "https://[fd00::1]/a",
+            "https://93.184.215.14/a",
             "https://example.com/" + "a".repeat(2_048)
         }) {
             book(renter, UUID.randomUUID().toString(), echo(Map.of("greeting", "hi"), Map.of("url", url)))

@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui
 import { RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
 import { formatMinutes, outcomeLabel } from "@/lib/hosting";
+import { sessionInternetLine } from "@/lib/machine-privacy";
 import { useTitle } from "@/lib/title";
 import { HostFlow } from "@/components/shell/HostFlow";
 import { useHostId } from "@/lib/use-host-id";
@@ -108,7 +109,8 @@ function SessionRow({ session }: { session: HostSession }) {
           {session.runningLabel} · {formatMinutes(session.minutes)}
         </p>
         <p className="text-small text-ink-subtle">
-          <RelativeTime value={session.startedAt} /> · {outcomeLabel(session)}
+          <RelativeTime value={session.startedAt} /> · {outcomeLabel(session)} ·{" "}
+          {sessionInternetLine(session.internet)}
         </p>
       </div>
       <p className={cn("text-card font-semibold tabular", session.earnedPaise > 0 && "text-live")}>

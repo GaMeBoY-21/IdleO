@@ -6,7 +6,7 @@ import { Tile } from "@/components/ui/Tile";
 import { Elapsed, RelativeTime } from "@/components/ui/Time";
 import { COMMISSION_PERCENT, reliabilityLowers, reliabilityWord } from "@/lib/hosting";
 import { gpuName, gigabytes } from "@/lib/gpu";
-import { otherLinuxLine, uploadLine } from "@/lib/machine-privacy";
+import { INTERNET_LINE, otherLinuxLine, uploadLine } from "@/lib/machine-privacy";
 
 /**
  * The machine's GPU, and how hot and busy it is against the limit its owner set (docs/design/hosting/machine-phone.html),
@@ -141,12 +141,14 @@ export function RightNow({ host }: { host: Host }) {
 
 /**
  * What every owner is told on their machine's screen: who they are stays private, and so do their files; and how much of
- * their upload a job may use (ADR 0038), always a line, so a speed check arriving moves nothing.
+ * their upload a job may use (ADR 0038), always a line, so a speed check arriving moves nothing; and what jobs reach on
+ * the internet (ADR 0081).
  */
 export function PrivacyLine({ host }: { host: Host }) {
   return (
     <div className="flex flex-col gap-1 text-small text-ink-subtle">
       <p>{uploadLine(host.uploadCapKbps)}</p>
+      <p>{INTERNET_LINE}</p>
       {host.otherLinuxApps ? <p>{otherLinuxLine(host.otherLinuxApps)}</p> : null}
     </div>
   );

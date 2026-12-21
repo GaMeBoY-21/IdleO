@@ -588,7 +588,7 @@ class TemplateCatalogTests {
         });
     }
 
-    /** The hostile test's Attack parameter offers exactly the attacks hostile.py has: the 14 of ADR 0035 in its order, then the six the encrypted disk, the fair use of the internet and the abuse watch need (ADR 0038), then the smaller kernel's six and the GPU's two (ADR 0081). */
+    /** The hostile test's Attack parameter offers exactly the attacks hostile.py has: the 14 of ADR 0035 in its order, then the six the encrypted disk, the fair use of the internet and the abuse watch need (ADR 0038), then the smaller kernel's six, the GPU's two and the internet allowlist's four (ADR 0081). */
     @Test
     void theHostileTestTemplateOffersExactlyTheAttacksTheHostileJobHas() throws Exception {
         TemplateCatalog.Parsed real;
@@ -607,7 +607,7 @@ class TemplateCatalogTests {
                         java.util.Arrays.stream(attacks.group(1).split(","))
                                 .map(String::trim)
                                 .toList());
-        assertThat(hostile.params().get(0).choices()).hasSize(28);
+        assertThat(hostile.params().get(0).choices()).hasSize(32);
     }
 
     @Test

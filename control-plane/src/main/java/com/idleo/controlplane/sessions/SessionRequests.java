@@ -23,6 +23,7 @@ public interface SessionRequests {
      * @param diskNeededMb the free disk a host needs for its uploaded inputs, its scratch disk and, for the renter's own
      *     image, the image itself, with a margin
      * @param image the renter's own image it runs (ADR 0042), checked; null for a template with its own
+     * @param internet what the job reaches (ADR 0081): its mode, and the renter's sites as kept, lower-case ASCII
      */
     record Checked(
             Template template,
@@ -33,7 +34,8 @@ public interface SessionRequests {
             Map<String, String> presets,
             List<Input> inputs,
             Map<String, String> env,
-            CheckedImages.@Nullable Image image) {
+            CheckedImages.@Nullable Image image,
+            CreateSessionRequest.Internet internet) {
 
         public Checked {
             params = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(params));

@@ -47,7 +47,7 @@ const asSentence = (detail: string) => {
 
 /** Whether a form field lives behind Advanced. */
 const inAdvanced = (template: Template, field: string) =>
-  ["maxPerHour", "runtimeHours", "runtimeMinutes", "vramMb"].includes(field) ||
+  ["maxPerHour", "runtimeHours", "runtimeMinutes", "vramMb", "sites"].includes(field) ||
   advancedParams(template).some((param) => field === `params.${param.name}`);
 
 /** The fields a form check found wrong, as their names: `params.epochs`, `budget`. */

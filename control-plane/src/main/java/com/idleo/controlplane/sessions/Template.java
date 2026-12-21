@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
  * @param image the container image, pinned by digest; null for a template that runs the renter's own image
  * @param ownImage the session runs the renter's own image, checked before it was booked (ADR 0042), named by the
  *     booking's {@code imageId}; the template gives everything else
+ * @param internet the groups of the default internet list its own job downloads from (ADR 0081,
+ *     {@code api/internet-sites.json}), which a booking with no internet goes without
  */
 public record Template(
         String id,
@@ -49,9 +51,63 @@ public record Template(
         @Nullable Long defaultBudget,
         @Nullable VramFromInput vramFromInput,
         @Nullable String youGet,
-        boolean ownImage) {
+        boolean ownImage,
+        List<String> internet) {
+
+    /** A template that downloads from nowhere itself. */
+    public Template(
+            String id,
+            String service,
+            String name,
+            String description,
+            @Nullable String image,
+            List<String> args,
+            int minVramMb,
+            Duration defaultMaxRuntime,
+            Duration maxRuntimeCap,
+            @Nullable Duration typicalRuntime,
+            int memoryMb,
+            int cpuMillicores,
+            int pidsLimit,
+            int scratchMb,
+            Duration checkpointInterval,
+            List<Param> params,
+            List<Input> inputs,
+            List<Question> questions,
+            List<Long> budgetChips,
+            @Nullable Long defaultBudget,
+            @Nullable VramFromInput vramFromInput,
+            @Nullable String youGet,
+            boolean ownImage) {
+        this(
+                id,
+                service,
+                name,
+                description,
+                image,
+                args,
+                minVramMb,
+                defaultMaxRuntime,
+                maxRuntimeCap,
+                typicalRuntime,
+                memoryMb,
+                cpuMillicores,
+                pidsLimit,
+                scratchMb,
+                checkpointInterval,
+                params,
+                inputs,
+                questions,
+                budgetChips,
+                defaultBudget,
+                vramFromInput,
+                youGet,
+                ownImage,
+                List.of());
+    }
 
     public Template {
+        internet = List.copyOf(internet);
         args = List.copyOf(args);
         params = List.copyOf(params);
         inputs = List.copyOf(inputs);

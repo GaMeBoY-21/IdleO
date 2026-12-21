@@ -153,6 +153,21 @@ pub struct BookingArgs {
     /// Your own image to run, by its id from `images` (for `custom-image`): checked and ready.
     #[arg(long, value_name = "IMAGE_ID")]
     pub image: Option<String>,
+    /// What the job reaches on the internet: `packages`, the default (the package and model sites, and your links'
+    /// sites), or `none` (only your links' sites).
+    #[arg(long, value_enum, value_name = "WHAT")]
+    pub internet: Option<Internet>,
+    /// One more site the job may reach, as `example.org`, or `*.example.org` for its names one level down; repeat it, up
+    /// to 10.
+    #[arg(long = "allow-site", value_name = "NAME")]
+    pub allow_site: Vec<String>,
+}
+
+/// What a job reaches on the internet (`--internet`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Internet {
+    Packages,
+    None,
 }
 
 #[derive(Debug, Args)]

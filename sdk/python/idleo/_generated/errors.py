@@ -558,6 +558,14 @@ class InputNotAccepted(IdleoError):
     title = "Template takes no such input"
 
 
+class SiteNotAllowed(IdleoError):
+    """That site can't be on the job's list (HTTP 400)."""
+
+    slug = "site-not-allowed"
+    status = 400
+    title = "That site can't be on the job's list"
+
+
 class InputNotUsable(IdleoError):
     """That isn't what this input needs (HTTP 422)."""
 
@@ -1060,6 +1068,7 @@ __all__ = [
     "SessionNotRunning",
     "OutputsNotReady",
     "InputNotAccepted",
+    "SiteNotAllowed",
     "InputNotUsable",
     "InputRequired",
     "InputTooLarge",
@@ -1186,6 +1195,7 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "session-not-running": SessionNotRunning,
     "outputs-not-ready": OutputsNotReady,
     "input-not-accepted": InputNotAccepted,
+    "site-not-allowed": SiteNotAllowed,
     "input-not-usable": InputNotUsable,
     "input-required": InputRequired,
     "input-too-large": InputTooLarge,

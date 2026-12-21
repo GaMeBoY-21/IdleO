@@ -184,6 +184,9 @@ export function fieldOf(serverField: string): string | null {
   if (question) {
     return `presets.${question[1]!}`;
   }
+  if (/^internet\.sites(\[\d+\])?$/.test(serverField)) {
+    return "sites";
+  }
   const fields: Record<string, string> = {
     maxPricePerHour: "maxPerHour",
     maxSpendPaise: "budget",

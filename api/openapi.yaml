@@ -19140,6 +19140,10 @@ components:
           - "null"
           additionalProperties:
             $ref: "#/components/schemas/SessionInput"
+        internet:
+          oneOf:
+          - $ref: "#/components/schemas/Internet"
+          - type: "null"
         maxPricePaisePerMin:
           type:
           - integer
@@ -20098,6 +20102,11 @@ components:
         id:
           type: string
           format: uuid
+        internet:
+          type: string
+          enum:
+          - package-sites
+          - none
         minutes:
           type: integer
           format: int32
@@ -20114,6 +20123,7 @@ components:
       - earnedPaise
       - givenBackPaise
       - id
+      - internet
       - minutes
       - outcome
       - runningLabel
@@ -20517,6 +20527,22 @@ components:
       - listed
       - opened
       - recent
+    Internet:
+      type: object
+      properties:
+        mode:
+          type:
+          - string
+          - "null"
+          enum:
+          - packages
+          - none
+        sites:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
     InvoiceList:
       type: object
       properties:
@@ -22203,6 +22229,7 @@ components:
           - /problems/session-not-running
           - /problems/outputs-not-ready
           - /problems/input-not-accepted
+          - /problems/site-not-allowed
           - /problems/input-not-usable
           - /problems/input-required
           - /problems/input-too-large
@@ -23190,6 +23217,8 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/SessionInputView"
+        internet:
+          $ref: "#/components/schemas/Internet"
         lowCredit:
           type: boolean
         maxPricePaisePerMin:
@@ -23251,6 +23280,7 @@ components:
       - id
       - image
       - inputs
+      - internet
       - lowCredit
       - maxPricePaisePerMin
       - maxPricePerHour
@@ -23807,6 +23837,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateInput"
+        internetNeeds:
+          type: array
+          items:
+            type: string
         maxRuntimeCapSeconds:
           type: integer
           format: int64
@@ -23847,6 +23881,7 @@ components:
       - description
       - id
       - inputs
+      - internetNeeds
       - maxRuntimeCapSeconds
       - minVramMb
       - name
