@@ -454,7 +454,10 @@ function Summary({ found }: { found: Report }) {
   return <KeyValueList items={items} />;
 }
 
-/** The conversation as it was written, hidden messages too, marked; the reported one stands out. */
+/**
+ * The conversation as it was written (ADR 0082): hidden, edited and deleted messages marked, with the words they held
+ * before, the message each reply quotes, and the reactions. The reported one stands out.
+ */
 function ThreadLines({
   thread,
   found,
@@ -475,6 +478,15 @@ function ThreadLines({
       : found.host.username
         ? `@${found.host.username}`
         : "Host";
+  const words = (line: Line) => {
+    if (line.deletedAt != null) {
+      return "Deleted by its writer for both.";
+    }
+    if (line.kind === "erased") {
+      return "A message from an account since deleted.";
+    }
+    return line.kind === "renamed" ? `Changed their username: ${line.body}` : line.body;
+  };
   return (
     <ol className="flex flex-col gap-2">
       {thread.messages.map((line) => (
@@ -490,12 +502,21 @@ function ThreadLines({
             <span className="tabular">{formatDateTime(line.createdAt)}</span>
             {line.reported && <StatusChip size="sm" domain="report" state="open" label="Reported" />}
             {line.hiddenAt != null && <span>Hidden {formatDateTime(line.hiddenAt)}</span>}
+            {line.editedAt != null && <span>Edited {formatDateTime(line.editedAt)}</span>}
+            {line.deletedAt != null && <span>Deleted {formatDateTime(line.deletedAt)}</span>}
             {onHide && line.kind === "text" && line.hiddenAt == null && (
               <ActionButton permission="messages.moderate" variant="secondary" onClick={() => onHide(line)}>
                 Hide
               </ActionButton>
             )}
           </div>
+          {line.replyTo != null && (
+            <Kept
+              label="In reply to"
+              body={thread.messages.find((one) => one.id === line.replyTo)}
+              words={words}
+            />
+          )}
           <p
             translate={line.kind === "text" ? "no" : undefined}
             className={cn(
@@ -503,14 +524,47 @@ function ThreadLines({
               line.hiddenAt != null && "text-ink-subtle",
             )}
           >
-            {line.kind === "erased"
-              ? "A message from an account since deleted."
-              : line.kind === "renamed"
-                ? `Changed their username: ${line.body}`
-                : line.body}
+            {words(line)}
           </p>
+          {line.versions.map((version) => (
+            <div key={version.replacedAt} className="flex flex-col border-s-2 border-hairline-strong ps-2">
+              <span className="text-caption text-ink-subtle">
+                {version.why === "deleted" ? "Its words when deleted" : "Before the edit of"}{" "}
+                {formatDateTime(version.replacedAt)}
+              </span>
+              <p translate="no" className="text-small break-words whitespace-pre-wrap">
+                {version.body}
+              </p>
+            </div>
+          ))}
+          {line.reactions.length > 0 && (
+            <p className="flex flex-wrap gap-2 text-caption text-ink-subtle">
+              {line.reactions.map((reaction) => (
+                <span key={reaction.side}>
+                  <span translate="no">{reaction.emoji}</span> {name(reaction.side)}
+                </span>
+              ))}
+            </p>
+          )}
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The message a reply quotes, as the conversation holds it now. */
+function Kept({
+  label,
+  body,
+  words,
+}: {
+  label: string;
+  body: Line | undefined;
+  words: (line: Line) => string;
+}) {
+  return (
+    <p className="truncate text-caption text-ink-subtle">
+      {label}: {body ? <span translate="no">{words(body)}</span> : "a message no longer here"}
+    </p>
   );
 }
