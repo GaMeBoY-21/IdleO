@@ -27,7 +27,7 @@ On launch day nobody else pushes to main, no other session either, from step 2 u
 
 **3. Is everything there?** On the hotspot: `scripts/go-online/preflight.sh`, until it ends with "ready". Its first TO DO is always the next thing to do. (1 min each time)
 
-**4. Launch:** `caffeinate -dimsu scripts/go-online/launch.sh`, about 2 hours and about 50 MB of the hotspot's data ("Launching", below). If it stops, it says why and gives the line that carries on, `scripts/go-online/launch.sh --from <step>`. Keep the Mac's lid open and on the hotspot until it prints its checklist.
+**4. Launch:** `caffeinate -dimsu scripts/go-online/launch.sh`, about 2 hours and about 60 MB of the hotspot's data ("Launching", below). If it stops, it says why and gives the line that carries on, `scripts/go-online/launch.sh --from <step>`. Keep the Mac's lid open and on the hotspot until it prints its checklist.
 
 **5. After it,** in this order. Steps marked * are better on your usual network, once `launch.sh` is done: they move gigabytes and don't need Tailscale.
 
@@ -260,15 +260,15 @@ It runs eight steps in order. Each can run again, and anything already done is l
 | 7. alerts | Turns production's alerts on in Grafana Cloud (`PRE_LAUNCH=off`) and sends a test alert to `ALERTS_TO` | 1 min |
 | 8. smoke | `smoke.sh`: signs in on each site, then runs a short job on a test machine of GitHub's and downloads its output. With `--closed`, it signs in on each site and checks that someone signed in is told India isn't open and can't start; the job waits until India opens | 15 min |
 
-**What it takes of a phone's data: about 50 MB,** nearly all of it this Mac talking to the server. Nothing big comes here: the server fetches its own images, and GitHub builds the sites and the test machine. Measured 2026-12-22 by the rehearsal, on the Mac's cluster, unless marked *, which is an estimate.
+**What it takes of a phone's data: about 60 MB,** nearly all of it this Mac talking to the server. Nothing big comes here: the server fetches its own images, and GitHub builds the sites and the test machine. Measured 2026-12-22 by the rehearsal, on the Mac's cluster, unless marked *, which is an estimate.
 
 | Step | To and from this Mac |
 | --- | --- |
 | 1. preflight | 1 MB * |
 | 2. server | 5 MB *, once the tools are here. The tools are 340 MB: OpenTofu 44, its AWS plugin 157, Cloudflare's 36 and Kyverno's tester 100. The dry run brings them, so run it on your usual network first |
-| 3. deploy | 10 MB, most of it watching the release |
-| 4. security | 6 MB |
-| 5. backups | 4 MB: the copy is restored on the server, never here |
+| 3. deploy | 14 MB, most of it watching two releases go out |
+| 4. security | 13 MB |
+| 5. backups | 5 MB: the copy is restored on the server, never here |
 | 6. sites | 2 MB *: GitHub builds and uploads them |
 | 7. alerts | 1 MB * |
 | 8. smoke | 20 MB *: three sites in a browser that's already on this Mac |
