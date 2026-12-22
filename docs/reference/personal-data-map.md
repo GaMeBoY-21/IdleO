@@ -308,6 +308,10 @@ Only state that may expire; never anything financial (ADR 0013).
 | `agentgateway:presence:{host}` | Which instance holds a host's stream | No | Expires with the presence lease |
 | `agentgateway:telemetry:{host}` | 60 one-minute telemetry points | No | Expires; overwritten |
 | `agentgateway:commands:{host}`, `sessions:changes` | Pub/sub hints, not stored | No | Not stored |
+| `messaging:typing:{user}` | Which of their conversations someone is typing to them in (ADR 0082) | Yes | 8 seconds |
+| `messaging:stream:{user}` | That an app of theirs has the messages stream open | Yes | 10 seconds |
+| `messaging:used:{user}` | When they last used an app, for "Online" and "Active today"; dropped when they turn that off | Yes | 25 hours |
+| `messages:changes` | Pub/sub hint of whose conversations changed, not stored | No | Not stored |
 | `limits:requests:user:{id}:{window}`, `limits:requests:ip:{address}:{window}`, `limits:log-reads:…`, `limits:vitals:ip:{address}:…`, `limits:cli-logins:ip:{address}:…`, `limits:host-links:ip:{address}:…` | Request counters (ADR 0025) | An IP address | Expires after its window (a minute or an hour) |
 
 ## Logs, metrics and traces

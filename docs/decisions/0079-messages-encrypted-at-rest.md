@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-14
+- **Added to by:** ADR 0082 (kept versions of edited and deleted messages are sealed too, and search opens one thread in memory)
 
 ## Context
 

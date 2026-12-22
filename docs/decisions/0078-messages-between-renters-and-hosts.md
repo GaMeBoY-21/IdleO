@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-14
+- **Added to by:** ADR 0082 (ticks, typing, online, replies, reactions, edit, delete, search; new limits, and "plain text" now shows code in monospace)
 
 ## Context
 

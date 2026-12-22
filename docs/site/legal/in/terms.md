@@ -23,7 +23,7 @@ Don't use {{product}} to break the law or to harm anyone, including the hosts wh
 - try to find out who a host or another renter is;
 - use messages to harass anyone, to spam, or to take a deal off {{product}}: no phone numbers, emails, other apps or payments outside {{product}}.
 
-**Messages.** After a session you can message the host, and they can message you. Keep it to the work. Either of you can block the other or report a conversation; when one is reported, our trust and safety team reads it and may hide a message, warn the sender, stop them sending for up to 90 days, or act on the account. Messages are plain text, and links in them aren't checked by us: open one only if you trust it.
+**Messages.** After a session you can message the host, and they can message you. Keep it to the work. Either of you can block the other or report a conversation; when one is reported, our trust and safety team reads it and may hide a message, warn the sender, stop them sending for up to 90 days, or act on the account. Messages are plain text, and links in them aren't checked by us: open one only if you trust it. The other person can see that a message was delivered and seen, that you're typing and whether you're online, unless you turn that off under Account. Editing or deleting a message changes what you both see; we keep what it said for a time, so a report can still be answered.
 
 We watch for this. We may stop a session, hold an account or close it, and we keep the records the [privacy notice](/privacy/) describes. If we act against your account you can ask us to look again, and someone who didn't make the decision will.
 
