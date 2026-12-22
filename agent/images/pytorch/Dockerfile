@@ -10,7 +10,7 @@
 # PyTorch) is what a Mac's development distribution runs (scripts/images/publish.sh --dev); it is the same recipe and scripts.
 
 ARG BASE=nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04@sha256:ac55d124da4882b497f732d8dfd9a702d5447a5f29d08d56da6f64f0a1eb34bc
-ARG PYTHON_VERSION=3.12.3-1ubuntu0.17
+ARG PYTHON_VERSION=3.12.3-1ubuntu0.19
 # Where the lock's torch comes from: it has PyTorch's own "+cu128" build, which PyPI doesn't carry (the hashes are checked either way).
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 
