@@ -899,20 +899,11 @@ class MessagePreferences(BaseModel):
     show_online: Annotated[bool, Field(alias="showOnline")]
 
 
-class Emoji(Enum):
-    field_ = "👍"
-    field__ = "❤️"
-    field__1 = "😂"
-    field__2 = "😮"
-    field__3 = "🙏"
-    field__4 = "✅"
-
-
 class MessageReaction(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    emoji: Emoji
+    emoji: str
     mine: bool
 
 
@@ -1539,7 +1530,7 @@ class ReactRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    emoji: Emoji
+    emoji: str
 
 
 class ReadRequest(BaseModel):

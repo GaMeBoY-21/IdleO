@@ -21539,13 +21539,6 @@ components:
       properties:
         emoji:
           type: string
-          enum:
-          - 👍
-          - ❤️
-          - 😂
-          - 😮
-          - 🙏
-          - ✅
         mine:
           type: boolean
       required:
@@ -23042,13 +23035,6 @@ components:
       properties:
         emoji:
           type: string
-          enum:
-          - 👍
-          - ❤️
-          - 😂
-          - 😮
-          - 🙏
-          - ✅
       required:
       - emoji
     ReadRequest:

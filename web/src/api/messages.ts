@@ -20,10 +20,10 @@ export type QuotedMessage = components["schemas"]["QuotedMessage"];
 export type MessagePreferences = components["schemas"]["MessagePreferences"];
 export type ConversationSettings = components["schemas"]["ConversationSettingsRequest"];
 export type ArrivedMessage = components["schemas"]["ArrivedMessage"];
-export type Reaction = components["schemas"]["ReactRequest"]["emoji"];
 
 /** The reactions there are, in the order they're offered; the server takes no other (ADR 0082). */
-export const REACTIONS: readonly Reaction[] = ["👍", "❤️", "😂", "😮", "🙏", "✅"];
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "✅"] as const;
+export type Reaction = (typeof REACTIONS)[number];
 
 /**
  * A message refused for holding contact details, with the part of it to take out. Kept here, not in ApiError, so the

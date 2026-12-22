@@ -39,9 +39,13 @@ class MessageActionsController {
 
     record EditMessageRequest(@NotNull @Size(max = 8000) String body) {}
 
-    record ReactRequest(
-            @NotNull @io.swagger.v3.oas.annotations.media.Schema(allowableValues = {"👍", "❤️", "😂", "😮", "🙏", "✅"})
-            String emoji) {}
+    /**
+     * Plain text in the contract, since a generated client has no name for an emoji; the server takes no other than
+     * {@link MessageChanges#REACTIONS}.
+     *
+     * @param emoji one of 👍 ❤️ 😂 😮 🙏 ✅
+     */
+    record ReactRequest(@NotNull String emoji) {}
 
     /**
      * In a POST body, so what's looked for is in no URL and no log.

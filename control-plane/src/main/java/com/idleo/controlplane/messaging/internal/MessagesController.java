@@ -144,11 +144,7 @@ class MessagesController {
     record QuotedMessage(UUID id, boolean mine, @Nullable String body) {}
 
     /** One side's reaction to a message. */
-    record MessageReaction(
-            @Schema(allowableValues = {"👍", "❤️", "😂", "😮", "🙏", "✅"})
-            String emoji,
-
-            boolean mine) {}
+    record MessageReaction(String emoji, boolean mine) {}
 
     /**
      * A thread as the caller sees it.
