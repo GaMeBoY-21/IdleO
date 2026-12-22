@@ -9,7 +9,9 @@ import { API, expectAccessible, signIn, words } from "./support";
  * `messages` switch on). A new person signs in and is asked for a username: the first they try is the host's, taken,
  * and they take one of the free names offered. They book, and from the session's page message its host. The host
  * (E2E_HOST_OWNER, whose laptops the stack's agents are) reads it on the host site and replies; the reply reaches the
- * renter's open conversation without a reload, and each side sees both messages in order.
+ * renter's open conversation without a reload, and each side sees both messages in order. Along the way (ADR 0082) the
+ * renter's ticks go from sent to delivered to seen, and the host replies to, edits, reacts and deletes for both, each
+ * reaching the other side by itself.
  */
 const talker = process.env.E2E_TALK_USER ?? "";
 const host = process.env.E2E_HOST_OWNER ?? "";
@@ -103,6 +105,9 @@ test("a renter messages the host from the session page, and the host replies on 
   await expect(renterLines.last()).toHaveAttribute("data-mine", "yes");
   await expect(renterLines.last()).toContainText(words(question));
   await expect(page.getByTestId("composer")).toHaveValue("");
+  // The host has no app open yet: the server has it, and that's all.
+  const tick = renterLines.last().getByTestId("tick");
+  await expect(tick).toHaveAttribute("data-state", "sent");
   await expectAccessible(page);
 
   // The host reads it on the host site, its count in the nav, and replies.
@@ -111,10 +116,17 @@ test("a renter messages the host from the session page, and the host replies on 
   await signIn(hostPage, host, "/messages/", HOST_URL);
   const thread = hostPage.getByTestId("thread").filter({ hasText: words(`@${suggestion}`) });
   await expect(thread).toBeVisible({ timeout: 30_000 });
+  // Their app has it, though nobody has opened the conversation.
+  await expect(tick).toHaveAttribute("data-state", "delivered", { timeout: 30_000 });
   await thread.click();
   const hostLines = hostPage.getByTestId("message");
   await expect(hostLines.last()).toHaveAttribute("data-mine", "no");
   await expect(hostLines.last()).toContainText(words(question));
+  await hostPage.bringToFront();
+  await expect(tick).toHaveAttribute("data-state", "seen", { timeout: 30_000 });
+  // A reply quotes what it answers.
+  await hostLines.last().getByTestId("message-actions").click();
+  await hostPage.getByTestId("action-reply").click();
   const reply = `It's going fine, thanks. ${stamp()}`;
   await hostPage.getByTestId("composer").fill(reply);
   await hostPage.getByTestId("send").click();
@@ -125,8 +137,32 @@ test("a renter messages the host from the session page, and the host replies on 
   await expect(renterLines.last()).toHaveAttribute("data-mine", "no", { timeout: 30_000 });
   await expect(renterLines.last()).toContainText(words(reply));
   await expect(renterLines.nth(-2)).toContainText(words(question));
+  await expect(renterLines.last().getByTestId("quote")).toContainText(words(question));
+  // The renter has it on screen, so the host sees two ticks in the accent.
+  await page.bringToFront();
+  await expect(hostLines.last().getByTestId("tick")).toHaveAttribute("data-state", "seen", {
+    timeout: 30_000,
+  });
+
+  // A reaction, then an edit, then deleted for both: each reaches the renter's open conversation by itself.
+  await renterLines.last().getByTestId("message-actions").click();
+  await page.getByTestId("react-option").first().click();
+  await expect(hostLines.last().getByTestId("reaction")).toBeVisible({ timeout: 30_000 });
+  await hostLines.last().getByTestId("message-actions").click();
+  await hostPage.getByTestId("action-edit").click();
+  const better = `It's going very well, thanks. ${stamp()}`;
+  await hostPage.getByTestId("composer").fill(better);
+  await hostPage.getByTestId("send").click();
+  await expect(renterLines.last()).toContainText(words(better), { timeout: 30_000 });
+  await expect(renterLines.last().getByTestId("edited")).toBeVisible();
   await hostPage.reload();
-  await expect(hostLines.last()).toContainText(words(reply));
+  await expect(hostLines.last()).toContainText(words(better));
   await expect(hostLines.nth(-2)).toContainText(words(question));
+  await hostLines.last().getByTestId("message-actions").click();
+  await hostPage.getByTestId("action-delete").click();
+  await hostPage.getByTestId("delete-both").click();
+  await expect(hostLines.last().getByTestId("deleted")).toBeVisible();
+  await expect(renterLines.last().getByTestId("deleted")).toBeVisible({ timeout: 30_000 });
+  await expect(renterLines.last()).not.toContainText(words(better));
   await hostContext.close();
 });

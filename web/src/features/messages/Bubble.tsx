@@ -138,7 +138,9 @@ export function Bubble({
             </button>
           )}
           {deleted ? (
-            <p className="text-body text-ink-subtle italic">Message deleted</p>
+            <p data-testid="deleted" className="text-body text-ink-subtle italic">
+              Message deleted
+            </p>
           ) : (
             <Words body={line.body} />
           )}
@@ -146,7 +148,11 @@ export function Bubble({
           {!line.mine && <span aria-hidden="true" data-end={line.id} className="-mt-1 h-px w-full" />}
           <span className="flex items-center justify-end gap-2 self-end text-caption leading-none text-ink-subtle">
             {line.sessionId && <span>About session {sessionTag(line.sessionId)}</span>}
-            {line.editedAt && !deleted && <span title={exactly(line.editedAt)}>edited</span>}
+            {line.editedAt && !deleted && (
+              <span data-testid="edited" title={exactly(line.editedAt)}>
+                edited
+              </span>
+            )}
             <time dateTime={line.createdAt} title={exactly(line.createdAt)} className="tabular">
               {formatTime(line.createdAt)}
             </time>
@@ -180,6 +186,7 @@ export function Bubble({
                       return (
                         <DropdownMenu.Item
                           key={emoji}
+                          data-testid="react-option"
                           aria-label={mine ? `Take off your ${emoji}` : `React ${emoji}`}
                           translate="no"
                           onSelect={() => write.react(line, mine ? null : emoji)}
@@ -194,7 +201,11 @@ export function Bubble({
                     })}
                   </DropdownMenu.Group>
                   <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-                  <DropdownMenu.Item className={menuItem} onSelect={() => write.reply(line)}>
+                  <DropdownMenu.Item
+                    data-testid="action-reply"
+                    className={menuItem}
+                    onSelect={() => write.reply(line)}
+                  >
                     <CornerUpLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
                     Reply
                   </DropdownMenu.Item>
@@ -210,12 +221,20 @@ export function Bubble({
                 </DropdownMenu.Item>
               )}
               {write && canEdit(line, now) && (
-                <DropdownMenu.Item className={menuItem} onSelect={() => write.edit(line)}>
+                <DropdownMenu.Item
+                  data-testid="action-edit"
+                  className={menuItem}
+                  onSelect={() => write.edit(line)}
+                >
                   <Pencil aria-hidden="true" className="size-4" strokeWidth={1.75} />
                   Edit
                 </DropdownMenu.Item>
               )}
-              <DropdownMenu.Item className={menuItem} onSelect={() => actions.remove(line)}>
+              <DropdownMenu.Item
+                data-testid="action-delete"
+                className={menuItem}
+                onSelect={() => actions.remove(line)}
+              >
                 <Trash2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Delete
               </DropdownMenu.Item>
