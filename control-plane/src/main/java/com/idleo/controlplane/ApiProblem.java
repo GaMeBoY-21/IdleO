@@ -68,6 +68,11 @@ public final class ApiProblem extends RuntimeException {
         return new ApiProblem(problem, detail, Map.of(member, value));
     }
 
+    /** The error {@code problem} with more members than one, for the client to show. */
+    public static ApiProblem of(Problem problem, String detail, Map<String, Object> members) {
+        return new ApiProblem(problem, detail, members);
+    }
+
     /** A {@link Problem#VALIDATION_FAILED} naming each invalid field. */
     public static ApiProblem invalid(String detail, List<FieldError> errors) {
         return of(Problem.VALIDATION_FAILED, detail, errors);

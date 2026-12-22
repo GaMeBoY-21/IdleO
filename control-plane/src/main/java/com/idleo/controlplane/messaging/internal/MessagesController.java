@@ -5,8 +5,8 @@ import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.ValkeyHints;
 import com.idleo.controlplane.identity.CurrentUser;
-import com.idleo.controlplane.identity.Usernames;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -55,8 +55,10 @@ class MessagesController {
     static final String IDEMPOTENCY_TABLE = "messaging.idempotency_keys";
 
     private final Conversations conversations;
+    private final MessageViews views;
+    private final ThreadViews threadViews;
+    private final MessagePresence presence;
     private final MessageReports reports;
-    private final Usernames usernames;
     private final Flags flags;
     private final IdempotentRequests idempotency;
     private final MessageStreams streams;
@@ -66,8 +68,10 @@ class MessagesController {
 
     MessagesController(
             Conversations conversations,
+            MessageViews views,
+            ThreadViews threadViews,
+            MessagePresence presence,
             MessageReports reports,
-            Usernames usernames,
             Flags flags,
             IdempotentRequests idempotency,
             MessageStreams streams,
@@ -75,8 +79,10 @@ class MessagesController {
             TransactionTemplate transactions,
             JsonMapper json) {
         this.conversations = conversations;
+        this.views = views;
+        this.threadViews = threadViews;
+        this.presence = presence;
         this.reports = reports;
-        this.usernames = usernames;
         this.flags = flags;
         this.idempotency = idempotency;
         this.streams = streams;
@@ -103,6 +109,12 @@ class MessagesController {
      * @param kind {@code text}; {@code renamed}: the line "now @body", once, when its sender changed their username; or
      *     {@code erased}: its sender's account was deleted, and its words with it (the body is empty)
      * @param sessionId the session it's about, when the sender picked one
+     * @param editedAt when its words were last changed by their writer
+     * @param deleted whether its writer deleted it for both: shown as "Message deleted" (its kind is {@code erased})
+     * @param replyTo the message it quotes
+     * @param state on the caller's own messages, the tick: {@code sent} (the server has it), {@code delivered} (an app
+     *     of theirs received it) or {@code seen}
+     * @param seenAt when it was seen, when that's known
      */
     record ThreadMessage(
             UUID id,
@@ -113,7 +125,30 @@ class MessagesController {
 
             String body,
             @Nullable UUID sessionId,
-            Instant createdAt) {}
+            Instant createdAt,
+            @Nullable Instant editedAt,
+            boolean deleted,
+            @Nullable QuotedMessage replyTo,
+            List<MessageReaction> reactions,
+
+            @Schema(allowableValues = {"sent", "delivered", "seen"}) @Nullable
+            String state,
+
+            @Nullable Instant seenAt) {}
+
+    /**
+     * The message another quotes, read as it is now.
+     *
+     * @param body its words; null when it was deleted, hidden or erased: shown as "Message deleted"
+     */
+    record QuotedMessage(UUID id, boolean mine, @Nullable String body) {}
+
+    /** One side's reaction to a message. */
+    record MessageReaction(
+            @Schema(allowableValues = {"👍", "❤️", "😂", "😮", "🙏", "✅"})
+            String emoji,
+
+            boolean mine) {}
 
     /**
      * A thread as the caller sees it.
@@ -126,6 +161,12 @@ class MessagesController {
      * @param paused whether sending is paused for everyone (the {@code messages} switch)
      * @param restrictedUntil until when Trust &amp; Safety has stopped the caller sending, when it has
      * @param sessions the sessions between them, newest first; only on a single thread's read
+     * @param pinned whether the caller pinned it
+     * @param mutedUntil until when the caller muted it, far in the future for always
+     * @param archived whether the caller archived it
+     * @param markedUnread whether the caller marked it unread
+     * @param readUpTo how far the caller has read: the unread ones start after it
+     * @param presence {@code online} or {@code today} (active today), when both show it; only on a single thread's read
      */
     record MessageThread(
             UUID id,
@@ -139,7 +180,15 @@ class MessagesController {
             boolean paused,
             @Nullable Instant restrictedUntil,
             Instant activeAt,
-            List<ThreadSession> sessions) {}
+            List<ThreadSession> sessions,
+            boolean pinned,
+            @Nullable Instant mutedUntil,
+            boolean archived,
+            boolean markedUnread,
+            @Nullable UUID readUpTo,
+
+            @Schema(allowableValues = {"online", "today"}) @Nullable
+            String presence) {}
 
     record MessageThreadList(
             List<MessageThread> threads, @Nullable String nextCursor) {}
@@ -150,7 +199,8 @@ class MessagesController {
 
     record SendMessageRequest(
             @NotNull @Size(max = 8000) String body,
-            @Nullable UUID sessionId) {}
+            @Nullable UUID sessionId,
+            @Nullable UUID replyTo) {}
 
     record MarkReadRequest(@NotNull UUID upTo) {}
 
@@ -171,43 +221,31 @@ class MessagesController {
     /** Every thread's unread messages together, up to 99: the nav's count. */
     record UnreadMessages(int unread) {}
 
-    /** The caller's threads, most recently active first. */
+    /**
+     * The caller's threads, the pinned first and then the most recently active; {@code archived} reads the archived ones
+     * instead.
+     */
     @GetMapping("/threads")
     MessageThreadList threads(
             @AuthenticationPrincipal CurrentUser user,
             @RequestParam(required = false) @Nullable String cursor,
-            @RequestParam(defaultValue = "30") @Min(1) @Max(100) int limit) {
-        var page = conversations.list(user.id(), cursor, limit);
-        var paused = flags.paused(Flag.MESSAGES);
-        var restricted = conversations.restrictedUntil(user.id()).orElse(null);
-        var shown = usernames.shown(
-                page.threads().stream().map(found -> found.mine().other()).toList());
-        var gpus = conversations.newestGpus(
-                page.threads().stream().map(found -> found.mine().id()).toList());
-        return new MessageThreadList(
-                page.threads().stream()
-                        .map(found -> view(
-                                found,
-                                shown.get(found.mine().other()),
-                                gpus.get(found.mine().id()),
-                                paused,
-                                restricted,
-                                List.of()))
-                        .toList(),
-                page.nextCursor());
+            @RequestParam(defaultValue = "30") @Min(1) @Max(100) int limit,
+            @RequestParam(defaultValue = "false") boolean archived) {
+        var page = conversations.list(user.id(), cursor, limit, archived);
+        return new MessageThreadList(threadViews.of(user.id(), page.threads()), page.nextCursor());
     }
 
     /** One thread, with the sessions between them. */
     @GetMapping("/threads/{id}")
     MessageThread thread(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
-        return read(conversations.find(id, user.id()).orElseThrow(MessagesController::notFound), user.id());
+        return threadViews.one(conversations.find(id, user.id()).orElseThrow(MessagesController::notFound));
     }
 
     /** The thread a session of the caller's belongs to: "Message the host" and "Message the renter". */
     @GetMapping("/sessions/{sessionId}")
     MessageThread forSession(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID sessionId) {
-        return read(
-                conversations.forSession(sessionId, user.id()).orElseThrow(MessagesController::notFound), user.id());
+        return threadViews.one(
+                conversations.forSession(sessionId, user.id()).orElseThrow(MessagesController::notFound));
     }
 
     /** A page of the thread's messages, newest first; {@code before} is the last page's {@code nextCursor}. */
@@ -218,10 +256,10 @@ class MessagesController {
             @RequestParam(required = false) @Nullable UUID before,
             @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit) {
         var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
-        var lines = conversations.messages(mine.id(), before, limit + 1, false);
+        var lines = conversations.messages(mine.id(), before, limit + 1, mine.me());
         var shown = lines.size() > limit ? lines.subList(0, limit) : lines;
         return new ThreadMessages(
-                shown.stream().map(line -> message(line, mine)).toList(),
+                views.of(mine, shown),
                 lines.size() > limit ? shown.getLast().id().toString() : null);
     }
 
@@ -254,7 +292,7 @@ class MessagesController {
             return Objects.requireNonNull(transactions.execute(status -> {
                 flags.require(Flag.MESSAGES);
                 var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
-                var sent = conversations.send(mine, user.id(), request.body(), request.sessionId());
+                var sent = conversations.send(mine, user.id(), request.body(), request.sessionId(), request.replyTo());
                 idempotency.finish(
                         IDEMPOTENCY_TABLE,
                         user.id(),
@@ -262,8 +300,9 @@ class MessagesController {
                         HttpStatus.CREATED.value(),
                         location.toString(),
                         sent.id().toString());
+                ValkeyHints.afterCommit(() -> presence.stoppedTyping(mine.other(), mine.id()));
                 streams.changed(Set.of(user.id(), mine.other()));
-                return answer(HttpStatus.CREATED, location, message(sent, mine));
+                return answer(HttpStatus.CREATED, location, view(mine, sent));
             }));
         } catch (RuntimeException failure) {
             idempotency.release(IDEMPOTENCY_TABLE, user.id(), key);
@@ -275,9 +314,9 @@ class MessagesController {
     private ResponseEntity<String> resent(UUID user, UUID threadId, ResponseEntity<String> first) {
         var mine = conversations.find(threadId, user).orElseThrow(MessagesController::notFound);
         var line = conversations
-                .message(threadId, UUID.fromString(Objects.requireNonNull(first.getBody())))
+                .message(mine, UUID.fromString(Objects.requireNonNull(first.getBody())))
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "That message isn't there any more."));
-        return answer(first.getStatusCode(), first.getHeaders().getLocation(), message(line, mine));
+        return answer(first.getStatusCode(), first.getHeaders().getLocation(), view(mine, line));
     }
 
     private ResponseEntity<String> answer(HttpStatusCode status, @Nullable URI location, ThreadMessage message) {
@@ -288,6 +327,10 @@ class MessagesController {
         return builder.body(json.writeValueAsString(message));
     }
 
+    private ThreadMessage view(Conversations.Mine mine, Conversations.Line line) {
+        return views.of(mine, List.of(line)).getFirst();
+    }
+
     /** Marks the thread read up to one of its messages; read positions never move back. */
     @PostMapping("/threads/{id}/read")
     ResponseEntity<Void> markRead(
@@ -295,8 +338,8 @@ class MessagesController {
             @PathVariable UUID id,
             @Valid @RequestBody MarkReadRequest request) {
         var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
-        conversations.markRead(mine, request.upTo());
-        streams.changed(Set.of(user.id()));
+        var ticked = conversations.markRead(mine, request.upTo());
+        streams.changed(ticked ? Set.of(user.id(), mine.other()) : Set.of(user.id()));
         return ResponseEntity.noContent().build();
     }
 
@@ -305,8 +348,10 @@ class MessagesController {
     MessageThread block(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
         conversations.block(mine);
+        presence.stoppedTyping(mine.other(), mine.id());
+        presence.stoppedTyping(user.id(), mine.id());
         streams.changed(Set.of(user.id(), mine.other()));
-        return read(mine, user.id());
+        return threadViews.one(mine);
     }
 
     /** Takes the caller's block away; theirs, if they blocked too, stays. */
@@ -315,7 +360,7 @@ class MessagesController {
         var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
         conversations.unblock(mine);
         streams.changed(Set.of(user.id(), mine.other()));
-        return read(mine, user.id());
+        return threadViews.one(mine);
     }
 
     /**
@@ -346,8 +391,10 @@ class MessagesController {
     @GetMapping(path = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @ApiResponse(
             responseCode = "200",
-            description = "Server-Sent Events. `event: messages` carries the unread count (MessagesEvent): sent on"
-                    + " connect, then whenever a thread of the caller's changes; read the threads again then. A comment"
+            description = "Server-Sent Events. `event: messages` carries the unread count and what no app of the"
+                    + " caller's has acknowledged (MessagesEvent): sent on connect, then whenever a thread of the"
+                    + " caller's changes; read the threads again then. `event: typing` carries"
+                    + " {\"threads\":[{\"threadId\",\"forMillis\"}]}, the conversations someone is typing in now. A comment"
                     + " line keeps a quiet stream open. The stream closes after 10 minutes: reconnect with a fresh token."
                     + " At most 4 open at once (too-many-streams).",
             content =
@@ -360,50 +407,6 @@ class MessagesController {
                 .header("X-Accel-Buffering", "no")
                 .contentType(MediaType.TEXT_EVENT_STREAM)
                 .body(streams.open(user.id()));
-    }
-
-    private MessageThread read(Conversations.Mine mine, UUID user) {
-        var overview = conversations.overview(mine);
-        var chips = conversations.chips(mine.id());
-        return view(
-                overview,
-                usernames.shown(List.of(mine.other())).get(mine.other()),
-                chips.isEmpty() ? null : chips.getFirst().gpu(),
-                flags.paused(Flag.MESSAGES),
-                conversations.restrictedUntil(user).orElse(null),
-                chips.stream()
-                        .map(chip -> new ThreadSession(chip.sessionId(), chip.gpu(), chip.startedAt()))
-                        .toList());
-    }
-
-    private static MessageThread view(
-            Conversations.Overview found,
-            Usernames.@Nullable Shown other,
-            @Nullable String gpu,
-            boolean paused,
-            @Nullable Instant restricted,
-            List<ThreadSession> sessions) {
-        var mine = found.mine();
-        return new MessageThread(
-                mine.id(),
-                mine.me().value(),
-                other == null || other.deleted()
-                        ? new MessageOther(null, true)
-                        : new MessageOther(other.username(), false),
-                gpu,
-                found.last() == null ? null : message(found.last(), mine),
-                found.unread(),
-                found.blockedByMe(),
-                found.blockedByThem(),
-                paused,
-                restricted,
-                mine.thread().activeAt(),
-                sessions);
-    }
-
-    static ThreadMessage message(Conversations.Line line, Conversations.Mine mine) {
-        return new ThreadMessage(
-                line.id(), line.sender() == mine.me(), line.kind(), line.body(), line.sessionId(), line.createdAt());
     }
 
     private static ApiProblem notFound() {

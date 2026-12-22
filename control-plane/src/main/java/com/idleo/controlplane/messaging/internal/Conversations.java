@@ -3,7 +3,6 @@ package com.idleo.controlplane.messaging.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Problem;
-import com.idleo.controlplane.identity.ContactHandles;
 import com.idleo.controlplane.messaging.MessageSent;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
@@ -11,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
@@ -30,22 +30,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class Conversations {
 
-    /** The longest message, in characters as people count them (code points, not UTF-16 units). */
-    static final int LONGEST = 2000;
-
     static final int PAGE = 50;
 
     private static final UUID NONE = new UUID(0, 0);
 
     /**
-     * The other side of a thread's unread count, the last message shown in the list, and whether either blocked.
-     * Hidden messages and the rename lines don't count as unread.
+     * How many of the other side's messages this side hasn't read, up to 100. Hidden, deleted and rename lines don't
+     * count.
      */
     private static final String UNREAD = """
             (select count(*) from (select 1 from messaging.messages u
                 where u.thread_id = x.id and u.kind = 'text' and u.hidden_at is null and u.sender <> x.me
                   and u.id > coalesce((select r.last_read from messaging.read_positions r
                                        where r.thread_id = x.id and r.side = x.me), :none)
+                  and not exists (select 1 from messaging.removals g where g.message_id = u.id and g.side = x.me)
                 limit 100) c)""";
 
     record Pair(UUID id, UUID renterId, UUID hostId, Instant openedAt, Instant activeAt) {
@@ -62,6 +60,10 @@ class Conversations {
             return thread.id();
         }
 
+        UUID account() {
+            return thread.account(me);
+        }
+
         UUID other() {
             return thread.account(me.other());
         }
@@ -71,7 +73,8 @@ class Conversations {
      * One message.
      *
      * @param kind {@code text}; {@code renamed}: the line "now @body" when the sender changed their username; or
-     *     {@code erased}: its sender's account was deleted, and its words with it
+     *     {@code erased}: no words, because its sender's account was deleted or ({@code deletedAt}) they deleted it
+     * @param replyTo the message it quotes, by id alone
      */
     record Line(
             UUID id,
@@ -79,14 +82,36 @@ class Conversations {
             String kind,
             String body,
             @Nullable UUID sessionId,
+            @Nullable UUID replyTo,
             Instant createdAt,
+            @Nullable Instant editedAt,
+            @Nullable Instant deletedAt,
             @Nullable Instant hiddenAt,
             long version) {}
 
     /** A session between them, for the chips: its id and the GPU it ran on, never the laptop's own name. */
     record SessionChip(UUID sessionId, @Nullable String gpu, Instant startedAt) {}
 
-    record Overview(Mine mine, @Nullable Line last, int unread, boolean blockedByMe, boolean blockedByThem) {}
+    /** How this side keeps the conversation; never shown to the other. */
+    record Kept(boolean pinned, @Nullable Instant mutedUntil, boolean archived, boolean markedUnread) {
+
+        static final Kept AS_IT_CAME = new Kept(false, null, false, false);
+    }
+
+    /**
+     * @param lastState {@code sent}, {@code delivered} or {@code seen}, when the last message is this side's
+     * @param readUpTo how far this side has read
+     */
+    record Overview(
+            Mine mine,
+            @Nullable Line last,
+            @Nullable String lastState,
+            @Nullable Instant lastSeenAt,
+            int unread,
+            @Nullable UUID readUpTo,
+            boolean blockedByMe,
+            boolean blockedByThem,
+            Kept kept) {}
 
     record Overviews(List<Overview> threads, @Nullable String nextCursor) {}
 
@@ -97,6 +122,8 @@ class Conversations {
     private final TransactionTemplate transactions;
     private final MessageLimits limits;
     private final MessageSeal seal;
+    private final MessageWords words;
+    private final Receipts receipts;
 
     Conversations(
             JdbcClient jdbc,
@@ -105,7 +132,9 @@ class Conversations {
             ApplicationEventPublisher events,
             TransactionTemplate transactions,
             MessageLimits limits,
-            MessageSeal seal) {
+            MessageSeal seal,
+            MessageWords words,
+            Receipts receipts) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.ids = ids;
@@ -113,6 +142,8 @@ class Conversations {
         this.transactions = transactions;
         this.limits = limits;
         this.seal = seal;
+        this.words = words;
+        this.receipts = receipts;
     }
 
     /**
@@ -184,104 +215,178 @@ class Conversations {
         return Optional.empty();
     }
 
-    /** {@code user}'s threads, the most recently active first, a page at a time. */
-    Overviews list(UUID user, @Nullable String cursor, int limit) {
+    /**
+     * {@code user}'s threads, the most recently active first, a page at a time: the archived ones, or the rest with the
+     * pinned ones ahead on the first page.
+     */
+    Overviews list(UUID user, @Nullable String cursor, int limit, boolean archived) {
         var after = Cursor.read(cursor);
-        var rows = jdbc.sql("""
-                        with x as (
-                            (select t.*, 'renter' as me from messaging.threads t
-                             where t.renter_id = :user and (t.active_at, t.id) < (:at, :id)
-                             order by t.active_at desc, t.id desc limit :n)
+        var filter = archived ? "k.archived_at is not null" : "k.archived_at is null and k.pinned_at is null";
+        var rows = overviews(user, filter, after, limit + 1);
+        var shown = rows.size() <= limit ? rows : rows.subList(0, limit);
+        var next = rows.size() <= limit
+                ? null
+                : Cursor.write(
+                        shown.getLast().mine().thread().activeAt(),
+                        shown.getLast().mine().id());
+        if (archived || (cursor != null && !cursor.isBlank())) {
+            return new Overviews(List.copyOf(shown), next);
+        }
+        var all = new ArrayList<>(
+                overviews(user, "k.archived_at is null and k.pinned_at is not null", Cursor.read(null), 10));
+        all.addAll(shown);
+        return new Overviews(all, next);
+    }
+
+    /** One thread's summary, as {@link #list} gives it. */
+    Overview overview(Mine mine) {
+        return overviews(mine.account(), "t.id = '" + mine.id() + "'::uuid", Cursor.read(null), 1)
+                .getFirst();
+    }
+
+    /** @param filter which of the person's threads, over {@code t} (the thread) and {@code k} (their settings) */
+    private List<Overview> overviews(UUID user, String filter, Cursor after, int limit) {
+        var side = """
+                (select t.*, '%1$s' as me, k.pinned_at, k.muted_until, k.archived_at, k.marked_unread_at
+                 from messaging.threads t
+                 left join messaging.thread_settings k on k.thread_id = t.id and k.side = '%1$s'
+                 where t.%1$s_id = :user and (t.active_at, t.id) < (:at, :id) and %2$s
+                 order by t.active_at desc, t.id desc limit :n)""";
+        return jdbc.sql("""
+                        with x as (%s
                             union all
-                            (select t.*, 'host' as me from messaging.threads t
-                             where t.host_id = :user and (t.active_at, t.id) < (:at, :id)
-                             order by t.active_at desc, t.id desc limit :n))
+                            %s)
                         select x.id, x.renter_id, x.host_id, x.opened_at, x.active_at, x.me,
+                               x.pinned_at, x.muted_until, x.archived_at, x.marked_unread_at,
                                l.id as last_id, l.sender as last_sender, l.kind as last_kind, l.body as last_body,
-                               l.body_sealed as last_body_sealed,
-                               l.session_id as last_session, l.created_at as last_at, l.version as last_version,
+                               l.body_sealed as last_body_sealed, l.session_id as last_session,
+                               l.created_at as last_at, l.edited_at as last_edited, l.deleted_at as last_deleted,
+                               l.version as last_version,
+                               r.last_read, od.last_delivered as their_delivered, os.up_to_id as their_seen,
+                               sm.seen_at as last_seen_at,
+                               coalesce(mp.seen_ticks, true) and coalesce(op.seen_ticks, true) as seen_shown,
                                %s as unread,
                                exists (select 1 from messaging.blocks b where b.thread_id = x.id and b.side = x.me)
                                    as blocked_by_me,
                                exists (select 1 from messaging.blocks b where b.thread_id = x.id and b.side <> x.me)
                                    as blocked_by_them
-                        from x left join lateral (
-                            select m.id, m.sender, m.kind, m.body, m.body_sealed, m.session_id, m.created_at, m.version
-                            from messaging.messages m where m.thread_id = x.id and m.hidden_at is null
+                        from x
+                        left join lateral (
+                            select m.id, m.sender, m.kind, m.body, m.body_sealed, m.session_id, m.created_at,
+                                   m.edited_at, m.deleted_at, m.version
+                            from messaging.messages m
+                            where m.thread_id = x.id and m.hidden_at is null
+                              and not exists (select 1 from messaging.removals g
+                                              where g.message_id = m.id and g.side = x.me)
                             order by m.id desc limit 1) l on true
-                        order by x.active_at desc, x.id desc limit :n""".formatted(UNREAD))
+                        left join messaging.read_positions r on r.thread_id = x.id and r.side = x.me
+                        left join messaging.delivered_positions od on od.thread_id = x.id and od.side <> x.me
+                        left join lateral (
+                            select s.up_to_id from messaging.seen_marks s
+                            where s.thread_id = x.id and s.side <> x.me order by s.up_to_id desc limit 1) os on true
+                        left join lateral (
+                            select s.seen_at from messaging.seen_marks s
+                            where s.thread_id = x.id and s.side <> x.me and s.up_to_id >= l.id and s.after_id < l.id
+                            limit 1) sm on true
+                        left join messaging.preferences mp on mp.user_id = :user
+                        left join messaging.preferences op
+                            on op.user_id = case when x.me = 'renter' then x.host_id else x.renter_id end
+                        order by x.active_at desc, x.id desc limit :n""".formatted(side.formatted("renter", filter), side.formatted("host", filter), UNREAD))
                 .param("user", user)
                 .param("at", Timestamp.from(after.at()))
                 .param("id", after.id())
-                .param("n", limit + 1)
+                .param("n", limit)
                 .param("none", NONE)
-                .query((rs, n) -> new Overview(
-                        new Mine(pair(rs, n), Party.of(rs.getString("me"))),
-                        rs.getObject("last_id") == null
-                                ? null
-                                : new Line(
-                                        rs.getObject("last_id", UUID.class),
-                                        Party.of(rs.getString("last_sender")),
-                                        rs.getString("last_kind"),
-                                        seal.open(
-                                                rs.getObject("id", UUID.class),
-                                                rs.getObject("last_id", UUID.class),
-                                                rs.getBytes("last_body_sealed"),
-                                                rs.getString("last_body")),
-                                        rs.getObject("last_session", UUID.class),
-                                        rs.getTimestamp("last_at").toInstant(),
-                                        null,
-                                        rs.getLong("last_version")),
-                        rs.getInt("unread"),
-                        rs.getBoolean("blocked_by_me"),
-                        rs.getBoolean("blocked_by_them")))
+                .query(this::overviewRow)
                 .list();
-        if (rows.size() <= limit) {
-            return new Overviews(rows, null);
-        }
-        var shown = rows.subList(0, limit);
-        var last = shown.getLast().mine().thread();
-        return new Overviews(List.copyOf(shown), Cursor.write(last.activeAt(), last.id()));
     }
 
-    /** One thread's summary, as {@link #list} gives it. */
-    Overview overview(Mine mine) {
-        var blocks = blocks(mine.id());
-        var last = messages(mine.id(), null, 1, false);
+    private Overview overviewRow(ResultSet rs, int n) throws SQLException {
+        var thread = pair(rs, n);
+        var mine = new Mine(thread, Party.of(rs.getString("me")));
+        Line last = null;
+        String state = null;
+        Instant seenAt = null;
+        var lastId = rs.getObject("last_id", UUID.class);
+        if (lastId != null) {
+            last = new Line(
+                    lastId,
+                    Party.of(rs.getString("last_sender")),
+                    rs.getString("last_kind"),
+                    seal.open(thread.id(), lastId, rs.getBytes("last_body_sealed"), rs.getString("last_body")),
+                    rs.getObject("last_session", UUID.class),
+                    null,
+                    rs.getTimestamp("last_at").toInstant(),
+                    instant(rs, "last_edited"),
+                    instant(rs, "last_deleted"),
+                    null,
+                    rs.getLong("last_version"));
+            if (last.sender() == mine.me() && last.kind().equals("text")) {
+                var seen = rs.getObject("their_seen", UUID.class);
+                var delivered = rs.getObject("their_delivered", UUID.class);
+                if (rs.getBoolean("seen_shown") && seen != null && seen.compareTo(lastId) >= 0) {
+                    state = "seen";
+                    seenAt = instant(rs, "last_seen_at");
+                } else {
+                    state = delivered != null && delivered.compareTo(lastId) >= 0 ? "delivered" : "sent";
+                }
+            }
+        }
+        var muted = instant(rs, "muted_until");
         return new Overview(
                 mine,
-                last.isEmpty() ? null : last.getFirst(),
-                unread(mine),
-                blocks.contains(mine.me()),
-                blocks.contains(mine.me().other()));
+                last,
+                state,
+                seenAt,
+                rs.getInt("unread"),
+                rs.getObject("last_read", UUID.class),
+                rs.getBoolean("blocked_by_me"),
+                rs.getBoolean("blocked_by_them"),
+                new Kept(
+                        rs.getTimestamp("pinned_at") != null,
+                        muted == null || !muted.isAfter(clock.instant()) ? null : muted,
+                        rs.getTimestamp("archived_at") != null,
+                        rs.getTimestamp("marked_unread_at") != null));
     }
+
+    private static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
+        var at = rs.getTimestamp(column);
+        return at == null ? null : at.toInstant();
+    }
+
+    private static final String LINE = """
+            select m.id, m.thread_id, m.sender, m.kind, m.body, m.body_sealed, m.session_id, m.reply_to, m.created_at,
+                   m.edited_at, m.deleted_at, m.hidden_at, m.version
+            from messaging.messages m""";
 
     /**
      * A page of the thread's messages, newest first, older than {@code before} when it's given. A person never sees a
-     * hidden one; an admin reading a reported thread does ({@code withHidden}).
+     * hidden one, nor one they deleted for themselves; an admin reading a reported thread sees all ({@code viewer}
+     * null).
      */
-    List<Line> messages(UUID threadId, @Nullable UUID before, int limit, boolean withHidden) {
-        return jdbc.sql("""
-                        select id, thread_id, sender, kind, body, body_sealed, session_id, created_at, hidden_at, version
-                        from messaging.messages
-                        where thread_id = :thread and id < :before and (:hidden or hidden_at is null)
-                        order by id desc limit :n""")
+    List<Line> messages(UUID threadId, @Nullable UUID before, int limit, @Nullable Party viewer) {
+        var sees = viewer == null
+                ? ""
+                : " and m.hidden_at is null and not exists (select 1 from messaging.removals g"
+                        + " where g.message_id = m.id and g.side = '" + viewer.value() + "')";
+        return jdbc.sql(LINE + " where m.thread_id = :thread and m.id < :before" + sees
+                        + " order by m.id desc limit :n")
                 .param("thread", threadId)
                 .param("before", before == null ? new UUID(-1, -1) : before)
-                .param("hidden", withHidden)
                 .param("n", limit)
                 .query(this::line)
                 .list();
     }
 
-    /** One of the thread's messages that its people can see: not hidden. */
-    Optional<Line> message(UUID threadId, UUID messageId) {
-        return jdbc.sql("""
-                        select id, thread_id, sender, kind, body, body_sealed, session_id, created_at, hidden_at, version
-                        from messaging.messages
-                        where thread_id = :thread and id = :id and hidden_at is null""")
-                .param("thread", threadId)
+    /** One of the thread's messages that this side can see: not hidden, and not deleted for themselves. */
+    Optional<Line> message(Mine mine, UUID messageId) {
+        return jdbc.sql(LINE + " " + """
+                         where m.thread_id = :thread and m.id = :id and m.hidden_at is null
+                           and not exists (select 1 from messaging.removals g
+                                           where g.message_id = m.id and g.side = :side)""")
+                .param("thread", mine.id())
                 .param("id", messageId)
+                .param("side", mine.me().value())
                 .query(this::line)
                 .optional();
     }
@@ -327,87 +432,79 @@ class Conversations {
         return found;
     }
 
-    /** How many of the other side's messages this side hasn't read, up to 100. */
-    int unread(Mine mine) {
-        return jdbc.sql("select " + UNREAD + " from (select :id as id, :me as me) x")
-                .param("id", mine.id())
-                .param("me", mine.me().value())
-                .param("none", NONE)
-                .query(Integer.class)
-                .single();
-    }
-
-    /** Every thread's unread messages together, for the nav, up to 99. */
+    /**
+     * Every thread's unread messages together, for the nav, up to 99. A muted conversation adds nothing; one marked
+     * unread adds at least one.
+     */
     int unreadTotal(UUID user) {
         var total = jdbc.sql("""
-                        select coalesce(sum(%s), 0) from (
-                            select t.id, case when t.renter_id = :user then 'renter' else 'host' end as me
-                            from messaging.threads t where t.renter_id = :user or t.host_id = :user) x""".formatted(UNREAD))
+                        select coalesce(sum(case when coalesce(k.muted_until > :now, false) then 0
+                                   else greatest(%s, case when k.marked_unread_at is null then 0 else 1 end) end), 0)
+                        from (select t.id, case when t.renter_id = :user then 'renter' else 'host' end as me
+                              from messaging.threads t where t.renter_id = :user or t.host_id = :user) x
+                        left join messaging.thread_settings k on k.thread_id = x.id and k.side = x.me""".formatted(UNREAD))
                 .param("user", user)
+                .param("now", Timestamp.from(clock.instant()))
                 .param("none", NONE)
                 .query(Long.class)
                 .single();
         return (int) Math.min(total, 99);
     }
 
-    /**
-     * Sends a message: refused while either side blocks, while the sender is restricted, over the limits, or when it
-     * looks like contact details, which stay on IdleO. The message and its {@link MessageSent} commit together.
-     */
-    Line send(Mine mine, UUID sender, String typed, @Nullable UUID sessionId) {
-        var body = typed.strip();
-        if (body.isEmpty()) {
-            throw ApiProblem.invalid("body", "Write something to send.");
-        }
-        if (body.codePointCount(0, body.length()) > LONGEST) {
-            throw ApiProblem.invalid("body", "A message is at most " + LONGEST + " characters.");
-        }
-        if (!blocks(mine.id()).isEmpty()) {
+    /** One sender's writes one at a time, so two at once can't both slip past a limit or a check. */
+    void lock(UUID sender) {
+        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                .param("key", "messages:" + sender)
+                .query()
+                .listOfRows();
+    }
+
+    /** Refuses to write here while either side blocks or while Trust &amp; Safety has restricted the writer. */
+    void requireMayWrite(Mine mine, UUID writer) {
+        var blocks = blocks(mine.id());
+        if (!blocks.isEmpty()) {
             throw ApiProblem.of(
                     Problem.MESSAGES_BLOCKED,
-                    blocks(mine.id()).contains(mine.me())
+                    blocks.contains(mine.me())
                             ? "You blocked them. Unblock them to send a message."
                             : "They can't be sent messages here any more.");
         }
-        restrictedUntil(sender).ifPresent(until -> {
+        restrictedUntil(writer).ifPresent(until -> {
             throw ApiProblem.of(
                     Problem.MESSAGES_RESTRICTED,
                     "Your messages are restricted for now. You can still read them.",
                     "until",
                     until.toString());
         });
-        ContactHandles.find(body).ifPresent(kind -> {
-            throw ApiProblem.of(
-                    Problem.MESSAGE_HOLDS_CONTACT_DETAILS,
-                    "Contact details and payments stay on IdleO. Take out the "
-                            + switch (kind) {
-                                case PHONE -> "phone number";
-                                case EMAIL -> "email address";
-                                case UPI -> "UPI ID";
-                                case PAYMENT -> "payment details";
-                                case MESSAGING_APP -> "other messaging app";
-                            }
-                            + " and send it again.",
-                    "kind",
-                    kind.name().toLowerCase(java.util.Locale.ROOT));
-        });
+    }
+
+    /**
+     * Sends a message: refused while either side blocks, while the sender is restricted, over the limits, or when it
+     * looks like contact details, which stay on IdleO. The message and its {@link MessageSent} commit together.
+     */
+    Line send(Mine mine, UUID sender, String typed, @Nullable UUID sessionId, @Nullable UUID replyTo) {
+        requireMayWrite(mine, sender);
+        var body = words.clean(typed);
         if (sessionId != null
                 && chips(mine.id()).stream().noneMatch(chip -> chip.sessionId().equals(sessionId))) {
             throw ApiProblem.invalid("sessionId", "That session isn't one between you.");
         }
+        if (replyTo != null
+                && message(mine, replyTo)
+                        .filter(quoted -> quoted.kind().equals("text"))
+                        .isEmpty()) {
+            throw ApiProblem.invalid("replyTo", "That message can't be replied to.");
+        }
         return transactions.execute(status -> {
-            // One sender's sends one at a time, so two at once can't both slip under a limit.
-            jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
-                    .param("key", "messages:" + sender)
-                    .query()
-                    .listOfRows();
+            lock(sender);
             var now = clock.instant();
             limits.check(sender, mine.id(), now);
+            words.checkSplit(mine.id(), sender, body, null, now);
             var id = ids.newId();
             jdbc.sql("""
                             insert into messaging.messages
-                                (id, thread_id, sender, sender_id, body_sealed, session_id, created_at)
-                            values (:id, :thread, :sender, :sender_id, :sealed, :session, :now)""")
+                                (id, thread_id, sender, sender_id, body_sealed, session_id, reply_to, created_at)
+                            values (:id, :thread, :sender, :sender_id, :sealed, :session, :reply, :now)""")
                     .param("id", id)
                     .param("thread", mine.id())
                     .param("sender", mine.me().value())
@@ -415,21 +512,28 @@ class Conversations {
                     // Checked for contact details above, then sealed: the words are never in the database plain.
                     .param("sealed", seal.seal(mine.id(), id, body))
                     .param("session", sessionId)
+                    .param("reply", replyTo)
                     .param("now", Timestamp.from(now))
                     .update();
             jdbc.sql("update messaging.threads set active_at = :now where id = :thread")
                     .param("now", Timestamp.from(now))
                     .param("thread", mine.id())
                     .update();
-            // What you sent, you've read.
-            read(mine, id, now);
+            // A new message brings an archived conversation back, for a side that hasn't muted it.
+            jdbc.sql("""
+                            update messaging.thread_settings set archived_at = null, updated_at = :now
+                            where thread_id = :thread and archived_at is not null
+                              and coalesce(muted_until <= :now, true)""")
+                    .param("thread", mine.id())
+                    .param("now", Timestamp.from(now))
+                    .update();
             events.publishEvent(new MessageSent(id, mine.id(), sender, mine.other(), sessionId, now));
-            return new Line(id, mine.me(), "text", body, sessionId, now, null, 0);
+            return new Line(id, mine.me(), "text", body, sessionId, replyTo, now, null, null, null, 0);
         });
     }
 
-    /** Marks the thread read up to {@code upTo}, one of its messages; a position never moves back. */
-    void markRead(Mine mine, UUID upTo) {
+    /** Marks the thread read up to {@code upTo}, one of its messages; see {@link Receipts#read}. */
+    boolean markRead(Mine mine, UUID upTo) {
         var inThread = jdbc.sql(
                         "select exists (select 1 from messaging.messages where id = :id and thread_id = :thread)")
                 .param("id", upTo)
@@ -439,21 +543,13 @@ class Conversations {
         if (!inThread) {
             throw ApiProblem.invalid("upTo", "That message isn't in this conversation.");
         }
-        read(mine, upTo, clock.instant());
-    }
-
-    private void read(Mine mine, UUID upTo, Instant now) {
-        jdbc.sql("""
-                        insert into messaging.read_positions (thread_id, side, last_read, read_at)
-                        values (:thread, :side, :id, :now)
-                        on conflict (thread_id, side) do update
-                        set last_read = greatest(messaging.read_positions.last_read, excluded.last_read),
-                            read_at = excluded.read_at""")
-                .param("thread", mine.id())
-                .param("side", mine.me().value())
-                .param("id", upTo)
-                .param("now", Timestamp.from(now))
-                .update();
+        return transactions.execute(status -> {
+            var changed = receipts.read(mine, upTo, !blocks(mine.id()).isEmpty(), clock.instant());
+            if (changed) {
+                changedQuietly(mine.id());
+            }
+            return changed;
+        });
     }
 
     void block(Mine mine) {
@@ -580,7 +676,7 @@ class Conversations {
     }
 
     /** A change the open screens should see that isn't activity: the thread keeps its place in the lists. */
-    private void changedQuietly(UUID threadId) {
+    void changedQuietly(UUID threadId) {
         jdbc.sql("update messaging.threads set version = version + 1 where id = :thread")
                 .param("thread", threadId)
                 .update();
@@ -596,7 +692,6 @@ class Conversations {
     }
 
     Line line(ResultSet rs, int n) throws SQLException {
-        var hidden = rs.getTimestamp("hidden_at");
         var id = rs.getObject("id", UUID.class);
         return new Line(
                 id,
@@ -604,8 +699,11 @@ class Conversations {
                 rs.getString("kind"),
                 seal.open(rs.getObject("thread_id", UUID.class), id, rs.getBytes("body_sealed"), rs.getString("body")),
                 rs.getObject("session_id", UUID.class),
+                rs.getObject("reply_to", UUID.class),
                 rs.getTimestamp("created_at").toInstant(),
-                hidden == null ? null : hidden.toInstant(),
+                instant(rs, "edited_at"),
+                instant(rs, "deleted_at"),
+                instant(rs, "hidden_at"),
                 rs.getLong("version"));
     }
 

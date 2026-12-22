@@ -1,5 +1,7 @@
 package com.idleo.controlplane.messaging.internal;
 
+import static java.util.stream.Collectors.toList;
+
 import com.idleo.controlplane.AccountWarnings;
 import com.idleo.controlplane.AdminList;
 import com.idleo.controlplane.AdminListing;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -132,7 +135,23 @@ class AdminMessageReportsController {
             AdminMessagesParty host,
             long version) {}
 
-    /** One message, hidden ones too, with the version that hiding it needs. */
+    /** A side's reaction to a message. */
+    record AdminMessageReaction(String side, String emoji) {}
+
+    /**
+     * Words a message had before its writer changed them ({@code edited}) or deleted it for both ({@code deleted}).
+     *
+     * @param replacedAt when they stopped being shown
+     */
+    record AdminMessageVersion(String why, String body, Instant replacedAt) {}
+
+    /**
+     * One message, hidden and deleted ones too, with the version that hiding it needs.
+     *
+     * @param body its words now; empty once deleted or erased
+     * @param replyTo the message it quotes
+     * @param versions what it said before, oldest first; deleted words are emptied 30 days after, unless a report is open
+     */
     record AdminThreadMessage(
             UUID id,
             String sender,
@@ -142,7 +161,12 @@ class AdminMessageReportsController {
             Instant createdAt,
             @Nullable Instant hiddenAt,
             boolean reported,
-            long version) {}
+            long version,
+            @Nullable Instant editedAt,
+            @Nullable Instant deletedAt,
+            @Nullable UUID replyTo,
+            List<AdminMessageReaction> reactions,
+            List<AdminMessageVersion> versions) {}
 
     /** The sessions between them, and what was written, newest first. */
     record AdminMessageThread(UUID id, List<Conversations.SessionChip> sessions, List<AdminThreadMessage> messages) {}
@@ -176,6 +200,7 @@ class AdminMessageReportsController {
     private final AccountWarnings warnings;
     private final MessageStreams streams;
     private final PersonalDataAccess accessLog;
+    private final MessageSeal seal;
 
     AdminMessageReportsController(
             JdbcClient jdbc,
@@ -187,7 +212,8 @@ class AdminMessageReportsController {
             AuditTrail audit,
             AccountWarnings warnings,
             MessageStreams streams,
-            PersonalDataAccess accessLog) {
+            PersonalDataAccess accessLog,
+            MessageSeal seal) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.transactions = transactions;
@@ -198,6 +224,7 @@ class AdminMessageReportsController {
         this.warnings = warnings;
         this.streams = streams;
         this.accessLog = accessLog;
+        this.seal = seal;
     }
 
     /** Filters: {@code state} open or resolved, {@code reason}, {@code user} either side. */
@@ -258,7 +285,7 @@ class AdminMessageReportsController {
     }
 
     /**
-     * The reported thread, hidden messages too: in both people's access log, with the admin and their reason, before
+     * The reported thread, hidden, edited and deleted messages too: in both people's access log, with the admin and their reason, before
      * anything is shown. Every reading is logged, the same admin's again too. Its answer is never kept for a repeat
      * ({@code shownOnce}): the words stay sealed at rest (ADR 0079), and a repeat can't be answered without the log.
      */
@@ -276,7 +303,9 @@ class AdminMessageReportsController {
                 accessLog.read(
                         admin, person, "message_thread", report.threadId().toString(), request.reason());
             }
-            var lines = conversations.messages(report.threadId(), null, 200, true);
+            var lines = conversations.messages(report.threadId(), null, 200, null);
+            var reactions = reactions(report.threadId());
+            var versions = versions(report.threadId());
             return new AdminMessageThread(
                     report.threadId(),
                     conversations.chips(report.threadId()),
@@ -290,9 +319,50 @@ class AdminMessageReportsController {
                                     line.createdAt(),
                                     line.hiddenAt(),
                                     line.id().equals(report.messageId()),
-                                    line.version()))
+                                    line.version(),
+                                    line.editedAt(),
+                                    line.deletedAt(),
+                                    line.replyTo(),
+                                    reactions.getOrDefault(line.id(), List.of()),
+                                    versions.getOrDefault(line.id(), List.of())))
                             .toList());
         });
+    }
+
+    private Map<UUID, List<AdminMessageReaction>> reactions(UUID threadId) {
+        return jdbc
+                .sql("select message_id, side, emoji from messaging.reactions where thread_id = :thread"
+                        + " order by reacted_at")
+                .param("thread", threadId)
+                .query((rs, n) -> Map.entry(
+                        rs.getObject("message_id", UUID.class),
+                        new AdminMessageReaction(rs.getString("side"), rs.getString("emoji"))))
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, toList())));
+    }
+
+    private Map<UUID, List<AdminMessageVersion>> versions(UUID threadId) {
+        return jdbc
+                .sql("select id, message_id, why, body_sealed, replaced_at from messaging.message_versions"
+                        + " where thread_id = :thread order by replaced_at, id")
+                .param("thread", threadId)
+                .query((rs, n) -> {
+                    var message = rs.getObject("message_id", UUID.class);
+                    return Map.entry(
+                            message,
+                            new AdminMessageVersion(
+                                    rs.getString("why"),
+                                    seal.openVersion(
+                                            threadId,
+                                            message,
+                                            rs.getObject("id", UUID.class),
+                                            rs.getBytes("body_sealed")),
+                                    rs.getTimestamp("replaced_at").toInstant()));
+                })
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, toList())));
     }
 
     /** Hides one message of the reported thread from both sides; it's kept for the report and an appeal. */

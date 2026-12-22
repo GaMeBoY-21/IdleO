@@ -38,6 +38,19 @@ class MessageSeal {
         return plain == null ? "" : plain;
     }
 
+    /** A version's words: bound to the version too, so it can't be passed off as the message itself. */
+    byte[] sealVersion(UUID threadId, UUID messageId, UUID versionId, String body) {
+        return sealer.seal(version(threadId, messageId, versionId), body);
+    }
+
+    String openVersion(UUID threadId, UUID messageId, UUID versionId, byte[] sealed) {
+        return sealer.open(version(threadId, messageId, versionId), sealed);
+    }
+
+    private static String version(UUID threadId, UUID messageId, UUID versionId) {
+        return "messaging.message_versions/" + threadId + "/" + messageId + "/" + versionId;
+    }
+
     /**
      * What a send's Idempotency-Key record knows the request by: keyed, so a short message ("ok", "thanks") can't be
      * found from its hash by trying words.

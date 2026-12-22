@@ -33,6 +33,11 @@ import org.springframework.web.servlet.HandlerMapping;
  * limits.username-checks-per-minute} (20) and {@code -per-hour} (120) as well, so names can't be listed by guessing
  * (ADR 0077).
  *
+ * <p>Messages are a conversation, not a page: an app reads them again at every new one and says it is being typed at
+ * (ADR 0082), so reading them ({@code limits.message-reads-per-minute}), saying an app has them or is in use
+ * ({@code -acks-}), typing ({@code typing-}), reacting ({@code -reactions-}), editing ({@code -edits-}) and searching
+ * ({@code -searches-per-minute}) are each counted per person against a limit of their own, apart from everything else.
+ *
  * <p>Which call a request is comes from the route it reached ({@link HandlerMapping#BEST_MATCHING_PATTERN_ATTRIBUTE}),
  * never from the spelling of its path, so a percent-encoded path is counted like the plain one.
  *
@@ -51,6 +56,13 @@ class RequestLimits implements HandlerInterceptor {
     private static final String SUPPORT_REPLIES = "/v1/support/tickets/{id}/messages";
     private static final String WAITLIST = "/v1/public/country-waitlist";
     private static final String USERNAME_CHECKS = "/v1/usernames/{name}/availability";
+    private static final String MESSAGES = "/v1/messages/";
+    private static final String TYPING = "/v1/messages/threads/{id}/typing";
+    private static final String DELIVERED = "/v1/messages/delivered";
+    private static final String ACTIVE = "/v1/messages/active";
+    private static final String REACTION = "/v1/messages/threads/{id}/messages/{messageId}/reaction";
+    private static final String MESSAGE = "/v1/messages/threads/{id}/messages/{messageId}";
+    private static final String MESSAGE_SEARCH = "/v1/messages/threads/{id}/search";
     private static final Duration MINUTE = Duration.ofMinutes(1);
     private static final Duration HOUR = Duration.ofHours(1);
 
@@ -81,6 +93,8 @@ class RequestLimits implements HandlerInterceptor {
             check("vitals:ip:" + request.getRemoteAddr(), MINUTE, limits.vitalsPerMinute(), now);
         } else if (route.equals(ADMIN_SEARCH)) {
             check("admin-searches:" + who, MINUTE, limits.adminSearchesPerMinute(), now);
+        } else if (route.startsWith(MESSAGES) && checkMessages(request.getMethod(), route, who, now)) {
+            // Counted against one of messages' own limits.
         } else {
             check("requests:" + who, MINUTE, limits.requestsPerMinute(), now);
         }
@@ -97,6 +111,26 @@ class RequestLimits implements HandlerInterceptor {
         }
         if (request.getMethod().equals("POST") && route.equals(HOST_LINKS)) {
             check("host-links:ip:" + request.getRemoteAddr(), HOUR, limits.hostLinksPerHour(), now);
+        }
+        return true;
+    }
+
+    /** Whether this is a messages call with a limit of its own, having counted it there. */
+    private boolean checkMessages(String method, String route, String who, Instant now) {
+        if (method.equals("GET")) {
+            check("message-reads:" + who, MINUTE, limits.messageReadsPerMinute(), now);
+        } else if (route.equals(DELIVERED) || route.equals(ACTIVE)) {
+            check("message-acks:" + who, MINUTE, limits.messageAcksPerMinute(), now);
+        } else if (route.equals(TYPING)) {
+            check("typing:" + who, MINUTE, limits.typingPerMinute(), now);
+        } else if (route.equals(REACTION)) {
+            check("message-reactions:" + who, MINUTE, limits.messageReactionsPerMinute(), now);
+        } else if (route.equals(MESSAGE) && method.equals("PATCH")) {
+            check("message-edits:" + who, MINUTE, limits.messageEditsPerMinute(), now);
+        } else if (route.equals(MESSAGE_SEARCH)) {
+            check("message-searches:" + who, MINUTE, limits.messageSearchesPerMinute(), now);
+        } else {
+            return false;
         }
         return true;
     }

@@ -56,6 +56,8 @@ import tools.jackson.databind.json.JsonMapper;
  *       session on A sees what its agent reports to B (ADR 0019);
  *   <li>a request limit counts across both, not per instance (ADR 0025), and so does the cap on a renter's open event
  *       streams (ADR 0019);
+ *   <li>someone writing or typing on B reaches the other person's stream on A at once, and the ticks come back the
+ *       other way (ADR 0082);
  *   <li>after Valkey loses its data (a restart), presence is unknown, never offline, until agents heartbeat.
  * </ul>
  */
@@ -393,6 +395,93 @@ class TwoInstancesTests {
         } finally {
             host.disconnect();
         }
+    }
+
+    @Test
+    void typingAndTicksOnOneInstanceReachTheOtherPersonsStreamOnTheOtherAtOnce() throws Exception {
+        var renter = TestUsers.signUp(a.mvc());
+        var host = TestUsers.signUp(a.mvc());
+        var jdbc = a.bean(JdbcTemplate.class);
+        var thread = UUID.randomUUID();
+        jdbc.update(
+                "insert into messaging.threads (id, renter_id, host_id, opened_at, active_at, version)"
+                        + " values (?, ?, ?, now(), now(), 0)",
+                thread,
+                renter.id(),
+                host.id());
+        TestFlags.runAll(a.context());
+        TestFlags.runAll(b.context());
+        var watching = messageStream(a, renter);
+        var theirs = messageStream(a, host);
+        awaitEvent(watching, "messages", data -> data.contains("\"arrived\":[]"));
+        awaitEvent(theirs, "messages", data -> data.contains("\"arrived\":[]"));
+
+        // Each well within the streams' own 3 s re-read: the hint carried it.
+        var soon = Duration.ofSeconds(2);
+        var started = System.nanoTime();
+        assertThat(b.mvc()
+                        .perform(post("/v1/messages/threads/" + thread + "/typing")
+                                .header("Authorization", host.bearer())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"typing\":true}"))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus())
+                .isEqualTo(204);
+        awaitEvent(watching, "typing", data -> data.contains(thread.toString()));
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(soon);
+
+        started = System.nanoTime();
+        var sent = b.mvc()
+                .perform(post("/v1/messages/threads/" + thread + "/messages")
+                        .header("Authorization", host.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"The laptop is on\"}"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        var message = JSON.readTree(sent).get("id").asString();
+        awaitEvent(watching, "messages", data -> data.contains("\"upTo\":\"" + message));
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(soon);
+
+        // The renter's app says it has it: the host's stream, on A, hears, and the tick is there to read.
+        var before = EventStreams.events(theirs).size();
+        started = System.nanoTime();
+        b.mvc()
+                .perform(post("/v1/messages/delivered")
+                        .header("Authorization", renter.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"positions\":[{\"threadId\":\"" + thread + "\",\"upTo\":\"" + message + "\"}]}"))
+                .andExpect(status().isNoContent());
+        org.awaitility.Awaitility.await()
+                .atMost(WAIT)
+                .until(() -> EventStreams.events(theirs).size() > before);
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(soon);
+        assertThat(a.mvc()
+                        .perform(get("/v1/messages/threads/" + thread + "/messages")
+                                .header("Authorization", host.bearer()))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .contains("\"state\":\"delivered\"");
+    }
+
+    private static MvcResult messageStream(Instance instance, TestUser user) throws Exception {
+        return instance.mvc()
+                .perform(get("/v1/messages/events")
+                        .header("Authorization", user.bearer())
+                        .accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+    }
+
+    private static void awaitEvent(MvcResult stream, String name, java.util.function.Predicate<String> holds) {
+        org.awaitility.Awaitility.await()
+                .atMost(WAIT)
+                .pollInterval(Duration.ofMillis(20))
+                .until(() -> EventStreams.events(stream).stream()
+                        .anyMatch(event -> event.name().equals(name) && holds.test(event.data())));
     }
 
     private static org.springframework.test.web.servlet.ResultActions openStream(

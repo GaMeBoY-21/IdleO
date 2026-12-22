@@ -20,7 +20,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * The email about unread messages (ADR 0078): once someone's messages have waited unread for a while, the notifications
  * module is told ({@link MessagesWaiting}, through the outbox), and emails them if they want it. At most once an hour for
- * each thread, and only for messages that came after the last email.
+ * each thread, and only for messages that came after the last email. None about a conversation the person muted.
  */
 @Component
 @EnableConfigurationProperties(MessageDigests.Properties.class)
@@ -81,18 +81,22 @@ class MessageDigests {
                         select x.thread_id, x.side, x.recipient, x.sender, u.n, u.first
                         from x
                         left join messaging.digests d on d.thread_id = x.thread_id and d.side = x.side
+                        left join messaging.thread_settings k on k.thread_id = x.thread_id and k.side = x.side
                         cross join lateral (
                             select count(*) as n, (array_agg(m.id order by m.id))[1] as first,
                                    min(m.created_at) as oldest, max(m.created_at) as newest
                             from messaging.messages m
                             where m.thread_id = x.thread_id and m.sender <> x.side and m.kind = 'text'
                               and m.hidden_at is null
+                              and not exists (select 1 from messaging.removals g
+                                              where g.message_id = m.id and g.side = x.side)
                               and m.id > coalesce((select r.last_read from messaging.read_positions r
                                                    where r.thread_id = x.thread_id and r.side = x.side), :none)) u
-                        where u.n > 0 and u.oldest < :quiet
+                        where u.n > 0 and u.oldest < :quiet and coalesce(k.muted_until, '-infinity') <= :now
                           and u.newest > coalesce(d.sent_at, '-infinity'::timestamptz)
                           and coalesce(d.sent_at, '-infinity'::timestamptz) < :hour_ago""")
                 .param("recent", Timestamp.from(now.minus(Duration.ofDays(2))))
+                .param("now", Timestamp.from(now))
                 .param("none", new UUID(0, 0))
                 .param("quiet", Timestamp.from(now.minus(properties.unreadFor())))
                 .param("hour_ago", Timestamp.from(now.minus(AT_MOST_EVERY)))

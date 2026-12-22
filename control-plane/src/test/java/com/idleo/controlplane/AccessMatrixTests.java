@@ -111,6 +111,11 @@ class AccessMatrixTests {
             Map.entry("POST /v1/messages/threads/{id}/messages", "{\"body\":\"not yours\"}"),
             Map.entry("POST /v1/messages/threads/{id}/read", "{\"upTo\":\"" + UUID.randomUUID() + "\"}"),
             Map.entry("POST /v1/messages/threads/{id}/reports", "{\"reason\":\"other\"}"),
+            Map.entry("POST /v1/messages/threads/{id}/typing", "{\"typing\":true}"),
+            Map.entry("PATCH /v1/messages/threads/{id}/messages/{messageId}", "{\"body\":\"not yours\"}"),
+            Map.entry("PUT /v1/messages/threads/{id}/messages/{messageId}/reaction", "{\"emoji\":\"👍\"}"),
+            Map.entry("POST /v1/messages/threads/{id}/search", "{\"q\":\"not yours\"}"),
+            Map.entry("PUT /v1/messages/threads/{id}/settings", "{\"pinned\":true}"),
             Map.entry(
                     "POST /v1/wallet/topups/{id}/confirm",
                     "{\"razorpayPaymentId\":\"pay_x\",\"razorpayOrderId\":\"order_x\",\"razorpaySignature\":\"x\"}"));

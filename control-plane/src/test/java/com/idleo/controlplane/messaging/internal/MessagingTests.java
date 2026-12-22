@@ -256,7 +256,7 @@ class MessagingTests {
         send(
                         host,
                         thread,
-                        "x".repeat(Conversations.LONGEST + 1),
+                        "x".repeat(MessageWords.LONGEST + 1),
                         UUID.randomUUID().toString())
                 .andExpect(status().isBadRequest());
         assertThat(unread(renter)).isZero();
@@ -266,11 +266,11 @@ class MessagingTests {
     void aNewAccountSendsFewerAMinuteAndIsToldWhenToTryAgain() throws Exception {
         var newcomer = TestUsers.signUpLasting(mvc, Duration.ofDays(30));
         var thread = threadOf(newcomer, ranSession(newcomer.id(), machine));
-        for (var n = 1; n <= 3; n++) {
+        for (var n = 1; n <= 8; n++) {
             send(newcomer, thread, "Question " + n, UUID.randomUUID().toString())
                     .andExpect(status().isCreated());
         }
-        var refused = send(newcomer, thread, "Question 4", UUID.randomUUID().toString())
+        var refused = send(newcomer, thread, "Question nine", UUID.randomUUID().toString())
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.type").value("/problems/too-many-messages"))
                 .andReturn()
@@ -278,11 +278,11 @@ class MessagingTests {
         assertThat(Long.parseLong(refused.getHeader("Retry-After"))).isBetween(1L, 60L);
 
         // The host, past their first week, has more room.
-        for (var n = 1; n <= 4; n++) {
+        for (var n = 1; n <= 9; n++) {
             send(host, thread, "Answer " + n, UUID.randomUUID().toString()).andExpect(status().isCreated());
         }
         clock.advance(Duration.ofMinutes(1).plusSeconds(1));
-        send(newcomer, thread, "Question 4", UUID.randomUUID().toString()).andExpect(status().isCreated());
+        send(newcomer, thread, "Question nine", UUID.randomUUID().toString()).andExpect(status().isCreated());
     }
 
     @Test
@@ -432,6 +432,15 @@ class MessagingTests {
         send(host, thread, "Your job finished early", UUID.randomUUID().toString())
                 .andExpect(status().isCreated());
         send(renter, thread, "Thanks, all good", UUID.randomUUID().toString()).andExpect(status().isCreated());
+        var latest = jdbc.queryForObject(
+                "select id from messaging.messages where thread_id = ? and sender = 'host' order by id desc limit 1",
+                UUID.class,
+                thread);
+        mvc.perform(post("/v1/messages/threads/" + thread + "/read")
+                        .header("Authorization", renter.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"upTo\":\"" + latest + "\"}"))
+                .andExpect(status().isNoContent());
 
         // A rename is one line from their side, once, however often the event comes.
         conversations.renamed(host.id(), "new.name");

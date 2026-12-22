@@ -9643,6 +9643,40 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - waysIn
+  /v1/messages/active:
+    post:
+      operationId: messageSignalsActive
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageSignals
+  /v1/messages/delivered:
+    post:
+      operationId: messageSignalsDelivered
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkDeliveredRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageSignals
   /v1/messages/events:
     get:
       operationId: messagesEvents
@@ -9653,10 +9687,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessagesEvent"
           description: "Server-Sent Events. `event: messages` carries the unread count\
-            \ (MessagesEvent): sent on connect, then whenever a thread of the caller's\
-            \ changes; read the threads again then. A comment line keeps a quiet stream\
-            \ open. The stream closes after 10 minutes: reconnect with a fresh token.\
-            \ At most 4 open at once (too-many-streams)."
+            \ and what no app of the caller's has acknowledged (MessagesEvent): sent\
+            \ on connect, then whenever a thread of the caller's changes; read the\
+            \ threads again then. `event: typing` carries {\"threads\":[{\"threadId\"\
+            ,\"forMillis\"}]}, the conversations someone is typing in now. A comment\
+            \ line keeps a quiet stream open. The stream closes after 10 minutes:\
+            \ reconnect with a fresh token. At most 4 open at once (too-many-streams)."
         default:
           content:
             application/problem+json:
@@ -9665,6 +9701,47 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+  /v1/messages/preferences:
+    get:
+      operationId: messageSignalsPreferences
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessagePreferences"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageSignals
+    put:
+      operationId: messageSignalsSave
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessagePreferences"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessagePreferences"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageSignals
   /v1/messages/sessions/{sessionId}:
     get:
       operationId: messagesForSession
@@ -9708,6 +9785,12 @@ paths:
           default: 30
           maximum: 100
           minimum: 1
+      - in: query
+        name: archived
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         "200":
           content:
@@ -9875,6 +9958,142 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+  /v1/messages/threads/{id}/messages/{messageId}:
+    delete:
+      operationId: messageActionsDelete
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: everyone
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageActions
+    patch:
+      operationId: messageActionsEdit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadMessage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageActions
+  /v1/messages/threads/{id}/messages/{messageId}/reaction:
+    delete:
+      operationId: messageActionsUnreact
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadMessage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageActions
+    put:
+      operationId: messageActionsReact
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadMessage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageActions
   /v1/messages/threads/{id}/read:
     post:
       operationId: messagesMarkRead
@@ -9941,6 +10160,95 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+  /v1/messages/threads/{id}/search:
+    post:
+      operationId: messageActionsSearch
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchMessagesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSearchResults"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageActions
+  /v1/messages/threads/{id}/settings:
+    put:
+      operationId: messageActionsKeep
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageThread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageActions
+  /v1/messages/threads/{id}/typing:
+    post:
+      operationId: messageSignalsTyping
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TypingRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - messageSignals
   /v1/messages/unread:
     get:
       operationId: messagesUnread
@@ -14712,6 +15020,16 @@ components:
             $ref: "#/components/schemas/AdminMentionable"
       required:
       - admins
+    AdminMessageReaction:
+      type: object
+      properties:
+        emoji:
+          type: string
+        side:
+          type: string
+      required:
+      - emoji
+      - side
     AdminMessageReport:
       type: object
       properties:
@@ -14843,6 +15161,20 @@ components:
       - id
       - messages
       - sessions
+    AdminMessageVersion:
+      type: object
+      properties:
+        body:
+          type: string
+        replacedAt:
+          type: string
+          format: date-time
+        why:
+          type: string
+      required:
+      - body
+      - replacedAt
+      - why
     AdminMessagesParty:
       type: object
       properties:
@@ -17458,6 +17790,16 @@ components:
         createdAt:
           type: string
           format: date-time
+        deletedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        editedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         hiddenAt:
           type:
           - string
@@ -17468,6 +17810,15 @@ components:
           format: uuid
         kind:
           type: string
+        reactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMessageReaction"
+        replyTo:
+          type:
+          - string
+          - "null"
+          format: uuid
         reported:
           type: boolean
         sender:
@@ -17480,14 +17831,20 @@ components:
         version:
           type: integer
           format: int64
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminMessageVersion"
       required:
       - body
       - createdAt
       - id
       - kind
+      - reactions
       - reported
       - sender
       - version
+      - versions
     AdminTicket:
       type: object
       properties:
@@ -18115,6 +18472,25 @@ components:
           minimum: 1
       required:
       - name
+    ArrivedMessage:
+      type: object
+      properties:
+        from:
+          type:
+          - string
+          - "null"
+        muted:
+          type: boolean
+        threadId:
+          type: string
+          format: uuid
+        upTo:
+          type: string
+          format: uuid
+      required:
+      - muted
+      - threadId
+      - upTo
     AssignRequest:
       type: object
       properties:
@@ -19071,6 +19447,30 @@ components:
       required:
       - onlineGpuHours
       - supply
+    ConversationSettingsRequest:
+      type: object
+      properties:
+        archived:
+          type:
+          - boolean
+          - "null"
+        mute:
+          type:
+          - string
+          - "null"
+          enum:
+          - "off"
+          - 8h
+          - week
+          - always
+        pinned:
+          type:
+          - boolean
+          - "null"
+        unread:
+          type:
+          - boolean
+          - "null"
     CreateApiKeyRequest:
       type: object
       properties:
@@ -19433,6 +19833,18 @@ components:
       - losses
       - waitingDays
       - waits
+    DeliveredPosition:
+      type: object
+      properties:
+        threadId:
+          type: string
+          format: uuid
+        upTo:
+          type: string
+          format: uuid
+      required:
+      - threadId
+      - upTo
     Demand:
       type: object
       properties:
@@ -19667,6 +20079,15 @@ components:
       required:
       - earnedPaise
       - startsAt
+    EditMessageRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 8000
+          minLength: 0
+      required:
+      - body
     EnrolmentCodeResponse:
       type: object
       properties:
@@ -20955,6 +21376,17 @@ components:
           - "null"
           maxLength: 40
           minLength: 0
+    MarkDeliveredRequest:
+      type: object
+      properties:
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveredPosition"
+          maxItems: 100
+          minItems: 0
+      required:
+      - positions
     MarkReadRequest:
       type: object
       properties:
@@ -21092,12 +21524,54 @@ components:
           - "null"
       required:
       - deleted
+    MessagePreferences:
+      type: object
+      properties:
+        seenTicks:
+          type: boolean
+        showOnline:
+          type: boolean
+      required:
+      - seenTicks
+      - showOnline
+    MessageReaction:
+      type: object
+      properties:
+        emoji:
+          type: string
+          enum:
+          - 👍
+          - ❤️
+          - 😂
+          - 😮
+          - 🙏
+          - ✅
+        mine:
+          type: boolean
+      required:
+      - emoji
+      - mine
+    MessageSearchResults:
+      type: object
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadMessage"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - matches
     MessageThread:
       type: object
       properties:
         activeAt:
           type: string
           format: date-time
+        archived:
+          type: boolean
         blockedByMe:
           type: boolean
         blockedByThem:
@@ -21113,15 +21587,36 @@ components:
           oneOf:
           - $ref: "#/components/schemas/ThreadMessage"
           - type: "null"
+        markedUnread:
+          type: boolean
         me:
           type: string
           enum:
           - renter
           - host
+        mutedUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
         other:
           $ref: "#/components/schemas/MessageOther"
         paused:
           type: boolean
+        pinned:
+          type: boolean
+        presence:
+          type:
+          - string
+          - "null"
+          enum:
+          - online
+          - today
+        readUpTo:
+          type:
+          - string
+          - "null"
+          format: uuid
         restrictedUntil:
           type:
           - string
@@ -21136,12 +21631,15 @@ components:
           format: int32
       required:
       - activeAt
+      - archived
       - blockedByMe
       - blockedByThem
       - id
+      - markedUnread
       - me
       - other
       - paused
+      - pinned
       - sessions
       - unread
     MessageThreadList:
@@ -21160,10 +21658,15 @@ components:
     MessagesEvent:
       type: object
       properties:
+        arrived:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArrivedMessage"
         unread:
           type: integer
           format: int32
       required:
+      - arrived
       - unread
     MonthUsage:
       type: object
@@ -22465,6 +22968,21 @@ components:
       - holdPaise
       - hostsFitNow
       - vramNeededMb
+    QuotedMessage:
+      type: object
+      properties:
+        body:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+          format: uuid
+        mine:
+          type: boolean
+      required:
+      - id
+      - mine
     Rating:
       type: object
       properties:
@@ -22519,6 +23037,20 @@ components:
           minItems: 0
       required:
       - stars
+    ReactRequest:
+      type: object
+      properties:
+        emoji:
+          type: string
+          enum:
+          - 👍
+          - ❤️
+          - 😂
+          - 😮
+          - 🙏
+          - ✅
+      required:
+      - emoji
     ReadRequest:
       type: object
       properties:
@@ -22802,6 +23334,20 @@ components:
       - id
       - page
       - title
+    SearchMessagesRequest:
+      type: object
+      properties:
+        before:
+          type:
+          - string
+          - "null"
+          format: uuid
+        q:
+          type: string
+          maxLength: 100
+          minLength: 1
+      required:
+      - q
     SearchResults:
       type: object
       properties:
@@ -22946,6 +23492,11 @@ components:
           type: string
           maxLength: 8000
           minLength: 0
+        replyTo:
+          type:
+          - string
+          - "null"
+          format: uuid
         sessionId:
           type:
           - string
@@ -23897,6 +24448,13 @@ components:
         createdAt:
           type: string
           format: date-time
+        deleted:
+          type: boolean
+        editedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         id:
           type: string
           format: uuid
@@ -23908,17 +24466,40 @@ components:
           - erased
         mine:
           type: boolean
+        reactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageReaction"
+        replyTo:
+          oneOf:
+          - $ref: "#/components/schemas/QuotedMessage"
+          - type: "null"
+        seenAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         sessionId:
           type:
           - string
           - "null"
           format: uuid
+        state:
+          type:
+          - string
+          - "null"
+          enum:
+          - sent
+          - delivered
+          - seen
       required:
       - body
       - createdAt
+      - deleted
       - id
       - kind
       - mine
+      - reactions
     ThreadMessages:
       type: object
       properties:
@@ -24119,6 +24700,13 @@ components:
       required:
       - code
       - label
+    TypingRequest:
+      type: object
+      properties:
+        typing:
+          type: boolean
+      required:
+      - typing
     Unread:
       type: object
       properties:

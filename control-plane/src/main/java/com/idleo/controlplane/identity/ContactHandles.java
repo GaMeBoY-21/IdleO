@@ -93,24 +93,109 @@ public final class ContactHandles {
     private static final Pattern DATES_AND_TIMES =
             Pattern.compile("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d{1,2}:\\d{2}(?::\\d{2})?");
 
-    private static String withoutDatesAndTimes(String text) {
-        return DATES_AND_TIMES.matcher(text).replaceAll(" ");
+    /**
+     * A text ready to match: lower case, and for phone numbers without its dates and times. {@code at} says where each of
+     * its characters was in what was typed, so what's found can be pointed at.
+     */
+    private static final class Prepared {
+        final String value;
+        final int[] at;
+
+        private Prepared(String value, int[] at) {
+            this.value = value;
+            this.at = at;
+        }
+
+        static Prepared lower(String text) {
+            var lower = new StringBuilder(text.length());
+            var at = new int[text.length() * 3];
+            for (var i = 0; i < text.length(); ) {
+                var end = i + Character.charCount(text.codePointAt(i));
+                var piece = text.substring(i, end).toLowerCase(Locale.ROOT);
+                for (var c = 0; c < piece.length(); c++) {
+                    at[lower.length()] = i + Math.min(c, end - i - 1);
+                    lower.append(piece.charAt(c));
+                }
+                i = end;
+            }
+            return new Prepared(lower.toString(), at);
+        }
+
+        /** Each date and time as one space, as a person reading past it would. */
+        Prepared withoutDatesAndTimes() {
+            var found = DATES_AND_TIMES.matcher(value);
+            var kept = new StringBuilder(value.length());
+            var moved = new int[value.length()];
+            var from = 0;
+            while (found.find()) {
+                for (var i = from; i < found.start(); i++) {
+                    moved[kept.length()] = at[i];
+                    kept.append(value.charAt(i));
+                }
+                moved[kept.length()] = at[found.start()];
+                kept.append(' ');
+                from = found.end();
+            }
+            for (var i = from; i < value.length(); i++) {
+                moved[kept.length()] = at[i];
+                kept.append(value.charAt(i));
+            }
+            return new Prepared(kept.toString(), moved);
+        }
     }
+
+    /**
+     * What was found and where: {@code text.substring(start, end)} is the part to take out.
+     */
+    public record Found(Kind kind, int start, int end) {}
 
     private ContactHandles() {}
 
     /** The first thing found in {@code text} that may not be passed on IdleO, if any. */
     public static Optional<Kind> find(@Nullable String text) {
+        return locate(text).map(Found::kind);
+    }
+
+    /** As {@link #find}, with where in {@code text} it is. */
+    public static Optional<Found> locate(@Nullable String text) {
         if (text == null || text.isBlank()) {
             return Optional.empty();
         }
-        var lower = text.toLowerCase(Locale.ROOT);
-        var digits = withoutDatesAndTimes(lower);
+        var lower = Prepared.lower(text);
+        var digits = lower.withoutDatesAndTimes();
         for (var rule : RULES) {
-            if (rule.pattern()
-                    .matcher(rule.kind() == Kind.PHONE ? digits : lower)
-                    .find()) {
-                return Optional.of(rule.kind());
+            var in = rule.kind() == Kind.PHONE ? digits : lower;
+            var match = rule.pattern().matcher(in.value);
+            if (match.find()) {
+                return Optional.of(new Found(rule.kind(), in.at[match.start()], in.at[match.end() - 1] + 1));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * A phone number that {@code text} completes among one person's other words to the same reader: "98765" and then
+     * "43210". The phone rules only, and only a number that reaches into {@code text}; the result points into {@code
+     * text}.
+     *
+     * @param before what they wrote earlier, oldest first
+     * @param after what they wrote later, for words being edited
+     */
+    public static Optional<Found> phoneAcross(String before, String text, String after) {
+        var offset = before.length() + 1;
+        var digits = Prepared.lower(before + " " + text + " " + after).withoutDatesAndTimes();
+        for (var rule : RULES) {
+            if (rule.kind() != Kind.PHONE) {
+                continue;
+            }
+            var match = rule.pattern().matcher(digits.value);
+            while (match.find()) {
+                var from = Math.max(0, digits.at[match.start()] - offset);
+                var to = Math.min(text.length(), digits.at[match.end() - 1] + 1 - offset);
+                // Separators alone ("nine eight ... ,") aren't a part of the number.
+                if (from < to && text.substring(from, to).codePoints().anyMatch(Character::isLetterOrDigit)) {
+                    return Optional.of(new Found(Kind.PHONE, from, to));
+                }
             }
         }
         return Optional.empty();

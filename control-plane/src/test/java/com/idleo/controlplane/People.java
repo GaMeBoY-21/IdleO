@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -721,6 +722,55 @@ public final class People {
                 "insert into messaging.read_positions (thread_id, side, last_read, read_at) values (?, 'renter', ?, ?)",
                 thread,
                 line,
+                ts(now));
+        // What a message said before an edit, sealed as the module seals a version (ADR 0082).
+        var version = IDS.generate();
+        var sealer = new Sealer(
+                environment.getRequiredProperty("messaging.seal-key"), "messaging.seal-key", new SecureRandom());
+        jdbc.update(
+                "insert into messaging.message_versions (id, message_id, thread_id, sender_id, why, body_sealed,"
+                        + " replaced_at) values (?, ?, ?, ?, 'edited', ?, ?)",
+                version,
+                line,
+                thread,
+                me,
+                sealer.seal(
+                        "messaging.message_versions/" + thread + "/" + line + "/" + version, "first said by " + marker),
+                ts(now));
+        jdbc.update(
+                "insert into messaging.reactions (message_id, side, thread_id, user_id, emoji, reacted_at)"
+                        + " values (?, 'renter', ?, ?, '👍', ?)",
+                line,
+                thread,
+                me,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.removals (message_id, side, thread_id, removed_at) values (?, 'renter', ?, ?)",
+                line,
+                thread,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.delivered_positions (thread_id, side, last_delivered, delivered_at)"
+                        + " values (?, 'renter', ?, ?)",
+                thread,
+                line,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.seen_marks (thread_id, side, up_to_id, after_id, seen_at)"
+                        + " values (?, 'renter', ?, ?, ?)",
+                thread,
+                line,
+                new UUID(0, 0),
+                ts(now));
+        jdbc.update(
+                "insert into messaging.preferences (user_id, seen_ticks, show_online, updated_at) values (?, true, true, ?)",
+                me,
+                ts(now));
+        jdbc.update(
+                "insert into messaging.thread_settings (thread_id, side, pinned_at, updated_at)"
+                        + " values (?, 'renter', ?, ?)",
+                thread,
+                ts(now),
                 ts(now));
         jdbc.update(
                 "insert into messaging.blocks (thread_id, side, blocked_at) values (?, 'renter', ?)", thread, ts(now));

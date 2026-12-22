@@ -17,7 +17,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * How much one person may send (ADR 0078): in one thread a minute, across threads a minute, and in a day, each lower for
  * an account under a week old, which is where spam comes from. Counted from the messages themselves, under the sender's
- * lock, so the counts are exact.
+ * lock, so the counts are exact; a message deleted for both still counts.
  */
 @Component
 @EnableConfigurationProperties(MessageLimits.Properties.class)
@@ -70,7 +70,7 @@ class MessageLimits {
     private long count(UUID sender, @org.jspecify.annotations.Nullable UUID thread, Instant since) {
         return jdbc.sql("""
                         select count(*) from messaging.messages
-                        where sender_id = :sender and kind = 'text' and created_at > :since
+                        where sender_id = :sender and (kind = 'text' or deleted_at is not null) and created_at > :since
                           and (cast(:thread as uuid) is null or thread_id = :thread)""")
                 .param("sender", sender)
                 .param("since", Timestamp.from(since))
@@ -83,7 +83,7 @@ class MessageLimits {
     private long wait(UUID sender, Instant since, Instant now, long window) {
         return jdbc.sql("""
                         select min(created_at) from messaging.messages
-                        where sender_id = :sender and kind = 'text' and created_at > :since""")
+                        where sender_id = :sender and (kind = 'text' or deleted_at is not null) and created_at > :since""")
                 .param("sender", sender)
                 .param("since", Timestamp.from(since))
                 .query(Timestamp.class)

@@ -35,7 +35,9 @@ class RequestLimitsTests {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-12T10:00:20Z"), ZoneOffset.UTC);
     private final RequestLimits limits = new RequestLimits(
-            redis, new RequestLimitsProperties(60, 10, 10, 120, 30, 5, 120, 3, 5, 10, 200, 20, 120), clock);
+            redis,
+            new RequestLimitsProperties(60, 10, 10, 120, 30, 5, 120, 3, 5, 10, 200, 20, 120, 240, 90, 60, 30, 10, 20),
+            clock);
 
     RequestLimitsTests() {
         when(redis.opsForValue()).thenReturn(counters);

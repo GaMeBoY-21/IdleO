@@ -207,18 +207,26 @@ limits:
   # Checks of whether a username is free, asked as a person types (ADR 0077): per person, so names can't be listed.
   username-checks-per-minute: 20
   username-checks-per-hour: 120
+  # Messages' own, each person's a minute, apart from their other requests (ADR 0082): an open conversation is read again
+  # at every new message, and typing is said every 3 seconds.
+  message-reads-per-minute: 240
+  message-acks-per-minute: 90
+  typing-per-minute: 60
+  message-reactions-per-minute: 30
+  message-edits-per-minute: 10
+  message-searches-per-minute: 20
 
 # Messages between renters and hosts (ADR 0078): what one sender may send, lower for an account under a week old; how
 # often an open stream looks for new messages; how long unread messages wait before an email, at most once an hour a
 # thread.
 messaging:
   limits:
-    per-thread-per-minute: 6
-    per-minute: 12
-    per-day: 300
-    new-per-thread-per-minute: 3
-    new-per-minute: 6
-    new-per-day: 60
+    per-thread-per-minute: 20
+    per-minute: 40
+    per-day: 500
+    new-per-thread-per-minute: 8
+    new-per-minute: 16
+    new-per-day: 100
   streams:
     reread-every: 3s
     keep-alive-every: 25s
@@ -708,6 +716,9 @@ retention:
     host-links: 7d
     # A conversation between a renter and a host, from its last message (ADR 0078).
     message-threads: 730d
+    # The words of a message deleted for both, kept sealed for a report; longer while one about the thread is open
+    # (ADR 0082).
+    message-deleted-words: 30d
     # Tries at an invite code and at the admin console's code; ended admin console sessions.
     activation-attempts: 1d
     admin-code-attempts: 1d
