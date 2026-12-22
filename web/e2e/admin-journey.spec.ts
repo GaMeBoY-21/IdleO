@@ -390,9 +390,10 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
   if (process.env.E2E_CHARGEBACK) {
     await test.step("a chargeback shows its evidence and the date it's due", async () => {
       await go(page, "/admin/chargebacks/");
-      await page
-        .locator(`a[href^="/admin/chargebacks/?"][href*="id=${process.env.E2E_CHARGEBACK}"]`)
-        .first()
+      // Its row's link goes by our own id, and says Razorpay's.
+      await adminTable(page, "chargebacks")
+        .locator('a[href^="/admin/chargebacks/?"]')
+        .filter({ hasText: words(process.env.E2E_CHARGEBACK!) })
         .click();
       // What to do, word for word, and the payment it's about.
       await expect(page.getByText(words(/^Submit the evidence in Razorpay's dashboard/))).toBeVisible();
