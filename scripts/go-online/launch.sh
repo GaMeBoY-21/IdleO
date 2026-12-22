@@ -114,12 +114,15 @@ shut_the_door() {
 # The first time there's no private way in yet, so SSH is opened to this machine's own address, and closed again whatever
 # happens.
 first_way_in() {
-  local here
-  here="$(curl -4 -sf -m 20 https://cloudflare.com/cdn-cgi/trace | sed -n 's/^ip=//p')"
-  [[ "$here" =~ ^[0-9.]+$ ]] || stop "this machine's own internet address couldn't be read"
+  # As two places see it: a phone's network may show a different address to each.
+  local seen here
+  seen="$({ curl -4 -sf -m 20 https://cloudflare.com/cdn-cgi/trace | sed -n 's/^ip=//p'; curl -4 -sf -m 20 https://checkip.amazonaws.com; } |
+    grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' | sort -u)" || true
+  [[ -n "$seen" ]] || stop "this machine's own internet address couldn't be read"
+  here="$(jq -Rnc '[inputs | . + "/32"]' <<<"$seen")"
   trap shut_the_door EXIT
   say "making the server; SSH is open to this machine's address alone until it's on the private network"
-  apply_infrastructure -var "setup_from=[\"$here/32\"]"
+  apply_infrastructure -var "setup_from=$here"
   public_address="$(in_tofu output -raw server_address)"
   wait_until "SSH to the new server" 300 reach_publicly true
   say "the server is setting itself up (about five minutes)"
