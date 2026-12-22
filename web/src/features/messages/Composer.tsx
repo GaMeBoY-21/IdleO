@@ -280,6 +280,7 @@ export function Composer({
               align="start"
               side="top"
               sideOffset={8}
+              collisionPadding={8}
               aria-label="Emoji"
               className="appear z-popover grid grid-cols-8 gap-1 rounded-card border border-hairline-strong bg-surface-2 p-2 shadow-menu"
             >

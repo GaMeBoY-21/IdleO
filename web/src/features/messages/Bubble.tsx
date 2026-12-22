@@ -89,7 +89,8 @@ export function Bubble({
         highlighted && "bg-surface-3",
       )}
     >
-      <div className={cn("flex max-w-full items-center gap-1", line.mine && "flex-row-reverse")}>
+      {/* Positioned, so the menu button hidden on a phone stays with its message: focus on it scrolls nothing else. */}
+      <div className={cn("relative flex max-w-full items-center gap-1", line.mine && "flex-row-reverse")}>
         {/* The long press is one more way to the menu; its button is the way by keyboard and screen reader. */}
         <div
           role="presentation"
@@ -290,7 +291,7 @@ export function Words({ body }: { body: string }) {
       {bodyParts(body).map((part, at) =>
         part.kind === "block" ? (
           <div key={at} className="my-1 rounded-control border border-hairline bg-surface-2">
-            <pre className="overflow-x-auto px-4 py-2 font-mono text-small whitespace-pre">
+            <pre className="px-4 py-2 font-mono text-small break-words whitespace-pre-wrap">
               <code>{part.text}</code>
             </pre>
             <div className="flex justify-end border-t border-hairline">

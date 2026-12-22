@@ -1,9 +1,9 @@
 import { say } from "virtual:words";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMessagePreferences, useSaveMessagePreferences, type MessagePreferences } from "@/api/messages";
 import { SettingsCard } from "@/features/account/SettingsCard";
 import { Banner } from "@/components/ui/Banner";
-import { Switch } from "@/components/ui/Inputs";
+import { SWITCH_KNOB, SWITCH_TRACK } from "@/components/ui/Inputs";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/States";
 import { problemMessage } from "@/lib/problems";
@@ -58,30 +58,26 @@ export default function MessageSettings() {
         </div>
       ) : shown ? (
         <>
-          <div className="py-2">
-            <Switch
-              label={say("Seen ticks")}
-              hint="They see when you've read their messages, and you see when they've read yours. Off: neither."
-              data-testid="seen-ticks"
-              checked={shown.seenTicks}
-              disabled={save.isPending}
-              onChange={(event) => set({ seenTicks: event.target.checked })}
-            />
-          </div>
-          <div className="py-2">
-            <Switch
-              label={say("Show when I'm online")}
-              hint="Someone you have a conversation with sees “Online” or “Active today”. Off: you don't see theirs."
-              data-testid="show-online"
-              checked={shown.showOnline}
-              disabled={save.isPending}
-              onChange={(event) => set({ showOnline: event.target.checked })}
-            />
-          </div>
+          <SwitchRow
+            label="Seen ticks"
+            hint="They see when you've read their messages, and you see when they've read yours. Off: neither."
+            testId="seen-ticks"
+            checked={shown.seenTicks}
+            disabled={save.isPending}
+            onChange={(seenTicks) => set({ seenTicks })}
+          />
+          <SwitchRow
+            label="Show when I'm online"
+            hint="Someone you have a conversation with sees “Online” or “Active today”. Off: you don't see theirs."
+            testId="show-online"
+            checked={shown.showOnline}
+            disabled={save.isPending}
+            onChange={(showOnline) => set({ showOnline })}
+          />
         </>
       ) : (
         [0, 1].map((row) => (
-          <div key={row} className="flex h-20 flex-col justify-center gap-2">
+          <div key={row} className="flex h-18 flex-col justify-center gap-2">
             <SkeletonLine size="card" width="w-32" />
             <SkeletonLine size="caption" width="w-2/3" />
           </div>
@@ -92,31 +88,72 @@ export default function MessageSettings() {
           <Banner tone="danger">{problemMessage(save.error)}</Banner>
         </div>
       )}
-      <div className="py-2">
-        <Switch
-          label={say("Browser notification")}
-          hint="While this tab is in the background: who wrote, never what they wrote. For this browser."
-          data-testid="notify-browser"
-          checked={notify}
-          onChange={(event) => void setNotify(event.target.checked)}
-        />
-        {refused && (
+      <SwitchRow
+        label="Browser notification"
+        hint="While this tab is in the background: who wrote, never what they wrote. For this browser."
+        testId="notify-browser"
+        checked={notify}
+        onChange={(on) => void setNotify(on)}
+      />
+      {refused && (
+        <div className="py-2">
           <Banner tone="warning">
             {refused === "blocked"
               ? "Your browser is blocking notifications from IdleO. Allow them in its settings, then turn this on."
               : "This browser can't show notifications."}
           </Banner>
-        )}
-      </div>
-      <div className="py-2">
-        <Switch
-          label={say("Sound")}
-          hint="A short sound when a message arrives. For this browser."
-          data-testid="notify-sound"
-          checked={sound}
-          onChange={(event) => choose("sound", event.target.checked)}
-        />
-      </div>
+        </div>
+      )}
+      <SwitchRow
+        label="Sound"
+        hint="A short sound when a message arrives. For this browser."
+        testId="notify-sound"
+        checked={sound}
+        onChange={(on) => choose("sound", on)}
+      />
     </SettingsCard>
+  );
+}
+
+/** A setting as a row of the card: what it is and what it does, with its switch at the end. */
+function SwitchRow({
+  label,
+  hint,
+  testId,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  testId: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex min-h-18 items-center gap-4 py-2">
+      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1">
+        <span className="text-button text-ink">{say(label)}</span>
+        <span id={`${id}-hint`} className="text-small text-ink-muted">
+          {say(hint)}
+        </span>
+      </label>
+      <span className="relative inline-flex shrink-0 items-center">
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          aria-describedby={`${id}-hint`}
+          data-testid={testId}
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className={SWITCH_TRACK}
+        />
+        <span aria-hidden="true" className={SWITCH_KNOB} />
+      </span>
+    </div>
   );
 }
