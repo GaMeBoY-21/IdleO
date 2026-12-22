@@ -13,7 +13,18 @@ overrides:
   # @lhci/cli: GHSA-w5hq-g745-h8pq.
   uuid: "^11.1.1"
   # @lhci/cli -> lighthouse -> puppeteer's proxy-agent (FTP in PAC files, never used here): GHSA-c475-qrg2-pj4r.
-  basic-ftp: "^6.2.1"
+  # GHSA-r4jh-29pc-gfqr, GHSA-5pm8-86m8-9m6r.
+  basic-ftp: "^6.2.6"
+  # eslint and typescript-eslint (lint only), and glob below: GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4. The 3.x and 5.x
+  # copies elsewhere aren't affected.
+  minimatch@10: "^11.0.8"
+  # lighthouse -> @sentry/node -> @sentry/bundler-plugins (never run here): GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c.
+  glob@13: "^14.0.6"
+  # typescript-eslint and @babel/core (lint only): GHSA-rfgr-cjwv-66j6.
+  semver@7: "^7.8.6"
+  semver@6: "^6.3.2"
+  # jsdom (the unit tests' browser, never the bundle): GHSA-wp8c-jm64-5g84.
+  parse5: "^8.1.1"
   # @lhci/cli -> express (Lighthouse CI's own local server, never ours): GHSA-27r3-jxmh-p828.
   body-parser: "^1.20.9"
   # jsdom -> undici (the unit tests' browser, never the bundle): GHSA-xjj6-f33q-929c.
