@@ -260,6 +260,8 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await three.click();
     await expect(rating).toHaveAttribute("data-rated", "true");
     await expect(three).toHaveAttribute("aria-pressed", "true");
+    // The comment waits behind its button.
+    await renterPage.getByTestId("edit-comment").click();
     await renterPage.locator("#rating-comment").fill("end-to-end rating comment");
     const save = rating.locator('button[type="submit"]');
     await save.click();
