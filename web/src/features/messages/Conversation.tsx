@@ -1,36 +1,41 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import { ChevronLeft, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   linesOf,
   messageKeys,
-  useBlock,
+  PartRefused,
+  sayTyping,
+  useKeepThread,
   useMarkThreadRead,
+  useMessageActions,
   useMessagesStream,
   useSendMessage,
   useThread,
   useThreadLines,
-  type MessageThread,
+  useTypingThreads,
+  type ConversationSettings,
   type ThreadMessage,
 } from "@/api/messages";
+import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/Sheet";
 import { SkeletonLine } from "@/components/ui/Skeleton";
-import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
-import { Moment } from "@/components/ui/Time";
+import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
+import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { problemMessage } from "@/lib/problems";
 import { nav } from "@site/site";
-import { Composer, type Pending } from "./Composer";
+import type { MessageActions } from "./Bubble";
+import { Composer, type Pending, type Refusal } from "./Composer";
+import { ConversationHeader } from "./ConversationHeader";
+import { DeleteMessage } from "./DeleteMessage";
+import { MessageList } from "./MessageList";
 import { ReportMessages } from "./ReportMessages";
-import { gpuName, lineNote, otherName, sendFailure, sessionTag } from "./rules";
+import { composerState, otherName, sendFailure, starters, toMarkSeen } from "./rules";
+import { SearchThread } from "./SearchThread";
 
 const PANEL = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-hairline bg-surface-1";
-
-const menuItem =
-  "flex min-h-control cursor-default items-center gap-2 rounded-control px-2 text-button outline-none select-none data-highlighted:bg-surface-3 pointer-coarse:min-h-touch";
 
 /** The conversation side while none is open: where to start, or that a session has none yet. */
 export function NoConversation({
@@ -81,84 +86,141 @@ export function NoConversation({
 }
 
 /**
- * One conversation (ADR 0078): the other side's @username and the GPU, the sessions between them as chips, the
- * messages oldest first with older ones a button away, and the composer. Plain text only: links are shown, never
- * followed. Opening it marks it read up to its newest message.
+ * One conversation (ADR 0078, ADR 0082): who it's with, the messages, and the composer. What's on screen is told to the
+ * server as seen only while the tab is showing and the window has the focus. Plain text only: links are shown, never
+ * followed.
  */
 export function Conversation({ threadId, sessionId }: { threadId: string; sessionId: string | null }) {
   const client = useQueryClient();
+  const [, navigate] = useLocation();
   const thread = useThread(threadId);
   const lines = useThreadLines(threadId);
   const stream = useMessagesStream();
   const send = useSendMessage(threadId);
   const markRead = useMarkThreadRead(threadId);
+  const actions = useMessageActions(threadId);
+  const keep = useKeepThread(threadId);
+  const typing = useTypingThreads()[threadId] !== undefined;
+  const now = useNow("half-minute");
   const [pending, setPending] = useState<Pending[]>([]);
-  const [refusal, setRefusal] = useState<{ error: unknown; text: string } | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [reporting, setReporting] = useState<{ messageId?: string } | null>(null);
-  const end = useRef<HTMLDivElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
+  const [replyingTo, setReplyingTo] = useState<ThreadMessage | null>(null);
+  const [editing, setEditing] = useState<ThreadMessage | null>(null);
+  const [deleting, setDeleting] = useState<ThreadMessage | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [target, setTarget] = useState<{ id: string } | null>(null);
+  const [fill, setFill] = useState<{ text: string } | null>(null);
+  const [inView, setInView] = useState<string | null>(null);
+  const [attention, setAttention] = useState(0);
+  const reported = useRef<string | null>(null);
+  const leaving = useRef(false);
   const all = linesOf(lines.data);
-  const newest = all.at(-1);
   const stale = staleSince(thread, lines);
 
-  // Read up to the newest of theirs once it's on screen.
-  const unread = thread.data?.unread ?? 0;
-  useEffect(() => {
-    if (newest && unread > 0 && !markRead.isPending && document.visibilityState === "visible") {
-      markRead.mutate(newest.id);
-    }
-    // markRead's identity changes every render; the newest message and the count are what matter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newest?.id, unread]);
+  // How far the person had read when this opened: where the "New messages" line goes, for as long as it stays open.
+  const [opened, setOpened] = useState<{ unreadAfter: string | null | undefined } | null>(null);
+  if (thread.data && opened === null) {
+    setOpened({ unreadAfter: thread.data.unread > 0 ? (thread.data.readUpTo ?? null) : undefined });
+  }
 
-  // The newest message in view: on opening, and when one arrives or is sent. On a laptop the pane scrolls by itself,
-  // never the window; on a phone the window is what scrolls.
   useEffect(() => {
-    const box = scroller.current;
-    if (box && box.scrollHeight > box.clientHeight) {
-      box.scrollTop = box.scrollHeight;
-    } else {
-      end.current?.scrollIntoView({ block: "end" });
+    const look = () => setAttention((count) => count + 1);
+    const events = ["focus", "blur", "visibilitychange"] as const;
+    events.forEach((event) => window.addEventListener(event, look));
+    return () => events.forEach((event) => window.removeEventListener(event, look));
+  }, []);
+
+  // Seen: theirs on screen, in a tab that's showing, in a window with the focus.
+  const readUpTo = thread.data?.readUpTo;
+  const markedUnread = thread.data?.markedUnread ?? false;
+  useEffect(() => {
+    const upTo = toMarkSeen({
+      newestInView: leaving.current || searching ? null : inView,
+      readUpTo,
+      reported: reported.current,
+      markedUnread,
+      visible: document.visibilityState === "visible",
+      focused: document.hasFocus(),
+    });
+    if (upTo) {
+      reported.current = upTo;
+      markRead.mutate(upTo, {
+        onError: () => {
+          reported.current = null;
+        },
+      });
     }
-  }, [newest?.id, pending.length]);
+    // markRead's identity changes every render; what's in view and what the server has are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inView, attention, readUpTo, markedUnread, searching]);
 
   const deliver = async (outgoing: Pending) => {
-    setPending((now) => [
-      ...now.filter((one) => one.key !== outgoing.key),
+    setPending((list) => [
+      ...list.filter((one) => one.key !== outgoing.key),
       { ...outgoing, state: "sending" },
     ]);
     try {
       await send.mutateAsync(outgoing);
       await client.refetchQueries({ queryKey: messageKeys.lines(threadId) });
-      setPending((now) => now.filter((one) => one.key !== outgoing.key));
+      setPending((list) => list.filter((one) => one.key !== outgoing.key));
       setRefusal(null);
       return true;
     } catch (error) {
       if (sendFailure(error) === "refused") {
-        setPending((now) => now.filter((one) => one.key !== outgoing.key));
-        setRefusal({ error, text: outgoing.body });
+        setPending((list) => list.filter((one) => one.key !== outgoing.key));
+        refuse(error, outgoing.body);
+        setReplyingTo(all.find((line) => line.id === outgoing.replyTo) ?? null);
         void client.invalidateQueries({ queryKey: messageKeys.thread(threadId) });
         return false;
       }
-      setPending((now) => now.map((one) => (one.key === outgoing.key ? { ...one, state: "failed" } : one)));
+      setPending((list) => list.map((one) => (one.key === outgoing.key ? { ...one, state: "failed" } : one)));
       return true;
     }
+  };
+
+  const refuse = (error: unknown, text: string) =>
+    setRefusal({
+      message: problemMessage(error),
+      text,
+      part: error instanceof PartRefused ? error.part : undefined,
+    });
+
+  const change = (messageId: string, body: string) =>
+    actions.edit.mutate(
+      { messageId, body },
+      {
+        onSuccess: () => {
+          setEditing(null);
+          setRefusal(null);
+        },
+        onError: (error) => refuse(error, body),
+      },
+    );
+
+  const keepAs = (settings: ConversationSettings) => {
+    if (settings.unread) {
+      // Still on screen, so reading it here mustn't take the mark straight off again.
+      leaving.current = true;
+      keep.mutate(settings, {
+        onSuccess: () => navigate("/messages/"),
+        onError: () => {
+          leaving.current = false;
+        },
+      });
+      return;
+    }
+    keep.mutate(settings);
   };
 
   if (thread.isPending) {
     return (
       <section aria-busy="true" aria-label="Conversation" className={PANEL}>
-        <div className="flex flex-col gap-1 border-b border-hairline px-4 py-4">
+        <div className="flex flex-col gap-1 border-b border-hairline px-4 py-2">
           <SkeletonLine size="card" width="w-40" />
           <SkeletonLine size="caption" width="w-24" />
         </div>
-        <div className="flex flex-1 flex-col justify-end gap-4 p-4">
-          <SkeletonLine size="body" width="w-64" />
-          <div className="self-end">
-            <SkeletonLine size="body" width="w-48" />
-          </div>
-          <SkeletonLine size="body" width="w-56" />
-        </div>
+        <LoadingLines />
       </section>
     );
   }
@@ -177,83 +239,165 @@ export function Conversation({ threadId, sessionId }: { threadId: string; sessio
   }
 
   const conversation = thread.data;
+  const other = otherName(conversation);
+  const writable = composerState(conversation).kind === "open";
+  const messageActions: MessageActions = {
+    write: writable
+      ? {
+          reply: (line) => {
+            setEditing(null);
+            setReplyingTo(line);
+          },
+          react: (line, emoji) => actions.react.mutate({ messageId: line.id, emoji }),
+          edit: (line) => {
+            setReplyingTo(null);
+            setEditing(line);
+          },
+        }
+      : null,
+    remove: (line) => {
+      actions.remove.reset();
+      setDeleting(line);
+    },
+    report: (line) => setReporting({ messageId: line.id }),
+    jump: (id) => setTarget({ id }),
+  };
+  const failed = keep.error ?? actions.react.error;
+
   return (
-    <section aria-label={`Conversation with ${otherName(conversation)}`} className={PANEL}>
-      <Header thread={conversation} onReport={() => setReporting({})} />
+    <section aria-label={`Conversation with ${other}`} className={PANEL}>
+      <ConversationHeader
+        thread={conversation}
+        typing={typing}
+        onSearch={() => setSearching(true)}
+        onKeep={keepAs}
+        onReport={() => setReporting({})}
+      />
       {(stream.status === "down" || stale !== null) && (
         <div className="border-b border-hairline px-4 py-2">
           <StaleNotice updatedAt={stale ?? stream.since} stream={stream.status === "down"} />
         </div>
       )}
-      <div
-        ref={scroller}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4"
-        aria-live="polite"
-      >
-        {lines.hasNextPage && (
-          <div className="flex justify-center pb-4">
-            <Button
-              variant="ghost"
-              busy={lines.isFetchingNextPage}
-              onClick={() => void lines.fetchNextPage()}
-            >
-              Show older messages
-            </Button>
-          </div>
-        )}
-        {lines.isPending ? (
-          <div className="flex flex-1 flex-col justify-end gap-4">
-            <SkeletonLine size="body" width="w-64" />
-            <SkeletonLine size="body" width="w-48" />
-          </div>
-        ) : lines.isError ? (
+      {failed && (
+        <div className="border-b border-hairline px-4 py-2">
+          <Banner tone="danger">{problemMessage(failed)}</Banner>
+        </div>
+      )}
+      {searching ? (
+        <SearchThread
+          threadId={threadId}
+          other={other}
+          onClose={() => setSearching(false)}
+          onPick={(id) => {
+            setSearching(false);
+            setTarget({ id });
+          }}
+        />
+      ) : lines.isPending ? (
+        <LoadingLines />
+      ) : lines.isError && !lines.data ? (
+        <div className="flex flex-1 flex-col justify-center px-6">
           <ErrorState
             error={lines.error}
             what="the messages"
             onRetry={() => void lines.refetch()}
             retrying={lines.isRefetching}
           />
-        ) : all.length === 0 && pending.length === 0 ? (
-          <div className="flex flex-1 flex-col justify-end">
-            <EmptyState title="No messages yet">
-              Say hello, or ask about a session. Keep phone numbers, emails and payments on IdleO.
-            </EmptyState>
-          </div>
-        ) : (
-          <ol className="mt-auto flex flex-col gap-2">
-            {all.map((line) => (
-              <Line
-                key={line.id}
-                line={line}
-                onReport={
-                  line.mine || line.kind !== "text" ? undefined : () => setReporting({ messageId: line.id })
-                }
-              />
-            ))}
-            {pending.map((outgoing) => (
-              <PendingLine key={outgoing.key} outgoing={outgoing} onRetry={() => void deliver(outgoing)} />
-            ))}
-          </ol>
-        )}
-        <div ref={end} />
-      </div>
+        </div>
+      ) : (
+        <MessageList
+          lines={all}
+          pending={pending}
+          onRetry={(outgoing) => void deliver(outgoing)}
+          actions={messageActions}
+          other={other}
+          unreadAfter={opened?.unreadAfter}
+          older={{
+            has: lines.hasNextPage,
+            loading: lines.isFetchingNextPage,
+            load: () => void lines.fetchNextPage(),
+          }}
+          target={target}
+          onInView={setInView}
+          empty={
+            <div className="mt-auto flex flex-col items-start gap-2 py-4">
+              <div className="flex flex-col gap-1">
+                <p className="text-body font-medium">No messages yet</p>
+                <p className="max-w-prose text-small text-ink-subtle">
+                  Say hello, or ask about a session. Keep phone numbers, emails and payments on IdleO.
+                </p>
+              </div>
+              {writable && (
+                <div className="flex flex-wrap gap-2">
+                  {starters(nav.side === "renting" ? "renter" : "host").map((text) => (
+                    <Button
+                      key={text}
+                      variant="secondary"
+                      data-testid="starter"
+                      onClick={() => setFill({ text })}
+                    >
+                      {text}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          }
+        />
+      )}
       <Composer
         thread={conversation}
         sessionId={sessionId}
-        refusal={refusal === null ? null : { message: problemMessage(refusal.error), text: refusal.text }}
+        refusal={refusal}
         onDismissRefusal={() => setRefusal(null)}
         onSend={deliver}
+        replyingTo={replyingTo}
+        editing={editing}
+        onCancel={() => {
+          setReplyingTo(null);
+          setEditing(null);
+        }}
+        onEdit={change}
+        onTyping={(is) => void sayTyping(threadId, is).catch(() => undefined)}
+        fill={fill}
       />
+      {deleting && (
+        <DeleteMessage
+          line={deleting}
+          now={now}
+          busy={actions.remove.isPending}
+          error={actions.remove.isError ? problemMessage(actions.remove.error) : null}
+          onClose={() => setDeleting(null)}
+          onRemove={(everyone) =>
+            actions.remove.mutate(
+              { messageId: deleting.id, everyone },
+              { onSuccess: () => setDeleting(null) },
+            )
+          }
+        />
+      )}
       {reporting && (
         <ReportMessages
           threadId={threadId}
           messageId={reporting.messageId}
-          other={otherName(conversation)}
+          other={other}
           open
           onOpenChange={(open) => !open && setReporting(null)}
         />
       )}
     </section>
+  );
+}
+
+function LoadingLines() {
+  return (
+    <div className="flex flex-1 flex-col justify-end gap-4 p-4">
+      <SkeletonLine size="body" width="w-64" />
+      <div className="self-end">
+        <SkeletonLine size="body" width="w-48" />
+      </div>
+      <SkeletonLine size="body" width="w-56" />
+    </div>
   );
 }
 
@@ -266,163 +410,5 @@ function BackToList() {
       <ChevronLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
       Conversations
     </Link>
-  );
-}
-
-function Header({ thread, onReport }: { thread: MessageThread; onReport: () => void }) {
-  const block = useBlock(thread.id);
-  const [confirming, setConfirming] = useState(false);
-  const gpu = gpuName(thread.gpu);
-  const name = otherName(thread);
-  return (
-    <header className="flex flex-col gap-2 border-b border-hairline px-4 py-4">
-      <div className="flex items-center gap-2">
-        <Link
-          href="/messages/"
-          aria-label="Back to conversations"
-          className="flex size-touch shrink-0 items-center justify-center rounded-control border border-hairline xl:hidden"
-        >
-          <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2} />
-        </Link>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-card">{name}</h2>
-          {gpu && <p className="truncate text-caption text-ink-subtle">{gpu}</p>}
-        </div>
-        <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label="More for this conversation"
-              className="flex size-8 items-center justify-center rounded-control border border-hairline text-ink-subtle hover:bg-surface-2 hover:text-ink pointer-coarse:size-touch"
-            >
-              <MoreHorizontal aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={8}
-              className="appear z-popover w-menu rounded-card border border-hairline-strong bg-surface-2 p-1 shadow-menu"
-            >
-              {thread.blockedByMe ? (
-                <DropdownMenu.Item className={menuItem} onSelect={() => block.mutate(false)}>
-                  Unblock {name}
-                </DropdownMenu.Item>
-              ) : (
-                <DropdownMenu.Item className={menuItem} onSelect={() => setConfirming(true)}>
-                  Block {name}
-                </DropdownMenu.Item>
-              )}
-              <DropdownMenu.Item className={cn(menuItem, "text-danger")} onSelect={onReport}>
-                Report this conversation
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      </div>
-      {thread.sessions.length > 0 && (
-        <ul aria-label="Sessions between you" className="flex flex-wrap gap-2">
-          {thread.sessions.slice(0, 6).map((session) => (
-            <li key={session.sessionId}>
-              <SessionChip sessionId={session.sessionId} gpu={session.gpu ?? null} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Block ${name}?`}
-        description="Neither of you can send messages here until you unblock them. You both can still read what's here."
-        confirm={`Block ${name}`}
-        keep="Keep talking"
-        busy={block.isPending}
-        error={block.isError ? problemMessage(block.error) : undefined}
-        onConfirm={() => block.mutate(true, { onSuccess: () => setConfirming(false) })}
-      />
-    </header>
-  );
-}
-
-/** A session between them: on the renter app a link to its page; the host site has no session page, so a tag. */
-export function SessionChip({ sessionId, gpu }: { sessionId: string; gpu: string | null }) {
-  const label = `Session ${sessionTag(sessionId)}${gpu ? ` · ${gpuName(gpu)}` : ""}`;
-  const shape =
-    "inline-flex min-h-6 items-center rounded-tag border border-hairline px-2 text-caption text-ink-subtle";
-  return nav.side === "renting" ? (
-    <Link href={`/session/?id=${sessionId}`} className={cn(shape, "hover:bg-surface-2 hover:text-ink")}>
-      {label}
-    </Link>
-  ) : (
-    <span className={cn(shape, "bg-surface-2")}>{label}</span>
-  );
-}
-
-function Line({ line, onReport }: { line: ThreadMessage; onReport: (() => void) | undefined }) {
-  const note = lineNote(line);
-  if (note) {
-    return (
-      <li className="py-1 text-center text-caption text-ink-subtle">
-        {note} · <Moment value={line.createdAt} />
-      </li>
-    );
-  }
-  return (
-    <li
-      data-testid="message"
-      data-mine={line.mine ? "yes" : "no"}
-      className={cn("group flex flex-col gap-1", line.mine ? "items-end" : "items-start")}
-    >
-      <p
-        translate="no"
-        className={cn(
-          "max-w-prose rounded-card px-4 py-2 text-body break-words whitespace-pre-wrap",
-          line.mine ? "bg-surface-3 text-ink" : "border border-hairline bg-canvas text-ink",
-        )}
-      >
-        {line.body}
-      </p>
-      <span className="flex items-center gap-2 text-caption text-ink-subtle">
-        {line.sessionId && <span>About session {sessionTag(line.sessionId)}</span>}
-        <Moment value={line.createdAt} />
-        {onReport && (
-          <button
-            type="button"
-            onClick={onReport}
-            className="min-h-6 rounded-control px-1 text-caption text-ink-subtle underline-offset-2 hover:text-ink hover:underline pointer-coarse:min-h-touch"
-          >
-            Report
-          </button>
-        )}
-      </span>
-    </li>
-  );
-}
-
-function PendingLine({ outgoing, onRetry }: { outgoing: Pending; onRetry: () => void }) {
-  return (
-    <li data-testid="pending" data-state={outgoing.state} className="flex flex-col items-end gap-1">
-      <p
-        translate="no"
-        className={cn(
-          "max-w-prose rounded-card px-4 py-2 text-body break-words whitespace-pre-wrap",
-          outgoing.state === "failed"
-            ? "border border-danger bg-canvas text-ink"
-            : "bg-surface-3 text-ink-subtle",
-        )}
-      >
-        {outgoing.body}
-      </p>
-      {outgoing.state === "failed" ? (
-        <span className="flex items-center gap-2 text-caption text-danger">
-          Not sent.
-          <Button variant="ghost" onClick={onRetry}>
-            Retry
-          </Button>
-        </span>
-      ) : (
-        <span className="text-caption text-ink-subtle">Sending…</span>
-      )}
-    </li>
   );
 }

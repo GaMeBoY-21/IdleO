@@ -18,27 +18,6 @@ const time = /* @__PURE__ */ dateFormat({ timeStyle: "short" });
 const dayMonth = /* @__PURE__ */ dateFormat({ day: "numeric", month: "short" });
 const date = /* @__PURE__ */ dateFormat({ dateStyle: "medium" });
 
-/** The calendar day a moment falls on, in the reader's own time zone ("2026-10-07"): what a day's group is keyed by. */
-export const dayOf = (value: string | number) =>
-  new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: region().timeZone,
-  }).format(new Date(value));
-
-/** A day's heading: "Today", "Yesterday", then the date ("12 Oct"). */
-export function dayHeading(value: string, now: number): string {
-  const day = dayOf(value);
-  if (day === dayOf(now)) {
-    return "Today";
-  }
-  if (day === dayOf(now - 24 * 60 * 60_000)) {
-    return "Yesterday";
-  }
-  return dayMonth(value);
-}
-
 export const formatDateTime = (iso: string) => dateTime(iso);
 
 /** The exact moment, for a hover: in the reader's time zone, and for an admin in UTC too, as logs and other admins have it. */

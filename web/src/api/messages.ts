@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, data } from "./client";
+import { ApiError } from "./errors";
 import type { components } from "./schema.gen";
 
 export type MessageThread = components["schemas"]["MessageThread"];
@@ -15,6 +16,44 @@ export type ThreadMessage = components["schemas"]["ThreadMessage"];
 export type ThreadMessagesPage = components["schemas"]["ThreadMessages"];
 export type MessageThreadList = components["schemas"]["MessageThreadList"];
 export type ReportReason = components["schemas"]["ReportMessagesRequest"]["reason"];
+export type QuotedMessage = components["schemas"]["QuotedMessage"];
+export type MessagePreferences = components["schemas"]["MessagePreferences"];
+export type ConversationSettings = components["schemas"]["ConversationSettingsRequest"];
+export type ArrivedMessage = components["schemas"]["ArrivedMessage"];
+export type Reaction = components["schemas"]["ReactRequest"]["emoji"];
+
+/** The reactions there are, in the order they're offered; the server takes no other (ADR 0082). */
+export const REACTIONS: readonly Reaction[] = ["👍", "❤️", "😂", "😮", "🙏", "✅"];
+
+/**
+ * A message refused for holding contact details, with the part of it to take out. Kept here, not in ApiError, so the
+ * app's first load doesn't carry it.
+ */
+export class PartRefused extends ApiError {
+  readonly part: string;
+
+  constructor(of: ApiError, part: string) {
+    super(of.status, of.type, of.title, of.detail, of.errors);
+    this.part = part;
+  }
+}
+
+async function checked<T>(result: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  const answer = await result;
+  const part = (answer.error as { part?: unknown } | undefined)?.part;
+  if (typeof part === "string") {
+    throw new PartRefused(ApiError.of(answer.response.status, answer.error), part);
+  }
+  return data(Promise.resolve(answer));
+}
+
+/** A call that answers with nothing: its refusal is thrown like any other. */
+async function done(result: Promise<{ error?: unknown; response: Response }>): Promise<void> {
+  const { error, response } = await result;
+  if (!response.ok) {
+    throw ApiError.of(response.status, error);
+  }
+}
 
 /** The longest message, in characters as people count them (ADR 0078). */
 export const LONGEST = 2000;
@@ -29,18 +68,21 @@ export const messageKeys = {
   lines: (id: string) => ["messages", "lines", id] as const,
   session: (id: string) => ["messages", "session", id] as const,
   unread: ["messages", "unread"] as const,
+  preferences: ["messages", "preferences"] as const,
 };
 
-/** The person's conversations, the most recently active first, a page at a time. */
-export function useThreads(enabled = true) {
+/** The person's conversations, the pinned and then the most recently active first; or the archived ones. */
+export function useThreads(archived = false, enabled = true) {
   return useInfiniteQuery({
-    queryKey: messageKeys.threads,
+    queryKey: [...messageKeys.threads, archived],
     enabled,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       data(
         api.GET("/v1/messages/threads", {
-          params: { query: { limit: THREADS_PAGE, ...(pageParam ? { cursor: pageParam } : {}) } },
+          params: {
+            query: { limit: THREADS_PAGE, archived, ...(pageParam ? { cursor: pageParam } : {}) },
+          },
         }),
       ),
     getNextPageParam: (last) => last.nextCursor ?? null,
@@ -58,6 +100,8 @@ export function useThread(id: string | null) {
     enabled: id !== null,
     queryFn: () => data(api.GET("/v1/messages/threads/{id}", { params: { path: { id: id ?? "" } } })),
     staleTime: 10_000,
+    // Whether the other side is here isn't pushed: an open conversation asks again.
+    refetchInterval: 30_000,
   });
 }
 
@@ -122,6 +166,8 @@ export function refreshMessages(client: QueryClient): void {
 export interface Outgoing {
   body: string;
   sessionId?: string | undefined;
+  /** The message being replied to. */
+  replyTo?: string | undefined;
   /** One key for a message however often it's tried, so a retry never sends it twice. */
   key: string;
 }
@@ -130,11 +176,11 @@ export interface Outgoing {
 export function useSendMessage(threadId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, sessionId, key }: Outgoing) =>
-      data(
+    mutationFn: ({ body, sessionId, replyTo, key }: Outgoing) =>
+      checked(
         api.POST("/v1/messages/threads/{id}/messages", {
           params: { path: { id: threadId }, header: { "Idempotency-Key": key } },
-          body: sessionId ? { body, sessionId } : { body },
+          body: { body, ...(sessionId ? { sessionId } : {}), ...(replyTo ? { replyTo } : {}) },
         }),
       ),
     onSuccess: () => {
@@ -149,10 +195,11 @@ export function useMarkThreadRead(threadId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (upTo: string) =>
-      data(
+      done(
         api.POST("/v1/messages/threads/{id}/read", { params: { path: { id: threadId } }, body: { upTo } }),
       ),
     onSuccess: () => {
+      void client.invalidateQueries({ queryKey: messageKeys.thread(threadId) });
       void client.invalidateQueries({ queryKey: messageKeys.unread });
       void client.invalidateQueries({ queryKey: messageKeys.threads });
     },
@@ -198,6 +245,143 @@ export function useReportMessages(threadId: string) {
         }),
       ),
   });
+}
+
+/** What's done to a message already there; the conversation and the list are read again after. */
+export function useMessageActions(threadId: string) {
+  const client = useQueryClient();
+  const path = (messageId: string) => ({ params: { path: { id: threadId, messageId } } });
+  const onSettled = () => {
+    void client.invalidateQueries({ queryKey: messageKeys.lines(threadId) });
+    void client.invalidateQueries({ queryKey: messageKeys.threads });
+  };
+  return {
+    edit: useMutation({
+      mutationFn: ({ messageId, body }: { messageId: string; body: string }) =>
+        checked(
+          api.PATCH("/v1/messages/threads/{id}/messages/{messageId}", { ...path(messageId), body: { body } }),
+        ),
+      onSettled,
+    }),
+    remove: useMutation({
+      mutationFn: ({ messageId, everyone }: { messageId: string; everyone: boolean }) =>
+        done(
+          api.DELETE("/v1/messages/threads/{id}/messages/{messageId}", {
+            params: { path: { id: threadId, messageId }, query: { everyone } },
+          }),
+        ),
+      onSettled,
+    }),
+    react: useMutation({
+      mutationFn: ({ messageId, emoji }: { messageId: string; emoji: Reaction | null }) =>
+        data(
+          emoji === null
+            ? api.DELETE("/v1/messages/threads/{id}/messages/{messageId}/reaction", path(messageId))
+            : api.PUT("/v1/messages/threads/{id}/messages/{messageId}/reaction", {
+                ...path(messageId),
+                body: { emoji },
+              }),
+        ),
+      onSettled,
+    }),
+  };
+}
+
+/** Pins, mutes, archives or marks unread: the person's own, never shown to the other side. */
+export function useKeepThread(threadId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: ConversationSettings) =>
+      data(
+        api.PUT("/v1/messages/threads/{id}/settings", {
+          params: { path: { id: threadId } },
+          body: settings,
+        }),
+      ),
+    onSuccess: (thread) => {
+      client.setQueryData(messageKeys.thread(threadId), thread);
+      void client.invalidateQueries({ queryKey: messageKeys.threads });
+      void client.invalidateQueries({ queryKey: messageKeys.unread });
+    },
+  });
+}
+
+/** Looks for words in one conversation. In a POST body, so they're in no URL and no log. */
+export function useSearchThread(threadId: string) {
+  return useMutation({
+    mutationFn: ({ q, before }: { q: string; before?: string | undefined }) =>
+      data(
+        api.POST("/v1/messages/threads/{id}/search", {
+          params: { path: { id: threadId } },
+          body: before ? { q, before } : { q },
+        }),
+      ),
+  });
+}
+
+export function useMessagePreferences() {
+  return useQuery({
+    queryKey: messageKeys.preferences,
+    queryFn: () => data(api.GET("/v1/messages/preferences")),
+    staleTime: 60_000,
+  });
+}
+
+export function useSaveMessagePreferences() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (preferences: MessagePreferences) =>
+      data(api.PUT("/v1/messages/preferences", { body: preferences })),
+    onSuccess: (saved) => {
+      client.setQueryData(messageKeys.preferences, saved);
+      void client.invalidateQueries({ queryKey: messageKeys.all });
+    },
+  });
+}
+
+/** Says an app has the other side's messages up to these. A lost one is said again with the next event. */
+export const acknowledgeDelivered = (positions: { threadId: string; upTo: string }[]) =>
+  done(api.POST("/v1/messages/delivered", { body: { positions } }));
+
+export const sayTyping = (threadId: string, typing: boolean) =>
+  done(
+    api.POST("/v1/messages/threads/{id}/typing", { params: { path: { id: threadId } }, body: { typing } }),
+  );
+
+export const sayActive = () => done(api.POST("/v1/messages/active"));
+
+let typingUntil: Readonly<Record<string, number>> = {};
+const typingListeners = new Set<() => void>();
+let typingTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Drops whoever has said nothing for long enough, and wakes again when the next one is due. */
+function expireTyping(next: Record<string, number>): void {
+  clearTimeout(typingTimer);
+  const now = Date.now();
+  typingUntil = Object.fromEntries(Object.entries(next).filter(([, until]) => until > now));
+  typingListeners.forEach((listener) => listener());
+  const due = Object.values(typingUntil);
+  if (due.length > 0) {
+    typingTimer = setTimeout(() => expireTyping({ ...typingUntil }), Math.min(...due) - now + 20);
+  }
+}
+
+/** Who is typing now, from the stream's `typing` event. */
+export function setTyping(threads: { threadId: string; forMillis: number }[]): void {
+  const now = Date.now();
+  expireTyping(Object.fromEntries(threads.map((one) => [one.threadId, now + one.forMillis])));
+}
+
+/** Every conversation someone is typing in, by its id. */
+export function useTypingThreads(): Readonly<Record<string, number>> {
+  return useSyncExternalStore(
+    (listener) => {
+      typingListeners.add(listener);
+      return () => typingListeners.delete(listener);
+    },
+    () => typingUntil,
+    () => typingUntil,
+  );
 }
 
 /**

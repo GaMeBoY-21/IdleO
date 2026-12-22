@@ -1,22 +1,45 @@
+import { Archive, BellOff, Pin } from "lucide-react";
+import { say } from "virtual:words";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { threadsOf, useMessagesStream, useThreads, type MessageThread } from "@/api/messages";
+import {
+  threadsOf,
+  useMessagesStream,
+  useThreads,
+  useTypingThreads,
+  type MessageThread,
+} from "@/api/messages";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
 import { nav } from "@site/site";
-import { gpuName, otherName, preview } from "./rules";
+import { gpuName, matches, otherName, preview } from "./rules";
+import { Ticks } from "./Tick";
 
 /**
- * The person's conversations, the most recently active first (ADR 0078): each the other side's @username and the GPU
- * they shared, the last message, when, and how many are unread. One panel, its own scroll on a laptop.
+ * The person's conversations (ADR 0078, ADR 0082), the pinned and then the most recently active first: each the other
+ * side's @username and the GPU they shared, the last message and how far it got, when, and how many are unread. The
+ * list filters by username, and the archived ones are a button away. One panel, its own scroll on a laptop.
  */
 export function ThreadList({ current }: { current: string | null }) {
-  const threads = useThreads();
+  const [archived, setArchived] = useState(false);
+  const [typed, setTyped] = useState("");
+  const threads = useThreads(archived);
   const stream = useMessagesStream();
+  const typing = useTypingThreads();
   const all = threadsOf(threads.data);
+  const shown = all.filter((thread) => matches(thread, typed));
+  const filtering = typed.trim() !== "";
   const stale = staleSince(threads);
+  // The filter looks at every conversation, so the older pages load while there's something typed.
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = threads;
+  useEffect(() => {
+    if (filtering && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [filtering, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
     <section
@@ -29,6 +52,27 @@ export function ThreadList({ current }: { current: string | null }) {
           <StaleNotice updatedAt={stale ?? stream.since} stream={stream.status === "down"} />
         </div>
       )}
+      <div className="flex items-center gap-2 border-b border-hairline px-4 py-2">
+        <input
+          type="search"
+          value={typed}
+          aria-label="Find a conversation by username"
+          placeholder={say("Find by username")}
+          data-testid="filter-threads"
+          onChange={(event) => setTyped(event.target.value)}
+          className="min-h-control min-w-0 flex-1 rounded-control border border-control bg-canvas px-4 text-body text-ink placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink pointer-coarse:min-h-touch"
+        />
+        <Button
+          variant="ghost"
+          aria-pressed={archived}
+          data-testid="show-archived"
+          onClick={() => setArchived(!archived)}
+          className={cn(archived && "bg-surface-3 text-ink")}
+        >
+          <Archive aria-hidden="true" className="size-4" strokeWidth={1.75} />
+          Archived
+        </Button>
+      </div>
       {threads.isPending ? (
         <ul aria-busy="true" className="flex flex-col">
           {[0, 1, 2, 3].map((row) => (
@@ -47,6 +91,8 @@ export function ThreadList({ current }: { current: string | null }) {
             retrying={threads.isRefetching}
           />
         </div>
+      ) : all.length === 0 && archived ? (
+        <p className="px-4 py-4 text-small text-ink-subtle">Nothing is archived.</p>
       ) : all.length === 0 ? (
         <div className="px-4 py-4">
           <EmptyState
@@ -65,10 +111,17 @@ export function ThreadList({ current }: { current: string | null }) {
               : "A conversation opens after a renter's session on one of your laptops."}
           </EmptyState>
         </div>
+      ) : shown.length === 0 && !hasNextPage ? (
+        <p className="px-4 py-4 text-small text-ink-subtle">No conversation with that username here.</p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {all.map((thread) => (
-            <ThreadRow key={thread.id} thread={thread} current={thread.id === current} />
+          {shown.map((thread) => (
+            <ThreadRow
+              key={thread.id}
+              thread={thread}
+              current={thread.id === current}
+              typing={typing[thread.id] !== undefined}
+            />
           ))}
           {threads.hasNextPage && (
             <li className="px-4 py-4">
@@ -87,9 +140,18 @@ export function ThreadList({ current }: { current: string | null }) {
   );
 }
 
-function ThreadRow({ thread, current }: { thread: MessageThread; current: boolean }) {
+function ThreadRow({
+  thread,
+  current,
+  typing,
+}: {
+  thread: MessageThread;
+  current: boolean;
+  typing: boolean;
+}) {
   const gpu = gpuName(thread.gpu);
-  const unread = thread.unread > 0;
+  const unread = thread.unread > 0 || thread.markedUnread;
+  const last = thread.lastMessage;
   return (
     <li className="border-b border-hairline last:border-b-0">
       <Link
@@ -106,15 +168,35 @@ function ThreadRow({ thread, current }: { thread: MessageThread; current: boolea
             {otherName(thread)}
           </span>
           {gpu && <span className="min-w-0 truncate text-caption text-ink-subtle">{gpu}</span>}
-          <span className="ms-auto shrink-0 text-caption text-ink-subtle">
+          <span className="ms-auto flex shrink-0 items-center gap-2 text-caption text-ink-subtle">
+            {thread.pinned && (
+              <span role="img" aria-label="Pinned" className="self-center">
+                <Pin aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+              </span>
+            )}
+            {thread.mutedUntil && (
+              <span role="img" aria-label="Muted" className="self-center">
+                <BellOff aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+              </span>
+            )}
             <RelativeTime value={thread.activeAt} />
           </span>
         </span>
         <span className="flex items-center gap-2">
+          {!typing && last?.state && !last.deleted && (
+            <Ticks
+              state={last.state}
+              seenAt={last.seenAt}
+              className={last.state === "seen" ? "" : "text-ink-subtle"}
+            />
+          )}
           <span className={cn("min-w-0 flex-1 truncate text-small", unread ? "text-ink" : "text-ink-subtle")}>
-            <Preview thread={thread} />
+            {typing ? <span data-testid="typing">typing…</span> : <Preview thread={thread} />}
           </span>
-          {unread && (
+          {thread.markedUnread && thread.unread === 0 && (
+            <span role="img" aria-label="Marked unread" className="size-2.5 shrink-0 rounded-full bg-ink" />
+          )}
+          {thread.unread > 0 && (
             <span
               aria-label={`${thread.unread} unread`}
               className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-ink px-1 text-caption font-medium text-canvas tabular"

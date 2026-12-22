@@ -120,6 +120,15 @@
   height: calc(100dvh - var(--spacing-header) - var(--spacing-8) - var(--spacing-12));
 }
 
+/* A phone's open conversation: the window under the header and above the tab bar. */
+@utility chat-h {
+  height: calc(
+    100dvh - var(--spacing-header) - var(--spacing-4) - var(--spacing-14) - var(--spacing-8) -
+      env(safe-area-inset-bottom)
+  );
+  min-height: 24rem;
+}
+
 /* Cards that fill a row and wrap when they cannot be this wide: Home's services (280 px) and its larger panels (380 px). */
 @utility cols-cards {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));

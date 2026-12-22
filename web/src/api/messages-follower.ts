@@ -1,12 +1,16 @@
 import { ApiError } from "./errors";
-import type { MessagesStream } from "./messages";
+import type { ArrivedMessage, MessagesStream } from "./messages";
 import { backoff, readEvents } from "./stream";
 
 export interface MessagesFollowerDeps {
   /** Opens `GET /v1/messages/events` with a fresh token. */
   open: (signal: AbortSignal) => Promise<Response>;
-  /** The unread count, on connect and whenever the person's conversations change. */
-  onUnread: (unread: number) => void;
+  /**
+   * The unread count and what this app hasn't said it has, on connect and whenever the person's conversations change.
+   */
+  onMessages: (unread: number, arrived: ArrivedMessage[]) => void;
+  /** Who is typing to them now. */
+  onTyping: (threads: { threadId: string; forMillis: number }[]) => void;
   onStatus: (status: MessagesStream) => void;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   random?: () => number;
@@ -27,7 +31,7 @@ const wait = (ms: number, signal: AbortSignal) =>
 
 /**
  * Follows the person's messages for as long as the app is open (ADR 0078): each `messages` event hands over the unread
- * count. The server closes the stream after 10 minutes, and it reopens at once with a fresh token; a dropped one is
+ * count and what has arrived, each `typing` event who is typing. The server closes the stream after 10 minutes, and it reopens at once with a fresh token; a dropped one is
  * retried after 1 to 30 seconds of backoff, and says `down` once a retry has failed too. A refusal (the account can't
  * have messages yet, 403; too many tabs, 429) isn't retried in a loop: it waits the longest backoff.
  */
@@ -46,10 +50,16 @@ export async function followMessages(deps: MessagesFollowerDeps, signal: AbortSi
       }
       const stream = { heard: false };
       await readEvents(response, (event) => {
+        if (event.event === "typing") {
+          deps.onTyping(
+            (JSON.parse(event.data) as { threads: { threadId: string; forMillis: number }[] }).threads,
+          );
+        }
         if (event.event !== "messages") {
           return;
         }
-        deps.onUnread((JSON.parse(event.data) as { unread: number }).unread);
+        const said = JSON.parse(event.data) as { unread: number; arrived?: ArrivedMessage[] };
+        deps.onMessages(said.unread, said.arrived ?? []);
         if (!stream.heard) {
           stream.heard = true;
           failures = 0;

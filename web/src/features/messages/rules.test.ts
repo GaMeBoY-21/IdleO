@@ -8,11 +8,17 @@ import {
   keyIntent,
   lengthOf,
   lineNote,
+  onArrival,
   otherName,
   preview,
   sendFailure,
   sendable,
   sessionTag,
+  bodyParts,
+  canDeleteForEveryone,
+  canEdit,
+  timeline,
+  toMarkSeen,
 } from "./rules";
 
 const thread = (overrides: Partial<MessageThread> = {}): MessageThread => ({
@@ -24,6 +30,9 @@ const thread = (overrides: Partial<MessageThread> = {}): MessageThread => ({
   blockedByMe: false,
   blockedByThem: false,
   paused: false,
+  pinned: false,
+  archived: false,
+  markedUnread: false,
   activeAt: "2026-12-14T10:00:00Z",
   sessions: [],
   ...overrides,
@@ -35,6 +44,8 @@ const line = (overrides: Partial<ThreadMessage> = {}): ThreadMessage => ({
   kind: "text",
   body: "Hello",
   createdAt: "2026-12-14T10:00:00Z",
+  deleted: false,
+  reactions: [],
   ...overrides,
 });
 
@@ -117,5 +128,115 @@ describe("the thread", () => {
       typed: "Thanks",
       mine: true,
     });
+  });
+});
+
+const at = (suffix: number) => `01a2b3c4-0000-7000-8000-00000000000${suffix}`;
+
+describe("seen", () => {
+  const onScreen = {
+    newestInView: at(3),
+    readUpTo: at(2),
+    reported: null,
+    markedUnread: false,
+    visible: true,
+    focused: true,
+  };
+
+  it("is said only for what's on screen, in a tab that's showing and a window with the focus", () => {
+    expect(toMarkSeen(onScreen)).toBe(at(3));
+    expect(toMarkSeen({ ...onScreen, visible: false })).toBeNull();
+    expect(toMarkSeen({ ...onScreen, focused: false })).toBeNull();
+    expect(toMarkSeen({ ...onScreen, newestInView: null })).toBeNull();
+  });
+
+  it("only moves forward: scrolling up over older ones says nothing, and nothing is said twice", () => {
+    expect(toMarkSeen({ ...onScreen, newestInView: at(1) })).toBeNull();
+    expect(toMarkSeen({ ...onScreen, reported: at(3) })).toBeNull();
+    expect(toMarkSeen({ ...onScreen, readUpTo: null })).toBe(at(3));
+  });
+
+  it("takes the mark off a conversation marked unread once it's read again", () => {
+    expect(toMarkSeen({ ...onScreen, readUpTo: at(3), markedUnread: true })).toBe(at(3));
+    expect(toMarkSeen({ ...onScreen, markedUnread: true, reported: at(3) })).toBeNull();
+  });
+});
+
+describe("the view as messages arrive", () => {
+  it("follows someone at the foot, and their own message from anywhere", () => {
+    expect(onArrival({ atFoot: true, theirs: 1, own: false, missed: 0 })).toEqual({
+      follow: true,
+      missed: 0,
+    });
+    expect(onArrival({ atFoot: false, theirs: 0, own: true, missed: 2 })).toEqual({
+      follow: true,
+      missed: 0,
+    });
+  });
+
+  it("leaves someone reading older ones where they are, and counts what they haven't seen", () => {
+    expect(onArrival({ atFoot: false, theirs: 1, own: false, missed: 2 })).toEqual({
+      follow: false,
+      missed: 3,
+    });
+  });
+});
+
+describe("the conversation as it reads", () => {
+  it("marks each day, the first unread message, and runs from one side", () => {
+    const items = timeline(
+      [
+        line({ id: at(1), mine: true, createdAt: "2026-12-13T10:00:00Z" }),
+        line({ id: at(2), createdAt: "2026-12-14T10:00:00Z" }),
+        line({ id: at(3), createdAt: "2026-12-14T10:01:00Z" }),
+        line({ id: at(4), createdAt: "2026-12-14T11:00:00Z" }),
+      ],
+      at(2),
+    );
+    expect(items.map((item) => item.kind)).toEqual([
+      "day",
+      "message",
+      "day",
+      "message",
+      "new",
+      "message",
+      "message",
+    ]);
+    expect(items.flatMap((item) => (item.kind === "message" ? [[item.first, item.last]] : []))).toEqual([
+      [true, true],
+      [true, true],
+      [true, true],
+      [true, true],
+    ]);
+    const run = timeline(
+      [line({ id: at(1) }), line({ id: at(2), createdAt: "2026-12-14T10:02:00Z" })],
+      undefined,
+    );
+    expect(run.flatMap((item) => (item.kind === "message" ? [[item.first, item.last]] : []))).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
+  it("shows code apart, and leaves links as plain words", () => {
+    expect(bodyParts("run `nvidia-smi` at https://example.com")).toEqual([
+      { kind: "text", text: "run " },
+      { kind: "code", text: "nvidia-smi" },
+      { kind: "text", text: " at https://example.com" },
+    ]);
+    expect(bodyParts("```\nTraceback\n  line 2\n```")).toEqual([
+      { kind: "block", text: "Traceback\n  line 2" },
+    ]);
+  });
+
+  it("offers a change for 15 minutes and deleting for both for an hour, on one's own only", () => {
+    const sent = Date.parse("2026-12-14T10:00:00Z");
+    const own = line({ mine: true });
+    expect(canEdit(own, sent + 14 * 60_000)).toBe(true);
+    expect(canEdit(own, sent + 16 * 60_000)).toBe(false);
+    expect(canDeleteForEveryone(own, sent + 59 * 60_000)).toBe(true);
+    expect(canDeleteForEveryone(own, sent + 61 * 60_000)).toBe(false);
+    expect(canEdit(line(), sent)).toBe(false);
+    expect(canDeleteForEveryone(line(), sent)).toBe(false);
   });
 });

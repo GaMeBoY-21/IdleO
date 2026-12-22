@@ -1032,6 +1032,9 @@ export const sessionThread = (me: "renter" | "host" = "renter"): Schemas["Messag
   blockedByMe: false,
   blockedByThem: false,
   paused: false,
+  pinned: false,
+  archived: false,
+  markedUnread: false,
   activeAt: new Date(NOW.getTime() - 60 * 60_000).toISOString(),
   sessions: [],
 });

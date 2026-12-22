@@ -118,6 +118,12 @@ export async function fakeApi(
   const calls = new Map<string, number>();
   // Every signed-in screen's bell asks for the person's notifications: an empty list unless a test gives another.
   routes = {
+    // Account asks what the person lets the other side of a conversation see, and the frame says the app is in use
+    // (ADR 0082).
+    ...("/v1/messages/preferences" in routes
+      ? {}
+      : { "/v1/messages/preferences": { json: { seenTicks: true, showOnline: true } } }),
+    ...("/v1/messages/active" in routes ? {} : { "/v1/messages/active": { status: 204 } }),
     ...("/v1/notifications" in routes
       ? {}
       : { "/v1/notifications": { json: { items: [], nextCursor: null, unread: 0 } } }),

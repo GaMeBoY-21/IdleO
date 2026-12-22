@@ -35,11 +35,14 @@ export function Messages() {
 
   const open = threadId !== null;
   const threads = useThreads();
-  const none = threads.isSuccess && threadsOf(threads.data).length === 0;
+  const empty = threads.isSuccess && threadsOf(threads.data).length === 0;
+  // Everything archived is not the same as never having written: the list stays, with the way to the archive.
+  const archived = useThreads(true, empty);
+  const none = empty && archived.isSuccess && threadsOf(archived.data).length === 0;
   // From a tablet the top bar names the screen; on a laptop the two panes fill the window under it.
   const laptop = useWide();
   return (
-    <div className={cn(FIT_FRAME, "flex min-h-0 flex-1 flex-col")}>
+    <div className={cn(FIT_FRAME, "flex min-h-0 flex-1 flex-col", open && "max-md:pb-0")}>
       <PageTitle hidden={open || laptop} tabTitle="Messages" className="mb-4">
         Messages
       </PageTitle>
@@ -51,7 +54,8 @@ export function Messages() {
         <div
           className={cn(
             "min-h-0 flex-col",
-            open ? "flex" : "hidden xl:flex",
+            // An open conversation is the height of the window, so the box to write in is always in reach.
+            open ? "flex max-md:chat-h md:max-xl:fit-screen-h" : "hidden xl:flex",
             none && !open && "xl:col-span-full",
           )}
         >

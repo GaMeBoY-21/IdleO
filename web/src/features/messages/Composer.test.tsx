@@ -11,6 +11,9 @@ const thread = (overrides: Partial<MessageThread> = {}): MessageThread => ({
   blockedByMe: false,
   blockedByThem: false,
   paused: false,
+  pinned: false,
+  archived: false,
+  markedUnread: false,
   activeAt: "2026-12-14T10:00:00Z",
   sessions: [
     { sessionId: "01a2b3c4-0000-7000-8000-000000005e55", gpu: null, startedAt: "2026-12-14T09:00:00Z" },

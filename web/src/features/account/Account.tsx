@@ -29,6 +29,9 @@ const ConfirmDialog = lazy(() =>
   import("@/components/ui/Sheet").then((module) => ({ default: module.ConfirmDialog })),
 );
 
+// In the Messages part of the app, not this one.
+const MessageSettings = lazy(() => import("@/features/messages/MessageSettings"));
+
 /** A danger zone row's button: danger text in a danger outline, quiet until it's pressed. */
 const DANGER = "shrink-0 border border-danger";
 
@@ -152,33 +155,36 @@ export function Account() {
       {/* Drawn once the choices above it have their height: added at the page's foot, it never moves anything, and
           nothing moves it. */}
       {(notifications.data || notifications.isError) && (
-        <SettingsCard id="danger-title" title="Danger zone" danger>
-          <div className={ROW}>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-button text-ink">Sign out everywhere</p>
-              <p className="text-small text-ink-muted">Every browser and phone, this one too.</p>
+        <Suspense fallback={null}>
+          <MessageSettings />
+          <SettingsCard id="danger-title" title="Danger zone" danger>
+            <div className={ROW}>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="text-button text-ink">Sign out everywhere</p>
+                <p className="text-small text-ink-muted">Every browser and phone, this one too.</p>
+              </div>
+              <Button variant="danger" className={DANGER} onClick={() => setAsking("everywhere")}>
+                Sign out everywhere
+              </Button>
             </div>
-            <Button variant="danger" className={DANGER} onClick={() => setAsking("everywhere")}>
-              Sign out everywhere
-            </Button>
-          </div>
-          <div className={ROW}>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-button text-ink">Delete account</p>
-              <p className="text-small text-ink-muted">
-                Your profile, files and keys, after a wait you can cancel.
-              </p>
+            <div className={ROW}>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="text-button text-ink">Delete account</p>
+                <p className="text-small text-ink-muted">
+                  Your profile, files and keys, after a wait you can cancel.
+                </p>
+              </div>
+              <Button variant="danger" className={DANGER} onClick={() => setAsking("delete")}>
+                Delete account
+              </Button>
             </div>
-            <Button variant="danger" className={DANGER} onClick={() => setAsking("delete")}>
-              Delete account
-            </Button>
-          </div>
-          <div className="py-4 md:hidden">
-            <Button variant="secondary" data-testid="sign-out" onClick={() => void signOut()}>
-              Sign out
-            </Button>
-          </div>
-        </SettingsCard>
+            <div className="py-4 md:hidden">
+              <Button variant="secondary" data-testid="sign-out" onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            </div>
+          </SettingsCard>
+        </Suspense>
       )}
       {asking === "everywhere" && (
         <Suspense fallback={null}>
