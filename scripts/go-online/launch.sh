@@ -368,6 +368,7 @@ Production is online. What's left is yours (docs/runbooks/going-online.md, "By h
   [ ] Tailscale: turn off key expiry for $server_name (Machines, its ⋯ menu), or it leaves the private network in 180 days
   [ ] Yourself as the first admin: create-invites, sign in at https://app.$name with the code, then grant-admin with
       --role owner (the runbook has the lines), and sign in at https://admin.$name
+  [ ] Messages between renters and hosts start paused: Flags in the console, once you're content with the legal texts
   [ ] The uptime check: UptimeRobot on https://api.$name, https://$name and https://app.$name
   [ ] Grafana's dashboards: import ops/grafana/dashboards/*.json
   [ ] The Windows app: publish its first release to https://releases.$name, then the blocklist (scripts/go-online/blocklist.sh)

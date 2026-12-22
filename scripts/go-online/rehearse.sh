@@ -358,8 +358,9 @@ rehearse_settings() {
   held "nothing opens sign-up, a job's internet or the GPU's scrub by a setting" test -z "$(settings_named 'INVITE_ONLY|INTERNET|SCRUB|EGRESS')"
   status="$(curl -sf "https://api.$rehearsal_domain/v1/public/status")"
   # Held: stopped until a provider's keys are set, which is what the console's India row and the sites say.
-  held "top-ups and payouts are held, and nothing else is paused" jq -e \
-    '(.held | sort) == ["payouts.send", "topups"] and .paused == [] and (.maintenance | not)' <<<"$status" >/dev/null
+  # Messages start paused, until they're turned on in the console (message-reports.md).
+  held "top-ups and payouts are held, messages wait to be turned on, and nothing else is paused" jq -e \
+    '(.held | sort) == ["payouts.send", "topups"] and [.paused[].flag] == ["messages"] and (.maintenance | not)' <<<"$status" >/dev/null
   held "India alone is open" jq -e \
     '[.countries[] | select(.renting or .hosting) | .country] == ["IN"]' \
     <<<"$(curl -sf "https://api.$rehearsal_domain/v1/public/markets")" >/dev/null

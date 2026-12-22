@@ -40,6 +40,7 @@ On launch day nobody else pushes to main, no other session either, from step 2 u
 | The blocklist | `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` | 3 min |
 | The hostile image * | `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, then make the package public (docs/windows-laptop-test.md) | 10 min |
 | The first host | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note "first host" --unlocks both`, send them the code and `https://host.<domain>`; docs/windows-laptop-test.md is that day | 3 min |
+| Messages between renters and hosts, which start paused | In the console, **Flags →** `messages` **→ Run again**, with a reason (at once while you're the only admin), once you're content with the privacy notice and the terms (message-reports.md). Everything else works without them | 1 min |
 | Put the keys away | "By hand, once it's up", steps 6, 10 and 11 | 10 min |
 
 ## How it works
