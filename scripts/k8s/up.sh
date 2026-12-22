@@ -15,6 +15,9 @@
 #                                installs that checkout's control plane and chart instead of this tree's, over the
 #                                same database (scripts/load/compare.sh: an older release on a newer schema, as ADR
 #                                0046 promises)
+#   scripts/k8s/up.sh --bare     only the cluster, its registry and this tree's control plane and chart in it, with the
+#                                server's own ports inside (443 is this machine's 8443), and nothing installed: what
+#                                scripts/go-online/rehearse.sh puts production's folder on
 #   scripts/k8s/down.sh          delete it (needed to switch between the two)
 #   scripts/k8s/status.sh        what's running, and its memory
 #   scripts/k8s/smoke.sh         the proof that it works (either way)
@@ -32,12 +35,21 @@ mkdir -p "$k8s_state/logs"
 logs="$k8s_state/logs"
 gitops=false
 load=false
+bare=false
 case "${1:-}" in
   --gitops) gitops=true ;;
   --load) load=true ;;
+  --bare) bare=true ;;
   "") ;;
-  *) fail "usage: $0 [--gitops | --load]" ;;
+  *) fail "usage: $0 [--gitops | --load | --bare]" ;;
 esac
+# This machine's ports, and the cluster's behind them: the same, but for --bare, whose ingress is the server's own.
+traefik=deploy/k3s/local/traefik.yaml
+published=("$https_port" "$plain_http_port" "$agents_port" "$sign_in_port" "$storage_port" "$mail_port")
+if [[ "$bare" == true ]]; then
+  traefik=deploy/k3s/server/traefik.yaml
+  published=("$https_port:443" "$plain_http_port:80" "$agents_port:9443")
+fi
 # Where the server that's installed comes from: this tree, or with --load, LOAD_SERVER's.
 server="$k8s_root"
 if [[ -n "${LOAD_SERVER:-}" ]]; then
@@ -76,8 +88,8 @@ if ! cluster_exists; then
       >>"$logs/up.log" 2>&1 ||
     fail "the registry couldn't be made; see private/k8s/logs/up.log"
   ports=()
-  for port in "$https_port" "$plain_http_port" "$agents_port" "$sign_in_port" "$storage_port" "$mail_port"; do
-    ports+=(--port "127.0.0.1:$port:$port@loadbalancer")
+  for port in "${published[@]}"; do
+    ports+=(--port "127.0.0.1:${port%%:*}:${port##*:}@loadbalancer")
   done
   # As the server's k3s (deploy/k3s/server/config.yaml, ADR 0048): Secrets encrypted in the datastore, the API's audit
   # log, and Pod Security "restricted" for any namespace that doesn't say otherwise.
@@ -92,7 +104,7 @@ if ! cluster_exists; then
   done
   k3d cluster create "$cluster" --image "$k3s_image" --servers 1 --agents 0 \
     --registry-use "$registry_name:$registry_port" "${ports[@]}" "${server_args[@]}" \
-    --volume "$k8s_root/deploy/k3s/local/traefik.yaml:/var/lib/rancher/k3s/server/manifests/traefik-config.yaml@server:0" \
+    --volume "$k8s_root/$traefik:/var/lib/rancher/k3s/server/manifests/traefik-config.yaml@server:0" \
     --volume "$k8s_root/deploy/k3s/pod-security.yaml:/etc/rancher/k3s/pod-security.yaml@server:0" \
     --volume "$k8s_root/deploy/k3s/audit-policy.yaml:/etc/rancher/k3s/audit-policy.yaml@server:0" \
     --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait >>"$logs/up.log" 2>&1 ||
@@ -114,7 +126,7 @@ kubectl -n kube-system rollout status deployment/coredns --timeout=120s >/dev/nu
 # 2. cert-manager, for the Gateway's certificate, and CloudNativePG with its backup plugin, for the database (under
 #    Flux, the infrastructure has them). The operator's and plugin's charts and values are Flux's own
 #    (deploy/infrastructure/base/cloudnative-pg.yaml), by the same digests.
-if [[ "$gitops" == false ]]; then
+if [[ "$gitops" == false && "$bare" == false ]]; then
   # The priority classes the chart's pods name, and IdleO's namespace with its Pod Security label (ADR 0048). Under
   # Flux the infrastructure and the release bring them, with Kyverno, the image policies and the other namespaces'
   # network policies, which plain Helm leaves out (the chart's own network policies it installs).
@@ -151,7 +163,7 @@ node_can_take_pods() {
 tag="$(git -C "$server" rev-parse --short=12 HEAD)"
 [[ -z "$(git -C "$server" status --porcelain)" ]] || tag="$tag-$(date +%Y%m%d%H%M%S)"
 images=(control-plane web scanner)
-[[ "$load" == false ]] || images=(control-plane)
+[[ "$load" == false && "$bare" == false ]] || images=(control-plane)
 for image in "${images[@]}"; do
   case "$image" in
     control-plane | web) context="$server" dockerfile="$server/$image/Dockerfile" ;;
@@ -172,6 +184,12 @@ for image in "${images[@]}"; do
   log "  idleo-$image: $(docker image inspect "localhost:$registry_port/idleo-$image:$tag" --format '{{.Size}}' |
     awk '{printf "%.0f MB", $1 / 1000000}'), $((SECONDS - started)) s"
 done
+
+if [[ "$bare" == true ]]; then
+  local_chart "$tag" >"$k8s_state/digest-chart" || fail "the chart couldn't be published to the cluster's registry"
+  log "the cluster is up with this tree's control plane and chart in its registry, and nothing installed"
+  exit 0
+fi
 
 if [[ "$gitops" == false ]]; then
   # 4. The Secrets and development settings.

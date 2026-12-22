@@ -78,6 +78,23 @@ row() {
 }
 expect() { if [[ "$3" == "$4" ]]; then row "$1" "$2" "$3" PASS; else row "$1" "$2" "$3 (must be $4)" FAIL; fi; }
 
+# A run that lost the cluster partway through check 12 (its network dropped) couldn't put back what that check takes away:
+# Flux's reconciling, and Kyverno's way to the internet, without which every image after is refused. Flux puts the
+# second back once it goes on.
+if [[ "$(kubectl -n flux-system get kustomization flux-system infrastructure -o jsonpath='{.items[*].spec.suspend}')" == *true* ]]; then
+  log "an earlier run stopped partway: putting back Flux and Kyverno's network"
+  for paused in infrastructure flux-system; do
+    kubectl -n flux-system patch kustomization "$paused" --type merge -p '{"spec":{"suspend":false}}' >/dev/null
+    kubectl -n flux-system annotate --overwrite "kustomization/$paused" "reconcile.fluxcd.io/requestedAt=$(date +%s)" >/dev/null
+  done
+  deadline=$((SECONDS + 300))
+  until kubectl -n kyverno get networkpolicy kyverno -o json |
+    jq -e 'any(.spec.egress[]?.to[]?; .ipBlock.except != null)' >/dev/null; do
+    ((SECONDS < deadline)) || fail "Kyverno's network policy still has no way to the internet: kubectl -n flux-system get kustomizations"
+    sleep 5
+  done
+fi
+
 # --- Admission (1-3): server-side dry runs, which go through every admission check and run nothing. ---------------
 
 # One the cluster doesn't run, so that cut off (12) it has never been seen: staging's control plane on the Mac, which runs

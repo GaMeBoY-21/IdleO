@@ -13,6 +13,7 @@ case "${1:-}" in
   --closed) closed=true ;;
   *) sed -n '2,7p' "$0"; exit 2 ;;
 esac
+trap 'echo; stop "you stopped it; nothing was changed. Run it again when you like"' INT
 private_folder
 runbook=docs/runbooks/going-online.md
 left=0
@@ -24,6 +25,8 @@ to_do() {
   shift 2
   printf '           - %s\n' "$@"
 }
+# Runs the rest for at most $1 seconds: one that asks the internet is never waited on for longer.
+within() { (perl -e 'alarm shift; exec @ARGV or exit 127' "$@") 2>/dev/null; }
 
 if [[ ! -e "$keys_file" ]]; then
   (umask 077 && cp "$root/scripts/go-online/keys.example.env" "$keys_file")
@@ -34,6 +37,10 @@ chmod 600 "$keys_file"
 echo
 echo "Production at $(domain) (deploy/domain.env; if you bought another name, put it there):"
 echo
+echo "This network"
+python3 "$root/scripts/go-online/accounts.py" network "$keys_file" || left=$((left + 1))
+
+echo
 echo "This Mac"
 missing=()
 for tool in docker kubectl helm sops age jq gh openssl; do command -v "$tool" >/dev/null || missing+=("$tool"); done
@@ -41,16 +48,13 @@ if ((${#missing[@]} == 0)); then ready "its tools"; else
   to_do "its tools" this-mac "install: ${missing[*]} (brew install <name>; Docker Desktop for docker)"
 fi
 if docker info >/dev/null 2>&1; then ready "Docker"; else to_do "Docker" this-mac "start Docker Desktop"; fi
-if gh auth status >/dev/null 2>&1; then ready "GitHub's command line"; else to_do "GitHub's command line" this-mac "run: gh auth login"; fi
+if within 20 gh auth status >/dev/null 2>&1; then ready "GitHub's command line"; else to_do "GitHub's command line" this-mac "run: gh auth login"; fi
 if [[ "$(tailscale_cli status --json 2>/dev/null | jq -r .BackendState 2>/dev/null)" == Running ]]; then ready "Tailscale"; else
-  problems=("install Tailscale (tailscale.com/download), open it and sign in")
-  curl -s -o /dev/null -m 10 https://login.tailscale.com/ ||
-    problems+=("this network doesn't let Tailscale's addresses through: use another, such as a phone's hotspot, now and on launch day")
-  to_do "Tailscale" the-private-network "${problems[@]}"
+  to_do "Tailscale" the-private-network "install Tailscale (tailscale.com/download), open it and sign in"
 fi
 branch="$(git -C "$root" branch --show-current)"
-git -C "$root" fetch -q origin main 2>/dev/null || true
 problems=()
+within 60 git -C "$root" fetch -q origin main || problems+=("GitHub's main couldn't be read just now: run this again")
 [[ "$branch" == main ]] || problems+=("this checkout is on ${branch:-no branch}: run these scripts from main")
 [[ -z "$(git -C "$root" status --porcelain -uno)" ]] || problems+=("it has changes that aren't committed")
 [[ "$(git -C "$root" rev-parse HEAD)" == "$(git -C "$root" rev-parse origin/main 2>/dev/null)" ]] || problems+=("it isn't what GitHub has: run git pull")

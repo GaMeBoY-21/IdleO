@@ -23,9 +23,12 @@ while (($#)); do
   esac
   shift
 done
+# rehearse.sh reads this file for its steps and calls them itself, on the Mac's cluster: nothing is launched then.
+rehearsed=false
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || rehearsed=true
 # What a rehearsal on this Mac sets, to stand in for the server, never for the real one: with any of them, nothing here
 # would be proven on it.
-if ! $dry_run; then
+if ! $dry_run && ! $rehearsed; then
   for rehearsal in IDLEO_SERVER_EXEC IDLEO_ONLINE CURL_HOME; do
     [[ -z "${!rehearsal:-}" ]] || stop "$rehearsal is set, which only a rehearsal does: unset it, since this is the real server"
   done
@@ -48,6 +51,7 @@ wait_until() {
   until "$@" >/dev/null 2>&1; do
     ((SECONDS < deadline)) || stop "$what: not yet, after waiting"
     sleep 10
+    keep_tunnel
   done
 }
 in_tofu() { "$root/scripts/go-online/tofu.sh" "$@"; }
@@ -176,6 +180,7 @@ wait_for_release() {
     before="$waiting"
     ((SECONDS < deadline)) || stop "the release isn't up after an hour; docs/runbooks/deploying.md, \"A failed canary\", says where to look"
     sleep 15
+    keep_tunnel
   done
   local pinned running
   pinned="$(sed -n 's/^ *control-plane: \(sha256:[0-9a-f]*\)$/\1/p' deploy/clusters/production/idleo/release.yaml)"
@@ -254,7 +259,11 @@ step_backups() {
   if $dry_run; then return; fi
   open_tunnel
   wait_until "the database's first backup (kubectl -n idleo get backups)" 900 backed_up
-  local copy
+  # A restored copy left by a run that stopped partway.
+  local copy left
+  for left in $(kubectl -n idleo get clusters.postgresql.cnpg.io,networkpolicies -o name | grep '/idleo-restore-rehearsal-' || true); do
+    kubectl -n idleo delete "$left" >/dev/null
+  done
   copy="rehearsal-$(date -u +%Y%m%d%H%M%S)"
   ops/backup/restore.sh --to latest --name "$copy" | tee "$online/last-restore.txt"
   ops/backup/verify-ledger.sh --cluster "idleo-restore-$copy" || stop "the restored database's money doesn't add up: docs/runbooks/backups.md"
@@ -347,6 +356,8 @@ $(if $closed; then
 
 LIST
 }
+
+if $rehearsed; then return 0; fi
 
 current=""
 finish() {

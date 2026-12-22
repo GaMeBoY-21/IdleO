@@ -68,7 +68,9 @@ tailscale_cli() {
 server_private_address() { tailscale_cli ip -4 "$server_name" 2>/dev/null | head -1; }
 
 ssh_key="$online/ssh/server"
+# A connection the network dropped is given up on after a minute, not waited for.
 ssh_options=(-i "$ssh_key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10
+  -o ServerAliveInterval=15 -o ServerAliveCountMax=4
   -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$online/ssh/known_hosts" -o HostKeyAlias="$server_name")
 on_server() {
   local address
@@ -92,8 +94,13 @@ open_tunnel() {
   ssh -S "$tunnel_socket" -O check "$server_name" >/dev/null 2>&1 && return 0
   address="$(server_private_address)"
   [[ -n "$address" ]] || stop "the server isn't on this machine's Tailscale network: is Tailscale on here, and signed in?"
+  rm -f "$tunnel_socket"
   ssh "${ssh_options[@]}" -f -N -M -S "$tunnel_socket" -o ExitOnForwardFailure=yes \
     -L "127.0.0.1:$tunnel_port:127.0.0.1:6443" "root@$address" ||
     stop "no SSH to the server at its private address"
+}
+# While something waits on the cluster: the way there again, if this machine's network dropped it meanwhile.
+keep_tunnel() {
+  [[ ! -s "$server_kubeconfig" ]] || (open_tunnel) >/dev/null 2>&1 || true
 }
 close_tunnel() { ssh -S "$tunnel_socket" -O exit "$server_name" >/dev/null 2>&1 || true; }

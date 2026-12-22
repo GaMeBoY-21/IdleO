@@ -2,6 +2,7 @@
 """Production's accounts (docs/runbooks/going-online.md): whether each is there and lets us do what we need, asked of the
 service itself. It changes nothing, sends no email, and never prints a key.
 
+  accounts.py network <keys file>      whether this network reaches every service a launch asks; exit 1 if it doesn't
   accounts.py check <keys file>        a line for each thing that's wrong, in the runbook's order; exit 1 if any is
   accounts.py zone <keys file>         the domain's zone id at Cloudflare
   accounts.py permissions <keys file>  the ids of the token permissions infra/ gives out, as JSON
@@ -11,14 +12,18 @@ import base64
 import datetime
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
+import signal
 import smtplib
+import socket
 import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -64,13 +69,120 @@ def domain():
     return setting("IDLEO_DOMAIN")
 
 
+# How long one question may take, and one section's questions together: a network that drops or trickles what's sent is
+# said to, never waited on.
+ANSWER_IN = 15
+SECTION_IN = 120
+
+
+def together(jobs, limit, at_once=8):
+    """Each job's answer, by its name, asked a few at a time: None for one that hasn't answered after the limit, in
+    seconds. An error of a job's own is raised here. Nothing waits for a job that hangs, not even this program's end."""
+    answers, errors, waiting = dict.fromkeys(jobs), [], list(jobs.items())
+
+    def work():
+        while waiting:
+            try:
+                name, job = waiting.pop(0)
+            except IndexError:
+                return
+            try:
+                answers[name] = job()
+            except Exception as error:
+                errors.append(error)
+
+    workers = [threading.Thread(target=work, daemon=True) for _ in range(min(at_once, len(jobs)))]
+    for worker in workers:
+        worker.start()
+    deadline = time.monotonic() + limit
+    for worker in workers:
+        worker.join(max(0, deadline - time.monotonic()))
+    if errors:
+        raise errors[0]
+    return dict(answers)
+
+
+# --- This network ---
+
+# A connection that takes longer than this is too slow to launch on: a launch makes thousands.
+SLOW = 4.0
+
+
+def seconds_to(host, port):
+    """How long a connection to the host takes, its certificate checked; None if it isn't made."""
+    began = time.monotonic()
+    try:
+        with socket.create_connection((host, port), timeout=8) as plain:
+            if port == 443:
+                with ssl.create_default_context().wrap_socket(plain, server_hostname=host):
+                    pass
+            else:  # Mail: the server speaks first.
+                plain.recv(1)
+    except (OSError, ValueError):
+        return None
+    return time.monotonic() - began
+
+
+def services(keys):
+    """What a launch asks from this machine or its server, by the name a person knows, with the addresses."""
+    grafana = urllib.parse.urlsplit(keys.get("GRAFANA_URL", "")).hostname or "grafana.com"
+    region = f"{AWS_REGION}.amazonaws.com"
+    servers = {
+        "aws": {"AWS": [f"ec2.{region}", f"sts.{region}", f"ssm.{region}", f"servicequotas.{region}",
+                        "budgets.amazonaws.com", "freetier.us-east-1.api.aws"]},
+        "digitalocean": {"DigitalOcean": ["api.digitalocean.com"]},
+    }
+    return servers[PROVIDER] | {
+        "Cloudflare": ["api.cloudflare.com", "cloudflare-dns.com"],
+        "Tailscale": ["controlplane.tailscale.com", "login.tailscale.com"],
+        "Google's sign-in": ["identitytoolkit.googleapis.com", "oauth2.googleapis.com"],
+        "Resend": ["smtp.resend.com:2587"],
+        "Grafana Cloud": [grafana],
+        "GitHub": ["github.com", "api.github.com", "ghcr.io"],
+        "Let's Encrypt": ["acme-v02.api.letsencrypt.org"],
+    }
+
+
+def held_back(keys):
+    """The services this network blocks or slows, each with the addresses that didn't answer in time, twice."""
+    wanted = {address: name for name, addresses in services(keys).items() for address in addresses}
+
+    def ask(addresses):
+        def job(address):
+            host, _, port = address.partition(":")
+            return lambda: seconds_to(host, int(port or 443))
+
+        took = together({address: job(address) for address in addresses}, 10, at_once=len(addresses))
+        return [address for address in addresses if took[address] is None or took[address] > SLOW]
+
+    bad = ask(list(wanted))
+    bad = ask(bad) if bad else []
+    held = {}
+    for address in bad:
+        held.setdefault(wanted[address], []).append(address)
+    return held
+
+
+def another_network(name):
+    return f"this network blocks or slows {name}: use another network, such as a phone's hotspot"
+
+
+def network(path):
+    held = held_back(read_keys(path))
+    for name, addresses in held.items():
+        print(f"  TO DO  {another_network(name)}  ({', '.join(addresses)})")
+    if not held:
+        print("  ready  this network reaches every service a launch asks")
+    return 1 if held else 0
+
+
 def call(url, body=None, headers=None, method=None):
     """The status and the JSON answered; a refusal is an answer too."""
     data = body if body is None or isinstance(body, bytes) else json.dumps(body).encode()
     request = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     request.add_header("User-Agent", "preflight")
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:
+        with urllib.request.urlopen(request, timeout=ANSWER_IN) as answer:
             status, text = answer.status, answer.read()
     except urllib.error.HTTPError as refused:
         status, text = refused.code, refused.read()
@@ -146,7 +258,7 @@ def aws(keys, service, host, body, target=None, region=AWS_REGION, version="1.1"
         f"AWS4-HMAC-SHA256 Credential={keys['AWS_ACCESS_KEY_ID']}/{scope}, SignedHeaders={signed}, Signature={signature}"
     )
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"https://{host}/", data, headers), timeout=20) as answer:
+        with urllib.request.urlopen(urllib.request.Request(f"https://{host}/", data, headers), timeout=ANSWER_IN) as answer:
             return answer.status, answer.read().decode()
     except urllib.error.HTTPError as refused:
         return refused.code, refused.read().decode()
@@ -217,8 +329,12 @@ def may_make_the_server(keys, kind, image):
         "StopInstances": {"InstanceId_1": made_up["InstanceId"]},
     }
     missing, problems = [], []
-    for action, parameters in dry_runs.items():
-        _, text = ec2(keys, action, DryRun="true", **parameters)
+    answers = together(
+        {action: lambda action=action, asked=asked: ec2(keys, action, DryRun="true", **asked) for action, asked in dry_runs.items()},
+        SECTION_IN / 2)
+    if None in answers.values():
+        raise TimeoutError
+    for action, (_, text) in answers.items():
         code = tag(text, "Code")
         if code == "UnauthorizedOperation":
             missing.append(f"ec2:{action}")
@@ -247,8 +363,10 @@ def amazon(keys):
                        region="us-east-1", version="1.0")
     plan = json.loads(text).get("accountPlanType") if status == 200 else None
     if plan == "FREE":
-        problems.append("the account is on AWS's Free plan, which closes it and its server when the credit is used or "
-                        "after six months: upgrade it to the Paid plan (the credit is still spent first)")
+        problems.append("the account is on AWS's Free plan, which only starts small servers (2 vCPUs at most, and IdleO's "
+                        "needs 4), and closes the account when the credit is used or after six months. Move it to the "
+                        "Paid plan: at console.aws.amazon.com, signed in as root, the Cost and usage box on the home page "
+                        "> Upgrade plan. The credit is still spent first")
     elif plan != "PAID":
         by_hand.append("AWS didn't say which plan the account is on: look yourself that it's the Paid plan, as the "
                        "runbook's section says, before launching")
@@ -448,7 +566,7 @@ def sign_in(keys, folder):
 def email(keys):
     problems = []
     try:
-        with smtplib.SMTP("smtp.resend.com", 2587, timeout=20) as mail:
+        with smtplib.SMTP("smtp.resend.com", 2587, timeout=ANSWER_IN) as mail:
             mail.starttls(context=ssl.create_default_context())
             mail.login("resend", keys["RESEND_API_KEY"])
     except smtplib.SMTPAuthenticationError:
@@ -518,12 +636,12 @@ if PROVIDER not in SERVERS:
 
 # The runbook's section, the keys it needs with what each looks like, and the check once they're all there.
 SECTIONS = (
+    ("The server's account", *SERVERS[PROVIDER]),
     (
         "Cloudflare's keys",
         {"CLOUDFLARE_ACCOUNT_ID": r"[0-9a-f]{32}", "CLOUDFLARE_API_TOKEN": r"[A-Za-z0-9_-]{40,}"},
         lambda keys, folder: the_domain(keys) + cloudflare_token(keys),
     ),
-    ("The server's account", *SERVERS[PROVIDER]),
     ("The private network", {"TAILSCALE_AUTH_KEY": r"tskey-auth-.+"}, lambda keys, folder: []),
     (
         "Sign-in",
@@ -558,9 +676,26 @@ SECTIONS = (
 )
 
 
+# The services each section asks: with one held back, the section isn't asked at all.
+ASKED = {
+    "The server's account": ("AWS", "DigitalOcean"),
+    "Cloudflare's keys": ("Cloudflare",),
+    "Sign-in": ("Google's sign-in",),
+    "Email": ("Resend", "Cloudflare"),
+    "Alerts": ("Grafana Cloud",),
+    "GitHub": ("GitHub",),
+}
+
+
+def out_of_time(*_):
+    raise TimeoutError
+
+
 def check(path):
     keys = read_keys(path)
     folder = os.path.dirname(path)
+    held = held_back(keys)
+    signal.signal(signal.SIGALRM, out_of_time)
     wrong = 0
     for section, needed, ask in SECTIONS:
         problems = []
@@ -573,11 +708,24 @@ def check(path):
                 problems.append(f"{name} is missing")
             elif not re.fullmatch(pattern, value):
                 problems.append(f"{name} doesn't look right")
-        if not problems:
+        blocked = [name for name in ASKED.get(section, ()) if name in held]
+        if not problems and blocked:
+            problems = [another_network(name) for name in blocked]
+        elif not problems:
+            signal.alarm(SECTION_IN)
             try:
                 problems = ask(keys, folder)
-            except (OSError, smtplib.SMTPException, subprocess.CalledProcessError) as unreachable:
-                problems = [f"it couldn't be asked: {type(unreachable).__name__}"]
+            except TimeoutError:
+                problems = ["it didn't answer in time: run this again, and if it's the same, use another network, such as a "
+                            "phone's hotspot"]
+            except (OSError, ValueError, http.client.HTTPException, smtplib.SMTPException) as unreachable:
+                reason = getattr(unreachable, "reason", None)
+                problems = [f"it couldn't be asked ({reason or type(unreachable).__name__}): run this again, and if it's the "
+                            "same, use another network, such as a phone's hotspot"]
+            except subprocess.CalledProcessError:
+                problems = ["openssl couldn't sign with the service account's key in firebase-admin.json: make a new one"]
+            finally:
+                signal.alarm(0)
         if problems:
             wrong += len(problems)
             anchor = re.sub(r"[^a-z0-9 -]", "", section.lower()).replace(" ", "-")
@@ -595,8 +743,8 @@ def main():
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
     command, path = sys.argv[1:]
-    if command == "check":
-        sys.exit(check(path))
+    if command in ("network", "check"):
+        sys.exit(network(path) if command == "network" else check(path))
     keys = read_keys(path)
     if command == "zone":
         found = zone(keys)
@@ -613,4 +761,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:  # preflight.sh says it stopped.
+        sys.exit(130)
+    except (OSError, http.client.HTTPException) as unreachable:
+        sys.exit(f"  it couldn't be asked: {getattr(unreachable, 'reason', None) or type(unreachable).__name__}")
