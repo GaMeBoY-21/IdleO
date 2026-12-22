@@ -84,77 +84,81 @@ export function CreditHistory() {
         add={<AddCredit details={details} packs={wallet.data?.packs} returned={query.get("topup")} />}
       />
       <RefundTile wallet={wallet} refunds={refunds} />
-      <section aria-labelledby="history-title" className="flex flex-col gap-2">
-        <SectionHeader
-          id="history-title"
-          action={
-            invoices.isError ? (
-              <p role="alert" className="flex items-center gap-2 text-small text-ink-subtle">
-                We couldn&apos;t load your receipts.
+      {/* Drawn once what's above it has its height: on a phone, Add credit asks for a state only when none is saved, and
+          the refund's row is there only with something to refund. */}
+      {!details.isPending && !refunds.isPending && (
+        <section aria-labelledby="history-title" className="flex flex-col gap-2">
+          <SectionHeader
+            id="history-title"
+            action={
+              invoices.isError ? (
+                <p role="alert" className="flex items-center gap-2 text-small text-ink-subtle">
+                  We couldn&apos;t load your receipts.
+                  <Button
+                    variant="secondary"
+                    busy={invoices.isFetching}
+                    onClick={() => void invoices.refetch()}
+                  >
+                    Try again
+                  </Button>
+                </p>
+              ) : undefined
+            }
+          >
+            History
+          </SectionHeader>
+          {/* With its receipts, or knowing they failed: a receipt arriving later would widen its column and move the rows. */}
+          {history.data && !invoices.isPending ? (
+            <div className="flex flex-col gap-4">
+              {history.data.pages[0]?.entries.length === 0 ? (
+                <EmptyState title="No credit yet">Credit and charges show here.</EmptyState>
+              ) : (
+                <HistoryTable
+                  entries={history.data.pages.flatMap((page) => page.entries)}
+                  documents={invoices.data?.invoices ?? []}
+                  complete={!history.hasNextPage}
+                />
+              )}
+              {history.hasNextPage && history.data.pages[0]?.entries.length !== 0 && (
                 <Button
                   variant="secondary"
-                  busy={invoices.isFetching}
-                  onClick={() => void invoices.refetch()}
+                  className="self-center"
+                  data-testid="show-more"
+                  busy={history.isFetchingNextPage}
+                  onClick={() => void history.fetchNextPage()}
                 >
-                  Try again
+                  Show more
                 </Button>
-              </p>
-            ) : undefined
-          }
-        >
-          History
-        </SectionHeader>
-        {/* With its receipts, or knowing they failed: a receipt arriving later would widen its column and move the rows. */}
-        {history.data && !invoices.isPending ? (
-          <div className="flex flex-col gap-4">
-            {history.data.pages[0]?.entries.length === 0 ? (
-              <EmptyState title="No credit yet">Credit and charges show here.</EmptyState>
-            ) : (
-              <HistoryTable
-                entries={history.data.pages.flatMap((page) => page.entries)}
-                documents={invoices.data?.invoices ?? []}
-                complete={!history.hasNextPage}
-              />
-            )}
-            {history.hasNextPage && history.data.pages[0]?.entries.length !== 0 && (
-              <Button
-                variant="secondary"
-                className="self-center"
-                data-testid="show-more"
-                busy={history.isFetchingNextPage}
-                onClick={() => void history.fetchNextPage()}
-              >
-                Show more
-              </Button>
-            )}
-            {history.isFetchNextPageError && (
-              <p className="text-small text-danger" role="alert">
-                We couldn&apos;t load older entries. Try again.
-              </p>
-            )}
-          </div>
-        ) : history.isError ? (
-          <ErrorState
-            error={history.error}
-            what="your credit history"
-            onRetry={() => void history.refetch()}
-            retrying={history.isFetching}
-          />
-        ) : (
-          // The table's shape: its heading row, a month's, then rows of 44 px, so nothing moves when it arrives.
-          <div role="status" aria-label="Loading your credit history" className="flex flex-col">
-            <div className="h-8 border-b border-hairline" />
-            {[0, 1, 2, 3, 4].map((key) => (
-              <div key={key} className="flex h-11 items-center gap-4 border-b border-hairline">
-                <SkeletonLine size="small" width="w-16" />
-                <SkeletonLine size="small" width="w-1/4" />
-                <span className="flex-1" />
-                <SkeletonLine size="small" width="w-16" />
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              )}
+              {history.isFetchNextPageError && (
+                <p className="text-small text-danger" role="alert">
+                  We couldn&apos;t load older entries. Try again.
+                </p>
+              )}
+            </div>
+          ) : history.isError ? (
+            <ErrorState
+              error={history.error}
+              what="your credit history"
+              onRetry={() => void history.refetch()}
+              retrying={history.isFetching}
+            />
+          ) : (
+            // The table's shape: its heading row, a month's, then rows of 44 px, so nothing moves when it arrives.
+            <div role="status" aria-label="Loading your credit history" className="flex flex-col">
+              <div className="h-8 border-b border-hairline" />
+              {[0, 1, 2, 3, 4].map((key) => (
+                <div key={key} className="flex h-11 items-center gap-4 border-b border-hairline">
+                  <SkeletonLine size="small" width="w-16" />
+                  <SkeletonLine size="small" width="w-1/4" />
+                  <span className="flex-1" />
+                  <SkeletonLine size="small" width="w-16" />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

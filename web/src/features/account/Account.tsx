@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useNotifications, useSignOutEverywhere } from "@/api/account";
+import { keptMe } from "@/api/kept-me";
 import { useCachedMe, useMeAfterPaint } from "@/api/queries";
 import { signOut } from "@/auth";
 import { AccountFrame } from "@/components/shell/AccountFrame";
@@ -43,6 +44,9 @@ export function Account() {
   // budgets (ADR 0018).
   const me = useMeAfterPaint();
   const kept = useCachedMe();
+  // The same words before and after the account arrives, so the name's row never changes height: with no name given, the
+  // part of the email before the @, as the frame shows. The whole address is under Sign-in & security.
+  const known = me.data ? keptMe(me.data) : kept;
   const painted = useAfterPaint();
   const notifications = useNotifications(painted);
   const since = staleSince(me, notifications);
@@ -56,13 +60,7 @@ export function Account() {
       <SettingsCard id="you-title" title="Your details">
         {me.data || (kept && !me.isError) ? (
           <>
-            <NameRow
-              name={
-                me.data
-                  ? (me.data.displayName ?? me.data.email ?? "You")
-                  : (kept?.displayName ?? kept?.emailName ?? "You")
-              }
-            />
+            <NameRow name={known?.displayName ?? known?.emailName ?? "You"} />
             <UsernameRow
               username={me.data ? (me.data.username ?? null) : undefined}
               changeableFrom={me.data?.usernameChangeableFrom}

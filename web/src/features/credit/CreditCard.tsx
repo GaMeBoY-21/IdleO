@@ -37,7 +37,9 @@ export function CreditCard({ wallet, add }: { wallet: UseQueryResult<Wallet>; ad
           <>
             <div className="flex flex-col gap-1">
               <p className="text-small font-medium text-ink-subtle">Available</p>
-              <Money paise={wallet.data.availablePaise} className="block text-timer xl:text-timer-lg" />
+              <p className="text-timer xl:text-timer-lg" data-testid="available">
+                <Money paise={wallet.data.availablePaise} />
+              </p>
               {/* What's on hold, bought and free, on one line: only the parts that aren't zero. */}
               <p className="min-h-5 text-small text-ink-muted tabular">
                 {breakdown(wallet.data).map((part, index) => (

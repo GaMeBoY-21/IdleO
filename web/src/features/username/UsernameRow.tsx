@@ -54,11 +54,12 @@ export function UsernameRow({
           ) : (
             <p className="text-body break-words text-ink">{username ? `@${username}` : "Not chosen yet"}</p>
           )}
-          {waiting && (
-            <p className="text-caption text-ink-subtle">
-              You can change it from {formatDay(changeableFrom)}.
-            </p>
-          )}
+          {/* A line whatever it says, so nothing below moves as the account arrives. */}
+          <p className="min-h-4.5 text-caption text-ink-subtle">
+            {waiting
+              ? `You can change it from ${formatDay(changeableFrom)}.`
+              : "It can change once every 30 days."}
+          </p>
         </div>
         {username !== undefined && !waiting && (
           <Button variant="secondary" aria-label="Change your username" onClick={() => setEditing(true)}>

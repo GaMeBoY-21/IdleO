@@ -32,6 +32,12 @@ export function Notifications() {
 
   return (
     <Page title="Notifications">
+      {/* On a phone, drawn with the screen and not with the list: the largest text there is at first paint, so the paint
+          the speed budget times never waits for the list's words (ADR 0018). */}
+      <p className="-mt-4 text-small text-ink-subtle xl:hidden">
+        What your sessions and laptops have told you, newest first. The same words go by email, for the kinds
+        you&apos;ve left on.
+      </p>
       {since !== null && <StaleNotice updatedAt={since} />}
       <Tile as="section" aria-labelledby="notifications-title" className="flex flex-col gap-1">
         {/* On a phone the buttons have a line of their own: beside the count they were squeezed by its width. */}

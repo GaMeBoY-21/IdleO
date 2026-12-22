@@ -26,8 +26,8 @@ async function openCredit(page: Page) {
   await expect(region(page, "credit-title")).toBeVisible();
 }
 
-/** How much of the credit was bought, on the line under the figure at the top of Credit. */
-const bought = (page: Page): Locator => region(page, "credit-title").getByTestId("bought");
+/** The figure at the top of Credit: all of it bought here, so nothing under it says so again (CreditCard's breakdown). */
+const available = (page: Page): Locator => region(page, "credit-title").getByTestId("available");
 
 /** Where the payment stands: its `data-step` is the client's, and what it says the server's. */
 const payment = (page: Page): Locator => page.getByTestId("payment");
@@ -53,7 +53,7 @@ test("adds ₹500 by test UPI, said only once the server has it, with its receip
   await expect(payment(page)).toHaveAttribute("data-step", "added", { timeout: 30_000 });
   results.secondsToCredit = (Date.now() - pressed) / 1000;
   await expect(payment(page)).toContainText("₹500.00");
-  await expect(bought(page)).toContainText("₹500.00");
+  await expect(available(page)).toContainText("₹500.00");
   await expectAccessible(page);
 
   const receipt = page.getByTestId("download-document").first();
@@ -69,7 +69,7 @@ test("a payment that fails says why and adds nothing", async ({ page }) => {
   await pay(page, 100, "failed");
   await expect(payment(page)).toHaveAttribute("data-step", "failed", { timeout: 15_000 });
   await expect(payment(page)).toHaveRole("alert");
-  await expect(bought(page)).toContainText("₹500.00");
+  await expect(available(page)).toContainText("₹500.00");
 });
 
 test("a confirmation Razorpay is slow with says so, keeps checking, and adds it once it's in", async ({
@@ -93,7 +93,7 @@ test("a confirmation Razorpay is slow with says so, keeps checking, and adds it 
   await expect(payment(page)).toContainText(words(/taking longer than usual to confirm it/));
   await expect(payment(page)).toHaveAttribute("data-step", "added", { timeout: 30_000 });
   await expect(payment(page)).toContainText("₹100.00");
-  await expect(bought(page)).toContainText("₹600.00");
+  await expect(available(page)).toContainText("₹600.00");
 });
 
 test("asks for ₹200 of the bought credit back", async ({ page }) => {
