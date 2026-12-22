@@ -263,6 +263,12 @@ It runs eight steps in order. Each can run again, and anything already done is l
 
 **What launch.sh writes** (all gitignored, in `private/go-online/`): `made.env`, the values it made up (database passwords, sealing keys, OpenTofu's state passphrase); `tofu/`, OpenTofu's state, encrypted; `ssh/`, the key that signs in to the server; and the logs. Copy `made.env` and `tofu/` to the password manager once it's done.
 
+## Rehearsing it
+
+`scripts/go-online/rehearse.sh` runs `launch.sh`'s own steps on the Mac's cluster, with production's own folder, on the commit that's checked out (commit first; it needn't be pushed). Everything it needs is made up, in a copy of the repository of its own under `private/rehearsal/`: the age key, the agents' certificates, the keys file, a domain nobody has. A container stands in for R2, a certificate authority of its own for Let's Encrypt, and a Grafana and a mail catcher for theirs. It reads and writes nothing of production's, and takes it all down at the end. `--keep` leaves it up, `--from N` carries on with one that was kept, `--down` takes one down. It needs about 8 GB of memory for Docker and no other cluster or local stack running.
+
+It ends with a line for each step, and the list of what only the real server and accounts prove. `launch.sh` refuses a rehearsal's settings (`IDLEO_SERVER_EXEC`, `IDLEO_ONLINE`, `CURL_HOME`), so nothing rehearsed is ever taken for the real thing.
+
 ## If a step stops
 
 It printed what failed and what to do, and the step to carry on from: `scripts/go-online/launch.sh --from <step>`. By step:
@@ -274,6 +280,7 @@ It printed what failed and what to do, and the step to carry on from: `scripts/g
 - **2, a port is open that shouldn't be:** look at the server's firewall at AWS (**EC2 → Security Groups → idleo-production → Inbound rules**) or DigitalOcean (**Networking → Firewalls → idleo-production**), and at `infra/firewall.tf`.
 - **2, AWS wouldn't start the server:** `apply.log` says why. `VcpuLimitExceeded` is the quota ("The server's account", step 9). `InsufficientInstanceCapacity` means that part of Mumbai has none free just now: run step 2 again in an hour. `UnauthorizedOperation` means the policy isn't `infra/aws-policy.json` as it is.
 - **2, it says production's server is at the other provider:** `IDLEO_SERVER_PROVIDER` was changed after the server was made. Put it back, or do the move ("Moving to the other provider").
+- **3, the release can't start because a key or a setting was wrong:** put it right in the keys file and run step 3 again. It seals the Secrets again, pushes them, and has the release start afresh on them.
 - **3, the release isn't up:** `scripts/go-online/cluster.sh kubectl -n flux-system get kustomizations`, then deploying.md, "A failed canary".
 - **3, Flux hasn't reported to GitHub:** `scripts/go-online/cluster.sh kubectl -n flux-system describe alert github` and `… logs deploy/notification-controller`. Usually the token in `GITHUB_STATUS_TOKEN` can't write commit statuses (above).
 - **3, no certificate:** `scripts/go-online/cluster.sh kubectl -n idleo describe certificate`. Let's Encrypt reaches `http://api.<domain>/.well-known/acme-challenge/` through Cloudflare, so check the DNS record for `api` is there and proxied.

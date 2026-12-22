@@ -19,7 +19,8 @@
 #   scripts/go-online/rehearse.sh --down       take down one that was kept
 #
 # It ends with a line for each step: pass, fail, or what only the real server proves, how long it took and how much came
-# over the network meanwhile (the whole machine's, so an upper bound). The logs stay in private/rehearsal/logs/.
+# over the network meanwhile (the whole machine's, the cluster's images among it, so an upper bound), and to and from the
+# cluster. The logs stay in private/rehearsal/logs/.
 set -euo pipefail
 real="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 here="$real/private/rehearsal"
@@ -46,6 +47,13 @@ if [[ "${1:-}" == --pushed ]]; then
   rm -rf "${served:?}/deploy"
   git -C "$here/origin.git" archive main deploy | tar -x -C "$served"
   python3 "$real/scripts/go-online/rehearsal.py" stand-ins "$served/deploy" "$(cat "$here/stand-ins.json")"
+  # Production's guard wants HTTPS where the audit log's copies go, and the storage stand-in speaks plain HTTP: those
+  # copies alone can't be made here, and only R2 itself proves them.
+  sealed="$served/deploy/clusters/production/secrets/idleo/control-plane.yaml"
+  if [[ -s "$sealed" ]]; then
+    SOPS_AGE_KEY_FILE="$copy/private/age/production.agekey" sops set "$sealed" '["data"]["AUDIT_OFFSITE_ENDPOINT"]' \
+      "\"$(printf 'https://%s:443' "$(jq -r .storage "$here/stand-ins.json")" | openssl base64 -A)\""
+  fi
   git -C "$served" add -A
   git -C "$served" diff --cached --quiet || git -C "$served" commit -q -m "production's folder at $commit, for the rehearsal"
   exit 0
@@ -61,7 +69,7 @@ while (($#)); do
     --down) down=true ;;
     --from) from="${2:-}"; keep=true; shift ;;
     --only) only="${2:-}"; keep=true; shift ;;
-    *) sed -n '2,25p' "$0"; exit 2 ;;
+    *) sed -n '2,23p' "$0"; exit 2 ;;
   esac
   shift
 done
@@ -437,6 +445,7 @@ only_real=(
   "our signed images for the server's processor starting under Kyverno's policy, and the chart's signature"
   "Let's Encrypt's certificate for the API, through Cloudflare"
   "the CIS benchmark and check-server.sh on the real node, and its firewall"
+  "the audit log's copies in R2"
   "Tailscale, Firebase, Resend, Grafana Cloud, Cloudflare Pages, and Flux's report on GitHub"
 )
 # What has come in over this machine's way to the internet, in bytes.
@@ -445,6 +454,8 @@ received() {
   interface="$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')"
   netstat -ibn -I "${interface:-en0}" | awk 'NR == 2 {print $7}'
 }
+# What has gone between this machine and the cluster, which on launch day goes over its network, through the tunnel.
+tunnelled() { docker exec k3d-idleo-serverlb cat /sys/class/net/eth0/statistics/rx_bytes 2>/dev/null || echo 0; }
 finish() {
   local status=$?
   if $keep; then
@@ -464,14 +475,17 @@ for ((number = from; number <= ${#names[@]}; number++)); do
   [[ -z "$only" || "$number" == "$only" ]] || continue
   name="${names[number - 1]}"
   printf '\n== %d of %d: %s\n' "$number" "${#names[@]}" "$name"
-  began=$SECONDS before="$(received)" outcome=PASS
+  began=$SECONDS before="$(received)" through="$(tunnelled)" outcome=PASS
   set +e
   (set -euo pipefail; "rehearse_$name") 2>&1 | tee "$logs/$name.log"
   status=${PIPESTATUS[0]}
   set -e
   ((status == 0)) || { outcome="FAIL (exit $status)"; failed=1; }
-  printf '%d. %-9s %-14s %2dm%02ds  %5d MB received\n' "$number" "$name" "$outcome" $(((SECONDS - began) / 60)) \
-    $(((SECONDS - began) % 60)) $((($(received) - before) / 1000000)) | tee -a "$results"
+  now="$(tunnelled)"
+  ((now >= through)) || now="$through"
+  printf '%d. %-9s %-14s %2dm%02ds  %5d MB received, %3d MB to and from the cluster\n' "$number" "$name" "$outcome" \
+    $(((SECONDS - began) / 60)) $(((SECONDS - began) % 60)) $((($(received) - before) / 1000000)) \
+    $(((now - through) / 1000000)) | tee -a "$results"
   ((failed == 0)) || break
 done
 printf '\nrehearsal: the steps\n'

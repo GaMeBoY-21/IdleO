@@ -13,6 +13,7 @@ export KUBECONFIG=private/k8s/kubeconfig
 ```sh
 scripts/k8s/up.sh            # plain Helm, for quick work
 scripts/k8s/up.sh --gitops   # under Flux, as staging and production: push your branch first
+scripts/k8s/up.sh --bare     # only the cluster and its registry, for scripts/go-online/rehearse.sh
 ```
 
 It needs the local age key, `private/k8s/age/local.agekey`, which the committed local Secrets are encrypted for (see "The local Secrets" below). It installs k3d, kubectl and helm with Homebrew if they're missing, and says so; sops it asks you to install (`brew install sops age`). It stops `./start.sh`'s stack first: with two control planes and two database instances (ADR 0047) the cluster alone uses about 4.4 GiB of Docker Desktop's 7.75 GiB at rest under Flux (measured 2026-10-31), so the two no longer fit together. Then it does six things:

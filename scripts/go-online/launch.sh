@@ -171,6 +171,24 @@ flux_waiting() {
       select($ready.status != "True" or .status.lastAppliedRevision != $revision) |
       "\(.metadata.name): \($ready.message // "starting")")'
 }
+# Flagger runs the release on copies of its settings and Secrets, taken as it's first put in, and takes them again only for
+# a release after one that worked. So a first release that couldn't start for a wrong key would never see it put right: until
+# one has worked, nothing is served yet, and Flagger makes its copies anew.
+take_corrected_settings() {
+  local kind settings copied
+  [[ "$(kubectl -n idleo get canary idleo-control-plane -o jsonpath='{.status.phase}')" == Initializing ]] || return 0
+  for kind in secret configmap; do
+    settings="$(kubectl -n idleo get "$kind" idleo-control-plane -o json | jq -S .data)" || return 0
+    copied="$(kubectl -n idleo get "$kind" idleo-control-plane-primary -o json | jq -S .data)" || return 0
+    [[ "$settings" != "$copied" ]] || continue
+    kubectl -n idleo delete deployment idleo-control-plane-primary --ignore-not-found
+    kubectl -n idleo delete secret,configmap idleo-control-plane-primary --ignore-not-found
+    # The release's own pods read them as they start.
+    kubectl -n idleo rollout restart deployment/idleo-control-plane
+    say "the release starts again on its corrected settings"
+    return 0
+  done
+}
 wait_for_release() {
   local deadline=$((SECONDS + 3600)) waiting="" before=""
   while true; do
@@ -181,6 +199,7 @@ wait_for_release() {
     ((SECONDS < deadline)) || stop "the release isn't up after an hour; docs/runbooks/deploying.md, \"A failed canary\", says where to look"
     sleep 15
     keep_tunnel
+    take_corrected_settings 2>/dev/null | grep '^go-online' || true
   done
   local pinned running
   pinned="$(sed -n 's/^ *control-plane: \(sha256:[0-9a-f]*\)$/\1/p' deploy/clusters/production/idleo/release.yaml)"
