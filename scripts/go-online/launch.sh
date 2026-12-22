@@ -8,7 +8,7 @@
 #                                            admins open it in the console once they're final (docs/runbooks/markets.md)
 #   scripts/go-online/launch.sh --from 4     from a step, after fixing what stopped it
 #   scripts/go-online/launch.sh --dry-run    what each step would do; it needs no account and changes nothing, and brings
-#                                            the 350 MB of tools a launch runs, so run it before launch day
+#                                            the 340 MB of tools a launch runs, so run it before launch day
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$root"
