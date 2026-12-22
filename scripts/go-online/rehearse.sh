@@ -334,18 +334,29 @@ rehearse_backups() { in_the_copy; git_server; step_backups; }
 
 rehearse_settings() {
   in_the_copy
-  local status failed=0
+  local status started codes failed=0
   held() { if "${@:2}"; then tell "PASS $1"; else tell "FAIL $1"; failed=1; fi; }
-  status="$(curl -sf "https://api.$rehearsal_domain/v1/public/status")"
-  # Top-ups and payouts start paused, and run again only with their provider's keys (ADR 0070).
-  query() {
-    kubectl -n idleo exec "$(kubectl -n idleo get cluster idleo-database -o jsonpath='{.status.currentPrimary}')" -c postgres -- \
-      psql -qAtX -d idleo -c "$1"
+  # What the running control plane has beside the chart's defaults, which are production's: names alone, never a value.
+  settings_named() {
+    kubectl -n idleo exec deploy/idleo-control-plane-primary -c control-plane -- env | cut -d= -f1 | grep -E "$1" || true
   }
-  held "the control plane runs on the profiles prod and cluster" test "$(kubectl -n idleo get deployment idleo-control-plane-primary -o json |
-    jq -r '[.spec.template.spec.containers[].env[]? | select(.name == "SPRING_PROFILES_ACTIVE").value] | first')" = prod,cluster
-  held "top-ups are paused" jq -e '[.paused[]] | index("topups") != null' >/dev/null <<<"$status"
-  held "payouts are paused" test "$(query "select count(*) from flags.flags where key = 'payouts.send' and not enabled")" = 1
+  # The prod profile's guard refuses to start on any development setting (ProductionSettingsGuard), so one that's up and
+  # ready passed it, with the AWS and pilot settings in production's own files.
+  started="$(kubectl -n idleo get deployment idleo-control-plane-primary -o jsonpath='{.status.readyReplicas}/{.spec.replicas}')"
+  held "production's guard let the control plane start ($started ready)" test "${started%/*}" = "${started#*/}"
+  held "its profiles are prod and cluster" test \
+    "$(kubectl -n idleo exec deploy/idleo-control-plane-primary -c control-plane -- printenv SPRING_PROFILES_ACTIVE)" = prod,cluster
+  held "the server is AWS's" grep -qx IDLEO_SERVER_PROVIDER=aws deploy/domain.env
+  held "nothing opens sign-up, a job's internet or the GPU's scrub by a setting" test -z "$(settings_named 'INVITE_ONLY|INTERNET|SCRUB|EGRESS')"
+  status="$(curl -sf "https://api.$rehearsal_domain/v1/public/status")"
+  # Held: stopped until a provider's keys are set, which is what the console's India row and the sites say.
+  held "top-ups and payouts are held, and nothing else is paused" jq -e \
+    '(.held | sort) == ["payouts.send", "topups"] and .paused == [] and (.maintenance | not)' <<<"$status" >/dev/null
+  held "India alone is open" jq -e \
+    '[.countries[] | select(.renting or .hosting) | .country] == ["IN"]' \
+    <<<"$(curl -sf "https://api.$rehearsal_domain/v1/public/markets")" >/dev/null
+  codes="$(OPERATOR=rehearsal scripts/k8s/ops.sh create-invites --count 1 --note rehearsal)" || true
+  held "an operator command makes an invite code, as launch day's list has it" grep -qE 'IDLE-[A-Z0-9]{4}-[A-Z0-9]{4}' <<<"$codes"
   ((failed == 0)) || give_up "a setting isn't production's"
 }
 
@@ -445,6 +456,8 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
+# In braces, so that bash has read all of it before a step starts: this file may change during an hour's run.
+{
 ((from > 1)) || rm -f "$results"
 failed=0
 for ((number = from; number <= ${#names[@]}; number++)); do
@@ -466,3 +479,5 @@ cat "$results"
 printf '\nOnly the real server and accounts prove:\n'
 printf '  - %s\n' "${only_real[@]}"
 ((failed == 0)) || give_up "step $number, ${names[number - 1]}, failed: private/rehearsal/logs/${names[number - 1]}.log"
+exit 0
+}

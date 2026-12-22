@@ -342,14 +342,19 @@ Production is online. What's left is yours (docs/runbooks/going-online.md, "By h
   [ ] The test alert: it came to ${alerts_to:-the address in ALERTS_TO}
   [ ] A real page: stop the control plane for five minutes, and see it arrive
   [ ] Tailscale: turn off key expiry for $server_name (Machines, its ⋯ menu), or it leaves the private network in 180 days
-  [ ] Yourself as the first admin: grant-admin with --role owner (the runbook has the line), then sign in at https://admin.$name
+  [ ] Yourself as the first admin: create-invites, sign in at https://app.$name with the code, then grant-admin with
+      --role owner (the runbook has the lines), and sign in at https://admin.$name
   [ ] The uptime check: UptimeRobot on https://api.$name, https://$name and https://app.$name
   [ ] Grafana's dashboards: import ops/grafana/dashboards/*.json
-  [ ] The Windows app: publish its first release to https://releases.$name
-$(if $closed; then
-    echo "  [ ] India, once its lawyer's texts are final: put them in, push, then open it in the console (docs/runbooks/markets.md)"
-    echo "  [ ] Then the whole smoke test, a job end to end: scripts/go-online/smoke.sh"
-  fi)
+  [ ] The Windows app: publish its first release to https://releases.$name, then the blocklist (scripts/go-online/blocklist.sh)
+LIST
+  if $closed; then
+    cat <<LIST
+  [ ] India, once its lawyer's texts are final: put them in, push, then open it in the console (docs/runbooks/markets.md)
+  [ ] Then the whole smoke test, a job end to end: scripts/go-online/smoke.sh
+LIST
+  fi
+  cat <<LIST
   [ ] A laptop on another network: install it, rent it out, run a job on it
   [ ] Put away: private/age/production.agekey, private/go-online/made.env and private/go-online/ca/root.key
   [ ] Take the Grafana alert token (GRAFANA_RULES_TOKEN) away again; it's an admin's

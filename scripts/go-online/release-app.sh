@@ -15,13 +15,7 @@ cd "$root"
 name="$(domain)"
 export IDLEO_SETUP_API_URL="https://api.$name" IDLEO_SETUP_HOST_URL="https://host.$name" IDLEO_SETUP_SITE_URL="https://$name"
 export IDLEO_SETUP_CONTROL_PLANE="agents.$name:9443" IDLEO_SETUP_CA_ROOT="$cluster_folder/agents-root.pem"
-made_by_tofu="$(scripts/go-online/tofu.sh output -json r2)"
-from_tofu() { jq -er "$1" <<<"$made_by_tofu" || stop "OpenTofu made no $1: run scripts/go-online/launch.sh"; }
-IDLEO_RELEASE_S3_ENDPOINT="$(from_tofu .endpoint)"
-IDLEO_RELEASE_S3_BUCKET="$(from_tofu .buckets.releases)"
-IDLEO_RELEASE_S3_ACCESS_KEY_ID="$(from_tofu .keys.releases.access_key_id)"
-IDLEO_RELEASE_S3_SECRET_ACCESS_KEY="$(from_tofu .keys.releases.secret_access_key)"
-export IDLEO_RELEASE_KEY IDLEO_RELEASE_S3_ENDPOINT IDLEO_RELEASE_S3_BUCKET IDLEO_RELEASE_S3_ACCESS_KEY_ID IDLEO_RELEASE_S3_SECRET_ACCESS_KEY
+to_the_feed
 # The sealed Linux image the app installs, once for each version of it.
 [[ -s "dist/distro/idleo-distro-$(tr -d '[:space:]' <agent/distro/VERSION).tar.gz" ]] || scripts/build-distro.sh
 scripts/release/publish.sh "$@"

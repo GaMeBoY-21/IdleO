@@ -71,8 +71,13 @@ name_variables
 overlay=()
 terminal=()
 [[ -t 0 && -t 1 ]] && terminal=(-t)
+# The providers' plugins, about 200 MB, kept once for every run: check (and launch.sh --dry-run) brings them before launch
+# day. Each is still checked against infra/.terraform.lock.hcl.
+plugins="$root/private/tofu-plugins"
+mkdir -p "$plugins"
 tofu() {
   docker run --rm -i ${terminal[@]+"${terminal[@]}"} --user "$(id -u):$(id -g)" -e HOME=/state -e TF_DATA_DIR=/state/data "${pass[@]}" \
+    -e TF_PLUGIN_CACHE_DIR=/plugins -v "$plugins:/plugins" \
     -v "$root/infra:/repo/infra:ro" -v "$root/deploy:/repo/deploy:ro" -v "$root/ops/backup:/repo/ops/backup:ro" ${overlay[@]+"${overlay[@]}"} \
     -v "$state:/state" -w /repo/infra "$image" "$@"
 }

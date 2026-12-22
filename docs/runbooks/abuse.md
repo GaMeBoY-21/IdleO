@@ -110,7 +110,7 @@ and the runner stops a session whose program has exactly that build, whatever it
    is a new build: hash it the same way when it comes out.
 3. Bump `version` (a date), then run `cargo test -p runner abuse` from `agent/` (the file must parse, every entry needs a
    source, and a release distribution takes no test entries).
-4. Publish it: `scripts/release/blocklist.sh`. Watch **Abuse** and the `AbuseStops` alert for honest renters being stopped; if
+4. Publish it: `IDLEO_RELEASE_KEY=<the key> scripts/go-online/blocklist.sh` (production; it finds the feed's bucket and key itself). Watch **Abuse** and the `AbuseStops` alert for honest renters being stopped; if
    one is, clear it, pull the entry and publish again. The next distribution (`scripts/build-distro.sh`, then
    `scripts/release/publish.sh`) carries the same file.
 

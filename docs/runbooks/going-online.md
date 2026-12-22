@@ -23,10 +23,10 @@ scripts/go-online/launch.sh        # once preflight says ready: about two hours
 
 Everything else runs on free plans: Cloudflare (DNS, Pages, the WAF, R2 up to 10 GB), Tailscale, Firebase (up to 50,000 monthly users), Resend (100 emails a day), Grafana Cloud and UptimeRobot.
 
-**The order:**
+**The order of the accounts,** which preflight asks for them in too:
 
-1. The domain, and Cloudflare's keys.
-2. The server's account: AWS's, or DigitalOcean's.
+1. The server's account: AWS's, or DigitalOcean's. A new account's quota can take AWS a day, so it's first.
+2. The domain, and Cloudflare's keys.
 3. Tailscale's key.
 4. Firebase's authorised domains and the service account's key.
 5. Resend's domain and key.
@@ -48,32 +48,7 @@ Each section below is one of preflight's lines: when preflight says TO DO, it na
 - **GitHub's command line**, signed in as you: `gh auth login`.
 - **Tailscale**, from tailscale.com/download, open and signed in (the next sections make the account).
 - **This checkout** on `main`, with nothing uncommitted, and the same as GitHub's: `git checkout main && git pull`.
-- **A network that lets Tailscale through.** The Mac's usual network resets every connection to Tailscale's addresses (tailscale.com, login.tailscale.com and controlplane.tailscale.com; found 2026-12-10). Preflight checks it. If it says so, use another network, such as your phone's hotspot, for Tailscale's setup and for all of launch day.
-
-## Cloudflare's keys
-
-1. **Buy the domain** at any registrar. Cloudflare Registrar sells at cost, and its domains need no nameserver change.
-2. **Put it on Cloudflare**, on the Free plan: in the dashboard (dash.cloudflare.com), **Domains → Onboard a domain** (older screens say "Add a domain"). Type the bare name (`idleo.in`), let it scan for records, and choose **Free**. Delete any records it found that point at the registrar's parking page.
-3. **Change the nameservers** at the registrar to the two Cloudflare shows, exactly as written. Turn DNSSEC off at the registrar first, if it's on. It can take some hours; Cloudflare emails when the domain is active. Preflight waits for it.
-4. **Turn on R2:** in the dashboard, **R2 Object Storage → Overview**, then accept the free plan. It asks for a card even though the free plan costs nothing.
-5. **The account id:** on the domain's **Overview** page, in the API box on the right, "Account ID". Copy it into `CLOUDFLARE_ACCOUNT_ID`.
-6. **The API token:** **Manage account → Account API tokens → Create token → Create Custom Token**. If you don't see "Account API tokens", your user isn't the account's Super Administrator. Name it `idleo-opentofu` and give it these permissions:
-
-   | Scope | Permission | Level |
-   | --- | --- | --- |
-   | Account | Cloudflare Pages | Edit |
-   | Account | Workers R2 Storage | Edit |
-   | Account | Account API Tokens | Edit (OpenTofu makes each bucket's own token with it) |
-   | Zone | DNS | Edit |
-   | Zone | Zone Settings | Edit |
-   | Zone | SSL and Certificates | Edit |
-   | Zone | Zone WAF | Edit |
-   | Zone | Single Redirect | Edit |
-   | Zone | Config Rules | Edit |
-
-   Under **Zone Resources**, choose **Include → Specific zone →** your domain. Leave the IP filter empty and set no expiry, or put a reminder in your calendar for the day it expires. Copy the token, which is shown once, into `CLOUDFLARE_API_TOKEN`.
-
-Preflight checks each permission by asking Cloudflare for what it would need it for.
+- **A network that lets everything through.** Preflight's first lines try every service a launch asks (AWS, Cloudflare, Tailscale, Google, Resend, Grafana Cloud, GitHub and Let's Encrypt), and name each one this network blocks or slows. The Mac's usual network resets every connection to Tailscale's addresses (found 2026-12-10) and has been too slow to reach AWS (2026-12-22). If it names one, use another network, such as your phone's hotspot, for Tailscale's setup and for all of launch day.
 
 ## The server's account
 
@@ -83,7 +58,7 @@ Whose server production runs on is one setting: `IDLEO_SERVER_PROVIDER` in `depl
 
 1. **Make the account with the advanced sign-up.** AWS has two since September 2026, and its ordinary one (signing in with Google or an email) puts an account with an Indian address in Sydney, with no choice of region. Our logs have to stay in India. On the sign-up page, choose **Sign up for AWS (advanced)** (docs.aws.amazon.com/accounts/latest/reference/getting-started.html links to it), with a root email address, an Indian address and a card (AWS India takes ₹2 and gives it back). When it asks for a plan, choose **Paid**. A new customer's credit is the same on either plan, and is spent first.
    - **If the account is already there,** look at the region menu at the top right of the console. If it offers **Asia Pacific (Mumbai)**, it's an ordinary account: carry on. If not, it's the new kind: at settings.aws.com, **Billing → Upgrade**, then **Projects →** activate **advanced features**, which opens every region. That can't be undone, and no more credit can be earned afterwards, so do step 3 first.
-2. **The Paid plan.** On the Free plan AWS closes the account, with the server in it, when the credit is used or after six months. On the console's home page, the **Cost and usage** box shows the plan: if it says Free, press **Upgrade plan**. Preflight checks it too, and says so if AWS won't tell it. **Set no spend limit** (settings.aws.com offers one): at the limit AWS stops the server until the next month.
+2. **The Paid plan.** The Free plan only starts small servers, 2 vCPUs at most, and IdleO's needs 4; and on it AWS closes the account, with the server in it, when the credit is used or after six months. At console.aws.amazon.com, signed in as root, the **Cost and usage** box on the home page shows the plan: if it says Free, press **Upgrade plan**, then confirm. The credit is still spent first. Preflight checks it too, and says so if AWS won't tell it. **Set no spend limit** (settings.aws.com offers one): at the limit AWS stops the server until the next month.
 3. **The credit.** $100 comes with the account. Up to $100 more is earned at $20 each in the console home's **Explore AWS** box (filter: Earn AWS credits): launching and terminating an EC2 instance, setting up a budget, a Lambda function, a Bedrock prompt, and a database or an Amplify app. Terminate and delete whatever they made. "AWS's credit", below, says how long it lasts.
 4. **The root user:** sign in as root once, then **your name (top right) → Security credentials → Multi-factor authentication → Assign MFA device**. If there's anything under **Access keys**, delete it: the root user's keys are never used, and preflight refuses them.
 5. **The region:** in the menu at the top right, **Asia Pacific (Mumbai) ap-south-1**, before anything below.
@@ -116,6 +91,31 @@ The server costs about **$81 a month** (the table above), so $200 lasts **about 
    A token's scopes can't be changed later; make a new one instead. Copy it, which is shown once (`dop_v1_…`), into `DIGITALOCEAN_TOKEN`.
 
 The droplet gets no root password and no SSH from the internet. If you ever need to get in with Tailscale down, see "In an emergency" below.
+
+## Cloudflare's keys
+
+1. **Buy the domain** at any registrar. Cloudflare Registrar sells at cost, and its domains need no nameserver change.
+2. **Put it on Cloudflare**, on the Free plan: in the dashboard (dash.cloudflare.com), **Domains → Onboard a domain** (older screens say "Add a domain"). Type the bare name (`idleo.in`), let it scan for records, and choose **Free**. Delete any records it found that point at the registrar's parking page.
+3. **Change the nameservers** at the registrar to the two Cloudflare shows, exactly as written. Turn DNSSEC off at the registrar first, if it's on. It can take some hours; Cloudflare emails when the domain is active. Preflight waits for it.
+4. **Turn on R2:** in the dashboard, **R2 Object Storage → Overview**, then accept the free plan. It asks for a card even though the free plan costs nothing.
+5. **The account id:** on the domain's **Overview** page, in the API box on the right, "Account ID". Copy it into `CLOUDFLARE_ACCOUNT_ID`.
+6. **The API token:** **Manage account → Account API tokens → Create token → Create Custom Token**. If you don't see "Account API tokens", your user isn't the account's Super Administrator. Name it `idleo-opentofu` and give it these permissions:
+
+   | Scope | Permission | Level |
+   | --- | --- | --- |
+   | Account | Cloudflare Pages | Edit |
+   | Account | Workers R2 Storage | Edit |
+   | Account | Account API Tokens | Edit (OpenTofu makes each bucket's own token with it) |
+   | Zone | DNS | Edit |
+   | Zone | Zone Settings | Edit |
+   | Zone | SSL and Certificates | Edit |
+   | Zone | Zone WAF | Edit |
+   | Zone | Single Redirect | Edit |
+   | Zone | Config Rules | Edit |
+
+   Under **Zone Resources**, choose **Include → Specific zone →** your domain. Leave the IP filter empty and set no expiry, or put a reminder in your calendar for the day it expires. Copy the token, which is shown once, into `CLOUDFLARE_API_TOKEN`.
+
+Preflight checks each permission by asking Cloudflare for what it would need it for.
 
 ## The private network
 
@@ -223,6 +223,7 @@ It runs eight steps in order. Each can run again, and anything already done is l
 
 It printed what failed and what to do, and the step to carry on from: `scripts/go-online/launch.sh --from <step>`. By step:
 
+- **Any step, the network dropped:** nothing is lost. Get back on a network, then `--from` the step it names. Steps 1, 6, 7 and 8 do no more than ask again. Step 2 carries on from what OpenTofu has already made. Step 3 pushes only what isn't on GitHub yet, and the cluster goes on with the release by itself meanwhile. Step 4 first puts back what a cut-off run left turned off, and step 5 first removes a half-restored copy.
 - **2, OpenTofu refused or stopped partway:** the whole of it is in `private/go-online/tofu/plan.log` or `apply.log`. A refused permission names the token that lacks it (above). Running it again carries on.
 - **2, the server didn't finish setting itself up:** `scripts/go-online/cluster.sh ssh` (or, before Tailscale, the way in under "In an emergency"; at AWS, **EC2 → Instances → idleo-production → Actions → Monitor and troubleshoot → Get system log** shows it with no way in at all), then `less /var/log/cloud-init-output.log`.
 - **2, it couldn't join Tailscale:** the auth key was used or expired. Make a new one, put it in the keys file, and run step 2 again.
@@ -245,7 +246,9 @@ It printed what failed and what to do, and the step to carry on from: `scripts/g
 1. **The test alert** came to `ALERTS_TO`.
 2. **A real page:** stop the control plane for five minutes and see `ControlPlaneSilent` arrive, then resolve (monitoring.md, "Test it"):
    `scripts/go-online/cluster.sh kubectl -n idleo scale deploy/idleo-control-plane-primary --replicas=0`, wait, then `--replicas=2`.
-3. **Yourself as the first admin:** `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh grant-admin <your address> --reason "runs the pilot" --role owner`. Then sign in at `https://admin.<domain>/` and set up your authenticator (admin.md).
+3. **Yourself as the first admin.** Sign-up is by invite, for you too, and only an account that's in can be made an admin:
+   `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note owner` prints a code. Sign in at `https://app.<domain>/`, enter it and choose a username. Then
+   `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh grant-admin <your address> --reason "runs the pilot" --role owner`, and sign in at `https://admin.<domain>/` to set up your authenticator (admin.md).
 4. **The uptime check:** UptimeRobot on the API's liveness, the website and the renter app (monitoring.md).
 5. **Grafana's dashboards:** import `ops/grafana/dashboards/*.json` (monitoring.md, step 3).
 6. **Tailscale's key expiry** off for `idleo-production` (above).
@@ -287,7 +290,7 @@ IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/release-a
 gh workflow run release.yml -f version=0.1.0
 ```
 
-`release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. The workflow then attests the files on GitHub. Later releases roll out as rolling-out-an-agent-release.md says.
+`release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. The workflow then attests the files on GitHub. Later releases roll out as rolling-out-an-agent-release.md says. The abuse blocklist goes to the same feed: `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` (abuse.md).
 
 Until we have a code-signing certificate (`IDLEO_SIGN_CERT`, `IDLEO_SIGN_KEY`), Windows says "Windows protected your PC" and names an unknown publisher. We accept that for invited pilot hosts only; the host guide, the host site's Add a laptop page and setup's first screen say so, with the way past it. Setup's words go by themselves in a build signed with the certificate. The page's (`web/src/features/hosting/AddMachine.tsx`) and the guide's (`docs/site/host-guide.md`) are taken out in the change that adds the certificate.
 

@@ -13,7 +13,7 @@ Give the friend the parts marked **Friend**. Nothing there needs a terminal exce
 1. Production is up and closed to everyone but invited people (docs/runbooks/going-online.md), and `scripts/nightly-status.sh` is green.
 2. Publish the Windows app **from main**, never from an older checkout: `git switch main && git pull`, then
    `IDLEO_RELEASE_KEY=<the key> scripts/go-online/release-app.sh --version 0.1.0 --rollout 100` and the workflow it names. Every fix the laptop needs is already in main.
-3. Publish the abuse blocklist: `scripts/release/blocklist.sh` (docs/runbooks/abuse.md).
+3. Publish the abuse blocklist: `IDLEO_RELEASE_KEY=<the key> scripts/go-online/blocklist.sh` (docs/runbooks/abuse.md).
 4. Put the hostile job where production can check it, as any renter's image is:
    `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, and make that package public.
 5. In your own account on the renter app: a verified PAN (Payouts → Verification in the console confirms it), some credit (docs/runbooks/granting-credits.md) and a full API key (Account, API keys).

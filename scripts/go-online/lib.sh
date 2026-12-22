@@ -104,3 +104,16 @@ keep_tunnel() {
   [[ ! -s "$server_kubeconfig" ]] || (open_tunnel) >/dev/null 2>&1 || true
 }
 close_tunnel() { ssh -S "$tunnel_socket" -O exit "$server_name" >/dev/null 2>&1 || true; }
+
+# What scripts/release/ uploads to production's release feed with: the releases bucket and its own key, which OpenTofu made.
+to_the_feed() {
+  local made_by_tofu
+  [[ -r "${IDLEO_RELEASE_KEY:-}" ]] || stop "set IDLEO_RELEASE_KEY to where the private release key is"
+  made_by_tofu="$("$root/scripts/go-online/tofu.sh" output -json r2)" || stop "OpenTofu has made no buckets yet: run scripts/go-online/launch.sh"
+  from_tofu() { jq -er "$1" <<<"$made_by_tofu" || stop "OpenTofu made no $1: run scripts/go-online/launch.sh"; }
+  IDLEO_RELEASE_S3_ENDPOINT="$(from_tofu .endpoint)"
+  IDLEO_RELEASE_S3_BUCKET="$(from_tofu .buckets.releases)"
+  IDLEO_RELEASE_S3_ACCESS_KEY_ID="$(from_tofu .keys.releases.access_key_id)"
+  IDLEO_RELEASE_S3_SECRET_ACCESS_KEY="$(from_tofu .keys.releases.secret_access_key)"
+  export IDLEO_RELEASE_KEY IDLEO_RELEASE_S3_ENDPOINT IDLEO_RELEASE_S3_BUCKET IDLEO_RELEASE_S3_ACCESS_KEY_ID IDLEO_RELEASE_S3_SECRET_ACCESS_KEY
+}
