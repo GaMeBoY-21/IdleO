@@ -107,7 +107,7 @@ export function Timeline({ subject, id }: { subject: Subject; id: string }) {
         empty={<Empty title="Nothing yet" />}
       >
         {(rows) => (
-          <ol aria-label="Timeline" data-testid="timeline" className="flex flex-col">
+          <ol aria-label="Timeline" data-testid="record-timeline" className="flex flex-col">
             {rows.map((event) => (
               <li
                 key={event.key}

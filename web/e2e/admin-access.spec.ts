@@ -156,7 +156,7 @@ test.describe("finding anything", () => {
     await expect(page).toHaveURL(/\/admin\/users\/\?id=/);
 
     // The one timeline, by kind.
-    const timeline = page.getByTestId("timeline");
+    const timeline = page.getByTestId("record-timeline");
     await expect(timeline).toBeVisible();
     await page.getByTestId("timeline-kinds").locator('button[value="security"]').click();
     await expect(timeline.getByText(words("sign in")).first()).toBeVisible();
