@@ -85,6 +85,8 @@ done
 docker info >/dev/null 2>&1 || give_up "Docker isn't running: start Docker Desktop, then run this again"
 umask 022
 mkdir -p "$logs"
+# A Mac that sleeps halfway leaves connections hanging, so it's kept awake until this ends.
+caffeinate -is -w $$ &
 
 take_down() {
   [[ ! -s "$here/git.pid" ]] || kill "$(cat "$here/git.pid")" 2>/dev/null || true
