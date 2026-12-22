@@ -204,8 +204,13 @@ jobs:
           echo "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           version="$(sed -n 's/^version: //p' deploy/helm/idleo/Chart.yaml)-$GITHUB_SHA"
           helm package deploy/helm/idleo --version "$version" --app-version "$GITHUB_SHA" --destination chart
-          helm push "chart/idleo-$version.tgz" "oci://$REGISTRY/charts" 2>&1 | tee push.log
-          digest="$(sed -n 's/^Digest: //p' push.log)"
+          # GHCR refuses a push now and then, as it does an image's above: the same chart again, twice at most.
+          for wait in 0 20 60; do
+            sleep "$wait"
+            helm push "chart/idleo-$version.tgz" "oci://$REGISTRY/charts" 2>&1 | tee push.log
+            digest="$(sed -n 's/^Digest: //p' push.log)"
+            [[ -z "$digest" ]] || break
+          done
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "helm push gave no digest"; exit 1; }
           echo "digest=$digest" >>"$GITHUB_OUTPUT"
           echo "$REGISTRY/charts/idleo:$version@$digest" | tee -a "$GITHUB_STEP_SUMMARY"

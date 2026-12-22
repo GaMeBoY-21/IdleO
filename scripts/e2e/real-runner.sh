@@ -332,6 +332,9 @@ until [[ "$(admin_get "/admin/v1/sessions/$s6" | json_get .settled)" == True ]];
 done
 ending="$(admin_get "/admin/v1/sessions/$s6" | json_get .session.errorCode)"
 [[ "$ending" == abuse_stopped ]] || fail "the listed build's session ended $ending, not abuse_stopped"
+# Suspending signed them out everywhere too (from the next whole second), so they sign in again to read their standing.
+sleep 2
+token2="$(stack_token "$renter2")"
 [[ "$(curl -sf "$api/v1/me" -H "Authorization: Bearer $token2" | json_get .status)" == suspended ]] || fail "the renter of a stopped session wasn't suspended"
 refused="$(curl -s -o /dev/null -w '%{http_code}' "$api/v1/sessions" -H "Authorization: Bearer $token2")"
 [[ "$refused" == 403 ]] || fail "a suspended renter's call answered $refused, not 403"
