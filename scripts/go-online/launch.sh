@@ -7,7 +7,8 @@
 #   scripts/go-online/launch.sh --closed     the same, with every country closed: India's legal texts can wait, and two
 #                                            admins open it in the console once they're final (docs/runbooks/markets.md)
 #   scripts/go-online/launch.sh --from 4     from a step, after fixing what stopped it
-#   scripts/go-online/launch.sh --dry-run    what each step would do; it needs no account and changes nothing
+#   scripts/go-online/launch.sh --dry-run    what each step would do; it needs no account and changes nothing, and brings
+#                                            the 350 MB of tools a launch runs, so run it before launch day
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$root"
@@ -19,7 +20,7 @@ while (($#)); do
     --dry-run) dry_run=true ;;
     --closed) closed=true ;;
     --from) from="${2:-}"; shift ;;
-    *) sed -n '2,11p' "$0"; exit 2 ;;
+    *) sed -n '2,12p' "$0"; exit 2 ;;
   esac
   shift
 done
@@ -262,7 +263,8 @@ step_deploy() {
 step_security() {
   will "attack the cluster as from a broken-into pod (scripts/k8s/security-test.sh): every check must pass, none excused"
   will "it kills pods on purpose, the database's primary among them, so it runs before anyone uses production"
-  if $dry_run; then return; fi
+  # What tests the image policies, 100 MB, brought before launch day as OpenTofu's plugins are.
+  if $dry_run; then docker pull -q "$(sed -n 's/^kyverno_image=//p' scripts/deploy/policy-test.sh)" >/dev/null; return; fi
   open_tunnel
   scripts/k8s/security-test.sh --no-up --verbose | tee "$online/security-test.txt" ||
     stop "an attack got through, or something didn't come back: each FAIL above says which. Don't open production until it passes"

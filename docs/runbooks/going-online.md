@@ -9,7 +9,7 @@ Everything on one page; each line's section below says more. About three and a h
 | What | How | About |
 | --- | --- | --- |
 | Every account and key | Each section below, AWS first; type each into `private/go-online/keys.env` | 2 to 3 hours, and up to two days for AWS's quota and the domain's nameservers |
-| OpenTofu's plugins and image, @@PLUGINS@@ that a hotspot needn't carry | `scripts/go-online/launch.sh --dry-run` | 2 min |
+| The tools a launch runs on this Mac (OpenTofu, its plugins and Kyverno's tester): 350 MB the hotspot then needn't carry | `scripts/go-online/launch.sh --dry-run` | 2 min |
 | The Mac on power, Docker Desktop and Tailscale running, and nothing else heavy open | | 2 min |
 | A USB drive in (a second for the root key's other copy), your password manager open, the phone's hotspot on | | 5 min |
 
