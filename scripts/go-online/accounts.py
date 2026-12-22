@@ -687,6 +687,13 @@ ASKED = {
 }
 
 
+def why(unreachable):
+    reason = getattr(unreachable, "reason", None) or unreachable  # What urllib wraps.
+    if isinstance(reason, TimeoutError):
+        return "it didn't answer in time"
+    return f"it couldn't be asked ({reason or type(reason).__name__})"
+
+
 def out_of_time(*_):
     raise TimeoutError
 
@@ -715,13 +722,9 @@ def check(path):
             signal.alarm(SECTION_IN)
             try:
                 problems = ask(keys, folder)
-            except TimeoutError:
-                problems = ["it didn't answer in time: run this again, and if it's the same, use another network, such as a "
-                            "phone's hotspot"]
             except (OSError, ValueError, http.client.HTTPException, smtplib.SMTPException) as unreachable:
-                reason = getattr(unreachable, "reason", None)
-                problems = [f"it couldn't be asked ({reason or type(unreachable).__name__}): run this again, and if it's the "
-                            "same, use another network, such as a phone's hotspot"]
+                problems = [f"{why(unreachable)}: run this again, and if it's the same, use another network, such as a "
+                            "phone's hotspot"]
             except subprocess.CalledProcessError:
                 problems = ["openssl couldn't sign with the service account's key in firebase-admin.json: make a new one"]
             finally:
@@ -766,4 +769,4 @@ if __name__ == "__main__":
     except KeyboardInterrupt:  # preflight.sh says it stopped.
         sys.exit(130)
     except (OSError, http.client.HTTPException) as unreachable:
-        sys.exit(f"  it couldn't be asked: {getattr(unreachable, 'reason', None) or type(unreachable).__name__}")
+        sys.exit(f"  {why(unreachable)}")
