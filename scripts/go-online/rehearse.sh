@@ -342,28 +342,30 @@ rehearse_backups() { in_the_copy; git_server; step_backups; }
 
 rehearse_settings() {
   in_the_copy
-  local status started codes failed=0
+  local status started codes given markets failed=0
   held() { if "${@:2}"; then tell "PASS $1"; else tell "FAIL $1"; failed=1; fi; }
   # What the running control plane has beside the chart's defaults, which are production's: names alone, never a value.
-  settings_named() {
-    kubectl -n idleo exec deploy/idleo-control-plane-primary -c control-plane -- env | cut -d= -f1 | grep -E "$1" || true
-  }
+  given="$(kubectl -n idleo get deployment/idleo-control-plane-primary configmap/idleo-control-plane-primary \
+    secret/idleo-control-plane-primary -o json |
+    jq -r '.items[] | (.data // {} | keys[]), (.spec.template.spec.containers[]?.env[]?.name)')"
+  # Whether the answer given says so; an empty one never does.
+  says() { jq -e "$2" <<<"$1" >/dev/null 2>&1; }
   # The prod profile's guard refuses to start on any development setting (ProductionSettingsGuard), so one that's up and
   # ready passed it, with the AWS and pilot settings in production's own files.
   started="$(kubectl -n idleo get deployment idleo-control-plane-primary -o jsonpath='{.status.readyReplicas}/{.spec.replicas}')"
   held "production's guard let the control plane start ($started ready)" test "${started%/*}" = "${started#*/}"
   held "its profiles are prod and cluster" test \
-    "$(kubectl -n idleo exec deploy/idleo-control-plane-primary -c control-plane -- printenv SPRING_PROFILES_ACTIVE)" = prod,cluster
+    "$(kubectl -n idleo get configmap idleo-control-plane-primary -o jsonpath='{.data.SPRING_PROFILES_ACTIVE}')" = prod,cluster
   held "the server is AWS's" grep -qx IDLEO_SERVER_PROVIDER=aws deploy/domain.env
-  held "nothing opens sign-up, a job's internet or the GPU's scrub by a setting" test -z "$(settings_named 'INVITE_ONLY|INTERNET|SCRUB|EGRESS')"
+  held "nothing opens sign-up, a job's internet or the GPU's scrub by a setting" test \
+    "$(grep -cE 'INVITE_ONLY|INTERNET|SCRUB|EGRESS' <<<"$given") $(grep -c SPRING_DATASOURCE_URL <<<"$given")" = "0 1"
   status="$(curl -sf "https://api.$rehearsal_domain/v1/public/status")"
   # Held: stopped until a provider's keys are set, which is what the console's India row and the sites say.
   # Messages start paused, until they're turned on in the console (message-reports.md).
-  held "top-ups and payouts are held, messages wait to be turned on, and nothing else is paused" jq -e \
-    '(.held | sort) == ["payouts.send", "topups"] and [.paused[].flag] == ["messages"] and (.maintenance | not)' <<<"$status" >/dev/null
-  held "India alone is open" jq -e \
-    '[.countries[] | select(.renting or .hosting) | .country] == ["IN"]' \
-    <<<"$(curl -sf "https://api.$rehearsal_domain/v1/public/markets")" >/dev/null
+  held "top-ups and payouts are held, messages wait to be turned on, and nothing else is paused" says "$status" \
+    '(.held | sort) == ["payouts.send", "topups"] and [.paused[].flag] == ["messages"] and (.maintenance | not)'
+  markets="$(curl -sf "https://api.$rehearsal_domain/v1/public/markets")"
+  held "India alone is open" says "$markets" '[.countries[] | select(.renting or .hosting) | .country] == ["IN"]'
   codes="$(OPERATOR=rehearsal scripts/k8s/ops.sh create-invites --count 1 --note rehearsal)" || true
   held "an operator command makes an invite code, as launch day's list has it" grep -qE 'IDLE-[A-Z0-9]{4}-[A-Z0-9]{4}' <<<"$codes"
   python3 "$real/scripts/go-online/rehearsal.py" smoke "$copy" "$here/ca/ca.pem" || failed=1
