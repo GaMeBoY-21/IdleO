@@ -99,6 +99,16 @@ class ApproveLinkRequest(BaseModel):
     price_per_hour: Annotated[int | None, Field(alias="pricePerHour", ge=1)] = None
 
 
+class ArrivedMessage(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    from_: Annotated[str | None, Field(alias="from")] = None
+    muted: bool
+    thread_id: Annotated[UUID, Field(alias="threadId")]
+    up_to: Annotated[UUID, Field(alias="upTo")]
+
+
 class BillingDetailsRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -162,6 +172,23 @@ class ContentRuleView(BaseModel):
     any_of: Annotated[list[str], Field(alias="anyOf")]
     max_depth: Annotated[int | None, Field(alias="maxDepth")] = None
     message: str
+
+
+class Mute(Enum):
+    off = "off"
+    field_8h = "8h"
+    week = "week"
+    always = "always"
+
+
+class ConversationSettingsRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    archived: bool | None = None
+    mute: Mute | None = None
+    pinned: bool | None = None
+    unread: bool | None = None
 
 
 class CreateApiKeyRequest(BaseModel):
@@ -278,6 +305,14 @@ class DeletionRequest(BaseModel):
     user_id: Annotated[UUID, Field(alias="userId")]
 
 
+class DeliveredPosition(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    thread_id: Annotated[UUID, Field(alias="threadId")]
+    up_to: Annotated[UUID, Field(alias="upTo")]
+
+
 class DemandHour(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -361,6 +396,13 @@ class EarningsWeek(BaseModel):
     )
     earned_paise: Annotated[int, Field(alias="earnedPaise")]
     starts_at: Annotated[AwareDatetime, Field(alias="startsAt")]
+
+
+class EditMessageRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    body: Annotated[str, Field(max_length=8000, min_length=0)]
 
 
 class EnrolmentCodeResponse(BaseModel):
@@ -822,6 +864,13 @@ class Lowers(BaseModel):
     kind: str
 
 
+class MarkDeliveredRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    positions: Annotated[list[DeliveredPosition], Field(max_length=100, min_length=0)]
+
+
 class MarkReadRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -842,15 +891,46 @@ class MessageOther(BaseModel):
     username: str | None = None
 
 
+class MessagePreferences(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    seen_ticks: Annotated[bool, Field(alias="seenTicks")]
+    show_online: Annotated[bool, Field(alias="showOnline")]
+
+
+class Emoji(Enum):
+    field_ = "👍"
+    field__ = "❤️"
+    field__1 = "😂"
+    field__2 = "😮"
+    field__3 = "🙏"
+    field__4 = "✅"
+
+
+class MessageReaction(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    emoji: Emoji
+    mine: bool
+
+
 class Me(Enum):
     renter = "renter"
     host = "host"
+
+
+class Presence1(Enum):
+    online = "online"
+    today = "today"
 
 
 class MessagesEvent(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    arrived: list[ArrivedMessage]
     unread: int
 
 
@@ -1426,6 +1506,15 @@ class QuoteResponse(BaseModel):
     vram_needed_mb: Annotated[int, Field(alias="vramNeededMb")]
 
 
+class QuotedMessage(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    body: str | None = None
+    id: UUID
+    mine: bool
+
+
 class Tag(Enum):
     fast = "fast"
     stable = "stable"
@@ -1444,6 +1533,13 @@ class RatingRequest(BaseModel):
     comment: Annotated[str | None, Field(max_length=500, min_length=0)] = None
     stars: Annotated[int, Field(ge=1, le=5)]
     tags: Annotated[list[Tag] | None, Field(max_length=8, min_length=0)] = None
+
+
+class ReactRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    emoji: Emoji
 
 
 class ReadRequest(BaseModel):
@@ -1550,6 +1646,14 @@ class ReportMessagesRequest(BaseModel):
     reason: Reason1
 
 
+class SearchMessagesRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    before: UUID | None = None
+    q: Annotated[str, Field(max_length=100, min_length=1)]
+
+
 class SelfTestCheck(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1586,6 +1690,7 @@ class SendMessageRequest(BaseModel):
         populate_by_name=True,
     )
     body: Annotated[str, Field(max_length=8000, min_length=0)]
+    reply_to: Annotated[UUID | None, Field(alias="replyTo")] = None
     session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
 
 
@@ -1935,16 +2040,28 @@ class Kind2(Enum):
     erased = "erased"
 
 
+class State1(Enum):
+    sent = "sent"
+    delivered = "delivered"
+    seen = "seen"
+
+
 class ThreadMessage(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     body: str
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    deleted: bool
+    edited_at: Annotated[AwareDatetime | None, Field(alias="editedAt")] = None
     id: UUID
     kind: Kind2
     mine: bool
+    reactions: list[MessageReaction]
+    reply_to: Annotated[QuotedMessage | None, Field(alias="replyTo")] = None
+    seen_at: Annotated[AwareDatetime | None, Field(alias="seenAt")] = None
     session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
+    state: State1 | None = None
 
 
 class ThreadMessages(BaseModel):
@@ -2016,6 +2133,13 @@ class Topic(BaseModel):
     )
     code: str
     label: str
+
+
+class TypingRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    typing: bool
 
 
 class Unread(BaseModel):
@@ -2435,19 +2559,33 @@ class MeResponse(BaseModel):
     username_changeable_from: Annotated[AwareDatetime | None, Field(alias="usernameChangeableFrom")] = None
 
 
+class MessageSearchResults(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    matches: list[ThreadMessage]
+    next_cursor: Annotated[str | None, Field(alias="nextCursor")] = None
+
+
 class MessageThread(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     active_at: Annotated[AwareDatetime, Field(alias="activeAt")]
+    archived: bool
     blocked_by_me: Annotated[bool, Field(alias="blockedByMe")]
     blocked_by_them: Annotated[bool, Field(alias="blockedByThem")]
     gpu: str | None = None
     id: UUID
     last_message: Annotated[ThreadMessage | None, Field(alias="lastMessage")] = None
+    marked_unread: Annotated[bool, Field(alias="markedUnread")]
     me: Me
+    muted_until: Annotated[AwareDatetime | None, Field(alias="mutedUntil")] = None
     other: MessageOther
     paused: bool
+    pinned: bool
+    presence: Presence1 | None = None
+    read_up_to: Annotated[UUID | None, Field(alias="readUpTo")] = None
     restricted_until: Annotated[AwareDatetime | None, Field(alias="restrictedUntil")] = None
     sessions: list[ThreadSession]
     unread: int
