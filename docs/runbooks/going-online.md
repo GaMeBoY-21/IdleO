@@ -1,5 +1,49 @@
 # Going online (by the product owner)
 
+## Launch day, in order
+
+Everything on one page; each line's section below says more. About three and a half hours in all, two of them `launch.sh` working by itself.
+
+**1. Have ready** (the day before, on your usual network)
+
+| What | How | About |
+| --- | --- | --- |
+| Every account and key | Each section below, AWS first; type each into `private/go-online/keys.env` | 2 to 3 hours, and up to two days for AWS's quota and the domain's nameservers |
+| OpenTofu's plugins and image, @@PLUGINS@@ that a hotspot needn't carry | `scripts/go-online/launch.sh --dry-run` | 2 min |
+| The Mac on power, Docker Desktop and Tailscale running, and nothing else heavy open | | 2 min |
+| A USB drive in (a second for the root key's other copy), your password manager open, the phone's hotspot on | | 5 min |
+
+On launch day nobody else pushes to main, no other session either, from step 2 until `launch.sh` is done.
+
+**2. The three keys made on this Mac,** in this order, then one commit. Each is made once: one that preflight says is ready is left alone.
+
+| | Command | About |
+| --- | --- | --- |
+| The age key | `scripts/deploy/age-key.sh production`, then put what's in `private/age/production.agekey` in the password manager | 2 min |
+| The agents' certificates | `scripts/go-online/certificates.sh` asks for a passphrase: into the password manager first | 3 min |
+| The app's release key | `scripts/release/new-release-key.sh /Volumes/<drive>/idleo-release.key` | 2 min |
+| Commit and push | `git add .sops.yaml deploy/clusters/production/agents-root.pem agent/release-keys/release.pub`, `git commit -m "give production its keys' public halves"`, `scripts/check-changed.sh --fast`, `git push` | 5 min |
+| Wait for its deploy | GitHub builds main again and commits "deploy …" (`gh run watch`). Then `git pull` | 20 min |
+
+**3. Is everything there?** On the hotspot: `scripts/go-online/preflight.sh`, until it ends with "ready". Its first TO DO is always the next thing to do. (1 min each time)
+
+**4. Launch:** `caffeinate -dimsu scripts/go-online/launch.sh`, about 2 hours and @@TOTAL@@ of the hotspot's data ("Launching", below). If it stops, it says why and gives the line that carries on, `scripts/go-online/launch.sh --from <step>`. Keep the Mac's lid open and on the hotspot until it prints its checklist.
+
+**5. After it,** in this order. Steps marked * are better on your usual network, once `launch.sh` is done: they move gigabytes and don't need Tailscale.
+
+| What | Command | About |
+| --- | --- | --- |
+| An invite for yourself | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note owner`, then sign in at `https://app.<domain>/`, enter it and choose a username | 5 min |
+| Yourself as the first admin | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh grant-admin <your address> --reason "runs the pilot" --role owner`, then `https://admin.<domain>/` | 5 min |
+| The uptime check | UptimeRobot, three monitors (monitoring.md, "From outside: the uptime check") | 10 min |
+| The Windows app * | `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/release-app.sh --version 0.1.0 --rollout 100`, then `gh workflow run release.yml -f version=0.1.0` | 45 min |
+| The blocklist | `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` | 3 min |
+| The hostile image * | `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, then make the package public (docs/windows-laptop-test.md) | 10 min |
+| The first host | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note "first host" --unlocks both`, send them the code and `https://host.<domain>`; docs/windows-laptop-test.md is that day | 3 min |
+| Put the keys away | "By hand, once it's up", steps 6, 10 and 11 | 10 min |
+
+## How it works
+
 How production goes online, start to finish (ADR 0069): one server in India running k3s, at AWS in Mumbai or DigitalOcean in Bangalore as one setting says (ADR 0080), the four sites on Cloudflare Pages, and the files in R2. You do the parts that need an account, a key or a payment. You type each key yourself into the gitignored files named below. One command does the rest:
 
 ```sh

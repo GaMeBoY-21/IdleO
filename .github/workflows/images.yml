@@ -144,7 +144,8 @@ jobs:
           [[ "$GITHUB_REF_TYPE" == tag ]] && tags+=("$GITHUB_REF_NAME")
           for tag in "${tags[@]}"; do
             docker tag "idleo-${{ matrix.image }}:ci" "$NAME:$tag"
-            docker push -q "$NAME:$tag"
+            # GHCR refuses a push now and then ("unknown blob"): the same bytes again, twice at most.
+            docker push -q "$NAME:$tag" || { sleep 20; docker push -q "$NAME:$tag"; } || { sleep 60; docker push -q "$NAME:$tag"; }
           done
           digest="$(docker image inspect "$NAME:$GITHUB_SHA" --format '{{join .RepoDigests "\n"}}' | sed -n "s|^$NAME@||p" | head -1)"
           [[ "$digest" == sha256:* ]] || { echo "no digest for $NAME"; exit 1; }
