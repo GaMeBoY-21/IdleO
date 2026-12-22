@@ -69,6 +69,8 @@ names=(plans prepare deploy security backups settings sites alerts smoke)
 [[ "${only:-$from}" =~ ^[1-9]$ ]] && ((${only:-$from} <= ${#names[@]})) || give_up "a step is 1 to ${#names[@]}"
 from="${only:-$from}"
 git -C "$real" check-ignore -q "$here/probe" || give_up "private/rehearsal/ isn't gitignored"
+# shellcheck source=scripts/lib/toolchains.sh
+root="$real" && . "$real/scripts/lib/toolchains.sh"
 for tool in docker k3d kubectl helm sops age-keygen jq cargo python3; do
   command -v "$tool" >/dev/null || give_up "$tool isn't installed"
 done
@@ -355,8 +357,6 @@ rehearse_sites() {
   domain="$(sed -n 's/^IDLEO_DOMAIN=//p' "$real/deploy/domain.env")"
   export IDLEO_DOMAIN="$domain" CLOUDFLARE_ACCOUNT_ID=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa FIREBASE_API_KEY=made-up \
     FIREBASE_AUTH_DOMAIN="$domain" FIREBASE_PROJECT_ID=idleo-rehearsal
-  # shellcheck source=scripts/lib/toolchains.sh
-  root="$copy" && . "$copy/scripts/lib/toolchains.sh"
   scripts/go-online/build-sites.sh
   (cd web && pnpm size)
   page="$(find web/dist-website -path '*privacy*' -name index.html | head -1)"
