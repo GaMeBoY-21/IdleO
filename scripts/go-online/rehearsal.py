@@ -5,6 +5,8 @@
                                               machine alone, read only: what production's Flux follows instead of GitHub
   rehearsal.py stand-ins <deploy> <settings>  changes a copy of deploy/ to run on the Mac's cluster: only what needs the
                                               real server or a real account (the settings are a JSON object)
+  rehearsal.py smoke <copy> <authority>       the smoke test's own checks of the API and the agents' address, on the
+                                              Mac's cluster: smoke.py's, as launch day runs them
 """
 
 import http.server
@@ -97,9 +99,32 @@ def stand_ins(deploy, settings):
            ("    images:\n", "    images:\n      registry: k3d-idleo-registry:5050\n"))
 
 
+def smoke(copy, authority):
+    import socket
+
+    sys.path.insert(0, os.path.join(copy, "scripts", "go-online"))
+    sys.argv = ["smoke.py"]
+    import smoke as checks
+
+    # The rehearsal's domain is nobody's: its API and agents' address are the cluster's ports here, and the server's own
+    # address is one that answers nothing.
+    here = {(f"api.{checks.DOMAIN}", 443): 8443, (f"agents.{checks.DOMAIN}", 9443): 19443}
+    connect = socket.create_connection
+    socket.create_connection = lambda address, *given, **named: connect(
+        ("127.0.0.1", here[address]) if address in here else address, *given, **named)
+    socket.gethostbyname = lambda _: "192.0.2.10"
+    os.environ["SSL_CERT_FILE"] = authority
+    checks.check("the API", checks.api_answers)
+    checks.check("the agents' address, gRPC over TLS", checks.agents_address)
+    checks.check("a port of the server's that's closed is seen as closed", lambda: checks.port_closed(6443))
+    sys.exit(1 if checks.failures else 0)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["serve"] and len(sys.argv) == 4:
         serve(os.path.abspath(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1:2] == ["smoke"] and len(sys.argv) == 4:
+        smoke(sys.argv[2], sys.argv[3])
     elif sys.argv[1:2] == ["stand-ins"] and len(sys.argv) == 4:
         stand_ins(sys.argv[2], json.loads(sys.argv[3]))
     else:

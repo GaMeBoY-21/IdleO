@@ -136,7 +136,7 @@ def agents_address():
             return connection.version()
 
 
-def closed(port):
+def port_closed(port):
     address = socket.gethostbyname(f"agents.{DOMAIN}")
     try:
         socket.create_connection((address, port), timeout=5).close()
@@ -156,7 +156,7 @@ def sites():
     check("the API", api_answers)
     check("the agents' address, gRPC over TLS", agents_address)
     for port, name in ((22, "SSH"), (6443, "the Kubernetes API"), (443, "the web port past Cloudflare")):
-        check(f"{name} is closed on the server's own address", lambda port=port: closed(port))
+        check(f"{name} is closed on the server's own address", lambda port=port: port_closed(port))
 
 
 # --- People ---

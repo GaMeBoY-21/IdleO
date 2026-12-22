@@ -365,6 +365,7 @@ rehearse_settings() {
     <<<"$(curl -sf "https://api.$rehearsal_domain/v1/public/markets")" >/dev/null
   codes="$(OPERATOR=rehearsal scripts/k8s/ops.sh create-invites --count 1 --note rehearsal)" || true
   held "an operator command makes an invite code, as launch day's list has it" grep -qE 'IDLE-[A-Z0-9]{4}-[A-Z0-9]{4}' <<<"$codes"
+  python3 "$real/scripts/go-online/rehearsal.py" smoke "$copy" "$here/ca/ca.pem" || failed=1
   ((failed == 0)) || give_up "a setting isn't production's"
 }
 
