@@ -40,11 +40,12 @@ class PrefetchListTests {
 
     @Test
     void hiddenServicesAreLeftOut() throws IOException {
-        // The production catalog's only template is the diagnostics smoke test, in a hidden service: nothing worth a
-        // download.
+        // The production catalog's diagnostics smoke test is in a hidden service: its image isn't worth a download,
+        // whatever
+        // else the catalog offers.
         var images =
                 new PrefetchList(new TemplateCatalog(new FileSystemResource("../templates/catalog.yaml"))).images();
 
-        assertThat(images).isEmpty();
+        assertThat(images).noneMatch(image -> image.image().startsWith("nvidia/cuda"));
     }
 }
