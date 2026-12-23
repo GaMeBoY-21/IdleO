@@ -190,7 +190,11 @@ for (const { place, state } of cases) {
       // Every answer read before the page is, so what the API said is never taken for words of ours.
       const reading = new Set<Promise<void>>();
       page.on("response", (response) => {
-        if (response.url().startsWith(API) && response.request().method() !== "OPTIONS") {
+        if (
+          response.url().startsWith(API) &&
+          response.request().method() !== "OPTIONS" &&
+          response.status() !== 204
+        ) {
           const read: Promise<void> = response.json().then(
             (body: unknown) => given.add(body),
             () => undefined,
@@ -199,13 +203,21 @@ for (const { place, state } of cases) {
           void read.finally(() => reading.delete(read));
         }
       });
+      // A body asked for as its page was left never arrives, and what it held was never drawn either.
+      const readAnswers = async () => {
+        const waiting = [...reading];
+        await Promise.race([Promise.allSettled(waiting), page.waitForTimeout(5000)]);
+        for (const read of waiting) {
+          reading.delete(read);
+        }
+      };
       swept.onDrawn = async () => {
-        await Promise.allSettled([...reading]);
+        await readAnswers();
         let found = await untranslated(page, given, state === "pseudo");
         // An answer that arrived while the page was being read is drawn before it's read here: read it, then look again.
         for (let tries = 0; tries < 3 && found.length > 0; tries++) {
           await page.waitForTimeout(250);
-          await Promise.allSettled([...reading]);
+          await readAnswers();
           found = await untranslated(page, given, state === "pseudo");
         }
         for (const { text, where } of found) {
