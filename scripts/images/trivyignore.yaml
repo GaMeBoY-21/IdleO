@@ -4,6 +4,12 @@
 # on its latest release; the entries go in the update round that takes the release with the fix. Nothing on our
 # own images is ever accepted: they're scanned without this file, here and in .github/workflows/images.yml.
 vulnerabilities:
+  # curl 8.24.0 (docker.io/curlimages/curl), its latest release: Alpine 3.25.0's krb5 1.22.3, fixed in 1.22.4-r0. It only
+  # sends the canary its floor of traffic, plain requests to a service inside the cluster.
+  - id: CVE-2026-144713
+    purls: ["pkg:apk/alpine/krb5@1.22.3-r0", "pkg:apk/alpine/krb5-libs@1.22.3-r0"]
+    statement: in curl 8.24.0, still its latest release on 2026-12-23; Kerberos sign-in, and the canary's requests use none
+    expired_at: 2027-02-12
   # The Barman Cloud plugin v0.16.0 (ghcr.io/cloudnative-pg/plugin-barman-cloud and -sidecar), its latest release
   # (2026-11-09): the manager in both is built with an older Go and x/net. The sidecar talks only to the backup store,
   # over TLS; the plugin only to the operator and the database's instances, inside the cluster.

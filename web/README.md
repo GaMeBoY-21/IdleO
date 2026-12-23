@@ -41,7 +41,7 @@ In short: Vite, React and TypeScript, built to static files that any host or CDN
 
 ## Run it against the local stack
 
-You need Node 24.21.0 (`.node-version`) and pnpm 12.9.1 (corepack, or `npm i -g pnpm@12.9.1`).
+You need Node 24.21.0 (`.node-version`) and pnpm 12.10.1 (corepack, or `npm i -g pnpm@12.10.1`).
 
 1. **Start the stack** from the repository root:
    ```
