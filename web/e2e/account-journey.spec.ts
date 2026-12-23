@@ -103,7 +103,7 @@ test("a new account enters its invite code, edits its account and signs out", as
       headers: { Authorization: `Bearer ${await token(page.request, who)}` },
     })
   ).json()) as { items: unknown[] };
-  await expect(page.getByRole("switch")).toHaveCount(choices.items.length * 2);
+  await expect(region(page, "notifications-title").getByRole("switch")).toHaveCount(choices.items.length * 2);
   for (const kind of LOCKED) {
     await expect(page.getByTestId(`${kind}-email`)).toBeDisabled();
     await expect(page.getByTestId(`${kind}-inApp`)).toBeChecked();

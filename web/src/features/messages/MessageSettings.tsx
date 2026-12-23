@@ -132,19 +132,22 @@ function SwitchRow({
   onChange: (on: boolean) => void;
 }) {
   const id = useId();
+  // The whole row is the label, so a thumb has all of it to hit; the switch is still named by the setting alone.
   return (
-    <div className="flex min-h-18 items-center gap-4 py-2">
-      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1">
-        <span className="text-button text-ink">{say(label)}</span>
+    <label className="flex min-h-18 cursor-pointer items-center gap-4 py-2">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span id={id} className="text-button text-ink">
+          {say(label)}
+        </span>
         <span id={`${id}-hint`} className="text-small text-ink-muted">
           {say(hint)}
         </span>
-      </label>
+      </span>
       <span className="relative inline-flex shrink-0 items-center">
         <input
-          id={id}
           type="checkbox"
           role="switch"
+          aria-labelledby={id}
           aria-describedby={`${id}-hint`}
           data-testid={testId}
           checked={checked}
@@ -154,6 +157,6 @@ function SwitchRow({
         />
         <span aria-hidden="true" className={SWITCH_KNOB} />
       </span>
-    </div>
+    </label>
   );
 }
