@@ -1492,15 +1492,16 @@ while IFS= read -r line; do summary+=("$line"); done <"$out/summary-account.txt"
 # (the host's is taken, a suggestion is taken instead), books, and messages the host from the session page; the host
 # replies on the host site. Then the database holds one thread for the pair with the two messages, each side's.
 scenario_messages_web() {
-  local talk_user="$user-talk" talk_token talk_id deadline thread sides
+  local talk_user="$user-talk" talk_token talk_id deadline thread sides versions
   # Agreed to the notices but with no username: the journey's first step is choosing one in the browser.
   talk_token="$(stack_token_without_username "$talk_user")"
   [[ -n "$talk_token" ]] || fail "no token for the messages journey's renter"
   invite_next=36
   activate_user "$talk_token"
   talk_id="$(token="$talk_token" api_get /v1/me | json_get .id)"
-  setup_ops grant-credits --user "$talk_id" --paise 50000 --reason "End-to-end test credit" --key "e2e-$talk_id" ||
-    fail "grant-credits failed; see private/e2e/ops.log"
+  setup_ops grant-credits --user "$talk_id" --paise 50000 --reason "End-to-end test credit" --key "e2e-$talk_id"
+  # setup_ops runs in the background: the journey must not book before the credit is there.
+  setup_wait
   sql "update flags.flags set paused = false, until = null, resume_automatically = false,
        reason = 'End-to-end: the messages journey', changed_at = now() where key = 'messages'" >/dev/null
   # Each instance reads the flags again within flags.refresh-every; the public status lists what it has paused.
@@ -1516,10 +1517,17 @@ scenario_messages_web() {
        changed_at = now() where key = 'messages'" >/dev/null
   thread="$(sql "select id from messaging.threads where renter_id = '$talk_id'")"
   [[ -n "$thread" && "$thread" != *$'\n'* ]] || fail "the renter hasn't exactly one thread: $thread"
-  sides="$(sql "select string_agg(case when sender_id = '$talk_id' then 'renter' else 'host' end, ',' order by created_at)
-              from messaging.messages where thread_id = '$thread' and kind = 'text'")"
-  [[ "$sides" == "renter,host" ]] || fail "the thread doesn't hold the renter's message then the host's: $sides"
-  note "messages journey: $(grep -Eo '[0-9]+ passed' "$out/messages-journey.log" | tail -1) (a new person's username step with the host's name taken and a suggestion taken; a booked session's page opened its conversation; the host read it on the host site and replied; the reply reached the renter's open conversation by itself; thread $thread holds the renter's message then the host's): PASS"
+  # The renter's message, then the host's reply, deleted for both by the journey's end (ADR 0082): its line stays
+  # without words, its two earlier wordings are kept sealed for a report, and the renter's reaction is beside it.
+  sides="$(sql "select string_agg((case when sender_id = '$talk_id' then 'renter' else 'host' end) || ':' || kind ||
+                (case when deleted_at is null then '' else ':deleted' end), ',' order by created_at)
+              from messaging.messages where thread_id = '$thread'")"
+  [[ "$sides" == "renter:text,host:erased:deleted" ]] || fail "the thread doesn't hold the renter's message then the host's, deleted: $sides"
+  versions="$(sql "select string_agg(why, ',' order by replaced_at) from messaging.message_versions where thread_id = '$thread'")"
+  [[ "$versions" == "edited,deleted" ]] || fail "the deleted reply's earlier wordings aren't kept: $versions"
+  [[ "$(sql "select string_agg(side, ',') from messaging.reactions where thread_id = '$thread'")" == renter ]] ||
+    fail "the renter's reaction to the reply isn't in the thread"
+  note "messages journey: $(grep -Eo '[0-9]+ passed' "$out/messages-journey.log" | tail -1) (a new person's username step with the host's name taken and a suggestion taken; a booked session's page opened its conversation; the host read it on the host site and replied; ticks went from sent to delivered to seen; the reply was reacted to, edited and deleted for both, each reaching the other side by itself; thread $thread keeps the deleted reply's two wordings): PASS"
 }
 scenario="messages"
 : >"$out/summary-messages.txt"
@@ -1669,7 +1677,7 @@ scenario_cli() {
   [[ -n "$code" ]] || fail "idleo login printed no code: $(cat "$work/login.out")"
   login_id="$(curl -sf -H "Authorization: Bearer $cli_token" "$api/v1/cli-logins?code=$code" | json_get .id)"
   [[ -n "$login_id" ]] || fail "the browser couldn't find the CLI's sign-in by its code $code"
-  curl -sf -X POST -H "Authorization: Bearer $cli_token" "$api/v1/cli-logins/$login_id/approve" >/dev/null ||
+  curl -sf -X POST -H "Authorization: Bearer $(stack_token_without_username "$user-cli")" "$api/v1/cli-logins/$login_id/approve" >/dev/null ||
     fail "approving the CLI's sign-in failed"
   wait "$login_pid" || fail "idleo login failed: $(cat "$work/login.out")"
   grep -q "^Signed in as $user-cli@example.com" "$work/login.out" || fail "idleo login didn't say who signed in: $(cat "$work/login.out")"
@@ -1837,7 +1845,9 @@ PY
   for _ in $(seq 1 30); do grep -q "check that the code is" "$work/extra.out" 2>/dev/null && break; sleep 0.5; done
   code="$(grep -o 'check that the code is [A-Z-]*' "$work/extra.out" | awk '{print $NF}')"
   login_id="$(curl -sf -H "Authorization: Bearer $cli_token" "$api/v1/cli-logins?code=$code" | json_get .id)"
-  curl -sf -X POST -H "Authorization: Bearer $cli_token" "$api/v1/cli-logins/$login_id/approve" >/dev/null || fail "approving the extra key failed"
+  # Approving makes a key, so it asks for a sign-in as fresh as making one does: the run's own is older by now.
+  curl -sf -X POST -H "Authorization: Bearer $(stack_token_without_username "$user-cli")" "$api/v1/cli-logins/$login_id/approve" >/dev/null ||
+    fail "approving the extra key failed"
   wait "$extra_pid" || fail "idleo keys create failed: $(cat "$work/extra.out")"
   local extra_key extra_id
   extra_key="$(grep -o 'idleo_[a-z2-7]*' "$work/extra.out" | head -1)"

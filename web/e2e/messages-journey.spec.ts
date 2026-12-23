@@ -78,7 +78,7 @@ test("a renter messages the host from the session page, and the host replies on 
     headers: { ...renter, "Idempotency-Key": `${talker}-messages` },
     data: { templateId: "cuda-smoke-test", maxSpendPaise: 10_000 },
   });
-  expect(booked.status()).toBe(201);
+  expect(booked.status(), await booked.text()).toBe(201);
   const session = ((await booked.json()) as { id: string }).id;
   await expect
     .poll(
