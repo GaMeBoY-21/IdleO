@@ -5,3 +5,6 @@ creation_rules:
   - path_regex: deploy/clusters/local/secrets/.*\.yaml$
     encrypted_regex: ^(data|stringData)$
     age: age1ksgktdxsg5zc7zfqjs7f4n564fzafy69t40xw2wrr3xcrnwyaccq96ddva
+  - path_regex: deploy/clusters/production/secrets/.*\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1f5selulhwjdgltudwj62v2ey6e4nq20uw5pcmrutfm00nvlhyvls6agde8
