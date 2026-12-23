@@ -140,60 +140,71 @@ export function AddCredit({
           Any tax due where you live is added as you pay. Your receipt goes to the address you give there.
         </p>
       )}
-      {askState && (
-        <Select
-          label="Your state"
-          data-testid="state"
-          value={pickedState}
-          disabled={busy}
-          error={saveDetails.isError ? problemMessage(saveDetails.error) : undefined}
-          hint="Asked once, for your receipts."
-          onChange={(event) => setPickedState(event.target.value)}
-        >
-          <option value="" disabled>
-            Choose a state
-          </option>
-          {details.data.states.map((state) => (
-            <option key={state.code} value={state.code}>
-              {state.name}
-            </option>
-          ))}
-        </Select>
+      {/* Drawn once the billing details say whether a state is asked for: a button drawn first would be pushed down by
+          the question. Until then its own shape holds its place. */}
+      {details.isPending ? (
+        <div aria-hidden="true" className="flex flex-col gap-4">
+          <div className="skeleton min-h-10 rounded-control pointer-coarse:min-h-touch" />
+          <div className="min-h-9" />
+        </div>
+      ) : (
+        <>
+          {askState && (
+            <Select
+              label="Your state"
+              data-testid="state"
+              value={pickedState}
+              disabled={busy}
+              error={saveDetails.isError ? problemMessage(saveDetails.error) : undefined}
+              hint="Asked once, for your receipts."
+              onChange={(event) => setPickedState(event.target.value)}
+            >
+              <option value="" disabled>
+                Choose a state
+              </option>
+              {details.data.states.map((state) => (
+                <option key={state.code} value={state.code}>
+                  {state.name}
+                </option>
+              ))}
+            </Select>
+          )}
+          <Button
+            block
+            large
+            data-testid="pay"
+            busy={busy}
+            disabled={!available || !stateSet || amountPaise === null}
+            why={
+              !available
+                ? "Payments aren't set up on this server"
+                : amountPaise === null
+                  ? "Choose an amount first"
+                  : stateSet
+                    ? undefined
+                    : details.data
+                      ? "Choose your state first"
+                      : "We need your billing details first, and they haven't loaded"
+            }
+            onClick={() => {
+              if (amountPaise === null) {
+                return;
+              }
+              if (askState) {
+                saveDetails.mutate(
+                  { stateCode: pickedState, gstin: null, businessName: null },
+                  { onSuccess: () => void start(amountPaise) },
+                );
+              } else {
+                void start(amountPaise);
+              }
+            }}
+          >
+            {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
+          </Button>
+          <PaymentLine payment={payment} available={available} inIndia={inIndia} />
+        </>
       )}
-      <Button
-        block
-        large
-        data-testid="pay"
-        busy={busy}
-        disabled={!available || !stateSet || amountPaise === null}
-        why={
-          !available
-            ? "Payments aren't set up on this server"
-            : amountPaise === null
-              ? "Choose an amount first"
-              : stateSet
-                ? undefined
-                : details.data
-                  ? "Choose your state first"
-                  : "We need your billing details first, and they haven't loaded"
-        }
-        onClick={() => {
-          if (amountPaise === null) {
-            return;
-          }
-          if (askState) {
-            saveDetails.mutate(
-              { stateCode: pickedState, gstin: null, businessName: null },
-              { onSuccess: () => void start(amountPaise) },
-            );
-          } else {
-            void start(amountPaise);
-          }
-        }}
-      >
-        {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
-      </Button>
-      <PaymentLine payment={payment} available={available} inIndia={inIndia} />
     </section>
   );
 }

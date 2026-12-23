@@ -84,7 +84,8 @@ export function CreditHistory() {
         wallet={wallet}
         add={<AddCredit details={details} packs={wallet.data?.packs} returned={query.get("topup")} />}
       />
-      <RefundTile wallet={wallet} refunds={refunds} />
+      {/* Below the state's question, so it waits for it too. */}
+      {!details.isPending && <RefundTile wallet={wallet} refunds={refunds} />}
       {/* Drawn once what's above it has its height: on a phone, Add credit asks for a state only when none is saved, and
           the refund's row is there only with something to refund. */}
       {!details.isPending && !refunds.isPending && (

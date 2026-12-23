@@ -156,8 +156,8 @@ test("while its tiles load, and when they can't", async ({ page }, info) => {
   await open(page, {
     "/v1/wallet/transactions": "hold",
     "/v1/wallet/invoices": { status: 503 },
-    "/v1/wallet/refund-requests": "hold",
   });
+  // The history is drawn once the refund's row above it is known, so only its own requests are held here.
   const history = region(page, "history-title");
   await expect(history.getByRole("status")).toBeVisible();
   await expect(history.getByRole("alert")).toBeVisible({ timeout: 15_000 });
