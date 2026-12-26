@@ -66,23 +66,23 @@ groups:
         expr: |
           (
             (
-              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[1h]))
-                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[1h])) > 0.144
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream", le="1.0"}[1h]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[1h])) > 0.144
               and
-              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[5m]))
-                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[5m])) > 0.144
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream", le="1.0"}[5m]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[5m])) > 0.144
               and
-              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[1h])) >= 200
+              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[1h])) >= 200
             )
             or
             (
-              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[6h]))
-                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[6h])) > 0.06
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream", le="1.0"}[6h]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[6h])) > 0.06
               and
-              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[30m]))
-                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[30m])) > 0.06
+              1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream", le="1.0"}[30m]))
+                / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[30m])) > 0.06
               and
-              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[6h])) >= 500
+              sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[6h])) >= 500
             )
           )
         for: 2m
@@ -95,13 +95,13 @@ groups:
 
       - alert: ApiLatencyBudgetDraining
         expr: |
-          1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[3d]))
-            / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[3d])) > 0.01
+          1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream", le="1.0"}[3d]))
+            / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[3d])) > 0.01
           and
-          1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream", le="1.0"}[6h]))
-            / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[6h])) > 0.01
+          1 - sum(rate(http_server_requests_seconds_bucket{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream", le="1.0"}[6h]))
+            / sum(rate(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[6h])) > 0.01
           and
-          sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/admin/v1/control-room/stream"}[3d])) >= 1000
+          sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*|/internal/.*|/v1/sessions/\\{id\\}/events|/v1/messages/events|/admin/v1/control-room/stream"}[3d])) >= 1000
         for: 1h
         labels:
           severity: digest

@@ -451,7 +451,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"control-plane\", uri!~\"/actuator.*\", uri!=\"/v1/sessions/{id}/events\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"control-plane\", uri!~\"/actuator.*|/v1/sessions/[^/]+/events|/v1/messages/events|/admin/v1/control-room/stream\"}[$__rate_interval])))",
           "legendFormat": "p50"
         },
         {
@@ -460,7 +460,7 @@
             "uid": "${datasource}"
           },
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"control-plane\", uri!~\"/actuator.*\", uri!=\"/v1/sessions/{id}/events\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"control-plane\", uri!~\"/actuator.*|/v1/sessions/[^/]+/events|/v1/messages/events|/admin/v1/control-room/stream\"}[$__rate_interval])))",
           "legendFormat": "p95"
         }
       ]
@@ -512,7 +512,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "topk(8, histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{job=\"control-plane\", uri!~\"/actuator.*\", uri!=\"/v1/sessions/{id}/events\"}[$__rate_interval]))))",
+          "expr": "topk(8, histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{job=\"control-plane\", uri!~\"/actuator.*|/v1/sessions/[^/]+/events|/v1/messages/events|/admin/v1/control-room/stream\"}[$__rate_interval]))))",
           "legendFormat": "{{method}} {{uri}}"
         }
       ]
