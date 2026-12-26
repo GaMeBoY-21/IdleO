@@ -7,9 +7,11 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.ResumeRequirement;
 import com.idleo.controlplane.ValkeyHints;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.AdminAccess;
 import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.AuditTrail;
+import com.idleo.controlplane.identity.Usernames;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +60,7 @@ class FlagStore implements Flags, ValkeyHints.Listener {
     private final IdGenerator ids;
     private final FlagCache cache;
     private final ObjectProvider<ResumeRequirement> requirements;
+    private final Usernames usernames;
 
     FlagStore(
             JdbcClient jdbc,
@@ -68,7 +72,9 @@ class FlagStore implements Flags, ValkeyHints.Listener {
             Clock clock,
             IdGenerator ids,
             FlagsProperties properties,
-            ObjectProvider<ResumeRequirement> requirements) {
+            ObjectProvider<ResumeRequirement> requirements,
+            Usernames usernames) {
+        this.usernames = usernames;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.redis = redis;
@@ -172,6 +178,17 @@ class FlagStore implements Flags, ValkeyHints.Listener {
                 after.put("resumeAutomatically", resumeAutomatically);
             }
             changed(flag, before, after, reason, actor, "flag.pause");
+            tellTheOwners(
+                    flag,
+                    actor,
+                    who -> FlagWords.paused(who, flag),
+                    until == null
+                            ? "The reason given: \"" + reason + "\"."
+                            : resumeAutomatically
+                                    ? "The reason given: \"" + reason + "\". It ends by itself at " + When.time(until)
+                                            + "."
+                                    : "The reason given: \"" + reason + "\". It should end by " + When.time(until)
+                                            + ".");
         });
         return stored(flag).orElseThrow();
     }
@@ -191,8 +208,10 @@ class FlagStore implements Flags, ValkeyHints.Listener {
     /**
      * Runs {@code flag} again: once approved, or when its time is up. Nothing when it's running already; refused while
      * something still holds it ({@link #held}).
+     *
+     * @param ownersTold whether the Owners have been told of it already, so one act gives them one notice
      */
-    void resume(Flag flag, String reason, AuditTrail.Actor actor) {
+    void resume(Flag flag, String reason, AuditTrail.Actor actor, boolean ownersTold) {
         held(flag).ifPresent(why -> {
             throw ApiProblem.of(Problem.ACTION_REFUSED, why);
         });
@@ -201,11 +220,11 @@ class FlagStore implements Flags, ValkeyHints.Listener {
             if (!before.paused()) {
                 throw ApiProblem.of(Problem.ACTION_REFUSED, flag.key() + " is running already.");
             }
-            resumeLocked(flag, before, reason, actor);
+            resumeLocked(flag, before, reason, actor, ownersTold);
         });
     }
 
-    private void resumeLocked(Flag flag, Stored before, String reason, AuditTrail.Actor actor) {
+    private void resumeLocked(Flag flag, Stored before, String reason, AuditTrail.Actor actor, boolean ownersTold) {
         jdbc.sql("""
                         update flags.flags set paused = false, until = null, resume_automatically = false,
                             reason = :reason, changed_by = :by, changed_at = :now
@@ -217,6 +236,13 @@ class FlagStore implements Flags, ValkeyHints.Listener {
                 .param("key", flag.key())
                 .update();
         changed(flag, before, Map.of("paused", false), reason, actor, "flag.resume");
+        if (!ownersTold) {
+            tellTheOwners(
+                    flag,
+                    actor,
+                    who -> actor.userId() == null ? FlagWords.resumedByItself(flag) : FlagWords.resumed(who, flag),
+                    actor.userId() == null ? "Its pause was set to end now." : "The reason given: \"" + reason + "\".");
+        }
     }
 
     /**
@@ -260,7 +286,8 @@ class FlagStore implements Flags, ValkeyHints.Listener {
                                 flag,
                                 before,
                                 "its time was up: it was paused until then",
-                                AuditTrail.Actor.system("flag expiry"));
+                                AuditTrail.Actor.system("flag expiry"),
+                                false);
                     }
                 });
             }
@@ -277,7 +304,24 @@ class FlagStore implements Flags, ValkeyHints.Listener {
                 .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such flag."));
     }
 
-    /** The audit row, the Owners' notice when the flag says so, and the hint once it all commits. */
+    /** The Owners' notice, when the flag says a change is told to them: once, for each change. */
+    private void tellTheOwners(Flag flag, AuditTrail.Actor actor, Function<String, String> title, String body) {
+        if (!flag.emailsOwners()) {
+            return;
+        }
+        var id = ids.newId();
+        var by = actor.userId();
+        for (var owner : admins.owners()) {
+            events.publishEvent(new AdminNoticed(
+                    owner,
+                    "flag:" + flag.key() + ":" + id + ":" + owner,
+                    title.apply(by == null ? "" : usernames.called(by, owner, "An admin")),
+                    owner.equals(by) ? body + " If this wasn't you, end your other admin sessions now." : body,
+                    "/admin/flags/"));
+        }
+    }
+
+    /** The audit row, and the hint once it all commits. */
     private void changed(
             Flag flag, Stored before, Map<String, Object> after, String reason, AuditTrail.Actor actor, String action) {
         var was = new LinkedHashMap<String, Object>();
@@ -286,19 +330,6 @@ class FlagStore implements Flags, ValkeyHints.Listener {
             was.put("until", before.until().toString());
         }
         audit.record(new AuditTrail.Entry(actor, action, "flag", flag.key(), reason, was, after));
-        if (flag.emailsOwners()) {
-            boolean paused = Boolean.TRUE.equals(after.get("paused"));
-            var id = ids.newId();
-            for (var owner : admins.owners()) {
-                events.publishEvent(new AdminNoticed(
-                        owner,
-                        "flag:" + flag.key() + ":" + id + ":" + owner,
-                        paused ? flag.key() + " was paused" : flag.key() + " is running again",
-                        actor.name() + (paused ? " paused " : " ran ") + flag.key() + (paused ? "" : " again") + ": "
-                                + reason + ". Sign in to the console to see the flags.",
-                        "/admin/flags/"));
-            }
-        }
         // This instance knows at once; the others when the hint reaches them, or at their next read.
         ValkeyHints.afterCommit(() -> {
             cache.reload();

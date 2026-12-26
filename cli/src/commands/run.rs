@@ -104,7 +104,7 @@ fn describe_quote(quote: &QuoteResponse, cap: i64) -> String {
         format!("You have {} available, which is enough.", money(quote.available_paise))
     } else {
         format!(
-            "You have {} available: {} short. Add credit in the web app.",
+            "You have {} available: {} short. See Credit in the web app.",
             money(quote.available_paise),
             money(quote.hold_paise - quote.available_paise)
         )
@@ -433,7 +433,7 @@ mod tests {
         };
         assert_eq!(
             describe_quote(&quote, 50_000),
-            "It would hold ₹120.00 to start, and can cost at most ₹500.00.\n2 GPUs fit now, at ₹7.20/h–₹10.80/h.\nYou have ₹50.00 available: ₹70.00 short. Add credit in the web app."
+            "It would hold ₹120.00 to start, and can cost at most ₹500.00.\n2 GPUs fit now, at ₹7.20/h–₹10.80/h.\nYou have ₹50.00 available: ₹70.00 short. See Credit in the web app."
         );
         quote.hosts_fit_now = 0;
         quote.price_per_hour = None;

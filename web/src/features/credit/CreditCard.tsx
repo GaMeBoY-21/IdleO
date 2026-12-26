@@ -32,7 +32,8 @@ export function CreditCard({ wallet, add }: { wallet: UseQueryResult<Wallet>; ad
       <h2 id="credit-title" className="sr-only">
         Your credit
       </h2>
-      <div className="flex flex-col justify-center">
+      {/* At the top, so it stays put as what's beside it settles on its height. */}
+      <div className="flex flex-col">
         {wallet.data ? (
           <>
             <div className="flex flex-col gap-1">

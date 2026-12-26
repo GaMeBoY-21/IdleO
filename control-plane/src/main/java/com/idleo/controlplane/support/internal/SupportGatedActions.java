@@ -21,6 +21,7 @@ class SupportGatedActions {
                 AdminNoticesController.NOTICE,
                 AdminPermission.NOTICES_PUBLISH,
                 Approvals.Cooling.MONEY,
+                "email a notice to many people",
                 run -> notices.sendNow(
                         json.treeToValue(run.params(), AdminNoticesController.AdminNotice.class), run.actor()));
     }
@@ -32,6 +33,7 @@ class SupportGatedActions {
                 AdminBroadcastsController.SCHEDULE,
                 AdminPermission.BROADCASTS_SEND,
                 Approvals.Cooling.MONEY,
+                "send a broadcast",
                 run -> broadcasts.schedule(json.treeToValue(run.params(), Broadcasts.Asked.class), run.actor()));
     }
 }

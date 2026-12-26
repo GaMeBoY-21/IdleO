@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import "./states";
-import { Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Toasts } from "@/components/shell/Toasts";
 import { Link, Route, Switch, useLocation } from "wouter";
 import { LogOut } from "lucide-react";
@@ -15,6 +15,17 @@ import { HelpButton, KeysProvider } from "./Keys";
 import { forgetRecent, PaletteButton, PaletteProvider } from "./Palette";
 import { NeedsPermission, useCan } from "./permissions";
 import { useApprovalsWaiting, useQueueCounts } from "./queueCounts";
+
+const ConsoleBell = lazy(() => import("./ConsoleBell").then((module) => ({ default: module.ConsoleBell })));
+
+/** The bell, in a box of its own size until its chunk arrives, so the buttons beside it never move. */
+const Bell = () => (
+  <div className="size-8 pointer-coarse:size-touch">
+    <Suspense fallback={null}>
+      <ConsoleBell />
+    </Suspense>
+  </div>
+);
 
 /**
  * The admin console (ADR 0027), on the admin site alone (admin.idleo.in, ADR 0058): a left navigation and dense tables,
@@ -228,6 +239,9 @@ function Layout({ children }: { children: React.ReactNode }) {
           <span className="rounded-full border border-hairline-strong px-2 text-caption text-ink-subtle">
             Admin
           </span>
+          <div className="ms-auto md:hidden">
+            <Bell />
+          </div>
         </div>
         <div className="flex gap-2 md:px-2 md:[&>button]:w-full">
           <PaletteButton />
@@ -276,7 +290,8 @@ function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-raised hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas/80 px-8 backdrop-blur md:flex">
+        {/* Over the tables' sticky heads, so the bell's panel is too. */}
+        <div className="sticky top-0 z-popover hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas/80 px-8 backdrop-blur md:flex">
           <p className="truncate text-small text-ink-subtle">
             {group && <span>{group.label}</span>}
             {group && <span className="px-2 text-ink-tertiary">/</span>}
@@ -284,6 +299,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </p>
           <div className="flex items-center gap-2">
             <HelpButton />
+            <Bell />
           </div>
         </div>
         <main className="w-full min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>

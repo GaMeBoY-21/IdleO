@@ -4,7 +4,7 @@ import com.idleo.controlplane.identity.UnreadNotifications;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** How many messages a person hasn't read, for {@code GET /v1/me} (identity declares the port). */
+/** How many of their own messages a person hasn't read, an admin's from the console left out, for {@code GET /v1/me} (identity declares the port). */
 @Service
 class NotificationCounts implements UnreadNotifications {
 
@@ -16,6 +16,6 @@ class NotificationCounts implements UnreadNotifications {
 
     @Override
     public int countFor(UUID userId) {
-        return store.unread(userId);
+        return store.unread(userId, NotificationStore.Side.PERSON);
     }
 }

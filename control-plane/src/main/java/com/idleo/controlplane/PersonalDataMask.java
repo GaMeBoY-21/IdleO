@@ -27,9 +27,9 @@ public final class PersonalDataMask {
     private static final String UPI_PART = "(?<![\\w.@/:-])[\\w.-]+@[a-zA-Z][a-zA-Z0-9]{1,30}(?![\\w.:/@-])";
     private static final String PAN_PART = "\\b[A-Z]{5}[0-9]{4}[A-Z]\\b";
     private static final String PHONE_PART = "(?<![\\w+.-])(?:\\+?91[ -]?)?[6-9][0-9]{4}[ -]?[0-9]{5}(?![\\w-])";
-    private static final String IPV4_PART = "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b";
+    private static final String IPV4_PART = "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?:/[0-9]{1,2})?\\b";
     private static final String IPV6_PART =
-            "\\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\\b|\\b(?:[0-9a-fA-F]{1,4}:){1,6}:(?:[0-9a-fA-F]{1,4})?(?![0-9a-fA-F:])";
+            "\\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\\b|\\b(?:[0-9a-fA-F]{1,4}:){1,6}:(?:[0-9a-fA-F]{1,4})?(?![0-9a-fA-F:])(?:/[0-9]{1,3})?";
 
     /** Anything in free text that is one of these, in the order they're tried. */
     private static final Pattern IN_TEXT = Pattern.compile("(?<email>" + EMAIL_PART + ")|(?<upi>" + UPI_PART
@@ -106,9 +106,9 @@ public final class PersonalDataMask {
         return value.length() <= shown ? DOTS : DOTS + value.substring(value.length() - shown);
     }
 
-    /** The address's network: a /24 of IPv4, a /48 of IPv6; {@code •••} for what isn't an address. */
+    /** The address's network: a /24 of IPv4, a /48 of IPv6, itself if it's one already; {@code •••} for what isn't. */
     public static String ip(String address) {
-        var text = address.strip();
+        var text = address.strip().replaceFirst("/[0-9]{1,3}$", "");
         if (!text.contains(":") && !text.matches("[0-9.]+")) {
             return DOTS;
         }

@@ -7,13 +7,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestUsers;
+import com.idleo.controlplane.identity.AdminNoticed;
+import java.time.Clock;
 import java.util.UUID;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,6 +35,18 @@ class InboxApiTests {
 
     @Autowired
     Notifier notifier;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    Clock clock;
+
+    @Autowired
+    ApplicationEventPublisher events;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     private TestUsers.TestUser person;
 
@@ -105,6 +124,56 @@ class InboxApiTests {
         assertThat(titles(third)).containsExactly("a");
         assertThat(third.get("nextCursor").isNull()).isTrue();
         assertThat(third.get("unread").asInt()).isEqualTo(5);
+    }
+
+    /** The console's notices are the admin site's alone; every other an admin causes stays where its person reads it. */
+    @Test
+    void anAdminsNoticesAreOnTheAdminSideAloneAndAnAppealsReachesItsPerson() throws Exception {
+        var admin = TestAdmins.signIn(mvc, jdbc, clock);
+        var asPerson = new TestUsers.TestUser(admin.bearer(), admin.id());
+        var before = list(asPerson, "").get("unread").asInt();
+        for (var told : new UUID[] {person.id(), admin.id()}) {
+            transactions.executeWithoutResult(status -> events.publishEvent(new AdminNoticed(
+                    told, "appeal-test:" + told, "Your appeal was upheld", "It's lifted.", "/account/appeal/?id=1")));
+        }
+        transactions.executeWithoutResult(status -> events.publishEvent(
+                new AdminNoticed(admin.id(), "solo-test", "You paused Top-ups", "The reason given.", "/admin/flags/")));
+        Awaitility.await()
+                .until(() -> console(admin).get("unread").asInt() == 1
+                        && list(person, "").get("unread").asInt() == 1
+                        && list(asPerson, "").get("unread").asInt() == before + 1);
+
+        assertThat(titles(list(person, ""))).containsExactly("Your appeal was upheld");
+        assertThat(titles(console(admin))).containsExactly("You paused Top-ups");
+        assertThat(console(admin).get("items").get(0).get("site").asString()).isEqualTo("admin");
+        assertThat(titles(list(asPerson, ""))).doesNotContain("You paused Top-ups");
+        assertThat(unreadOnMe(asPerson)).isEqualTo(before + 1);
+
+        mvc.perform(post("/v1/notifications/read")
+                        .header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"upTo\":\"ffffffff-ffff-7fff-bfff-ffffffffffff\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unread").value(0));
+        assertThat(console(admin).get("unread").asInt())
+                .as("marking all read as a renter leaves the console's unread")
+                .isEqualTo(1);
+
+        mvc.perform(get("/admin/v1/notifications").header("Authorization", person.bearer()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/admin/v1/notifications/read")
+                        .header("Authorization", person.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"upTo\":\"ffffffff-ffff-7fff-bfff-ffffffffffff\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    private JsonNode console(TestAdmins.TestAdmin admin) throws Exception {
+        return JSON.readTree(mvc.perform(admin.as(get("/admin/v1/notifications")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
     }
 
     private static java.util.List<String> titles(JsonNode page) {

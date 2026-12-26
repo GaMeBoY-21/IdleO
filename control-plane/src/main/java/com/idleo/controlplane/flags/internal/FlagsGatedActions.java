@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.JsonNode;
 
 /**
  * What another admin approves in flags (ADR 0056): running one again, with no cooling-off when no one else can (an outage
@@ -28,11 +29,13 @@ class FlagsGatedActions {
                 AdminFlagsController.RESUME,
                 AdminPermission.FLAGS_CHANGE,
                 Approvals.Cooling.NONE,
-                run -> flags.resume(
-                        Flag.of(run.params().get("id").asString())
-                                .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such flag.")),
-                        run.reason(),
-                        run.actor()));
+                params -> FlagWords.resumed(flag(params)),
+                run -> flags.resume(flag(run.params()), run.reason(), run.actor(), run.ownersTold()));
+    }
+
+    private static Flag flag(JsonNode params) {
+        return Flag.of(params.get("id").asString())
+                .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such flag."));
     }
 
     @Bean

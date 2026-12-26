@@ -18,6 +18,7 @@ class ImagesGatedActions {
                 AdminImagesController.UNBLOCK,
                 AdminPermission.IMAGES_UNBLOCK,
                 Approvals.Cooling.ACCESS,
+                "unblock an image",
                 run -> images.unblockNow(
                         UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }

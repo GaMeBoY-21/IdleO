@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import type { InfiniteData } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withRead, type InboxItem, type InboxPage } from "@/api/inbox";
-import { NotificationBanners } from "@/components/shell/NotificationBanners";
 import { NotificationBell } from "@/components/shell/NotificationBell";
 import { Notifications } from "./Notifications";
 
@@ -123,18 +122,12 @@ describe("the bell", () => {
 });
 
 describe("before the first screen has loaded", () => {
-  it("the bell is only a link and the banners nothing: no query is made for the first paint to wait behind", () => {
+  it("the bell is only a link: no query is made for the first paint to wait behind", () => {
     state.afterFirstScreen = false;
     state.inbox.data = pages([item(1)], 3);
-    render(
-      <>
-        <NotificationBell />
-        <NotificationBanners />
-      </>,
-    );
+    render(<NotificationBell />);
     expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute("href", "/notifications/");
     expect(state.inboxAsked).toBe(0);
-    expect(screen.queryByRole("region", { name: "New notifications" })).not.toBeInTheDocument();
   });
 });
 
@@ -234,55 +227,28 @@ describe("what marking read changes", () => {
   });
 });
 
-describe("banners for what arrives while the app is open", () => {
-  it("says nothing about what was already waiting, then shows a new arrival, pushing content down", () => {
+describe("what arrives while the app is open", () => {
+  it("raises the bell's count and is said once, and what was already waiting never is", async () => {
     state.inbox.data = pages([item(1)], 1);
-    const { rerender } = render(<NotificationBanners />);
-    expect(screen.queryByRole("region", { name: "New notifications" })).not.toBeInTheDocument();
+    const { rerender } = render(<NotificationBell />);
+    expect(await screen.findByRole("status")).toBeEmptyDOMElement();
 
     state.inbox.data = pages([item(2), item(1)], 2);
-    rerender(<NotificationBanners />);
-    const banners = screen.getByRole("region", { name: "New notifications" });
-    expect(within(banners).getByText("Title 2")).toBeInTheDocument();
-    expect(within(banners).queryByText("Title 1")).not.toBeInTheDocument();
+    rerender(<NotificationBell />);
+    expect(screen.getByRole("link", { name: "Notifications, 2 unread" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("New notification: Title 2");
+
+    state.inbox.data = pages([item(4), item(3), item(2), item(1)], 4);
+    rerender(<NotificationBell />);
+    expect(screen.getByRole("status")).toHaveTextContent("2 new notifications");
   });
 
-  it("opening one marks it read; dismissing only hides it", async () => {
-    state.inbox.data = pages([item(1)], 1);
-    const { rerender } = render(<NotificationBanners />);
+  it("says nothing of older ones loaded since", async () => {
+    state.inbox.data = pages([item(3)], 3);
+    const { rerender } = render(<NotificationBell />);
+    await screen.findByRole("status");
     state.inbox.data = pages([item(3), item(2), item(1)], 3);
-    rerender(<NotificationBanners />);
-
-    await userEvent.click(screen.getByRole("button", { name: "Dismiss: Title 3" }));
-    expect(screen.queryByText("Title 3")).not.toBeInTheDocument();
-    expect(state.markRead.mutate).not.toHaveBeenCalled();
-
-    await userEvent.click(screen.getByRole("link", { name: "Title 2" }));
-    expect(state.markRead.mutate).toHaveBeenCalledWith({ id: item(2).id });
-  });
-
-  it("drops a banner once its message has been read elsewhere", () => {
-    state.inbox.data = pages([item(1)], 1);
-    const { rerender } = render(<NotificationBanners />);
-    state.inbox.data = pages([item(2), item(1)], 2);
-    rerender(<NotificationBanners />);
-    expect(screen.getByText("Title 2")).toBeInTheDocument();
-
-    state.inbox.data = pages([item(2, { read: true }), item(1)], 1);
-    rerender(<NotificationBanners />);
-    expect(screen.queryByText("Title 2")).not.toBeInTheDocument();
-  });
-
-  it("shows three at most and points to the rest, and none on the list's own screen", () => {
-    state.inbox.data = pages([item(1)], 1);
-    const { rerender } = render(<NotificationBanners />);
-    state.inbox.data = pages([item(5), item(4), item(3), item(2), item(1)], 5);
-    rerender(<NotificationBanners />);
-    expect(screen.getAllByRole("status")).toHaveLength(3);
-    expect(screen.getByText("1 more in your notifications")).toBeInTheDocument();
-
-    state.path = "/notifications/";
-    rerender(<NotificationBanners />);
-    expect(screen.queryByRole("region", { name: "New notifications" })).not.toBeInTheDocument();
+    rerender(<NotificationBell />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

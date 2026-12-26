@@ -27,8 +27,11 @@
  * locally, a provider later. It is handed over at most once for each message, and a refused one is retried.
  *
  * <ul>
- *   <li>{@code GET /v1/notifications}: the person's messages, newest first, with a cursor and the unread count.
+ *   <li>{@code GET /v1/notifications}: the person's messages, newest first, with a cursor and the unread count; the
+ *       console's notices to an admin are never among them.
  *   <li>{@code POST /v1/notifications/read}: marks every message up to an id read.
+ *   <li>{@code GET /admin/v1/notifications} and {@code POST /admin/v1/notifications/read}: the same two for the console's
+ *       notices alone, for any admin.
  *   <li>{@code GET /v1/me} carries {@code unreadNotifications}, through identity's {@code UnreadNotifications}
  *       port, which this module implements.
  *   <li>{@code GET/PUT /v1/me/notifications}: the choices, every kind with its title, its two switches, and

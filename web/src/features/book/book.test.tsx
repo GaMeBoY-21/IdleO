@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
 import { data } from "@/test/fixtures";
 import { bookSchema, defaultValues, toRequest, valuesFrom, vramToAsk, type Uploads } from "./form";
@@ -7,6 +7,11 @@ import { GpuCard } from "./GpuCard";
 import { RequestButton } from "./RequestButton";
 import type { Quote, QuoteState } from "./useQuote";
 import { readyUpload } from "@/features/upload/useUploads";
+
+vi.mock("@/api/top-ups", async (original) => ({
+  ...(await original<typeof import("@/api/top-ups")>()),
+  useTopUps: () => "open",
+}));
 
 const fineTune = data.templateList.find((template) => template.id === "qlora-finetune")!;
 const runCode = data.templateList.find((template) => template.id === "run-python")!;

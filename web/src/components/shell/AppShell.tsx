@@ -8,7 +8,6 @@ import { Wordmark } from "@/brand/Wordmark";
 import { AppLink } from "@/components/ui/AppLink";
 import { cn } from "@/lib/cn";
 import { nav } from "@site/site";
-import { NotificationBanners } from "./NotificationBanners";
 import { NotificationBell } from "./NotificationBell";
 import { StatusBanners } from "./StatusBanners";
 import { Sidebar } from "./Sidebar";
@@ -48,7 +47,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <StatusBanners />
-      <NotificationBanners />
       <main id="main" className={cn("flex w-full flex-1 flex-col", !flow && "pb-clear-nav md:pb-0")}>
         {children}
       </main>

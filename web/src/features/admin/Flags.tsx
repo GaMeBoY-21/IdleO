@@ -38,12 +38,12 @@ export function Flags() {
               {list.items.map((item) => (
                 <Row key={item.id}>
                   <Cell>
-                    <span className="font-semibold">{item.id}</span>
+                    <span className="font-semibold">{item.title}</span>
                     <span
                       className="line-clamp-2 block max-w-prose text-caption whitespace-normal text-ink-subtle"
                       title={item.description}
                     >
-                      {item.owner} · {item.description}
+                      <span translate="no">{item.id}</span> · {item.owner} · {item.description}
                     </span>
                   </Cell>
                   <Cell>
@@ -130,10 +130,10 @@ export function Flags() {
         destructive={acting?.action === "pause"}
         title={
           acting?.action === "resume"
-            ? `Run ${flag?.id ?? ""} again?`
+            ? `Run ${flag?.title ?? ""} again?`
             : flag?.id === "maintenance"
               ? "Start maintenance?"
-              : `Pause ${flag?.id ?? ""}?`
+              : `Pause ${flag?.title ?? ""}?`
         }
         change={
           acting?.action === "resume"

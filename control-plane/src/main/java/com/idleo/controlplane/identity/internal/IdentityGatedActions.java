@@ -23,6 +23,7 @@ class IdentityGatedActions {
                 "user.unsuspend",
                 AdminPermission.USERS_UNSUSPEND,
                 Approvals.Cooling.ACCESS,
+                "lift a person's suspension",
                 run -> suspensions.unsuspend(
                         UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
@@ -33,6 +34,7 @@ class IdentityGatedActions {
                 ROLE_GRANT,
                 AdminPermission.ADMINS_MANAGE,
                 Approvals.Cooling.ACCESS,
+                "give an admin a role",
                 run -> roles.grant(
                         UUID.fromString(run.params().get("id").asString()),
                         run.params().get("role").asString(),
@@ -46,6 +48,7 @@ class IdentityGatedActions {
                 ROLE_REMOVE,
                 AdminPermission.ADMINS_MANAGE,
                 Approvals.Cooling.ACCESS,
+                "take a role away from an admin",
                 run -> roles.remove(
                         UUID.fromString(run.params().get("id").asString()),
                         run.params().get("role").asString(),
@@ -56,19 +59,26 @@ class IdentityGatedActions {
     /** The codes are secrets, so they're made when whoever asked fetches them, once. */
     @Bean
     Approvals.GatedAction bulkInvites(InviteService invites) {
-        return Approvals.fileAction(INVITES_BULK, AdminPermission.INVITES_CREATE, Approvals.Cooling.MONEY, run -> {
-            var days = run.params().path("expiresInDays");
-            var unlocks = run.params().path("unlocks");
-            var created = invites.create(
-                    run.params().get("count").asInt(),
-                    run.params().get("note").asString().strip(),
-                    days.isNumber() ? Optional.of(Duration.ofDays(days.asLong())) : Optional.empty(),
-                    unlocks.isString() ? InviteService.Unlocks.of(unlocks.asString()) : InviteService.Unlocks.BOTH,
-                    run.actor());
-            return new Approvals.File(
-                    "text/plain",
-                    "idleo-invites.txt",
-                    out -> out.write(String.join("\n", created.codes()).getBytes(StandardCharsets.UTF_8)));
-        });
+        return Approvals.fileAction(
+                INVITES_BULK,
+                AdminPermission.INVITES_CREATE,
+                Approvals.Cooling.MONEY,
+                "make a batch of invite codes",
+                run -> {
+                    var days = run.params().path("expiresInDays");
+                    var unlocks = run.params().path("unlocks");
+                    var created = invites.create(
+                            run.params().get("count").asInt(),
+                            run.params().get("note").asString().strip(),
+                            days.isNumber() ? Optional.of(Duration.ofDays(days.asLong())) : Optional.empty(),
+                            unlocks.isString()
+                                    ? InviteService.Unlocks.of(unlocks.asString())
+                                    : InviteService.Unlocks.BOTH,
+                            run.actor());
+                    return new Approvals.File(
+                            "text/plain",
+                            "idleo-invites.txt",
+                            out -> out.write(String.join("\n", created.codes()).getBytes(StandardCharsets.UTF_8)));
+                });
     }
 }

@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { currencySign, formatMoney, formatShort, parseMoney } from "@/lib/money";
 import { region } from "@/lib/region";
 import { ApiError } from "@/api/errors";
-import { useServiceStatus } from "@/api/status";
+import { askForCredit, useTopUps } from "@/api/top-ups";
 import { problemMessage } from "@/lib/problems";
 import { CheckoutUnavailable, checkoutAvailable } from "./checkout";
 import { usePay, type Payment } from "./usePay";
@@ -26,12 +26,15 @@ export function AddCredit({
   details,
   packs = PACKS,
   returned = null,
+  empty = false,
 }: {
   details: UseQueryResult<BillingDetails>;
   /** The wallet's own, in the account's currency, once it has loaded. */
   packs?: number[];
   /** The top-up whose payment the person is back from, on the provider's own page (ADR 0066). */
   returned?: string | null;
+  /** Whether they have nothing to spend, so while it can't be added they're told whom to ask. */
+  empty?: boolean;
 }) {
   const { payment, start, reset } = usePay(returned);
   const [picked, setPack] = useState<number | null | undefined>(undefined);
@@ -64,8 +67,7 @@ export function AddCredit({
   // Outside India the provider has its own page, so there's no script for this build to name.
   const available = !inIndia || checkoutAvailable();
 
-  // In a country open on free credit only, top-ups stay paused until there's someone to take the money (ADR 0070).
-  const freeCreditOnly = useServiceStatus().data?.held.includes("topups") === true;
+  const topUps = useTopUps();
 
   const choose = (paise: number | null) => {
     setPack(paise);
@@ -74,20 +76,22 @@ export function AddCredit({
     }
   };
 
-  if (freeCreditOnly) {
+  if (topUps === "held") {
     return (
       <section aria-labelledby="add-credit" className="flex flex-col justify-center gap-2 md:h-full">
         <h2 id="add-credit" className="text-section">
           Free credit during the pilot
         </h2>
         <p className="text-body text-ink-subtle">
-          IdleO is in an invite-only pilot, and everyone runs on free credit. Adding money opens later.
+          {empty
+            ? askForCredit()
+            : "IdleO is in an invite-only pilot, and everyone runs on free credit. Adding money opens later."}
         </p>
       </section>
     );
   }
 
-  return (
+  const form = (
     <section aria-labelledby="add-credit" className="flex flex-col gap-4">
       <h2 id="add-credit" className="text-section">
         Add credit
@@ -206,6 +210,17 @@ export function AddCredit({
         </>
       )}
     </section>
+  );
+  // Its own shape, with nothing in it to press, until it's known whether credit can be added at all.
+  return topUps === "open" ? (
+    form
+  ) : (
+    <div className="relative" role="status" aria-label="Loading how to add credit">
+      <div aria-hidden="true" className="invisible">
+        {form}
+      </div>
+      <div aria-hidden="true" className="skeleton absolute inset-0 rounded-control" />
+    </div>
   );
 }
 

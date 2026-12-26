@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 import { ApiError } from "@/api/errors";
+import { askForCredit, useTopUps } from "@/api/top-ups";
 import { AppLink } from "@/components/ui/AppLink";
 import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -47,11 +48,15 @@ export function RequestButton({
   const search = useSearch();
   const quoted = quote?.kind === "quoted" ? quote.quote : null;
   const short = quoted !== null && !quoted.enoughCredit;
-  // Short of credit isn't a dead end (web/DESIGN.md "Buttons"): the button becomes the fix, which comes back here.
+  // Short of credit isn't a dead end (web/DESIGN.md "Buttons"): the button becomes the fix, which comes back here. While
+  // no credit can be added (ADR 0070) there's nothing to press, and the line under it says whom to ask.
+  const topUps = useTopUps();
+  const canAdd = short && topUps === "open";
   const more = quoted && short ? Math.max(0, quoted.holdPaise - quoted.availablePaise) : 0;
   const here = `${pathname}${search ? `?${search}` : ""}`;
   const waiting =
     tooBig ||
+    short ||
     uploadingPercent !== null ||
     quote?.kind === "loading" ||
     quote?.kind === "none-free" ||
@@ -73,6 +78,7 @@ export function RequestButton({
       <>
         <Money paise={quote.quote.holdPaise} /> is held while it runs, and you have{" "}
         <Money paise={quote.quote.availablePaise} />. You need <Money paise={more} /> more, or a lower budget.
+        {topUps === "held" && <> {askForCredit()}</>}
       </>
     );
   } else {
@@ -95,7 +101,7 @@ export function RequestButton({
         </a>
         .
       </p>
-      {short ? (
+      {canAdd ? (
         <AppLink
           href={`/credit/?next=${encodeURIComponent(here)}`}
           className={cn(buttonClasses("primary", true, true), "tabular")}
@@ -110,7 +116,7 @@ export function RequestButton({
           large
           data-testid="request"
           disabled={waiting}
-          why={waitingWhy(tooBig, uploadingPercent, quote)}
+          why={waitingWhy(tooBig, uploadingPercent, quote, short)}
           busy={busy}
           onClick={onRequest}
         >
@@ -140,12 +146,16 @@ function waitingWhy(
   tooBig: boolean,
   uploadingPercent: number | null,
   quote: QuoteState | null,
+  short: boolean,
 ): string | undefined {
   if (tooBig) {
     return "No GPU here has the memory this needs";
   }
   if (uploadingPercent !== null) {
     return "It can be requested once your upload has finished";
+  }
+  if (short) {
+    return "You don't have enough credit for this";
   }
   if (quote?.kind === "loading") {
     return "Finding the best free GPU";

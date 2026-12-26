@@ -76,6 +76,7 @@ class ConsoleListsTests {
     private static final Map<String, String> NOT_LISTS = Map.ofEntries(
             Map.entry("/admin/v1/queue/bulk/lists", "every list and what it allows: the console reads them at once"),
             Map.entry("/admin/v1/abuse/{id}", "one record"),
+            Map.entry("/admin/v1/notifications", "the bell's: the admin's own notices, the same list as every site's"),
             Map.entry(
                     "/admin/v1/users/{id}/usernames",
                     "one person's names: a handful at most, one for each 30 days they've had an account"),
@@ -432,7 +433,8 @@ class ConsoleListsTests {
                         UUID.randomUUID(),
                         json.readTree("{\"list\":\"invites\",\"reason\":\"counting the invites\"}"),
                         "counting the invites",
-                        new AuditTrail.Actor(AuditTrail.Actor.Kind.ADMIN, UUID.randomUUID(), "test")))
+                        new AuditTrail.Actor(AuditTrail.Actor.Kind.ADMIN, UUID.randomUUID(), "test"),
+                        false))
                 .orElseThrow();
 
         jdbc.update(invite, UUID.randomUUID(), UUID.randomUUID().toString().getBytes(), note, TestTime.sqlNow());

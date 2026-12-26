@@ -2,7 +2,7 @@ import { say } from "virtual:words";
 import { Plus } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Wallet } from "@/api/queries";
-import { useServiceStatus } from "@/api/status";
+import { useTopUps } from "@/api/top-ups";
 import { buttonClasses } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
  */
 export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
   const data = wallet.data;
-  const freeCreditOnly = useServiceStatus().data?.held.includes("topups") === true;
+  const topUps = useTopUps();
   const parts = data
     ? [
         { paise: data.reservedPaise, what: say("on hold") },
@@ -34,9 +34,9 @@ export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
         <h2 id="credit-title" className="text-small font-medium text-ink-subtle">
           Credit
         </h2>
-        {freeCreditOnly ? (
+        {topUps === "held" ? (
           <Tag>Free credit</Tag>
-        ) : (
+        ) : topUps === "loading" ? null : (
           <AppLink href="/credit/" className={cn(buttonClasses("secondary"), "gap-1")}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />
             Add credit

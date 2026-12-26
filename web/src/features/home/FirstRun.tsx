@@ -1,5 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useCachedMe, type Session, type Wallet } from "@/api/queries";
+import { askForCredit, useTopUps } from "@/api/top-ups";
 import type { components } from "@/api/schema.gen";
 import { Button } from "@/components/ui/Button";
 import { Checklist, type Step } from "@/components/ui/Checklist";
@@ -34,6 +35,8 @@ export function FirstRun({
   primary?: boolean;
 }) {
   const me = useCachedMe();
+  const topUps = useTopUps();
+  const hasCredit = wallet.data ? wallet.data.availablePaise > 0 || (sessions?.length ?? 0) > 0 : null;
   const sample = catalog?.templates.find((template) => template.id === SAMPLE_TEMPLATE);
   const budget = sample?.defaultBudgetPaise;
   const steps: Step[] = [
@@ -45,9 +48,14 @@ export function FirstRun({
     },
     {
       title: "Have credit",
-      detail: "Your free credit counts. Add more by UPI whenever you like.",
-      done: wallet.data ? wallet.data.availablePaise > 0 || (sessions?.length ?? 0) > 0 : null,
-      action: { href: "/credit/", label: "Add credit" },
+      // With none, not known until it's known whether it can be added, so no button is drawn and then taken away.
+      done: hasCredit === false && topUps === "loading" ? null : hasCredit,
+      ...(topUps === "held"
+        ? { detail: askForCredit() }
+        : {
+            detail: "Your free credit counts. Add more by UPI whenever you like.",
+            action: { href: "/credit/", label: "Add credit" },
+          }),
     },
     {
       title: "Run a test job",

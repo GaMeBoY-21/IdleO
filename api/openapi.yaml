@@ -3722,6 +3722,67 @@ paths:
         idToken: []
       tags:
       - adminNotices
+  /admin/v1/notifications:
+    get:
+      operationId: adminInboxList
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminInbox
+  /admin/v1/notifications/read:
+    post:
+      operationId: adminInboxRead
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unread"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminInbox
   /admin/v1/number-checks:
     get:
       operationId: adminNumberChecksList
@@ -13796,6 +13857,8 @@ components:
           - "null"
         resumeAutomatically:
           type: boolean
+        title:
+          type: string
         until:
           type:
           - string
@@ -13812,6 +13875,7 @@ components:
       - paused
       - pausedIfUnknown
       - resumeAutomatically
+      - title
       - version
     AdminFlags:
       type: object
@@ -20812,6 +20876,7 @@ components:
           enum:
           - app
           - host
+          - admin
         title:
           type: string
       required:

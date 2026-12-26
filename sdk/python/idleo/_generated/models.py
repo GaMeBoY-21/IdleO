@@ -637,6 +637,7 @@ class ImageWarning(BaseModel):
 class Site(Enum):
     app = "app"
     host = "host"
+    admin = "admin"
 
 
 class InboxItem(BaseModel):

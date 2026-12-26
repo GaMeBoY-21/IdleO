@@ -6,14 +6,26 @@ import com.idleo.controlplane.Words;
 
 /**
  * What a person is told: a short title, a body of a sentence or two in plain words, and where it leads, a path on one
- * of the web app's sites (ADR 0058): the renter app's, or the host site's for a host's own laptops, earnings and payouts.
+ * of the web app's sites (ADR 0058): the renter app's, the host site's for a host's own laptops, earnings and payouts, or
+ * the admin site's for the console's. A link under {@value #CONSOLE} is the console's, whoever wrote the message: this is
+ * the one place that says what an admin notice is, and {@link NotificationStore} asks the same of its rows.
  */
 record Message(String title, String body, String link, Site site) {
+
+    /** Every console path, and no other, starts with this: a notice that leads there is an admin notice. */
+    static final String CONSOLE = "/admin/";
+
+    Message {
+        if (link.startsWith(CONSOLE)) {
+            site = Site.ADMIN;
+        }
+    }
 
     /** The site a message's link is a path on. */
     enum Site {
         APP("app"),
-        HOST("host");
+        HOST("host"),
+        ADMIN("admin");
 
         private final String code;
 
@@ -26,11 +38,15 @@ record Message(String title, String body, String link, Site site) {
         }
 
         static Site of(String code) {
-            return code.equals(HOST.code) ? HOST : APP;
+            return switch (code) {
+                case "host" -> HOST;
+                case "admin" -> ADMIN;
+                default -> APP;
+            };
         }
     }
 
-    /** A message whose link is a path on the renter app. */
+    /** A message whose link is a path on the renter app, or in the console. */
     Message(String title, String body, String link) {
         this(title, body, link, Site.APP);
     }

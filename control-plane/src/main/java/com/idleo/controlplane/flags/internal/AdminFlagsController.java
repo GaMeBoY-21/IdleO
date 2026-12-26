@@ -53,6 +53,7 @@ class AdminFlagsController {
      * One flag.
      *
      * @param id its key, such as {@code bookings.new}
+     * @param title its name in plain words, as notices about it say it
      * @param owner who decides about it
      * @param pausedIfUnknown its safe value when the flags can't be read
      * @param emailsOwners whether a change emails the Owners
@@ -65,6 +66,7 @@ class AdminFlagsController {
      */
     record AdminFlag(
             String id,
+            String title,
             String owner,
             String description,
             boolean pausedIfUnknown,
@@ -153,6 +155,7 @@ class AdminFlagsController {
         var flag = stored.flag();
         return new AdminFlag(
                 flag.key(),
+                flag.title(),
                 flag.owner(),
                 flag.description(),
                 flag.pausedIfUnknown(),

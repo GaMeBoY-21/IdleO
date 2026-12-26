@@ -235,7 +235,7 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
   - skeletons have the same size as the content that replaces them;
   - images and icons have fixed dimensions;
   - a font swapping in moves nothing, because its fallback is scaled to its metrics (see Typography);
-  - **banners push the content below them down; they never cover it** (the product owner, Oct 8): they're rare and important, and covering would hide what you're reading.
+  - **banners push the content below them down; they never cover it** (the product owner, Oct 8): they're rare and important, and covering would hide what you're reading. A banner is about the service or the screen (messages paused, maintenance, low credit), never a notice: **a new notice stays behind the bell** (the product owner, Dec 26), which raises its count and says it once to a screen reader.
 
 ## States
 

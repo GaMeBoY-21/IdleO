@@ -19,6 +19,7 @@ class HostsGatedActions {
                 AdminHostsController.REACTIVATE,
                 AdminPermission.HOSTS_ACTIVATE,
                 Approvals.Cooling.ACCESS,
+                "turn a suspended laptop back on",
                 run -> activation.activate(
                         UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
@@ -30,6 +31,8 @@ class HostsGatedActions {
                 AdminRolloutsController.WIDEN,
                 AdminPermission.ROLLOUTS_WIDEN,
                 Approvals.Cooling.NONE,
+                params -> "widened the rollout of version " + params.get("id").asString() + " to "
+                        + params.get("percent").asInt() + "%",
                 run -> rollouts.widen(
                         run.params().get("id").asString(),
                         run.params().get("percent").asInt(),

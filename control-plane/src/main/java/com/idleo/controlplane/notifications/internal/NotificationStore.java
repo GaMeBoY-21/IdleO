@@ -31,6 +31,18 @@ class NotificationStore {
             @Nullable Instant emailClaimedAt,
             @Nullable Instant emailSentAt) {}
 
+    /**
+     * Whose list a notice is in (ADR 0026's addendum): the person's own, on the renter app and the host site alike, or the
+     * console's, on the admin site alone. Everything about a list is about one of the two.
+     */
+    enum Side {
+        PERSON,
+        CONSOLE
+    }
+
+    /** Whether a row is on the side asked for: by its link, as {@link Message} says it. */
+    private static final String ON_SIDE = "starts_with(link, '" + Message.CONSOLE + "') = :console";
+
     private final JdbcClient jdbc;
     private final IdGenerator ids;
     private final Clock clock;
@@ -76,14 +88,16 @@ class NotificationStore {
                 .optional();
     }
 
-    /** The person's in-app messages, newest first, after {@code after} when given. */
-    List<Stored> page(UUID userId, @Nullable UUID after, int limit) {
+    /** The person's in-app messages on one side, newest first, after {@code after} when given. */
+    List<Stored> page(UUID userId, Side side, @Nullable UUID after, int limit) {
         return jdbc.sql("""
                         select * from notifications.notifications
-                        where user_id = :user and in_app and (cast(:after as uuid) is null or id < cast(:after as uuid))
+                        where user_id = :user and in_app and %s
+                          and (cast(:after as uuid) is null or id < cast(:after as uuid))
                         order by id desc
                         limit :limit
-                        """)
+                        """.formatted(ON_SIDE))
+                .param("console", side == Side.CONSOLE)
                 .param("user", userId)
                 .param("after", after)
                 .param("limit", limit)
@@ -91,31 +105,37 @@ class NotificationStore {
                 .list();
     }
 
-    int unread(UUID userId) {
+    int unread(UUID userId, Side side) {
         return jdbc.sql("""
                         select count(*) from notifications.notifications
-                        where user_id = :user and in_app and read_at is null
-                        """).param("user", userId).query(Integer.class).single();
+                        where user_id = :user and in_app and read_at is null and %s
+                        """.formatted(ON_SIDE))
+                .param("user", userId)
+                .param("console", side == Side.CONSOLE)
+                .query(Integer.class)
+                .single();
     }
 
-    /** Marks just this one of the person's messages read. */
-    void markOneRead(UUID userId, UUID id) {
+    /** Marks just this one of the person's messages on that side read. */
+    void markOneRead(UUID userId, Side side, UUID id) {
         jdbc.sql("""
                         update notifications.notifications set read_at = :now
-                        where user_id = :user and in_app and read_at is null and id = :id
-                        """)
+                        where user_id = :user and in_app and read_at is null and id = :id and %s
+                        """.formatted(ON_SIDE))
+                .param("console", side == Side.CONSOLE)
                 .param("now", Timestamp.from(Instant.now(clock)))
                 .param("user", userId)
                 .param("id", id)
                 .update();
     }
 
-    /** Marks this person's messages up to and including {@code upTo} read; ones already read keep their time. */
-    void markRead(UUID userId, UUID upTo) {
+    /** Marks this person's messages on that side up to and including {@code upTo} read; ones already read keep their time. */
+    void markRead(UUID userId, Side side, UUID upTo) {
         jdbc.sql("""
                         update notifications.notifications set read_at = :now
-                        where user_id = :user and in_app and read_at is null and id <= :upTo
-                        """)
+                        where user_id = :user and in_app and read_at is null and id <= :upTo and %s
+                        """.formatted(ON_SIDE))
+                .param("console", side == Side.CONSOLE)
                 .param("now", Timestamp.from(Instant.now(clock)))
                 .param("user", userId)
                 .param("upTo", upTo)

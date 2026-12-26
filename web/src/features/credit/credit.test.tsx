@@ -37,6 +37,11 @@ vi.mock("@/api/wallet", async (original) => ({
   useSaveBillingDetails: () => api.save,
 }));
 
+vi.mock("@/api/top-ups", async (original) => ({
+  ...(await original<typeof import("@/api/top-ups")>()),
+  useTopUps: () => "open",
+}));
+
 const checkout = vi.hoisted(() => ({ pay: vi.fn(), available: true }));
 
 vi.mock("./checkout", async (original) => ({

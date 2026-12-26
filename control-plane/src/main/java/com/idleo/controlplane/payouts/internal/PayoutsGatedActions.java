@@ -18,7 +18,11 @@ class PayoutsGatedActions {
     @Bean
     Approvals.GatedAction releasePayout(PayoutRuns runs) {
         return Approvals.action(
-                AdminPayoutsController.RELEASE, AdminPermission.PAYOUTS_RELEASE, Approvals.Cooling.MONEY, run -> {
+                AdminPayoutsController.RELEASE,
+                AdminPermission.PAYOUTS_RELEASE,
+                Approvals.Cooling.MONEY,
+                "send a payout that was held or failed",
+                run -> {
                     var outcome = runs.payNow(
                             UUID.fromString(run.params().get("userId").asString()), "retry", run.reason(), run.actor());
                     if (outcome.notPaid() != null) {
@@ -34,6 +38,7 @@ class PayoutsGatedActions {
                 AdminPayoutBatchesController.RELEASE_BATCH,
                 AdminPermission.PAYOUTS_RELEASE,
                 Approvals.Cooling.MONEY,
+                "release a batch of payouts",
                 run -> {
                     try {
                         runs.release(UUID.fromString(run.params().get("id").asString()), run.approvalId(), run.actor());

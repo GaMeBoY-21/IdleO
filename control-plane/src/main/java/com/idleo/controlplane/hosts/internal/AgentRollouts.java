@@ -314,8 +314,8 @@ class AgentRollouts {
             events.publishEvent(new AdminNoticed(
                     owner,
                     "rollout:" + release + ":" + id + ":" + owner,
-                    "The rollout of " + release + " paused",
-                    "The rollout of " + release + " " + reason + ". Sign in to the console's Fleet to look.",
+                    "The rollout of version " + release + " paused",
+                    "It " + reason + ". No more laptops get it until an admin widens the rollout again.",
                     "/admin/fleet/"));
         }
     }

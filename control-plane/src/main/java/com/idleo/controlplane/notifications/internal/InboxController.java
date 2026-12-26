@@ -18,7 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The signed-in person's messages: the in-app list, newest first, and marking them read. */
+/**
+ * The signed-in person's messages: the in-app list, newest first, and marking them read. An admin's from the console
+ * aren't here (ADR 0026's addendum): the renter app and the host site read this list, and {@link AdminInboxController}
+ * is the admin site's.
+ */
 @RestController
 @RequestMapping("/v1/notifications")
 class InboxController {
@@ -34,7 +38,8 @@ class InboxController {
 
     /**
      * One message. {@code link} is a path on {@code site}: {@code app}, the renter app, or {@code host}, the host site
-     * (ADR 0058), whichever site shows the message. {@code read} is whether the person has opened or marked it.
+     * (ADR 0058), whichever of the two shows the message; {@code admin}, the console's, only in the console's own list
+     * ({@code GET /admin/v1/notifications}). {@code read} is whether the person has opened or marked it.
      */
     record InboxItem(
             UUID id,
@@ -42,7 +47,10 @@ class InboxController {
             String title,
             String body,
             String link,
-            @Schema(allowableValues = {"app", "host"}) String site,
+
+            @Schema(allowableValues = {"app", "host", "admin"})
+            String site,
+
             Instant createdAt,
             boolean read) {}
 
@@ -66,15 +74,21 @@ class InboxController {
             @AuthenticationPrincipal CurrentUser user,
             @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "" + DEFAULT_PAGE) int limit) {
+        return page(store, user.id(), NotificationStore.Side.PERSON, cursor, limit);
+    }
+
+    /** One side's messages, for whichever controller serves it. */
+    static InboxPage page(
+            NotificationStore store, UUID user, NotificationStore.Side side, @Nullable String cursor, int limit) {
         if (limit < 1 || limit > MAX_PAGE) {
             throw ApiProblem.invalid("limit", "must be from 1 to " + MAX_PAGE + ".");
         }
-        var rows = store.page(user.id(), cursor == null ? null : after(cursor), limit + 1);
+        var rows = store.page(user, side, cursor == null ? null : after(cursor), limit + 1);
         var page = rows.subList(0, Math.min(limit, rows.size()));
         return new InboxPage(
                 page.stream().map(InboxController::item).toList(),
                 rows.size() > limit ? cursorAfter(page.getLast().id()) : null,
-                store.unread(user.id()));
+                store.unread(user, side));
     }
 
     /**
@@ -84,17 +98,22 @@ class InboxController {
      */
     @PostMapping("/read")
     Unread read(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody ReadRequest request) {
+        return markRead(store, user.id(), NotificationStore.Side.PERSON, request);
+    }
+
+    /** Marks one side's messages read, and never one of the other's. */
+    static Unread markRead(NotificationStore store, UUID user, NotificationStore.Side side, ReadRequest request) {
         var id = request.id();
         var upTo = request.upTo();
         if ((id == null) == (upTo == null)) {
             throw ApiProblem.invalid("id", "give id, for one message, or upTo, for every one up to it; not both.");
         }
         if (id != null) {
-            store.markOneRead(user.id(), id);
+            store.markOneRead(user, side, id);
         } else {
-            store.markRead(user.id(), upTo);
+            store.markRead(user, side, upTo);
         }
-        return new Unread(store.unread(user.id()));
+        return new Unread(store.unread(user, side));
     }
 
     private static InboxItem item(NotificationStore.Stored stored) {

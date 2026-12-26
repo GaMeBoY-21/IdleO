@@ -124,7 +124,7 @@ class FlagsTests {
         Awaitility.await()
                 .until(() -> jdbc.queryForObject(
                                 "select count(*) from notifications.notifications where user_id = ?"
-                                        + " and title = 'bookings.new was paused'",
+                                        + " and title = 'You paused New bookings'",
                                 Integer.class,
                                 admin.id())
                         == 1);

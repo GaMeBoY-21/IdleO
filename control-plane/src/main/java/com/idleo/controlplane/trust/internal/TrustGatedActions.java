@@ -18,20 +18,26 @@ class TrustGatedActions {
 
     @Bean
     Approvals.GatedAction refundReport(Disputes disputes) {
-        return Approvals.action(DISPUTE_REFUND, AdminPermission.DISPUTES_REFUND, Approvals.Cooling.MONEY, run -> {
-            var outcome = disputes.refund(
-                    UUID.fromString(run.params().get("id").asString()),
-                    disputes.money(
-                                    UUID.fromString(run.params().get("id").asString()),
-                                    run.params().get("amountPaise").asLong())
-                            .orElseThrow(),
-                    run.reason(),
-                    run.params().get("flagHost").asBoolean(),
-                    run.actor());
-            if (outcome instanceof Disputes.Resolved.Refused refused) {
-                throw ApiProblem.of(Problem.ACTION_REFUSED, refused.why());
-            }
-        });
+        return Approvals.action(
+                DISPUTE_REFUND,
+                AdminPermission.DISPUTES_REFUND,
+                Approvals.Cooling.MONEY,
+                "give a renter money back after their report",
+                run -> {
+                    var outcome = disputes.refund(
+                            UUID.fromString(run.params().get("id").asString()),
+                            disputes.money(
+                                            UUID.fromString(
+                                                    run.params().get("id").asString()),
+                                            run.params().get("amountPaise").asLong())
+                                    .orElseThrow(),
+                            run.reason(),
+                            run.params().get("flagHost").asBoolean(),
+                            run.actor());
+                    if (outcome instanceof Disputes.Resolved.Refused refused) {
+                        throw ApiProblem.of(Problem.ACTION_REFUSED, refused.why());
+                    }
+                });
     }
 
     @Bean
@@ -41,6 +47,7 @@ class TrustGatedActions {
                 ABUSE_CLEAR,
                 AdminPermission.ABUSE_CLEAR,
                 Approvals.Cooling.ACCESS,
+                "clear an account under abuse review",
                 run -> abuse.clearNow(UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
 }

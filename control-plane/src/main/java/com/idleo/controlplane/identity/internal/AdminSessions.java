@@ -3,6 +3,7 @@ package com.idleo.controlplane.identity.internal;
 import com.idleo.controlplane.AdminRequestContext;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.PersonalDataMask;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.SecurityLog;
 import java.nio.charset.StandardCharsets;
@@ -188,7 +189,8 @@ class AdminSessions {
                         + (seen[1] == 0
                                 ? "address (" + (ip == null ? "unknown" : PersonalDataMask.ip(ip)) + ")"
                                 : "browser")
-                        + " at " + now + ". If this wasn't you, sign in and end that session, or tell an Owner now.",
+                        + " at " + When.time(now)
+                        + ". If this wasn't you, end that session and your others now, and tell an Owner.",
                 "/admin/security/"));
     }
 

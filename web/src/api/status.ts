@@ -17,12 +17,13 @@ export function isPauseRefusal(error: unknown): boolean {
 
 /**
  * The service's status, read after the first screen and every minute while the page is open (the server caches it
- * for 10 s), and at once whenever a request meets a pause (createQueryClient's error hook).
+ * for 10 s), and at once whenever a request meets a pause (createQueryClient's error hook). `enabled` false doesn't ask.
  */
-export function useServiceStatus() {
+export function useServiceStatus(enabled = true) {
   return useQuery({
     queryKey: STATUS_KEY,
     queryFn: () => data(api.GET("/v1/public/status")),
+    enabled,
     staleTime: 10_000,
     refetchInterval: 60_000,
   });

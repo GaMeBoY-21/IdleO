@@ -51,8 +51,13 @@ public interface Approvals {
         }
     }
 
-    /** The request as it's being run: its parameters, and the requester's reason and name. */
-    record Run(UUID approvalId, JsonNode params, String reason, AuditTrail.Actor actor) {}
+    /**
+     * The request as it's being run: its parameters, and the requester's reason and name.
+     *
+     * @param ownersTold whether the Owners have just been told of this very act, because no one else could approve it: the
+     *     action tells them nothing more
+     */
+    record Run(UUID approvalId, JsonNode params, String reason, AuditTrail.Actor actor, boolean ownersTold) {}
 
     /**
      * A file an approved export gives its requester. The approval covers what's asked; the file is written row by row as
@@ -76,6 +81,13 @@ public interface Approvals {
         AdminPermission permission();
 
         Cooling cooling();
+
+        /**
+         * The action in plain words, for the Owners' notice of it, as they follow whoever asked: "@nikki asked to {@code
+         * lift a person's suspension}" for one that waits, and what was done, "You {@code turned Messages back on}", for
+         * one that doesn't ({@link Cooling#NONE}). Never an id, or a code.
+         */
+        String words(JsonNode params);
 
         /**
          * Does it, as it was asked, with the requester as the actor. {@link RuntimeException} means it was refused and
@@ -116,9 +128,23 @@ public interface Approvals {
             Instant createdAt,
             long version) {}
 
-    /** An action that's only a kind, a permission, how it waits, and what it does. */
+    /** An action that's only a kind, a permission, how it waits, its {@link GatedAction#words}, and what it does. */
     static GatedAction action(
-            String kind, AdminPermission permission, Cooling cooling, java.util.function.Consumer<Run> run) {
+            String kind,
+            AdminPermission permission,
+            Cooling cooling,
+            String words,
+            java.util.function.Consumer<Run> run) {
+        return action(kind, permission, cooling, params -> words, run);
+    }
+
+    /** The same, its words saying what was asked for, such as which flag. */
+    static GatedAction action(
+            String kind,
+            AdminPermission permission,
+            Cooling cooling,
+            java.util.function.Function<JsonNode, String> words,
+            java.util.function.Consumer<Run> run) {
         return new GatedAction() {
             @Override
             public String kind() {
@@ -133,6 +159,11 @@ public interface Approvals {
             @Override
             public Cooling cooling() {
                 return cooling;
+            }
+
+            @Override
+            public String words(JsonNode params) {
+                return words.apply(params);
             }
 
             @Override
@@ -144,7 +175,11 @@ public interface Approvals {
 
     /** An action whose whole result is a file its requester fetches once it's approved: an export. */
     static GatedAction fileAction(
-            String kind, AdminPermission permission, Cooling cooling, java.util.function.Function<Run, File> file) {
+            String kind,
+            AdminPermission permission,
+            Cooling cooling,
+            String words,
+            java.util.function.Function<Run, File> file) {
         return new GatedAction() {
             @Override
             public String kind() {
@@ -159,6 +194,11 @@ public interface Approvals {
             @Override
             public Cooling cooling() {
                 return cooling;
+            }
+
+            @Override
+            public String words(JsonNode params) {
+                return words;
             }
 
             @Override

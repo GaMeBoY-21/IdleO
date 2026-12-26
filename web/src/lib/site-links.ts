@@ -28,14 +28,14 @@ const HOST_OWN = Object.values(HOST_PATHS).filter((path) => path !== "/");
  * notice) is the admin site's, whichever site a notice names: the console's addresses are nowhere else. A whole address (the
  * website's) is already where it leads.
  */
-export function placeOf(link: string, site?: "app" | "host"): { href: string; here: boolean } {
+export function placeOf(link: string, site?: "app" | "host" | "admin"): { href: string; here: boolean } {
   if (link.startsWith("http")) {
     return { href: link, here: false };
   }
   if (link.startsWith(CONSOLE)) {
     return config.site === "admin" ? { href: link, here: true } : { href: adminLink(link), here: false };
   }
-  if (site !== undefined) {
+  if (site === "app" || site === "host") {
     return site === config.site
       ? { href: link, here: true }
       : { href: site === "host" ? hostLink(link) : appLink(link), here: false };

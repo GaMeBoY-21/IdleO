@@ -199,9 +199,10 @@ class ApprovalTests {
 
         org.awaitility.Awaitility.await()
                 .until(() -> jdbc.queryForObject(
-                                "select count(*) from notifications.notifications where user_id = ? and title like"
-                                        + " 'An admin action will run%'",
-                                Integer.class, owner.id())
+                                "select count(*) from notifications.notifications where user_id = ? and title ="
+                                        + " 'You asked to lift a person''s suspension'",
+                                Integer.class,
+                                owner.id())
                         == 1);
 
         clock.advance(Duration.ofHours(23));

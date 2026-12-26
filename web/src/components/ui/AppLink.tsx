@@ -17,7 +17,7 @@ export function AppLink({
   site,
   children,
   ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; site?: "app" | "host" }) {
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; site?: "app" | "host" | "admin" }) {
   const place = placeOf(href, site);
   // Every link to it is its bare path, so the path is compared whole.
   const Anchor = !place.here || place.href === OWN_PAGE_LOAD ? "a" : Link;

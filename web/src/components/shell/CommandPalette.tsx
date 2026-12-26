@@ -1,6 +1,7 @@
 import { CornerDownLeft, Search, type LucideIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useLocation } from "wouter";
+import { useTopUps } from "@/api/top-ups";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/lib/cn";
 import { commands } from "@site/commands";
@@ -9,8 +10,8 @@ import { signOut } from "@/auth";
 import { config } from "@/config";
 import { applyThemeChoice } from "@/design/theme";
 
-/** One of a palette's actions: a page it opens, or what it does there and then. */
-export type Command = { label: string } & ({ href: string } | { run: () => void });
+/** One of a palette's actions: a page it opens, or what it does there and then; `needs` leaves it out until it can. */
+export type Command = { label: string; needs?: "top-ups" } & ({ href: string } | { run: () => void });
 
 /** What every site's palette can do: its theme, and signing out. */
 const everywhere: Command[] = [
@@ -29,7 +30,7 @@ interface Place {
 }
 
 /** Everywhere the palette can take you on this site, its destinations then Account's sections, and what it can do. */
-function places(): Place[] {
+function places(topUps: boolean): Place[] {
   const icons = new Map([...nav.phoneDestinations, ...nav.menuItems].map((item) => [item.href, item.icon]));
   const go = nav.destinations.map(({ href, label }) => ({
     href,
@@ -43,7 +44,9 @@ function places(): Place[] {
       .filter(({ href }) => href !== "/account/")
       .map(({ href, label }) => ({ href, label, group: "Account" })),
   ];
-  const actions = [...commands, ...everywhere].map((command) => ({ ...command, group: "Do" }));
+  const actions = [...commands, ...everywhere]
+    .filter((command) => command.needs !== "top-ups" || topUps)
+    .map((command) => ({ ...command, group: "Do" }));
   return [...go, ...actions, ...account];
 }
 
@@ -70,7 +73,8 @@ function PaletteBox({ close }: { close: () => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
-  const all = useMemo(() => places(), []);
+  const topUps = useTopUps() === "open";
+  const all = useMemo(() => places(topUps), [topUps]);
   const found = useMemo(() => {
     const words = query.trim().toLowerCase();
     return words ? all.filter(({ label }) => label.toLowerCase().includes(words)) : all;

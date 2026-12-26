@@ -35,6 +35,7 @@ class BillingGatedActions {
                 CREDIT_GRANT,
                 AdminPermission.MONEY_ADJUST,
                 Approvals.Cooling.MONEY,
+                "give a person free credit",
                 run -> grants.grant(
                         UUID.fromString(run.params().get("userId").asString()),
                         run.params().get("paise").asLong(),
@@ -49,6 +50,7 @@ class BillingGatedActions {
                 CREDIT_REVERSE,
                 AdminPermission.MONEY_ADJUST,
                 Approvals.Cooling.MONEY,
+                "take back free credit given to a person",
                 run -> grants.reverse(UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
 
@@ -58,6 +60,7 @@ class BillingGatedActions {
                 REFUND_APPROVE,
                 AdminPermission.REFUNDS_APPROVE,
                 Approvals.Cooling.MONEY,
+                "refund a person's credit to where they paid from",
                 run -> refunds.approve(
                         UUID.fromString(run.params().get("id").asString()),
                         refunds.find(UUID.fromString(run.params().get("id").asString()))
@@ -74,6 +77,7 @@ class BillingGatedActions {
                 CLAWBACK_WAIVE,
                 AdminPermission.CLAWBACKS_WAIVE,
                 Approvals.Cooling.MONEY,
+                "let a host keep money they owe back",
                 run -> clawbacks.waive(UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
 
@@ -83,6 +87,7 @@ class BillingGatedActions {
                 CREDIT_NOTE,
                 AdminPermission.INVOICES_CREDIT_NOTE,
                 Approvals.Cooling.MONEY,
+                "issue a credit note on an invoice",
                 run -> invoices.creditNoteByAdmin(
                         UUID.fromString(run.params().get("id").asString()),
                         Paise.of(run.params().get("amountPaise").asLong()),
@@ -96,6 +101,7 @@ class BillingGatedActions {
                 ADJUSTMENT,
                 AdminPermission.MONEY_ADJUST,
                 Approvals.Cooling.MONEY,
+                "adjust the ledger by hand",
                 run -> adjustments.post(run.approvalId(), request(run.params(), run.reason()), run.actor()));
     }
 
@@ -105,6 +111,7 @@ class BillingGatedActions {
                 ADJUSTMENT_REVERSE,
                 AdminPermission.MONEY_ADJUST,
                 Approvals.Cooling.MONEY,
+                "reverse an adjustment to the ledger",
                 run -> adjustments.reverse(
                         run.approvalId(),
                         UUID.fromString(run.params().get("id").asString()),
@@ -119,6 +126,7 @@ class BillingGatedActions {
                 PERIOD_CLOSE,
                 AdminPermission.PERIODS_CLOSE,
                 Approvals.Cooling.MONEY,
+                "close a month's books",
                 run -> periods.close(
                         run.approvalId(),
                         YearMonth.parse(run.params().get("month").asString()),
@@ -132,6 +140,7 @@ class BillingGatedActions {
                 PERIOD_REOPEN,
                 AdminPermission.PERIODS_CLOSE,
                 Approvals.Cooling.MONEY,
+                "reopen a month's books",
                 run -> periods.reopen(
                         run.approvalId(),
                         YearMonth.parse(run.params().get("month").asString()),
@@ -142,15 +151,17 @@ class BillingGatedActions {
     /** One of the CA's files, or the month's pack (ADR 0055): whole PANs and GSTINs, so another admin approves it. */
     @Bean
     Approvals.GatedAction exportTax(CaPacks packs) {
-        return Approvals.fileAction(TAX_EXPORT, AdminPermission.TAX_EXPORT, Approvals.Cooling.MONEY, run -> {
-            var name = run.params().get("export").asString();
-            var month = YearMonth.parse(run.params().get("month").asString());
-            if (name.equals(CaPacks.PACK)) {
-                return packs.pack(run.approvalId(), month, run.reason(), run.actor());
-            }
-            var export = packs.export(name).orElseThrow(() -> new IllegalArgumentException("no export " + name));
-            return packs.file(export, month, run.reason(), run.actor());
-        });
+        return Approvals.fileAction(
+                TAX_EXPORT, AdminPermission.TAX_EXPORT, Approvals.Cooling.MONEY, "export a tax file", run -> {
+                    var name = run.params().get("export").asString();
+                    var month = YearMonth.parse(run.params().get("month").asString());
+                    if (name.equals(CaPacks.PACK)) {
+                        return packs.pack(run.approvalId(), month, run.reason(), run.actor());
+                    }
+                    var export =
+                            packs.export(name).orElseThrow(() -> new IllegalArgumentException("no export " + name));
+                    return packs.file(export, month, run.reason(), run.actor());
+                });
     }
 
     /** An adjustment's request from its approval's parameters, as {@link AdminAdjustmentsController} wrote them. */

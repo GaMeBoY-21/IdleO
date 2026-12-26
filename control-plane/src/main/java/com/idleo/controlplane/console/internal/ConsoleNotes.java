@@ -7,6 +7,7 @@ import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.AdminAccess;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.Usernames;
 import com.idleo.controlplane.notifications.AccountEmails;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -53,6 +54,7 @@ class ConsoleNotes {
     private final AuditTrail audit;
     private final AccountEmails emails;
     private final AdminAccess access;
+    private final Usernames usernames;
     private final Map<String, AdminSubject> subjects;
 
     ConsoleNotes(
@@ -62,6 +64,7 @@ class ConsoleNotes {
             AuditTrail audit,
             AccountEmails emails,
             AdminAccess access,
+            Usernames usernames,
             List<AdminSubject> subjects) {
         this.jdbc = jdbc;
         this.ids = ids;
@@ -69,6 +72,7 @@ class ConsoleNotes {
         this.audit = audit;
         this.emails = emails;
         this.access = access;
+        this.usernames = usernames;
         this.subjects = subjects.stream().collect(Collectors.toUnmodifiableMap(AdminSubject::kind, each -> each));
     }
 
@@ -136,8 +140,8 @@ class ConsoleNotes {
                 emails.tell(
                         mentioned,
                         "note-mention:" + note + ":" + mentioned,
-                        "You were mentioned in a note",
-                        "Another admin mentioned you in a note in the console.",
+                        usernames.called(author.id(), mentioned, "An admin") + " mentioned you in a note",
+                        "Open the note in the console to read it.",
                         pageOf(kind, subject));
             }
         }

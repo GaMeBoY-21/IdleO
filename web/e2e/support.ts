@@ -127,6 +127,10 @@ export async function fakeApi(
     ...("/v1/notifications" in routes
       ? {}
       : { "/v1/notifications": { json: { items: [], nextCursor: null, unread: 0 } } }),
+    // The console's bell has a list of its own.
+    ...("/admin/v1/notifications" in routes
+      ? {}
+      : { "/admin/v1/notifications": { json: { items: [], nextCursor: null, unread: 0 } } }),
     // And the frame asks what's paused (ADR 0056): nothing, unless a test says otherwise.
     ...("/v1/public/status" in routes
       ? {}

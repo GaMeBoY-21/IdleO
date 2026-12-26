@@ -1,6 +1,7 @@
 package com.idleo.controlplane.identity;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -22,4 +23,16 @@ public interface Usernames {
 
     /** Each of these accounts as others see it; an id that was never an account shows as deleted. */
     Map<UUID, Shown> shown(Collection<UUID> accounts);
+
+    /**
+     * What a notice to {@code reader} calls whoever did something, at the start of a sentence: "You" when the reader did
+     * it, "@nikki" when someone else did, and {@code unnamed}, such as "An admin", while they have no username.
+     */
+    default String called(UUID account, UUID reader, String unnamed) {
+        if (account.equals(reader)) {
+            return "You";
+        }
+        var shown = shown(List.of(account)).get(account);
+        return shown == null || shown.username() == null ? unnamed : "@" + shown.username();
+    }
 }

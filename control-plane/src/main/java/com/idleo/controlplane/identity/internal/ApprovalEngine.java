@@ -10,10 +10,12 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.When;
 import com.idleo.controlplane.identity.AdminNoticed;
 import com.idleo.controlplane.identity.Approvals;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.Usernames;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -78,6 +80,7 @@ class ApprovalEngine implements Approvals {
     private volatile @Nullable Map<String, GatedAction> actions;
 
     private final ExchangeRates rates;
+    private final Usernames usernames;
 
     ApprovalEngine(
             JdbcClient jdbc,
@@ -92,8 +95,10 @@ class ApprovalEngine implements Approvals {
             ApplicationEventPublisher events,
             ApprovalProperties properties,
             ObjectProvider<GatedAction> gated,
-            ExchangeRates rates) {
+            ExchangeRates rates,
+            Usernames usernames) {
         this.rates = rates;
+        this.usernames = usernames;
         this.gated = gated;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -190,32 +195,58 @@ class ApprovalEngine implements Approvals {
                     Map.of("kind", kind, "solo", solo)));
             if (solo) {
                 insider.soloApproval();
-                tellTheOwners(id, kind, admin.id(), Objects.requireNonNull(runAfter), action.cooling() != Cooling.NONE);
+                if (action.cooling() != Cooling.NONE) {
+                    tellTheOwnersItWaits(
+                            id, action.words(json.valueToTree(params)), admin.id(), Objects.requireNonNull(runAfter));
+                }
             }
         });
         if (solo && action.cooling() == Cooling.NONE) {
             // Running a kill switch again (ADR 0056): with no one else to approve it, waiting would only make the
-            // outage longer, so it runs now, self-approved, and the Owners have been told.
+            // outage longer, so it runs now, self-approved, and the Owners are told as it does.
             advanceSolo(id);
         }
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(find(id).orElseThrow());
     }
 
-    private void tellTheOwners(UUID id, String kind, UUID requester, Instant runAfter, boolean waits) {
+    /** One that waits: it runs by itself unless someone cancels it. */
+    private void tellTheOwnersItWaits(UUID id, String words, UUID requester, Instant runAfter) {
         for (var owner : permissions.holdersOfRole("owner")) {
-            events.publishEvent(new AdminNoticed(
+            tell(
+                    id,
                     owner,
-                    "approval-solo:" + id + ":" + owner,
-                    waits ? "An admin action will run after a delay" : "An admin action ran with no one to approve it",
-                    waits
-                            ? "A " + kind + " asked for by admin " + requester
-                                    + " has no one else to approve it, so it runs at " + runAfter
-                                    + " unless it's cancelled. Sign in to the console to read it or cancel it."
-                            : "A " + kind + " asked for by admin " + requester
-                                    + " had no one else to approve it and doesn't wait, so it ran at once. Sign in to"
-                                    + " the console to read it.",
-                    "/admin/approvals/"));
+                    called(requester, owner) + " asked to " + words,
+                    owner.equals(requester)
+                            ? "No other admin can approve it, so it runs by itself at " + When.time(runAfter)
+                                    + ". You can cancel it in the console until then. If this wasn't you, cancel it and"
+                                    + " end your other admin sessions now."
+                            : "No other admin can approve it, so it runs by itself at " + When.time(runAfter)
+                                    + ". Cancel it in the console before then if it shouldn't happen.");
         }
+    }
+
+    /** One that doesn't wait: it's running now, and this is all the Owners hear of it ({@link Run#ownersTold}). */
+    private void tellTheOwnersItRan(UUID id, String words, UUID requester) {
+        for (var owner : permissions.holdersOfRole("owner")) {
+            tell(
+                    id,
+                    owner,
+                    called(requester, owner) + " " + words,
+                    owner.equals(requester)
+                            ? "No other admin could approve it, so it ran straight away. If this wasn't you, end your other"
+                                    + " admin sessions now."
+                            : "No other admin could approve it, so it ran straight away. If you didn't expect it, ask them"
+                                    + " about it now.");
+        }
+    }
+
+    private String called(UUID requester, UUID owner) {
+        return usernames.called(requester, owner, "An admin");
+    }
+
+    private void tell(UUID id, UUID owner, String title, String body) {
+        events.publishEvent(
+                new AdminNoticed(owner, "approval-solo:" + id + ":" + owner, title, body, "/admin/approvals/"));
     }
 
     private GatedAction action(String kind) {
@@ -265,7 +296,7 @@ class ApprovalEngine implements Approvals {
                     Map.of("state", "running", "kind", locked.kind())));
             return locked;
         }));
-        var failure = run(row, id);
+        var failure = run(row, id, false);
         if (failure != null) {
             throw ApiProblem.of(Problem.ACTION_REFUSED, failure);
         }
@@ -340,7 +371,7 @@ class ApprovalEngine implements Approvals {
         return ApprovalContext.running(
                 id,
                 () -> action(known.kind())
-                        .download(new Run(id, json.readTree(known.params()), known.reason(), requester(known)))
+                        .download(new Run(id, json.readTree(known.params()), known.reason(), requester(known), false))
                         .orElseThrow(() -> ApiProblem.of(Problem.ACTION_REFUSED, "This has no file to fetch.")));
     }
 
@@ -390,13 +421,13 @@ class ApprovalEngine implements Approvals {
     }
 
     /** Runs a request now marked {@code running}. What went wrong, in words, or null when it's done. */
-    private @Nullable String run(Row row, UUID id) {
+    private @Nullable String run(Row row, UUID id, boolean ownersTold) {
         var failure = stale(row);
         if (failure == null) {
             try {
                 var action = action(row.kind());
                 ApprovalContext.running(id, () -> {
-                    action.run(new Run(id, json.readTree(row.params()), row.reason(), requester(row)));
+                    action.run(new Run(id, json.readTree(row.params()), row.reason(), requester(row), ownersTold));
                     return null;
                 });
             } catch (RuntimeException refused) {
@@ -509,7 +540,8 @@ class ApprovalEngine implements Approvals {
             if (row.runAfter() == null || row.runAfter().isAfter(now())) {
                 return null;
             }
-            var decision = action(row.kind()).cooling() == Cooling.NONE
+            var action = action(row.kind());
+            var decision = action.cooling() == Cooling.NONE
                     ? "self-approved: no one else can approve it, and it doesn't wait"
                     : "self-approved after delay";
             mark(id, "running", null, decision, null);
@@ -521,10 +553,13 @@ class ApprovalEngine implements Approvals {
                     decision,
                     Map.of("state", "pending"),
                     Map.of("state", "running", "kind", row.kind())));
+            if (action.cooling() == Cooling.NONE) {
+                tellTheOwnersItRan(id, action.words(json.readTree(row.params())), row.requestedBy());
+            }
             return row;
         });
         if (due != null) {
-            run(due, id);
+            run(due, id, action(due.kind()).cooling() == Cooling.NONE);
         }
     }
 

@@ -1,21 +1,24 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { Link } from "wouter";
-import { itemsOf, unreadOf, useInbox, useMarkRead } from "@/api/inbox";
+import { InboxSourceContext, itemsOf, unreadOf, useInbox, useMarkRead } from "@/api/inbox";
 import { Button } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/States";
 import { problemMessage } from "@/lib/problems";
-import { Row } from "./Notifications";
+import { Row } from "./Row";
 
 /**
  * The bell's panel on a laptop (as GitHub's, Linear's and Vercel's are): the newest messages under the bell, over the
  * page, never a page of their own. Escape, a click outside or opening one closes it; "See all" is the full list, for a
- * phone and for history. Loaded only once the bell is pressed, so the shell carries none of it.
+ * phone and for history. The console has no such page: its panel holds every notice, a page more at a time, and on a
+ * phone it's as wide as the screen. Loaded only once the bell is pressed, so the shell carries none of it.
  */
 export function NotificationsPanel({ onClose }: { onClose: () => void }) {
   const inbox = useInbox();
   const markRead = useMarkRead();
-  const items = itemsOf(inbox.data).slice(0, 12);
+  const { page } = useContext(InboxSourceContext);
+  const all = itemsOf(inbox.data);
+  const items = page === null ? all : all.slice(0, 12);
   const unread = unreadOf(inbox.data) ?? 0;
   const panel = useRef<HTMLElement>(null);
 
@@ -42,7 +45,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       aria-label="Notifications"
       data-testid="notifications-panel"
       tabIndex={-1}
-      className="absolute end-0 top-full z-popover mt-2 flex max-h-bell-panel w-96 flex-col rounded-panel border border-hairline-strong bg-surface-1 shadow-menu outline-none"
+      className="fixed inset-x-4 top-header z-popover mt-2 flex max-h-bell-panel flex-col md:absolute md:inset-x-auto md:end-0 md:top-full md:w-96 rounded-panel border border-hairline-strong bg-surface-1 shadow-menu outline-none"
     >
       <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-2">
         <p className="text-small font-semibold text-ink">
@@ -82,6 +85,18 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                   }}
                 />
               ))}
+              {page === null && inbox.hasNextPage && (
+                <li className="flex justify-center pt-2">
+                  <Button
+                    variant="ghost"
+                    busy={inbox.isFetchingNextPage}
+                    onClick={() => void inbox.fetchNextPage()}
+                    data-testid="show-more"
+                  >
+                    Show older
+                  </Button>
+                </li>
+              )}
             </ul>
           )
         ) : inbox.isError ? (
@@ -99,14 +114,16 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
           </div>
         )}
       </div>
-      <div className="flex items-center justify-between border-t border-hairline px-4 py-2 text-small">
-        <Link href="/notifications/" onClick={onClose} className="text-ink hover:underline">
-          See all
-        </Link>
-        <Link href="/account/" onClick={onClose} className="text-ink-subtle hover:text-ink hover:underline">
-          Email settings
-        </Link>
-      </div>
+      {page !== null && (
+        <div className="flex items-center justify-between border-t border-hairline px-4 py-2 text-small">
+          <Link href={page} onClick={onClose} className="text-ink hover:underline">
+            See all
+          </Link>
+          <Link href="/account/" onClick={onClose} className="text-ink-subtle hover:text-ink hover:underline">
+            Email settings
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

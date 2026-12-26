@@ -11,6 +11,7 @@ import { useAfterPaint } from "@/lib/after-first-screen";
 import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 import { BookAgainTile, latestSetup } from "./BookAgain";
+import { useTopUps } from "@/api/top-ups";
 import { CreditTile } from "./CreditTile";
 import { FirstRun } from "./FirstRun";
 import { RunningTile } from "./RunningTile";
@@ -54,9 +55,12 @@ export function Home() {
   }, [wide]);
 
   // Until the sessions and the catalog are known, Home is one skeleton: a live session arriving would push
-  // everything under it down.
+  // everything under it down. So would the first steps of someone new with no credit, whose words wait for whether
+  // any can be added.
+  const penniless = sessions.data?.sessions.length === 0 && wallet.data?.availablePaise === 0;
+  const topUps = useTopUps(penniless);
   const known = (query: { data?: unknown; isError: boolean }) => query.data !== undefined || query.isError;
-  if (!known(sessions) || !known(templates)) {
+  if (!known(sessions) || !known(templates) || (penniless && topUps === "loading")) {
     return wide ? <LaptopHomeSkeleton /> : <HomeSkeleton />;
   }
 
@@ -125,7 +129,9 @@ export function Home() {
           <div className="flex flex-col gap-1 pt-2">
             <PageTitle tabTitle="Home">Welcome to IdleO</PageTitle>
             <p className="text-small text-ink-muted">
-              Your free credit is ready. Three steps to your first GPU job.
+              {penniless
+                ? "Rent a GPU by the minute."
+                : "Your free credit is ready. Three steps to your first GPU job."}
             </p>
           </div>
           <FirstRun wallet={wallet} sessions={list} catalog={templates.data} primary />

@@ -7,8 +7,8 @@
  * <ul>
  *   <li>{@code GET /admin/v1/flags}; {@code POST /admin/v1/flags/{id}/pause} (at once, with a factor and a reason, and
  *       optionally until a time it runs again by itself) and {@code /resume} (approved by another admin when there is
- *       one, and never waiting out a delay when there isn't). Every change is audited; a flag that says so emails the
- *       Owners.
+ *       one, and never waiting out a delay when there isn't). Every change is audited; a flag that says so tells the
+ *       Owners, once for each change.
  *   <li>{@code GET /v1/public/status}, with no sign-in: what's paused and maintenance's expected end, for the app's
  *       banner and the website's status line.
  *   <li>Maintenance mode: every {@code /v1} write but the {@link com.idleo.controlplane.OpenDuringMaintenance} handlers

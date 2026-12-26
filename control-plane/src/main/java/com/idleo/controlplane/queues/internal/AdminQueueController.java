@@ -540,15 +540,16 @@ class AdminQueueController {
     /** The gated bulk action: run as it was asked, with the requester as the actor, once approved. */
     @Bean
     Approvals.GatedAction bulkAction(JsonMapper json) {
-        return Approvals.action(BULK, AdminPermission.QUEUES_BULK, Approvals.Cooling.ACCESS, run -> {
-            var asked = json.treeToValue(run.params(), BulkRun.class);
-            bulk.start(
-                    Objects.requireNonNull(run.actor().userId()),
-                    listOr(asked.list()),
-                    asked.items(),
-                    asked.action(),
-                    run.reason());
-        });
+        return Approvals.action(
+                BULK, AdminPermission.QUEUES_BULK, Approvals.Cooling.ACCESS, "change many items at once", run -> {
+                    var asked = json.treeToValue(run.params(), BulkRun.class);
+                    bulk.start(
+                            Objects.requireNonNull(run.actor().userId()),
+                            listOr(asked.list()),
+                            asked.items(),
+                            asked.action(),
+                            run.reason());
+                });
     }
 
     record AdminBulkActions(List<UUID> actions, @Nullable String nextCursor) {}

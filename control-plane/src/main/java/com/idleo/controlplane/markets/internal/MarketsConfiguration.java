@@ -2,6 +2,7 @@ package com.idleo.controlplane.markets.internal;
 
 import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
+import com.idleo.controlplane.Countries;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.WorkQueue;
 import com.idleo.controlplane.identity.AdminRecords;
@@ -17,6 +18,7 @@ import java.util.function.Function;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.JsonNode;
 
 /** What the markets module gives the console (ADR 0066): its approvals, its records' versions, its list and its inbox. */
 @Configuration(proxyBeanMethods = false)
@@ -28,6 +30,8 @@ class MarketsConfiguration {
                 AdminMarketsController.OPEN,
                 AdminPermission.MARKETS_CHANGE,
                 Approvals.Cooling.ACCESS,
+                params ->
+                        "open " + country(params) + " for " + params.get("side").asString(),
                 run -> markets.open(
                         run.params().get("country").asString(),
                         Side.valueOf(run.params().get("side").asString().toUpperCase(Locale.ROOT)),
@@ -41,6 +45,7 @@ class MarketsConfiguration {
                 AdminMarketsController.CHANGE,
                 AdminPermission.MARKETS_CHANGE,
                 Approvals.Cooling.ACCESS,
+                params -> "change " + country(params) + "'s settings",
                 run -> markets.change(
                         run.params().get("country").asString(),
                         new MarketStore.Settings(
@@ -58,6 +63,10 @@ class MarketsConfiguration {
                                 run.params().get("legalTexts").asString()),
                         run.reason(),
                         run.actor()));
+    }
+
+    private static String country(JsonNode params) {
+        return Countries.name(params.get("country").asString(), Locale.ENGLISH);
     }
 
     @Bean

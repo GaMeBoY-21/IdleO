@@ -1876,6 +1876,7 @@ export const flags = {
   items: [
     {
       id: "bookings.new",
+      title: "New bookings",
       owner: "Operations",
       description: "Stops new bookings. Sessions already booked still start, and running sessions carry on.",
       pausedIfUnknown: false,
@@ -1891,6 +1892,7 @@ export const flags = {
     },
     {
       id: "topups",
+      title: "Top-ups",
       owner: "Finance",
       description:
         "Stops starting new top-ups. A payment already made is still credited, from its confirmation or Razorpay's webhook.",
@@ -1907,6 +1909,7 @@ export const flags = {
     },
     {
       id: "payouts.send",
+      title: "Payouts",
       owner: "Finance",
       description: "Stops sending payouts to RazorpayX.",
       pausedIfUnknown: true,
@@ -1922,6 +1925,7 @@ export const flags = {
     },
     {
       id: "maintenance",
+      title: "Maintenance mode",
       owner: "Operations",
       description: "Makes the app read-only, with a banner and the expected end.",
       pausedIfUnknown: false,

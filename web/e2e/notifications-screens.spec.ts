@@ -12,7 +12,7 @@ import {
 } from "./support";
 
 /**
- * The bell, the list of notifications and the banners for what arrives while the app is open (ADR 0026), every
+ * The bell, the list of notifications and what arrives while the app is open (ADR 0026), every
  * state, light and dark, phone and laptop: zero axe violations, no console errors. The API answers from fixtures.
  */
 
@@ -209,24 +209,13 @@ test.describe("the list", () => {
 });
 
 test.describe("what arrives while the app is open", () => {
-  test("a banner pushes the screen down instead of covering it, and opening it marks it read", async ({
+  test("raises the bell's count and is said to a screen reader, and nothing on the screen moves", async ({
     page,
-  }, info) => {
-    let read: unknown = null;
+  }) => {
     const arrived = { ...data.inbox(3), items: [data.newMessage(), ...data.inbox(3).items], unread: 4 };
     await fakeApi(
       page,
-      signedIn({
-        "/v1/notifications": (call) => ({ json: call === 1 ? data.inbox(3) : arrived }),
-        "/v1/notifications/read": (_call, request) => {
-          read = request.postDataJSON();
-          return { json: { unread: 3 } };
-        },
-        [`/v1/sessions/${data.stopped.id}`]: { json: data.stopped },
-        [`/v1/sessions/${data.stopped.id}/outputs`]: { json: data.outputs },
-        "/v1/sessions/[^/]+/events": "hold",
-        "/v1/sessions/[^/]+/logs": { json: { chunks: [], nextCursor: null, complete: true } },
-      }),
+      signedIn({ "/v1/notifications": (call) => ({ json: call === 1 ? data.inbox(3) : arrived }) }),
     );
     const firstList = page.waitForResponse((r) => r.url().includes("/v1/notifications?"));
     await signIn(page, "asha", "/sessions/");
@@ -234,54 +223,14 @@ test.describe("what arrives while the app is open", () => {
     await expect(heading).toBeVisible();
     await firstList;
     await expect(bell(page)).toContainText("3");
-    await expect(page.getByTestId("banners")).toHaveCount(0);
     const before = (await heading.boundingBox())!.y;
 
     await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    const banners = page.getByTestId("banners");
-    await expect(banners).toBeVisible({ timeout: 15_000 });
-    await expect(banners).toContainText(data.newMessage().title);
-    await expect(bell(page)).toContainText("4");
-    const banner = (await banners.boundingBox())!;
-    const after = (await heading.boundingBox())!.y;
-    expect(after, "the screen moved down by the banner, not under it").toBeGreaterThanOrEqual(
-      banner.y + banner.height,
-    );
-    expect(after).toBeGreaterThan(before);
+    await expect(bell(page)).toContainText("4", { timeout: 15_000 });
+    await expect(page.getByRole("status").filter({ hasText: data.newMessage().title })).toHaveCount(1);
+    expect((await heading.boundingBox())!.y).toBe(before);
     await expectAccessible(page);
-    await capture(page, info, "notifications-banner");
-
-    await banners.getByRole("link").first().click();
-    await expect(page).toHaveURL(new RegExp(`/session/\\?id=${data.stopped.id}`));
-    await expect.poll(() => read).toEqual({ id: data.newMessage().id });
-  });
-
-  test("dismissing a banner only hides it", async ({ page }) => {
-    const arrived = { ...data.inbox(3), items: [data.newMessage(), ...data.inbox(3).items], unread: 4 };
-    let marked = false;
-    await fakeApi(
-      page,
-      signedIn({
-        "/v1/notifications": (call) => ({ json: call === 1 ? data.inbox(3) : arrived }),
-        "/v1/notifications/read": () => {
-          marked = true;
-          return { json: { unread: 0 } };
-        },
-      }),
-    );
-    const firstList = page.waitForResponse((r) => r.url().includes("/v1/notifications?"));
-    await signIn(page, "asha", "/sessions/");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await firstList;
-    await page.clock.setFixedTime(new Date(data.NOW.getTime() + 10 * 60_000));
-    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    const banners = page.getByTestId("banners");
-    await expect(banners).toBeVisible({ timeout: 15_000 });
-    await banners.getByRole("button").click();
-    await expect(banners).toHaveCount(0);
-    expect(marked).toBe(false);
-    await expect(bell(page)).toContainText("4");
   });
 });
 

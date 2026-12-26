@@ -229,26 +229,37 @@ class AdminListExportController {
     /** The gated export: made when it's approved, as its requester asked for it. */
     @Bean
     Approvals.GatedAction exportList() {
-        return Approvals.fileAction(EXPORT, AdminPermission.EXPORT_CREATE, Approvals.Cooling.MONEY, run -> {
-            var name = run.params().get("list").asString();
-            var listing = listings.get(name);
-            var filters = new LinkedHashMap<String, String>();
-            var given = run.params().get("filters");
-            if (given != null && given.isObject()) {
-                given.properties()
-                        .forEach(entry ->
-                                filters.put(entry.getKey(), entry.getValue().asString()));
-            }
-            var sort = run.params().get("sort");
-            var asked = asked(
-                    listing,
-                    Objects.requireNonNull(run.actor().userId()),
-                    filters,
-                    sort == null || sort.isNull() ? null : sort.asString());
-            var rows = Math.min(listing.count(jdbc, asked), MOST_ROWS);
-            writing.executeWithoutResult(status -> audit.record(new AuditTrail.Entry(
-                    run.actor(), EXPORT, "list", name, run.reason(), null, Map.of("rows", String.valueOf(rows)))));
-            return new Approvals.File("text/csv", name + ".csv", out -> write(listing, asked, out));
-        });
+        return Approvals.fileAction(
+                EXPORT,
+                AdminPermission.EXPORT_CREATE,
+                Approvals.Cooling.MONEY,
+                "export one of the console's lists",
+                run -> {
+                    var name = run.params().get("list").asString();
+                    var listing = listings.get(name);
+                    var filters = new LinkedHashMap<String, String>();
+                    var given = run.params().get("filters");
+                    if (given != null && given.isObject()) {
+                        given.properties()
+                                .forEach(entry -> filters.put(
+                                        entry.getKey(), entry.getValue().asString()));
+                    }
+                    var sort = run.params().get("sort");
+                    var asked = asked(
+                            listing,
+                            Objects.requireNonNull(run.actor().userId()),
+                            filters,
+                            sort == null || sort.isNull() ? null : sort.asString());
+                    var rows = Math.min(listing.count(jdbc, asked), MOST_ROWS);
+                    writing.executeWithoutResult(status -> audit.record(new AuditTrail.Entry(
+                            run.actor(),
+                            EXPORT,
+                            "list",
+                            name,
+                            run.reason(),
+                            null,
+                            Map.of("rows", String.valueOf(rows)))));
+                    return new Approvals.File("text/csv", name + ".csv", out -> write(listing, asked, out));
+                });
     }
 }

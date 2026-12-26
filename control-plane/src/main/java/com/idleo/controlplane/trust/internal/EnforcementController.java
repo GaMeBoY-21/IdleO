@@ -192,6 +192,7 @@ class EnforcementController {
                 LIFT,
                 AdminPermission.ENFORCEMENT_LIFT,
                 Approvals.Cooling.ACCESS,
+                "lift a step taken against an account",
                 run -> enforcements.lift(
                         UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
@@ -202,6 +203,7 @@ class EnforcementController {
                 REVERSE,
                 AdminPermission.ENFORCEMENT_LIFT,
                 Approvals.Cooling.ACCESS,
+                "reverse a decision after an appeal",
                 run -> appeals.reversed(UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
 

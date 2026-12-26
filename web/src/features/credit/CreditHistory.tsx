@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useHistory, useWallet, type HistoryEntry } from "@/api/queries";
+import { useTopUps } from "@/api/top-ups";
 import {
   downloadInvoice,
   useBillingDetails,
@@ -55,6 +56,9 @@ export function CreditHistory() {
   const query = new URLSearchParams(useSearch());
   const next = query.get("next");
   const back = next !== null && next.startsWith("/book/") ? next : null;
+  const topUps = useTopUps();
+  // Whether Add credit has its height: known whether it's offered at all, and whether it asks for a state.
+  const above = topUps !== "loading" && !details.isPending;
   // GST's: outside India, the provider asks for the address and tax number as the person pays (ADR 0066).
   const india = region().country === "IN";
 
@@ -72,23 +76,42 @@ export function CreditHistory() {
       />
       {back && (
         <Banner tone="info">
-          Add the credit you need, then{" "}
-          <Link href={back} className="font-medium underline underline-offset-4">
-            go back to your booking
-          </Link>
-          . It&apos;s kept as you left it.
+          {topUps === "held" ? (
+            <>
+              Your booking is kept as you left it.{" "}
+              <Link href={back} className="font-medium underline underline-offset-4">
+                Go back to it
+              </Link>
+            </>
+          ) : (
+            // Its place is kept, unread, until it's known whether credit can be added.
+            <span className={cn(topUps === "loading" && "invisible")}>
+              Add the credit you need, then{" "}
+              <Link href={back} className="font-medium underline underline-offset-4">
+                go back to your booking
+              </Link>
+              . It&apos;s kept as you left it.
+            </span>
+          )}
         </Banner>
       )}
       {since !== null && <StaleNotice updatedAt={since} />}
       <CreditCard
         wallet={wallet}
-        add={<AddCredit details={details} packs={wallet.data?.packs} returned={query.get("topup")} />}
+        add={
+          <AddCredit
+            details={details}
+            packs={wallet.data?.packs}
+            returned={query.get("topup")}
+            empty={wallet.data?.availablePaise === 0}
+          />
+        }
       />
-      {/* Below the state's question, so it waits for it too. */}
-      {!details.isPending && <RefundTile wallet={wallet} refunds={refunds} />}
+      {/* Below Add credit, so it waits until that has its height. */}
+      {above && <RefundTile wallet={wallet} refunds={refunds} />}
       {/* Drawn once what's above it has its height: on a phone, Add credit asks for a state only when none is saved, and
           the refund's row is there only with something to refund. */}
-      {!details.isPending && !refunds.isPending && (
+      {above && !refunds.isPending && (
         <section aria-labelledby="history-title" className="flex flex-col gap-2">
           <SectionHeader
             id="history-title"
