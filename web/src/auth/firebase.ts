@@ -13,31 +13,31 @@ import {
   type AuthAdapter,
   type AuthState,
   type CompletedSignIn,
+  type EmailSignIn,
   type PhoneSignIn,
   type WaysInActions,
 } from "./types";
 
 /**
  * Sign-in through Google Identity Platform (Firebase Auth), for staging and production (ADRs 0009, 0018, 0068): Google,
- * a passwordless email link and a code by SMS. The only files, with firebase-sign-in.ts and firebase-ways-in.ts, that
- * may import the Firebase SDK.
+ * a code we email, a password (ADR 0084) and a code by SMS. The only files, with the other firebase-*.ts here, that may
+ * import the Firebase SDK.
  *
  * The SDK keeps the session where it keeps it (IndexedDB) and refreshes ID tokens itself; our code never stores a
- * token. The popup and email-link code loads only when someone signs in, so the signed-in screens don't carry it.
+ * token. The popup and email code loads only when someone signs in, so the signed-in screens don't carry it.
  */
 
-/** The address an email link was sent to, so the same device needn't ask again. Not a credential. */
+/**
+ * The address a sign-in link was sent to, so the same device needn't ask again. Not a credential. No link is sent any more
+ * (ADR 0084): the smoke test makes its own, and says here whose it is.
+ */
 const EMAIL_KEY = "idleo.emailForSignIn";
 
-function rememberEmail(email: string | null): void {
+function forgetEmail(): void {
   try {
-    if (email === null) {
-      localStorage.removeItem(EMAIL_KEY);
-    } else {
-      localStorage.setItem(EMAIL_KEY, email);
-    }
+    localStorage.removeItem(EMAIL_KEY);
   } catch {
-    // Storage is blocked: the person is asked for their email when they open the link.
+    // Storage is blocked, so nothing was kept.
   }
 }
 
@@ -64,6 +64,7 @@ export function createFirebaseAdapter(): AuthAdapter {
   // site, linking on the renter app only: Firebase's phone code shares a module with the rest of its sign-in, so a site that
   // offers it carries about 1 KB more on every first load (the host site's budget was raised for it), and linking more again.
   // The admin site has neither.
+  let email: Promise<EmailSignIn> | null = null;
   let phone: Promise<PhoneSignIn> | null = null;
   let waysIn: Promise<WaysInActions> | null = null;
 
@@ -81,27 +82,24 @@ export function createFirebaseAdapter(): AuthAdapter {
       const { signInWithGoogle } = await import("./firebase-sign-in");
       await signInWithGoogle(auth);
     },
-    async sendEmailLink(email, returnUrl) {
-      const { sendEmailLink } = await import("./firebase-sign-in");
-      await sendEmailLink(auth, email, returnUrl);
-      rememberEmail(email);
-      return { kind: "sent" };
+    email() {
+      return (email ??= import("./firebase-email").then((module) => module.firebaseEmail(auth)));
     },
     isSignInReturn(url) {
       return isSignInWithEmailLink(auth, url);
     },
-    async completeSignIn(url, email): Promise<CompletedSignIn> {
+    async completeSignIn(url, typed): Promise<CompletedSignIn> {
       if (!isSignInWithEmailLink(auth, url)) {
         throw new AuthError("not-a-link");
       }
-      const address = email ?? rememberedEmail();
+      const address = typed ?? rememberedEmail();
       if (address === null) {
         // Opened on another device, or storage was cleared: ask which address the link was sent to.
         return { kind: "needs-email" };
       }
       const { completeEmailLink } = await import("./firebase-sign-in");
       await completeEmailLink(auth, address, url);
-      rememberEmail(null);
+      forgetEmail();
       return { kind: "signed-in" };
     },
     phone() {

@@ -11,7 +11,7 @@ function fakeAdapter() {
       return () => undefined;
     },
     signInWithGoogle: vi.fn(),
-    sendEmailLink: vi.fn(),
+    email: vi.fn(),
     completeSignIn: vi.fn(),
     isSignInReturn: () => false,
     phone: vi.fn(),

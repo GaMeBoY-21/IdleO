@@ -5,7 +5,7 @@ import { signInMessage } from "./messages";
 describe("sign-in messages", () => {
   it("say what happened and what to do next", () => {
     expect(signInMessage(new AuthError("link-expired"))).toBe(
-      "This sign-in link has expired. Links work for an hour, so send yourself a new one.",
+      "This sign-in link has expired. Links work for an hour, so sign in again.",
     );
     expect(signInMessage(new AuthError("link-used"))).toMatch(/already been used/);
     expect(signInMessage(new AuthError("popup-blocked"))).toMatch(/blocked the Google sign-in window/);

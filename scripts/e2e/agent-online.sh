@@ -459,6 +459,9 @@ stack_control_plane_settings() {
   # The renter limits (ADR 0025) are lifted for the run: its few accounts are a test harness, not renters. They
   # poll every half second, several scenarios to an account at once (far past 60 requests a minute), and book far
   # more than 2 sessions in their first hour. The control plane's own tests hold every limit (RenterLimitsTests).
+  # Its browsers sign in with codes by email (ADR 0084), a few accounts over and over from one address; EmailCodeTests holds those.
+  export LIMITS_EMAIL_CODES_PER_EMAIL_PER_HOUR=100000 LIMITS_EMAIL_CODES_PER_DEVICE_PER_HOUR=100000 LIMITS_EMAIL_CODES_PER_ADDRESS_PER_HOUR=100000
+  export LIMITS_EMAIL_CODES_PER_DAY=100000 IDENTITY_EMAIL_CODES_AGAIN_AFTER=0s
   export LIMITS_REQUESTS_PER_MINUTE=100000 LIMITS_LOG_READS_PER_MINUTE=100000 LIMITS_CLI_LOGINS_PER_HOUR=100000
   # The inbox's passes, often enough for a journey to watch (ADR 0053).
   export QUEUES_SYNC_EVERY=2s QUEUES_BULK_EVERY=1s
@@ -506,6 +509,8 @@ ops create-invites --count 37 --note "'e2e run'" --expires 1d || fail "create-in
 invite_codes=($(grep -o 'IDLE-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$out/ops.log" | tail -n 37))
 ((${#invite_codes[@]} == 37)) || fail "create-invites didn't print 37 codes; see private/e2e/ops.log"
 export E2E_INVITE_CODE="${invite_codes[7]}"
+# Where the browsers read their sign-in codes.
+export E2E_MAIL_API="$mail_api"
 activate_user "$token"
 
 # 3b. Browsers PUT upload parts straight to storage (ADR 0019): storage answers the web app's preflight, and
@@ -1548,7 +1553,7 @@ scenario_privacy_web() {
   invite_next=10
   activate_user "$privacy_token"
   privacy_user_id="$(token="$privacy_token" api_get /v1/me | json_get .id)"
-  E2E_WEB_USER="$web_user" E2E_PRIVACY_USER="$privacy_user" E2E_MAIL_API="$mail_api" E2E_PRIVACY_REPORT="$report" \
+  E2E_WEB_USER="$web_user" E2E_PRIVACY_USER="$privacy_user" E2E_PRIVACY_REPORT="$report" \
     SKIP_VISUAL=1 web_test --project=privacy-journey --reporter=line >>"$out/privacy-journey.log" 2>&1 ||
     fail "the privacy journeys failed; see private/e2e/privacy-journey.log"
   ticket_number="$(json_get .ticketNumber <"$report")"

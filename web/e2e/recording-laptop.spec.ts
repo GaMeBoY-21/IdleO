@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 import * as data from "./fixtures";
-import { fakeApi, fakeStorage, keep, linkTo, region, slowly, snapshot, words, type Answer } from "./support";
+import {
+  type Answer,
+  fakeApi,
+  fakeStorage,
+  keep,
+  linkTo,
+  region,
+  signInByCode,
+  slowly,
+  snapshot,
+  words,
+} from "./support";
 
 /**
  * The laptop recording for the review gallery (e2e/recording.spec.ts has the phone ones): booking, from picking a
@@ -70,9 +81,7 @@ test("booking, from template to outputs", async ({ page }) => {
   await fakeApi(page, api);
   await fakeStorage(page, { delayMs: 700 });
   await page.goto("/sign-in/");
-  const email = page.getByTestId("email-form");
-  await email.locator('[name="email"]').fill("asha@example.com");
-  await email.locator('button[type="submit"]').click();
+  await signInByCode(page, "asha@example.com");
   await page.waitForURL((url) => url.pathname === "/");
   await page.goto("/book/");
   await slowly(page, 1200);

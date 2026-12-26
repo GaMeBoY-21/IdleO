@@ -3,7 +3,8 @@ import { region } from "@/lib/region";
 /**
  * Every API request carries the caller's ID token (ADR 0009). When the server refuses it (401), the token is
  * refreshed and the request tried once more; refused again, the person is signed out cleanly, with a reason the
- * sign-in screen can show. A request that never had a token signs out the same way.
+ * sign-in screen can show. A request that never had a token signs out the same way, but for a public one: asking for a
+ * sign-in code is done signed out.
  */
 export interface TokenSource {
   getIdToken(forceRefresh: boolean): Promise<string | null>;
@@ -18,9 +19,11 @@ export class SignedOutError extends Error {
 }
 
 export function authedFetch(tokens: TokenSource, fetcher: (request: Request) => Promise<Response> = fetch) {
-  const withToken = (request: Request, token: string) => {
+  const withToken = (request: Request, token: string | null) => {
     const headers = new Headers(request.headers);
-    headers.set("Authorization", `Bearer ${token}`);
+    if (token !== null) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
     // An error's words come in the account's language (ADR 0066).
     headers.set("Accept-Language", region().language);
     return new Request(request, { headers });
@@ -30,6 +33,9 @@ export function authedFetch(tokens: TokenSource, fetcher: (request: Request) => 
     const retry = input.clone();
     const token = await tokens.getIdToken(false);
     if (token === null) {
+      if (new URL(input.url).pathname.startsWith("/v1/public/")) {
+        return fetcher(withToken(input, null));
+      }
       await tokens.signOut("expired");
       throw new SignedOutError();
     }

@@ -4,6 +4,7 @@ import * as privacy from "./fixtures-privacy";
 import * as support from "./fixtures-support";
 import { HOST_URL } from "./sites";
 import {
+  type Answer,
   capture,
   expectAccessible,
   fakeApi,
@@ -11,9 +12,9 @@ import {
   onPhone,
   region,
   signIn,
+  signInByCode,
   watchConsole,
   words,
-  type Answer,
 } from "./support";
 
 /**
@@ -44,16 +45,9 @@ test.afterEach(() => finish());
 /** A first sign-in of a waiting account, which lands on the invite step. */
 async function signInWaiting(page: Page) {
   await page.goto("/sign-in/");
-  await emailLink(page, "asha-waiting@example.com");
+  await signInByCode(page, "asha-waiting@example.com");
   await page.waitForURL("**/invite/**");
   await expect(page.getByTestId("invite-code")).toBeVisible();
-}
-
-/** Asks the sign-in screen for an email link to this address. */
-async function emailLink(page: Page, address: string) {
-  const form = page.getByTestId("email-form");
-  await form.getByRole("textbox").fill(address);
-  await form.getByRole("button").click();
 }
 
 test.describe("the Terms and privacy step", () => {
@@ -73,7 +67,7 @@ test.describe("the Terms and privacy step", () => {
       }),
     );
     await page.goto("/sign-in/");
-    await emailLink(page, "asha-new@example.com");
+    await signInByCode(page, "asha-new@example.com");
     await page.waitForURL("**/agree/**");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.getByTestId("agree").click();
@@ -426,7 +420,7 @@ test.describe("the invite step", () => {
   test("any screen that meets an account without a code sends it here", async ({ page }) => {
     await fakeApi(page, signedIn({ "/v1/sessions": { status: 403, problem: "invite-required" } }));
     await page.goto("/sign-in/");
-    await emailLink(page, "asha@example.com");
+    await signInByCode(page, "asha@example.com");
     await page.waitForURL("**/invite/**");
     await expect(page.getByTestId("invite-code")).toBeVisible();
   });

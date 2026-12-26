@@ -23,6 +23,7 @@ interface ImportMetaEnv {
   /** Which site this build is (src/sites/sites.ts), for the vitals its visits report. */
   readonly IDLEO_WEB_SITE?: string;
   readonly IDLEO_PHONE_SIGN_IN?: string;
+  readonly IDLEO_PASSWORD_SIGN_IN?: string;
   /** The release this build is, from IDLEO_RELEASE, which real visits' vitals and errors name (ADR 0036). */
   readonly IDLEO_RELEASE?: string;
 }

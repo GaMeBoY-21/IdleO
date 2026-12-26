@@ -58,14 +58,57 @@ export async function typeToConfirm(sheet: Locator): Promise<void> {
   await sheet.getByTestId("typed").fill(toType!);
 }
 
+const MAIL_API = process.env.E2E_MAIL_API ?? "http://localhost:8025/api/v1";
+/** The codes fakeApi's own sign-in sends: any six digits. */
+const FAKE_CODE = "123456";
+const faked = new WeakSet<Page>();
+
+/** The code in the newest email to this address (Mailpit's API), or fakeApi's own where the API is faked. */
+export async function emailedCode(page: Page, address: string): Promise<string> {
+  if (faked.has(page)) {
+    return FAKE_CODE;
+  }
+  let code = "";
+  await expect(async () => {
+    const list = (await (
+      await page.request.get(`${MAIL_API}/search?query=${encodeURIComponent(`to:"${address}"`)}&limit=20`)
+    ).json()) as { messages: { Subject: string }[] };
+    code = list.messages.map(({ Subject }) => /^(\d{6}) /.exec(Subject)?.[1]).find((found) => found) ?? "";
+    expect(code).not.toBe("");
+  }).toPass({ timeout: 20_000 });
+  return code;
+}
+
+/**
+ * On a sign-in screen, signs in with the code sent to this address (ADR 0084): "Email me a code instead" where a password
+ * is offered first, the form's own button where it isn't. A new account is then asked for a password, which is skipped.
+ */
+export async function signInByCode(page: Page, address: string, { skip = true } = {}): Promise<void> {
+  const form = page.getByTestId("email-form");
+  await form.locator('[name="email"]').fill(address);
+  const instead = form.getByTestId("code-instead");
+  await ((await instead.count()) > 0 ? instead : form.locator('button[type="submit"]')).click();
+  const typed = page.getByTestId("code-form");
+  await expect(typed).toBeVisible();
+  await typed.locator('[name="code"]').fill(await emailedCode(page, address));
+  await typed.locator('button[type="submit"]').click();
+  const choose = page.getByTestId("skip-password");
+  if (skip) {
+    await expect(async () => {
+      if (await choose.isVisible()) {
+        await choose.click();
+      }
+      expect(new URL(page.url()).pathname.startsWith("/sign-in")).toBe(false);
+    }).toPass({ timeout: 30_000 });
+  }
+}
+
 /** Signs in through the web app's own sign-in screen, as an invented @example.com user (the local adapter). */
 export async function signIn(page: Page, user: string, path = "/", origin = ""): Promise<void> {
   recordAdminWrites(page);
   // `origin`: another site's address (e2e/sites.ts), whose sign-in is its own (ADR 0058); the baseURL's by default.
   await page.goto(`${origin}/sign-in/`);
-  const form = page.getByTestId("email-form");
-  await form.getByRole("textbox").fill(`${user}@example.com`);
-  await form.getByRole("button").click();
+  await signInByCode(page, `${user}@example.com`);
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
   if (new URL(page.url()).pathname === "/username/") {
     await chooseUsername(page, user);
@@ -116,6 +159,7 @@ export async function fakeApi(
   { delayMs = 0 } = {},
 ): Promise<void> {
   const calls = new Map<string, number>();
+  faked.add(page);
   // Every signed-in screen's bell asks for the person's notifications: an empty list unless a test gives another.
   routes = {
     // Account asks what the person lets the other side of a conversation see, and the frame says the app is in use
@@ -127,6 +171,22 @@ export async function fakeApi(
     ...("/v1/notifications" in routes
       ? {}
       : { "/v1/notifications": { json: { items: [], nextCursor: null, unread: 0 } } }),
+    // Signing in by a code (ADR 0084): one is sent, and any six digits are right.
+    ...("/v1/public/email-codes" in routes
+      ? {}
+      : {
+          "/v1/public/email-codes": {
+            status: 201,
+            json: {
+              id: "01a11300-0000-7000-8000-0000000000c0",
+              expiresAt: "2026-10-20T10:10:00Z",
+              againAt: "2026-10-20T10:00:30Z",
+            },
+          },
+        }),
+    ...("/v1/public/email-codes/[^/]+/confirm" in routes
+      ? {}
+      : { "/v1/public/email-codes/[^/]+/confirm": { json: { linkCode: "fixture-code" } } }),
     // The console's bell has a list of its own.
     ...("/admin/v1/notifications" in routes
       ? {}

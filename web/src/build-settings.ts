@@ -43,6 +43,11 @@ export interface BuildEnv {
    * set up texting codes, as production's invite-only pilot hasn't (ADR 0070).
    */
   IDLEO_PHONE_SIGN_IN?: string | undefined;
+  /**
+   * Whether a password signs in, and can be chosen (ADR 0084): `on` (the default), or `off` until the sign-in provider is set
+   * up for passwords. The admin site never has them.
+   */
+  IDLEO_PASSWORD_SIGN_IN?: string | undefined;
 }
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
@@ -146,6 +151,9 @@ export function buildSettingsProblems(env: BuildEnv): string[] {
   }
   if (!["on", "off"].includes(env.IDLEO_PHONE_SIGN_IN ?? "on")) {
     problems.push(`IDLEO_PHONE_SIGN_IN must be on or off, not ${env.IDLEO_PHONE_SIGN_IN}`);
+  }
+  if (!["on", "off"].includes(env.IDLEO_PASSWORD_SIGN_IN ?? "on")) {
+    problems.push(`IDLEO_PASSWORD_SIGN_IN must be on or off, not ${env.IDLEO_PASSWORD_SIGN_IN}`);
   }
   problems.push(...siteSettingsProblems(env));
   if (auth === "oidc-mock" && (!env.VITE_OIDC_ISSUER || !env.VITE_OIDC_CLIENT_ID)) {

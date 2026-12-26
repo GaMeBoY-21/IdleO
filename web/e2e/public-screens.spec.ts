@@ -9,6 +9,7 @@ import {
   fakeApi,
   linkTo,
   recordLayoutShifts,
+  signInByCode,
   watchConsole,
   words,
 } from "./support";
@@ -346,9 +347,7 @@ test.describe("the way into the app", () => {
     // A new person is told so, in the screen's title, and can go back to the website.
     await expect(page.getByRole("heading", { level: 1, name: words("Create your account") })).toBeVisible();
     await expect(linkTo(page, `${SITE}/`)).toBeVisible();
-    const email = page.getByTestId("email-form");
-    await email.locator('[name="email"]').fill("asha@example.com");
-    await email.locator('button[type="submit"]').click();
+    await signInByCode(page, "asha@example.com");
     await page.waitForURL((url) => url.origin === APP && url.pathname === "/");
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   });

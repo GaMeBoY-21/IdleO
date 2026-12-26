@@ -8,8 +8,9 @@ import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } fro
  * test only: a build for staging or production refuses this adapter (src/build-settings.ts). The Firebase
  * emulator would issue unsigned tokens, which the control plane rightly refuses; this server signs real ones.
  *
- * It signs in anyone as anyone, so it only signs in invented @example.com addresses. Both buttons work: the
- * email link signs in that address at once, without sending anything; Google signs in local-google@example.com.
+ * It signs in anyone as anyone, so it only signs in invented @example.com addresses, and the ways in are the same as
+ * everywhere (ADR 0084): our API's code, which arrives in the local mailbox; a password, kept as a hash in a cookie of this
+ * browser's, which localhost's sites share; and Google, which signs in local-google@example.com.
  * The address's local part becomes the user (the server's `login_hint` mapping in control-plane/local-sign-in.json).
  * A phone number signs in at once too, once any six-digit code is typed, as the user `phone-<its digits>` (ADR 0068);
  * the local server can't link one account to another way in, so adding one says so.
@@ -17,6 +18,31 @@ import { AuthError, type AuthAdapter, type AuthState, type CompletedSignIn } fro
 
 const DOMAIN = "@example.com";
 const GOOGLE_USER = "local-google";
+const PASSWORDS_COOKIE = "idleo-local-passwords";
+
+/** The local passwords: each address's hash. Invented addresses on this computer only. */
+function localPasswords(): Record<string, string> {
+  const kept = document.cookie.split("; ").find((one) => one.startsWith(`${PASSWORDS_COOKIE}=`));
+  try {
+    return JSON.parse(decodeURIComponent(kept?.slice(PASSWORDS_COOKIE.length + 1) ?? "{}")) as Record<
+      string,
+      string
+    >;
+  } catch {
+    return {};
+  }
+}
+
+function keepLocalPassword(email: string, hash: string | null): void {
+  const others = Object.entries(localPasswords()).filter(([owner]) => owner !== email);
+  const next = Object.fromEntries(hash === null ? others : [...others, [email, hash]]);
+  document.cookie = `${PASSWORDS_COOKIE}=${encodeURIComponent(JSON.stringify(next))}; path=/; max-age=2592000; samesite=lax`;
+}
+
+async function hashOf(email: string, password: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${email}\n${password}`));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function stateOf(user: User | null): AuthState {
   if (!user || user.expired) {
@@ -45,6 +71,22 @@ export function createOidcAdapter(): AuthAdapter {
       login_hint: localPart,
       extraTokenParams: { login_hint: localPart, auth_time: String(Math.floor(Date.now() / 1000)), ...extra },
     });
+  /** Signs in as an address, and stays waiting while the page leaves for the sign-in server. */
+  const redirectAs = async (email: string): Promise<never> => {
+    const address = email.trim().toLowerCase();
+    if (!address.endsWith(DOMAIN) || address.length === DOMAIN.length) {
+      throw new AuthError("invalid-email");
+    }
+    await redirect(address.slice(0, -DOMAIN.length));
+    return new Promise<never>(() => undefined);
+  };
+  const signedInAs = async (): Promise<string> => {
+    const email = stateOf(await manager.getUser());
+    if (email.status !== "signed-in" || email.user.email === null) {
+      throw new AuthError("sign-in-again");
+    }
+    return email.user.email.toLowerCase();
+  };
   const notHere = (): never => {
     throw new AuthError("unavailable-locally");
   };
@@ -94,20 +136,28 @@ export function createOidcAdapter(): AuthAdapter {
       Promise.resolve({
         linkGoogle: notHere,
         linkEmail: notHere,
-        completeLinkEmail: notHere,
+        confirmEmail: redirectAs,
+        passwordRemoved: async () => keepLocalPassword(await signedInAs(), null),
         linkPhone: notHere,
         changePhone: notHere,
         changeEmail: notHere,
         unlink: notHere,
       }),
-    async sendEmailLink(email) {
-      const address = email.trim().toLowerCase();
-      if (!address.endsWith(DOMAIN) || address.length === DOMAIN.length) {
-        throw new AuthError("invalid-email");
-      }
-      await redirect(address.slice(0, -DOMAIN.length));
-      return { kind: "redirecting" };
-    },
+    email: () =>
+      Promise.resolve({
+        withCode: redirectAs,
+        async withPassword(email, password) {
+          const address = email.trim().toLowerCase();
+          if (localPasswords()[address] !== (await hashOf(address, password))) {
+            throw new AuthError("wrong-password");
+          }
+          await redirectAs(address);
+        },
+        async setPassword(password) {
+          const address = await signedInAs();
+          keepLocalPassword(address, await hashOf(address, password));
+        },
+      }),
     isSignInReturn(url) {
       const params = new URL(url).searchParams;
       return params.has("code") && params.has("state");

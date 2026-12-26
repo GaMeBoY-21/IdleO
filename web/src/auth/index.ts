@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { config } from "@/config";
 import { AuthStore } from "./store";
-import type { AuthAdapter, AuthState, CompletedSignIn, EmailLinkRequest, SignedOutReason } from "./types";
+import type { AuthAdapter, AuthState, CompletedSignIn, SignedOutReason } from "./types";
 
 export { AuthError } from "./types";
 export type { AuthErrorCode, AuthState, AuthUser, PhoneCodeSent, TakenWayIn, WayIn } from "./types";
@@ -31,10 +31,6 @@ export function useAuth(): AuthState {
 export const signIn = {
   async withGoogle(): Promise<void> {
     await (await authStore.adapterNow()).signInWithGoogle();
-  },
-  async withEmailLink(email: string): Promise<EmailLinkRequest> {
-    const returnUrl = `${window.location.origin}/sign-in/finish/`;
-    return (await authStore.adapterNow()).sendEmailLink(email, returnUrl);
   },
   async isReturn(url: string): Promise<boolean> {
     return (await authStore.adapterNow()).isSignInReturn(url);

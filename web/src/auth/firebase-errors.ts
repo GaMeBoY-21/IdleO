@@ -45,6 +45,9 @@ export function firebaseErrorCode(error: unknown): AuthError {
     case "auth/email-already-in-use":
     case "auth/account-exists-with-different-credential":
       return new AuthError("taken", error);
+    case "auth/weak-password":
+    case "auth/password-does-not-meet-requirements":
+      return new AuthError("weak-password", error);
     case "auth/requires-recent-login":
     case "auth/user-token-expired":
       return new AuthError("sign-in-again", error);

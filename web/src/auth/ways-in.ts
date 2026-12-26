@@ -1,10 +1,7 @@
 import { authStore } from "./index";
 
 // Apart from index.ts, so the main script doesn't carry what only phone sign-in and Account's ways in use (ADR 0049).
-import type { EmailLinkRequest, PhoneCodeSent, WayIn } from "./types";
-
-/** Where an email link to add an address brings the person back to (ADR 0068). */
-const LINK_RETURN = "/account/";
+import type { PhoneCodeSent, WayIn } from "./types";
 
 const actions = async () => (await authStore.adapterNow()).waysIn();
 
@@ -21,11 +18,16 @@ export const waysIn = {
   async addGoogle(loginHint: string | null = null): Promise<void> {
     await (await actions()).linkGoogle(loginHint);
   },
-  async addEmail(email: string): Promise<EmailLinkRequest> {
-    return (await actions()).linkEmail(email, `${window.location.origin}${LINK_RETURN}`);
+  /** `linkCode`: what our API gave for the code sent to the new address (ADR 0084). */
+  async addEmail(email: string, linkCode: string): Promise<void> {
+    await (await actions()).linkEmail(email, linkCode);
   },
-  async finishEmail(url: string): Promise<void> {
-    await (await actions()).completeLinkEmail(url);
+  /** Makes this sign-in fresh with a code sent to the account's own email. */
+  async confirmEmail(email: string, linkCode: string): Promise<void> {
+    await (await actions()).confirmEmail(email, linkCode);
+  },
+  async passwordRemoved(): Promise<void> {
+    await (await actions()).passwordRemoved();
   },
   async addPhone(phoneNumber: string): Promise<PhoneCodeSent> {
     return (await actions()).linkPhone(phoneNumber);

@@ -35,7 +35,7 @@ const entries = [...html.matchAll(/<script[^>]*type="module"[^>]*src="\/([^"]+)"
   (match) => match[1]!,
 );
 // The sign-in adapter is the one chunk that src/auth/index.ts imports dynamically: Firebase, or the local mock. The
-// adapter's own actions, loaded only when used (firebase-sign-in, firebase-phone for phone codes and firebase-ways-in for linking), aren't it.
+// adapter's own actions, loaded only when used (firebase-sign-in, firebase-email for codes and passwords, firebase-phone for phone codes and firebase-ways-in for linking), aren't it.
 const adapter = readdirSync(`${dist}assets`)
   .filter((file) => file.endsWith(".js"))
   .flatMap((file) =>
@@ -44,7 +44,8 @@ const adapter = readdirSync(`${dist}assets`)
     ),
   )
   .filter(
-    (file, index, all) => all.indexOf(file) === index && !/^firebase-(sign-in|phone|ways-in)-/.test(file),
+    (file, index, all) =>
+      all.indexOf(file) === index && !/^firebase-(sign-in|email|phone|ways-in)-/.test(file),
   );
 if (entries.length === 0 || adapter.length !== 1) {
   throw new Error(

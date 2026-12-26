@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Me } from "@/api/account";
 import { ApiError } from "@/api/errors";
 import {
+  askForEmailCode,
   askForPhoneCode,
   askPermit,
   moveAccount,
@@ -10,6 +11,7 @@ import {
   usePasskeys,
   useRefreshMe,
   useRemovePasskey,
+  type EmailCodeAsked,
 } from "@/api/ways-in";
 import { useMarkets } from "@/api/markets";
 import { AuthError, type AuthErrorCode, type TakenWayIn, type WayIn } from "@/auth";
@@ -23,6 +25,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { Tag } from "@/components/ui/StatusChip";
 import { ErrorState } from "@/components/ui/States";
+import { CodeForm } from "@/features/sign-in/CodeForm";
+import { codeMessage } from "@/features/sign-in/code-messages";
 import { PhoneForm } from "@/features/sign-in/PhoneForm";
 import { signInMessage } from "@/features/sign-in/messages";
 import { likelyCountry } from "@/lib/countries";
@@ -32,12 +36,15 @@ import { toast } from "@/lib/toast";
 import { passkeysAvailable } from "@/lib/webauthn";
 import { UNDELIVERABLE } from "./words";
 import { ROW } from "./NameRow";
+import { PasswordRow } from "./PasswordRow";
 import { SettingsCard } from "./SettingsCard";
 import { ChangeThemElsewhere, EDITS } from "./WaysInParts";
 
-const NAMES: Record<WayIn, string> = { google: "Google", email: "Email link", phone: "Phone" };
+const NAMES: Record<WayIn, string> = { google: "Google", email: "Email", phone: "Phone" };
 /** Phone only where the build offers it (IDLEO_PHONE_SIGN_IN): one already linked is still shown, to be removed. */
 const PHONE_OFFERED = import.meta.env.IDLEO_PHONE_SIGN_IN !== "off";
+/** A password only where the build offers it (ADR 0084): one already set is still shown, to be removed. */
+const PASSWORDS = import.meta.env.IDLEO_PASSWORD_SIGN_IN !== "off";
 const WAYS: readonly WayIn[] = ["google", "email", "phone"];
 const GMAIL = /@(gmail|googlemail)\.com$/i;
 /** How this session signed in (the token's own word, `signInMethods`), as a way in. */
@@ -45,7 +52,8 @@ const NOW: Record<string, WayIn> = { google: "google", "email-link": "email", ph
 
 type Panel =
   | { kind: "add-phone" | "change-phone" | "add-email" | "change-email" }
-  | { kind: "email-sent"; to: string; change: boolean }
+  | { kind: "email-sent"; to: string }
+  | { kind: "email-code"; to: string; asked: EmailCodeAsked }
   | { kind: "taken"; taken: TakenWayIn };
 
 /** What adding, changing or removing a way in says when the provider refuses it (the sign-in screen's words cover the rest). */
@@ -78,7 +86,7 @@ function say(error: unknown): string {
 }
 
 /**
- * Every way into the account, with Add and Remove (ADR 0068): Google, an email link, a phone. The last way can't go,
+ * Every way into the account, with Add and Remove (ADR 0068): Google, a code to the email, a phone, and the password (ADR 0084). The last way can't go,
  * and the email can be changed, not removed (receipts go there). Removing or changing one needs a fresh sign-in (a
  * passkey does), signs out every other device, and the person is told. A way in that's another account's moves here
  * only if that account is empty and the person proves it's theirs; otherwise support decides.
@@ -93,22 +101,6 @@ export function WaysIn({ me }: { me: Me }) {
   // A permit refused for want of a fresh sign-in: what to try again once a passkey proves it's them.
   const [retry, setRetry] = useState<(() => Promise<void>) | null>(null);
   const held = me.signIn.numberCheck === "support";
-
-  // Back from the link that adds an email: finish linking it here.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (!EDITS || url.searchParams.get("mode") !== "signIn" || !url.searchParams.has("oobCode")) {
-      return;
-    }
-    window.history.replaceState(null, "", url.pathname);
-    void waysIn
-      .finishEmail(url.href)
-      .then(() => {
-        toast({ message: "Email added. You can sign in with it now." });
-        return refreshMe();
-      })
-      .catch((failure: unknown) => setError(say(failure)));
-  }, [refreshMe]);
 
   const run = async (key: string, action: () => Promise<void>) => {
     setError(null);
@@ -271,6 +263,9 @@ export function WaysIn({ me }: { me: Me }) {
             </div>
           );
         })}
+        {me.email && (PASSWORDS || me.signIn.password) && (
+          <PasswordRow me={me} email={me.email} held={held} />
+        )}
         {!EDITS && <ChangeThemElsewhere />}
         {EDITS && panel && (
           <div className="flex flex-col gap-4 py-4">
@@ -282,7 +277,7 @@ export function WaysIn({ me }: { me: Me }) {
                 await refreshMe();
                 toast({ message });
               }}
-              onSent={(to, changing) => setPanel({ kind: "email-sent", to, change: changing })}
+              onNext={setPanel}
               onTaken={(taken) => setPanel({ kind: "taken", taken })}
             />
           </div>
@@ -297,13 +292,14 @@ function PanelBody({
   panel,
   onClose,
   onDone,
-  onSent,
+  onNext,
   onTaken,
 }: {
   panel: Panel;
   onClose: () => void;
   onDone: (message: string) => Promise<void>;
-  onSent: (to: string, change: boolean) => void;
+  /** The email's next step: its code, or the link that was sent. */
+  onNext: (panel: Panel) => void;
   onTaken: (taken: TakenWayIn) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -321,15 +317,29 @@ function PanelBody({
     return (
       <>
         <p className="text-body">
-          We sent a link to <strong className="font-semibold break-all">{panel.to}</strong>.{" "}
-          {panel.change
-            ? "Open it to make it your address: until then, nothing changes."
-            : "Open it in this browser to add the address."}
+          We sent a link to <strong className="font-semibold break-all">{panel.to}</strong>. Open it to make
+          it your address: until then, nothing changes.
         </p>
         <Button variant="ghost" onClick={onClose}>
           Done
         </Button>
       </>
+    );
+  }
+
+  if (panel.kind === "email-code") {
+    return (
+      <CodeForm
+        email={panel.to}
+        asked={panel.asked}
+        submit="Add this email"
+        onConfirmed={async (linkCode) => {
+          await waysIn.addEmail(panel.to, linkCode);
+          await onDone("Email added. You can sign in with it now.");
+        }}
+      >
+        {cancel}
+      </CodeForm>
     );
   }
 
@@ -379,21 +389,20 @@ function PanelBody({
       try {
         if (changing) {
           await waysIn.changeEmail(address);
-          onSent(address, true);
+          onNext({ kind: "email-sent", to: address });
         } else if (GMAIL.test(address)) {
           // A Gmail address is proven by signing in to it with Google (ADR 0068).
           await waysIn.addGoogle(address);
           await onDone("Google added, with its email.");
         } else {
-          await waysIn.addEmail(address);
-          onSent(address, false);
+          onNext({ kind: "email-code", to: address, asked: await askForEmailCode(address) });
         }
       } catch (failure) {
         const taken = takenIn(failure);
         if (taken) {
           onTaken(taken);
         } else {
-          setError(say(failure));
+          setError(changing || failure instanceof AuthError ? say(failure) : codeMessage(failure));
         }
       } finally {
         setBusy(false);
@@ -424,7 +433,7 @@ function PanelBody({
               ? "Send the link"
               : GMAIL.test(email.trim())
                 ? "Continue with Google"
-                : "Email me a link"}
+                : "Email me a code"}
           </Button>
           {cancel}
         </div>

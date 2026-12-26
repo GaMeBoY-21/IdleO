@@ -1,7 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { token } from "./journey-support";
 import { HOST_URL } from "./sites";
-import { API, chooseUsername, expectAccessible, linkTo, region, signIn, watchConsole } from "./support";
+import {
+  API,
+  chooseUsername,
+  expectAccessible,
+  linkTo,
+  region,
+  signIn,
+  signInByCode,
+  watchConsole,
+} from "./support";
 
 /**
  * Access by invitation and the account, on the real stack (ADR 0024, scripts/e2e/agent-online.sh): a new person signs in,
@@ -25,16 +34,9 @@ const NAME = "Asha Rao";
 
 const emailOf = (who: string): string => `${who}@example.com`;
 
-/** Asks the sign-in screen for an email link to this address. */
-async function emailLink(page: Page, who: string) {
-  const form = page.getByTestId("email-form");
-  await form.getByRole("textbox").fill(emailOf(who));
-  await form.getByRole("button").click();
-}
-
 async function firstSignIn(page: Page, who: string) {
   await page.goto("/sign-in/");
-  await emailLink(page, who);
+  await signInByCode(page, emailOf(who));
   // The Terms and privacy notice first, with the age, before anything else; the server keeps the answer.
   await page.waitForURL("**/agree/**");
   await page.getByTestId("agree-terms").check();
@@ -129,7 +131,7 @@ test("a new account enters its invite code, edits its account and signs out", as
   // Signing out, then in again: an active account goes straight to Home, with no code to enter.
   await page.getByTestId("sign-out").filter({ visible: true }).click();
   await page.waitForURL("**/sign-in/**");
-  await emailLink(page, who);
+  await signInByCode(page, emailOf(who));
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
   expect(new URL(page.url()).pathname).not.toBe("/invite/");
   finish();

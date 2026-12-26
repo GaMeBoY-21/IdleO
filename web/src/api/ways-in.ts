@@ -4,9 +4,11 @@ import type { WayIn } from "@/auth";
 import { api, data } from "./client";
 import { ApiError } from "./errors";
 import { keys } from "./queries";
+import type { components } from "./schema.gen";
 
 /**
- * Ways in and passkeys (ADR 0068): our own limit before the provider texts a code, the permit a removal or change needs,
+ * Ways in and passkeys (ADR 0068): a code by email and the password's changes (ADR 0084), our own limit before the provider
+ * texts a code, the permit a removal or change needs,
  * moving a way in off an empty account, and the person's passkeys for a quick fresh sign-in.
  */
 
@@ -38,6 +40,32 @@ async function noContent(call: Promise<{ response: Response; error?: unknown }>)
 /** Asks our own limits whether a code may be sent to this number now (204), before the provider sends it. */
 export function askForPhoneCode(phoneNumber: string): Promise<void> {
   return noContent(api.POST("/v1/public/phone-codes", { body: { phoneNumber, device: deviceId() } }));
+}
+
+/** A code was sent to an email (ADR 0084): the try it's for. */
+export type EmailCodeAsked = components["schemas"]["EmailCodeSent"];
+
+/** Sends a 6-digit code to the email; the same answer whether or not it has an account. */
+export function askForEmailCode(email: string): Promise<EmailCodeAsked> {
+  return data(api.POST("/v1/public/email-codes", { body: { email, device: deviceId() } }));
+}
+
+/** What the right code gives, once: the provider's own code, to finish signing in or adding the email with. */
+export async function confirmEmailCode(asked: EmailCodeAsked, code: string): Promise<string> {
+  const { linkCode } = await data(
+    api.POST("/v1/public/email-codes/{id}/confirm", { params: { path: { id: asked.id } }, body: { code } }),
+  );
+  return linkCode;
+}
+
+/** Says a password was just set at the provider, never the password: every other sign-in ends, and the person is told. */
+export function passwordChosen(): Promise<void> {
+  return noContent(api.PUT("/v1/me/password"));
+}
+
+/** Takes the account's password off, here and at the provider. */
+export function removePassword(): Promise<void> {
+  return noContent(api.DELETE("/v1/me/password"));
 }
 
 /** Asks leave to remove or change a way in: given only after a fresh sign-in, it's used by the next token. */

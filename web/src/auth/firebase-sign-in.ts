@@ -2,7 +2,6 @@ import {
   type Auth,
   browserPopupRedirectResolver,
   GoogleAuthProvider,
-  sendSignInLinkToEmail,
   signInWithEmailLink,
   signInWithPopup,
 } from "firebase/auth";
@@ -19,12 +18,14 @@ export async function signInWithGoogle(auth: Auth): Promise<void> {
   }
 }
 
-export async function sendEmailLink(auth: Auth, email: string, returnUrl: string): Promise<void> {
-  try {
-    await sendSignInLinkToEmail(auth, email, { url: returnUrl, handleCodeInApp: true });
-  } catch (error) {
-    throw firebaseErrorCode(error);
-  }
+/** The sign-in link our API's code stands for (ADR 0084), as the SDK reads one: it needs only these of its parts. */
+export function linkOf(auth: Auth, linkCode: string): string {
+  const parts = new URLSearchParams({
+    mode: "signIn",
+    oobCode: linkCode,
+    apiKey: auth.app.options.apiKey ?? "",
+  });
+  return `https://${auth.app.options.authDomain}/__/auth/action?${parts}`;
 }
 
 export async function completeEmailLink(auth: Auth, email: string, url: string): Promise<void> {

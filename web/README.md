@@ -54,11 +54,12 @@ You need Node 24.21.0 (`.node-version`) and pnpm 12.10.1 (corepack, or `npm i -g
    pnpm install
    pnpm dev
    ```
-3. **Open http://localhost:3000** and sign in with any `@example.com` address; nothing is sent.
+3. **Open http://localhost:3000** and sign in with any `@example.com` address: its code arrives in Mailpit (http://localhost:8025).
    - The address's local part is the user, the same user a `client_credentials` token with that `client_id` gets. That's how to give yourself credit with the `grant-credits` operator command (docs/runbooks/granting-credits.md).
+   - A password works here too, kept as a hash in this browser's cookie for these invented addresses (`src/auth/oidc.ts`).
    - "Continue with Google" signs in `local-google@example.com`.
 
-A production build needs Firebase's settings (`VITE_AUTH=firebase`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`), storage's origin for uploads (`VITE_STORAGE_URL`, R2's endpoint) and `IDLEO_DEPLOYMENT=production`. The build refuses the local sign-in adapter outside `IDLEO_DEPLOYMENT=local`, and refuses an API or storage that isn't https.
+A production build needs Firebase's settings (`VITE_AUTH=firebase`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`), storage's origin for uploads (`VITE_STORAGE_URL`, R2's endpoint) and `IDLEO_DEPLOYMENT=production`. `IDLEO_PASSWORD_SIGN_IN=off` leaves passwords out (ADR 0084), as `IDLEO_PHONE_SIGN_IN=off` leaves out phones. The build refuses the local sign-in adapter outside `IDLEO_DEPLOYMENT=local`, and refuses an API or storage that isn't https.
 
 ## Scripts
 

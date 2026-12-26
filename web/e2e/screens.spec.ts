@@ -4,6 +4,7 @@ import * as publicData from "./fixtures-public";
 import * as credit from "./fixtures-credit";
 import { HOST_URL } from "./sites";
 import {
+  type Answer,
   capture,
   expectAccessible,
   fakeApi,
@@ -11,8 +12,8 @@ import {
   onPhone,
   region,
   signIn,
+  signInByCode,
   words,
-  type Answer,
 } from "./support";
 
 /**
@@ -75,9 +76,9 @@ test.describe("signing in", () => {
   test("sign-in with an invalid address", async ({ page }, info) => {
     await page.goto("/sign-in/");
     const form = page.getByTestId("email-form");
-    await form.getByRole("textbox").fill("not-an-address");
-    await form.getByRole("button").click();
-    await expect(form.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
+    await form.locator('[name="email"]').fill("not-an-address");
+    await form.locator('button[type="submit"]').click();
+    await expect(form.locator('[name="email"]')).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/sign-in\/$/);
     await expectAccessible(page);
     await capture(page, info, "sign-in-invalid-email");
@@ -93,9 +94,7 @@ test.describe("signing in", () => {
       }),
     );
     await page.goto("/sign-in/");
-    const form = page.getByTestId("email-form");
-    await form.getByRole("textbox").fill("asha-new@example.com");
-    await form.getByRole("button").click();
+    await signInByCode(page, "asha-new@example.com");
     await page.waitForURL("**/welcome/");
     await expect(page.getByRole("main")).toContainText("₹500.00");
     await expect(page.getByTestId("choose-what-to-run")).toBeVisible();

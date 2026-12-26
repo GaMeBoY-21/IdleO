@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import * as data from "./fixtures";
-import { fakeApi, keep, linkTo, slowly, snapshot } from "./support";
+import { fakeApi, keep, linkTo, signInByCode, slowly, snapshot } from "./support";
 
 /**
  * Short screen recordings for the review gallery, with invented data (fixtures for the API and storage, the local
@@ -23,9 +23,7 @@ test("sign-in to home on a phone", async ({ page }) => {
   });
   await page.goto("/sign-in/");
   await slowly(page, 800);
-  const email = page.getByTestId("email-form");
-  await email.locator('[name="email"]').pressSequentially("asha@example.com", { delay: 60 });
-  await email.locator('button[type="submit"]').click();
+  await signInByCode(page, "asha@example.com");
   const running = linkTo(page, `/session/?id=${data.running.id}`);
   await expect(running).toBeVisible();
   await slowly(page, 1500);
@@ -74,9 +72,7 @@ test("stopping a session on a phone", async ({ page }) => {
     "/v1/sessions": { json: data.sessionsPage(data.asha.sessions) },
   });
   await page.goto("/sign-in/");
-  const email = page.getByTestId("email-form");
-  await email.locator('[name="email"]').fill("asha@example.com");
-  await email.locator('button[type="submit"]').click();
+  await signInByCode(page, "asha@example.com");
   await page.waitForURL((url) => url.pathname === "/");
   await page.goto(`/session/?id=${data.running.id}`);
   const session = page.getByTestId("session");

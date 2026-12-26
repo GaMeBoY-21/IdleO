@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { laptop, token } from "./journey-support";
 import { HOST_URL } from "./sites";
-import { API, expectAccessible, signIn, words } from "./support";
+import { API, expectAccessible, signIn, signInByCode, words } from "./support";
 
 /**
  * Messages between a renter and a host (ADR 0078), against the real local stack with real agents
@@ -56,9 +56,7 @@ test("a renter messages the host from the session page, and the host replies on 
 
   // The username step, the first name taken.
   await page.goto("/sign-in/");
-  const form = page.getByTestId("email-form");
-  await form.getByRole("textbox").fill(`${talker}@example.com`);
-  await form.getByRole("button").click();
+  await signInByCode(page, `${talker}@example.com`);
   await page.waitForURL("**/username/**");
   const field = page.getByTestId("username");
   await field.fill(taken);

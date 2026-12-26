@@ -78,6 +78,6 @@ web_pid=$!
 until curl -sf "http://localhost:$admin_port/sign-in/" >/dev/null; do sleep 0.2; done
 
 log "measuring every screen"
-(cd web && ADMIN_URL="http://localhost:$admin_port" API_URL="$api" SIGN_IN_URL="$sign_in" SKIP_VISUAL=1 E2E_ADMIN_USER="$user" \
+(cd web && ADMIN_URL="http://localhost:$admin_port" API_URL="$api" SIGN_IN_URL="$sign_in" E2E_MAIL_API="$mail_api" SKIP_VISUAL=1 E2E_ADMIN_USER="$user" \
   CONSOLE_BUDGETS_REPORT="$out/report.json" pnpm exec playwright test --project=console-budgets --reporter=line)
 log "PASS: every screen within its budgets; the figures are in private/console-budgets/report.json"

@@ -40,7 +40,7 @@ export const me = (
   status,
   signInMethods: ["google"],
   // Every way in the account has (ADR 0068): Google and, through it, its email.
-  signIn: { waysIn: ["google", "email"], phoneNumber: null, numberCheck: null },
+  signIn: { waysIn: ["google", "email"], phoneNumber: null, numberCheck: null, password: false },
   createdAt,
   unreadNotifications: 0,
   emailUndeliverable: false,

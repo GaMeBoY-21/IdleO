@@ -1,14 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Info, MailCheck, Smartphone } from "lucide-react";
-import { useLocation, useSearch } from "wouter";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Info, Smartphone } from "lucide-react";
+import { Link, useLocation, useSearch } from "wouter";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { askForEmailCode, type EmailCodeAsked } from "@/api/ways-in";
 import { authProvider, signIn, useAuth } from "@/auth";
+import { emailSignIn } from "@/auth/email";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { destinationAfterSignIn } from "@/features/after-sign-in";
+import { codeMessage } from "./code-messages";
 import { LazyEmailForm } from "./LazyEmailForm";
 import { GoogleMark } from "./GoogleMark";
 import { signInMessage } from "./messages";
+import { asksForPassword, rememberCodeFor, type CodeFor } from "./password-step";
 import { SignInFrame } from "./SignInFrame";
 import { siteLink } from "@/lib/site-links";
 import { useTitle } from "@/lib/title";
@@ -16,6 +20,10 @@ import { useTitle } from "@/lib/title";
 // The phone form, its countries and the provider's phone code load only once someone picks it (ADR 0068), so the
 // sign-in screen's speed budget doesn't carry them.
 const PhoneSignIn = lazy(() => import("./PhoneSignIn").then((module) => ({ default: module.PhoneSignIn })));
+const CodeForm = lazy(() => import("./CodeForm").then((module) => ({ default: module.CodeForm })));
+const ChoosePassword = lazy(() =>
+  import("./ChoosePassword").then((module) => ({ default: module.ChoosePassword })),
+);
 
 /**
  * A phone code signs in on the renter app (ADR 0068), never on the admin site; the host site's first-load budget hasn't room
@@ -24,6 +32,8 @@ const PhoneSignIn = lazy(() => import("./PhoneSignIn").then((module) => ({ defau
  */
 const SITE = import.meta.env.IDLEO_WEB_SITE ?? "app";
 const PHONE = SITE !== "admin" && import.meta.env.IDLEO_PHONE_SIGN_IN !== "off";
+/** A password signs in (ADR 0084) everywhere but the admin site, and where the build has them on. */
+const PASSWORDS = SITE !== "admin" && import.meta.env.IDLEO_PASSWORD_SIGN_IN !== "off";
 
 /** The one muted line under the title: what this site is for. */
 function Lede() {
@@ -36,9 +46,16 @@ function Lede() {
   );
 }
 
+const TITLES: Record<CodeFor, string> = {
+  create: "Create your account",
+  forgot: "Get back in",
+  "sign-in": "Sign in",
+};
+
 /**
- * Sign in with Google, with a link sent by email (ADR 0009), or with a code texted to a phone (ADR 0068). The email
- * link's primary button is the one next step; Google keeps Google's own button style.
+ * Sign in with Google, with an email and a password, with a code sent by email (ADR 0084), or with a code texted to a phone
+ * (ADR 0068). Making an account and a forgotten password are the code too, with "Choose a password" after it. The form's
+ * primary button is the one next step; Google keeps Google's own button style.
  */
 export function SignIn() {
   const auth = useAuth();
@@ -48,17 +65,34 @@ export function SignIn() {
   const next = search.get("next");
   // "Get started" on the website arrives with start=1: a new person, so the screen says so.
   const start = search.get("start") === "1";
-  useTitle("Sign in");
+  // A number that may have a new owner: only a code to the account's email settles it, so nothing else is offered
+  // (ADR 0068).
+  const check = search.get("check");
   const [error, setError] = useState<string | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
   const [phone, setPhone] = useState(false);
+  // What the person picked over the screen's own first offer: a code, or that they forgot their password.
+  const [picked, setPicked] = useState<"sign-in" | "forgot" | null>(null);
+  const [typed, setTyped] = useState("");
+  const [sent, setSent] = useState<{ email: string; asked: EmailCodeAsked } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const arrived = useRef(false);
 
-  // Already signed in (or just signed in with Google): on to the app.
+  const codeFor: CodeFor = picked ?? (start ? "create" : "sign-in");
+  const password = PASSWORDS && picked === null && !start && check !== "email";
+  useTitle(TITLES[codeFor]);
+
+  // Already signed in (or just signed in here): a password first, when one is asked for, then on to the app.
   useEffect(() => {
-    if (auth.status === "signed-in") {
-      void destinationAfterSignIn(client, next).then((to) => navigate(to, { replace: true }));
+    if (auth.status !== "signed-in" || arrived.current) {
+      return;
     }
+    arrived.current = true;
+    void asksForPassword(client)
+      .catch(() => false)
+      .then(async (asks) =>
+        asks ? setChoosing(true) : navigate(await destinationAfterSignIn(client, next), { replace: true }),
+      );
   }, [auth.status, client, next, navigate]);
 
   const withGoogle = async () => {
@@ -72,36 +106,89 @@ export function SignIn() {
     }
   };
 
-  if (sentTo) {
+  const sendCode = async (email: string) => {
+    setError(null);
+    setTyped(email);
+    try {
+      setSent({ email, asked: await askForEmailCode(email) });
+    } catch (failure) {
+      setError(codeMessage(failure));
+    }
+  };
+
+  const withPassword = async (email: string, secret: string) => {
+    setError(null);
+    setTyped(email);
+    try {
+      await emailSignIn.withPassword(email, secret);
+    } catch (failure) {
+      setError(signInMessage(failure));
+    }
+  };
+
+  const pick = (what: "sign-in" | "forgot" | null) => {
+    setError(null);
+    setPicked(what);
+  };
+
+  if (choosing) {
+    return (
+      <Suspense fallback={<SignInFrame title="Choose a password" plain children={null} />}>
+        <ChoosePassword
+          onDone={() =>
+            void destinationAfterSignIn(client, next).then((to) => navigate(to, { replace: true }))
+          }
+        />
+      </Suspense>
+    );
+  }
+
+  if (sent) {
     return (
       <SignInFrame title="Check your email" plain back>
-        <div className="flex flex-col items-center gap-4 text-center">
-          <MailCheck aria-hidden="true" className="size-8 text-live" strokeWidth={1.75} />
-          <p className="text-body">
-            We sent a sign-in link to <strong className="font-semibold break-all">{sentTo}</strong>.
-          </p>
-          <p className="text-small text-ink-subtle">
-            Open it on this device or another one. It works once, within an hour. If it hasn&apos;t arrived in
-            a minute, check your spam folder.
-          </p>
-          <Button variant="secondary" large block onClick={() => setSentTo(null)}>
-            Use a different email
-          </Button>
-        </div>
+        <Suspense fallback={<div className="min-h-64" role="status" aria-label="Loading the code's form" />}>
+          <CodeForm
+            email={sent.email}
+            asked={sent.asked}
+            submit={codeFor === "create" ? "Continue" : "Sign in"}
+            large
+            onConfirmed={async (linkCode) => {
+              rememberCodeFor(codeFor);
+              try {
+                await emailSignIn.withCode(sent.email, linkCode);
+              } catch (failure) {
+                rememberCodeFor(null);
+                throw failure;
+              }
+            }}
+          >
+            <Button variant="ghost" large block onClick={() => setSent(null)}>
+              Use a different email
+            </Button>
+          </CodeForm>
+        </Suspense>
       </SignInFrame>
     );
   }
 
+  const nextPart = next === null ? "" : `next=${encodeURIComponent(next)}`;
   return (
-    <SignInFrame title={start ? "Create your account" : "Sign in"} lede={<Lede />} plain back>
+    <SignInFrame
+      title={TITLES[codeFor]}
+      lede={
+        codeFor === "forgot" ? <>We&apos;ll email you a code. Then you choose a new password.</> : <Lede />
+      }
+      plain
+      back
+    >
       <div className="flex flex-col gap-6">
-        {search.get("check") === "email" && (
+        {check === "email" && (
           <Banner tone="warning">
-            That number hadn&apos;t signed in for a while, so it may have a new owner. Continue with a link to
-            your email.
+            That number hadn&apos;t signed in for a while, so it may have a new owner. Continue with a code
+            sent to your email.
           </Banner>
         )}
-        {search.get("check") === "refused" && (
+        {check === "refused" && (
           <Banner tone="warning">
             This phone number can&apos;t sign in to the account it reached: support found it isn&apos;t that
             account&apos;s number any more. If the account is yours, use its other way in.
@@ -113,22 +200,26 @@ export function SignIn() {
           </Banner>
         )}
         {error && <Banner tone="danger">{error}</Banner>}
-        <Button
-          variant="secondary"
-          large
-          block
-          data-testid="google"
-          busy={google}
-          onClick={() => void withGoogle()}
-        >
-          {!google && <GoogleMark />}
-          Continue with Google
-        </Button>
-        <div className="flex items-center gap-2 text-caption text-ink-subtle" aria-hidden="true">
-          <span className="h-px flex-1 bg-hairline" />
-          or
-          <span className="h-px flex-1 bg-hairline" />
-        </div>
+        {codeFor !== "forgot" && check !== "email" && (
+          <>
+            <Button
+              variant="secondary"
+              large
+              block
+              data-testid="google"
+              busy={google}
+              onClick={() => void withGoogle()}
+            >
+              {!google && <GoogleMark />}
+              Continue with Google
+            </Button>
+            <div className="flex items-center gap-2 text-caption text-ink-subtle" aria-hidden="true">
+              <span className="h-px flex-1 bg-hairline" />
+              or
+              <span className="h-px flex-1 bg-hairline" />
+            </div>
+          </>
+        )}
         {phone ? (
           <>
             <Suspense
@@ -141,29 +232,64 @@ export function SignIn() {
             </Button>
           </>
         ) : (
-          <>
-            <LazyEmailForm
-              label="Email"
-              submit="Email me a sign-in link"
-              onSubmit={async ({ email }) => {
-                setError(null);
-                try {
-                  const result = await signIn.withEmailLink(email);
-                  if (result.kind === "sent") {
-                    setSentTo(email);
+          <div className="flex flex-col gap-2">
+            {password ? (
+              <LazyEmailForm
+                key="password"
+                label="Email"
+                submit="Sign in"
+                defaultEmail={typed}
+                onSubmit={({ email, password: secret }) => withPassword(email, secret ?? "")}
+                onForgot={(email) => {
+                  setTyped(email);
+                  pick("forgot");
+                }}
+                onInstead={async (email) => {
+                  if (email === undefined) {
+                    pick("sign-in");
+                  } else {
+                    await sendCode(email);
                   }
-                } catch (failure) {
-                  setError(signInMessage(failure));
-                }
-              }}
-            />
-            {PHONE && (
+                }}
+              />
+            ) : (
+              <LazyEmailForm
+                key="code"
+                label="Email"
+                submit="Email me a code"
+                defaultEmail={typed}
+                onSubmit={({ email }) => sendCode(email)}
+              />
+            )}
+            {picked !== null && (
+              <Button variant="ghost" large block onClick={() => pick(null)}>
+                Use a password instead
+              </Button>
+            )}
+            {PHONE && codeFor !== "forgot" && check !== "email" && (
               <Button variant="secondary" large block onClick={() => setPhone(true)}>
                 <Smartphone aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Use a phone number
               </Button>
             )}
-          </>
+          </div>
+        )}
+        {PASSWORDS && check !== "email" && (
+          <p className="text-center text-small text-ink-muted">
+            {start ? "Already have an account? " : "New here? "}
+            <Link
+              href={
+                start
+                  ? `/sign-in/${nextPart && `?${nextPart}`}`
+                  : `/sign-in/?start=1${nextPart && `&${nextPart}`}`
+              }
+              className="underline"
+              data-testid="other-start"
+              onClick={() => pick(null)}
+            >
+              {start ? "Sign in" : "Create your account"}
+            </Link>
+          </p>
         )}
         <p className="text-center text-caption text-ink-subtle">
           By continuing you agree to the{" "}
@@ -180,7 +306,7 @@ export function SignIn() {
         {authProvider === "oidc-mock" && (
           <p className="flex items-center justify-center gap-1 text-caption text-ink-tertiary">
             <Info aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
-            Local sign-in: any @example.com address works, and no email is sent.
+            Local sign-in: any @example.com address works, and its codes arrive in Mailpit.
           </p>
         )}
       </div>

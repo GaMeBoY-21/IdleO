@@ -6,16 +6,19 @@ import { Banner } from "@/components/ui/Banner";
 import { buttonClasses } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { destinationAfterSignIn } from "@/features/after-sign-in";
+import { ChoosePassword } from "./ChoosePassword";
 import { LazyEmailForm } from "./LazyEmailForm";
+import { asksForPassword } from "./password-step";
 import { signInMessage } from "./messages";
 import { useTitle } from "@/lib/title";
 import { SignInFrame } from "./SignInFrame";
 
-type Step = { kind: "working" } | { kind: "needs-email" } | { kind: "failed"; message: string };
+type Step =
+  { kind: "working" } | { kind: "needs-email" } | { kind: "password" } | { kind: "failed"; message: string };
 
 /**
- * Where a sign-in link (or the local sign-in server's redirect) lands. Opened on another device, it asks which
- * address the link was sent to, then signs in there.
+ * Where a sign-in link lands (the smoke test's, and any sent before codes, ADR 0084), and the local sign-in server's
+ * redirect. Opened on another device, it asks which address the link was sent to, then signs in there.
  */
 export function FinishSignIn() {
   const [, navigate] = useLocation();
@@ -23,6 +26,8 @@ export function FinishSignIn() {
   const client = useQueryClient();
   const [step, setStep] = useState<Step>({ kind: "working" });
   const started = useRef(false);
+
+  const onward = async () => navigate(await destinationAfterSignIn(client, null), { replace: true });
 
   const finish = async (email: string | null) => {
     try {
@@ -36,7 +41,11 @@ export function FinishSignIn() {
         setStep({ kind: "needs-email" });
         return;
       }
-      navigate(await destinationAfterSignIn(client, null), { replace: true });
+      if (await asksForPassword(client)) {
+        setStep({ kind: "password" });
+        return;
+      }
+      await onward();
     } catch (failure) {
       setStep({ kind: "failed", message: signInMessage(failure) ?? "Something went wrong signing you in." });
     }
@@ -62,13 +71,17 @@ export function FinishSignIn() {
     );
   }
 
+  if (step.kind === "password") {
+    return <ChoosePassword onDone={() => void onward()} />;
+  }
+
   if (step.kind === "failed") {
     return (
       <SignInFrame title="That link didn't work">
         <div className="flex flex-col gap-6">
           <Banner tone="danger">{step.message}</Banner>
           <Link href="/sign-in/" className={buttonClasses("primary", true, true)}>
-            Send a new link
+            Sign in again
           </Link>
         </div>
       </SignInFrame>

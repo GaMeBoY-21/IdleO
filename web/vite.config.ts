@@ -189,6 +189,8 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.IDLEO_WEB_SITE": JSON.stringify(site),
       // Whether phone codes sign in and can be added (ADR 0068): off for production's pilot (ADR 0070).
       "import.meta.env.IDLEO_PHONE_SIGN_IN": JSON.stringify(env.IDLEO_PHONE_SIGN_IN ?? "on"),
+      // Whether a password signs in and can be chosen (ADR 0084).
+      "import.meta.env.IDLEO_PASSWORD_SIGN_IN": JSON.stringify(env.IDLEO_PASSWORD_SIGN_IN ?? "on"),
       // The release real visits' vitals and errors name (ADR 0036).
       "import.meta.env.IDLEO_RELEASE": JSON.stringify(process.env.IDLEO_RELEASE ?? "development"),
     },

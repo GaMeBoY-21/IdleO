@@ -31,6 +31,8 @@ export type AuthErrorCode =
   | "already-linked"
   | "taken"
   | "sign-in-again"
+  | "wrong-password"
+  | "weak-password"
   | "unavailable-locally"
   | "unknown";
 
@@ -46,9 +48,6 @@ export class AuthError extends Error {
 
 /** What finishing a sign-in from a returned URL (an email link, or a redirect) did. */
 export type CompletedSignIn = { kind: "signed-in" } | { kind: "needs-email" };
-
-/** What asking for an email link did: sent, or (the local mock only) signed in at once. */
-export type EmailLinkRequest = { kind: "sent" } | { kind: "redirecting" };
 
 /** A way to sign in, as `GET /v1/me` lists them (ADR 0068). */
 export type WayIn = "google" | "email" | "phone";
@@ -72,6 +71,16 @@ export interface TakenWayIn {
 /** A `taken` refusal with its proof, when the provider gave one back (only the ways-in module makes these). */
 export type TakenError = AuthError & { readonly taken: TakenWayIn };
 
+/** Signing in by email (ADR 0084), at the provider: with the code we sent, or with a password. */
+export interface EmailSignIn {
+  /** Finishes with what our API gave for the right code (`/v1/public/email-codes/{id}/confirm`), once. */
+  withCode(email: string, linkCode: string): Promise<void>;
+  /** `wrong-password` for a wrong password, an unknown email and an account that never proved its email alike. */
+  withPassword(email: string, password: string): Promise<void>;
+  /** Sets the signed-in account's password, or a new one; `sign-in-again` when the sign-in is minutes old. */
+  setPassword(password: string): Promise<void>;
+}
+
 /** What the provider does to text a sign-in code, and to add, change or remove a way in (ADR 0068). */
 export interface PhoneSignIn {
   /** Texts a code to an E.164 number (ADR 0068); our own limits were asked first. */
@@ -81,9 +90,12 @@ export interface PhoneSignIn {
 export interface WaysInActions {
   /** Links another way in to the signed-in account; `taken` comes back as a TakenError when the provider proves it. */
   linkGoogle(loginHint: string | null): Promise<void>;
-  linkEmail(email: string, returnUrl: string): Promise<EmailLinkRequest>;
-  /** Finishes linking an email from the link it sent. */
-  completeLinkEmail(url: string): Promise<void>;
+  /** Adds an email with what our API gave for the code sent to it (ADR 0084). */
+  linkEmail(email: string, linkCode: string): Promise<void>;
+  /** Makes this sign-in fresh again with a code sent to the account's own email, without leaving the page. */
+  confirmEmail(email: string, linkCode: string): Promise<void>;
+  /** After our API took the password off: the sign-in here catches up. */
+  passwordRemoved(): Promise<void>;
   linkPhone(phoneNumber: string): Promise<PhoneCodeSent>;
   /** A new number in place of the old one. */
   changePhone(phoneNumber: string): Promise<PhoneCodeSent>;
@@ -100,7 +112,8 @@ export interface AuthAdapter {
   /** Watches the signed-in user; returns the way to stop. Reports the current state at once. */
   watch(onChange: (state: AuthState) => void): () => void;
   signInWithGoogle(): Promise<void>;
-  sendEmailLink(email: string, returnUrl: string): Promise<EmailLinkRequest>;
+  /** Signing in by email with a code or a password (ADR 0084), loaded only when first used. */
+  email(): Promise<EmailSignIn>;
   /** Finishes a sign-in from the URL the provider sent the person back to; `email` when they've just typed it. */
   completeSignIn(url: string, email: string | null): Promise<CompletedSignIn>;
   /** Whether this URL is one the provider sent back to finish signing in. */

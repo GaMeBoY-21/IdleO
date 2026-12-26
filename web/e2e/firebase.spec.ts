@@ -5,8 +5,8 @@ import { capture, expectAccessible, fakeApi, linkTo, words } from "./support";
 /**
  * The production sign-in adapter, Firebase (ADR 0018), in a real browser: a build with placeholder Firebase
  * settings (scripts/e2e/agent-online.sh serves it at FIREBASE_WEB_URL), with Google's Identity Toolkit answered
- * by fixtures. It covers the screens only that adapter has: the email sent, the link opened on another device,
- * links that have expired or been used, and a blocked popup; and a link that signs the person in.
+ * by fixtures. It covers what only that adapter does: finishing with our code (ADR 0084), refusing a password whose email was
+ * never proved, a link opened on another device, links that have expired or been used, and a blocked popup.
  */
 const firebaseWeb = process.env.FIREBASE_WEB_URL ?? "";
 test.skip(!firebaseWeb, "needs the Firebase build served at FIREBASE_WEB_URL");
@@ -49,20 +49,60 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(data.NOW);
 });
 
-test("the email is sent", async ({ page }, info) => {
-  await toolkit(page, "sendOobCode", 200, {
-    kind: "identitytoolkit#GetOobConfirmationCodeResponse",
-    email: "asha@example.com",
+/** Signs in as a person Firebase knows, whose email it has proved or hasn't. */
+async function firebaseKnows(page: Page, call: string, emailVerified: boolean): Promise<void> {
+  await toolkit(page, call, 200, {
+    idToken: idToken(EMAIL),
+    refreshToken: "fixture-refresh-token",
+    expiresIn: "3600",
+    localId: "fixture-user",
+    email: EMAIL,
   });
+  await toolkit(page, "lookup", 200, {
+    kind: "identitytoolkit#GetAccountInfoResponse",
+    users: [{ localId: "fixture-user", email: EMAIL, emailVerified, providerUserInfo: [] }],
+  });
+}
+
+const signedIn = {
+  "/v1/me": { json: data.me() },
+  "/v1/templates": { json: data.templates },
+  "/v1/wallet": { json: data.asha.wallet },
+  "/v1/sessions": { json: { sessions: [] } },
+};
+
+test("a code by email signs the person in, on the same page", async ({ page }, info) => {
+  await fakeApi(page, signedIn);
+  await firebaseKnows(page, "signInWithEmailLink", true);
   await page.goto("/sign-in/");
-  await page.getByTestId("email-form").getByRole("textbox").fill(EMAIL);
-  await page.getByTestId("email-form").getByRole("button").click();
-  // Sent: the form gives way to the address it went to.
-  await expect(page.getByText(EMAIL)).toBeVisible();
-  await expect(page.getByTestId("email-form")).toHaveCount(0);
-  expect(await page.evaluate((key) => localStorage.getItem(key), EMAIL_KEY)).toBe("asha@example.com");
+  await page.getByTestId("email-form").locator('[name="email"]').fill(EMAIL);
+  await page.getByTestId("code-instead").click();
+  await expect(page.getByTestId("code-form")).toContainText(EMAIL);
   await expectAccessible(page);
-  await capture(page, info, "sign-in-email-sent");
+  await capture(page, info, "sign-in-code");
+  await page.getByTestId("code-form").locator('[name="code"]').fill("123456");
+  await page.getByTestId("code-form").locator('button[type="submit"]').click();
+  await page.waitForURL((url) => url.pathname === "/");
+});
+
+test("a password whose email was never proved hears what a wrong one hears", async ({ page }) => {
+  await fakeApi(page, signedIn);
+  const signIn = async () => {
+    const form = page.getByTestId("email-form");
+    await form.locator('[name="email"]').fill(EMAIL);
+    await form.locator('[name="password"]').fill("a stranger's password");
+    await form.locator('button[type="submit"]').click();
+    await expect(
+      page.getByText(words("That email and password don't match."), { exact: false }),
+    ).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/sign-in/");
+  };
+  await toolkit(page, "signInWithPassword", 400, toolkitError("INVALID_LOGIN_CREDENTIALS"));
+  await page.goto("/sign-in/");
+  await signIn();
+  await page.reload();
+  await firebaseKnows(page, "signInWithPassword", false);
+  await signIn();
 });
 
 test("a link opened on another device asks which address it was sent to", async ({ page }, info) => {
@@ -132,8 +172,8 @@ test("a link opened on another device signs the person in once they confirm thei
     ],
   });
   await page.goto(LINK);
-  await page.getByTestId("email-form").getByRole("textbox").fill(EMAIL);
-  await page.getByTestId("email-form").getByRole("button").click();
+  await page.getByTestId("email-form").locator('[name="email"]').fill(EMAIL);
+  await page.getByTestId("email-form").locator('button[type="submit"]').click();
   // An account that has signed in before lands on its home, whichever of its cards that leads with.
   await page.waitForURL((url) => url.pathname === "/");
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeAttached();
