@@ -31,7 +31,8 @@ jobs:
         working-directory: agent
         run: |
           rustup toolchain install
-          cargo build --release --locked -p agent
+          # As a release is built: a development build refuses production. The key it holds is the public half.
+          cargo build --release --locked -p agent --features release/prod-keys
       - name: Ask production to link it
         run: |
           domain="$(sed -n 's/^IDLEO_DOMAIN=//p' deploy/domain.env)"

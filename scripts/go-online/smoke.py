@@ -252,15 +252,17 @@ def sign_in():
         firebase = Firebase()
         if not CLOSED:
             Person(firebase.sign_in("renter")).let_in(invite)
-        visits = [{"site": site, "url": firebase.link("renter", site), "email": firebase.email("renter")} for site in ("app", "host", "admin")]
-        done = subprocess.run(["node", "scripts/live-sign-in.ts"], cwd=os.path.join(ROOT, "web"), input=json.dumps(visits),
-                              capture_output=True, text=True)
-        for line in done.stdout.splitlines():
-            site, _, problem = line.partition(" ")
-            if problem:
+        # One site at a time, each link made just before it's opened: Firebase may stop taking an address's earlier links
+        # once it has made a newer one.
+        for site in ("app", "host", "admin"):
+            visit = {"site": site, "url": firebase.link("renter", site), "email": firebase.email("renter")}
+            done = subprocess.run(["node", "scripts/live-sign-in.ts"], cwd=os.path.join(ROOT, "web"), input=json.dumps([visit]),
+                                  capture_output=True, text=True)
+            _, _, problem = done.stdout.strip().partition(" ")
+            if done.returncode != 0 or problem:
+                problem = problem or done.stderr.strip()[-400:] or "the browser stopped without saying why"
                 failures.append(site)
             print(f"smoke: {'FAIL' if problem else 'PASS'} signing in on {SITES[site]}{f': {problem}' if problem else ''}", flush=True)
-        expect(done.returncode == 0, done.stderr)
 
     check("signing in on each site", everywhere)
 
