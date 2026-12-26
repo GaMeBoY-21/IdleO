@@ -39,7 +39,7 @@ mkdir -p "$out"
 for program in idleo-agent idleo-hostd idleo-tray idleo-launcher IdleO-Setup IdleO-Setup-Demo; do
   cp "agent/target/$target/release/$program.exe" "$out/"
 done
-cp agent/brand/assets/fonts/LICENSE-Inter.txt agent/brand/assets/fonts/LICENSE-Archivo.txt "$out/"
+cp agent/brand/assets/fonts/LICENSE-Inter.txt "$out/"
 echo "build-windows: $target, $((SECONDS - started)) s"
 for program in idleo-agent idleo-hostd idleo-tray idleo-launcher IdleO-Setup IdleO-Setup-Demo; do
   bytes=$(wc -c <"$out/$program.exe" | tr -d ' ')
