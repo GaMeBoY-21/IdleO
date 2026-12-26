@@ -4,10 +4,12 @@
 use std::fmt;
 use std::sync::Mutex;
 
+mod counting;
 mod fake;
 #[cfg(all(feature = "nvml", any(windows, target_os = "linux")))]
 mod nvml;
 
+pub use counting::CountingGpus;
 pub use fake::{FakeGpus, FakeModel};
 #[cfg(all(feature = "nvml", any(windows, target_os = "linux")))]
 pub use nvml::NvmlGpus;
@@ -25,7 +27,7 @@ pub struct GpuInfo {
     pub driver_version: String,
     /// Highest CUDA version the driver supports, for example `12.8`.
     pub cuda_driver_version: String,
-    /// CUDA compute capability, for example `8.9`.
+    /// CUDA compute capability, for example `8.9`; empty when the driver wouldn't say.
     pub compute_capability: String,
 }
 
@@ -96,7 +98,15 @@ pub trait GpuSource: Send + Sync {
     fn read(&self) -> Result<Vec<GpuReading>, GpuError>;
 }
 
-/// The real GPUs: NVML on Windows and Linux builds with the `nvml` feature.
+/// The real GPUs that may host ([`idleo_release::cards`]): what a host links with, reports and runs jobs on.
+///
+/// # Errors
+/// As [`system`], or if none of this machine's cards may host.
+pub fn hosting() -> Result<CountingGpus, GpuError> {
+    CountingGpus::new(system()?)
+}
+
+/// Every real GPU, whether it may host or not: NVML on Windows and Linux builds with the `nvml` feature.
 ///
 /// # Errors
 /// If NVML can't be loaded or finds no GPU, or this build has no NVML support. There is no

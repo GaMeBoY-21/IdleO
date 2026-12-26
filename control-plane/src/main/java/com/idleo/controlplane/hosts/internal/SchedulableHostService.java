@@ -2,6 +2,7 @@ package com.idleo.controlplane.hosts.internal;
 
 import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.Markets;
+import com.idleo.controlplane.hosts.GpuCards;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -55,10 +56,10 @@ class SchedulableHostService implements SchedulableHosts {
                         from hosts.hosts h
                         left join hosts.host_scores sc on sc.host_id = h.id
                         join hosts.price_listings l on l.host_id = h.id and l.workload_type = 'batch'
-                        join hosts.host_gpus g on g.host_id = h.id and g.gone_at is null
+                        join hosts.host_gpus g on g.host_id = h.id and g.gone_at is null and %s
                         where h.status = 'active' and h.country in (:open) %s
                         order by h.id, g.vram_mb desc, g.gpu_uuid
-                        """.formatted(which))
+                        """.formatted(GpuCards.MAY_HOST, which))
                 .param("now", Timestamp.from(Instant.now(clock)))
                 .param("open", open);
         if (hostIds != null) {

@@ -191,8 +191,8 @@ final class TemplateViews {
 
     /**
      * The GPU memory a model needs, from its size (ADR 0022): {@code baseMb + perGbMb} for each GiB of the upload given
-     * as {@code input}, never below the template's minimum, rounded up to the next GPU class (8, 12, 16 or 24 GB,
-     * asked for as 8,000, 12,000, 16,000 or 24,000 MB). A link's size isn't known: it needs the template's minimum.
+     * as {@code input}, never below the template's minimum, rounded up to the next GPU class
+     * (4, 6, 8, 12, 16 or 24 GB, each asked for as so many thousand MB). A link's size isn't known: it needs the template's minimum.
      */
     record VramFromInputView(String input, int baseMb, int perGbMb) {
 

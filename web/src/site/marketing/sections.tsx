@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
 import { estimateDetail, estimateFor } from "../estimate";
-import { GPU_CLASSES } from "../gpus";
+import { GPU_CLASSES, HOST_CLASSES } from "../gpus";
 import { CONTACT } from "../paths";
 import { typicalPrice, type HourlyRange } from "../pricing";
 import { column, exampleTag, link, primaryButton, secondaryButton } from "../ui";
@@ -362,7 +362,7 @@ export function Estimate({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-small font-medium">Your GPU&apos;s memory</legend>
             <div className="grid grid-cols-4 gap-1 rounded-control border border-hairline bg-surface-1 p-1">
-              {GPU_CLASSES.map((gpu) => (
+              {HOST_CLASSES.map((gpu) => (
                 <label key={gpu.gb} className="mk-segment">
                   <input
                     type="radio"

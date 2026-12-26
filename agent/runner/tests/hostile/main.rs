@@ -167,6 +167,7 @@ impl Harness {
                 max_runtime_secs: job.max_runtime_secs,
                 checkpoint_interval_secs: 0,
                 gpu: job.gpu,
+                visible_gpus: String::new(),
                 entrypoint: Vec::new(),
                 working_dir: String::new(),
                 own_image: false,

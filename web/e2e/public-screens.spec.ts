@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { availability, nobodyOnline } from "./fixtures-public";
+import { availability, classes, nobodyOnline } from "./fixtures-public";
 import * as data from "./fixtures";
 import * as support from "./fixtures-support";
 import { HOST_URL } from "./sites";
@@ -229,9 +229,11 @@ test.describe("pricing", () => {
   test("with no host online says so for every class and shows the typical ranges", async ({ page }) => {
     await fakeApi(page, { "/v1/public/availability": { json: nobodyOnline() } });
     await page.goto("/pricing/");
-    await expect(page.locator("[data-class-row]").getByText(words("None online now"))).toHaveCount(4);
+    await expect(page.locator("[data-class-row]").getByText(words("None online now"))).toHaveCount(
+      classes().length,
+    );
     await expect(priceOf(page, 16)).toHaveText(words("₹9.60–16.80 an hour"));
-    await expect(page.locator('[data-class-row][data-state="typical"]')).toHaveCount(4);
+    await expect(page.locator('[data-class-row][data-state="typical"]')).toHaveCount(classes().length);
     await expectAccessible(page);
   });
 

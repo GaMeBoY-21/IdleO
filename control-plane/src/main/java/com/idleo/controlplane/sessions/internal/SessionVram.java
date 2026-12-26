@@ -27,6 +27,18 @@ final class SessionVram {
                 .orElse(template.minVramMb());
     }
 
+    /**
+     * What a booking that names no size asks for: the size the template's own question starts at, so a caller that leaves it
+     * out gets what the form suggests and never the smallest card allowed (ADR 0085); else {@code needed}.
+     */
+    static int unasked(Template template, int needed) {
+        return template.questions().stream()
+                .filter(Template.Question.GpuMemory.class::isInstance)
+                .map(question -> Math.max(needed, GpuClasses.mb(((Template.Question.GpuMemory) question).defaultGb())))
+                .findFirst()
+                .orElse(needed);
+    }
+
     /** {@code base_mb} plus {@code per_gb_mb} for each GiB, part GiBs counted in proportion and rounded up. */
     static int fromSize(Template.VramFromInput rule, long bytes) {
         long grows = Math.ceilDiv(rule.perGbMb() * bytes, CatalogInputs.GIB);

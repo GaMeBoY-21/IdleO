@@ -2,6 +2,7 @@
 //! and the agent's updater all use these.
 //!
 //! - [`browser`]: opening an address in the person's default browser.
+//! - [`cards`]: which NVIDIA cards may host.
 //! - [`clock`]: whether this machine's clock is too wrong for a secure connection.
 //! - [`keys`]: the release key baked into this build, and what a development build refuses.
 //! - [`blocklist`]: the abuse blocklist as a signed file of its own, and which of two is newer.
@@ -26,6 +27,7 @@
 pub mod apps;
 pub mod blocklist;
 pub mod browser;
+pub mod cards;
 pub mod channel;
 pub mod clock;
 pub mod crash;

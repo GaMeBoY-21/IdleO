@@ -188,7 +188,7 @@ class PriceBandTests {
         assertThat(PriceBands.gpuClassGb(8_188)).isEqualTo(8);
         assertThat(PriceBands.gpuClassGb(12_282)).isEqualTo(12);
         assertThat(PriceBands.gpuClassGb(24_564)).isEqualTo(24);
-        assertThat(PriceBands.gpuClassGb(4_096)).isEqualTo(8);
+        assertThat(PriceBands.gpuClassGb(4_096)).isEqualTo(4);
         assertThat(PriceBands.gpuClassGb(49_000)).isEqualTo(24);
         assertThat(band(List.of(), 8_188)).isEqualTo(new PriceBands.Band(TestRates.inr(8), TestRates.inr(14), 0));
     }

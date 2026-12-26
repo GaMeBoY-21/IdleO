@@ -7,4 +7,5 @@
 !locales
 !api/endings.json
 !api/cuda-drivers.json
+!api/gpu-classes.json
 !api/internet-sites.json

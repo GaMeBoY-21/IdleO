@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { siteContext } from "../../scripts/site/context";
+import { GPU_CLASSES } from "./gpus";
 import { pages, renderPage } from "./render";
 
 const APP = "https://app.example.invalid";
@@ -170,7 +171,7 @@ describe("the public pages", () => {
 
   it("draw the pricing rows at one size whether loading or loaded, with the examples from the catalog", () => {
     const html = all.find(({ page }) => page.path === "/pricing/")!.html;
-    expect(html.match(/data-class-row="/g)).toHaveLength(4);
+    expect(html.match(/data-class-row="/g)).toHaveLength(GPU_CLASSES.length);
     expect(html.match(/data-example=""/g)).toHaveLength(context.examples.length);
     expect(context.examples.length).toBe(2);
     expect(html.match(/class="[^"]*\bh-24\b/g)!.length).toBeGreaterThanOrEqual(6);

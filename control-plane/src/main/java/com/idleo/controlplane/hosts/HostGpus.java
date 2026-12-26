@@ -25,8 +25,8 @@ public interface HostGpus {
     Map<UUID, Map<String, Gpu>> reportedBy(Collection<UUID> hostIds);
 
     /**
-     * The host's largest reported GPU that isn't gone (ties by uuid): the one a session would run on. Empty before its
-     * agent has reported any (ADR 0023).
+     * The host's largest reported GPU that may host ({@link GpuCards}) and isn't gone (ties by uuid): the one a session would run on. Empty before its
+     * agent has reported one (ADR 0023).
      */
     Optional<Gpu> largest(UUID hostId);
 }

@@ -297,6 +297,8 @@
                     <include>endings.json</include>
                     <!-- The NVIDIA driver each CUDA version needs, shared with the agent (ADR 0042). -->
                     <include>cuda-drivers.json</include>
+                    <!-- Which cards may host and the GPU memory classes, shared with everything that lists them (ADR 0085). -->
+                    <include>gpu-classes.json</include>
                     <!-- The sites a job reaches by default, shared with the runner (ADR 0081). -->
                     <include>internet-sites.json</include>
                 </includes>

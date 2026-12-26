@@ -326,7 +326,7 @@ export const templateList: Template[] = [
     description:
       "Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.",
     image: IMAGE,
-    minVramMb: 4_096,
+    minVramMb: 4_000,
     defaultMaxRuntimeSeconds: 3_600,
     maxRuntimeCapSeconds: 14_400,
     typicalRuntimeSeconds: null,
@@ -377,7 +377,7 @@ export const templateList: Template[] = [
         options: [],
         defaultOption: null,
         param: null,
-        choicesGb: [8, 12, 16, 24],
+        choicesGb: [4, 6, 8, 12, 16, 24],
         defaultGb: 8,
       },
     ],
@@ -394,7 +394,7 @@ export const templateList: Template[] = [
     description:
       "Bring your own container image; we check it, run your command (or the image's own) on a GPU, and you get back what it writes to /work/outputs.",
     image: null,
-    minVramMb: 4_096,
+    minVramMb: 4_000,
     defaultMaxRuntimeSeconds: 10_800,
     maxRuntimeCapSeconds: 43_200,
     typicalRuntimeSeconds: null,
@@ -434,7 +434,7 @@ export const templateList: Template[] = [
         options: [],
         defaultOption: null,
         param: null,
-        choicesGb: [8, 12, 16, 24],
+        choicesGb: [4, 6, 8, 12, 16, 24],
         defaultGb: 8,
       },
     ],
@@ -1203,6 +1203,7 @@ export function quote(
     ceilingPerHour: ceiling * 60,
     currency: "INR",
     conversion: null,
+    gpuModels: fitting.map((gpu) => gpu.gpuModel).sort(),
   };
 }
 

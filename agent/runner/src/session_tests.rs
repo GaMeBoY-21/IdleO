@@ -57,6 +57,7 @@ fn start(attempt: i32) -> Start {
             max_runtime_secs: 60,
             checkpoint_interval_secs: 0,
             gpu: false,
+            visible_gpus: String::new(),
             entrypoint: Vec::new(),
             working_dir: String::new(),
             own_image: false,

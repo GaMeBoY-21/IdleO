@@ -100,6 +100,9 @@ fn describe_quote(quote: &QuoteResponse, cap: i64) -> String {
             _ => format!("No GPU that fits is free right now. `{BIN_NAME} gpus` shows what is."),
         },
     ];
+    if !quote.gpu_models.is_empty() {
+        lines.push(format!("They are: {}.", quote.gpu_models.join(", ")));
+    }
     lines.push(if quote.enough_credit {
         format!("You have {} available, which is enough.", money(quote.available_paise))
     } else {
@@ -430,10 +433,11 @@ mod tests {
             currency: "INR".to_owned(),
             conversion: None,
             vram_needed_mb: 8_192,
+            gpu_models: vec!["NVIDIA GeForce RTX 4060 Laptop GPU".to_owned()],
         };
         assert_eq!(
             describe_quote(&quote, 50_000),
-            "It would hold ₹120.00 to start, and can cost at most ₹500.00.\n2 GPUs fit now, at ₹7.20/h–₹10.80/h.\nYou have ₹50.00 available: ₹70.00 short. See Credit in the web app."
+            "It would hold ₹120.00 to start, and can cost at most ₹500.00.\n2 GPUs fit now, at ₹7.20/h–₹10.80/h.\nThey are: NVIDIA GeForce RTX 4060 Laptop GPU.\nYou have ₹50.00 available: ₹70.00 short. See Credit in the web app."
         );
         quote.hosts_fit_now = 0;
         quote.price_per_hour = None;

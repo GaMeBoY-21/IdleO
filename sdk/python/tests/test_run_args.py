@@ -97,7 +97,7 @@ def test_gpu_memory_is_a_class_and_never_less_than_the_template_needs(t):
     assert args.vram_mb(None, t) is None
     assert args.vram_mb(12, t) == 12_000
     assert args.vram_mb(8, t) == 8_000
-    with pytest.raises(errors.UsageError, match="8, 12, 16 or 24"):
+    with pytest.raises(errors.UsageError, match="4, 6, 8, 12, 16, 24"):
         args.vram_mb(10, t)
 
 

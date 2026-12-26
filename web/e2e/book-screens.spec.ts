@@ -115,9 +115,11 @@ test("Fine-tune a model: three plain questions, the best free GPU and its price"
     "aria-pressed",
     "true",
   );
-  // 6 GB is below the smallest class, so the card names no size.
   await expect(yourRequest(page).getByTestId("gpu-card")).toHaveAttribute("data-state", "quoted");
-  await expect(yourRequest(page).getByTestId("gpu-card")).toContainText(words("Best free GPU"));
+  await expect(yourRequest(page).getByTestId("gpu-card")).toContainText(words("Best free 6 GB GPU"));
+  await expect(yourRequest(page).getByTestId("card-names")).toContainText(
+    words("RTX 3060 Laptop, RTX 4080 Laptop"),
+  );
   await expect(yourRequest(page)).toContainText(words("₹3.60–10.80/h"));
   await expect(yourRequest(page)).toContainText(words("₹5.40 is held while it runs. You have ₹462.12."));
   await expectAccessible(page);

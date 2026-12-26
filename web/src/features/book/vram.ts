@@ -1,3 +1,4 @@
+import { classesGb, mbPerGb } from "../../../../api/gpu-classes.json";
 import type { Template } from "@/api/queries";
 import { formatBytes } from "@/lib/bytes";
 
@@ -7,13 +8,17 @@ import { formatBytes } from "@/lib/bytes";
  * the quote, is final.
  */
 
-/** The classes renters choose between, in GB; a class asks for its size in thousands of MB, which every card has. */
-export const GPU_CLASSES_GB = [8, 12, 16, 24] as const;
-export const classMb = (gb: number) => gb * 1_000;
+/** The classes renters choose between, in GB, the server's own list (ADR 0085); a class asks for its size in thousands of
+ *  MB, which every card has. */
+export const GPU_CLASSES_GB: readonly number[] = classesGb;
+export const classMb = (gb: number) => gb * mbPerGb;
 /** The smallest class: a job that needs less fits any GPU here. */
-export const SMALLEST_MB = classMb(GPU_CLASSES_GB[0]);
+export const SMALLEST_MB = classMb(GPU_CLASSES_GB[0]!);
 /** The most memory any GPU here has: above this, nothing fits. */
 export const BIGGEST_MB = classMb(GPU_CLASSES_GB[GPU_CLASSES_GB.length - 1]!);
+
+/** The sizes whose memory the laptop's own screen takes a noticeable part of: the booking says so (ADR 0085). */
+export const isSmallCard = (mb: number) => mb < classMb(8);
 
 const GIB = 1024 ** 3;
 

@@ -22,7 +22,7 @@ export interface ClassRow {
 }
 
 /**
- * The GPUs by class (8, 12, 16, 24 GB): each GPU counts toward the largest class its memory covers; a class's free
+ * The GPUs by class (api/gpu-classes.json): each GPU counts toward the largest class its memory covers; a class's free
  * count is the idle hosts of its GPUs, its price the range of theirs. A class with no GPU online isn't listed, and
  * a GPU below the smallest class is left out. Only what the API said.
  */
@@ -54,7 +54,7 @@ export function classRows(gpus: Gpu[]): ClassRow[] {
 }
 
 /**
- * "GPUs online now", a card with a quiet table: a row for each size (8, 12, 16, 24 GB) with how many are online (a volt dot
+ * "GPUs online now", a card with a quiet table: a row for each size with how many are online (a volt dot
  * for the live ones), how many are free, and their price an hour; a size with none free is dimmed. It is read again every
  * 30 s while the tab is visible, and not at all until the screen has painted. With none online it says so, and nothing is
  * invented.

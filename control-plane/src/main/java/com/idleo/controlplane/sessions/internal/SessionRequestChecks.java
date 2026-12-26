@@ -72,7 +72,7 @@ class SessionRequestChecks implements SessionRequests {
                         () -> ApiProblem.invalid("templateId", "There is no template " + request.templateId() + "."));
         var inputs = inputs(renterId, template, request.inputs(), inputMayWait);
         int needed = SessionVram.needed(template, inputs);
-        int vram = request.vramNeededMb() == null ? needed : request.vramNeededMb();
+        int vram = request.vramNeededMb() == null ? SessionVram.unasked(template, needed) : request.vramNeededMb();
         if (vram < needed) {
             throw ApiProblem.invalid(
                     "vramNeededMb",

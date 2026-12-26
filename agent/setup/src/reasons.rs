@@ -32,8 +32,12 @@ pub const CLICK_HELP: &str = "help";
 
 /// Plugged-in warning.
 pub const ON_BATTERY: &str = "on_battery";
-/// No NVIDIA RTX GPU with 8 GB.
-pub const NO_RTX_GPU: &str = "no_rtx_gpu";
+/// An NVIDIA card older than IdleO takes.
+pub const CARD_TOO_OLD: &str = "card_too_old";
+/// An NVIDIA card with too little memory.
+pub const CARD_TOO_SMALL: &str = "card_too_small";
+/// An NVIDIA card whose driver doesn't say what it can run.
+pub const CARD_UNREADABLE: &str = "card_unreadable";
 /// No NVIDIA GPU is visible: none, or no NVIDIA driver.
 pub const NO_NVIDIA_GPU: &str = "no_nvidia_gpu";
 /// No NVIDIA card at all: only Intel or AMD graphics.
@@ -120,7 +124,7 @@ pub fn disk(free_gb: u64) -> String {
     format!("disk_{free_gb}_gb")
 }
 
-/// A fix screen was shown or fixed: `fix:no_rtx_gpu`.
+/// A fix screen was shown or fixed: `fix:card_too_old`.
 #[must_use]
 pub fn fix(problem: &str) -> String {
     format!("fix:{problem}")
@@ -177,7 +181,9 @@ pub fn examples() -> Vec<String> {
         CLICK_DIAGNOSTICS,
         CLICK_HELP,
         ON_BATTERY,
-        NO_RTX_GPU,
+        CARD_TOO_OLD,
+        CARD_TOO_SMALL,
+        CARD_UNREADABLE,
         NO_NVIDIA_GPU,
         NO_NVIDIA_CARD,
         WINDOWS_S_MODE,
@@ -222,7 +228,9 @@ pub fn examples() -> Vec<String> {
         fix("windows_too_old"),
         fix("driver_too_old"),
         fix("virtualization_off"),
-        fix("no_rtx_gpu"),
+        fix("card_too_old"),
+        fix("card_too_small"),
+        fix("card_unreadable"),
         fix("not_enough_disk"),
         fix("windows_s_mode"),
         fix("arm_laptop"),

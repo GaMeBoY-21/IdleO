@@ -321,6 +321,10 @@ pub struct Spec {
     pub checkpoint_interval_secs: u64,
     /// Whether the job has a GPU (`--gpus all`). False only in a development build, which the runner checks.
     pub gpu: bool,
+    /// The cards the job may see on a machine with more than one, in PCI order, the one it's matched to first ("1" or "1,0",
+    /// as `CUDA_VISIBLE_DEVICES` takes them): a card too old or too small to host is never a job's. Empty is all of them.
+    #[serde(default)]
+    pub visible_gpus: String,
     /// In place of the image's entrypoint when not empty: `["/bin/sh", "-c"]` for a renter's own image run with the command
     /// they typed (ADR 0042). Empty keeps the image's own.
     #[serde(default)]
@@ -737,6 +741,7 @@ mod tests {
                 max_runtime_secs: 600,
                 checkpoint_interval_secs: 300,
                 gpu: true,
+                visible_gpus: "1,0".to_owned(),
                 entrypoint: vec!["/bin/sh".to_owned(), "-c".to_owned()],
                 working_dir: "/app".to_owned(),
                 own_image: true,

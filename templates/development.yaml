@@ -39,7 +39,9 @@ templates:
     description: Bring your model and your examples; you get back a LoRA adapter for your model.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "120s", "--simulate", "fine-tune"]
-    min_vram_mb: 6144
+    # 8 GB on purpose (ADR 0085): its batches were never measured on less, and it uses half precision, which
+    # the GTX 16 cards (6 GB at most) get wrong.
+    min_vram_mb: 8000
     typical_runtime: 120s
     default_max_runtime: 10m
     max_runtime_cap: 15m
@@ -114,7 +116,7 @@ templates:
     description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.
     image: nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:133c78a0575303be34164d0b90137a042172bdf60696af01a3c424ab402d86e2
     args: ["--duration", "90s", "--simulate", "run-code"]
-    min_vram_mb: 4096
+    min_vram_mb: 4000
     typical_runtime: 90s
     default_max_runtime: 10m
     max_runtime_cap: 15m
@@ -141,7 +143,7 @@ templates:
       - param: command
       - gpu_memory: true
         label: GPU memory you need
-        choices_gb: [8, 12, 16, 24]
+        choices_gb: [4, 6, 8, 12, 16, 24]
         default_gb: 8
     params:
       - name: command
@@ -163,7 +165,7 @@ templates:
     name: Use my own image
     description: Bring your own container image; we check it, run your command (or the image's own) on a GPU, and you get back what it writes to /work/outputs.
     own_image: true
-    min_vram_mb: 4096
+    min_vram_mb: 4000
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
@@ -182,7 +184,7 @@ templates:
       - param: command
       - gpu_memory: true
         label: GPU memory you need
-        choices_gb: [8, 12, 16, 24]
+        choices_gb: [4, 6, 8, 12, 16, 24]
         default_gb: 8
     params:
       - name: command

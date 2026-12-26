@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 
 use crate::ipc::{FromPage, Problem, ToPage};
 use crate::steps::{Config, Ending, Engine, Summary, undo, undo_keeping_logs};
-use crate::system::fake::{FakeSystem, LinkGoes, rtx};
+use crate::system::fake::{FakeSystem, LinkGoes, card, rtx};
 use crate::system::{FactsRequest, Latest, Rejected};
 use crate::system::{Gpu, System};
 
@@ -365,13 +365,38 @@ async fn on_battery_asks_to_plug_in_and_carries_on_by_itself_once_it_is() {
 }
 
 #[tokio::test]
-async fn no_rtx_gpu_leaves_nothing_behind() {
+async fn a_4_gb_rtx_3050_and_a_gtx_1650_may_host() {
+    for small in
+        [card("NVIDIA GeForce RTX 3050 Laptop GPU", 4_096, "8.6"), card("NVIDIA GeForce GTX 1650", 4_094, "7.5")]
+    {
+        let system = laptop();
+        *system.gpus.borrow_mut() = VecDeque::from([vec![small.clone()]]);
+        let (ending, screens) = run(&system, &[FromPage::SetUp], false).await;
+        assert_eq!(ending, Ending::Done { pending: true }, "{}", small.name);
+        assert_eq!(fixes(&screens), [], "{}", small.name);
+    }
+}
+
+#[tokio::test]
+async fn a_2_gb_card_is_told_how_much_memory_it_has_and_how_much_is_the_least() {
     let system = laptop();
-    *system.gpus.borrow_mut() =
-        VecDeque::from([vec![Gpu { name: "NVIDIA GeForce GTX 1650".into(), vram_mb: 4_096, driver: "572.16".into() }]]);
+    *system.gpus.borrow_mut() = VecDeque::from([vec![card("NVIDIA GeForce MX450", 2_048, "7.5")]]);
     let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
     assert_eq!(ending, Ending::Undo);
-    assert_eq!(fixes(&screens), [Problem::NoRtxGpu]);
+    assert_eq!(fixes(&screens), [Problem::CardTooSmall]);
+    assert!(screens.iter().any(
+        |s| matches!(s, ToPage::Fix { text, .. } if text.contains("MX450 with 2 GB") && text.contains("4 GB is the least"))
+    ));
+}
+
+#[tokio::test]
+async fn a_gtx_1060_is_too_old_and_leaves_nothing_behind() {
+    let system = laptop();
+    *system.gpus.borrow_mut() = VecDeque::from([vec![card("NVIDIA GeForce GTX 1060 6GB", 6_144, "6.1")]]);
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!(ending, Ending::Undo);
+    assert_eq!(fixes(&screens), [Problem::CardTooOld]);
+    assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { text, .. } if text.contains("GTX 1060 6GB"))));
     let removal = undo(&system, None);
     assert_eq!(removal.problems, Vec::<String>::new());
     assert_eq!(install::leftovers(&system), Vec::<String>::new());

@@ -200,8 +200,9 @@ public final class People {
                 ts(now),
                 ts(now));
         jdbc.update(
-                "insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, first_seen_at, last_reported_at)"
-                        + " values (?, ?, 'NVIDIA GeForce RTX 4060 Laptop GPU', 8188, ?, ?)",
+                "insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, compute_capability, first_seen_at,"
+                        + " last_reported_at)"
+                        + " values (?, ?, 'NVIDIA GeForce RTX 4060 Laptop GPU', 8188, '8.9', ?, ?)",
                 host,
                 "GPU-" + marker,
                 ts(now),

@@ -663,6 +663,8 @@ scheduling:
   # The price range suggested to a host when fewer than 3 other active hosts have its GPU model (ADR 0023), by
   # GPU memory class in GB, in paise a minute: 1 paisa a minute is ₹0.60 an hour.
   price-band-defaults:
+    4: { low-paise-per-min: 4, high-paise-per-min: 7 }
+    6: { low-paise-per-min: 6, high-paise-per-min: 11 }
     8: { low-paise-per-min: 8, high-paise-per-min: 14 }
     12: { low-paise-per-min: 12, high-paise-per-min: 20 }
     16: { low-paise-per-min: 16, high-paise-per-min: 28 }

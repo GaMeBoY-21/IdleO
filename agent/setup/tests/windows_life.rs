@@ -99,8 +99,12 @@ impl System for Laptop {
     }
 
     fn gpus(&self) -> Result<Vec<Gpu>, String> {
-        let driver = "616.02".to_owned();
-        Ok(vec![Gpu { name: "NVIDIA GeForce RTX 4080 Laptop GPU".into(), vram_mb: 12_282, driver }])
+        Ok(vec![Gpu {
+            name: "NVIDIA GeForce RTX 4080 Laptop GPU".into(),
+            vram_mb: 12_282,
+            driver: "616.02".into(),
+            compute_capability: "8.9".into(),
+        }])
     }
 
     fn nvidia_card(&self) -> bool {

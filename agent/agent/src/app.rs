@@ -263,8 +263,8 @@ async fn self_test_command(config: &Config, options: SelfTestOptions) -> ExitCod
     let gpus: Arc<dyn GpuSource> = if fake || !cfg!(windows) {
         Arc::new(FakeGpus::new(1, &FakeModel::default()))
     } else {
-        match telemetry::system() {
-            Ok(source) => Arc::from(source),
+        match telemetry::hosting() {
+            Ok(source) => Arc::new(source),
             Err(e) => return fail(exit::GPU, &e),
         }
     };
@@ -323,8 +323,8 @@ async fn link_command(
             tracing::warn!(count, model = %model.name, vram_mb = model.vram_mb, "using fake GPUs, as asked by --fake-gpu");
             Box::new(FakeGpus::new(count, &model))
         }
-        None => match telemetry::system() {
-            Ok(source) => source,
+        None => match telemetry::hosting() {
+            Ok(source) => Box::new(source),
             Err(e) => return fail(exit::GPU, &e),
         },
     };
@@ -479,6 +479,20 @@ async fn run_command(
     }
     // How much of the owner's upload a job may use: half of what the self-test last measured, never under the config's floor.
     let upload_cap = crate::fair_use::UploadCap::load(&config.data_dir, config.min_upload_kbps);
+    let mut visible_gpus = None;
+    let gpus: Arc<dyn GpuSource> = match fake_gpu {
+        Some((count, model)) => {
+            tracing::warn!(count, model = %model.name, vram_mb = model.vram_mb, "using fake GPUs, as asked by --fake-gpu");
+            Arc::new(FakeGpus::new(count, &model))
+        }
+        None => match telemetry::hosting() {
+            Ok(source) => {
+                visible_gpus = source.visible().map(str::to_owned);
+                Arc::new(source)
+            }
+            Err(e) => return fail(exit::GPU, &e),
+        },
+    };
     let containers: Option<Arc<ContainerRunner>> = match container_runner {
         Some(spec) => {
             let Some(container) = spec.strip_prefix("docker:").filter(|name| !name.is_empty()) else {
@@ -496,7 +510,9 @@ async fn run_command(
         // A real host on Windows: its own distribution, through wsl.exe (ADR 0035).
         None if !fake_gpu_given && !dev_runner && cfg!(windows) => Updater::current_distro(&Layout::for_user())
             .and_then(|version| ContainerRunner::wsl(&idleo_release::manifest::distro_name(&version)).ok())
-            .map(|runner| Arc::new(runner.with_upload_cap(Arc::clone(&upload_cap)))),
+            .map(|runner| {
+                Arc::new(runner.with_upload_cap(Arc::clone(&upload_cap)).with_visible_gpus(visible_gpus.as_deref()))
+            }),
         None => None,
     };
     let runner: Option<Arc<dyn SessionRunner>> = if dev_runner {
@@ -504,16 +520,6 @@ async fn run_command(
         Some(Arc::new(DevRunner))
     } else {
         containers.clone().map(|runner| runner as Arc<dyn SessionRunner>)
-    };
-    let gpus: Arc<dyn GpuSource> = match fake_gpu {
-        Some((count, model)) => {
-            tracing::warn!(count, model = %model.name, vram_mb = model.vram_mb, "using fake GPUs, as asked by --fake-gpu");
-            Arc::new(FakeGpus::new(count, &model))
-        }
-        None => match telemetry::system() {
-            Ok(source) => Arc::from(source),
-            Err(e) => return fail(exit::GPU, &e),
-        },
     };
     let real_disk: Arc<dyn FreeDisk> = match fake_free_disk_mb {
         Some(mb) => {

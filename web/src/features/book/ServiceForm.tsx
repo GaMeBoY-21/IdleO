@@ -13,6 +13,7 @@ import { Budget } from "./Budget";
 import { forgetDraft, keptUploads, saveDraft } from "./draft";
 import { FlowGroup } from "./FlowGroup";
 import { bookSchema, inputGiven, modelBytes, toRequest, type BookValues } from "./form";
+import { CardNames } from "./CardNames";
 import { GpuCard, memoryNeeded, tooBig } from "./GpuCard";
 import { ModelLine } from "./ModelLine";
 import { fieldOf } from "./params";
@@ -195,6 +196,7 @@ export function ServiceForm({
         typicalMinutes={typicalMinutes}
         laptop={laptop}
       />
+      <CardNames quote={quotable ? quote : null} />
       {conversion && <Conversion {...conversion} />}
       {memoryNeeded(quote, vram) <= BIGGEST_MB && (
         <ModelLine template={template} values={values} uploads={uploads} />

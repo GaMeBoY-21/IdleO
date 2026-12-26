@@ -10,7 +10,7 @@ public interface SchedulableHosts {
 
     /**
      * An active host listed for batch work, and the GPU a session would run on: its largest reported GPU
-     * that isn't gone (ties by uuid).
+     * that may host ({@link GpuCards}) and isn't gone (ties by uuid).
      *
      * @param price its price an hour, in its owner's currency (ADR 0066)
      * @param country its owner's country: for matching only, never shown to a renter

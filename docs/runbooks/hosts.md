@@ -103,6 +103,8 @@ Pausing, renaming, removing and the disk kept free are the owner's, from the web
 
 | GPU memory class | Low | High | An hour |
 | --- | --- | --- | --- |
+| 4 GB | 4 | 7 | ₹2.40 to ₹4.20 |
+| 6 GB | 6 | 11 | ₹3.60 to ₹6.60 |
 | 8 GB | 8 | 14 | ₹4.80 to ₹8.40 |
 | 12 GB | 12 | 20 | ₹7.20 to ₹12.00 |
 | 16 GB | 16 | 28 | ₹9.60 to ₹16.80 |

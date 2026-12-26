@@ -30,6 +30,7 @@ const quote = (overrides: Partial<Quote> = {}): QuoteState => ({
     ceilingPerHour: 1_080,
     currency: "INR",
     vramNeededMb: 12_000,
+    gpuModels: ["NVIDIA GeForce RTX 4080 Laptop GPU"],
     ...overrides,
   },
 });
@@ -107,7 +108,7 @@ describe("the GPU card", () => {
   });
 
   it("names no size when the job needs less than the smallest class, which every GPU here has", () => {
-    render(<GpuCard quote={quote({ vramNeededMb: 6_144 })} vramMb={6_144} typicalMinutes={null} laptop />);
+    render(<GpuCard quote={quote({ vramNeededMb: 1_024 })} vramMb={1_024} typicalMinutes={null} laptop />);
     expect(screen.getByText("Best free GPU")).toBeInTheDocument();
   });
 

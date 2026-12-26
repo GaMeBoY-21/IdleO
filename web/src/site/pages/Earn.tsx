@@ -8,7 +8,7 @@ import {
   priceHint,
 } from "../calculator";
 import type { HourlyRange } from "../pricing";
-import { GPU_CLASSES } from "../gpus";
+import { HOST_CLASSES } from "../gpus";
 import { HOST_PATH, HOST_QUESTIONS_SHORT, HOST_SHARE } from "../marketing/content";
 import { CurrencyChoice, OpenCountries } from "../marketing/countries";
 import { Actions, Faq, FinalCall, Hero, Sandbox, SectionHead, Story } from "../marketing/sections";
@@ -133,7 +133,7 @@ export function Earn({
             <label className="block text-small font-medium">
               Your GPU's memory
               <select id="calc-class" defaultValue="12" className={field}>
-                {GPU_CLASSES.map((gpu) => (
+                {HOST_CLASSES.map((gpu) => (
                   <option key={gpu.gb} value={gpu.gb}>
                     {gpu.gb} GB
                   </option>

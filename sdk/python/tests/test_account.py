@@ -38,6 +38,7 @@ def test_a_quote_sends_what_a_booking_would_and_books_nothing(fake, tmp_path):
         "availablePaise": 5000,
         "enoughCredit": False,
         "hostsFitNow": 2,
+        "gpuModels": ["NVIDIA GeForce RTX 4060 Laptop GPU"],
         "ceilingPaisePerMin": 20,
         "vramNeededMb": 8192,
         "pricePaisePerMin": {"min": 12, "max": 18},

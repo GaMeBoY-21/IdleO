@@ -20,6 +20,8 @@ const hour = (paisePerMin: number) => paisePerMin * 60;
 const typical = (low: number, high: number): Range => ({ min: hour(low), max: hour(high) });
 
 export const classes = (): ClassAnswer[] => [
+  { gpuMemoryGb: 4, online: false, livePricePaisePerHour: null, typicalPricePaisePerHour: typical(4, 7) },
+  { gpuMemoryGb: 6, online: false, livePricePaisePerHour: null, typicalPricePaisePerHour: typical(6, 11) },
   { gpuMemoryGb: 8, online: true, livePricePaisePerHour: null, typicalPricePaisePerHour: typical(8, 14) },
   {
     gpuMemoryGb: 12,

@@ -431,7 +431,7 @@ class SessionInputTests {
                                         "model", Map.of("url", "https://huggingface.co/me/model"),
                                         "data", Map.of("url", "https://example.com/train.jsonl")))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.vramNeededMb").value(6_144));
+                .andExpect(jsonPath("$.vramNeededMb").value(8_000));
     }
 
     @Test

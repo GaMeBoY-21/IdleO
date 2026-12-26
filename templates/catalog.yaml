@@ -57,13 +57,13 @@
 #                          the screen's time and price), sets: { <param>: <value> } }. The booking keeps
 #                          the chosen option's id, so Run again asks the same way
 #     - param: <name>      a basic parameter; every basic parameter is asked exactly once
-#     - gpu_memory: true   the GPU memory the job needs, with label, help, choices_gb (from 8, 12, 16, 24)
-#                          and default_gb
+#     - gpu_memory: true   the GPU memory the job needs, with label, help, choices_gb (from api/gpu-classes.json)
+#                          and default_gb, which a booking that names no size asks for too
 #   budget_chips           optional: the spending caps the booking screen offers, in paise, rising; the
 #   default_budget         screen adds "Other amount". Both or neither
 #   vram_from_input        optional: { input, base_mb, per_gb_mb }. When that input is an upload, the GPU
 #                          memory needed is base_mb plus per_gb_mb for each GiB of it, never below
-#                          min_vram_mb, rounded up to a GPU class (8, 12, 16, 24 GB). A link's size isn't
+#                          min_vram_mb, rounded up to a GPU class (api/gpu-classes.json). A link's size isn't
 #                          known, so it needs min_vram_mb
 #   you_get                optional: what the renter gets back, in a few words, for the booking screen's
 #                          summary ("adapter_model.safetensors and its training log")
@@ -117,7 +117,7 @@ templates:
     name: Use my own image
     description: Bring your own container image; we check it, run your command (or the image's own) on a GPU, and you get back what it writes to /work/outputs.
     own_image: true
-    min_vram_mb: 4096
+    min_vram_mb: 4000
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
@@ -136,7 +136,7 @@ templates:
       - param: command
       - gpu_memory: true
         label: GPU memory you need
-        choices_gb: [8, 12, 16, 24]
+        choices_gb: [4, 6, 8, 12, 16, 24]
         default_gb: 8
     params:
       - name: command

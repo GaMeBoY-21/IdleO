@@ -93,6 +93,8 @@ suites_for_path() {
     proto/*) echo proto agent control-plane e2e ;;
     # The API contract is read by the control plane, both clients and the web app.
     api/cuda-drivers.json) echo agent control-plane e2e ;;
+    # Which cards may host and the GPU memory classes: read by everything that lists them.
+    api/gpu-classes.json) echo agent cli control-plane sdk web e2e ;;
     api/*) echo control-plane cli sdk web e2e ;;
     templates/*) echo control-plane web e2e ;;
     locales/*) echo control-plane web agent ;;

@@ -100,6 +100,8 @@ class QuoteController {
      *     called
      * @param pricePerHour {@code pricePaisePerMin} an hour, exactly, and {@code ceilingPerHour} the ceiling
      * @param conversion the rates used, when a host that fits is paid in another currency
+     * @param gpuModels the names of the graphics cards of those hosts, each once: any of them may run the job, and a
+     *     renter sees which before booking (ADR 0085)
      * @param vramNeededMb the GPU memory the booking would ask for: the renter's, or what the template and the size of
      *     the renter's uploaded model need (ADR 0022)
      */
@@ -114,7 +116,8 @@ class QuoteController {
             String currency,
             @Nullable HourlyRange pricePerHour,
             long ceilingPerHour,
-            @Nullable QuoteConversion conversion) {}
+            @Nullable QuoteConversion conversion,
+            List<String> gpuModels) {}
 
     @PostMapping
     QuoteResponse create(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody CreateSessionRequest request) {
@@ -153,7 +156,12 @@ class QuoteController {
                 ceiling.perHour().minorUnits(),
                 conversion(
                         terms.quote(),
-                        fit.stream().map(SchedulableHosts.Candidate::price).toList()));
+                        fit.stream().map(SchedulableHosts.Candidate::price).toList()),
+                fit.stream()
+                        .map(SchedulableHosts.Candidate::gpuModel)
+                        .distinct()
+                        .sorted()
+                        .toList());
     }
 
     private static @Nullable QuoteConversion conversion(ExchangeRates.Quote quote, List<HourlyPrice> hosts) {

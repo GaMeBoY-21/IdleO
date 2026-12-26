@@ -1,6 +1,7 @@
 import { COMMISSION_PERCENT } from "@/lib/hosting";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { GPU_CLASSES } from "../gpus";
 import { exampleTag } from "../ui";
 import { order } from "./sections";
 
@@ -81,8 +82,8 @@ export function BookingPanel() {
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-1 rounded-control border border-hairline bg-surface-1 p-1 text-small">
-        {[8, 12, 16, 24].map((gb) => (
+      <div className="grid grid-cols-6 gap-1 rounded-control border border-hairline bg-surface-1 p-1 text-small">
+        {GPU_CLASSES.map(({ gb }) => (
           <span
             key={gb}
             className={cn(

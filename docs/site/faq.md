@@ -55,4 +55,4 @@ A host keeps 80% of what renters pay for their sessions, and we keep 20%. Payout
 
 ## Which GPUs can I get?
 
-GPUs with 8, 12, 16 and 24 GB of memory. [What each can run](/gpus/) lists the usual cards, with what each class typically manages.
+GPUs with 4, 6, 8, 12, 16 and 24 GB of memory. On the 4 and 6 GB ones, part of the memory is used by the laptop itself. [What each can run](/gpus/) lists the usual cards, with what each class typically manages.

@@ -10,7 +10,7 @@ use crate::api::{
 use crate::cli::{CreditArgs, CreditCommand, NotificationsArgs, TemplatesArgs, TemplatesCommand};
 use crate::context::Context;
 use crate::error::{CliError, Result};
-use crate::gpu_class::{CLASSES_GB, class_of};
+use crate::gpu_class::{class_of, classes_gb};
 use crate::money::{format_money, format_per_hour};
 use crate::table::table;
 use crate::time::ago;
@@ -161,7 +161,7 @@ fn describe(template: &TemplateResponse) -> String {
 pub async fn gpus(ctx: &Context) -> Result<()> {
     let available: Availability = ctx.client.get("/v1/availability", &[]).await?;
     ctx.result(&available, || {
-        let rows: Vec<Vec<String>> = CLASSES_GB
+        let rows: Vec<Vec<String>> = classes_gb()
             .iter()
             .map(|gb| {
                 let cards: Vec<_> = available.gpus.iter().filter(|gpu| class_of(gpu.vram_mb) == Some(*gb)).collect();

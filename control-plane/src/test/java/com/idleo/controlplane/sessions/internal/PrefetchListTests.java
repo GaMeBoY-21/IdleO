@@ -23,7 +23,7 @@ class PrefetchListTests {
                 .filter(image -> image.image().contains("idleo/pytorch@"))
                 .findFirst()
                 .orElseThrow();
-        assertThat(job.minVramMb()).isEqualTo(4096);
+        assertThat(job.minVramMb()).isEqualTo(4000);
     }
 
     @Test
@@ -35,7 +35,7 @@ class PrefetchListTests {
         // templates
         // (the long run, the echo) on the same image, which don't count.
         assertThat(images).hasSize(1);
-        assertThat(images.getFirst().minVramMb()).isEqualTo(4096);
+        assertThat(images.getFirst().minVramMb()).isEqualTo(4000);
     }
 
     @Test

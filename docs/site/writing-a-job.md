@@ -13,7 +13,7 @@ A job is your code, running on someone else's GPU, inside a sealed container. **
 - You are a normal user, not root. The system is read-only. The one place you can write, other than a 1 GiB `/tmp`, is `/work`, a scratch disk of the size the service shows. Everything in it is deleted when the session ends.
 - There is no compiler and no `sudo`. Debuggers (`gdb`, `strace`), `perf`, containers inside your job and `io_uring` don't work either: the sandbox refuses the system calls they need, with "operation not permitted".
 - The network is **HTTPS (port 443) and HTTP (port 80) to the sites on your job's list, and nothing else**. You can't reach the host's home network, the host's computer, or other renters. Nothing can connect in to you. There is no IPv6. See "What your job can reach" below.
-- One GPU, and the memory you chose. Memory, CPU and process counts have limits; going over memory ends the session with "out of memory".
+- One GPU, and the memory you chose. On a laptop, Windows and its screen use part of that memory, which you notice most on a 4 or 6 GB card. A GTX 16 card (they have 4 or 6 GB) can give NaNs in half precision (fp16): use full precision there, or ask for 8 GB. Memory, CPU and process counts have limits; going over memory ends the session with "out of memory".
 
 ## What your job can reach
 

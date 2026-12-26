@@ -23337,6 +23337,10 @@ components:
           type: string
         enoughCredit:
           type: boolean
+        gpuModels:
+          type: array
+          items:
+            type: string
         holdPaise:
           type: integer
           format: int64
@@ -23360,6 +23364,7 @@ components:
       - ceilingPerHour
       - currency
       - enoughCredit
+      - gpuModels
       - holdPaise
       - hostsFitNow
       - vramNeededMb

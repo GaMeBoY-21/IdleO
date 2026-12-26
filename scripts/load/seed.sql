@@ -80,8 +80,8 @@ select id, pg_temp.id('load-user', (n / 2) % :renters), 'Load laptop ' || n, 'ac
        85, 20, 'windows' from fleet;
 insert into hosts.host_certificates (serial, host_id, fingerprint_sha256, not_before, not_after, created_at)
 select serial, id, decode(fingerprint, 'hex'), now() - interval '1 hour', now() + interval '60 days', now() from fleet;
-insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, driver_version, first_seen_at, last_reported_at)
-select id, gpu, model, vram_mb, '577.00', now(), now() from fleet;
+insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, driver_version, compute_capability, first_seen_at, last_reported_at)
+select id, gpu, model, vram_mb, '577.00', '8.9', now(), now() from fleet;
 -- The hour's price is written here: the trigger that works it out is off, like every other, while this seeds.
 insert into hosts.price_listings (host_id, workload_type, price_paise_per_min, price_per_hour, created_at, updated_at)
 select id, 'batch', price, price * 60, now(), now() from fleet;

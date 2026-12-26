@@ -4,7 +4,8 @@
     uv run python scripts/generate.py --check   fail if what's committed differs from what the contract makes
 
 The models come from ../../api/openapi.yaml (without /admin/v1, which no client of ours calls); the exception classes
-come from ../../api/problems.json, the catalog the clients share (docs/api/problems.md).
+come from ../../api/problems.json, the catalog the clients share (docs/api/problems.md); the GPU memory classes from
+../../api/gpu-classes.json.
 """
 
 from __future__ import annotations
@@ -121,8 +122,24 @@ def errors() -> str:
     return "\n".join(lines)
 
 
+def gpu_classes() -> str:
+    rule = json.loads((ROOT / "api" / "gpu-classes.json").read_text())
+    return "\n".join(
+        [
+            HEADER.format(source="api/gpu-classes.json").rstrip(),
+            '"""The GPU memory classes renters choose between (ADR 0085)."""',
+            "",
+            "#: The classes, in GB, smallest first.",
+            f"GPU_CLASSES_GB = {tuple(rule['classesGb'])!r}",
+            "#: What a class asks for, for each of its GB.",
+            f"MB_PER_GB = {rule['mbPerGb']}",
+            "",
+        ]
+    )
+
+
 def files() -> dict[Path, str]:
-    return {OUT / "models.py": models(), OUT / "errors.py": errors()}
+    return {OUT / "models.py": models(), OUT / "errors.py": errors(), OUT / "gpu_classes.py": gpu_classes()}
 
 
 def main() -> int:

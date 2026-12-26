@@ -52,14 +52,18 @@ impl GpuSource for NvmlGpus {
         (0..count)
             .map(|index| {
                 let device = self.0.device_by_index(index).map_err(nvml_error("GPU"))?;
-                let capability = device.cuda_compute_capability().map_err(nvml_error("compute capability"))?;
+                // Empty when the driver won't say: that card doesn't count, and another in the same machine still may.
+                let compute_capability = device
+                    .cuda_compute_capability()
+                    .map(|capability| format!("{}.{}", capability.major, capability.minor))
+                    .unwrap_or_default();
                 Ok(GpuInfo {
                     uuid: device.uuid().map_err(nvml_error("GPU uuid"))?,
                     name: device.name().map_err(nvml_error("GPU name"))?,
                     vram_mb: megabytes(device.memory_info().map_err(nvml_error("GPU memory"))?.total),
                     driver_version: driver_version.clone(),
                     cuda_driver_version: cuda_driver_version.clone(),
-                    compute_capability: format!("{}.{}", capability.major, capability.minor),
+                    compute_capability,
                 })
             })
             .collect()

@@ -28,6 +28,8 @@ class PublicAvailabilityTests {
             Duration.ofMinutes(10),
             Duration.ZERO,
             Map.of(
+                    4, new SchedulingProperties.BandDefault(4, 7),
+                    6, new SchedulingProperties.BandDefault(6, 11),
                     8, new SchedulingProperties.BandDefault(8, 14),
                     12, new SchedulingProperties.BandDefault(12, 20),
                     16, new SchedulingProperties.BandDefault(16, 28),
@@ -46,7 +48,7 @@ class PublicAvailabilityTests {
 
         assertThat(rows)
                 .extracting(PublicAvailability.PublicClassAvailability::gpuMemoryGb)
-                .containsExactly(8, 12, 16, 24);
+                .containsExactly(4, 6, 8, 12, 16, 24);
         assertThat(rows).allSatisfy(row -> {
             assertThat(row.online()).isFalse();
             assertThat(row.livePricePaisePerHour()).isNull();
@@ -57,12 +59,12 @@ class PublicAvailabilityTests {
     void oneOrTwoHostsAreOnlineButTheirPricesAreNotShown() {
         var rows = rows(Map.of(12, List.of(10), 16, List.of(20, 30)));
 
-        assertThat(rows.get(1).online()).isTrue();
-        assertThat(rows.get(1).livePricePaisePerHour()).isNull();
-        assertThat(rows.get(2).online()).isTrue();
-        assertThat(rows.get(2).livePricePaisePerHour()).isNull();
+        assertThat(rows.get(3).online()).isTrue();
+        assertThat(rows.get(3).livePricePaisePerHour()).isNull();
+        assertThat(rows.get(4).online()).isTrue();
+        assertThat(rows.get(4).livePricePaisePerHour()).isNull();
         // What is shown instead is the class's typical range, from configuration, an hour.
-        assertThat(rows.get(1).typicalPricePaisePerHour())
+        assertThat(rows.get(3).typicalPricePaisePerHour())
                 .isEqualTo(new PublicAvailability.HourlyPriceRange(720, 1_200));
     }
 
@@ -70,7 +72,7 @@ class PublicAvailabilityTests {
     void fromThreeHostsTheLivePriceRangeAnHourAppears() {
         var rows = rows(Map.of(12, List.of(12, 18, 15)));
 
-        assertThat(rows.get(1).livePricePaisePerHour()).isEqualTo(new PublicAvailability.HourlyPriceRange(720, 1_080));
+        assertThat(rows.get(3).livePricePaisePerHour()).isEqualTo(new PublicAvailability.HourlyPriceRange(720, 1_080));
     }
 
     @Test
@@ -78,7 +80,7 @@ class PublicAvailabilityTests {
         assertThat(PublicAvailability.classOf(8_188)).isEqualTo(8);
         assertThat(PublicAvailability.classOf(12_282)).isEqualTo(12);
         assertThat(PublicAvailability.classOf(24_564)).isEqualTo(24);
-        assertThat(PublicAvailability.classOf(6_144))
+        assertThat(PublicAvailability.classOf(2_048))
                 .as("too small for any session")
                 .isNull();
     }

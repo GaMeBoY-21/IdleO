@@ -118,6 +118,10 @@ pub fn environment(plan: &Plan) -> BTreeMap<String, String> {
         env.insert("SESSION_RESUME_DIR".to_owned(), format!("{WORK}/resume"));
     }
     env.insert("HOME".to_owned(), WORK.to_owned());
+    if !plan.spec.visible_gpus.is_empty() && plan.spec.visible_gpus.bytes().all(|b| b.is_ascii_digit() || b == b',') {
+        env.insert("CUDA_DEVICE_ORDER".to_owned(), "PCI_BUS_ID".to_owned());
+        env.insert("CUDA_VISIBLE_DEVICES".to_owned(), plan.spec.visible_gpus.clone());
+    }
     // Without it a job's prints wait in a buffer, and the renter's live log arrives in lumps.
     env.insert("PYTHONUNBUFFERED".to_owned(), "1".to_owned());
     env
@@ -248,6 +252,7 @@ mod tests {
                 max_runtime_secs: 600,
                 checkpoint_interval_secs: 120,
                 gpu: true,
+                visible_gpus: String::new(),
                 entrypoint: Vec::new(),
                 working_dir: String::new(),
                 own_image: false,

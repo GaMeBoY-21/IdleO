@@ -1,7 +1,7 @@
 //! The setup steps (ADR 0033), in order, each idempotent, with progress saved to `IdleO\setup\state.json` so a re-run
 //! or the restart WSL may need picks up where it stopped.
 //!
-//! 1. `checks`: the release (its signature checked), Windows 10 22H2 or later, an NVIDIA RTX GPU with 8 GB, a driver
+//! 1. `checks`: the release (its signature checked), Windows 10 22H2 or later, an NVIDIA card that may host, a driver
 //!    at or above `drivers::min_nvidia_driver()`, virtualization on, 40 GB free plus the 20 GB a host keeps, and plugged in
 //!    (a warning only). Each problem gets its one screen and one button; most check again every 10 seconds and carry
 //!    on by themselves.
@@ -25,6 +25,7 @@ use idleo_agent::kernel;
 use idleo_agent::link::{LinkError, Progress};
 use idleo_agent::other_linux::OtherLinux;
 use idleo_release::apps::Apps;
+use idleo_release::cards::{self, Standing};
 use idleo_release::channel::LinkState;
 use idleo_release::clock;
 use idleo_release::download::DownloadError;
@@ -170,8 +171,6 @@ impl From<Ending> for Stop {
 
 /// Free disk a host needs: 40 GB for the app, its Linux space and a job's files, plus the 20 GB a host keeps free.
 pub const NEEDED_FREE_GB: u64 = 40 + 20;
-/// GPU memory that counts as 8 GB (laptops report a little under).
-pub const MIN_VRAM_MB: i32 = 7_900;
 /// How often a fix screen checks again by itself.
 pub const RECHECK_EVERY: Duration = Duration::from_secs(10);
 /// How many times a lost connection is retried by itself (waiting 2, 4 and 8 seconds) before the person is asked to check
@@ -445,6 +444,8 @@ impl<'a, S: System> Engine<'a, S> {
             needed_gb: NEEDED_FREE_GB,
             file: String::new(),
             proxy: self.system.proxy_configured(),
+            card: self.gpus.first().map(|gpu| gpu.name.clone()).unwrap_or_default(),
+            card_mb: self.gpus.first().map_or(0, |gpu| gpu.vram_mb),
             driver: self.gpus.first().map(|gpu| gpu.driver.clone()).unwrap_or_default(),
             other_linux: Vec::new(),
             other_account: String::new(),
@@ -720,24 +721,38 @@ impl<S: System> Engine<'_, S> {
             let system = self.system;
             self.fix(Problem::NoNvidiaGpu, move || system.gpus().is_ok_and(|gpus| !gpus.is_empty())).await?;
         }
-        let all = self.system.gpus().unwrap_or_default();
-        self.gpus = rtx(&all);
-        if self.gpus.is_empty() {
-            let names = all.iter().map(|gpu| format!("{} ({} MB)", gpu.name, gpu.vram_mb)).collect::<Vec<_>>();
-            self.fail(reasons::NO_RTX_GPU, format!("found {}", names.join(", ")));
-            return self.final_screen(Problem::NoRtxGpu).await;
+        let mut all = self.system.gpus().unwrap_or_default();
+        if let Some((refused, card)) = refusal(&all) {
+            let names = all
+                .iter()
+                .map(|gpu| format!("{} ({} MB, CUDA {})", gpu.name, gpu.vram_mb, gpu.compute_capability))
+                .collect::<Vec<_>>();
+            let (reason, problem) = match refused {
+                Standing::TooOld => (reasons::CARD_TOO_OLD, Problem::CardTooOld),
+                Standing::TooSmall => (reasons::CARD_TOO_SMALL, Problem::CardTooSmall),
+                Standing::Unreadable | Standing::Counts => (reasons::CARD_UNREADABLE, Problem::CardUnreadable),
+            };
+            self.fail(reason, format!("found {}", names.join(", ")));
+            let facts = Facts { card: card.name, card_mb: card.vram_mb, driver: card.driver, ..self.facts() };
+            if problem.is_final() {
+                return self.final_screen_saying(problem, &facts).await;
+            }
+            let system = self.system;
+            self.fix_saying(problem, &facts, move || !counting(&system.gpus().unwrap_or_default()).is_empty()).await?;
+            all = self.system.gpus().unwrap_or_default();
         }
+        self.gpus = counting(&all);
         if !self.gpus.iter().any(|gpu| idleo_release::drivers::is_supported(&gpu.driver)) {
-            let driver = self.gpus[0].driver.clone();
+            let driver = self.gpus.first().map(|gpu| gpu.driver.clone()).unwrap_or_default();
             self.fail(reasons::driver_too_old(&driver), format!("NVIDIA driver {driver}; this needs a newer one"));
             let system = self.system;
             self.fix(Problem::DriverTooOld, move || {
-                rtx(&system.gpus().unwrap_or_default())
+                counting(&system.gpus().unwrap_or_default())
                     .iter()
                     .any(|gpu| idleo_release::drivers::is_supported(&gpu.driver))
             })
             .await?;
-            self.gpus = rtx(&self.system.gpus().unwrap_or_default());
+            self.gpus = counting(&self.system.gpus().unwrap_or_default());
         }
         if !self.system.virtualization_enabled() {
             self.fail(reasons::VIRTUALIZATION_OFF, "virtualization is off in the firmware");
@@ -945,7 +960,12 @@ impl<S: System> Engine<'_, S> {
     /// 10 seconds setup checks again by itself, carrying on the moment it passes.
     async fn fix(&mut self, problem: Problem, recheck: impl Fn() -> bool) -> Result<(), Stop> {
         let facts = self.facts();
-        self.show_fix(problem, &facts, false);
+        self.fix_saying(problem, &facts, recheck).await
+    }
+
+    /// [`Self::fix`], with facts of its own for the words.
+    async fn fix_saying(&mut self, problem: Problem, facts: &Facts, recheck: impl Fn() -> bool) -> Result<(), Stop> {
+        self.show_fix(problem, facts, false);
         self.flush().await;
         let help = (problem == Problem::VirtualizationOff).then(|| {
             format!("{}/help/virtualization/{}/", self.config.site_url.trim_end_matches('/'), self.system.maker())
@@ -1441,7 +1461,7 @@ impl<S: System> Engine<'_, S> {
             return Ok(());
         }
         if self.gpus.is_empty() {
-            self.gpus = rtx(&self.system.gpus().unwrap_or_default());
+            self.gpus = counting(&self.system.gpus().unwrap_or_default());
         }
         let machine_name = idleo_agent::link::local_machine_name();
         loop {
@@ -1577,9 +1597,31 @@ fn old_linux<R: idleo_release::wsl::Runner>(wsl: &Wsl<R>) -> Option<String> {
     }
 }
 
-/// The RTX GPUs with 8 GB or more.
-fn rtx(gpus: &[Gpu]) -> Vec<Gpu> {
-    gpus.iter().filter(|gpu| gpu.name.contains("RTX") && gpu.vram_mb >= MIN_VRAM_MB).cloned().collect()
+/// The GPUs that may host, by the one rule ([`cards`]), the one with the most memory first: it's the one jobs run on.
+fn counting(gpus: &[Gpu]) -> Vec<Gpu> {
+    let mut counting: Vec<Gpu> = gpus.iter().filter(|gpu| standing(gpu) == Standing::Counts).cloned().collect();
+    counting.sort_by_key(|gpu| std::cmp::Reverse(gpu.vram_mb));
+    counting
+}
+
+/// Why none of `gpus` may host, and the card to say it about: one whose driver may yet say, before one that's only small,
+/// before one too old. `None` if any may host.
+fn refusal(gpus: &[Gpu]) -> Option<(Standing, Gpu)> {
+    if gpus.iter().any(|gpu| standing(gpu) == Standing::Counts) {
+        return None;
+    }
+    // The card was there a moment ago and its driver has stopped answering.
+    if gpus.is_empty() {
+        let unnamed = Gpu { name: String::new(), vram_mb: 0, driver: String::new(), compute_capability: String::new() };
+        return Some((Standing::Unreadable, unnamed));
+    }
+    [Standing::Unreadable, Standing::TooSmall, Standing::TooOld]
+        .into_iter()
+        .find_map(|refused| gpus.iter().find(|gpu| standing(gpu) == refused).map(|gpu| (refused, gpu.clone())))
+}
+
+fn standing(gpu: &Gpu) -> Standing {
+    cards::standing(gpu.vram_mb, &gpu.compute_capability)
 }
 
 fn file_name(key: &str) -> String {

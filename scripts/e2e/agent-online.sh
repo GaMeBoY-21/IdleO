@@ -1693,7 +1693,7 @@ scenario_cli() {
   "$idleo" credit | grep -q "Available  ₹500.00" || fail "idleo credit doesn't say ₹500.00: $("$idleo" credit)"
   "$idleo" templates | grep -q "fine-tune-simulated" || fail "idleo templates doesn't list the fine-tune"
   "$idleo" templates show fine-tune-simulated | grep -q -- "--input NAME=PATH" || fail "idleo templates show doesn't say how to give inputs"
-  for gb in "8 GB" "12 GB" "16 GB" "24 GB"; do
+  for gb in "4 GB" "6 GB" "8 GB" "12 GB" "16 GB" "24 GB"; do
     "$idleo" gpus | grep -q "^$gb" || fail "idleo gpus lacks the $gb class"
   done
   [[ "$("$idleo" run no-such-template 2>/dev/null; echo $?)" == 2 ]] || fail "idleo run with an unknown template didn't exit 2"

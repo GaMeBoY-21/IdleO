@@ -44,6 +44,8 @@ fn facts() -> Facts {
         needed_gb: 60,
         file: "idleo-distro.tar.gz".to_owned(),
         proxy: false,
+        card: "NVIDIA GeForce MX450".to_owned(),
+        card_mb: 2_048,
         driver: "511.65".to_owned(),
         other_linux: vec!["Ubuntu".to_owned(), "docker-desktop".to_owned()],
         other_account: "Asha".to_owned(),

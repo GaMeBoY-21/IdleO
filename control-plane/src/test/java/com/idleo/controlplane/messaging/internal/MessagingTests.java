@@ -112,8 +112,9 @@ class MessagingTests {
                 now,
                 now);
         jdbc.update(
-                "insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, first_seen_at, last_reported_at)"
-                        + " values (?, ?, 'NVIDIA GeForce RTX 4080 Laptop GPU', 12282, ?, ?)",
+                "insert into hosts.host_gpus (host_id, gpu_uuid, model, vram_mb, compute_capability, first_seen_at,"
+                        + " last_reported_at)"
+                        + " values (?, ?, 'NVIDIA GeForce RTX 4080 Laptop GPU', 12282, '8.9', ?, ?)",
                 id,
                 "GPU-" + id,
                 now,

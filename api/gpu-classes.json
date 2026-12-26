@@ -1,0 +1,6 @@
+{
+  "about": "Which NVIDIA cards may host, and the GPU memory classes renters choose from (ADR 0085). The one copy: the Windows app, the control plane, the web apps, the CLI and the SDK all read this file.",
+  "minimumComputeCapability": "7.5",
+  "mbPerGb": 1000,
+  "classesGb": [4, 6, 8, 12, 16, 24]
+}

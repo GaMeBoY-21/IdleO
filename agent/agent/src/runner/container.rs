@@ -44,6 +44,8 @@ type SignedBlocklist = (String, Vec<u8>);
 pub struct ContainerRunner {
     link: Link,
     gpu: bool,
+    /// The cards a job may see, on a machine with more than one ([`crate::telemetry::CountingGpus::visible`]).
+    visible_gpus: String,
     /// Whether the distribution is running, so the agent never starts it just to look: `None` where it always is.
     awake: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     /// How much of the owner's upload a job may use (ADR 0038), told to the runner at every start.
@@ -60,10 +62,18 @@ impl ContainerRunner {
         Self {
             link,
             gpu,
+            visible_gpus: String::new(),
             awake: None,
             upload_cap: crate::fair_use::UploadCap::floor_only(crate::fair_use::DEFAULT_FLOOR_KBPS),
             blocklist: Arc::default(),
         }
+    }
+
+    /// Shows jobs only `visible` of the machine's cards.
+    #[must_use]
+    pub fn with_visible_gpus(mut self, visible: Option<&str>) -> Self {
+        visible.unwrap_or_default().clone_into(&mut self.visible_gpus);
+        self
     }
 
     /// Takes the upload cap the self-test measures and the config's floor (ADR 0038).
@@ -212,6 +222,7 @@ impl ContainerRunner {
                     .and_then(|interval| Duration::try_from(interval).ok())
                     .map_or(0, |interval| interval.as_secs()),
                 gpu: self.gpu,
+                visible_gpus: self.visible_gpus.clone(),
                 entrypoint: spec.entrypoint.clone(),
                 working_dir: spec.working_dir.clone(),
                 own_image: spec.own_image,

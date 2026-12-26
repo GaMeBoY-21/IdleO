@@ -14,11 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from idleo._files import collect, fingerprint
+from idleo._generated.gpu_classes import GPU_CLASSES_GB, MB_PER_GB
 from idleo._generated.models import Kind, Kind1, TemplateInput, TemplateResponse, Type1
 from idleo._problem import UsageError
-
-#: The GPU memory classes renters choose between (ADR 0022); a class asks for its size in thousands of MB.
-GPU_CLASSES_GB = (8, 12, 16, 24)
 
 #: What an input can be given as: a link the job fetches, a local file or folder to upload, or an upload already made.
 InputValue = str | Path | uuid.UUID
@@ -149,8 +147,9 @@ def vram_mb(gpu_memory_gb: int | None, template: TemplateResponse) -> int | None
     if gpu_memory_gb is None:
         return None
     if gpu_memory_gb not in GPU_CLASSES_GB:
-        raise UsageError(f"GPU memory comes in 8, 12, 16 or 24 GB; {gpu_memory_gb!r} isn't one of them")
-    return max(gpu_memory_gb * 1_000, template.min_vram_mb)
+        classes = ", ".join(map(str, GPU_CLASSES_GB))
+        raise UsageError(f"GPU memory comes in {classes} GB; {gpu_memory_gb!r} isn't one of them")
+    return max(gpu_memory_gb * MB_PER_GB, template.min_vram_mb)
 
 
 def spend(max_spend_paise: int | None, template: TemplateResponse) -> int:

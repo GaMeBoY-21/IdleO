@@ -6,6 +6,7 @@ import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.SanctionsScreening;
+import com.idleo.controlplane.hosts.GpuCards;
 import com.idleo.controlplane.hosts.HostGpus;
 import com.idleo.controlplane.hosts.HostOwners;
 import java.security.SecureRandom;
@@ -99,9 +100,10 @@ class HostService implements HostOwners, HostGpus {
     @Override
     public Optional<Gpu> largest(UUID hostId) {
         return jdbc.sql("""
-                        select model, vram_mb from hosts.host_gpus where host_id = :hostId and gone_at is null
-                        order by vram_mb desc, gpu_uuid limit 1
-                        """)
+                        select g.model, g.vram_mb from hosts.host_gpus g
+                        where g.host_id = :hostId and g.gone_at is null and %s
+                        order by g.vram_mb desc, g.gpu_uuid limit 1
+                        """.formatted(GpuCards.MAY_HOST))
                 .param("hostId", hostId)
                 .query((rs, n) -> new Gpu(rs.getString("model"), rs.getInt("vram_mb")))
                 .optional();

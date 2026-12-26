@@ -88,7 +88,12 @@ impl System for WindowsSystem {
             .gpus()
             .map_err(|e| e.to_string())?
             .into_iter()
-            .map(|gpu| Gpu { name: gpu.name, vram_mb: gpu.vram_mb, driver: gpu.driver_version })
+            .map(|gpu| Gpu {
+                name: gpu.name,
+                vram_mb: gpu.vram_mb,
+                driver: gpu.driver_version,
+                compute_capability: gpu.compute_capability,
+            })
             .collect())
     }
 

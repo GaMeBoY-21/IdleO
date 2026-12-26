@@ -52,7 +52,7 @@ impl FakeGpus {
                 vram_mb: model.vram_mb.max(FakeModel::MIN_VRAM_MB),
                 driver_version: "0.0".to_owned(),
                 cuda_driver_version: "0.0".to_owned(),
-                compute_capability: "0.0".to_owned(),
+                compute_capability: "8.9".to_owned(),
             })
             .collect();
         let readings = gpus

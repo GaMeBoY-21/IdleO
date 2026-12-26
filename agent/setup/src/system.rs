@@ -24,6 +24,8 @@ pub struct Gpu {
     pub vram_mb: i32,
     /// The NVIDIA driver, for example "572.16".
     pub driver: String,
+    /// CUDA compute capability, for example "8.9"; empty when the driver wouldn't say.
+    pub compute_capability: String,
 }
 
 /// The latest release, as `GET /v1/agent-releases/latest` gives it: the manifest exactly as signed, its signature,
@@ -386,10 +388,21 @@ pub mod fake {
         pub started: Shared<bool>,
     }
 
+    /// A card with a driver new enough.
+    #[must_use]
+    pub fn card(name: &str, vram_mb: i32, compute_capability: &str) -> Gpu {
+        Gpu {
+            name: name.to_owned(),
+            vram_mb,
+            driver: "572.16".to_owned(),
+            compute_capability: compute_capability.to_owned(),
+        }
+    }
+
     /// The RTX laptop every test starts with.
     #[must_use]
     pub fn rtx() -> Gpu {
-        Gpu { name: "NVIDIA GeForce RTX 4080 Laptop GPU".into(), vram_mb: 12_282, driver: "572.16".into() }
+        card("NVIDIA GeForce RTX 4080 Laptop GPU", 12_282, "8.9")
     }
 
     impl FakeSystem {

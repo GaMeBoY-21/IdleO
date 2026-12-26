@@ -35,7 +35,9 @@ templates:
     description: Bring your model and your examples; you get back a LoRA adapter for your model, trained with QLoRA.
     image: registry.idleo.test:5000/idleo/pytorch@sha256:0000000000000000000000000000000000000000000000000000000000000000
     args: ["/opt/idleo/finetune.py", "--test-cpu"] # dev: ["/opt/idleo/finetune.py"] in production
-    min_vram_mb: 6144
+    # 8 GB on purpose (ADR 0085): its batches were never measured on less, and it uses half precision, which
+    # the GTX 16 cards (6 GB at most) get wrong.
+    min_vram_mb: 8000
     typical_runtime: 45m
     default_max_runtime: 3h
     max_runtime_cap: 12h
@@ -110,7 +112,7 @@ templates:
     description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.
     image: registry.idleo.test:5000/idleo/pytorch@sha256:0000000000000000000000000000000000000000000000000000000000000000
     args: ["/opt/idleo/run.sh"]
-    min_vram_mb: 4096
+    min_vram_mb: 4000
     typical_runtime: 30m
     default_max_runtime: 3h
     max_runtime_cap: 12h
@@ -137,7 +139,7 @@ templates:
       - param: command
       - gpu_memory: true
         label: GPU memory you need
-        choices_gb: [8, 12, 16, 24]
+        choices_gb: [4, 6, 8, 12, 16, 24]
         default_gb: 8
     params:
       - name: command
@@ -161,7 +163,7 @@ templates:
     name: Use my own image
     description: Bring your own container image; we check it, run your command (or the image's own) on a GPU, and you get back what it writes to /work/outputs.
     own_image: true
-    min_vram_mb: 4096
+    min_vram_mb: 4000
     default_max_runtime: 3h
     max_runtime_cap: 12h
     memory_mb: 12288
@@ -180,7 +182,7 @@ templates:
       - param: command
       - gpu_memory: true
         label: GPU memory you need
-        choices_gb: [8, 12, 16, 24]
+        choices_gb: [4, 6, 8, 12, 16, 24]
         default_gb: 8
     params:
       - name: command

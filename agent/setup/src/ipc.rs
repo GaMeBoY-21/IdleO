@@ -21,8 +21,12 @@ pub enum Problem {
     NoNvidiaGpu,
     /// No NVIDIA graphics card at all: only Intel or AMD graphics.
     NoNvidiaCard,
-    /// An NVIDIA graphics card, but not an RTX with 8 GB.
-    NoRtxGpu,
+    /// An NVIDIA graphics card from before the GTX 16 series: the software jobs use no longer supports it.
+    CardTooOld,
+    /// An NVIDIA graphics card new enough, with too little memory.
+    CardTooSmall,
+    /// An NVIDIA graphics card whose driver doesn't say what it can run.
+    CardUnreadable,
     /// The NVIDIA driver is older than we support.
     DriverTooOld,
     /// Virtualization is off in the firmware.
@@ -75,6 +79,10 @@ pub struct Facts {
     pub file: String,
     /// The PC is set to go through a proxy.
     pub proxy: bool,
+    /// The graphics card found, as its driver names it.
+    pub card: String,
+    /// Its memory, in MB.
+    pub card_mb: i32,
     /// The graphics driver found.
     pub driver: String,
     /// The owner's other Linux apps, by name.
@@ -85,15 +93,34 @@ pub struct Facts {
     pub download_gb: u64,
 }
 
+impl Facts {
+    /// The card in a sentence: `an NVIDIA GeForce GTX 1060 6GB`.
+    fn card(&self) -> String {
+        if self.card.is_empty() { "an NVIDIA card".to_owned() } else { format!("an {}", self.card) }
+    }
+
+    /// Its memory in GB as it's sold: "2", or "3.9" where the whole number would round up to one that's enough.
+    fn card_gb(&self) -> String {
+        let whole = (self.card_mb + 512) / 1024;
+        if whole < idleo_release::cards::least_memory_gb() {
+            whole.to_string()
+        } else {
+            format!("{}.{}", self.card_mb / 1000, self.card_mb % 1000 / 100)
+        }
+    }
+}
+
 impl Problem {
     /// Every problem, for the preview and the tests.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::WindowsTooOld,
         Self::WindowsSMode,
         Self::ArmLaptop,
         Self::NoNvidiaGpu,
         Self::NoNvidiaCard,
-        Self::NoRtxGpu,
+        Self::CardTooOld,
+        Self::CardTooSmall,
+        Self::CardUnreadable,
         Self::DriverTooOld,
         Self::VirtualizationOff,
         Self::LinuxTooOld,
@@ -122,7 +149,9 @@ impl Problem {
             Self::ArmLaptop => "arm_laptop",
             Self::NoNvidiaGpu => "no_nvidia_gpu",
             Self::NoNvidiaCard => "no_nvidia_card",
-            Self::NoRtxGpu => "no_rtx_gpu",
+            Self::CardTooOld => "card_too_old",
+            Self::CardTooSmall => "card_too_small",
+            Self::CardUnreadable => "card_unreadable",
             Self::DriverTooOld => "driver_too_old",
             Self::VirtualizationOff => "virtualization_off",
             Self::LinuxTooOld => "linux_too_old",
@@ -166,11 +195,30 @@ impl Problem {
             ),
             Self::NoNvidiaCard => (
                 "This laptop has no NVIDIA graphics card".to_owned(),
-                "IdleO rents out NVIDIA RTX graphics cards. Intel and AMD graphics can't run the jobs renters bring, so this laptop can't host.".to_owned(),
+                "IdleO rents out NVIDIA graphics cards. Intel and AMD graphics can't run the jobs renters bring, so this laptop can't host.".to_owned(),
             ),
-            Self::NoRtxGpu => (
-                "This graphics card can't run jobs yet".to_owned(),
-                "IdleO needs an NVIDIA RTX card with 8 GB of memory or more.".to_owned(),
+            Self::CardTooOld => (
+                "This graphics card is too old".to_owned(),
+                format!(
+                    "Yours is {}. The software renters' jobs use no longer supports cards this old. IdleO needs a GTX 16, an RTX 20 or anything newer.",
+                    facts.card()
+                ),
+            ),
+            Self::CardTooSmall => (
+                "This graphics card has too little memory".to_owned(),
+                format!(
+                    "Yours is {} with {} GB. {} GB is the least renters' jobs can use, so this laptop can't host.",
+                    facts.card(),
+                    facts.card_gb(),
+                    idleo_release::cards::least_memory_gb()
+                ),
+            ),
+            Self::CardUnreadable => (
+                "We can't check your graphics card".to_owned(),
+                format!(
+                    "The driver didn't say what {} can run, so we can't tell if it can host. Install NVIDIA's latest driver and we'll carry on by ourselves.",
+                    facts.card()
+                ),
             ),
             Self::DriverTooOld => (
                 "Your graphics driver is too old".to_owned(),
@@ -269,7 +317,7 @@ impl Problem {
             Self::AdminPermission => "Continue",
             Self::Metered => "Download anyway",
             Self::ClockWrong => "Open time settings",
-            Self::NoNvidiaGpu | Self::DriverTooOld => "Get NVIDIA's driver",
+            Self::NoNvidiaGpu | Self::CardUnreadable | Self::DriverTooOld => "Get NVIDIA's driver",
             Self::VirtualizationOff
             | Self::OnBattery
             | Self::MirroredNetwork
@@ -280,7 +328,8 @@ impl Problem {
             Self::WindowsSMode
             | Self::ArmLaptop
             | Self::NoNvidiaCard
-            | Self::NoRtxGpu
+            | Self::CardTooOld
+            | Self::CardTooSmall
             | Self::AnotherAccount
             | Self::AppFolderElsewhere
             | Self::SomethingDidntPass => "Close",
@@ -292,7 +341,7 @@ impl Problem {
     pub fn address(self) -> Option<&'static str> {
         match self {
             Self::WindowsTooOld | Self::LinuxTooOld => Some("ms-settings:windowsupdate"),
-            Self::NoNvidiaGpu | Self::DriverTooOld => Some(NVIDIA_DRIVERS),
+            Self::NoNvidiaGpu | Self::CardUnreadable | Self::DriverTooOld => Some(NVIDIA_DRIVERS),
             Self::NotEnoughDisk => Some("ms-settings:storagesense"),
             Self::ClockWrong => Some("ms-settings:dateandtime"),
             _ => None,
@@ -306,6 +355,7 @@ impl Problem {
             self,
             Self::WindowsTooOld
                 | Self::NoNvidiaGpu
+                | Self::CardUnreadable
                 | Self::DriverTooOld
                 | Self::VirtualizationOff
                 | Self::LinuxTooOld
@@ -324,7 +374,8 @@ impl Problem {
             Self::WindowsSMode
                 | Self::ArmLaptop
                 | Self::NoNvidiaCard
-                | Self::NoRtxGpu
+                | Self::CardTooOld
+                | Self::CardTooSmall
                 | Self::AnotherAccount
                 | Self::AppFolderElsewhere
         )
@@ -555,6 +606,8 @@ mod tests {
             needed_gb: 60,
             file: "idleo-distro.tar.gz".into(),
             proxy: false,
+            card: "NVIDIA GeForce MX450".into(),
+            card_mb: 2_048,
             driver: "511.00".into(),
             other_linux: vec!["Ubuntu".into(), "docker-desktop".into()],
             other_account: "Asha".into(),
@@ -627,7 +680,7 @@ mod tests {
         for problem in Problem::ALL {
             assert!(!(problem.is_final() && problem.rechecks()), "{problem:?} can't be both");
         }
-        assert!(Problem::ArmLaptop.is_final() && Problem::WindowsSMode.is_final() && Problem::NoRtxGpu.is_final());
+        assert!(Problem::ArmLaptop.is_final() && Problem::WindowsSMode.is_final() && Problem::CardTooOld.is_final());
         assert!(
             Problem::VirtualizationOff.rechecks() && Problem::OnBattery.rechecks() && Problem::NotEnoughDisk.rechecks()
         );

@@ -88,7 +88,7 @@ function serviceMinutes(
 
 /**
  * What a service typically costs (ADR 0058): its shortest typical run at the low end of the typical price an hour of
- * the smallest GPU size its first template fits on, to its longest at the high end; the same typical prices the website
+ * the GPU size its first template asks for unless told otherwise, to its longest at the high end; the same typical prices the website
  * shows. Null when either isn't known: never a guess.
  */
 export function serviceTypicalCost(
@@ -101,9 +101,10 @@ export function serviceTypicalCost(
   if (!minutes || !template) {
     return null;
   }
+  const asked = template.questions.find((question) => question.kind === "gpu_memory")?.defaultGb ?? 0;
   const size = [...sizes]
     .sort((a, b) => a.gpuMemoryGb - b.gpuMemoryGb)
-    .find((each) => each.gpuMemoryGb * 1000 >= template.minVramMb);
+    .find((each) => each.gpuMemoryGb >= asked && each.gpuMemoryGb * 1000 >= template.minVramMb);
   if (!size) {
     return null;
   }

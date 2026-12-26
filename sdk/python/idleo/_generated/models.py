@@ -1527,6 +1527,7 @@ class QuoteResponse(BaseModel):
     conversion: QuoteConversion | None = None
     currency: str
     enough_credit: Annotated[bool, Field(alias="enoughCredit")]
+    gpu_models: Annotated[list[str], Field(alias="gpuModels")]
     hold_paise: Annotated[int, Field(alias="holdPaise")]
     hosts_fit_now: Annotated[int, Field(alias="hostsFitNow")]
     price_paise_per_min: Annotated[PriceRange | None, Field(alias="pricePaisePerMin")] = None

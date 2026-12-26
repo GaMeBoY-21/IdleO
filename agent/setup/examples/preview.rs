@@ -61,6 +61,8 @@ fn fix(problem: Problem, keep: bool) -> ToPage {
         needed_gb: 60,
         file: "idleo-distro.tar.gz".into(),
         proxy: false,
+        card: "NVIDIA GeForce MX450".into(),
+        card_mb: 2_048,
         driver: "511.65".into(),
         other_linux: vec!["Ubuntu".to_owned(), "docker-desktop".to_owned()],
         other_account: "Asha".into(),

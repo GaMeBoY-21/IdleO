@@ -1,22 +1,23 @@
 package com.idleo.controlplane.sessions;
 
+import com.idleo.controlplane.hosts.GpuCards;
 import java.util.List;
 
 /**
- * The GPU memory classes renters choose between (ADR 0022): 8, 12, 16 and 24 GB. A GPU sold as 8 GB reports a little
+ * The GPU memory classes renters choose between (ADR 0022, ADR 0085), from {@code api/gpu-classes.json}. A GPU sold as 8 GB reports a little
  * under 8,192 MB (an RTX 4060 Laptop reports 8,188, an RTX 4080 Laptop 12,282 for 12 GB), so a class asks for its
  * size in thousands of MB, which every card of the class has.
  */
 public final class GpuClasses {
 
     /** The classes, in GB, smallest first. */
-    public static final List<Integer> GB = List.of(8, 12, 16, 24);
+    public static final List<Integer> GB = GpuCards.CLASSES_GB;
 
     private GpuClasses() {}
 
     /** What a class asks for, in MB. */
     public static int mb(int gb) {
-        return gb * 1_000;
+        return gb * GpuCards.MB_PER_GB;
     }
 
     /** The smallest class with at least {@code mb}; {@code mb} itself when it's above every class. */

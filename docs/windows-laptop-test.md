@@ -142,6 +142,20 @@ $found; "done"
 | Only "done". The Linux space's line matters most: Windows' own CI proves the rest on every push, and only a laptop proves that the Linux space and its disk go. | Copy the lines. An `IdleO-…` one: `wsl --unregister <that name>` removes it; the other folders can be deleted by hand. |
 | The laptop's page on the host site says it was removed. | Remove it there. |
 
+## On a small card: 4 or 6 GB, or a GTX 16 (ADR 0085)
+
+Everything above holds, and these are what only a real small card shows. Needs the app at 0.2.0 or newer.
+
+| Do | You should see | If not |
+| --- | --- | --- |
+| Run setup on it | It carries on past "Checking your laptop"; the laptop's page names the card and its memory. | **Send diagnostics**: `system.txt` says what the driver reported. |
+| `gpu_scrub` in the self-test, with the desktop and a browser open | Passed. "cleared N MiB" is the card's whole memory less what Windows is using: compare it with Task Manager → Performance → GPU → Dedicated GPU memory. **Write down both.** | Passed with far less than was free, or failed: don't approve the laptop. |
+| **Product owner:** book Use my own image at 4 GB on it, printing `torch.cuda.mem_get_info()` | The booking names the card first and says part of the memory is used by the laptop. **Write down the free memory**: it's what a 4 GB job really gets. | |
+| Book the same at 8 GB with no other laptop online | "No GPU is free": never this laptop. | Stop, and take the laptop offline: this is the one thing that must never happen. |
+| Fine-tune a model | Never offered to it: it asks for 8 GB. | The same. |
+| On a GTX 16: the same small training step in fp32 and in fp16 | fp32 gives a finite loss. fp16 may give NaN: **write it down**. | |
+| A machine with two NVIDIA cards, one too old or too small | The laptop's page names only the one that counts, and a job's `nvidia-smi` may list both but `torch.cuda.device_count()` is 1 and names that one. | Take it offline. |
+
 ## What to send, and what to write down
 
 - **Send diagnostics** (the IdleO window → Settings, or any setup screen that stopped) saves one zip in Downloads. It holds every log, each self-test's checks, the settings, what WSL and the NVIDIA driver say about themselves and the job runner's own log, and no key, no name and nothing of a renter's. One zip, taken at the moment something went wrong, should be all it takes.
@@ -200,7 +214,7 @@ Set Windows to dark, then light, and the display to 100%, 150% and 200% (Setting
 | Restart Windows when setup asks | After you sign in, setup opens by itself and carries on from where it was, without starting over. |
 | Kill `IdleO-Setup.exe` at each step (Task Manager) and open it again | It offers **Repair** and carries on from the step that didn't finish, never from the start. Run it twice more: the same good install. |
 | Open `IdleO-Setup.exe` on an installed laptop | **Open IdleO** and **Repair**. |
-| Windows in S mode, an ARM laptop, a GTX card, an old driver, no NVIDIA driver | Each has its own plain screen; only the old driver and no driver carry on by themselves, with a link to NVIDIA's driver page. |
+| Windows in S mode, an ARM laptop, a card older than the GTX 16 series, one with under 4 GB, an old driver, no NVIDIA driver | Each has its own plain screen, the two cards named with why; only the old driver and no driver carry on by themselves, with a link to NVIDIA's driver page. |
 | **Send diagnostics** on any failure screen | A scrubbed zip in Downloads, and "Show in folder". |
 | Turn off a hybrid laptop's NVIDIA GPU (Eco or Integrated mode) | A screen that names the Eco or Integrated mode, and it carries on by itself once the GPU is back. |
 | `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig` | A screen that names the line to change, before anything is installed. |

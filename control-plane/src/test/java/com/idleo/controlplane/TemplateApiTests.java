@@ -135,6 +135,6 @@ class TemplateApiTests {
                 .andExpect(jsonPath("$.templates[?(@.id == 'run-code-simulated')].questions[1].kind")
                         .value("gpu_memory"))
                 .andExpect(jsonPath("$.templates[?(@.id == 'run-code-simulated')].questions[1].choicesGb[*]")
-                        .value(org.hamcrest.Matchers.contains(8, 12, 16, 24)));
+                        .value(org.hamcrest.Matchers.contains(4, 6, 8, 12, 16, 24)));
     }
 }
