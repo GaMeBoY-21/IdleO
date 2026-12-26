@@ -5,12 +5,12 @@ order: 6
 path: /docs/hosting/
 ---
 
-A **host** is a person with an NVIDIA RTX gaming laptop or desktop who rents out the hours they aren't using it. You set the price; renters run their own jobs on your GPU; you keep 80% of what they pay. (Payouts start with the paid pilot. Until then, earnings are counted but not paid out.) The [Earn page](/earn/) has an earnings estimate you can play with.
+A **host** is a person with an NVIDIA RTX gaming laptop or desktop (8 GB of graphics memory or more) who rents out the hours they aren't using it. You set the price; renters run their own jobs on your GPU; you keep 80% of what they pay. (Payouts start with the paid pilot. Until then, earnings are counted but not paid out.) The [Earn page](/earn/) has an earnings estimate you can play with.
 
 ## What you need
 
 - Windows 10 or 11
-- An NVIDIA RTX graphics card
+- An NVIDIA RTX graphics card with 8 GB of memory or more
 - Plugged in, with an internet connection that stays on
 - Free disk: you choose how much to keep for yourself (10 to 500 GB, 20 by default); a renter's files are only put on a laptop with room for them beyond that
 

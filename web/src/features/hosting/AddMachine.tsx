@@ -123,7 +123,9 @@ export function AddMachine() {
           <span className="font-semibold">Run anyway</span>. It says so because the app isn&apos;t signed with
           a publisher&apos;s certificate yet.
         </p>
-        <p className="text-small text-ink-subtle">Windows 10 or 11 · NVIDIA RTX graphics · 60 GB free</p>
+        <p className="text-small text-ink-subtle">
+          Windows 10 or 11 · NVIDIA RTX graphics with 8 GB or more · 60 GB free
+        </p>
         <p className="text-small text-ink-subtle">
           Have a developer setup? Run <span className="font-semibold">idleo-agent link</span> on the laptop.
         </p>

@@ -17,7 +17,7 @@ import { column, exampleTag, largeButton, link, primaryButton, secondaryButton }
 
 const REQUIREMENTS = [
   "Windows 10 or 11",
-  "An NVIDIA RTX graphics card",
+  "An NVIDIA RTX graphics card with 8 GB or more",
   "Power, and internet that stays on",
   "Some free disk",
 ] as const;
