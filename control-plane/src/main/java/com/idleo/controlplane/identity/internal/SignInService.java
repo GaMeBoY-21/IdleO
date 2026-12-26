@@ -209,7 +209,7 @@ class SignInService {
         }
         var way = switch (claims.provider()) {
             case WaysIn.GOOGLE -> WaysIn.Way.GOOGLE;
-            case WaysIn.EMAIL_LINK -> WaysIn.Way.EMAIL;
+            case WaysIn.EMAIL -> WaysIn.Way.EMAIL;
             case WaysIn.PHONE -> WaysIn.Way.PHONE;
             default -> null;
         };

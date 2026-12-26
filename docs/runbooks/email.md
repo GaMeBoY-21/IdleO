@@ -12,6 +12,10 @@ Emails to `someone@example.com` addresses arrive in Mailpit whoever they are for
 
 `./start.sh --real` sends through Resend instead, to one address and at most 95 a day ([real-services.md](real-services.md#email)).
 
+## Sign-in codes
+
+A sign-in code (ADR 0084) goes out in the request that asks for it, never with the batched notices, and isn't kept or tried again: if the mail server refuses, the page says so. They have a daily ceiling of their own, `limits.email-codes-per-day` (60), so sign-in can't use up the day's emails and notices can't use up sign-in's. Raise it (`LIMITS_EMAILCODESPERDAY`) only with room in Resend's plan; `EmailCodesRunningLow` says when it's near.
+
 ## The provider: Resend
 
 We keep SMTP (`spring.mail.*`), so any provider with an SMTP relay works with no code change; Resend is the default (ADR 0036). Its free plan, from [resend.com/pricing](https://resend.com/pricing) (read 2026-10-20): **3,000 emails a month, at most 100 a day**, 3 domains, 30 days of logs, one webhook endpoint, and the SMTP relay. A pilot sends a few a day per active renter; past 100 a day, the paid plan, or the email-failing alert fires (docs/runbooks/alerts.md).

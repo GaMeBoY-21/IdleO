@@ -232,6 +232,7 @@ class Messages {
         var what = switch (way) {
             case "google" -> "Google";
             case "email" -> "Your email";
+            case "password" -> change.equals("added") ? "A password" : "Your password";
             default -> "Your phone number";
         };
         var happened = switch (change) {

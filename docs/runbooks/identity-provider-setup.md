@@ -2,7 +2,7 @@
 
 **Nothing from this runbook is ever committed.** Your project id and the web app's settings go only into two gitignored files, `control-plane/.env` and `web/.env.local`, and later into the production environment's variables. Claude Code doesn't touch your Google account and never asks for a key; you do every step yourself.
 
-The control plane accepts ID tokens from Google Identity Platform, using Google sign-in, passwordless email links and codes texted to a phone, with no passwords (ADRs 0009, 0068). The Google Cloud console's labels change from time to time; if one below has moved, look for the same setting nearby.
+The control plane accepts ID tokens from Google Identity Platform, using Google sign-in, codes sent by email, passwords and codes texted to a phone (ADRs 0009, 0068, 0084). The Google Cloud console's labels change from time to time; if one below has moved, look for the same setting nearby.
 
 It takes about 20 minutes. At the end you sign in to the local web app with your own Google account (section 10).
 
@@ -29,27 +29,28 @@ Google sign-in shows this screen to the person signing in. Do it before adding t
 6. Under **Test users**, click **Add users** and add the Google address you will sign in with. Only test users can sign in while the app is in Testing; anyone else sees "Access blocked".
 7. Save. Leave scopes as they are: the default `email`, `profile` and `openid` are all we use.
 
-## 4. Enable Google and email-link sign-in, and nothing else
+## 4. Enable Google, email and phone, and nothing else
 
 Under **Identity Platform → Providers**:
 1. **Add a provider → Google.** Enable it. The console fills in the web client for you; if it asks for a "Web SDK configuration", leave the defaults. Save.
-2. **Add a provider → Email / Password.** Enable it with **Email link (passwordless sign-in)** turned on. Leave **Password** sign-in off. Save.
-3. **Add a provider → Phone** (ADR 0068), and set it up as the ADR's console steps say: the SMS region policy allowing India only, reCAPTCHA SMS defense on **Enforce**, test numbers, and a budget alert. Each real text costs money.
-4. Leave every other provider off (no anonymous sign-in, no password, no other identity provider): the control plane refuses a token from any other provider anyway.
+2. **Add a provider → Email / Password.** Turn on both **Email/Password** and **Email link (passwordless sign-in)**. Save. The codes we email finish as email links, so without the second nobody signs in by code.
+3. **The password policy:** Firebase console → **Authentication → Settings → Password policy**: **Require enforcement**, minimum length **10**, every character rule off. Save. The web app asks for the same; this holds for anyone who calls Firebase directly.
+4. **Add a provider → Phone** (ADR 0068), and set it up as the ADR's console steps say: the SMS region policy allowing India only, reCAPTCHA SMS defense on **Enforce**, test numbers, and a budget alert. Each real text costs money.
+5. Leave every other provider off (no anonymous sign-in, no other identity provider): the control plane refuses a token from any other provider anyway.
 
-Check the provider list: Google, Email (link only) and Phone are enabled, and no password sign-in is.
+Check the provider list: Google, Email/Password with Email link, and Phone are enabled, and nothing else is. `scripts/go-online/preflight.sh` checks the first two and the password policy.
 
 ## 5. Set the authorized domains
 
 Under **Identity Platform → Settings → Security → Authorized domains**:
 - Keep `localhost`, for local development. (Nothing else is needed for it: not `127.0.0.1`, and no port.)
-- Add the web app's real domain once it exists. Sign-in redirects and email links work only for these domains.
+- Add the web app's real domain once it exists. Google sign-in and the codes by email work only for these domains.
 
-## 6. Set up the email-link message
+## 6. Set up the message for changing an email
 
-Under **Identity Platform → Settings → Templates** (or **Email templates**, if the console words it that way), open **Email link sign-in**:
+Under **Identity Platform → Settings → Templates** (or **Email templates**, if the console words it that way), open **Email address change**. It's the only email Firebase still sends (we send the sign-in codes ourselves):
 1. **Sender name:** `IdleO`. The sender address stays Google's own until we have our domain.
-2. **Subject:** leave the default, or use `Your IdleO sign-in link`.
+2. **Subject:** leave the default.
 3. **Action URL:** the link in the email goes to Google's handler first, on your project's own domain (`<project-id>.firebaseapp.com`), then returns to the page the web app asked for. For local development leave the default. When the real domain exists, customise the action URL to it and add it to the authorized domains (section 5).
 
 ## 7. Find the web app's settings
@@ -109,12 +110,13 @@ It checks that `localhost` is an authorised domain and that the two files name t
 | `Error 403: access_denied` or "Access blocked: IdleO has not completed the Google verification process" | The app is in Testing and your address isn't a test user. Add it in section 3. |
 | `Firebase: Error (auth/api-key-not-valid...)` or `auth/invalid-api-key` | `VITE_FIREBASE_API_KEY` is missing or mistyped in `web/.env.local`. Copy it again from section 7, then start again: the file is read only at start. |
 | `Firebase: Error (auth/operation-not-allowed)` | That provider isn't enabled. Check section 4. |
-| The email link says it has expired or was already used | Links work once. Ask for a new one; open it in the same browser you asked from. |
+| The code never arrives | Locally it's in Mailpit (http://localhost:8025). With real services, look at Resend's log. `email-code-not-sent` means the mail server refused; `email-codes-paused` means the day's codes are used up (`limits.email-codes-per-day`). |
+| The right code is typed, and signing in fails | Firebase refused the link we made. **Email link** is off (section 4), or the page's domain isn't authorised (section 5). |
 | `./start.sh --real` lists a Firebase setting | It's missing, not in the form it names, or the two files name different projects. Fix the line it names. |
 
 ## 12. A service account for erasing accounts
 
-When a person's account is erased (ADR 0037), the control plane deletes their Identity Platform account too, through the Identity Toolkit admin API. It needs a service account allowed to do that, and nothing more.
+When a person's account is erased (ADR 0037), the control plane deletes their Identity Platform account too, through the Identity Toolkit admin API. The same account makes the links behind the codes we email, takes a removed password off, and clears an address someone else used without proving it (ADR 0084). It needs a service account allowed to do that, and nothing more.
 
 1. In the Google Cloud console, **IAM & Admin → Service Accounts → Create service account**: name it `idleo-erasure`.
 2. Grant it one role: **Identity Platform → Identity Toolkit Admin** (`roles/identitytoolkit.admin`). No other role.

@@ -204,6 +204,13 @@ limits:
   phone-codes-per-device-per-hour: 5
   phone-codes-per-address-per-hour: 10
   phone-codes-per-day: 200
+  # Sign-in codes by email (ADR 0084), counted the same way: per email, per device and per address an hour, and all of them in
+  # a day (UTC). The email provider's free plan sends 100 a day in all, notices included, so codes have a ceiling of their
+  # own: at four fifths of it EmailCodesRunningLow warns, and past it the sign-in screen says to use a password or Google.
+  email-codes-per-email-per-hour: 5
+  email-codes-per-device-per-hour: 10
+  email-codes-per-address-per-hour: 10
+  email-codes-per-day: 60
   # Checks of whether a username is free, asked as a person types (ADR 0077): per person, so names can't be listed.
   username-checks-per-minute: 20
   username-checks-per-hour: 120
@@ -261,6 +268,11 @@ identity:
       region: ${AUDIT_OFFSITE_REGION:auto}
       access-key-id: ${AUDIT_OFFSITE_ACCESS_KEY_ID:}
       secret-access-key: ${AUDIT_OFFSITE_SECRET_ACCESS_KEY:}
+  email-codes:
+    # How often the codes that ran out unused are deleted (ADR 0084); each stops working by itself after 10 minutes.
+    forget-every: 1m
+    # The least time between two codes to one email.
+    again-after: 30s
   web-app-url: ${IDENTITY_WEB_APP_URL:http://localhost:3000}
 
 # Notifications (ADR 0026): where an email's links go and who it comes from. Production sets both, and the mail
@@ -728,6 +740,8 @@ retention:
     admin-sessions: 1d
     # SMS code asks' hashes (ADR 0068); a person's expired passkey challenges, passkey taps and leave to change a way in.
     phone-code-requests: 2d
+    # Codes sent by email (ADR 0084): only their hashes are left, the code itself goes when it's used or over.
+    email-codes: 2d
     passkey-challenges: 1d
     passkey-proofs: 1d
     way-in-permits: 1d

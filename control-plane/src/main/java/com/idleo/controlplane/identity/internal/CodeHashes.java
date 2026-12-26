@@ -24,7 +24,11 @@ class CodeHashes {
         /** What asked for an SMS code (ADR 0068): the number, the device's id and the address, never kept as they are. */
         PHONE_NUMBER,
         DEVICE,
-        ADDRESS
+        ADDRESS,
+        /** A code sent by email (ADR 0084): the address it went to, the code itself, and the key its link is sealed with. */
+        EMAIL,
+        EMAIL_CODE,
+        EMAIL_LINK_KEY
     }
 
     private static final String ALGORITHM = "HmacSHA256";

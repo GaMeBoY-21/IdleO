@@ -11,6 +11,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -52,7 +53,9 @@ import tools.jackson.databind.json.JsonMapper;
  * development sign-in server's, which has nothing to delete: the call is recorded and logged.
  *
  * <p>The same key locks an account down at the provider when a recycled number is checked (ADR 0068, {@link #lockDown}):
- * {@code accounts:lookup} reads its ways in, {@code accounts:update} takes some off and ends its sessions.
+ * {@code accounts:lookup} reads its ways in, {@code accounts:update} takes some off and ends its sessions. It makes a sign-in
+ * link's code without sending it ({@code accounts:sendOobCode}, ADR 0084), which Google allows 20,000 times a day, and
+ * takes an address off an account that never proved it.
  */
 @Component
 @EnableConfigurationProperties(ProviderAccounts.Settings.class)
@@ -83,12 +86,29 @@ class ProviderAccounts implements SignInAccounts {
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final List<ProviderAccount> recorded = new CopyOnWriteArrayList<>();
     private final List<Lockdown> lockdowns = new CopyOnWriteArrayList<>();
+    private final String issuer;
+    private final String finishUrl;
+
+    /** The provider says this isn't an address it can sign in. */
+    static final class AddressRefused extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
 
     /** A lockdown asked of the development sign-in server, recorded for tests. */
     record Lockdown(ProviderAccount account, Set<String> keep, boolean endSessions) {}
 
-    ProviderAccounts(JdbcClient jdbc, Settings settings, Clock clock, JsonMapper json, OutsideServices outside) {
-        this.service = outside.service("sign-in-provider", 2);
+    ProviderAccounts(
+            JdbcClient jdbc,
+            Settings settings,
+            IdentityProperties identity,
+            Clock clock,
+            JsonMapper json,
+            OutsideServices outside) {
+        // People wait for these: a code by email takes two calls.
+        this.service = outside.service("sign-in-provider", 6);
+        // During a provider move the first issuer is the one the app signs in with.
+        this.issuer = identity.issuers().getFirst().issuerUri();
+        this.finishUrl = identity.webAppUrl().toString().replaceAll("/+$", "") + "/sign-in/finish/";
         this.jdbc = jdbc;
         this.settings = settings;
         this.clock = clock;
@@ -137,9 +157,10 @@ class ProviderAccounts implements SignInAccounts {
 
     /**
      * Takes every way in off the provider's user but {@code keep} (the provider's own ids: {@code google.com},
-     * {@code password} for the email link, {@code phone}), and with {@code endSessions} ends every session it has there: its
-     * refresh tokens, and the ID tokens it was given, which the provider then refuses for linking a way in or changing the
-     * email (ADR 0068). The ways it took off; none for a user already gone.
+     * {@code password} for the email, {@code phone}), and always its password, if it has one (ADR 0084); a way kept by email
+     * is by its codes. With {@code endSessions} ends every session it has there: its refresh tokens, and the ID tokens it was
+     * given, which the provider then refuses for linking a way in or changing the email (ADR 0068). The ways it took off;
+     * none for a user already gone.
      */
     Set<String> lockDown(ProviderAccount account, Set<String> keep, boolean endSessions) {
         if (!account.issuer().startsWith(GOOGLE_ISSUER)) {
@@ -168,13 +189,17 @@ class ProviderAccounts implements SignInAccounts {
                 present.add(WaysIn.PHONE);
             }
             present.removeAll(keep);
-            if (present.isEmpty() && !endSessions) {
+            var password = user.hasNonNull("passwordHash");
+            if (present.isEmpty() && !password && !endSessions) {
                 return Set.of();
             }
             var update = new LinkedHashMap<String, Object>();
             update.put("localId", account.subject());
             if (!present.isEmpty()) {
                 update.put("deleteProvider", List.copyOf(present));
+            }
+            if (password && !present.contains(WaysIn.EMAIL)) {
+                update.put("deleteAttribute", List.of("PASSWORD"));
             }
             if (endSessions) {
                 update.put("validSince", String.valueOf(Instant.now(clock).getEpochSecond()));
@@ -185,6 +210,97 @@ class ProviderAccounts implements SignInAccounts {
                         "the provider refused to lock the account down: " + updated.statusCode());
             }
             return Set.copyOf(present);
+        } catch (IOException e) {
+            throw new IllegalStateException("the provider couldn't be reached", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted", e);
+        }
+    }
+
+    /**
+     * The code inside a sign-in link for {@code email}, made and not sent: whoever finishes with it is signed in as that
+     * address, so it's a secret until they have proved it's theirs. The development sign-in server makes no links and signs
+     * in whoever the browser says, so its code is only a name for this try.
+     */
+    String emailLinkCode(String email) {
+        if (!issuer.startsWith(GOOGLE_ISSUER)) {
+            return "local-" + UUID.randomUUID();
+        }
+        try {
+            var made = post(
+                    issuer.substring(GOOGLE_ISSUER.length()),
+                    "accounts:sendOobCode",
+                    Map.of(
+                            "requestType",
+                            "EMAIL_SIGNIN",
+                            "email",
+                            email,
+                            "returnOobLink",
+                            true,
+                            "canHandleCodeInApp",
+                            true,
+                            "continueUrl",
+                            finishUrl),
+                    accessToken());
+            if (made.statusCode() == 400 && made.body().contains("INVALID_EMAIL")) {
+                throw new AddressRefused();
+            }
+            if (made.statusCode() != 200) {
+                throw new IllegalStateException("the provider made no sign-in link: " + made.statusCode());
+            }
+            var link = json.readTree(made.body()).get("oobLink").asString();
+            for (var part : link.substring(link.indexOf('?') + 1).split("&")) {
+                if (part.startsWith("oobCode=")) {
+                    return URLDecoder.decode(part.substring("oobCode=".length()), StandardCharsets.UTF_8);
+                }
+            }
+            throw new IllegalStateException("the provider's sign-in link has no code");
+        } catch (IOException e) {
+            throw new IllegalStateException("the provider couldn't be reached", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted", e);
+        }
+    }
+
+    /**
+     * Takes {@code email} and any password off a provider account that has the address without having proved it (ADR 0084).
+     * Anyone can make one there directly, for anyone's address, and link ways of their own to it; left alone, the address's
+     * real owner would sign in to that same account, with the stranger's ways still on it. An account that proved its
+     * address, and an address with no account, are left as they are.
+     */
+    void releaseUnproved(String email) {
+        if (!issuer.startsWith(GOOGLE_ISSUER)) {
+            return;
+        }
+        var project = issuer.substring(GOOGLE_ISSUER.length());
+        try {
+            var token = accessToken();
+            var found = post(project, "accounts:lookup", Map.of("email", List.of(email)), token);
+            if (found.statusCode() != 200) {
+                throw new IllegalStateException("the provider didn't say who has the address: " + found.statusCode());
+            }
+            var users = json.readTree(found.body()).get("users");
+            for (int i = 0; users != null && i < users.size(); i++) {
+                var user = users.get(i);
+                if (user.path("emailVerified").asBoolean(false)) {
+                    continue;
+                }
+                var updated = post(
+                        project,
+                        "accounts:update",
+                        Map.of(
+                                "localId",
+                                user.get("localId").asString(),
+                                "deleteAttribute",
+                                List.of("EMAIL", "PASSWORD")),
+                        token);
+                if (updated.statusCode() != 200 && !updated.body().contains("USER_NOT_FOUND")) {
+                    throw new IllegalStateException("the provider kept an unproved address: " + updated.statusCode());
+                }
+                log.info("Took an address off a provider account that had never proved it, before its owner signed in");
+            }
         } catch (IOException e) {
             throw new IllegalStateException("the provider couldn't be reached", e);
         } catch (InterruptedException e) {

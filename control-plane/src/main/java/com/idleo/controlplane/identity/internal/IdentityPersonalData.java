@@ -83,7 +83,8 @@ class IdentityPersonalData implements PersonalData {
                         "account",
                         rows.one(
                                 jdbc,
-                                "select id, email, phone_number, array_to_string(ways_in, ',') as ways_in, display_name, username,"
+                                "select id, email, phone_number, array_to_string(ways_in, ',') as ways_in,"
+                                        + " password_set_at, display_name, username,"
                                         + " status, created_at, updated_at"
                                         + " from identity.users where id = :user",
                                 params)),
@@ -234,6 +235,7 @@ class IdentityPersonalData implements PersonalData {
                                 set status = 'erased', email = null, display_name = null, email_verified = false,
                                     username = null, username_chosen_at = null,
                                     phone_number = null, ways_in = '{}', number_check = null, number_check_since = null,
+                                    password_set_at = null,
                                     updated_at = :now, version = version + 1
                                 where id = :user and status <> 'erased'
                                 """).param("now", now).param("user", userId).update();

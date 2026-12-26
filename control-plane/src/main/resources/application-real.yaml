@@ -27,6 +27,8 @@ spring:
 # through the app. The project's test numbers send no text at all (docs/runbooks/real-services.md).
 limits:
   phone-codes-per-day: 10
+  # Resend's free plan is shared with the notices (ADR 0084).
+  email-codes-per-day: 40
 
 notifications:
   email:

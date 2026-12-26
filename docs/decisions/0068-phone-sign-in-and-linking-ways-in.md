@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Changes:** [ADR 0009](0009-identity-managed-provider.md): a code texted to a phone is a third way in, and one account holds every way in
+- **Changed by:** [ADR 0084](0084-passwords-and-codes-by-email.md): an email is proved by a code we send, not a link, and a password never clears a number check
 
 Sources:
 - ADR 0009, ADR 0018, ADR 0024, ADR 0037, ADR 0051, ADR 0062, ADR 0066, ADR 0067

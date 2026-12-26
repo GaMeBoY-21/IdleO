@@ -39,6 +39,9 @@ class IdentitySecurityConfiguration {
     SignedOutCalls signedOutCalls() {
         return new SignedOutCalls(List.of(
                 SignedOutCalls.Call.signedInOrNot(HttpMethod.POST, "/v1/public/phone-codes"),
+                // A sign-in code by email, and typing it (ADR 0084); signed in, it adds the email to the account.
+                SignedOutCalls.Call.signedInOrNot(HttpMethod.POST, "/v1/public/email-codes"),
+                SignedOutCalls.Call.signedInOrNot(HttpMethod.POST, "/v1/public/email-codes/{id}/confirm"),
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/cli-logins"),
                 SignedOutCalls.Call.of(HttpMethod.POST, "/v1/cli-logins/{id}/token"),
                 // A host's agent asking to be linked, and polling for its ticket (ADR 0032): its poll token is its

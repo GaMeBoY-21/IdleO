@@ -411,6 +411,10 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `LastWayIn` | `last-way-in` | 409 | 1 |
 | `EmailKept` | `email-kept` | 409 | 1 |
 | `PhoneCodesPaused` | `phone-codes-paused` | 503 | 1 |
+| `EmailCodesPaused` | `email-codes-paused` | 503 | 1 |
+| `EmailCodeNotSent` | `email-code-not-sent` | 503 | 1 |
+| `EmailCodeWrong` | `email-code-wrong` | 400 | 1 |
+| `EmailCodeEnded` | `email-code-ended` | 410 | 1 |
 | `AccountHasHistory` | `account-has-history` | 409 | 1 |
 | `SignInProofInvalid` | `sign-in-proof-invalid` | 400 | 1 |
 | `ExportInProgress` | `export-in-progress` | 409 | 1 |

@@ -45,6 +45,7 @@ class AdminSessionController {
     private final AdminPasskeys passkeys;
     private final AdminProperties properties;
     private final java.time.Clock clock;
+    private final Passwords passwords;
 
     AdminSessionController(
             AdminSecondFactor secondFactor,
@@ -52,10 +53,12 @@ class AdminSessionController {
             AdminPermissions permissions,
             AdminPasskeys passkeys,
             AdminProperties properties,
-            java.time.Clock clock) {
+            java.time.Clock clock,
+            Passwords passwords) {
         this.passkeys = passkeys;
         this.properties = properties;
         this.clock = clock;
+        this.passwords = passwords;
         this.secondFactor = secondFactor;
         this.sessions = sessions;
         this.permissions = permissions;
@@ -165,7 +168,7 @@ class AdminSessionController {
             @AuthenticationPrincipal CurrentUser user,
             Authentication authentication,
             @Valid @RequestBody AdminCodeRequest request) {
-        refusePhone(authentication);
+        refuseWeak(user.id(), authentication);
         var accepted = accepted(secondFactor.confirm(user.id(), identity(authentication), request.totp()));
         var session = Objects.requireNonNull(accepted.session());
         return new AdminEnrolmentConfirmed(session.token(), session.expiresAt(), accepted.recoveryCodes());
@@ -177,21 +180,27 @@ class AdminSessionController {
             @AuthenticationPrincipal CurrentUser user,
             Authentication authentication,
             @Valid @RequestBody AdminSessionRequest request) {
-        refusePhone(authentication);
+        refuseWeak(user.id(), authentication);
         var accepted = accepted(secondFactor.signIn(user.id(), identity(authentication), request.factor()));
         var session = Objects.requireNonNull(accepted.session());
         return new AdminSessionResponse(session.token(), session.expiresAt());
     }
 
     /**
-     * Never a console session from a phone code (ADR 0068), whether it starts at sign-in or when a new authenticator is
-     * confirmed: a texted code is the weakest way in, and the console the most powerful place.
+     * Never a console session from a phone code (ADR 0068) or a password (ADR 0084), whether it starts at sign-in or when a new authenticator is
+     * confirmed: these are the weakest ways in, and the console the most powerful place.
      */
-    private static void refusePhone(Authentication authentication) {
+    private void refuseWeak(UUID userId, Authentication authentication) {
         if (((IdentityAuthenticationToken) authentication).signInMethods().contains("phone")) {
             throw ApiProblem.of(
                     Problem.ACCESS_DENIED,
-                    "The console needs a sign-in with Google or an email link, not a phone code.");
+                    "The console needs a sign-in with Google or a code to your email, not a phone code.");
+        }
+        if (passwords.mayHaveSignedIn((IdentityAuthenticationToken) authentication, userId)) {
+            throw ApiProblem.of(
+                    Problem.ACCESS_DENIED,
+                    "The console needs a sign-in with Google or a code to your email, not a password. Sign out, then sign in"
+                            + " again.");
         }
     }
 

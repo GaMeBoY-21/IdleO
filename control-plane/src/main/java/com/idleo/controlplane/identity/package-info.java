@@ -2,7 +2,7 @@
  * The identity module. Owns: users, their linked sign-in identities, account status, and later KYC
  * status. Its tables live in the {@code identity} database schema, and no other module reads them.
  *
- * <p>Sign-in happens at the identity provider (Google or email link, ADR 0009). The control plane
+ * <p>Sign-in happens at the identity provider (Google, a code by email, a password or a phone code, ADRs 0009, 0068, 0084). The control plane
  * verifies the provider's ID token on every request and maps it to our own user, creating the user
  * on first use. The provider's issuer and subject stay inside this module: every other module, and
  * every API response, sees only our UUIDv7 user id, through {@link

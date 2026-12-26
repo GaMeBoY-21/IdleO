@@ -51,6 +51,7 @@ class AccountWaysIn(BaseModel):
         populate_by_name=True,
     )
     number_check: Annotated[NumberCheck | None, Field(alias="numberCheck")] = None
+    password: bool
     phone_number: Annotated[str | None, Field(alias="phoneNumber")] = None
     ways_in: Annotated[list[WaysInEnum], Field(alias="waysIn")]
 
@@ -403,6 +404,37 @@ class EditMessageRequest(BaseModel):
         populate_by_name=True,
     )
     body: Annotated[str, Field(max_length=8000, min_length=0)]
+
+
+class EmailCodeConfirm(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    code: Annotated[str, Field(min_length=1)]
+
+
+class EmailCodeConfirmed(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    link_code: Annotated[str, Field(alias="linkCode")]
+
+
+class EmailCodeRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    device: Annotated[str, Field(min_length=1)]
+    email: Annotated[str, Field(max_length=254, min_length=0)]
+
+
+class EmailCodeSent(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    again_at: Annotated[AwareDatetime, Field(alias="againAt")]
+    expires_at: Annotated[AwareDatetime, Field(alias="expiresAt")]
+    id: UUID
 
 
 class EnrolmentCodeResponse(BaseModel):
@@ -1314,6 +1346,10 @@ class Type(Enum):
     field_problems_last_way_in = "/problems/last-way-in"
     field_problems_email_kept = "/problems/email-kept"
     field_problems_phone_codes_paused = "/problems/phone-codes-paused"
+    field_problems_email_codes_paused = "/problems/email-codes-paused"
+    field_problems_email_code_not_sent = "/problems/email-code-not-sent"
+    field_problems_email_code_wrong = "/problems/email-code-wrong"
+    field_problems_email_code_ended = "/problems/email-code-ended"
     field_problems_account_has_history = "/problems/account-has-history"
     field_problems_sign_in_proof_invalid = "/problems/sign-in-proof-invalid"
     field_problems_export_in_progress = "/problems/export-in-progress"

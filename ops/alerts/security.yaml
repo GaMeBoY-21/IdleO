@@ -166,6 +166,25 @@ groups:
         annotations:
           summary: The day's phone sign-in codes are used up; phone sign-in is paused until midnight UTC.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#phone-codes-cap-reached
+      - alert: EmailCodesCapReached
+        # The day's sign-in codes by email are used up (limits.email-codes-per-day, ADR 0084): until midnight UTC, only a
+        # password or Google signs in, and nobody new can sign up by email.
+        expr: sum(increase(identity_email_codes_refused_total{job="control-plane",reason="cap"}[15m])) > 0
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: The day's sign-in codes by email are used up; only a password or Google signs in until midnight UTC.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#email-codes-cap-reached
+      - alert: EmailCodesRunningLow
+        # Four fifths of the day's codes by email are sent. Counted once a day, by the ask that crossed it.
+        expr: sum(increase(identity_email_codes_running_low_total{job="control-plane"}[1h])) > 0
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: Four fifths of the day's sign-in codes by email are sent.
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#email-codes-running-low
       - alert: ApiProbing
         # More than 1,000 answers of 401, 403 or 404 in 10 minutes: someone is walking the API. Health probes don't count.
         expr: sum(increase(http_server_requests_seconds_count{job="control-plane", uri!~"/actuator.*", status=~"401|403|404"}[10m])) > 1000

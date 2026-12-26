@@ -74,6 +74,12 @@ class IdentityRetention {
                 periods);
     }
 
+    /** The codes sent by email (ADR 0084): their hashes, two days, for the limits and the day's ceiling. */
+    @Bean
+    RetentionRule emailCodesRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return rule("email-codes", "delete from identity.email_codes where asked_at < :before", jdbc, periods);
+    }
+
     /** A person's passkey challenges once expired, their passkey taps and the leave to change a way in once used up. */
     @Bean
     RetentionRule passkeyChallengesRule(JdbcClient jdbc, RetentionPeriods periods) {

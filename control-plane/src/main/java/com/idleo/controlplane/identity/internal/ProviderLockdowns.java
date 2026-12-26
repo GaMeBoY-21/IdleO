@@ -7,7 +7,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Carries out a {@link ProviderLockdown} at the sign-in provider once the check that asked for it is committed (database
- * first, then the provider). A call that fails leaves the event unfinished, and it's tried again until it isn't.
+ * first, then the provider), and takes off there a password the person removed (ADR 0084). A call that fails leaves the
+ * event unfinished, and it's tried again until it isn't.
  */
 @Component
 class ProviderLockdowns {
@@ -15,9 +16,22 @@ class ProviderLockdowns {
     private static final Logger log = LoggerFactory.getLogger(ProviderLockdowns.class);
 
     private final ProviderAccounts providers;
+    private final Passwords passwords;
 
-    ProviderLockdowns(ProviderAccounts providers) {
+    ProviderLockdowns(ProviderAccounts providers, Passwords passwords) {
         this.providers = providers;
+        this.passwords = passwords;
+    }
+
+    @ApplicationModuleListener
+    void on(PasswordRemoved removed) {
+        // Tried again late, it must not take off a password chosen since.
+        if (passwords.set(removed.userId())) {
+            return;
+        }
+        for (var account : providers.of(removed.userId())) {
+            providers.lockDown(account, NumberChecks.EVERY_WAY, false);
+        }
     }
 
     @ApplicationModuleListener

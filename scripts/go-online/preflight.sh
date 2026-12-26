@@ -118,7 +118,7 @@ fi
 echo
 if [[ "$(sed -n 's/^IDLEO_PILOT=//p' "$root/deploy/clusters/production/server.env")" == true ]]; then
   echo "Not needed in the pilot (ADR 0070): Razorpay, RazorpayX, phone sign-in and a code-signing certificate. It runs on free"
-  echo "credit, top-ups and payouts paused, and its sites offer Google and an email link. going-live-payments.md ends it."
+  echo "credit, top-ups and payouts paused, and its sites offer Google and email. going-live-payments.md ends it."
 else
   echo "The pilot is over (IDLEO_PILOT isn't true): going-live-payments.md says what payments, payouts and phone sign-in need."
 fi

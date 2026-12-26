@@ -13,7 +13,8 @@ import org.springframework.validation.annotation.Validated;
  * messages to support an hour, from each person or address (ADR 0037), signed in or not; and SMS sign-in codes per number,
  * device and address an hour and in all a day ({@link PhoneCodes}, ADR 0068); and checks of whether a username is free,
  * a minute and an hour for each person (ADR 0077); and messages' own, a minute for each person: reads, acknowledgements,
- * typing, reactions, edits and searches (ADR 0082).
+ * typing, reactions, edits and searches (ADR 0082); and sign-in codes by email per email, device and address an hour and in
+ * all a day ({@link EmailCodes}, ADR 0084).
  */
 @ConfigurationProperties("limits")
 @Validated
@@ -36,4 +37,8 @@ record RequestLimitsProperties(
         @DefaultValue("60") @Positive int typingPerMinute,
         @DefaultValue("30") @Positive int messageReactionsPerMinute,
         @DefaultValue("10") @Positive int messageEditsPerMinute,
-        @DefaultValue("20") @Positive int messageSearchesPerMinute) {}
+        @DefaultValue("20") @Positive int messageSearchesPerMinute,
+        @DefaultValue("5") @Positive int emailCodesPerEmailPerHour,
+        @DefaultValue("10") @Positive int emailCodesPerDevicePerHour,
+        @DefaultValue("10") @Positive int emailCodesPerAddressPerHour,
+        @DefaultValue("60") @Positive int emailCodesPerDay) {}

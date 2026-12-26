@@ -36,7 +36,8 @@ class RequestLimitsTests {
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-12T10:00:20Z"), ZoneOffset.UTC);
     private final RequestLimits limits = new RequestLimits(
             redis,
-            new RequestLimitsProperties(60, 10, 10, 120, 30, 5, 120, 3, 5, 10, 200, 20, 120, 240, 90, 60, 30, 10, 20),
+            new RequestLimitsProperties(
+                    60, 10, 10, 120, 30, 5, 120, 3, 5, 10, 200, 20, 120, 240, 90, 60, 30, 10, 20, 5, 10, 10, 60),
             clock);
 
     RequestLimitsTests() {

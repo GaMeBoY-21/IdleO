@@ -21,7 +21,7 @@ Run `./start.sh --real` whenever you like. Until everything is in, it starts not
 
 ## Sign-in
 
-Google sign-in and email links, from your own Firebase project. The full steps are in [identity-provider-setup.md](identity-provider-setup.md), sections 1 to 8.
+Google sign-in, codes by email and passwords, from your own Firebase project. The full steps are in [identity-provider-setup.md](identity-provider-setup.md), sections 1 to 8.
 
 1. Open https://console.firebase.google.com and your project (or **Create a project**; the free **Spark** plan is enough).
 2. **Authentication → Sign-in method:** turn on **Google**, and **Email/Password** with **Email link** on. Turn on **Phone** too (ADR 0068), and under **Phone numbers for testing** add a made-up number in India's range (for example `+91 99999 00001` with code `123456`): it signs in with no text sent and costs nothing. Identity Platform bills texts past a project's first 10 a day (India: US$0.07 each), so this stack asks for at most 10 codes a day (`limits.phone-codes-per-day` in application-real.yaml); set the SMS region policy and reCAPTCHA SMS defense as docs/decisions/0068-phone-sign-in-and-linking-ways-in.md's console steps say.
@@ -38,7 +38,7 @@ Google sign-in and email links, from your own Firebase project. The full steps a
 
 **Check it:** open http://localhost:3000 and press Continue with Google.
 
-The free plan sends **5 email links a day** ([Firebase's limits](https://firebase.google.com/docs/auth/limits)). Google sign-ins aren't counted in that.
+Sign-in codes go through Resend, not Firebase, at most 40 a day here (application-real.yaml).
 
 ## Payments in
 
@@ -100,7 +100,7 @@ Resend, with its own test sender until we have a domain. **The test sender deliv
 
 **Check it:** top up (step 2 of the checklist) and look in your inbox, then in spam.
 
-Sign-in links don't come from Resend: Firebase sends those.
+Sign-in codes come through Resend too, at most 40 a day.
 
 ## Files
 
@@ -173,8 +173,8 @@ Razorpay refuses some tunnels (ngrok and loca.lt are on [its list](https://razor
 | R2 storage | 10 GB | 8 GB (a warning at 7 GB) | New uploads and sessions are refused: "Test storage is full; files are cleared after 7 days". Running sessions are stopped |
 | R2 writes and lists (Class A) | 1 million a month | 25,000 a day | Refused until midnight UTC |
 | One upload, one person | — | 1 GB, 2 GB in all | Refused |
-| Resend | 100 emails a day, 3,000 a month | 95 a day | Not sent; tried again, so it goes the next day |
-| Firebase | 50,000 people a month, 5 email links a day, 10 texts a day | 10 phone codes a day asked through the app (application-real.yaml); test numbers send none | A code past it is refused, and the page says to use Google or email |
+| Resend | 100 emails a day, 3,000 a month | 95 a day, of which 40 sign-in codes | A notice isn't sent, and is tried again, so it goes the next day; a code is refused, and the page says to use a password or Google |
+| Firebase | 50,000 people a month, 10 texts a day | 10 phone codes a day asked through the app (application-real.yaml); test numbers send none | A code past it is refused, and the page says to use Google or email |
 | Grafana Cloud | 10,000 series, 50 GB of logs, 50 GB of traces a month | — | See the figures above |
 
 - **Storage** is counted from our own records of uploads. Everything else in the bucket is counted from a listing, taken once a day, and every two minutes while a session runs, because a laptop writes to the bucket directly.
@@ -198,7 +198,7 @@ Then make yourself an admin, with the stack running, from `control-plane/`. The 
 COMPOSE_PROJECT_NAME=idleo-real OPERATOR=nikki ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=local,ops -Dspring-boot.run.arguments="grant-admin <your address> --reason 'local admin' --role owner"
 ```
 
-1. **Sign in.** With Google at http://localhost:3000. Sign out, then sign in with an email link.
+1. **Sign in.** With Google at http://localhost:3000. Sign out, then sign in with a code sent by email.
 2. **Top up ₹500, twice.** Credit → Add credit.
    - By UPI: `success@razorpay`.
    - By card: `4100 2800 0000 1007`, any CVV and future date, then any OTP of 4 to 10 digits ([test cards](https://razorpay.com/docs/payments/payments/test-card-details/)).

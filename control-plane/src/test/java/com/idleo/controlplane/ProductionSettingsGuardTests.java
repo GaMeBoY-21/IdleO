@@ -477,6 +477,10 @@ class ProductionSettingsGuardTests {
                 "legal.payouts.dispute-window is PT144H, shorter than production's PT168H"
             },
             {"payouts.change-hold=24h", "payouts.change-hold is PT24H, shorter than production's PT48H"},
+            {
+                "identity.email-codes.again-after=0s",
+                "identity.email-codes.again-after is PT0S, shorter than production's PT30S"
+            },
             {"sessions.leases.ttl=90s", "sessions.leases.ttl is PT1M30S, shorter than production's PT2M"}
         }) {
             prod("identity.issuers[0].issuer-uri=" + GOOGLE, setting[0])

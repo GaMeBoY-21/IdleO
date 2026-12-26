@@ -140,9 +140,9 @@ public enum Problem {
     NUMBER_CHECK_REQUIRED(
             "number-check-required",
             HttpStatus.FORBIDDEN,
-            "Continue with a link to your email",
+            "Continue with a code sent to your email",
             "This account's phone number hadn't signed in for a long time, and numbers are given to new people, so the "
-                    + "account wants one sign-in with a link to its own email: Google and the phone can't do it. After "
+                    + "account wants one sign-in with a code sent to its own email: Google, a password and the phone can't do it. After "
                     + "that, add the number again in Account."),
     EMAIL_REQUIRED(
             "email-required",
@@ -178,8 +178,29 @@ public enum Problem {
             "phone-codes-paused",
             HttpStatus.SERVICE_UNAVAILABLE,
             "Phone sign-in is paused for now",
-            "We've sent as many sign-in codes as we send in a day. Use Google or an email link for now; `Retry-After` "
+            "We've sent as many sign-in codes as we send in a day. Use Google or your email for now; `Retry-After` "
                     + "says when codes start again."),
+    EMAIL_CODES_PAUSED(
+            "email-codes-paused",
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "Codes by email are paused for now",
+            "We've sent as many sign-in codes by email as we send in a day. Sign in with your password or Google for now; "
+                    + "`Retry-After` says when codes start again."),
+    EMAIL_CODE_NOT_SENT(
+            "email-code-not-sent",
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "The code couldn't be sent",
+            "The sign-in provider or the mail server didn't answer. Ask for a new code in a moment, or sign in another way."),
+    EMAIL_CODE_WRONG(
+            "email-code-wrong",
+            HttpStatus.BAD_REQUEST,
+            "That code isn't right",
+            "Check the 6 digits in the newest email from us. A code takes five tries; the detail says how many are left."),
+    EMAIL_CODE_ENDED(
+            "email-code-ended",
+            HttpStatus.GONE,
+            "That code doesn't work any more",
+            "A code works once, for 10 minutes and five tries, and a newer one replaces it. Send a new one."),
     ACCOUNT_HAS_HISTORY(
             "account-has-history",
             HttpStatus.CONFLICT,

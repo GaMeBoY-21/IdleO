@@ -41,7 +41,7 @@ below is enforced on the server in one place, and each has a test that fails if 
 | V14 Configuration | L2 | `ProductionSettingsGuard` refuses development settings; Pod Security "restricted", deny-by-default network, signed and pinned images (0048); CSP with hashes only | ProductionSettingsGuardTests, the `security` suite, kyverno test |
 | Laptop channel (V1, V4, V9, V11) | L3 | mTLS with certificates bound to one host and checked per stream; leases on the server's clock; the sandbox: non-root, read-only, no capabilities, LAN blocked, encrypted scratch | AgentGatewayTests, the 16 hostile tests |
 
-**Not applicable:** V2.1 to V2.4 password rules (no passwords exist); V3.4 cookie attributes and V4.2.2 CSRF tokens (no
+**Not applicable:** V2.4 password storage (Firebase keeps them; V2.1's length and common-password rules are ADR 0084's); V3.4 cookie attributes and V4.2.2 CSRF tokens (no
 cookie carries a session: the API takes only bearer tokens, the admin session a header); V12.6 SSRF from server-side URL
 fetching (the control plane fetches no URL a person names: renters' images are pulled by the scanner in its own pod,
 and input links by the job inside its sandbox).

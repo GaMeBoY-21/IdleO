@@ -28,7 +28,8 @@ class AdminSessionPhoneTests {
                 mock(AdminPermissions.class),
                 mock(AdminPasskeys.class),
                 mock(AdminProperties.class),
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                mock(Passwords.class));
         var now = Instant.now();
         var token = Jwt.withTokenValue("token")
                 .header("alg", "RS256")

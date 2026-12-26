@@ -160,6 +160,9 @@ class KeyRouteTests {
                         "POST /v1/me/passkeys/assertions",
                         "POST /v1/me/passkeys/proofs",
                         "DELETE /v1/me/passkeys/{id}",
+                        // Their password, and taking it off (ADR 0084).
+                        "PUT /v1/me/password",
+                        "DELETE /v1/me/password",
                         // Where a host's payouts go, and giving earnings up (ADR 0040).
                         "PUT /v1/payout-details/pan",
                         "POST /v1/payout-details/onboarding",

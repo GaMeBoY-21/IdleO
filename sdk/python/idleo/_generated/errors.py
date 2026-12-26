@@ -175,11 +175,11 @@ class FreshSignInRequired(IdleoError):
 
 
 class NumberCheckRequired(IdleoError):
-    """Continue with a link to your email (HTTP 403)."""
+    """Continue with a code sent to your email (HTTP 403)."""
 
     slug = "number-check-required"
     status = 403
-    title = "Continue with a link to your email"
+    title = "Continue with a code sent to your email"
 
 
 class EmailRequired(IdleoError):
@@ -228,6 +228,38 @@ class PhoneCodesPaused(IdleoError):
     slug = "phone-codes-paused"
     status = 503
     title = "Phone sign-in is paused for now"
+
+
+class EmailCodesPaused(IdleoError):
+    """Codes by email are paused for now (HTTP 503)."""
+
+    slug = "email-codes-paused"
+    status = 503
+    title = "Codes by email are paused for now"
+
+
+class EmailCodeNotSent(IdleoError):
+    """The code couldn't be sent (HTTP 503)."""
+
+    slug = "email-code-not-sent"
+    status = 503
+    title = "The code couldn't be sent"
+
+
+class EmailCodeWrong(IdleoError):
+    """That code isn't right (HTTP 400)."""
+
+    slug = "email-code-wrong"
+    status = 400
+    title = "That code isn't right"
+
+
+class EmailCodeEnded(IdleoError):
+    """That code doesn't work any more (HTTP 410)."""
+
+    slug = "email-code-ended"
+    status = 410
+    title = "That code doesn't work any more"
 
 
 class AccountHasHistory(IdleoError):
@@ -1027,6 +1059,10 @@ __all__ = [
     "LastWayIn",
     "EmailKept",
     "PhoneCodesPaused",
+    "EmailCodesPaused",
+    "EmailCodeNotSent",
+    "EmailCodeWrong",
+    "EmailCodeEnded",
     "AccountHasHistory",
     "SignInProofInvalid",
     "ExportInProgress",
@@ -1154,6 +1190,10 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "last-way-in": LastWayIn,
     "email-kept": EmailKept,
     "phone-codes-paused": PhoneCodesPaused,
+    "email-codes-paused": EmailCodesPaused,
+    "email-code-not-sent": EmailCodeNotSent,
+    "email-code-wrong": EmailCodeWrong,
+    "email-code-ended": EmailCodeEnded,
     "account-has-history": AccountHasHistory,
     "sign-in-proof-invalid": SignInProofInvalid,
     "export-in-progress": ExportInProgress,

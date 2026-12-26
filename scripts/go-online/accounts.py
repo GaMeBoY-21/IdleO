@@ -522,6 +522,14 @@ def service_account(path):
     return account if all(account.get(k) for k in ("client_email", "private_key", "project_id")) else None
 
 
+def password_policy_holds(config):
+    """Whether Firebase itself refuses a password under 10 characters, for anyone who calls it directly (ADR 0084)."""
+    policy = config.get("passwordPolicyConfig") or {}
+    versions = policy.get("passwordPolicyVersions") or []
+    shortest = ((versions[0].get("customStrengthOptions") or {}).get("minPasswordLength") or 0) if versions else 0
+    return policy.get("passwordPolicyEnforcementState") == "ENFORCE" and shortest >= 10
+
+
 def sign_in(keys, folder):
     problems = []
     status, project = call(
@@ -554,6 +562,11 @@ def sign_in(keys, folder):
     if status == 200 and not (email_link.get("enabled") and not email_link.get("passwordRequired")):
         problems.append(
             "Firebase's email-link sign-in is off (Authentication > Sign-in method > Email/Password > Email link)"
+        )
+    if status == 200 and not password_policy_holds(config):
+        problems.append(
+            "Firebase doesn't enforce passwords of 10 characters (Authentication > Settings > Password policy >"
+            " Require enforcement, minimum length 10)"
         )
     status, google = call(
         f"{base}/admin/v2/projects/{account['project_id']}/defaultSupportedIdpConfigs/google.com", headers=bearer(token)

@@ -27,17 +27,18 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <ul>
  *   <li>with a verified email ({@code email}): the number comes off the account, here and at the provider, and nothing
- *       signs in until the person signs in once by a link to that email. That sign-in clears it and ends every sign-in
- *       before it. Nothing else does: whoever holds the number held the provider's account too, so could have linked their
- *       own Google account to it or changed its email there, and a token's email is the provider account's, not the Google
- *       account's;
+ *       signs in until the person signs in once by a code sent to that email. That sign-in clears it and ends every
+ *       sign-in before it. Nothing else does: whoever holds the number held the provider's account too, so could have linked
+ *       their own Google account to it, changed its email or set a password there, and the provider has one name for a
+ *       password and an opened email. So the proof is our own record that the code was confirmed ({@link
+ *       EmailCodes#proved}, ADR 0084), never the token's word;
  *   <li>without one ({@code support}): the phone sign-in carries on, but top-ups, payouts and changes to the ways in are
  *       held until support clears it, audited.
  * </ul>
  *
  * <p>Either way the account is locked down at the provider as the check starts ({@link ProviderLockdown}): every way in
- * linked there since the account was last used comes off, and every session it has there ends, so nobody holding the
- * number can link anything more. While a check stands the account doesn't follow the provider's ways in, email or number
+ * linked there since the account was last used comes off, any password goes, and every session it has there ends, so nobody
+ * holding the number can link anything more or come back by a password they set. While a check stands the account doesn't follow the provider's ways in, email or number
  * ({@link WayInFollower}), and only the ways it had before signs in ({@code SignInService}).
  *
  * <p>Support decides a held account from the console's queue: cleared, the number is the account's and everything carries
@@ -60,6 +61,7 @@ class NumberChecks {
     private final SecurityLog security;
     private final SignOuts signOuts;
     private final ApiKeyStore apiKeys;
+    private final EmailCodes codes;
     private final AuditTrail audit;
     private final IdentityProperties properties;
     private final ApplicationEventPublisher events;
@@ -72,6 +74,7 @@ class NumberChecks {
             SecurityLog security,
             SignOuts signOuts,
             ApiKeyStore apiKeys,
+            EmailCodes codes,
             AuditTrail audit,
             IdentityProperties properties,
             ApplicationEventPublisher events,
@@ -82,6 +85,7 @@ class NumberChecks {
         this.security = security;
         this.signOuts = signOuts;
         this.apiKeys = apiKeys;
+        this.codes = codes;
         this.audit = audit;
         this.properties = properties;
         this.events = events;
@@ -146,11 +150,11 @@ class NumberChecks {
     }
 
     /** Every provider id a way in can have there: what's kept when the account never had its ways in read. */
-    private static final Set<String> EVERY_WAY = Set.of(WaysIn.GOOGLE, WaysIn.EMAIL_LINK, WaysIn.PHONE);
+    static final Set<String> EVERY_WAY = Set.of(WaysIn.GOOGLE, WaysIn.EMAIL, WaysIn.PHONE);
 
     /**
-     * Asks the provider, after this transaction, to take off every way in the account didn't have when it was last used,
-     * and the number too with {@code takeNumber}, which also goes from the account here at once.
+     * Asks the provider, after this transaction, to take off every way in the account didn't have when it was last used, and
+     * any password, which whoever held the number could have set; and the number too with {@code takeNumber}, which also goes from the account here at once.
      */
     private void lockDown(UUID userId, boolean takeNumber, boolean endSessions) {
         var keep = new HashSet<>(jdbc.sql("select ways_in, ways_in_seen_at from identity.users where id = :id")
@@ -167,6 +171,9 @@ class NumberChecks {
             keep.remove(WaysIn.PHONE);
             takeNumber(userId);
         }
+        jdbc.sql("update identity.users set password_set_at = null where id = :id")
+                .param("id", userId)
+                .update();
         events.publishEvent(new ProviderLockdown(userId, Set.copyOf(keep), endSessions));
     }
 
@@ -177,7 +184,7 @@ class NumberChecks {
             ids.add(
                     switch (way) {
                         case GOOGLE -> WaysIn.GOOGLE;
-                        case EMAIL -> WaysIn.EMAIL_LINK;
+                        case EMAIL -> WaysIn.EMAIL;
                         case PHONE -> WaysIn.PHONE;
                     });
         }
@@ -202,8 +209,8 @@ class NumberChecks {
     }
 
     /**
-     * Whether this request waits for the email check, with the address to sign in with, masked. A sign-in by a link to the
-     * account's own verified email, after the check began, clears it.
+     * Whether this request waits for the email check, with the address to sign in with, masked. A sign-in by a code we sent
+     * to the account's own verified email, confirmed after the check began, clears it.
      */
     Optional<String> standing(UUID userId, SignInClaims claims) {
         var check = jdbc.sql("""
@@ -218,12 +225,13 @@ class NumberChecks {
         }
         var authTime = claims.authTime();
         var stored = check.get().email();
-        if (WaysIn.EMAIL_LINK.equals(claims.provider())
+        if (WaysIn.EMAIL.equals(claims.provider())
                 && claims.emailVerified()
                 && stored != null
                 && stored.equalsIgnoreCase(claims.email())
                 && authTime != null
-                && authTime.isAfter(check.get().since())) {
+                && authTime.isAfter(check.get().since())
+                && codes.proved(stored, authTime, check.get().since())) {
             transactions.executeWithoutResult(status -> {
                 int cleared = jdbc.sql("""
                                 update identity.users set number_check = null, number_check_since = null,

@@ -31,7 +31,7 @@ class SignInAuthenticationConverter implements Converter<Jwt, AbstractAuthentica
 
     static final String NUMBER_CHECK =
             "This account's phone number hadn't signed in here for a while. To check it's still yours, continue once with a"
-                    + " link to this account's email";
+                    + " code sent to this account's email";
 
     private final SignInService signIn;
     private final SecurityLog security;

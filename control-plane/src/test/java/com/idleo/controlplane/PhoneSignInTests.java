@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.identity.SignInAccounts;
 import com.idleo.controlplane.identity.internal.ProviderAccountsProbe;
+import com.idleo.controlplane.notifications.internal.RecordingEmailSender;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,6 +39,9 @@ class PhoneSignInTests {
 
     @Autowired
     SignInAccounts providers;
+
+    @Autowired
+    RecordingEmailSender emails;
 
     private final TestIssuers issuers = TestIssuers.get();
 
@@ -190,7 +194,7 @@ class PhoneSignInTests {
     }
 
     @Test
-    void aRecycledNumbersCheckLocksTheAccountDownAndOnlyTheOwnersEmailLinkLetsThemBackIn() throws Exception {
+    void aRecycledNumbersCheckLocksTheAccountDownAndOnlyTheOwnersEmailLetsThemBackIn() throws Exception {
         var subject = UUID.randomUUID().toString();
         var number = number();
         var email = "owner-" + subject + "@example.com";
@@ -223,16 +227,17 @@ class PhoneSignInTests {
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "google.com", email, number)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("/problems/number-check-required"))
-                .andExpect(jsonPath("$.title").value("Continue with a link to your email"));
+                .andExpect(jsonPath("$.title").value("Continue with a code sent to your email"));
 
-        // The owner's link to their own email, opened a moment later, lets them back in, and anything linked at the
+        // The code sent to the owner's own email, typed a moment later, lets them back in, and anything linked at the
         // provider since comes off. (A token says when it signed in only to the second, so the check is put a second
         // back: one from its own second would be earlier. Never the shared clock, which dates other tests'
         // certificates.)
         jdbc.update(
                 "update identity.users set number_check_since = number_check_since - interval '1 second' where id = ?",
                 user);
-        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + emailLink(subject, email)))
+        new TestEmailCodes(mvc, emails).open(email);
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + byEmail(subject, email)))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForMap("select number_check, ways_in::text from identity.users where id = ?", user))
                 .containsEntry("number_check", null)
@@ -294,7 +299,7 @@ class PhoneSignInTests {
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "google.com", email, number)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
-        // Or they change the account's email at the provider to theirs, and sign in with a link to it.
+        // Or they change the account's email at the provider to theirs, and sign in with a code sent to it.
         var theirs = "new-holder-" + subject + "@example.com";
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", theirs, number)))
                 .andExpect(status().isForbidden())
@@ -305,15 +310,23 @@ class PhoneSignInTests {
                 .containsEntry("number_check", "email")
                 .containsEntry("ways_in", "{email,phone}");
 
-        // The owner signs in with a link to their own email: the check clears.
+        // Or they set a password there while they hold the number's session, and sign in with it: the token says the
+        // same
+        // as an opened email's, the owner's own address and the provider's one name for both, and it isn't enough.
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", email, number)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("/problems/number-check-required"));
+
+        // The owner signs in with the code sent to their own email: the check clears.
+        new TestEmailCodes(mvc, emails).open(email);
         mvc.perform(get("/v1/me").header("Authorization", "Bearer " + signIn(subject, "password", email, number)))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("select number_check from identity.users where id = ?", String.class, user))
                 .isNull();
     }
 
-    /** A sign-in by a link to {@code email}, to the provider's account {@code subject}, which has no number any more. */
-    private String emailLink(String subject, String email) {
+    /** A sign-in by {@code email}, a code or a password alike, to the provider's account {@code subject}, which has no number any more. */
+    private String byEmail(String subject, String email) {
         return issuers.token(claims -> claims.subject(subject)
                 .claim("email", email)
                 .claim("email_verified", true)

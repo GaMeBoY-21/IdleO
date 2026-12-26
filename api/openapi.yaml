@@ -9725,6 +9725,33 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+  /v1/me/password:
+    delete:
+      operationId: waysInRemovePassword
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - waysIn
+    put:
+      operationId: waysInPasswordChosen
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - waysIn
   /v1/me/region:
     put:
       operationId: meRegion
@@ -10934,6 +10961,67 @@ paths:
       security: []
       tags:
       - publicMarkets
+  /v1/public/email-codes:
+    post:
+      operationId: waysInEmailCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCodeRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailCodeSent"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - {}
+      - idToken: []
+      tags:
+      - waysIn
+  /v1/public/email-codes/{id}/confirm:
+    post:
+      operationId: waysInConfirmEmailCode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCodeConfirm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailCodeConfirmed"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - {}
+      - idToken: []
+      tags:
+      - waysIn
   /v1/public/markets:
     get:
       operationId: publicMarketsList
@@ -12338,6 +12426,8 @@ components:
           enum:
           - support
           - refused
+        password:
+          type: boolean
         phoneNumber:
           type:
           - string
@@ -12351,6 +12441,7 @@ components:
             - email
             - phone
       required:
+      - password
       - waysIn
     ActivateRequest:
       type: object
@@ -20350,6 +20441,50 @@ components:
           minLength: 0
       required:
       - body
+    EmailCodeConfirm:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+      required:
+      - code
+    EmailCodeConfirmed:
+      type: object
+      properties:
+        linkCode:
+          type: string
+      required:
+      - linkCode
+    EmailCodeRequest:
+      type: object
+      properties:
+        device:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          maxLength: 254
+          minLength: 0
+      required:
+      - device
+      - email
+    EmailCodeSent:
+      type: object
+      properties:
+        againAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+      required:
+      - againAt
+      - expiresAt
+      - id
     EnrolmentCodeResponse:
       type: object
       properties:
@@ -22947,6 +23082,10 @@ components:
           - /problems/last-way-in
           - /problems/email-kept
           - /problems/phone-codes-paused
+          - /problems/email-codes-paused
+          - /problems/email-code-not-sent
+          - /problems/email-code-wrong
+          - /problems/email-code-ended
           - /problems/account-has-history
           - /problems/sign-in-proof-invalid
           - /problems/export-in-progress

@@ -120,6 +120,7 @@ class MeController {
      * @param waysIn {@code google}, {@code email} and {@code phone}, as the provider last said
      * @param numberCheck {@code support} while top-ups, payouts and the ways in wait for support to check the account;
      *     {@code refused} once support found the number isn't the account's, so it can't sign in to it
+     * @param password whether the person has chosen a password (ADR 0084); a code to the email signs in either way
      */
     record AccountWaysIn(
             @Nullable String phoneNumber,
@@ -128,16 +129,20 @@ class MeController {
             List<String> waysIn,
 
             @Nullable @Schema(allowableValues = {"support", "refused"})
-            String numberCheck) {}
+            String numberCheck,
+
+            boolean password) {}
 
     private AccountWaysIn ways(UUID userId) {
-        return jdbc.sql("select phone_number, ways_in, number_check from identity.users where id = :id")
+        return jdbc.sql("select phone_number, ways_in, number_check, password_set_at is not null as password"
+                        + " from identity.users where id = :id")
                 .param("id", userId)
                 .query((rs, n) -> new AccountWaysIn(
                         rs.getString("phone_number"),
                         WaysIn.codes(WaysIn.fromCodes(
                                 (String[]) rs.getArray("ways_in").getArray())),
-                        rs.getString("number_check")))
+                        rs.getString("number_check"),
+                        rs.getBoolean("password")))
                 .single();
     }
 
@@ -253,8 +258,8 @@ class MeController {
 
     /**
      * The account. {@code status} is {@code waiting} (no invite code yet), {@code active} or {@code
-     * suspended}; {@code signInMethods} says how this token signed in: {@code google}, {@code email-link} or {@code
-     * phone}; {@code email} is the verified email, none for an account made by phone until one is added;
+     * suspended}; {@code signInMethods} says how this token signed in: {@code google}, {@code email-link} (by the account's email: a
+     * code, a link or a password, which the provider doesn't tell apart, so it proves none of them) or {@code phone}; {@code email} is the verified email, none for an account made by phone until one is added;
      * {@code emailUndeliverable} is true once mail to {@code email} hard-bounced, so the app asks the person to check
      * their address (ADR 0036). {@code username} is how others see the account (ADR 0077): null until it chooses one,
      * when the app asks for it before anything else; {@code usernameChangeableFrom} is when it can next change, null when

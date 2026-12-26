@@ -611,6 +611,23 @@ addresses, or to number ranges in a row: that's SMS pumping. Leave the cap, chec
 still lists only open countries and that reCAPTCHA SMS defense is on ENFORCE (docs/runbooks/identity-provider-setup.md),
 and block the addresses at Cloudflare.
 
+## Email codes cap reached
+
+**Means:** the day's sign-in codes by email (`limits.email-codes-per-day`, 60 by default; ADR 0084) are used up. Until
+midnight UTC, asking for one answers `email-codes-paused` and the sign-in screen says to use a password or Google. Nobody signed
+in is affected, but someone new without a Google account can't sign up.
+
+**Do:** look at `identity.email_codes` for the day by hour, and by `email_hash`, `device_hash` and `address_hash` (each is only a
+hash). Many different ones, spread over the day: that's growth. Resend's free plan sends 100 emails a day, notices included, so
+move to its paid plan first, then raise `LIMITS_EMAILCODESPERDAY` in the environment's settings. A burst from few devices or
+addresses: leave the ceiling and block the addresses at Cloudflare.
+
+## Email codes running low
+
+**Means:** four fifths of the day's sign-in codes by email are sent. Digest level.
+
+**Do:** the same look as above, before it reaches the ceiling. Several days in a row is the time to move to Resend's paid plan.
+
 ## API probing
 
 **Means:** more than 1,000 answers of 401, 403 or 404 in 10 minutes. Someone is walking the API's paths or ids. Digest

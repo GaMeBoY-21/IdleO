@@ -77,6 +77,8 @@ class MaintenanceModeTests {
                         "POST /v1/payments/stripe/webhook",
                         "POST /v1/payouts/razorpayx/webhook",
                         "POST /v1/payouts/stripe/webhook",
+                        "POST /v1/public/email-codes",
+                        "POST /v1/public/email-codes/{id}/confirm",
                         "POST /v1/public/phone-codes",
                         "POST /v1/sessions/{id}/cancel",
                         "POST /v1/sessions/{id}/stop",

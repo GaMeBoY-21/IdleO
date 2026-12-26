@@ -112,6 +112,10 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             Map.entry("limits.phone-codes-per-device-per-hour", 5),
             Map.entry("limits.phone-codes-per-address-per-hour", 10),
             Map.entry("limits.phone-codes-per-day", 200),
+            Map.entry("limits.email-codes-per-email-per-hour", 5),
+            Map.entry("limits.email-codes-per-device-per-hour", 10),
+            Map.entry("limits.email-codes-per-address-per-hour", 10),
+            Map.entry("limits.email-codes-per-day", 60),
             Map.entry("sessions.limits.new-per-hour", 10),
             Map.entry("sessions.limits.new-per-hour-first-day", 2),
             Map.entry("sessions.limits.at-once", 3));
@@ -136,9 +140,12 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
      *       so a stolen sign-in that changes where payouts go is stopped before anything is paid there (ADR 0040).
      *   <li>{@code sessions.leases.ttl}, 2 minutes: a batch session's lease (rule 2, ADR 0016), renewed every 30 seconds.
      *       Shorter, one late renewal on home internet ends a session that's running fine, and the renter's work with it.
+     *   <li>{@code identity.email-codes.again-after}, 30 seconds: between two sign-in codes to one email (ADR 0084). Shorter,
+     *       one script fills someone's mailbox and spends the day's codes.
      * </ul>
      */
     static final Map<String, Duration> PRODUCTION_FLOORS = new TreeMap<>(Map.of(
+            "identity.email-codes.again-after", Duration.ofSeconds(30),
             "legal.payouts.dispute-window", Duration.ofDays(7),
             "payouts.change-hold", Duration.ofHours(48),
             "sessions.leases.ttl", Duration.ofMinutes(2)));

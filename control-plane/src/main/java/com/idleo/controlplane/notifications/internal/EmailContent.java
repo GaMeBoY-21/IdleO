@@ -81,6 +81,14 @@ class EmailContent {
     private static final String HTML_ONCE =
             HTML.replace("<br>\n<a href=\"{{account}}\" class=\"ink-3\" style=\"color:#5F646D;\">{{change}}</a>", "");
 
+    /** A code to type (ADR 0084), large and spaced, where the button and its link would be. */
+    private static final String HTML_CODE = HTML_ONCE.replaceFirst(
+            "(?s)<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td bgcolor=\"#C8FF3D\".*?</table>\\n<p"
+                    + ".*?</p>",
+            Matcher.quoteReplacement(
+                    "<p class=\"ink\" style=\"margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:32px;"
+                            + "line-height:1.25;font-weight:600;letter-spacing:8px;color:#0B0C0E;\">{{code}}</p>"));
+
     private static final Set<String> RIGHT_TO_LEFT = Set.of("ar", "he", "fa", "ur");
 
     private final NotificationProperties properties;
@@ -108,6 +116,39 @@ class EmailContent {
     EmailSender.Email direct(String to, Message message, UUID messageId, AccountProfile reader) {
         return email(
                 to, message, messageId, "You get this because of something you asked us to do.", false, false, reader);
+    }
+
+    /** An email with a code to type and nothing to open (ADR 0084), kept nowhere. */
+    EmailSender.Email code(String to, String code, Message message, UUID messageId, AccountProfile reader) {
+        var language = reader.language();
+        var why = words.in(language, "You get this because someone typed this address to sign in to IdleO.");
+        return new EmailSender.Email(
+                to,
+                message.title(),
+                message.title() + "\n\n" + code + "\n\n" + message.body() + "\n\n--\n" + why + "\n",
+                fill(
+                        HTML_CODE,
+                        Map.of(
+                                "title",
+                                message.title(),
+                                "preheader",
+                                preheader(message.body()),
+                                "body",
+                                message.body(),
+                                "code",
+                                code,
+                                "why",
+                                why,
+                                "language",
+                                language.toLanguageTag(),
+                                "direction",
+                                direction(language))),
+                "<" + messageId + "@" + properties.senderDomain() + ">",
+                null);
+    }
+
+    private static String direction(java.util.Locale language) {
+        return RIGHT_TO_LEFT.contains(language.getLanguage()) ? "rtl" : "ltr";
     }
 
     /** The message is in its reader's language already; what's around it is put in it here. */
@@ -149,7 +190,7 @@ class EmailContent {
                         "language",
                         language.toLanguageTag(),
                         "direction",
-                        RIGHT_TO_LEFT.contains(language.getLanguage()) ? "rtl" : "ltr"));
+                        direction(language)));
         return new EmailSender.Email(
                 to,
                 message.title(),

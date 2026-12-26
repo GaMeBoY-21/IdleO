@@ -2,7 +2,8 @@
 """Production's smoke test (docs/runbooks/going-online.md, "Checking it works"): scripts/go-online/smoke.sh runs it.
 
   smoke.py sites      the four sites, the API and the agents' address, from outside
-  smoke.py sign-in    signing in on the renter app, the host site and the admin site, in a real browser
+  smoke.py sign-in    signing in on the renter app, the host site and the admin site, in a real browser; and that a
+                      password account whose email was never proved gets nowhere
   smoke.py job        a machine on GitHub's network links to production over gRPC, runs one short job, and the job's
                       output comes back
   smoke.py closed     with every country closed (launch.sh --closed): someone signed in can't start, and is told why
@@ -195,6 +196,24 @@ class Firebase:
         return answer["idToken"]
 
 
+    def unproved(self):
+        """Someone who makes a password account for an address they never proved: Firebase lets them, our API doesn't."""
+        key = urllib.parse.quote(self.keys["FIREBASE_API_KEY"])
+        status, made = accounts.call(
+            f"{IDENTITY}/accounts:signUp?key={key}",
+            {"email": f"smoke-{secrets.token_hex(8)}@example.com", "password": secrets.token_urlsafe(18), "returnSecureToken": True},
+            {"Content-Type": "application/json"})
+        expect(status == 200, f"Firebase wouldn't make the account ({status}: {made.get('error', {}).get('message')})")
+        try:
+            status, answer = accounts.call(API + "/v1/me", headers=accounts.bearer(made["idToken"]))
+            expect(status == 403 and answer.get("type", "").endswith("/email-not-verified"),
+                   f"the API answered {status} {answer.get('type', '')}, not email-not-verified")
+        finally:
+            accounts.call(f"{IDENTITY}/projects/{self.account['project_id']}/accounts:delete", {"localId": made["localId"]},
+                          accounts.bearer(self.token))
+        return "refused, and deleted again"
+
+
 class Person:
     """Someone signed in, as the API sees them."""
 
@@ -265,6 +284,7 @@ def sign_in():
             print(f"smoke: {'FAIL' if problem else 'PASS'} signing in on {SITES[site]}{f': {problem}' if problem else ''}", flush=True)
 
     check("signing in on each site", everywhere)
+    check("a password account with an unproved email", lambda: Firebase().unproved())
 
 
 # --- Every country closed ---

@@ -168,6 +168,11 @@ class InviteTests {
                         "POST /v1/me/sign-out-everywhere",
                         // Their ways in and passkeys, and asking for a phone code (ADR 0068): keeping the account safe.
                         "POST /v1/public/phone-codes",
+                        // A code by email, and their password (ADR 0084).
+                        "POST /v1/public/email-codes",
+                        "POST /v1/public/email-codes/{id}/confirm",
+                        "PUT /v1/me/password",
+                        "DELETE /v1/me/password",
                         "POST /v1/me/ways-in/{way}/permits",
                         "POST /v1/me/account-moves",
                         "GET /v1/me/passkeys",

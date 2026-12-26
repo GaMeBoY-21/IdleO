@@ -11,7 +11,8 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   unauthenticated: "Your sign-in has expired. Sign in again to carry on.",
   "account-suspended":
     "Your account is suspended, so nothing can be booked. Contact us to have it reinstated.",
-  "email-not-verified": "Your email address isn't verified yet. Open the link we sent you, then try again.",
+  "email-not-verified":
+    "Your email address isn't verified yet. Sign in with a code sent to it, then try again.",
   "access-denied": "This account can't do that.",
   "terms-not-accepted": "Accept the Terms and the privacy notice first, then try again.",
   "browser-sign-in-required": "Do this in the web app, signed in: an API key can't.",
@@ -24,7 +25,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
     "That code can't be used: it may be mistyped, used already, or expired. Check it, or ask the person who invited you for a new one.",
   "fresh-sign-in-required": "For your safety, sign out and sign in again, then try this within 10 minutes.",
   "number-check-required":
-    "This number hasn't signed in for a while, so it may have a new owner. Continue with a link to your email.",
+    "This number hasn't signed in for a while, so it may have a new owner. Continue with a code sent to your email.",
   "email-required": "Add your email address in Account first: receipts and payout notices go there.",
   "account-check-required":
     "We're checking this account after a sign-in with an old phone number. Write to us from Help to finish.",
@@ -32,6 +33,11 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
     "This number can't sign in to that account any more. If the account is yours, use its other way in.",
   "last-way-in": "That's your only way to sign in. Add another one first, then remove this one.",
   "email-kept": "Your email address can be changed, not removed: receipts and notices go there.",
+  "email-codes-paused":
+    "We've sent all the sign-in codes we can today. Use your password or Google; codes are back tomorrow.",
+  "email-code-not-sent": "We couldn't send the code just now. Try again in a moment, or use Google.",
+  "email-code-wrong": "That code isn't right. Check the email and try again.",
+  "email-code-ended": "That code doesn't work any more. Send a new one.",
   "phone-codes-paused": "We can't send phone codes just now. Use Google or email for now.",
   "account-has-history":
     "Both accounts have been used, so we can't join them. Write to us from Help and we'll sort it out.",

@@ -100,8 +100,19 @@ class ProviderAccountsTests {
             var request = JSON.readTree(exchange.getRequestBody().readAllBytes());
             // The number's new holder linked their Google account to the old owner's, which had an email and the
             // number.
+            if (request.has("email")) {
+                // An account a stranger made with a password for someone else's address, and one that proved its own.
+                var email = request.get("email").get(0).asString();
+                var found = "{\"users\":[{\"localId\":\"uid-" + email.substring(0, email.indexOf('@'))
+                        + "\",\"emailVerified\":" + email.startsWith("proved") + "}]}";
+                exchange.sendResponseHeaders(authorised ? 200 : 401, found.length());
+                exchange.getResponseBody().write(found.getBytes(StandardCharsets.UTF_8));
+                exchange.close();
+                return;
+            }
             var body = authorised && request.get("localId").get(0).asString().equals("uid-asha") ? """
                       {"users":[{"localId":"uid-asha","email":"asha@example.com","phoneNumber":"+919876543210",
+                        "passwordHash":"set by the new holder",
                         "providerUserInfo":[{"providerId":"password"},{"providerId":"phone"},
                           {"providerId":"google.com"}]}]}""" : "{}";
             exchange.sendResponseHeaders(authorised ? 200 : 401, body.length());
@@ -118,6 +129,19 @@ class ProviderAccountsTests {
             exchange.getResponseBody().write("{}".getBytes(StandardCharsets.UTF_8));
             exchange.close();
         });
+        google.createContext("/v1/projects/idleo-prod/accounts:sendOobCode", exchange -> {
+            var request = JSON.readTree(exchange.getRequestBody().readAllBytes());
+            var right = "Bearer granted".equals(exchange.getRequestHeaders().getFirst("Authorization"))
+                    && request.get("returnOobLink").asBoolean()
+                    && request.get("requestType").asString().equals("EMAIL_SIGNIN")
+                    && request.get("continueUrl").asString().equals("https://app.example.com/sign-in/finish/");
+            var body = right
+                    ? "{\"oobLink\":\"https://idleo-prod.example.com/__/auth/action?mode=signIn&oobCode=the%2Dcode&lang=en\"}"
+                    : "{}";
+            exchange.sendResponseHeaders(right ? 200 : 400, body.length());
+            exchange.getResponseBody().write(body.getBytes(StandardCharsets.UTF_8));
+            exchange.close();
+        });
         google.start();
     }
 
@@ -132,6 +156,15 @@ class ProviderAccountsTests {
                 new ProviderAccounts.Settings(
                         credentials,
                         URI.create("http://127.0.0.1:" + google.getAddress().getPort())),
+                new IdentityProperties(
+                        List.of(new IdentityProperties.Issuer(
+                                "https://securetoken.google.com/idleo-prod", "idleo-prod")),
+                        true,
+                        URI.create("https://app.example.com"),
+                        "unused",
+                        new IdentityProperties.CliLogin(
+                                java.time.Duration.ofMinutes(10), java.time.Duration.ofSeconds(3)),
+                        new IdentityProperties.Phone(java.time.Duration.ofDays(90))),
                 Clock.systemUTC(),
                 JSON,
                 TestOutside.services());
@@ -188,6 +221,33 @@ class ProviderAccountsTests {
     }
 
     @Test
+    void aPasswordComesOffWhateverElseIsKept() throws Exception {
+        accounts(serviceAccount)
+                .lockDown(
+                        new ProviderAccount("https://securetoken.google.com/idleo-prod", "uid-asha"),
+                        NumberChecks.EVERY_WAY,
+                        false);
+
+        var update = JSON.readTree(updates.getFirst());
+        assertThat(update.get("deleteAttribute").get(0).asString()).isEqualTo("PASSWORD");
+        assertThat(update.has("deleteProvider")).isFalse();
+        assertThat(update.has("validSince")).isFalse();
+    }
+
+    @Test
+    void aSignInLinksCodeIsMadeWithoutSendingItAndAnUnprovedAccountGivesTheAddressUp() throws Exception {
+        assertThat(accounts(serviceAccount).emailLinkCode("asha@example.com")).isEqualTo("the-code");
+
+        accounts(serviceAccount).releaseUnproved("proved@example.com");
+        assertThat(updates).isEmpty();
+        accounts(serviceAccount).releaseUnproved("stranger@example.com");
+        var update = JSON.readTree(updates.getFirst());
+        assertThat(update.get("localId").asString()).isEqualTo("uid-stranger");
+        assertThat(update.get("deleteAttribute").values().stream().map(tools.jackson.databind.JsonNode::asString))
+                .containsExactly("EMAIL", "PASSWORD");
+    }
+
+    @Test
     void aLockdownOfAUserAlreadyGoneOrWithNothingToTakeOffAsksNothingMore() {
         var gone = accounts(serviceAccount)
                 .lockDown(
@@ -196,7 +256,7 @@ class ProviderAccountsTests {
                         true);
         var nothing = accounts(serviceAccount)
                 .lockDown(
-                        new ProviderAccount("https://securetoken.google.com/idleo-prod", "uid-asha"),
+                        new ProviderAccount("https://securetoken.google.com/idleo-prod", "uid-none"),
                         java.util.Set.of("password", "phone", "google.com"),
                         false);
 

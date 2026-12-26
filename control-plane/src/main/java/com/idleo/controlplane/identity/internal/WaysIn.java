@@ -15,22 +15,29 @@ import org.springframework.security.oauth2.jwt.Jwt;
  *
  * <ul>
  *   <li>{@code firebase.sign_in_provider} says how this sign-in happened. Only the providers we turned on are accepted
- *       ({@link #PROVIDERS}): Google ({@code google.com}), the email link (Identity Platform calls it {@code password};
- *       we have no passwords) and an SMS code ({@code phone}). Anything else, an anonymous sign-in or a custom token,
+ *       ({@link #PROVIDERS}): Google ({@code google.com}), the account's email ({@code password}, Identity Platform's one
+ *       name for a link and a password, ADR 0084) and an SMS code ({@code phone}). So {@code password} is never proof that
+ *       an email was opened: only our own record of its code is ({@link EmailCodes#proved}). Anything else, an anonymous sign-in or a custom token,
  *       is refused before the token reaches an account.
  *   <li>{@code firebase.identities} lists what the account is linked to: {@code google.com}, {@code email} and {@code
- *       phone}. An account with a verified email can always be reached by an email link to it, so the email is a way in
+ *       phone}. An account with a verified email can always be reached by a code sent to it, so the email is a way in
  *       once it's verified.
  * </ul>
  */
 final class WaysIn {
 
     static final String GOOGLE = "google.com";
-    static final String EMAIL_LINK = "password";
+    static final String EMAIL = "password";
     static final String PHONE = "phone";
 
+    /**
+     * What {@code GET /v1/me} calls a sign-in by the account's email: a code, a link or a password, as the provider doesn't
+     * say which. The name is from before there were codes and passwords; clients read it.
+     */
+    static final String EMAIL_METHOD = "email-link";
+
     /** The sign-in providers turned on in Identity Platform; a token from any other is refused. */
-    static final Set<String> PROVIDERS = Set.of(GOOGLE, EMAIL_LINK, PHONE);
+    static final Set<String> PROVIDERS = Set.of(GOOGLE, EMAIL, PHONE);
 
     private static final Pattern E164 = Pattern.compile("\\+[1-9][0-9]{6,14}");
 
@@ -77,7 +84,7 @@ final class WaysIn {
     static List<String> method(String provider) {
         return switch (provider) {
             case GOOGLE -> List.of("google");
-            case EMAIL_LINK -> List.of("email-link");
+            case EMAIL -> List.of(EMAIL_METHOD);
             case PHONE -> List.of("phone");
             default -> List.of();
         };
