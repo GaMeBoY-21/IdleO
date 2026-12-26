@@ -25,14 +25,16 @@ spec:
       - kind: ConfigMap
         name: local-release
   timeout: 30m
+  # The Canary first: Flux settles once each one's last reading is good, taking them in this order every 5 seconds. With
+  # the release first, one that became ready between two readings counted beside the Canary's from before it was stamped.
   healthChecks:
-    - apiVersion: helm.toolkit.fluxcd.io/v2
-      kind: HelmRelease
-      name: idleo
-      namespace: idleo
     - apiVersion: flagger.app/v1beta1
       kind: Canary
       name: idleo-control-plane
+      namespace: idleo
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: idleo
       namespace: idleo
   healthCheckExprs:
     - apiVersion: flagger.app/v1beta1

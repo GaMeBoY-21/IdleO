@@ -28,7 +28,8 @@ metadata:
   labels:
     {{- include "idleo.labels" (list . "control-plane") | nindent 4 }}
   # Until Flagger notices a new release (within an interval), the status is still the release before's. Flux takes it as
-  # this one's only when it's newer than this (healthCheckExprs in deploy/clusters/<env>/idleo.yaml).
+  # this one's only when it's newer than this (healthCheckExprs in deploy/clusters/<env>/idleo.yaml, which reads the
+  # Canary before the HelmRelease for the same reason).
   annotations:
     idleo.in/release: {{ .Values.images.tag | quote }}
     idleo.in/release-arrived: {{ $arrived | quote }}
