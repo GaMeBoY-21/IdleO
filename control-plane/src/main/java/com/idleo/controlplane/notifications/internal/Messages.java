@@ -184,6 +184,14 @@ class Messages {
                 "/credit/");
     }
 
+    /** Free credit from an admin, or with the invite they used (ADR 0083). */
+    Message freeCreditAdded(Money amount) {
+        return new Message(
+                MoneyText.format(amount) + " of free credit was added",
+                "Your next sessions use it before any credit you buy. Credit shows how much is left and when it expires.",
+                "/credit/");
+    }
+
     /** What an owner's machines earned from a Monday to its Sunday. */
     Message weeklyEarnings(java.time.LocalDate weekStart, Money net, int machines) {
         return new Message(

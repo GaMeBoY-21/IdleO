@@ -4,6 +4,7 @@ import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.agentgateway.HostUpdateNeeded;
 import com.idleo.controlplane.billing.EarningsClawedBack;
+import com.idleo.controlplane.billing.FreeCreditAdded;
 import com.idleo.controlplane.billing.TopUpConfirmed;
 import com.idleo.controlplane.billing.WeekEarned;
 import com.idleo.controlplane.hosts.HostOwners;
@@ -250,6 +251,16 @@ class NotificationListeners {
                 NotificationKind.TOP_UP_CONFIRMED,
                 "top-up-confirmed:" + event.topUpId(),
                 messages.topUpConfirmed(money(event.userId(), event.amountPaise())));
+    }
+
+    /** Free credit an admin or an invite added: once a grant, in the bell only. */
+    @NoticeListener
+    void on(FreeCreditAdded event) {
+        notifier.tellInApp(
+                event.userId(),
+                NotificationKind.ACCOUNT_AND_DATA,
+                "free-credit-added:" + event.grantId(),
+                messages.freeCreditAdded(money(event.userId(), event.minorUnits())));
     }
 
     /** What an owner's machines earned last week: once a week. */

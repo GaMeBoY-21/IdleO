@@ -40,7 +40,9 @@ class BillingGatedActions {
                         UUID.fromString(run.params().get("userId").asString()),
                         run.params().get("paise").asLong(),
                         run.reason(),
-                        run.approvalId().toString(),
+                        // The request's own key, so credit it already gave at once is never given again (ADR 0083);
+                        // one asked for before there was one goes by its approval.
+                        run.params().path("key").asString(run.approvalId().toString()),
                         run.actor()));
     }
 

@@ -208,7 +208,7 @@ export const EVERY_PLACE: Place[] = [
     .filter((path) => path in SHARED_SCREEN_MODULES && !ADMIN_SHARED.some((one) => one === path))
     .map((path) => ({
       ...shared("host", path === "/account/help/ticket/" ? `${path}?id=${support.PRIVACY_TICKET}` : path),
-      signedOut: /\/delete\/(confirm|cancel)\//.test(path),
+      signedOut: /^\/join\/|\/delete\/(confirm|cancel)\//.test(path),
     })),
   { ...shared("host", "/sign-in/"), signedOut: true },
 ];

@@ -394,7 +394,9 @@ test.describe("the invite step", () => {
     await page.getByTestId("invite-code").fill("7k2q9xmd");
     await page.getByTestId("use-code").click();
     await expect(page.getByRole("main")).toContainText(
-      words("That code isn't one we can accept. Check it and try again, or ask the person who invited you."),
+      words(
+        "That code can't be used: it may be mistyped, used already, or expired. Check it, or ask the person who invited you for a new one.",
+      ),
     );
     await expectAccessible(page);
     await capture(page, info, "invite-invalid");

@@ -6,16 +6,24 @@ import com.idleo.controlplane.AdminListing;
 import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.AdminReason;
 import com.idleo.controlplane.ApiProblem;
+import com.idleo.controlplane.IdempotentRequests;
+import com.idleo.controlplane.NoContactDetails;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.Approvals;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +39,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -51,6 +60,7 @@ class AdminMoneyController {
     private final AuditTrail audit;
     private final Approvals approvals;
     private final AccountProfiles profiles;
+    private final CreditAllowance allowance;
 
     AdminMoneyController(
             CreditGrants grants,
@@ -58,7 +68,9 @@ class AdminMoneyController {
             JdbcClient jdbc,
             AuditTrail audit,
             Approvals approvals,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            CreditAllowance allowance) {
+        this.allowance = allowance;
         this.profiles = profiles;
         this.approvals = approvals;
         this.grants = grants;
@@ -71,7 +83,9 @@ class AdminMoneyController {
     record AdminCreditGrantRequest(
             @NotNull UUID userId,
             @Positive long paise,
-            @NotBlank @Size(min = 5, max = 500) String reason) {}
+
+            @NotBlank @Size(min = 5, max = 500) @NoContactDetails
+            String reason) {}
 
     /** A grant, whether it has been reversed, and the wallet's balance after this request. */
     record AdminCreditGrant(
@@ -118,18 +132,66 @@ class AdminMoneyController {
             List<AdminReconciliationRun> runs, @Nullable String nextCursor) {}
 
     /**
-     * Asks to grant free credit: every manual money adjustment goes to another admin (ADR 0051).
+     * What an admin may give without another's approval (ADR 0083), in paise: the most one grant may be, the most in any 24
+     * hours, and what's left of that for the one asking. {@code waitSeconds} is how long a grant above either waits before it
+     * runs by itself, or null when another admin can approve it and it waits for them.
+     */
+    record AdminCreditAllowance(
+            long atOncePaise,
+            long dayPaise,
+            long leftPaise,
+            String currency,
+            @Nullable Long waitSeconds) {}
+
+    /** What the admin asking may still give at once. */
+    @RequiresPermission(AdminPermission.MONEY_READ)
+    @GetMapping("/credit-grants/allowance")
+    AdminCreditAllowance allowance(@AuthenticationPrincipal CurrentUser admin) {
+        var left = allowance.left(admin.id());
+        return new AdminCreditAllowance(
+                allowance.most().minorUnits(),
+                allowance.mostInADay().minorUnits(),
+                left.minorUnits(),
+                left.currencyCode(),
+                approvals
+                        .waitsAlone(admin, BillingGatedActions.CREDIT_GRANT)
+                        .map(Duration::toSeconds)
+                        .orElse(null));
+    }
+
+    /** What an approval for a grant carries: the request, and the key its credit goes by, whichever way it's given. */
+    record GrantAsked(UUID userId, long paise, String reason, String key) {}
+
+    /**
+     * Gives free credit: at once when it's within what an admin may give alone (ADR 0083), and otherwise after another
+     * admin's approval, like every other manual money action (ADR 0051).
      */
     @RequiresPermission(AdminPermission.MONEY_ADJUST)
     @PostMapping("/credit-grants")
-    ResponseEntity<Approvals.AdminApproval> grant(
-            @AuthenticationPrincipal CurrentUser admin, @Valid @RequestBody AdminCreditGrantRequest request) {
+    @ApiResponse(
+            responseCode = "201",
+            description = "The grant, added right away, with the wallet's balance after it. One above "
+                    + "billing.credits.at-once-paise, or above what's left of the admin's 24 hours, is 202 with the"
+                    + " approval request.",
+            content = @Content(schema = @Schema(implementation = AdminCreditGrant.class)))
+    ResponseEntity<?> grant(
+            @AuthenticationPrincipal CurrentUser admin,
+            @Parameter(hidden = true) @RequestHeader(IdempotentRequests.HEADER) String idempotencyKey,
+            @Valid @RequestBody AdminCreditGrantRequest request) {
+        var key = "admin:" + admin.id() + ":" + idempotencyKey;
+        var given = refusing(() -> allowance.grantAtOnce(
+                admin.id(), request.userId(), request.paise(), request.reason(), key, audit.admin(admin)));
+        if (given.isPresent()) {
+            var outcome = given.get();
+            return ResponseEntity.created(URI.create("/admin/v1/credit-grants"))
+                    .body(find(outcome.grant().id(), outcome.walletBalance().minorUnits()));
+        }
         return approvals.submit(
                 admin,
                 BillingGatedActions.CREDIT_GRANT,
                 null,
                 null,
-                request,
+                new GrantAsked(request.userId(), request.paise(), request.reason(), key),
                 List.of(new Approvals.ApprovalChange(
                         "free credit for user " + request.userId(),
                         0,

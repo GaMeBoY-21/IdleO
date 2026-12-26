@@ -21,7 +21,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "side-not-unlocked":
     "This side of your account isn't open yet. Enter an invite code for it, then try again.",
   "invite-invalid":
-    "That code isn't one we can accept. Check it and try again, or ask the person who invited you.",
+    "That code can't be used: it may be mistyped, used already, or expired. Check it, or ask the person who invited you for a new one.",
   "fresh-sign-in-required": "For your safety, sign out and sign in again, then try this within 10 minutes.",
   "number-check-required":
     "This number hasn't signed in for a while, so it may have a new owner. Continue with a link to your email.",

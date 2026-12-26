@@ -1,13 +1,28 @@
 # Granting and reversing free credits (by the product owner)
 
-The admin console (docs/runbooks/admin.md, Users and Money) grants, reverses and runs the wallet check through the same services, from a browser.
+## Give credit to someone, now
 
-Free credit is the only money that enters the platform until payments exist (ADR 0014). It's granted by an operator command, not a web page:
+1. In the admin console, open **Users** and find them by email, name or @username.
+2. Press **Give credit** on their row, or at the top of their page.
+3. Type the amount and why. Before you confirm, the sheet says **Added right away**, or how long it waits and why.
+4. Press **Give credit**. It shows their new balance, and they get a notice.
+
+**Added right away** (ADR 0083): up to ₹1,000 a grant, and ₹5,000 by one admin in any 24 hours, credit on invites included (invites.md). The settings are `billing.credits.at-once-paise` and `billing.credits.at-once-day-paise` in `application.yaml`; production refuses to start with either set higher.
+
+**More than that** waits for another admin's approval, or an hour when nobody else can approve it (admin.md, Approvals). Either way a grant is at most ₹5,000, and a wallet holds at most ₹20,000.
+
+**Reverse** a grant from the same page; a reversal always waits for approval.
+
+New people get their credit with their invite instead: see invites.md.
+
+## What's underneath
+
+Free credit is the only money that enters the platform until payments are live (ADR 0014). The console and the operator commands below use the same service:
 - every grant and reversal is a balanced ledger transaction;
 - every grant and reversal is an append-only audit row, saying who did it and why;
-- every command is safe to re-run.
+- every grant is safe to ask for again: its key gives it once.
 
-There are no admins or roles yet, so whoever can run the control plane with production's settings can grant credit. Keep that set of people to you.
+The commands are for when the console can't be used. They skip the approval and the ₹1,000 and ₹5,000 limits, so whoever can run the control plane with production's settings can grant credit. Keep that set of people to you.
 
 ## The commands
 
@@ -64,10 +79,10 @@ OPERATOR=<handle> <control plane> --spring.profiles.active=<prod or local>,ops \
 
 ## Against production
 
-There's no production yet. When there is, run the command on a control-plane machine with the deployment's environment, the same variables the server uses (`.env.example` lists them):
+Use the console. If it's down, from the Mac (going-online.md):
 
 ```
-OPERATOR=nikki java -jar control-plane.jar --spring.profiles.active=prod,ops \
+OPERATOR=nikki scripts/go-online/cluster.sh scripts/k8s/ops.sh \
   grant-credits --user <user id> --paise 50000 --reason "Pilot tester welcome credit" --key pilot-welcome-<user id>
 ```
 

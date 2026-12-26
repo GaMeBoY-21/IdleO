@@ -1467,11 +1467,34 @@ paths:
               $ref: "#/components/schemas/AdminCreditGrantRequest"
         required: true
       responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCreditGrant"
+          description: "The grant, added right away, with the wallet's balance after\
+            \ it. One above billing.credits.at-once-paise, or above what's left of\
+            \ the admin's 24 hours, is 202 with the approval request."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminMoney
+  /admin/v1/credit-grants/allowance:
+    get:
+      operationId: adminMoneyAllowance
+      responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminApproval"
+                $ref: "#/components/schemas/AdminCreditAllowance"
           description: OK
         default:
           content:
@@ -2646,6 +2669,101 @@ paths:
                 $ref: "#/components/schemas/AdminInvitesCreated"
           description: "The codes, shown once; a repeat of the request is 409 secret-shown-once.\
             \ More than 20 is 202 with the approval request."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminInvites
+  /admin/v1/invites/with-credit:
+    post:
+      operationId: adminInvitesCreateWithCredit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminInviteWithCreditRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInvitesCreated"
+          description: "The code, shown once; a repeat of the request is 409 secret-shown-once."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminInvites
+  /admin/v1/invites/{id}/cancel:
+    post:
+      operationId: adminInvitesCancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInvite"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminInvites
+  /admin/v1/invites/{id}/credit:
+    post:
+      operationId: adminInvitesGiveCredit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReason"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInvite"
+          description: OK
         default:
           content:
             application/problem+json:
@@ -13269,6 +13387,30 @@ components:
       - currency
       - lots
       - reservedPaise
+    AdminCreditAllowance:
+      type: object
+      properties:
+        atOncePaise:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        dayPaise:
+          type: integer
+          format: int64
+        leftPaise:
+          type: integer
+          format: int64
+        waitSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+      required:
+      - atOncePaise
+      - currency
+      - dayPaise
+      - leftPaise
     AdminCreditGrant:
       type: object
       properties:
@@ -14585,11 +14727,30 @@ components:
     AdminInvite:
       type: object
       properties:
+        cancelledAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         createdAt:
           type: string
           format: date-time
         createdBy:
           type: string
+        creditCurrency:
+          type:
+          - string
+          - "null"
+        creditGivenAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        creditPaise:
+          type:
+          - integer
+          - "null"
+          format: int64
         expiresAt:
           type:
           - string
@@ -14602,6 +14763,13 @@ components:
           type:
           - string
           - "null"
+        state:
+          type: string
+          enum:
+          - waiting
+          - used
+          - expired
+          - cancelled
         unlocks:
           type: string
           enum:
@@ -14622,11 +14790,20 @@ components:
           type:
           - string
           - "null"
+        usedByUsername:
+          type:
+          - string
+          - "null"
+        version:
+          type: integer
+          format: int64
       required:
       - createdAt
       - createdBy
       - id
+      - state
       - unlocks
+      - version
     AdminInvitePage:
       type: object
       properties:
@@ -14658,7 +14835,7 @@ components:
         note:
           type: string
           maxLength: 200
-          minLength: 5
+          minLength: 2
         unlocks:
           type:
           - string
@@ -14669,6 +14846,27 @@ components:
           - both
       required:
       - count
+      - note
+    AdminInviteWithCreditRequest:
+      type: object
+      properties:
+        creditPaise:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        note:
+          type: string
+          maxLength: 200
+          minLength: 2
+        unlocks:
+          type:
+          - string
+          - "null"
+          enum:
+          - renting
+          - both
+      required:
+      - creditPaise
       - note
     AdminInvitesCreated:
       type: object

@@ -31,3 +31,60 @@ export function formatInviteCode(raw: string): string {
 export function isCompleteInviteCode(raw: string): boolean {
   return payload(raw).length === LENGTH;
 }
+
+const KEPT = "idleo.invite";
+/** A code from a link is kept on this device a day at most: long enough to sign in and agree to the Terms. */
+const KEPT_FOR_MS = 24 * 60 * 60_000;
+
+/**
+ * The code in an invite's link, `/join/#IDLE-7K2Q-9XMD` (ADR 0083), taken out of the address bar at once and kept on this
+ * device until it's used. It's after the `#` so no server, log or preview ever has it. With no code in the address, the one
+ * kept from before; null when there's none, or the link's is cut short.
+ */
+export function takeInviteFromLink(): string | null {
+  // The page is drawn ahead of time by the build, where there's no address.
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const { hash, pathname, search } = window.location;
+  if (hash.length < 2) {
+    return keptInvite();
+  }
+  window.history.replaceState(window.history.state, "", pathname + search);
+  const code = formatInviteCode(hash.slice(1));
+  if (!isCompleteInviteCode(code)) {
+    return null;
+  }
+  try {
+    localStorage.setItem(KEPT, JSON.stringify({ code, at: Date.now() }));
+  } catch {
+    // A blocked store: the code is asked for after sign-in, as without a link.
+  }
+  return code;
+}
+
+/** The code kept from an invite's link, or null: none, or a day has passed and it's dropped. */
+export function keptInvite(): string | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT) ?? "null") as { code?: unknown; at?: unknown } | null;
+    if (kept === null) {
+      return null;
+    }
+    const age = Date.now() - Number(kept.at);
+    if (typeof kept.code === "string" && isCompleteInviteCode(kept.code) && age >= 0 && age < KEPT_FOR_MS) {
+      return kept.code;
+    }
+  } catch {
+    // Blocked, or not what this app wrote: there's no code.
+  }
+  forgetInvite();
+  return null;
+}
+
+export function forgetInvite(): void {
+  try {
+    localStorage.removeItem(KEPT);
+  } catch {
+    // A blocked store never kept one.
+  }
+}

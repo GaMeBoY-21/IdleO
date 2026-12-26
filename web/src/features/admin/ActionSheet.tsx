@@ -53,6 +53,8 @@ export function ActionSheet({
   destructive = false,
   extra,
   reasonRule = reasonProblem,
+  ask,
+  outcome,
   record,
   typed,
   typedBecause = "This can't be undone.",
@@ -69,6 +71,16 @@ export function ActionSheet({
   extra?: ReactNode;
   /** What's wrong with the reason, when this action asks more of it than the usual 5 characters. */
   reasonRule?: (reason: string) => string | null;
+  /**
+   * The question the reason answers, for an action whose reason is something of its own, asked first ("Who it's for"): its
+   * label, the line under it, and what's wrong with an answer.
+   */
+  ask?: { label: string; hint: string; problem: (text: string) => string | null };
+  /**
+   * What the action did, for one that has something to say once it's done: the sheet stays open to show it. Not given, the
+   * sheet closes; null until there is something.
+   */
+  outcome?: ReactNode;
   /** The record this acts on, as read: its version goes in `If-Match`. None for what changes no record. */
   record?: { version: number } & object;
   /** What the admin must type to confirm something that can't be undone: the target's short name or amount. */
@@ -87,7 +99,7 @@ export function ActionSheet({
   const [asked, setAsked] = useState<AdminApproval | null>(null);
   const id = useId();
   const client = useQueryClient();
-  const problem = reasonRule(reason);
+  const problem = (ask?.problem ?? reasonRule)(reason);
   const key = useRef("");
   const [opened, setOpened] = useState<object | undefined>(undefined);
   const wasOpen = useRef(false);
@@ -128,7 +140,9 @@ export function ActionSheet({
       const approval = await asAction(key.current, record, () => onConfirm(reason.trim()));
       await client.invalidateQueries({ queryKey: [ADMIN] });
       if (approval === null) {
-        close(false);
+        if (outcome === undefined) {
+          close(false);
+        }
       } else {
         setAsked(approval);
       }
@@ -144,6 +158,38 @@ export function ActionSheet({
       setBusy(false);
     }
   };
+
+  const why = (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-small font-medium">
+        {ask?.label ?? "Reason"}
+      </label>
+      <textarea
+        id={id}
+        name="reason"
+        value={reason}
+        maxLength={REASON_MAX + 20}
+        rows={ask ? 1 : 3}
+        onChange={(event) => setReason(event.target.value)}
+        onBlur={() => setTouched(true)}
+        aria-invalid={touched && problem !== null ? true : undefined}
+        aria-describedby={`${id}-message`}
+        className={cn(
+          "rounded-control border border-hairline bg-surface-1 px-4 py-4 text-body text-ink",
+          touched && problem !== null && "ring-2 ring-danger",
+        )}
+      />
+      <p
+        id={`${id}-message`}
+        className={cn(
+          "min-h-4.5 text-caption",
+          touched && problem !== null ? "text-danger" : "text-ink-subtle",
+        )}
+      >
+        {touched && problem !== null ? problem : (ask?.hint ?? "Recorded in the audit log with your name.")}
+      </p>
+    </div>
+  );
 
   return (
     <Sheet
@@ -165,6 +211,15 @@ export function ActionSheet({
             </Button>
           </div>
         </div>
+      ) : outcome ? (
+        <div className="flex flex-col gap-4" role="status">
+          {outcome}
+          <div className="flex justify-end">
+            <Button onClick={() => close(false)} data-testid="done">
+              Done
+            </Button>
+          </div>
+        </div>
       ) : (
         <form
           className="flex flex-col gap-4"
@@ -173,36 +228,8 @@ export function ActionSheet({
             void submit();
           }}
         >
-          {extra}
-          <div className="flex flex-col gap-2">
-            <label htmlFor={id} className="text-small font-medium">
-              Reason
-            </label>
-            <textarea
-              id={id}
-              name="reason"
-              value={reason}
-              maxLength={REASON_MAX + 20}
-              rows={3}
-              onChange={(event) => setReason(event.target.value)}
-              onBlur={() => setTouched(true)}
-              aria-invalid={touched && problem !== null ? true : undefined}
-              aria-describedby={`${id}-message`}
-              className={cn(
-                "rounded-control border border-hairline bg-surface-1 px-4 py-4 text-body text-ink",
-                touched && problem !== null && "ring-2 ring-danger",
-              )}
-            />
-            <p
-              id={`${id}-message`}
-              className={cn(
-                "min-h-4.5 text-caption",
-                touched && problem !== null ? "text-danger" : "text-ink-subtle",
-              )}
-            >
-              {touched && problem !== null ? problem : "Recorded in the audit log with your name."}
-            </p>
-          </div>
+          {ask ? why : extra}
+          {ask ? extra : why}
           {typed !== undefined && (
             <div className="flex flex-col gap-2">
               <label htmlFor={`${id}-typed`} className="text-small font-medium">

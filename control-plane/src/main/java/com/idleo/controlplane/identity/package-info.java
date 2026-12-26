@@ -11,8 +11,9 @@
  *
  * <p>Access is by invitation while {@code identity.invite-only} is true (ADR 0024): a new user is {@code waiting}
  * until they enter an invite code, and may meanwhile only call the three endpoints below; every other call is a 403
- * {@code invite-required}. Codes are made by the {@code create-invites} operator command, stored only as a hash,
- * used once, and a user may try five an hour.
+ * {@code invite-required}. Codes are made in the console or by the {@code create-invites} operator command, stored
+ * only as a hash, used once, and a user may try five an hour. One can bring free credit, given as it's used through
+ * {@link com.idleo.controlplane.identity.InviteCredits} (ADR 0083).
  *
  * <p>Endpoints. Every error is an RFC 9457 problem detail.
  *
@@ -56,7 +57,8 @@
  * <p>Every privileged action, in any module, is recorded through {@link
  * com.idleo.controlplane.identity.AuditTrail} in the action's own transaction, in the append-only {@code
  * identity.audit_log}, read at {@code GET /admin/v1/audit}. {@code /admin/v1/users} finds, suspends and reinstates
- * users, and {@code /admin/v1/invites} makes invite codes (shown once) and lists who used them.
+ * users, and {@code /admin/v1/invites} makes invites (each code shown once), cancels them
+ * and lists who used them.
  */
 @ApplicationModule
 package com.idleo.controlplane.identity;

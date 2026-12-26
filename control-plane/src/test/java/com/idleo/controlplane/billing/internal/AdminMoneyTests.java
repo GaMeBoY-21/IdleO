@@ -10,6 +10,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
 import com.idleo.controlplane.OperatorCommand;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestAdmins;
 import com.idleo.controlplane.TestUsers;
 import com.idleo.controlplane.identity.AuditTrail;
@@ -79,22 +80,24 @@ class AdminMoneyTests {
         var key = UUID.randomUUID().toString();
 
         var asked = body(
-                mvc.perform(admin.as(grantRequest(renter.id(), 50_000, key))).andExpect(status().isAccepted()));
-        // The same key again is the same request, and nothing has moved yet.
-        mvc.perform(admin.as(grantRequest(renter.id(), 50_000, key)))
+                mvc.perform(admin.as(grantRequest(renter.id(), 150_000, key))).andExpect(status().isAccepted()));
+        // Above what an admin gives alone (ADR 0083), so it waits. The same key again is the same request.
+        mvc.perform(admin.as(grantRequest(renter.id(), 150_000, key)))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").value(asked.get("id").asString()));
         assertThat(audited("credit.grant", renter.id().toString())).isZero();
+        mvc.perform(get("/v1/wallet").header("Authorization", renter.bearer()))
+                .andExpect(jsonPath("$.balancePaise").value(0));
         TestAdmins.approve(mvc, jdbc, clock, asked.toString());
         var granted = body(mvc.perform(admin.as(
                         get("/admin/v1/credit-grants").param("user", renter.id().toString()))))
                 .get("grants")
                 .get(0);
-        assertThat(granted.get("amountPaise").asLong()).isEqualTo(50_000);
+        assertThat(granted.get("amountPaise").asLong()).isEqualTo(150_000);
         assertThat(granted.get("grantedBy").asString()).isEqualTo("admin " + admin.id());
         assertThat(audited("credit.grant", renter.id().toString())).isOne();
         mvc.perform(get("/v1/wallet").header("Authorization", renter.bearer()))
-                .andExpect(jsonPath("$.balancePaise").value(50_000));
+                .andExpect(jsonPath("$.balancePaise").value(150_000));
 
         // In the audit log, as the console shows it.
         var log = body(mvc.perform(admin.as(get("/admin/v1/audit")
@@ -105,7 +108,7 @@ class AdminMoneyTests {
         assertThat(log).hasSize(1);
         assertThat(log.get(0).get("actorUserId").asString())
                 .isEqualTo(admin.id().toString());
-        assertThat(log.get(0).get("after").get("amountPaise").asLong()).isEqualTo(50_000);
+        assertThat(log.get(0).get("after").get("amountPaise").asLong()).isEqualTo(150_000);
         assertThat(log.get(0).get("reason").asString()).isEqualTo("pilot welcome credit");
 
         // And in the ledger, by the renter's wallet and by its transaction.
@@ -152,20 +155,39 @@ class AdminMoneyTests {
                 .andExpect(status().isAccepted()));
         assertThat(TestAdmins.approval(mvc, jdbc, clock, tooMuch.toString()).getStatus())
                 .isEqualTo(409);
-        TestAdmins.approve(
-                mvc,
-                jdbc,
-                clock,
-                body(mvc.perform(admin.as(grantRequest(
-                                        renter.id(), 1, UUID.randomUUID().toString())))
-                                .andExpect(status().isAccepted()))
-                        .toString());
-        var nobody = body(mvc.perform(admin.as(
+        mvc.perform(admin.as(grantRequest(renter.id(), 1, UUID.randomUUID().toString())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.walletBalancePaise").value(1));
+        mvc.perform(admin.as(
                         grantRequest(UUID.randomUUID(), 1_000, UUID.randomUUID().toString())))
-                .andExpect(status().isAccepted()));
-        assertThat(TestAdmins.approval(mvc, jdbc, clock, nobody.toString()).getStatus())
-                .isEqualTo(409);
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("/problems/action-refused"));
         assertThat(audited("credit.grant", renter.id().toString())).isOne();
+    }
+
+    /** One admin's ₹5,000 in any 24 hours (ADR 0083): with room for one more, two at once are one given and one waiting. */
+    @Test
+    void twoGrantsAtOnceCantPassAnAdminsDay() throws Exception {
+        var admin = TestAdmins.signIn(mvc, jdbc, clock);
+        var renter = TestUsers.signUp(mvc);
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(admin.as(
+                            grantRequest(renter.id(), 100_000, UUID.randomUUID().toString())))
+                    .andExpect(status().isCreated());
+        }
+
+        var answers = Races.atOnce(
+                2,
+                n -> mvc.perform(admin.as(grantRequest(
+                                renter.id(), 100_000, UUID.randomUUID().toString())))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+
+        assertThat(answers).extracting(Races.Outcome::value).containsExactlyInAnyOrder(201, 202);
+        mvc.perform(get("/v1/wallet").header("Authorization", renter.bearer()))
+                .andExpect(jsonPath("$.balancePaise").value(500_000));
+        Races.ledgerHolds(jdbc);
     }
 
     @Test

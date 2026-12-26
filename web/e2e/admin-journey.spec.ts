@@ -183,11 +183,11 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await openUser();
     await page.getByTestId("grant-credit").click();
     const sheet = page.getByRole("dialog");
-    await sheet.locator('[name="amount"]').fill("1.25");
-    await expect(sheet).toContainText(words("₹1.25 of free credit is added to their wallet."));
+    await sheet.locator('[name="amount"]').fill("1001.25");
+    await expect(sheet).toContainText(words("₹1,001.25 of free credit is added to their wallet."));
     await sheet.locator('[name="reason"]').fill("end-to-end admin grant");
     await sheet.getByTestId("confirm").click();
-    // It waits for another admin.
+    // More than an admin gives alone (ADR 0083), so it waits for another.
     await expect(sheet.getByTestId("asked")).toBeVisible();
     await sheet.getByTestId("done").click();
     // Nothing has moved yet, and whoever asked can't approve it.
@@ -214,8 +214,8 @@ test("an admin enrols a second factor, then activates a host, grants credit and 
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(words("Credit: grant"));
     await expect(row).toContainText(masked(adminUser!));
-    await expect(row).toContainText(words("Amount: ₹1.25"));
-    report.granted = { user: `${webUser}@example.com`, paise: 125 };
+    await expect(row).toContainText(words("Amount: ₹1,001.25"));
+    report.granted = { user: `${webUser}@example.com`, paise: 100_125 };
   });
 
   await test.step("force-stop a running session", async () => {

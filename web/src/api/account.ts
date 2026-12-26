@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, data } from "./client";
 import { ApiError } from "./errors";
+import { forgetInvite } from "@/lib/invite";
 import { keys } from "./queries";
 import type { components } from "./schema.gen";
 
@@ -73,7 +74,13 @@ export function useActivate() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (code: string) => data(api.POST("/v1/me/activate", { body: { code } })),
-    onSuccess: (me) => client.setQueryData(keys.me, me),
+    onSuccess: (me) => {
+      // Forgotten first: whoever reads the account next would otherwise find a code still waiting to be used.
+      forgetInvite();
+      client.setQueryData(keys.me, me);
+      // The code may have brought free credit.
+      void client.invalidateQueries({ queryKey: keys.wallet });
+    },
   });
 }
 

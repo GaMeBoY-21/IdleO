@@ -10,6 +10,7 @@ import com.idleo.controlplane.LegalSettings;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Paise;
+import com.idleo.controlplane.billing.FreeCreditAdded;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.UserDirectory;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -35,8 +37,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * own that expires {@code legal.credit.free-expires-after} later (ADR 0039); a reversal posts the opposite, from
  * that lot. Each writes an append-only record and a row in the audit log (ADR 0027) in
  * the same database transaction as its ledger posting, and each is safe to re-run: a grant by its
- * idempotency key, a reversal by the grant it reverses. The operator commands and the admin console both
- * call these methods.
+ * idempotency key, a reversal by the grant it reverses. The operator commands, the admin console and an invite's credit
+ * ({@link CreditAllowance}) all call these methods. Whoever an admin or an invite gives credit to is told once ({@link
+ * FreeCreditAdded}).
  */
 @Service
 @EnableConfigurationProperties(CreditProperties.class)
@@ -56,6 +59,7 @@ class CreditGrants {
     private final LegalSettings legal;
     private final ExchangeRates rates;
     private final AccountProfiles profiles;
+    private final ApplicationEventPublisher events;
 
     CreditGrants(
             Ledger ledger,
@@ -68,7 +72,9 @@ class CreditGrants {
             AuditTrail audit,
             LegalSettings legal,
             ExchangeRates rates,
-            AccountProfiles profiles) {
+            AccountProfiles profiles,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.rates = rates;
         this.profiles = profiles;
         this.legal = legal;
@@ -192,6 +198,10 @@ class CreditGrants {
                     grant.reason(),
                     Map.of("balancePaise", wallet.balance().minorUnits()),
                     moneyChange(grant.id(), txnId, amount, after)));
+            // Last, so nothing can refuse the grant once it's announced.
+            if (actor.kind() != AuditTrail.Actor.Kind.OPERATOR) {
+                events.publishEvent(new FreeCreditAdded(grant.id(), userId, amount.minorUnits()));
+            }
             return new GrantOutcome(grant, true, after);
         }));
     }
@@ -291,6 +301,11 @@ class CreditGrants {
         if (value == null || value.isBlank()) {
             throw new Refused(what + " is required");
         }
+    }
+
+    /** Whether {@code idempotencyKey} has made its grant. */
+    boolean made(String idempotencyKey) {
+        return findGrantByKey(idempotencyKey).isPresent();
     }
 
     private Optional<Grant> findGrantByKey(String idempotencyKey) {

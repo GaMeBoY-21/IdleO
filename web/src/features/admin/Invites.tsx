@@ -1,10 +1,14 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Button } from "@/components/ui/Button";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
+import { Money } from "@/components/ui/Money";
+import { formatMoney } from "@/lib/money";
 import { ActionSheet, SheetProblem } from "./ActionSheet";
-import { ADMIN, adminApi, adminData } from "./api";
+import { ADMIN, adminApi, adminData, type AdminInvite } from "./api";
+import { InvitationReady, InviteFriend } from "./InviteFriend";
+import { KINDS, kindOf, type Unlocks } from "./inviteKinds";
 import {
   AdminPage,
   Cell,
@@ -22,20 +26,15 @@ import { ListBar } from "./Lists";
 import { useListParam, useListView } from "./listView";
 
 /**
- * Invite codes (ADR 0024, ADR 0027): made by the same service as `create-invites` and shown once, here, in this page's
- * memory only; listed afterwards with what each unlocks and who used it, never the code. A code unlocks renting, hosting
- * or both (ADR 0058).
+ * Invites (ADR 0024, ADR 0083): one friend at a time, with a link to send and free credit if it's given; or many codes at
+ * once, without. Either is made by the same service as `create-invites` and shown once, here, in this page's memory only;
+ * listed afterwards with what each unlocks (ADR 0058), its credit and who used it, never the code.
  */
-const KINDS: [Unlocks, string][] = [
-  ["both", "Renting and hosting"],
-  ["renting", "Renting"],
-  ["hosting", "Hosting"],
-];
-type Unlocks = "both" | "renting" | "hosting";
-const kindOf = (unlocks: string) => KINDS.find(([kind]) => kind === unlocks)?.[1] ?? unlocks;
-
 export function Invites() {
   const client = useQueryClient();
+  const [inviting, setInviting] = useState(false);
+  const [invitation, setInvitation] = useState<ComponentProps<typeof InvitationReady>["made"] | null>(null);
+  const [action, setAction] = useState<{ does: "cancel" | "give"; invite: AdminInvite } | null>(null);
   const [making, setMaking] = useState(false);
   const [count, setCount] = useState("1");
   const [days, setDays] = useState("30");
@@ -66,17 +65,25 @@ export function Invites() {
   const expiry = days.trim() === "" ? null : Number.parseInt(days, 10);
   return (
     <AdminPage title="Invites" count={countOf(invites, (page) => page.invites)}>
-      <ActionButton
-        data-testid="make-invite-codes"
-        permission="invites.create"
-        variant="secondary"
-        className="self-start"
-        onClick={() => {
-          setMaking(true);
-        }}
-      >
-        Make invite codes
-      </ActionButton>
+      <div className="flex flex-wrap gap-2">
+        <ActionButton
+          data-testid="invite-a-friend"
+          permission="invites.create"
+          onClick={() => setInviting(true)}
+        >
+          Invite a friend
+        </ActionButton>
+        <ActionButton
+          data-testid="make-invite-codes"
+          permission="invites.create"
+          variant="secondary"
+          onClick={() => setMaking(true)}
+        >
+          Make invite codes
+        </ActionButton>
+      </div>
+      <InviteFriend open={inviting} onOpenChange={setInviting} onMade={setInvitation} />
+      {invitation !== null && <InvitationReady made={invitation} onDone={() => setInvitation(null)} />}
       {made !== null && (
         <Section
           title="New codes"
@@ -193,33 +200,128 @@ export function Invites() {
               caption="Invite codes"
               list="invites"
               sorts={{ Made: "createdAt" }}
-              columns={["For", "Unlocks", "Made by", "Made", "Lapses", "Used by"]}
+              columns={["For", "Unlocks", "Free credit", "Status", "Made", "Lapses", "", "Made by"]}
             >
               {rows.map((invite) => (
                 <Row key={invite.id}>
                   <Cell>{invite.note ?? "Erased account"}</Cell>
                   <Cell>{kindOf(invite.unlocks)}</Cell>
-                  <Cell>{invite.createdBy}</Cell>
+                  <Cell>
+                    <Credit invite={invite} />
+                  </Cell>
+                  <Cell>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <StatusChip size="sm" domain="invite" state={invite.state} />
+                      {invite.usedAt && (
+                        <span>
+                          <span translate="no">
+                            {invite.usedByUsername
+                              ? `@${invite.usedByUsername}`
+                              : (invite.usedByEmail ?? invite.usedBy)}
+                          </span>{" "}
+                          <RelativeTime value={invite.usedAt} className="text-ink-subtle" />
+                        </span>
+                      )}
+                      {invite.cancelledAt && (
+                        <RelativeTime value={invite.cancelledAt} className="text-ink-subtle" />
+                      )}
+                    </span>
+                  </Cell>
                   <Cell>
                     <RelativeTime value={invite.createdAt} />
                   </Cell>
-                  <Cell>{invite.expiresAt ? <RelativeTime value={invite.expiresAt} /> : "never"}</Cell>
                   <Cell>
-                    {invite.usedAt ? (
-                      <span>
-                        {invite.usedByEmail ?? invite.usedBy}{" "}
-                        <RelativeTime value={invite.usedAt} className="text-ink-subtle" />
-                      </span>
+                    {invite.state === "cancelled" ? (
+                      "—"
+                    ) : invite.expiresAt ? (
+                      <Moment value={invite.expiresAt} />
                     ) : (
-                      <StatusChip size="sm" domain="invite" state="unused" />
+                      "never"
                     )}
                   </Cell>
+                  <Cell>
+                    {invite.state === "waiting" && (
+                      <ActionButton
+                        data-testid="cancel-invite"
+                        permission="invites.create"
+                        variant="quiet"
+                        onClick={() => setAction({ does: "cancel", invite })}
+                      >
+                        Cancel<span className="sr-only"> the invite for {invite.note}</span>
+                      </ActionButton>
+                    )}
+                    {owed(invite) && (
+                      <ActionButton
+                        data-testid="give-owed-credit"
+                        permission="money.adjust"
+                        variant="quiet"
+                        onClick={() => setAction({ does: "give", invite })}
+                      >
+                        Give it now<span className="sr-only">, the credit of {invite.note}</span>
+                      </ActionButton>
+                    )}
+                  </Cell>
+                  <Cell>{invite.createdBy}</Cell>
                 </Row>
               ))}
             </Table>
           )}
         </PagedView>
       </Section>
+      {action !== null && (
+        <ActionSheet
+          open
+          onOpenChange={(open) => !open && setAction(null)}
+          // Read again after a refusal, so the next try is decided on it as it is now.
+          record={
+            invites.data?.pages.flatMap((page) => page.invites).find(({ id }) => id === action.invite.id) ??
+            action.invite
+          }
+          title={
+            action.does === "cancel"
+              ? `Cancel the invite for ${action.invite.note ?? "this person"}?`
+              : `Give ${creditOf(action.invite)} to ${action.invite.usedByUsername ? `@${action.invite.usedByUsername}` : "whoever used this invite"}?`
+          }
+          change={
+            action.does === "cancel"
+              ? "Its link stops working at once. If it held free credit, you can give that to someone else."
+              : "It couldn't be added when they joined. It's added to their wallet right away, once."
+          }
+          confirm={action.does === "cancel" ? "Cancel the invite" : "Give the credit"}
+          destructive={action.does === "cancel"}
+          onConfirm={async (reason) => {
+            const asked = { params: { path: { id: action.invite.id } }, body: { reason } };
+            await adminData(
+              action.does === "cancel"
+                ? adminApi.POST("/admin/v1/invites/{id}/cancel", asked)
+                : adminApi.POST("/admin/v1/invites/{id}/credit", asked),
+            );
+            // The message still on screen would send a link that no longer works.
+            if (action.does === "cancel" && invitation?.note === action.invite.note) {
+              setInvitation(null);
+            }
+          }}
+        />
+      )}
     </AdminPage>
+  );
+}
+
+/** Used, and the free credit it brought couldn't be given: someone has to, or give up on it. */
+const owed = (invite: AdminInvite) =>
+  invite.state === "used" && invite.creditPaise != null && invite.creditGivenAt == null;
+
+const creditOf = (invite: AdminInvite) =>
+  formatMoney(invite.creditPaise ?? 0, invite.creditCurrency ?? undefined);
+
+function Credit({ invite }: { invite: AdminInvite }) {
+  if (invite.creditPaise == null) {
+    return "none";
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Money paise={invite.creditPaise} currency={invite.creditCurrency ?? undefined} />
+      {owed(invite) && <StatusChip size="sm" domain="invite" state="owed" />}
+    </span>
   );
 }

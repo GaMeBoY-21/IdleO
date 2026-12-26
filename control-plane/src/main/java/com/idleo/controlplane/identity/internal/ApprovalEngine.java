@@ -155,8 +155,7 @@ class ApprovalEngine implements Approvals {
                         .orElseThrow(() -> ApiProblem.of(Problem.NOT_FOUND, "There's no such record."));
         var id = ids.newId();
         var now = now();
-        boolean solo =
-                permissions.holders(action.permission()).stream().noneMatch(holder -> !holder.equals(admin.id()));
+        boolean solo = alone(admin, action);
         var runAfter = solo ? now.plus(cooling(action)) : null;
         transactions.executeWithoutResult(status -> {
             jdbc.sql("""
@@ -207,6 +206,17 @@ class ApprovalEngine implements Approvals {
             advanceSolo(id);
         }
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(find(id).orElseThrow());
+    }
+
+    /** Whether no one but this admin could approve it. */
+    private boolean alone(CurrentUser admin, GatedAction action) {
+        return permissions.holders(action.permission()).stream().allMatch(holder -> holder.equals(admin.id()));
+    }
+
+    @Override
+    public Optional<java.time.Duration> waitsAlone(CurrentUser admin, String kind) {
+        var action = action(kind);
+        return alone(admin, action) ? Optional.of(cooling(action)) : Optional.empty();
     }
 
     /** One that waits: it runs by itself unless someone cancels it. */

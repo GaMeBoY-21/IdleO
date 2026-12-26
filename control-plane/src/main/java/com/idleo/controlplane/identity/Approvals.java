@@ -4,6 +4,7 @@ import com.idleo.controlplane.AdminPermission;
 import com.idleo.controlplane.Money;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -234,6 +235,12 @@ public interface Approvals {
             Object params,
             List<ApprovalChange> changes,
             String reason);
+
+    /**
+     * How long {@code kind} would wait if this admin asked for it now, before it runs by itself; empty when another admin
+     * can approve it, so it waits for them. For saying so before they ask.
+     */
+    Optional<Duration> waitsAlone(CurrentUser admin, String kind);
 
     /** Whether a refund of this much needs a second admin: above {@code identity.approvals.refund-limit}. */
     boolean refundNeedsApproval(Money amount);

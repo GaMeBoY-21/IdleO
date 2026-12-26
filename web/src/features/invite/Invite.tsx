@@ -57,7 +57,8 @@ function InviteStep() {
         <CodeForm onDone={leave} />
       )}
       <p className="mt-6 text-small text-ink-subtle">
-        Don&apos;t have a code? Ask the person who invited you.
+        Were you sent a link? Open it again in this browser. Without a link or a code, ask the person who
+        invited you.
       </p>
       <p className="mt-4 text-caption text-ink-subtle">
         {email ? `Signed in as ${email}. ` : ""}

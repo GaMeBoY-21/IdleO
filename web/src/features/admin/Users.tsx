@@ -7,9 +7,10 @@ import { Link, useSearch } from "wouter";
 import { buttonClasses } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
 import { RelativeTime } from "@/components/ui/Time";
-import { formatMoney, parseMoney, currencySign } from "@/lib/money";
-import { ActionSheet, SheetProblem } from "./ActionSheet";
+import { formatMoney } from "@/lib/money";
+import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData, type AdminCreditGrant, type AdminUser } from "./api";
+import { GiveCredit } from "./GiveCredit";
 import { RECORDS } from "./recordQueries";
 import {
   AdminPage,
@@ -48,6 +49,7 @@ function UserSearch() {
   const [query, setQuery] = useDraft(asked.query);
   const [status, setStatus] = useDraft(asked.status);
   const view = useListView();
+  const [giving, setGiving] = useState<AdminUser | null>(null);
   const users = useInfiniteQuery({
     queryKey: [ADMIN, "users", asked, view],
     queryFn: ({ pageParam }) =>
@@ -125,15 +127,28 @@ function UserSearch() {
                 </Cell>
                 <Cell>{user.lastSignInAt ? <RelativeTime value={user.lastSignInAt} /> : "never"}</Cell>
                 <Cell>
-                  <RowLink href={`/admin/users/?id=${user.id}`}>
-                    Open<span className="sr-only"> {user.email ?? user.id}</span>
-                  </RowLink>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <RowLink href={`/admin/users/?id=${user.id}`}>
+                      Open<span className="sr-only"> {user.email ?? user.id}</span>
+                    </RowLink>
+                    <ActionButton
+                      data-testid="give-credit"
+                      permission="money.adjust"
+                      variant="quiet"
+                      onClick={() => setGiving(user)}
+                    >
+                      Give credit<span className="sr-only"> to {user.email ?? user.id}</span>
+                    </ActionButton>
+                  </span>
                 </Cell>
               </Row>
             ))}
           </Table>
         )}
       </PagedView>
+      {giving && (
+        <GiveCredit key={giving.id} user={giving} open onOpenChange={(open) => !open && setGiving(null)} />
+      )}
     </AdminPage>
   );
 }
@@ -147,7 +162,7 @@ function UserStatus({ user }: { user: AdminUser }) {
   );
 }
 
-type Action = "suspend" | "unsuspend" | "grant" | { reverse: AdminCreditGrant };
+type Action = "suspend" | "unsuspend" | { reverse: AdminCreditGrant };
 
 function UserRecord({ id }: { id: string }) {
   const client = useQueryClient();
@@ -169,14 +184,10 @@ function UserRecord({ id }: { id: string }) {
   const [signingOut, setSigningOut] = useState(false);
   // Why an account is suspended decides whether its payouts are held (ADR 0041).
   const [cause, setCause] = useState("other");
-  const [rupees, setRupees] = useState("");
+  const [giving, setGiving] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: [ADMIN] });
 
-  const paise = parseMoney(rupees, user.data?.currency);
   const open = (next: Action) => {
-    if (next === "grant") {
-      setRupees("");
-    }
     if (next === "suspend") {
       setCause("other");
     }
@@ -215,6 +226,21 @@ function UserRecord({ id }: { id: string }) {
       title="User"
       name={user.data ? (user.data.displayName ?? `…${id.slice(-8)}`) : null}
       trail={[{ label: "Users", href: "/admin/users/" }]}
+      action={
+        user.data && (
+          <>
+            <ActionButton
+              data-testid="grant-credit"
+              permission="money.adjust"
+              variant="secondary"
+              onClick={() => setGiving(true)}
+            >
+              Give credit
+            </ActionButton>
+            <GiveCredit user={user.data} open={giving} onOpenChange={setGiving} />
+          </>
+        )
+      }
     >
       <QueryView query={user} what="this user">
         {(found) => (
@@ -277,14 +303,6 @@ function UserRecord({ id }: { id: string }) {
                 disabled={found.status === "erased"}
               >
                 Sign out everywhere
-              </ActionButton>
-              <ActionButton
-                data-testid="grant-credit"
-                permission="money.adjust"
-                variant="secondary"
-                onClick={() => open("grant")}
-              >
-                Grant credit
               </ActionButton>
               <Link href={`/admin/sessions/?user=${found.id}`} className={buttonClasses("secondary")}>
                 Their sessions
@@ -386,37 +404,6 @@ function UserRecord({ id }: { id: string }) {
                     }),
                   );
                 }
-                await refresh();
-              }}
-            />
-            <ActionSheet
-              open={action === "grant"}
-              onOpenChange={(next) => !next && setAction(null)}
-              title={`Grant credit to ${found.email ?? "this user"}`}
-              change={
-                paise === null || paise <= 0
-                  ? "Free credit, added to their wallet: at most ₹5,000 a grant, and no wallet above ₹20,000, or as much in their currency."
-                  : `${formatMoney(paise, found.currency)} of free credit is added to their wallet.`
-              }
-              confirm="Grant credit"
-              extra={
-                <SmallField
-                  name="amount"
-                  label={`Amount in ${currencySign(found.currency)}`}
-                  value={rupees}
-                  onChange={setRupees}
-                  inputMode="decimal"
-                />
-              }
-              onConfirm={async (reason) => {
-                if (paise === null || paise <= 0) {
-                  throw new SheetProblem("Give an amount above ₹0, in rupees and paise, like 500 or 12.50.");
-                }
-                await adminData(
-                  adminApi.POST("/admin/v1/credit-grants", {
-                    body: { userId: id, paise, reason },
-                  }),
-                );
                 await refresh();
               }}
             />

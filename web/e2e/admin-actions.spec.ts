@@ -193,6 +193,17 @@ const WRITES: Write[] = [
     screen: USER,
     does: pressAndConfirm("grant-credit", (open) => open.locator('[name="amount"]').fill("500")),
   },
+  {
+    write: "POST /invites/with-credit",
+    screen: "/admin/invites/",
+    does: pressAndConfirm("invite-a-friend"),
+  },
+  { write: "POST /invites/{id}/cancel", screen: "/admin/invites/", does: pressAndConfirm("cancel-invite") },
+  {
+    write: "POST /invites/{id}/credit",
+    screen: "/admin/invites/",
+    does: pressAndConfirm("give-owed-credit"),
+  },
   { write: "POST /credit-grants/{id}/reverse", screen: USER, does: pressAndConfirm("reverse") },
   {
     write: "POST /users/{id}/unsuspend",

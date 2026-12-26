@@ -176,9 +176,10 @@ class ExportTests {
                         .get("amountRupees")
                         .asString())
                 .isEqualTo("₹25.00");
-        // Told by email and in the app, once.
+        // Told by email and in the app, once; the same kind also said their free credit was added.
         assertThat(jdbc.queryForObject(
-                        "select count(*) from notifications.notifications where user_id = ? and kind = 'account-and-data'",
+                        "select count(*) from notifications.notifications where user_id = ? and kind = 'account-and-data'"
+                                + " and not starts_with(dedupe_key, 'free-credit-added:')",
                         Integer.class,
                         asha.ids().user()))
                 .isOne();

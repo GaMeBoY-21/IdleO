@@ -1,6 +1,6 @@
 # 0051. Admin access and control: roles, passkeys and step-up, masked personal data, safe writes, approvals, and a tamper-evident audit log
 
-- **Status:** Accepted
+- **Status:** Accepted; a small credit grant no longer waits (ADR 0083)
 - **Date:** 2026-11-04
 
 Sources:
@@ -55,13 +55,13 @@ An admin without the permission gets **403 `admin-permission-required`**, naming
 | `images.block` |  | `POST /admin/v1/images/{id}/block` | Owner, Operations, Trust & Safety |
 | `images.read` |  | `GET /admin/v1/images`, `GET /admin/v1/images/{id}` | Owner, Operations, Trust & Safety, Auditor |
 | `images.unblock` | yes | `POST /admin/v1/images/{id}/unblock` | Owner, Trust & Safety |
-| `invites.create` |  | `POST /admin/v1/invites` | Owner, Operations |
+| `invites.create` |  | `POST /admin/v1/invites`, `POST /admin/v1/invites/{id}/cancel` | Owner, Operations |
 | `invites.read` |  | `GET /admin/v1/invites` | Owner, Operations, Support, Auditor |
 | `invoices.credit-note` | yes | `POST /admin/v1/invoices/{id}/credit-notes` | Owner, Finance |
 | `invoices.pdf.read` |  | `GET /admin/v1/invoices/{id}/pdf` | Owner, Finance, Auditor |
 | `invoices.read` |  | `GET /admin/v1/invoices`, `GET /admin/v1/invoices/{id}` | Owner, Support, Finance, Auditor |
-| `money.adjust` | yes | `POST /admin/v1/credit-grants`, `POST /admin/v1/credit-grants/{id}/reverse` | Owner, Finance |
-| `money.read` |  | `GET /admin/v1/credit-grants`, `GET /admin/v1/ledger`, `GET /admin/v1/reconciliation` | Owner, Finance, Auditor |
+| `money.adjust` | yes | `POST /admin/v1/credit-grants`, `POST /admin/v1/credit-grants/{id}/reverse`, `POST /admin/v1/invites/with-credit` (and `invites.create`), `POST /admin/v1/invites/{id}/credit` | Owner, Finance |
+| `money.read` |  | `GET /admin/v1/credit-grants`, `GET /admin/v1/credit-grants/allowance`, `GET /admin/v1/ledger`, `GET /admin/v1/reconciliation` | Owner, Finance, Auditor |
 | `notices.publish` |  | `POST /admin/v1/notices` | Owner, Operations |
 | `payments.read` |  | `GET /admin/v1/chargebacks`, `GET /admin/v1/chargebacks/{id}`, `GET /admin/v1/payments`, `GET /admin/v1/payments/reconciliation` | Owner, Support, Finance, Auditor |
 | `payouts.read` |  | `GET /admin/v1/payouts`, `GET /admin/v1/payouts/reconciliation` | Owner, Finance, Auditor |
@@ -146,7 +146,8 @@ An admin without the permission gets **403 `admin-permission-required`**, naming
 | Kind | When | Delay alone |
 |---|---|---|
 | `refund.approve`, `dispute.refund` | above `identity.approvals.refund-limit-paise` (₹2,000) | 1 h |
-| `credit.grant`, `credit.reverse`, `clawback.waive`, `invoice.credit_note` | always: every manual money adjustment | 1 h |
+| `credit.grant` | above ₹1,000, or past ₹5,000 by one admin in 24 hours (ADR 0083) | 1 h |
+| `credit.reverse`, `clawback.waive`, `invoice.credit_note` | always | 1 h |
 | `payout.release` | always | 1 h |
 | `admin.role_grant`, `admin.role_remove` | always, and it ends that admin's sessions; the last Owner keeps the role | 24 h |
 | `user.unsuspend`, `abuse.clear`, `host.reactivate` (a suspended host) | always: lifting a ban or a suspension | 24 h |

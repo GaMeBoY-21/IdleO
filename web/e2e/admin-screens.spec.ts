@@ -1026,7 +1026,7 @@ test.describe("the console", () => {
       },
     });
     const table = adminTable(page, "invites");
-    await expect(table).toContainText(admin.renter.email);
+    await expect(table).toContainText(`@${admin.renter.username}`);
     await expect(table).toContainText(words("Renting and hosting"));
     await page.getByTestId("make-invite-codes").click();
     const sheet = page.getByRole("dialog");

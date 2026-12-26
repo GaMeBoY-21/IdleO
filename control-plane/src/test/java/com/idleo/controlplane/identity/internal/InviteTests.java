@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Races;
 import com.idleo.controlplane.TestTime;
 import com.idleo.controlplane.TestUsers;
@@ -367,5 +368,44 @@ class InviteTests {
             }
         }
         assertThat(active).isOne();
+    }
+
+    /** An invite's credit is given once (ADR 0083), however many use it at once and however often. */
+    @Test
+    void anInviteUsedTwiceAtOnceGivesItsCreditOnce() throws Exception {
+        var admin = java.util.UUID.randomUUID();
+        var maker = new AuditTrail.Actor(AuditTrail.Actor.Kind.ADMIN, admin, admin.toString());
+        var code = invites.createWithCredit("Asha", InviteService.Unlocks.BOTH, Paise.of(10_000), maker)
+                .codes()
+                .getFirst();
+        var other = TestUsers.signUpLasting(mvc, Duration.ofHours(4)).bearer();
+
+        var answers = Races.atOnce(
+                4,
+                n -> mvc.perform(activate(n % 2 == 0 ? bearer : other, code))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+
+        // Whoever got in may have asked twice, and is answered the same; the other is refused.
+        assertThat(answers).extracting(Races.Outcome::value).containsExactlyInAnyOrder(200, 200, 400, 400);
+        long given = 0;
+        for (var person : new String[] {bearer, other}) {
+            var wallet = mvc.perform(get("/v1/wallet").header("Authorization", person))
+                    .andReturn()
+                    .getResponse();
+            given += wallet.getStatus() == 200
+                    ? json.readTree(wallet.getContentAsString())
+                            .get("balancePaise")
+                            .asLong()
+                    : 0;
+        }
+        assertThat(given).isEqualTo(10_000);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from identity.invite_codes where code_hash = ? and credit_given_at is not null",
+                        Integer.class,
+                        hashes.hash(CodeHashes.Kind.INVITE, code)))
+                .isOne();
+        Races.ledgerHolds(jdbc);
     }
 }

@@ -480,32 +480,70 @@ export const ledger = {
   nextCursor: null,
 };
 
+const invite = {
+  note: "Pune pilot students" as string | null,
+  unlocks: "both",
+  createdBy: "nikki",
+  createdAt: ago(10 * 24 * 60),
+  expiresAt: later(20) as string | null,
+  usedBy: null as string | null,
+  usedByEmail: null as string | null,
+  usedByUsername: null as string | null,
+  usedAt: null as string | null,
+  state: "waiting",
+  creditPaise: null as number | null,
+  creditCurrency: null as string | null,
+  creditGivenAt: null as string | null,
+  cancelledAt: null as string | null,
+  version: 1,
+};
+
 export const invites = {
   invites: [
     {
+      ...invite,
       id: "01a1340a-0000-7000-8000-0000000a0001",
-      note: "Pune pilot students",
       unlocks: "renting",
-      createdBy: "nikki",
-      createdAt: ago(10 * 24 * 60),
-      expiresAt: later(20),
+      state: "used",
       usedBy: RENTER_ID,
       usedByEmail: renter.email,
+      usedByUsername: renter.username,
       usedAt: renter.createdAt,
     },
+    { ...invite, id: "01a1340a-0000-7000-8000-0000000a0002" },
+    // A friend's, with its credit still to be given: used, but it couldn't be added when they joined.
     {
-      id: "01a1340a-0000-7000-8000-0000000a0002",
-      note: "Pune pilot students",
-      unlocks: "both",
-      createdBy: "nikki",
-      createdAt: ago(10 * 24 * 60),
-      expiresAt: later(20),
-      usedBy: null,
-      usedByEmail: null,
-      usedAt: null,
+      ...invite,
+      id: "01a1340a-0000-7000-8000-0000000a0003",
+      note: "Kabir",
+      state: "used",
+      usedBy: RENTER_ID,
+      usedByEmail: renter.email,
+      usedByUsername: renter.username,
+      usedAt: renter.createdAt,
+      creditPaise: 10_000,
+      creditCurrency: "INR",
+    },
+    {
+      ...invite,
+      id: "01a1340a-0000-7000-8000-0000000a0004",
+      note: "Meera",
+      state: "cancelled",
+      cancelledAt: ago(60),
+      creditPaise: 10_000,
+      creditCurrency: "INR",
     },
   ],
   nextCursor: null,
+};
+
+/** What this admin may still give at once (ADR 0083). */
+export const creditAllowance = {
+  atOncePaise: 100_000,
+  dayPaise: 500_000,
+  leftPaise: 490_000,
+  currency: "INR",
+  waitSeconds: null,
 };
 
 export const audit = {

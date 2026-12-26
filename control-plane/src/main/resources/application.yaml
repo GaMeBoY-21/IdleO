@@ -380,10 +380,13 @@ stripe:
 
 billing:
   # Free credit limits (ADR 0014): one grant at most ₹5,000, and no grant may
-  # take a wallet above ₹20,000.
+  # take a wallet above ₹20,000. Without another admin's approval (ADR 0083): at
+  # most ₹1,000 a grant or an invite, and ₹5,000 by one admin in any 24 hours.
   credits:
     max-grant-paise: 500000
     max-wallet-paise: 2000000
+    at-once-paise: 100000
+    at-once-day-paise: 500000
   # The platform's commission on session charges, in percent (ADR 0017;
   # the plan is to test 15–25). The host's share is rounded down.
   commission-percent: 20

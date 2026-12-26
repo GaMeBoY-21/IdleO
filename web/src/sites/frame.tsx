@@ -4,7 +4,7 @@ import { useCachedMe, useMeAfterPaint } from "@/api/queries";
 import { AppShell, ShellSkeleton } from "@/components/shell/AppShell";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { agreeStep, step } from "@/features/after-sign-in";
+import { agreeStep, step } from "@/features/steps";
 import { NotFound } from "@/pages/NotFound";
 import { nav } from "@site/site";
 import { screen, SIGN_IN_SCREENS, SignedOutScreen, useSiteAddresses, type Screen } from "./screen";
@@ -24,6 +24,8 @@ export { screen, type Screen } from "./screen";
 /** The screens every site with an account has, at the same paths: signing in, the Terms, an invite code, and the account. */
 export const SHARED_SCREENS = {
   ...SIGN_IN_SCREENS,
+  // Where an invite's link leads (ADR 0083): signed out, or already in.
+  "/join/": screen(() => import("@/features/invite/Join").then((m) => m.Join)),
   // Before anything else, an account chooses how others see it (ADR 0077).
   "/username/": screen(() => import("@/features/username/ChooseUsername").then((m) => m.ChooseUsername)),
   "/account/": screen(() => import("@/features/account/Account").then((m) => m.Account)),
@@ -63,6 +65,7 @@ const SIGNED_OUT = [
   "/account/delete/confirm/",
   "/account/delete/cancel/",
   "/agree/",
+  "/join/",
 ];
 
 export interface SiteDefinition {

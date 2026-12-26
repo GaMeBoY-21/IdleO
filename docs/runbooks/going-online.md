@@ -33,14 +33,14 @@ On launch day nobody else pushes to main, no other session either, from step 2 u
 
 | What | Command | About |
 | --- | --- | --- |
-| An invite for yourself | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note owner`, then sign in at `https://app.<domain>/`, enter it and choose a username | 5 min |
+| An invite for yourself | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note owner`, then sign in at `https://app.<domain>/`, enter it and choose a username. Only this first one needs a command: once you're an admin, everyone else is **Invite a friend** in the console | 5 min |
 | Yourself as the first admin | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh grant-admin <your address> --reason "runs the pilot" --role owner`, then `https://admin.<domain>/` | 5 min |
 | The uptime check | UptimeRobot, three monitors (monitoring.md, "From outside: the uptime check") | 10 min |
 | The Windows app * | `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/release-app.sh --version 0.1.0 --rollout 100`, then `gh workflow run release.yml -f version=0.1.0` | 45 min |
 | The blocklist | `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` | 3 min |
 | The jobs renters run * | Until this is done the only job on offer is a renter's own image. `docker login ghcr.io -u <you>` (its password is a GitHub classic token with `write:packages`), then `scripts/images/publish.sh --release --registry ghcr.io/gameboy-21/idleo-pytorch`: 7 GB to upload. Make the package public (GitHub → your profile → **Packages → idleo-pytorch → Package settings → Change visibility**), or no laptop can download it. Then commit `templates/catalog.yaml`, which now offers **Run your code** and **Fine-tune a model**, run `scripts/check-changed.sh --fast` and push; it deploys itself | 1 to 2 hours, most of it the upload |
 | The hostile image * | `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, then make the package public (docs/windows-laptop-test.md) | 10 min |
-| The first host | `OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh create-invites --count 1 --note "first host" --unlocks both`, send them the code and `https://host.<domain>`; docs/windows-laptop-test.md is that day | 3 min |
+| The first host | In the console: Invites, **Invite a friend**, and send them the message (invites.md); docs/windows-laptop-test.md is that day | 3 min |
 | Messages between renters and hosts, which start paused | In the console, **Flags →** `messages` **→ Run again**, with a reason (at once while you're the only admin), once you're content with the privacy notice and the terms (message-reports.md). Everything else works without them | 1 min |
 | Put the keys away | "By hand, once it's up", steps 6, 10 and 11 | 10 min |
 
@@ -322,7 +322,7 @@ It printed what failed and what to do, and the step to carry on from: `scripts/g
 6. **Tailscale's key expiry** off for `idleo-production` (above).
 7. **The Windows app's first release** (below).
 8. **With `--closed`, India,** once its texts are in and pushed: **Platform → Countries → India → Open**, for renting and for hosting (markets.md). Another admin approves, or it waits a day. Then `scripts/go-online/smoke.sh`, for a job end to end.
-9. **A laptop on another network:** invite a host (`ops.sh create-invites`, invites.md), install the app from `https://host.<domain>`, rent it out, and run a job on it from a renter account.
+9. **A laptop on another network:** invite a host (**Invite a friend** in the console, invites.md), install the app from `https://host.<domain>`, rent it out, and run a job on it from a renter account.
 10. **Put away:** `private/age/production.agekey`, `private/go-online/made.env`, `private/go-online/tofu/` and `private/go-online/ca/root.key`, each in the password manager or on the USB drives, then delete the age key and the root key here.
 11. **Delete the Grafana rules token** (`alert-rules` → its token → Delete). Make another for the next change to the alerts.
 

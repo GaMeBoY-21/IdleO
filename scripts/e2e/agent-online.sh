@@ -1943,7 +1943,7 @@ scenario_admin_web() {
     E2E_CHARGEBACK="${chargeback_dispute:-}" \
     web_test --project=admin-journey --reporter=line >>"$out/admin-journey.log" 2>&1 ||
     fail "the admin journeys failed; see private/e2e/admin-journey.log"
-  note "admin journeys: $(grep -Eo '[0-9]+ passed' "$out/admin-journey.log" | tail -1) (a second factor enrolled from its QR code's secret and the dashboard reached, a pending host activated, ₹1.25 granted and found in the audit log, a running session force-stopped, rated and reported by its renter, and the report refunded): PASS"
+  note "admin journeys: $(grep -Eo '[0-9]+ passed' "$out/admin-journey.log" | tail -1) (a second factor enrolled from its QR code's secret and the dashboard reached, a pending host activated, ₹1,001.25 granted by a second admin's approval and found in the audit log, a running session force-stopped, rated and reported by its renter, and the report refunded): PASS"
 
   # Each action wrote exactly one audit row, by the admin, with the reason typed in the sheet.
   dispute="$(sql "select id from trust.disputes where session_id = '$session'")"
@@ -1955,7 +1955,7 @@ scenario_admin_web() {
           or (action = 'dispute.refund' and target_id = '$dispute' and reason = 'end-to-end refund')
           or (action = 'host.activate' and target_id = '$pending' and reason = 'passed the end-to-end checks')
           or (action = 'credit.grant' and target_id = '$web_user_id' and reason = 'end-to-end admin grant'
-              and (after->>'amountPaise')::bigint = 125)
+              and (after->>'amountPaise')::bigint = 100125)
           or (action = 'session.force_stop' and target_id = '$session' and reason = 'end-to-end force stop'))
       group by action) counted")"
   [[ "$rows" == "admin.second_factor_confirm=1 credit.grant=1 dispute.refund=1 host.activate=1 session.force_stop=1" ]] ||

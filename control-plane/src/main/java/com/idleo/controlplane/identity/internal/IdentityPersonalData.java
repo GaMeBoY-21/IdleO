@@ -130,7 +130,11 @@ class IdentityPersonalData implements PersonalData {
                 new Part(
                         "account",
                         "inviteCode",
-                        rows.list(jdbc, "select used_at from identity.invite_codes where used_by = :user", params)),
+                        rows.list(
+                                jdbc,
+                                "select used_at, credit_paise, credit_currency, credit_given_at from identity.invite_codes"
+                                        + " where used_by = :user",
+                                params)),
                 new Part(
                         "account",
                         "sidesUnlocked",

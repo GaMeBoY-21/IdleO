@@ -16,7 +16,7 @@ export const hostLink = (path: string): string => `${config.hostUrl}${path}`;
 export const adminLink = (path: string): string => `${config.adminUrl}${path}`;
 
 /** The screens every site has, at the same paths (src/sites/frame.tsx). */
-const SHARED = ["/account/", "/notifications/", "/sign-in/", "/agree/", "/invite/"];
+const SHARED = ["/account/", "/notifications/", "/sign-in/", "/agree/", "/invite/", "/join/"];
 const MOVED = parseRedirects(MOVED_FROM_APP);
 const HOST_OWN = Object.values(HOST_PATHS).filter((path) => path !== "/");
 

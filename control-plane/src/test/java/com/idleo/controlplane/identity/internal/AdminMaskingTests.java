@@ -3,6 +3,7 @@ package com.idleo.controlplane.identity.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.uuid.Generators;
 import com.idleo.controlplane.ControlPlaneTest;
@@ -114,6 +115,11 @@ class AdminMaskingTests {
                 })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"count\":1,\"note\":\"for the masking test\"}"));
+        // Above what an admin gives alone, so it's a request for another's approval.
+        mvc.perform(admin.as(post("/admin/v1/credit-grants"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"" + user + "\",\"paise\":150000,\"reason\":\"for the masking test\"}"))
+                .andExpect(status().isAccepted());
 
         var session = person.ids().sessions().getFirst();
         var host = person.ids().hosts().getFirst();

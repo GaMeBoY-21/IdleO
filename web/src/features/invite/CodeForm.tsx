@@ -1,19 +1,40 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useActivate } from "@/api/account";
 import type { Me } from "@/api/account";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { formatInviteCode, isCompleteInviteCode } from "@/lib/invite";
+import { ApiError } from "@/api/errors";
+import { forgetInvite, formatInviteCode, isCompleteInviteCode, keptInvite } from "@/lib/invite";
 import { problemMessage } from "@/lib/problems";
 
 /**
  * The one box for an invite code (ADR 0024, ADR 0058): typed in groups, checked for length before it's sent, and the
- * server's answer in words. The first code activates an account; a later one unlocks the side it hasn't.
+ * server's answer in words. The first code activates an account; a later one unlocks the side it hasn't. The code of an
+ * invite's link (ADR 0083) is used by itself, once: refused, it's in the box with the reason; not sent, it's there to try again.
  */
 export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me) => void; label?: string }) {
   const activate = useActivate();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(() => keptInvite() ?? "");
   const [short, setShort] = useState(false);
+
+  useEffect(() => {
+    if (code === "") {
+      return undefined;
+    }
+    const use = window.setTimeout(() =>
+      activate.mutate(code, {
+        onSuccess: onDone,
+        onError: (error) => {
+          if (error instanceof ApiError && error.type === "/problems/invite-invalid") {
+            forgetInvite();
+          }
+        },
+      }),
+    );
+    return () => window.clearTimeout(use);
+    // What the box held when it opened, and only then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = () => {
     if (!isCompleteInviteCode(code)) {

@@ -62,6 +62,7 @@ import org.springframework.util.unit.DataSize;
  *       real web app would work (ADR 0051); no admin site ({@code web.admin-origins}), or one that is plain HTTP, on this
  *       machine, or off the passkeys' domain (ADR 0058);
  *   <li>a cooling-off delay shorter, or a refund limit higher, than the approval engine's own (ADR 0051);
+ *   <li>more free credit given by one admin without another's approval than ₹1,000 at once and ₹5,000 a day (ADR 0083);
  *   <li>a dispute window, a UPI-change hold or a lease shorter than production's own ({@link #PRODUCTION_FLOORS});
  *   <li>{@code console.seed.allowed}, which lets {@code seed-console} make up 100,000 people (ADR 0052);
  *   <li>{@code e2e.clock-file}, which lets a file move the whole control plane's time (ADR 0057);
@@ -151,6 +152,8 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
 
     private static final Duration MIN_COOLING_ACCESS = Duration.ofHours(24);
     private static final long MAX_REFUND_LIMIT = 200_000;
+    private static final long MAX_CREDIT_AT_ONCE = 100_000;
+    private static final long MAX_CREDIT_AT_ONCE_A_DAY = 500_000;
 
     /** The audit log's off-site store (ADR 0051), besides the endpoint: all needed to write to it. */
     static final List<String> AUDIT_OFFSITE_SETTINGS = List.of(
@@ -414,6 +417,13 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
         if (binder.bind("identity.approvals.refund-limit-paise", Long.class).orElse(MAX_REFUND_LIMIT)
                 > MAX_REFUND_LIMIT) {
             problems.add("identity.approvals.refund-limit-paise is above ₹2,000");
+        }
+        if (binder.bind("billing.credits.at-once-paise", Long.class).orElse(MAX_CREDIT_AT_ONCE) > MAX_CREDIT_AT_ONCE) {
+            problems.add("billing.credits.at-once-paise is above ₹1,000");
+        }
+        if (binder.bind("billing.credits.at-once-day-paise", Long.class).orElse(MAX_CREDIT_AT_ONCE_A_DAY)
+                > MAX_CREDIT_AT_ONCE_A_DAY) {
+            problems.add("billing.credits.at-once-day-paise is above ₹5,000");
         }
         if (binder.bind("console.seed.allowed", Boolean.class).orElse(false)) {
             problems.add("console.seed.allowed is true: made-up data is for a local stack only");

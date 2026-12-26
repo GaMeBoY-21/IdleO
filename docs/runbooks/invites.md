@@ -1,14 +1,31 @@
-# Invite codes
+# Inviting people
 
-The admin console (docs/runbooks/admin.md, Invites) makes codes through the same service and lists who used each.
+Invites are made in the admin console, under Invites. Nobody needs a command for this, except for the very first account (below).
+
+## Invite a friend
+
+1. Open **Invites** and press **Invite a friend**.
+2. Say who it's for (only you see it), what it opens (renting and hosting, unless you change it), and how much free credit it brings (₹100 unless you change it; 0 is fine; hosting alone has none).
+3. Press **Make the invite**, then **Copy message**, **WhatsApp**, or **Share** where your browser has it. The message is shown this once.
+
+The link works once, for 30 days. Your friend opens it, signs in, agrees to the terms and chooses a username; the code is used by itself and the credit is there. They never type it. They need to sign in with the browser they opened the link in; if they switched, they open the link again there.
+
+**The list** shows each invite as waiting, used and by whom, expired or cancelled, with its credit:
+
+- **Cancel** an invite nobody has used, when you lost its message or sent it to the wrong person. Its credit no longer counts against your limit.
+- **Credit owed** means the friend is in but the credit couldn't be given, for example past the ₹20,000 a wallet can hold. You're told in the bell. Press **Give it now** on its row once what it names is put right; it's never given twice.
+
+**The limits** (ADR 0083): at most ₹1,000 an invite, and ₹5,000 by one admin in any 24 hours, together with credit given on Users. An invite nobody has used keeps its share until it's used, cancelled or expired, so at ₹100 each you can have fifty waiting. An invite with credit needs the Owner role, or one that can both make invites and adjust money.
+
+**Make invite codes** makes up to 200 at once, without credit, for a class or an event. The rest of this page is about codes.
 
 While access is by invitation (ADR 0024), a new account is **waiting** after its first sign-in. A waiting account can read and rename itself and enter an invite code; every other call answers 403 `invite-required`. A code activates the account, once. Accounts that signed in before invites existed are active.
 
 Access stays by invitation until the paid pilot. `identity.invite-only` (the environment variable `IDENTITY_INVITE_ONLY`) is `true` unless something sets it to `false`: the test profile does, and so does `scripts/e2e/agent-online.sh` (`E2E_INVITE_ONLY=true` turns it on for a run).
 
-## Make codes
+## Codes from the command line
 
-Run the control plane's operator command, in the same way as `grant-credits` (docs/runbooks/granting-credits.md):
+Only for the first account on a new deployment, before there's an admin to open the console. It's the control plane's operator command:
 
 ```
 OPERATOR=<handle> java -jar control-plane.jar --spring.profiles.active=prod,ops create-invites --count 5 --note "hackathon" [--expires 30d] [--unlocks renting|hosting|both]
@@ -40,7 +57,7 @@ When the key changes, and once when codes moved from plain hashes to keyed ones 
 
 ## Hand one out
 
-Send the code in a private message. The person types it on the page after their first sign-in; capitals, lower case, dashes and spaces don't matter.
+For a code from **Make invite codes** or the command: send it in a private message. The person types it on the page after their first sign-in; capitals, lower case, dashes and spaces don't matter.
 
 ## What the person sees
 
@@ -52,7 +69,7 @@ Send the code in a private message. The person types it on the page after their 
 
 | Question | Answer |
 | --- | --- |
-| Was a code used? | `select used_at, used_by from identity.invite_codes where note = '<note>'`. |
-| Someone says their code doesn't work | It's wrong, used or expired, and the app can't say which. Check the note's rows above for the used and expiry times; if it's used by someone else, make a new code. |
+| Was a code used? | Invites in the console: its row says by whom. |
+| Someone says their code doesn't work | It's wrong, used or expired, and the app can't say which. Its row in Invites says which; if it's used by someone else, invite them again. |
 | Someone typed a code and is still waiting | They hit the limit, or the code wasn't theirs. Ask them to try again in an hour, or give them a new code. |
-| A code was sent to the wrong person | If it's unused, expire it: `update identity.invite_codes set expires_at = now() where note = '<note>' and used_at is null` (one note at a time, so you don't expire others). |
+| A code was sent to the wrong person | If nobody has used it, press **Cancel** on its row. |

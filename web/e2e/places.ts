@@ -141,6 +141,7 @@ const consoleLabels = new Map(
   ].map((match) => [match[1]!, match[2]!]),
 );
 const SIGNED_OUT = new Set([
+  "/join/",
   "/sign-in/",
   "/sign-in/finish/",
   "/account/delete/confirm/",

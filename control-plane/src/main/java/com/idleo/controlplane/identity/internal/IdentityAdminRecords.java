@@ -25,6 +25,8 @@ class IdentityAdminRecords implements AdminRecords {
                 "admin",
                 AdminRecords.byId(jdbc, "id", "select version from identity.admins where user_id = :id"),
                 "approval",
-                AdminRecords.byId(jdbc, "id", "select version from identity.approval_requests where id = :id"));
+                AdminRecords.byId(jdbc, "id", "select version from identity.approval_requests where id = :id"),
+                "invite",
+                AdminRecords.byId(jdbc, "id", "select version from identity.invite_codes where id = :id"));
     }
 }

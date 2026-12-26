@@ -179,10 +179,11 @@ const CONSOLE_STATES = {
     waived: { label: "Waived", tone: "neutral" },
   },
   invite: {
-    unused: { label: "Unused", tone: "neutral" },
+    waiting: { label: "Waiting", tone: "live" },
     used: { label: "Used", tone: "success" },
-    revoked: { label: "Revoked", tone: "neutral" },
     expired: { label: "Expired", tone: "neutral" },
+    cancelled: { label: "Cancelled", tone: "neutral" },
+    owed: { label: "Not given yet", tone: "danger" },
   },
   /** A top-up at Razorpay (ADR 0039). */
   payment: {
