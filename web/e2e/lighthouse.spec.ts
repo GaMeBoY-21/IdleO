@@ -54,6 +54,13 @@ const DEVTOOLS_CEILING_MS = 2_500;
 const BASELINE_FILE = process.env.LIGHTHOUSE_BASELINE ?? null;
 const DEVTOOLS_RUNS = Number(process.env.LIGHTHOUSE_DEVTOOLS_RUNS ?? 3);
 /**
+ * How long a run with Chrome's throttling waits for the page to go quiet. A signed-in page never does: about 10 s in, once
+ * the screen is long drawn, it opens the messages' live stream (ADR 0082) and keeps it open, so every run waited
+ * Lighthouse's whole 45 s and the 39 of them took the test past its time. The paint they measure is under
+ * DEVTOOLS_CEILING_MS, so this leaves it well inside.
+ */
+const DEVTOOLS_WAIT_MS = 15_000;
+/**
  * Credit with no figures kept from an earlier visit, beside the asserted runs, which have them like every other screen:
  * its largest paint is the available credit, which then waits for the wallet, and the wallet can't be asked for
  * before the app's own script has run, since only the sign-in adapter holds the token (ADR 0039, "The Credit page's
@@ -304,6 +311,7 @@ test("the budgets hold on sign-in, Home, Book and the session screen", async () 
               onlyCategories: ["performance"],
               disableStorageReset: signedIn,
               throttlingMethod: "devtools",
+              maxWaitForLoad: DEVTOOLS_WAIT_MS,
             });
             if (!real) {
               throw new Error(`Lighthouse returned nothing for ${name} with Chrome's throttling`);
