@@ -45,6 +45,9 @@ const SHARED = [
   "@/lib/support",
 ];
 
+/** Data the site may read from outside its folder: the GPU memory classes, the one copy every client reads (ADR 0085). */
+const DATA = [join(web, "../api/gpu-classes.json")];
+
 describe("the public site's bundle", () => {
   it("builds", () => {
     expect(build.status, build.stderr).toBe(0);
@@ -121,7 +124,9 @@ describe("the public site's bundle", () => {
       for (const imported of code.matchAll(/from\s+["'](\.[^"']*)["']/g)) {
         const resolved = join(dirname(source), imported[1]!);
         expect(
-          resolved.startsWith(join(web, "src/site")) || resolved.startsWith(join(web, "src/brand")),
+          resolved.startsWith(join(web, "src/site")) ||
+            resolved.startsWith(join(web, "src/brand")) ||
+            DATA.includes(resolved),
           `${source} imports ${imported[1]}`,
         ).toBe(true);
       }

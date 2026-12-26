@@ -82,12 +82,12 @@ export function BookingPanel() {
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-6 gap-1 rounded-control border border-hairline bg-surface-1 p-1 text-small">
+      <div className="flex gap-1 rounded-control border border-hairline bg-surface-1 p-1 text-small">
         {GPU_CLASSES.map(({ gb }) => (
           <span
             key={gb}
             className={cn(
-              "tabular rounded-tag py-1 text-center",
+              "tabular flex-1 rounded-tag py-1 text-center",
               gb === 12 ? "bg-surface-4 text-ink" : "text-ink-subtle",
             )}
           >

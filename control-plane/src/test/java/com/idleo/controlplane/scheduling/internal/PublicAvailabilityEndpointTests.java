@@ -37,7 +37,7 @@ class PublicAvailabilityEndpointTests {
 
         assertThat(response.getHeader("Cache-Control")).contains("max-age=60").contains("public");
         var body = JSON.readTree(response.getContentAsString());
-        assertThat(body.get("classes")).hasSize(4);
+        assertThat(body.get("classes")).hasSize(6);
         var again = JSON.readTree(mvc.perform(get("/v1/public/availability"))
                 .andReturn()
                 .getResponse()
@@ -54,7 +54,7 @@ class PublicAvailabilityEndpointTests {
                     .getResponse()
                     .getContentAsString());
 
-            var twelve = body.get("classes").get(1);
+            var twelve = body.get("classes").get(3);
             assertThat(twelve.get("gpuMemoryGb").asInt()).isEqualTo(12);
             // The answer may be up to a minute old, so only what can't be stale: no counts, no hosts, ever.
             var text = body.toString();
