@@ -9,7 +9,7 @@ path: /docs/
 
 ## 1. Sign in
 
-[Sign in]({{app}}/sign-in/) with Google or your email: we email you a 6-digit code, and you type it on the same page. While {{product}} is in its pilot it is invite-only, so the first time you sign in it asks for an invite code from the person who invited you. A code works once.
+[Sign in]({{app}}/sign-in/) with Google or your email. The first time, we email you a 6-digit code, and then you can choose a password for next time. While {{product}} is in its pilot it is invite-only, so the first time you sign in it asks for an invite code from the person who invited you. A code works once.
 
 ## 2. Pick a service
 

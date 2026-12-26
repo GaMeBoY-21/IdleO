@@ -21,8 +21,9 @@ export VITE_FIREBASE_API_KEY="$FIREBASE_API_KEY" VITE_FIREBASE_AUTH_DOMAIN="$FIR
 if [[ "$(sed -n 's/^IDLEO_PILOT=//p' deploy/clusters/production/server.env)" == true ]]; then
   export IDLEO_PHONE_SIGN_IN=off
 fi
-# Off until Firebase enforces the password policy (ADR 0084, docs/runbooks/identity-provider-setup.md section 4).
-export IDLEO_PASSWORD_SIGN_IN=off
+# On since Firebase enforces the password policy; off takes passwords out again, and codes and Google still sign everyone in
+# (ADR 0084, docs/runbooks/identity-provider-setup.md section 4).
+export IDLEO_PASSWORD_SIGN_IN=on
 cd web
 pnpm install --frozen-lockfile
 pnpm build
