@@ -56,6 +56,7 @@ GET /admin/v1/money/liabilities,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/money/report,money.read,allow,403,403,403,allow,allow
 GET /admin/v1/notes,notes.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/notes/mentionable,notes.write,allow,allow,allow,allow,allow,403
+GET /admin/v1/notifications,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/number-checks,users.read,allow,allow,allow,allow,allow,allow
 GET /admin/v1/passkeys,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/payments,payments.read,allow,403,allow,403,allow,allow
@@ -166,6 +167,7 @@ POST /admin/v1/notes,notes.write,allow,allow,allow,allow,allow,403
 POST /admin/v1/notes/{id}/change,notes.write,allow,allow,allow,allow,allow,403
 POST /admin/v1/notes/{id}/edit,notes.write,allow,allow,allow,allow,allow,403
 POST /admin/v1/notices,notices.publish,allow,allow,403,403,403,403
+POST /admin/v1/notifications/read,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/passkeys,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/passkeys/options,self,allow,allow,allow,allow,allow,allow
 POST /admin/v1/payments/mismatches/{id}/accept,reconciliation.accept,allow,403,403,403,allow,403
