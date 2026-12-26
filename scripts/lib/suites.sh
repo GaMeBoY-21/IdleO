@@ -33,22 +33,24 @@ suite_command() {
 
 # The control plane's cross-cutting tests: each reads every module at once (the schemas, the personal-data map with its
 # export and erasure, every admin response and write, every notification kind and the page its email opens, who may
-# reach each endpoint), so a change in one module turns them red without touching a class they're named after.
+# reach each endpoint, which admin role may call which), so a change in one module turns them red without touching a
+# class they're named after.
 # check-changed --fast runs them (scripts/checks/control-plane.sh) whenever cross_cutting_change says a file does.
 # shellcheck disable=SC2034 # read by scripts/checks/control-plane.sh
 CROSS_CUTTING_TESTS=(FlywayMigrationTests PersonalDataMapTests ExportTests ErasureTests AdminMaskingTests
-  AdminSafeWritesTests NotificationChoicesTests EveryEmailTests AccessMatrixTests)
+  AdminSafeWritesTests NotificationChoicesTests EveryEmailTests AccessMatrixTests AdminPermissionMatrixTests)
 
 # cross_cutting_change ROOT PATH: whether a changed file (PATH, relative to ROOT) touches what the cross-cutting tests
-# read: a migration, an endpoint (/v1, /admin or any other mapping), a notification kind or its email, the
-# personal-data map, or a site's list of pages an email can link to. A removed control-plane class counts too: there
-# is nothing left to read to rule it out.
+# read: a migration, an endpoint (/v1, /admin or any other mapping), what each admin role may do, a notification kind
+# or its email, the personal-data map, or a site's list of pages an email can link to. A removed control-plane class
+# counts too: there is nothing left to read to rule it out.
 cross_cutting_change() {
   local root="$1" path="$2"
   case "$path" in
     control-plane/src/main/resources/db/migration/*) return 0 ;;
     control-plane/src/main/java/com/idleo/controlplane/notifications/internal/NotificationKind.java) return 0 ;;
     control-plane/src/main/java/com/idleo/controlplane/notifications/internal/Messages.java) return 0 ;;
+    control-plane/src/main/java/com/idleo/controlplane/identity/internal/AdminPermissions.java) return 0 ;;
     docs/reference/personal-data-map.md) return 0 ;;
     web/src/sites/*/screens.ts | web/src/sites/host/paths.ts | web/src/sites/screen-modules.ts) return 0 ;;
     control-plane/src/main/java/*.java)

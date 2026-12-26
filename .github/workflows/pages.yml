@@ -38,17 +38,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Flux's word on this deploy, or on a commit since: it follows main's newest (notifications.yaml).
+          # Flux's word on this deploy, or on a commit since: it follows main's newest (notifications.yaml). A failure
+          # isn't the end: after a failed canary, Flux says so once more before it has applied this release, and looks
+          # again within 10 minutes. The sites are the ones that go with the release that came up.
+          last="hasn't said production's release is up"
           for _ in $(seq 90); do
             for commit in "$GITHUB_SHA" $(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq '.commits[].sha'); do
               state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/status" \
                 --jq '[.statuses[] | select(.context | startswith("kustomization/idleo/")) | .state][0] // ""')"
-              [[ "$state" != success ]] || exit 0
-              [[ "$state" != failure && "$state" != error ]] || { echo "::error::production's release of ${commit:0:7} failed: the sites stay as they were"; exit 1; }
+              if [[ "$state" == success ]]; then
+                git fetch --quiet origin main
+                git checkout --quiet --detach "$commit"
+                exit 0
+              fi
+              [[ "$state" != failure && "$state" != error ]] || last="says production's release of ${commit:0:7} failed"
             done
             sleep 30
           done
-          echo "::error::Flux hasn't said production's release is up in 45 minutes: the sites stay as they were"
+          echo "::error::After 45 minutes Flux $last: the sites stay as they were"
           exit 1
       - name: The commit production runs
         run: git checkout --detach "$(scripts/deploy/release.py commit production)"

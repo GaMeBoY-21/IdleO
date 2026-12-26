@@ -1,5 +1,15 @@
 {{- if .Values.canary.enabled }}
 {{- $selector := printf "namespace=\"%s\", app=\"control-plane\", uri!~\"/actuator.*\"" .Release.Namespace }}
+{{- /* What stays open by design answers in minutes, not milliseconds: a session's events, a person's messages and the
+control room's. A new stream (a TEXT_EVENT_STREAM_VALUE endpoint) joins this list. */}}
+{{- $answers := printf "namespace=\"%s\", app=\"control-plane\", uri!~\"/actuator.*|/v1/sessions/[^/]+/events|/v1/messages/events|/admin/v1/control-room/stream\"" .Release.Namespace }}
+{{- /* When this release arrived: kept while the release stays the same, so a change of settings alone doesn't ask for a
+canary that never comes. */}}
+{{- $before := dig "metadata" "annotations" dict (lookup "flagger.app/v1beta1" "Canary" .Release.Namespace "idleo-control-plane" | default dict) }}
+{{- $arrived := dateInZone "2006-01-02T15:04:05Z" now "UTC" }}
+{{- if eq (get $before "idleo.in/release") .Values.images.tag }}
+{{- $arrived = get $before "idleo.in/release-arrived" | default $arrived }}
+{{- end }}
 # The control plane's releases as canaries (Flagger, ADR 0046). Flagger copies this chart's Deployment to
 # idleo-control-plane-primary, which serves, and scales the Deployment itself to zero. A new release starts it again as
 # the canary: the migration Job has already run (Helm's pre-upgrade hook), so the canary meets the new schema while
@@ -17,6 +27,11 @@ metadata:
   name: idleo-control-plane
   labels:
     {{- include "idleo.labels" (list . "control-plane") | nindent 4 }}
+  # Until Flagger notices a new release (within an interval), the status is still the release before's. Flux takes it as
+  # this one's only when it's newer than this (healthCheckExprs in deploy/clusters/<env>/idleo.yaml).
+  annotations:
+    idleo.in/release: {{ .Values.images.tag | quote }}
+    idleo.in/release-arrived: {{ $arrived | quote }}
 spec:
   provider: gatewayapi:v1
   targetRef:
@@ -89,7 +104,8 @@ spec:
     /
     sum(rate(http_server_requests_seconds_count{ {{- $selector }}}[{{`{{ interval }}`}}]))
 ---
-# The 95th percentile of the canary's API requests, in milliseconds (the timer's SLO buckets, application.yaml).
+# The 95th percentile of the canary's API requests, in milliseconds (the timer's SLO buckets, application.yaml). The
+# streams are left out: one open console would otherwise roll back a good release.
 apiVersion: flagger.app/v1beta1
 kind: MetricTemplate
 metadata:
@@ -102,7 +118,7 @@ spec:
     address: {{ .Values.canary.prometheus }}
   query: |
     1000 * histogram_quantile(0.95,
-      sum by (le) (rate(http_server_requests_seconds_bucket{ {{- $selector }}}[{{`{{ interval }}`}}]))
+      sum by (le) (rate(http_server_requests_seconds_bucket{ {{- $answers }}}[{{`{{ interval }}`}}]))
     )
 ---
 # How far the session-start success rate fell, in percentage points: the hour before the interval against the

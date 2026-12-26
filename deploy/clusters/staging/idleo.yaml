@@ -42,5 +42,12 @@ spec:
   healthCheckExprs:
     - apiVersion: flagger.app/v1beta1
       kind: Canary
-      current: status.phase in ['Initialized', 'Succeeded']
-      failed: status.phase == 'Failed'
+      # Only a verdict on this release counts: one from before it arrived is the last release's (canary.yaml).
+      current: >-
+        status.phase in ['Initialized', 'Succeeded'] && (!has(metadata.annotations) ||
+        !('idleo.in/release-arrived' in metadata.annotations) || status.conditions.exists(c, c.type == 'Promoted' &&
+        c.lastUpdateTime >= metadata.annotations['idleo.in/release-arrived']))
+      failed: >-
+        status.phase == 'Failed' && (!has(metadata.annotations) ||
+        !('idleo.in/release-arrived' in metadata.annotations) || status.conditions.exists(c, c.type == 'Promoted' &&
+        c.lastUpdateTime >= metadata.annotations['idleo.in/release-arrived']))

@@ -14,8 +14,11 @@ Nobody deploys by hand (ADR 0046). Flux keeps each cluster as its folder of `mai
 6. It commits **"deploy <short sha>"**, both release files and nothing else, on main's newest commit, as the deploy app (`scripts/deploy/commit-release.sh`). If main moved meanwhile, it rebases and pushes again, up to five times, never forcing. Before each push it reads the release main's production runs: if that is already this build or a newer one, it stops without a push, so a deploy never moves an environment back. The images workflow ignores a commit that changes only `deploy/clusters/`, so a deploy never builds and deploys again.
 7. Flux sees the new commit within 2 minutes, in each cluster. It applies the release: the migration Job first, then Flagger's canary of the control plane, while the web, scanner and database roll as usual.
    - The canary goes 10%, 25%, 50%, then 100% of the API's traffic, two minutes a step, about ten minutes in all.
-   - Each step checks three things: the share of 5xx stays below 1%, p95 latency stays below 800 ms, and session starts aren't more than 10 points down.
+   - Each step checks three things: the share of 5xx stays below 1%, p95 latency stays below 800 ms (the streams that stay open by design aren't counted), and session starts aren't more than 10 points down.
    - A failed check halts it at once, and the next step, within 2 minutes, rolls it back (see "A failed canary").
+
+   - Flux calls the release up, or failed, only on a verdict newer than the release's arrival (the Canary's `idleo.in/release-arrived`), so the release before's result is never taken for this one's. The exception is a release that follows a failed canary: Flux says "health check failed" once more before it has applied it, and looks again within 10 minutes.
+8. The pages workflow (`.github/workflows/pages.yml`) builds and uploads the four sites once Flux says the release is up. It waits up to 45 minutes, through a failure too. If no release comes up, it goes red and the sites stay as they were.
 
 Watch it on a server with `kubectl -n flux-system get kustomizations` and `kubectl -n idleo get canary -w`. The commit's status on GitHub shows each Kustomization's outcome (Flux's notification controller).
 
