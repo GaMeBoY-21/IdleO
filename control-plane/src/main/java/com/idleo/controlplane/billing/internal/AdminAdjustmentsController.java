@@ -72,7 +72,7 @@ class AdminAdjustmentsController {
             @NotBlank @Schema(allowableValues = {"journal", "goodwill_credit", "fee_correction", "write_off"})
             String template,
 
-            @NotNull @Size(min = 2, max = 20) List<@Valid AdminAdjustmentLeg> legs,
+            @NotNull @Size(min = 2, max = 20) List<@NotNull @Valid AdminAdjustmentLeg> legs,
             @NotBlank @Size(min = 5, max = 500) String reason,
             @NotBlank @Size(max = 200) String reference,
             @Nullable String correctsMonth,

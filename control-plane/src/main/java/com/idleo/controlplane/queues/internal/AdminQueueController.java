@@ -425,7 +425,7 @@ class AdminQueueController {
     /** {@code list} is the list the rows are from; none means the inbox. */
     record BulkRequest(
             @Nullable String list,
-            @NotEmpty @Size(max = BulkActions.MOST_ITEMS) List<UUID> items,
+            @NotEmpty @Size(max = BulkActions.MOST_ITEMS) List<@NotNull UUID> items,
             @NotNull @Valid BulkActions.BulkAsked action) {}
 
     private static String listOr(@Nullable String list) {
@@ -451,7 +451,7 @@ class AdminQueueController {
 
     record BulkRun(
             @Nullable String list,
-            @NotEmpty @Size(max = BulkActions.MOST_ITEMS) List<UUID> items,
+            @NotEmpty @Size(max = BulkActions.MOST_ITEMS) List<@NotNull UUID> items,
             @NotNull @Valid BulkActions.BulkAsked action,
             @NotBlank String confirm,
 

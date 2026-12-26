@@ -92,8 +92,8 @@ class ScannerController {
             @Min(0) int high,
             @Min(0) int medium,
             @Min(0) int low,
-            @NotNull @Size(max = 5000) List<@Valid VulnerabilityWire> vulnerabilities,
-            @NotNull @Size(max = 1000) List<@Valid Secret> secrets) {}
+            @NotNull @Size(max = 5000) List<@NotNull @Valid VulnerabilityWire> vulnerabilities,
+            @NotNull @Size(max = 1000) List<@NotNull @Valid Secret> secrets) {}
 
     /** Trivy's names, as the scanner sends them. */
     record VulnerabilityWire(
@@ -113,7 +113,7 @@ class ScannerController {
             @NotNull @Valid Config config,
             @Min(0) long unpackedBytes,
             boolean hasShell,
-            @NotNull @Size(max = 200_000) List<@Valid Executable> executables,
+            @NotNull @Size(max = 200_000) List<@NotNull @Valid Executable> executables,
             @NotNull @Valid Findings findings) {}
 
     record Refusal(

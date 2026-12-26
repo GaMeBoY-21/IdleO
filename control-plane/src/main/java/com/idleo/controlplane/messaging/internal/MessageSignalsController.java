@@ -38,7 +38,7 @@ class MessageSignalsController {
     record DeliveredPosition(
             @NotNull UUID threadId, @NotNull UUID upTo) {}
 
-    record MarkDeliveredRequest(@NotNull @Size(max = 100) List<@Valid DeliveredPosition> positions) {}
+    record MarkDeliveredRequest(@NotNull @Size(max = 100) List<@NotNull @Valid DeliveredPosition> positions) {}
 
     /** @param typing false when the box was emptied */
     record TypingRequest(boolean typing) {}

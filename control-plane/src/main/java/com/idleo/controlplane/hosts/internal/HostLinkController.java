@@ -68,7 +68,7 @@ class HostLinkController {
             @NotBlank @Size(max = 100) String machineName,
             @NotBlank @Size(max = 40) String os,
             @NotBlank @Size(max = 40) String agentVersion,
-            @NotNull @Size(max = 8) List<@Valid GpuInfo> gpus,
+            @NotNull @Size(max = 8) List<@NotNull @Valid GpuInfo> gpus,
             @Nullable UUID installId) {}
 
     /** What the agent keeps: the link to open, and the token to poll with, which is never shown to the person. */

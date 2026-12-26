@@ -365,7 +365,7 @@ class EnforcementController {
 
     record NewAppeal(
             @NotBlank @Size(max = 5000) String body,
-            @Size(max = 3) @Nullable List<UUID> attachments) {}
+            @Size(max = 3) @Nullable List<@NotNull UUID> attachments) {}
 
     /** Appeals a step, once: a few words, and up to 3 of the person's own uploads. */
     @OpenToHeldAccounts

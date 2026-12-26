@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -71,7 +72,7 @@ class AdminNoticesController {
 
     /** Whom to tell, by account id, the email's subject and words, and why (5 to 500 characters, as every reason). */
     record AdminNotice(
-            @NotEmpty @Size(max = 500) List<UUID> userIds,
+            @NotEmpty @Size(max = 500) List<@NotNull UUID> userIds,
             @NotBlank @Size(max = 200) String subject,
             @NotBlank @Size(max = 10000) String body,
 
