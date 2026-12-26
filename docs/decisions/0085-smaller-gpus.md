@@ -19,7 +19,7 @@ One thing matters more than a larger fleet: a renter must never get a card their
 
 **The rule holds in three places,** so no one of them has to be trusted:
 - Setup names the card and says why it's too old, or how much memory it has and that 4 GB is the least. A driver that doesn't answer gets a screen of its own, which carries on once it does.
-- The agent links, reports and reads only the cards that count. On a machine with more than one NVIDIA card, a job is told which it may use (`CUDA_VISIBLE_DEVICES`, in PCI order, the largest first).
+- The agent links, reports and reads only the cards that count. On a machine with more than one NVIDIA card, a job is told which it may use (`CUDA_VISIBLE_DEVICES`, in PCI order, the largest first). The job runner does that, so the Linux image is 0.4.1: it has to go out with the app that needs it.
 - The control plane matches, quotes and suggests a price only on a card that counts (`GpuCards.MAY_HOST`).
 
 **What each new class is for.** 4 GB: learning PyTorch and CUDA, classic machine learning, small models of the renter's own. 6 GB: the same with more room, and fine-tuning the smallest models with the renter's own code. The suggested prices are 4 to 7 and 6 to 11 paise a minute, settings like the others.
