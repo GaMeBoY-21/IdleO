@@ -120,7 +120,8 @@ class MessagePresence {
     private static void quietly(Runnable work) {
         try {
             work.run();
-        } catch (DataAccessException valkeyDown) {
+        } catch (DataAccessException | IllegalStateException valkeyDown) {
+            // The second is a connection already closed as this instance stops, a stream's last turn still running.
             log.debug("Typing and presence skipped: Valkey can't be reached ({})", valkeyDown.getMessage());
         }
     }
