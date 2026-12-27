@@ -8,6 +8,7 @@ import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -47,12 +48,12 @@ class AdminSavedViewsController {
 
     record AdminSavedViews(List<AdminSavedView> views) {}
 
-    /** @param query the address's query string: the list's filters, order and columns */
+    /** @param query the address's query string: the list's filters, order and columns; empty for the list as it opens */
     record NewSavedView(
             @NotBlank @Size(max = 40) String list,
             @NotBlank @Size(max = 80) String name,
             boolean shared,
-            @Size(max = 2000) String query) {}
+            @NotNull @Size(max = 2000) String query) {}
 
     private List<AdminSavedView> views(CurrentUser admin, String list) {
         return jdbc.sql("""
