@@ -10,7 +10,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "malformed-request": "That request couldn't be read. Reload the page and try again.",
   unauthenticated: "Your sign-in has expired. Sign in again to carry on.",
   "account-suspended":
-    "Your account is suspended, so nothing can be booked. Contact us to have it reinstated.",
+    "Your account is suspended, so nothing can be rented. Contact us to have it reinstated.",
   "email-not-verified":
     "Your email address isn't verified yet. Sign in with a code sent to it, then try again.",
   "access-denied": "This account can't do that.",
@@ -86,13 +86,13 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
     "That repeats an earlier request with different details. Review it, then try again.",
   "version-required": "This changed since you opened it. Reload to see the latest, then try again.",
   "version-stale": "This changed since you opened it. Reload to see the latest, then try again.",
-  "insufficient-credit": "You don't have enough credit for this booking's hold. Choose a lower budget.",
+  "insufficient-credit": "You don't have enough credit to hold for this. Choose a lower budget.",
   "no-gpu-free": "No GPU is free right now. Try again in a minute; nothing was charged.",
   "gpu-gone": "That GPU isn't free any more. Nothing was charged: pick another.",
   "gpu-price-changed": "That GPU's price has just changed. Check the new price, then rent it.",
   "gpu-cannot-run": "That laptop can't run this job. Pick another GPU, or change what you run.",
   "own-gpu": "That's your own laptop, and you can't rent it. Pick another GPU.",
-  "rates-changed": "Exchange rates changed since you saw this price. Check the new price, then book.",
+  "rates-changed": "Exchange rates changed since you saw this price. Check the new price, then rent.",
   "country-not-open": "IdleO isn't open in your country yet.",
   "country-change-refused": "Your country can't be changed now: your account has money or a laptop there.",
   "account-under-review": "We're checking something about your account. This carries on once we have.",
@@ -116,7 +116,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "storage-full":
     "Test storage is full, so no new files or sessions just now. Files are cleared after 7 days; delete some in My files to make room.",
   "too-many-new-sessions":
-    "You've booked the most sessions allowed in an hour. Try again a little later; nothing was charged.",
+    "You've started the most sessions allowed in an hour. Try again a little later; nothing was charged.",
   "too-many-sessions":
     "You have 3 sessions that haven't ended, the most at once. Wait for one to finish, or stop one.",
   "too-many-streams":
@@ -159,7 +159,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
     "You've bought a lot of credit this year: give your PAN in Hosting, Payout details, then buy more once it's verified.",
   "verified-pan-required":
     "Your own images are for renters with a verified PAN. Give yours in Hosting, Payout details, then check your image.",
-  "image-not-ready": "Your image's check hasn't finished, so it can't be booked yet.",
+  "image-not-ready": "Your image's check hasn't finished, so it can't be used yet.",
   "image-blocked": "Your image didn't pass its check, so it can't run here. My images says why.",
   "payouts-unavailable": "Payouts can't be set up just now. Nothing changed; try again in a little while.",
   "pan-not-verified": "Your PAN has to be verified first: a UPI ID is checked against the name on it.",

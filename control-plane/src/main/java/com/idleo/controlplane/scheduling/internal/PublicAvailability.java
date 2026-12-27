@@ -10,7 +10,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -25,7 +27,7 @@ import org.springframework.stereotype.Component;
  * online and, once at least {@link #MIN_HOSTS} are, the lowest and highest price an hour. Below that, one host's
  * price would be that host's, so only the class's typical range (the one the hosts' price suggestion starts from,
  * {@code scheduling.price-band-defaults}) is given, and it is labelled as typical. It never counts hosts and never
- * names one. It also says how many sessions have ever run. The answer is worked out at most once a minute, whoever asks.
+ * names one. A model's measured speed is given the same way: the middle one of at least as many laptops of it. It also says how many sessions have ever run. The answer is worked out at most once a minute, whoever asks.
  */
 @Component
 @EnableConfigurationProperties(PublicSiteProperties.class)
@@ -54,18 +56,27 @@ class PublicAvailability {
             HourlyPriceRange typicalPricePaisePerHour) {}
 
     /**
+     * How fast a model is on the laptops here.
+     *
+     * @param speed the middle of what the app's own test measured on them, higher is faster
+     */
+    record MeasuredModel(String model, int gpuMemoryGb, int speed) {}
+
+    /**
      * @param asOf when this was worked out
      * @param currency what every price and amount here is in: what the visitor asked for, at today's reference rate and our
      *     margin, or INR when we have no rate for it (ADR 0066)
      * @param startingCreditPaise a new account's credit, if one has been decided
      * @param sessionsRun how many sessions have ever started on IdleO, counted at most once every ten minutes
+     * @param measured the models at least three laptops here were measured with, fastest first; empty until there are any
      */
     record PublicAvailabilityAnswer(
             Instant asOf,
             List<PublicClassAvailability> classes,
             @Nullable Long startingCreditPaise,
             long sessionsRun,
-            String currency) {}
+            String currency,
+            List<MeasuredModel> measured) {}
 
     private record Cached(Instant at, PublicAvailabilityAnswer answer) {}
 
@@ -115,7 +126,8 @@ class PublicAvailability {
 
     private PublicAvailabilityAnswer compute(Instant now, ExchangeRates.Quote quote) {
         var pricesByClass = new TreeMap<Integer, List<HourlyPrice>>();
-        for (var looked : candidates.look()) {
+        var laptops = candidates.look();
+        for (var looked : laptops) {
             if (!looked.online() || !quote.covers(looked.candidate().price().currency())) {
                 continue;
             }
@@ -134,7 +146,33 @@ class PublicAvailability {
                         : quote.convert(Paise.of(site.startingCreditPaise()), quote.currency())
                                 .minorUnits(),
                 sessionsRun(now),
-                quote.currency().getCurrencyCode());
+                quote.currency().getCurrencyCode(),
+                measured(laptops));
+    }
+
+    private static List<MeasuredModel> measured(List<CandidateFinder.Looked> laptops) {
+        record Kind(String model, Integer gb) {}
+        var speeds = new HashMap<Kind, List<Integer>>();
+        for (var looked : laptops) {
+            var laptop = looked.candidate();
+            var gflops = laptop.facts().gflops();
+            var gb = classOf(laptop.gpuVramMb());
+            if (gflops != null && gb != null) {
+                speeds.computeIfAbsent(new Kind(laptop.gpuModel(), gb), ignored -> new ArrayList<>())
+                        .add(gflops);
+            }
+        }
+        return speeds.entrySet().stream()
+                .filter(kind -> kind.getValue().size() >= MIN_HOSTS)
+                .map(kind -> {
+                    var sorted = kind.getValue().stream().sorted().toList();
+                    return new MeasuredModel(
+                            kind.getKey().model(),
+                            kind.getKey().gb(),
+                            GpuList.speedOf(sorted.get((sorted.size() - 1) / 2)));
+                })
+                .sorted(Comparator.comparingInt(MeasuredModel::speed).reversed().thenComparing(MeasuredModel::model))
+                .toList();
     }
 
     private long sessionsRun(Instant now) {

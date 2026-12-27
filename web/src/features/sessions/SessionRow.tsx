@@ -45,7 +45,7 @@ export function SessionRow({ session }: { session: Session }) {
                 )}
               </>
             ) : (
-              <RelativeTime value={session.createdAt} prefix="Booked" />
+              <RelativeTime value={session.createdAt} prefix="Rented" />
             )}
           </p>
         </div>
@@ -116,7 +116,7 @@ function TableRow({ session }: { session: Session }) {
           {session.startedAt ? (
             <RelativeTime value={session.startedAt} />
           ) : (
-            <RelativeTime value={session.createdAt} prefix="Booked" />
+            <RelativeTime value={session.createdAt} prefix="Rented" />
           )}
         </span>
         <span className="text-small whitespace-nowrap tabular max-xl:hidden">

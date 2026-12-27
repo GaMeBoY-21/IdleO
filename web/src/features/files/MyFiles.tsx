@@ -16,7 +16,7 @@ import { FileRow } from "./FileRow";
 /**
  * My files (ADR 0022): the folders and files the renter has uploaded, kept to use again in later sessions until 30
  * days after a session last used them. Name, size, files, when last used, and Delete. Reached from the account menu
- * and from an input's "From My files" on Book.
+ * and from an input's "From My files" when renting a GPU.
  */
 export function MyFiles() {
   useTitle("My files");
@@ -33,7 +33,7 @@ export function MyFiles() {
         Each is deleted 30 days after a session last used it.
         <span className="md:hidden">
           {" "}
-          To use one again, choose From My files on Book, or Run again on a finished session.
+          To use one again, choose From My files when you rent a GPU, or Run again on a finished session.
         </span>
         {uploads && uploads.length > 0 && (
           <span className="text-ink tabular">
@@ -50,12 +50,12 @@ export function MyFiles() {
             panel
             title="Nothing here yet"
             action={
-              <Link href="/book/" className={buttonClasses("primary")}>
-                Book a GPU
+              <Link href="/browse/" className={buttonClasses("primary")}>
+                Pick a GPU
               </Link>
             }
           >
-            Files you upload when you book stay here.
+            Files you upload when you rent a GPU stay here.
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-4">
@@ -120,8 +120,8 @@ export function MyFiles() {
       title="My files"
       action={
         uploads?.length === 0 ? undefined : (
-          <Link href="/book/" className={buttonClasses("secondary")}>
-            Book with one of these
+          <Link href="/browse/" className={buttonClasses("secondary")}>
+            Pick a GPU for one of these
           </Link>
         )
       }

@@ -1,7 +1,7 @@
 import type { components } from "@/api/schema.gen";
 import { ChevronRight } from "lucide-react";
 import { AppLink } from "@/components/ui/AppLink";
-import { bookHref, sentence, serviceSentence, serviceTime, serviceTypicalCost } from "@/lib/catalog";
+import { serviceHref, sentence, serviceSentence, serviceTime, serviceTypicalCost } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { SERVICE_ICONS } from "@/lib/service-icons";
 
@@ -19,15 +19,12 @@ export function ServicesTile({
   catalog,
   dropping,
   prices,
-  apart = false,
 }: {
   services: Service[];
   catalog: Catalog;
   dropping: boolean;
   /** The typical price of each GPU size (`GET /v1/public/availability`), once it has arrived. */
   prices?: Parameters<typeof serviceTypicalCost>[2];
-  /** On Book, where choosing one is all there is to do: side by side on a laptop, each with room of its own. */
-  apart?: boolean;
 }) {
   return (
     <div
@@ -35,7 +32,6 @@ export function ServicesTile({
       role="region"
       className={cn(
         "flex flex-col divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-surface-1",
-        apart && "services-apart",
         dropping && "ring-4 ring-focus ring-offset-4 ring-offset-canvas",
       )}
     >
@@ -45,7 +41,7 @@ export function ServicesTile({
         return (
           <AppLink
             key={service.id}
-            href={bookHref(service.id)}
+            href={serviceHref(service.id)}
             className="tile-motion flex flex-1 items-center gap-4 px-4 py-2"
           >
             <Icon aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />

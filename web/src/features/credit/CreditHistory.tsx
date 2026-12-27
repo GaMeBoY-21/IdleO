@@ -52,10 +52,10 @@ export function CreditHistory() {
   const invoices = useInvoices(painted);
   const refunds = useRefundRequests(painted);
   const since = staleSince(wallet, history);
-  // Sent here from a booking that needed more credit ("Add ₹5.40 credit"): the way back, which finds it as it was left.
+  // Sent here from renting a GPU that needed more credit ("Add ₹5.40 credit"): the way back, which finds it as it was left.
   const query = new URLSearchParams(useSearch());
   const next = query.get("next");
-  const back = next !== null && next.startsWith("/book/") ? next : null;
+  const back = next !== null && next.startsWith("/start/") ? next : null;
   const topUps = useTopUps();
   // Whether Add credit has its height: known whether it's offered at all, and whether it asks for a state.
   const above = topUps !== "loading" && !details.isPending;
@@ -78,7 +78,7 @@ export function CreditHistory() {
         <Banner tone="info">
           {topUps === "held" ? (
             <>
-              Your booking is kept as you left it.{" "}
+              The GPU you picked and your answers are as you left them.{" "}
               <Link href={back} className="font-medium underline underline-offset-4">
                 Go back to it
               </Link>
@@ -88,7 +88,7 @@ export function CreditHistory() {
             <span className={cn(topUps === "loading" && "invisible")}>
               Add the credit you need, then{" "}
               <Link href={back} className="font-medium underline underline-offset-4">
-                go back to your booking
+                go back to renting it
               </Link>
               . It&apos;s kept as you left it.
             </span>

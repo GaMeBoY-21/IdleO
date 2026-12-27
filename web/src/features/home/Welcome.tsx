@@ -21,12 +21,15 @@ export function Welcome() {
 }
 
 const STEPS = [
-  { title: "Say what to run", detail: "Fine-tune a model on your data, run your code, or a ready-made job." },
-  { title: "Give it your data", detail: "Upload a file from your laptop, or give a link to one." },
   {
-    title: "Request a GPU",
-    detail: "We match the best free GPU for the job. Watch it run, then download the outputs.",
+    title: "Pick a GPU",
+    detail: "Each is someone's own laptop. Compare memory, price and speed, and rent the one you like.",
   },
+  {
+    title: "Bring your code",
+    detail: "Run your project folder, or fine-tune a model on your data. Upload it, or give a link.",
+  },
+  { title: "Get your results", detail: "Watch it run, then download what it made." },
 ];
 
 function WelcomeCard() {
@@ -77,8 +80,8 @@ function WelcomeCard() {
           ))}
         </ol>
         <div className="flex flex-col gap-2">
-          <Button block large data-testid="choose-what-to-run" onClick={() => leave("/book/")}>
-            Choose what to run
+          <Button block large data-testid="pick-a-gpu" onClick={() => leave("/browse/")}>
+            Pick a GPU
           </Button>
           <Button block large variant="ghost" data-testid="go-home" onClick={() => leave("/")}>
             Go to your home

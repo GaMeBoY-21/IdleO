@@ -164,7 +164,7 @@ test("the budgets hold on sign-in, Home, Book and the session screen", async () 
       const path = {
         "sign-in": "/sign-in/",
         home: "/",
-        book: "/book/?service=fine-tune",
+        book: name === "book" ? await rentPath(context.request) : "",
         session: `/session/?id=${sessionId}`,
         "session-link": `/session/?id=${sessionId}`,
         hosting: "/",
@@ -493,6 +493,15 @@ async function bookOne(request: APIRequestContext, key: string, templateId: stri
   return ((await booked.json()) as { id: string }).id;
 }
 
+/** Renting the first GPU listed that can run the fine-tune: the rent screen's address (ADR 0087). */
+async function rentPath(request: APIRequestContext): Promise<string> {
+  const listed = await request.get(`${API}/v1/gpus?templateId=fine-tune-simulated`, {
+    headers: { Authorization: `Bearer ${await renterToken(request)}` },
+  });
+  const { gpus } = (await listed.json()) as { gpus: { id: string }[] };
+  return `/start/?gpu=${gpus[0]!.id}&service=fine-tune`;
+}
+
 /** Stops a session, as its renter would; the host is free again once its last checkpoint is written. */
 async function stopOne(request: APIRequestContext, id: string): Promise<void> {
   const stopped = await request.post(`${API}/v1/sessions/${id}/stop`, {
@@ -533,10 +542,10 @@ async function finish(page: Page, cdp: CDPSession): Promise<number> {
 
 /**
  * Answering a service's questions as a renter does: a preset, a budget of their own, and Advanced's fields typed in
- * (the learning rate, the most per hour), on the fine-tune's screen.
+ * (the learning rate, the time limit), on the fine-tune's screen.
  */
 async function typingInp(page: Page): Promise<number> {
-  const cdp = await measured(page, "/book/?service=fine-tune");
+  const cdp = await measured(page, await rentPath(page.request));
   const thoroughness = region(page, "preset-thoroughness");
   await thoroughness.locator('button[value="quick"]').click();
   await region(page, "budget").locator('button[value="other"]').click();
@@ -544,7 +553,7 @@ async function typingInp(page: Page): Promise<number> {
   for (const [name, text] of [
     ["budget", "250"],
     ["params.learning_rate", "0.0003"],
-    ["maxPerHour", "7.20"],
+    ["runtimeHours", "2"],
   ] as const) {
     const field = page.locator(`[name="${name}"]`);
     await field.fill("");

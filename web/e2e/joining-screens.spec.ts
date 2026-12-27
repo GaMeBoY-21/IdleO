@@ -90,7 +90,7 @@ test("a new renter's Home has the getting-started checklist, the test job next",
   await signIn(page, "asha");
   const checklist = region(page, "first-run-title");
   await expect(checklist).toContainText(words("2 of 3 done"));
-  await expect(linkTo(checklist, "/book/?service=diagnostics&template=cuda-smoke-test")).toBeVisible();
+  await expect(linkTo(checklist, "/browse/?service=diagnostics&template=cuda-smoke-test")).toBeVisible();
   await expectAccessible(page);
   await capture(page, info, "home-first-run");
 });

@@ -6,7 +6,15 @@ import { MOVED_FROM_APP } from "@/sites/host/paths";
 import { nav } from "@site/site";
 import { SCREENS } from "@site/screens";
 
-const RENTING = ["/book/", "/credit/", "/session/", "/files/", "/account/keys/", "/account/images/"];
+const RENTING = [
+  "/browse/",
+  "/start/",
+  "/credit/",
+  "/session/",
+  "/files/",
+  "/account/keys/",
+  "/account/images/",
+];
 
 describe(`the ${config.site} site's frame`, () => {
   it("leads only to its own screens", () => {

@@ -1,26 +1,25 @@
 import { COMMISSION_PERCENT } from "@/lib/hosting";
-import type { ServiceInfo } from "../context";
 import { HOST_QUESTIONS } from "../host-questions";
-import { BookingPanel, EarningsPanel, PricePanel, ResultsPanel, SessionPanel, SetupPanel } from "./panels";
+import { EarningsPanel, GpusPanel, PricePanel, ResultsPanel, SessionPanel, SetupPanel } from "./panels";
 import type { Question, Step } from "./sections";
 
 /** What a host keeps of what renters pay, in percent. */
 export const HOST_SHARE = 100 - COMMISSION_PERCENT;
 
 /** The renter's path, in three steps. */
-export const renterSteps = (services: ServiceInfo[]): Step[] => [
+export const RENTER_STEPS: Step[] = [
   {
-    title: "Choose what to run",
-    text: "Your code, the GPU memory it needs, and the most it may cost.",
-    panel: <BookingPanel services={services} />,
+    title: "Pick a GPU",
+    text: "See each one's memory, speed and price, and rent the one you choose.",
+    panel: <GpusPanel />,
   },
   {
-    title: "Watch it run",
-    text: "The time, the cost and the log, as they happen.",
+    title: "Bring your code",
+    text: "Your model or your project, and the most it may cost. Watch it run.",
     panel: <SessionPanel />,
   },
   {
-    title: "Download your results",
+    title: "Get your results",
     text: "You pay for the minutes it ran, never past your cap.",
     panel: <ResultsPanel />,
   },
@@ -59,7 +58,8 @@ export const RENTER_QUESTIONS: readonly Question[] = [
   },
   {
     question: "What if the laptop's owner comes back?",
-    answer: "Your job saves a checkpoint and moves to another laptop. Lost time isn't charged.",
+    answer:
+      "Your job saves a checkpoint and moves to a similar laptop at the same price or less, or stops there if you'd rather. Lost time isn't charged.",
   },
 ];
 

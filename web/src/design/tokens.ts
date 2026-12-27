@@ -296,9 +296,6 @@ export const spacing = {
   "tile-row-lg": 112,
   /** The log panel's least height on the session screen: about 21 lines. */
   panel: 384,
-  /** "Finding your GPU": the ring, and the grey disc around it. */
-  "finding-ring": 88,
-  finding: 168,
   /** Delete my account's "We must keep": its four lines, wrapped, on a phone and on a laptop (the periods arrive). */
   kept: 200,
   "kept-wide": 136,
@@ -366,8 +363,6 @@ export const layout = {
   signin: 400,
   /** The hero's text, as drawn. */
   lede: 560,
-  /** Book's price beside the GPU card ("≈ ₹5–8", "₹7.20–10.80/h"), reserved so it never moves as it arrives. */
-  price: 112,
   /** An amount in the header, reserved so the label beside it never moves: up to ₹9,999.99. */
   amount: "9ch",
   /** The host's next payout in the header ("21 Oct · ₹9,999.99"), reserved so the bar never moves as it arrives. */

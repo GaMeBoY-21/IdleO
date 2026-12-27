@@ -23,7 +23,7 @@ describe("the renter app's old hosting addresses (ADR 0058)", () => {
   });
 
   it("leave the renter's own screens alone", () => {
-    for (const path of ["/", "/book/", "/sessions/", "/credit/", "/hostingx/"]) {
+    for (const path of ["/", "/browse/", "/sessions/", "/credit/", "/hostingx/"]) {
       expect(redirectFor(moved, path, ""), path).toBeNull();
     }
   });

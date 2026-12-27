@@ -1,13 +1,11 @@
 import { COMMISSION_PERCENT } from "@/lib/hosting";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import type { ServiceInfo } from "../context";
-import { GPU_CLASSES } from "../gpus";
 import { exampleTag, panel as surface } from "../ui";
 import { order } from "./sections";
 
 /**
- * The product, drawn as it looks in the app (web/DESIGN.md "The website"): the booking form, the session screen, its
+ * The product, drawn as it looks in the app (web/DESIGN.md "The website"): the GPUs, the session screen, its
  * results, and the host's setup, price and earnings. Each is a picture with an "Example" tag and a label for screen
  * readers; no figure in them is real, and none pretends to be.
  */
@@ -48,62 +46,46 @@ function Pressed({ children }: { children: string }) {
   );
 }
 
-/** The booking form: what to run (from the catalog, what's open first), the GPU memory, and the request. */
-export function BookingPanel({ services }: { services: ServiceInfo[] }) {
-  const [chosen, ...others] = [...services].sort((a, b) => Number(b.open) - Number(a.open));
+/** The GPUs, as the renter app lists them: each one's memory, speed and price, and a way to rent it. */
+export function GpusPanel() {
   return (
     <div
       role="img"
-      aria-label="An example of the booking form: your own code chosen, 12 GB of GPU memory, a spending cap and the request button"
+      aria-label="An example of the list of GPUs: three laptops' GPUs, each with its memory, its measured speed and its price an hour, the first one picked"
       className={panel}
     >
-      <Head title="What do you want to run?" />
+      <Head title="GPUs" />
       <div className="flex flex-col gap-2 text-small">
-        {[chosen, ...others].map(
-          (service, index) =>
-            service && (
-              <span
-                key={service.id}
-                className={cn(
-                  "flex min-h-9 items-center justify-between rounded-control border px-4",
-                  index === 0
-                    ? "border-hairline-tertiary bg-surface-3 text-ink"
-                    : "border-hairline text-ink-subtle",
-                )}
-              >
-                {service.name}
-                {!service.open && <span className="text-caption">Not open yet</span>}
+        {(
+          [
+            ["RTX 4060 Laptop", 8, 72, 720],
+            ["RTX 4080 Laptop", 12, 121, 1_080],
+            ["RTX 3060 Laptop", 6, 48, 480],
+          ] as const
+        ).map(([name, gb, speed, price], index) => (
+          <span
+            key={name}
+            className={cn(
+              "flex flex-col gap-1 rounded-control border px-4 py-2",
+              index === 0 ? "border-hairline-tertiary bg-surface-3" : "border-hairline",
+            )}
+          >
+            <span className="flex items-baseline justify-between gap-4">
+              <span className="font-medium text-ink">{name}</span>
+              <span className="tabular" data-money={price}>
+                {formatMoney(price)}
               </span>
-            ),
-        )}
-      </div>
-      <div className="flex flex-col gap-2 text-small">
-        <span className="text-ink-subtle">GPU memory</span>
-        <div className="flex gap-1 rounded-control border border-hairline p-1">
-          {GPU_CLASSES.map(({ gb }) => (
-            <span
-              key={gb}
-              className={cn(
-                "tabular flex-1 rounded-tag py-1 text-center",
-                gb === 12 ? "bg-surface-4 text-ink" : "text-ink-subtle",
-              )}
-            >
-              {gb} GB
             </span>
-          ))}
-        </div>
+            <span className="flex justify-between gap-4 text-caption text-ink-subtle">
+              <span className="tabular">
+                {gb} GB · speed {speed}
+              </span>
+              <span>an hour</span>
+            </span>
+          </span>
+        ))}
       </div>
-      <span className={row}>
-        <span className="text-ink-subtle">Best free GPU</span>
-        <span>RTX 4080 Laptop</span>
-      </span>
-      <span className={row}>
-        <span className="text-ink-subtle">Spending cap</span>
-        <span className="tabular" data-money={5000}>
-          {formatMoney(5000)}
-        </span>
-      </span>
-      <Pressed>Request a GPU</Pressed>
+      <Pressed>Rent</Pressed>
     </div>
   );
 }

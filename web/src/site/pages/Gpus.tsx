@@ -1,7 +1,8 @@
 import { Fragment } from "react";
+import { brand } from "@/brand/brand";
 import { GPU_CLASSES } from "../gpus";
 import { PRICING, type EntryLinks } from "../paths";
-import { band, heading, largeButton, lede, link, pageHead, primaryButton } from "../ui";
+import { band, bandTitle, heading, largeButton, lede, link, pageHead, primaryButton } from "../ui";
 
 const COLUMNS = [
   ["Running a model", "inference"],
@@ -22,19 +23,20 @@ const unbroken = (text: string) =>
   );
 
 /**
- * What each GPU memory class can run (ADR 0029), as one table to compare the sizes in. Static: nothing here is measured
- * on our hosts, so the page says it is typical before the table does, and no price is quoted (those are on the pricing page, from the live
- * range).
+ * What each GPU memory class can run (ADR 0029), as one table to compare the sizes in: nothing in it is measured on our
+ * hosts, so the page says it is typical before the table does. Under it, the models enough laptops here were measured
+ * with, fastest first, once there are any (src/site/islands/gpus.ts). No price is quoted (those are on the pricing page,
+ * from the live range), and nothing says how many hosts are online.
  */
-export function Gpus({ links }: { links: EntryLinks }) {
+export function Gpus({ apiUrl, links }: { apiUrl: string | null; links: EntryLinks }) {
   return (
     <>
       <div className={pageHead}>
         <h1 className={heading}>What each GPU can run</h1>
         <p className={lede}>
-          A GPU&apos;s memory decides most of what fits. You ask for a size, and we give you the best free GPU
-          that has at least that much. Everything below is typical: what a card of that size usually manages,
-          not a guarantee for your model or your settings.
+          A GPU&apos;s memory decides most of what fits. Signed in, you see each GPU that&apos;s online and
+          rent the one you pick. This table is typical: what a card of that size usually manages, not a
+          guarantee for your model or your settings.
         </p>
       </div>
       <section className={band}>
@@ -87,6 +89,29 @@ export function Gpus({ links }: { links: EntryLinks }) {
             Get started
           </a>
         </div>
+      </section>
+      <section className={band} data-measured="" data-api={apiUrl ?? ""} hidden aria-labelledby="measured">
+        <h2 id="measured" className={bandTitle}>
+          Measured on {brand.name}
+        </h2>
+        <p className="mt-2 max-w-prose text-small text-ink-subtle">
+          Our app runs the same test on every laptop&apos;s own GPU. This is the middle result for each model.
+          Higher is faster: twice the number is twice the work in the same time.
+        </p>
+        <table className="site-table mt-6">
+          <thead>
+            <tr>
+              <th scope="col">GPU</th>
+              <th scope="col" className="text-end">
+                GPU memory
+              </th>
+              <th scope="col" className="text-end">
+                Speed
+              </th>
+            </tr>
+          </thead>
+          <tbody />
+        </table>
       </section>
     </>
   );

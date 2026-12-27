@@ -107,14 +107,15 @@ class Messages {
                         + MoneyText.format(gpu.price().perHour())
                         + " an hour. It isn't held for you, so rent it before someone else does. We tell you once: ask again"
                         + " if you miss it.",
-                "/book/");
+                "/browse/?id=" + gpu.gpu());
     }
 
     Message hostLost(Outcome session) {
         return new Message(
                 "Your session is moving to another GPU",
-                service(session) + "'s host dropped. We're finding another GPU, and it carries on from its last"
-                        + " checkpoint if it saved one. Minutes lost with the host aren't charged.",
+                service(session)
+                        + "'s laptop went offline. We're finding a similar GPU at the same price or less, and it carries on from its last"
+                        + " checkpoint if it saved one. Minutes lost with the laptop aren't charged.",
                 sessionLink(session.sessionId()));
     }
 

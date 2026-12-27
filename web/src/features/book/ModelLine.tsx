@@ -3,7 +3,7 @@ import type { BookValues, Uploads } from "./form";
 import { classGigabytes, modelGigabytes, neededMb, withSizeArticle } from "./vram";
 
 /**
- * Under the GPU card, for a template that sizes GPU memory from the renter's model (ADR 0022): "Your 14.2 GB model
+ * Under the picked GPU, for a template that sizes GPU memory from the renter's model (ADR 0022): "Your 14.2 GB model
  * needs a 12 GB GPU", or, for a link, that its size can't be seen. Nothing before a model is given.
  */
 export function ModelLine({
@@ -23,7 +23,7 @@ export function ModelLine({
   let line: string | null = null;
   if (values.inputs[rule.input]?.how === "link") {
     line = values.inputs[rule.input]?.url.trim()
-      ? "We can't see a link's size; set GPU memory in Advanced if it's large."
+      ? "We can't see a link's size. Check that your model fits this GPU's memory."
       : null;
   } else if (model && model.progress.phase !== "failed") {
     const gpu = withSizeArticle(classGigabytes(neededMb(template, model.size)));

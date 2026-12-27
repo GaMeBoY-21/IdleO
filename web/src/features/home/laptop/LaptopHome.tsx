@@ -21,7 +21,7 @@ type Catalog = components["schemas"]["TemplateList"];
  * Home from 768 px (web/DESIGN.md "Overview"). Someone who has run nothing yet is welcomed: the three steps to a first job
  * as a progress line, whose next step is the screen's one primary, then the services and their credit; no empty tiles of
  * zeros. Everyone else: the credit and this month in one strip, the recent sessions (a live one first, with its time and
- * cost so far), then what to start beside the code that does the same. Which GPUs are online is Book's, not Home's. Everything
+ * cost so far), then what to start beside the code that does the same. Which GPUs are online is the GPUs screen's, not Home's. Everything
  * after the services is asked for once the screen has painted.
  */
 export function LaptopHome({

@@ -11,19 +11,19 @@ The GPU. You bring your own model, data and code. We don't supply models, and no
 
 ## What does it cost?
 
-You pay for each minute your session runs, at the price of the GPU it was given. See [Pricing](/pricing/) for today's price ranges, from live figures. A minute that has started counts as a whole one.
+You pay for each minute your session runs, at the price of the GPU you picked. See [Pricing](/pricing/) for today's price ranges, from live figures. A minute that has started counts as a whole one.
 
 ## What is the hold?
 
-When you request a GPU we set aside up to 30 minutes of its price from your credit. It's a hold, not a charge: it is released as your session settles, and anything not used goes back to your available credit.
+When you rent a GPU we set aside up to 30 minutes of its price from your credit. It's a hold, not a charge: it is released as your session settles, and anything not used goes back to your available credit.
 
 ## What is the spending cap?
 
-The most a session may cost you, shown before you request. When it is reached, the session saves a checkpoint and stops. A session never takes your credit below zero.
+The most a session may cost you, shown before you rent. When it is reached, the session saves a checkpoint and stops. A session never takes your credit below zero.
 
 ## What if the host's laptop goes offline?
 
-The session moves to another GPU and carries on from your last saved checkpoint. Minutes after that checkpoint are not charged, and any already charged are given back.
+Unless you chose otherwise when you rented it, the session moves to a similar GPU at the same price or less and carries on from your last saved checkpoint. If you chose to stop instead, it ends there and you keep what was saved. Minutes after that checkpoint are not charged, and any already charged are given back.
 
 ## Who can see my files and results?
 
@@ -52,6 +52,10 @@ Report a problem with a session from its page within 7 days of its end. A person
 ## How do hosts get paid?
 
 A host keeps 80% of what renters pay for their sessions, and we keep 20%. Payouts start with the paid pilot; until then, earnings are counted but not paid out.
+
+## Can I choose which GPU I get?
+
+Yes. You see each GPU that's online, with its memory, speed, reliability, internet and price, and you get exactly the one you pick, at the price you saw. If someone rents it first, we tell you and show you others; we never swap it without asking. You see the hardware, never whose it is.
 
 ## Which GPUs can I get?
 

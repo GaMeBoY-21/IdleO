@@ -8,7 +8,7 @@ describe("site links", () => {
   });
 
   it("leads to the renter app, the host site and the admin site at their own addresses, :3000, :3003 and :3004 locally", () => {
-    expect(appLink("/book/")).toBe("http://localhost:3000/book/");
+    expect(appLink("/browse/")).toBe("http://localhost:3000/browse/");
     expect(hostLink("/payout-details/")).toBe("http://localhost:3003/payout-details/");
     expect(adminLink("/admin/")).toBe("http://localhost:3004/admin/");
   });

@@ -7,8 +7,8 @@ import {
   EXAMPLES_FILE,
   examples,
   fileOf,
+  freeGpu,
   getSession,
-  highestFitting,
   laptop,
   MODEL_FOLDER,
   modelFolder,
@@ -26,8 +26,8 @@ import { API, expectAccessible, linkTo, region, signIn, words } from "./support"
  * journeys share their hosts, so they run one after another.
  * - a booked session followed on Home to its charge (booked through the API), its end then told in the bell and
  *   the list of notifications, read with "Mark all read";
- * - on a laptop, from Home through "Fine-tune a model": a generated model folder and examples uploaded, Quick, a
- *   budget, "Request a GPU", the session live to settled, and its adapter downloaded and read; then Run again,
+ * - on a laptop, from Home through "Fine-tune a model": a GPU picked from the list, a generated model folder and examples uploaded, Quick, a
+ *   budget, "Rent this GPU", the session live to settled, and its adapter downloaded and read; then Run again,
  *   filled from it with the same files from My files;
  * - an upload interrupted by a reload, carrying on from its last part when the same file is chosen again;
  * - a host with too little disk (the only 24 GB GPU) never offered the session, though it's online and idle;
@@ -67,7 +67,7 @@ test("a booked session shows live on the home screen, through to its charge", as
   const credit = linkTo(page.getByRole("main"), "/credit/").first();
   await expect(credit).toContainText("₹500.00");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // "Book again" is the last setup of a service Home offers: none yet.
+  // "Run again" is the last setup of a service Home offers: none yet.
   const bookAgain = page.getByRole("main").locator('a[href*="from="]');
   await expect(bookAgain).toHaveCount(0);
   await expectAccessible(page);
@@ -87,7 +87,7 @@ test("a booked session shows live on the home screen, through to its charge", as
     .toBe(true);
   const charged = (await getSession(request, session.id)).chargedPaise;
   expect(charged).toBeGreaterThan(0);
-  // A test job isn't a service Home offers, so it is never the lavender "Book again" tile (its charge is on the session).
+  // A test job isn't a service Home offers, so it never has "Run again" (its charge is on the session).
   await expect(bookAgain).toHaveCount(0);
   await page.reload();
   await expect(credit).toContainText(formatMoney(50_000 - charged), { timeout: 30_000 });
@@ -130,7 +130,7 @@ test.describe("on a laptop", () => {
   test.use(laptop);
   let fineTuned: string | null = null;
 
-  test("from Home, Fine-tune a model: a model folder, examples, Quick, Request a GPU, live to the adapter", async ({
+  test("from Home, Fine-tune a model: a GPU, a model folder, examples, Quick, Rent, live to the adapter", async ({
     page,
     request,
   }) => {
@@ -138,12 +138,22 @@ test.describe("on a laptop", () => {
     const model = modelFolder();
     await startAt(page, "/");
     const requestsInBusiestMinute = trackApiRate(page);
-    await linkTo(page.getByRole("main"), "/book/?service=fine-tune").first().click();
-    await expect(page).toHaveURL(/\/book\/\?service=fine-tune$/);
+    await linkTo(page.getByRole("main"), "/browse/?service=fine-tune").first().click();
+    await expect(page).toHaveURL(/\/browse\/\?service=fine-tune$/);
+    // Every GPU listed can run it: the first free one is picked.
+    const listed = page.getByTestId("gpus").locator('[data-gpu][data-state="free"]').first();
+    await expect(listed).toBeVisible({ timeout: 60_000 });
+    const gpuId = (await listed.getAttribute("data-gpu"))!;
+    await listed.getByTestId("rent").click();
+    await expect(page).toHaveURL(new RegExp(`/start/\\?gpu=${gpuId}`));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-    // The last quote the screen showed before "Request a GPU": no ceiling was set, so it's the server's.
-    let quote: { ceilingPaisePerMin: number; holdPaise: number; vramNeededMb: number } | null = null;
+    // The last quote the screen showed before "Rent this GPU": the picked GPU's own price.
+    let quote: {
+      pricePerHour: { min: number; max: number };
+      holdPaise: number;
+      vramNeededMb: number;
+    } | null = null;
     page.on("response", async (r) => {
       if (r.url().endsWith("/v1/session-quotes") && r.ok()) {
         quote = (await r.json()) as typeof quote;
@@ -160,31 +170,31 @@ test.describe("on a laptop", () => {
     await region(page, "preset-thoroughness").locator('button[value="quick"]').click();
     await region(page, "budget").locator('button[value="5000"]').click();
     await expect(yourRequest(page)).toContainText(`${MODEL_FOLDER}/`);
-    await expect(yourRequest(page).getByTestId("gpu-card")).toHaveAttribute("data-state", "quoted", {
-      timeout: 30_000,
-    });
-    await expect(page.getByTestId("request")).toBeEnabled();
+    await expect(yourRequest(page).getByTestId("picked-gpu")).toHaveAttribute("data-state", "free");
+    await expect(page.getByTestId("request")).toBeEnabled({ timeout: 30_000 });
     await expectAccessible(page);
-    const highest = await highestFitting(request, 8_000);
 
     const created = page.waitForResponse(
       (r) => r.url().endsWith("/v1/sessions") && r.request().method() === "POST",
     );
     const pressedAt = Date.now();
     await page.getByTestId("request").click();
-    const session = (await (await created).json()) as { id: string };
+    const response = await created;
+    const asked = response.request().postDataJSON() as { gpu: string; gpuPricePerHour: number };
+    const session = (await response.json()) as { id: string };
     await expect(page).toHaveURL(new RegExp(`/session/\\?id=${session.id}`));
     await inState(page, "RUNNING", 120_000);
     const runningSeconds = (Date.now() - pressedAt) / 1000;
     const live = await getSession(request, session.id);
     const hostId = live.hostId;
-    // ADR 0021: without a ceiling of the renter's own, the server's is the highest price among the GPUs that fit,
-    // and the quote held 30 minutes at it, within the budget; the hold taken is at the matched GPU's price.
+    // ADR 0087: the GPU that was picked, at the price that was shown, and never more: what was asked for, what was quoted
+    // and what the session runs at are one price, with 30 minutes of it held, within the budget.
     const quoted = quote!;
+    expect(asked.gpu).toBe(gpuId);
     expect(quoted.vramNeededMb).toBe(8_000);
-    expect(live.maxPricePaisePerMin).toBe(quoted.ceilingPaisePerMin);
-    expect(live.maxPricePaisePerMin).toBe(highest);
-    expect(quoted.holdPaise).toBe(Math.min(30 * quoted.ceilingPaisePerMin, 5_000));
+    expect(quoted.pricePerHour).toEqual({ min: asked.gpuPricePerHour, max: asked.gpuPricePerHour });
+    expect(live.pricePerHour).toBe(asked.gpuPricePerHour);
+    expect(quoted.holdPaise).toBe(Math.min(Math.ceil(asked.gpuPricePerHour / 2), 5_000));
     expect(live.reservedPaise).toBeLessThanOrEqual(quoted.holdPaise);
     // The job's own log line, what it read from the model's folder: its words are the job's, not the screen's.
     await expect(page.getByTestId("log-panel")).toContainText(words("your model: 3 files"), {
@@ -223,8 +233,7 @@ test.describe("on a laptop", () => {
       uploadSeconds: Number(uploadSeconds.toFixed(1)),
       vramNeededMb: done.vramNeededMb,
       hostId,
-      ceilingPaisePerMin: live.maxPricePaisePerMin,
-      highestFittingPaisePerMin: highest,
+      pricePerHour: live.pricePerHour,
       quotedHoldPaise: quoted.holdPaise,
       heldPaise: live.reservedPaise,
       requestToRunningSeconds: Number(runningSeconds.toFixed(1)),
@@ -260,7 +269,7 @@ test.describe("on a laptop", () => {
 
   test("an upload interrupted by a reload carries on from its last part", async ({ page, request }) => {
     const path = fileOf("big-examples.jsonl", 24);
-    await startAt(page, "/book/?service=fine-tune");
+    await startAt(page, (await freeGpu(request, "fine-tune-simulated")).start);
     page.on("dialog", (dialog) => void dialog.accept());
     // Storage takes the first two parts; the rest wait, as if the connection had dropped.
     let taken = 0;
@@ -348,11 +357,9 @@ test.describe("on a laptop", () => {
       expect.objectContaining({ hostsIdle: 1 }),
     ]);
     // ...but its disk can't hold a session's scratch space, so for a 24 GB session nothing is free.
-    await startAt(page, "/book/?template=needs-big-gpu");
-    await expect(page.getByTestId("gpu-card")).toHaveAttribute("data-state", "none-free", {
-      timeout: 30_000,
-    });
-    await expect(page.getByTestId("request")).toBeDisabled();
+    await startAt(page, "/browse/?template=needs-big-gpu");
+    await expect(page.getByTestId("tell-me")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-gpu]")).toHaveCount(0);
     await expectAccessible(page);
     const headers = await authorised(request);
     const refused = await request.post(`${API}/v1/sessions`, {
@@ -375,8 +382,8 @@ test.describe("on a laptop", () => {
     expect(ended.events.at(-1)?.reason).toBe("no_candidate");
   });
 
-  test("not enough credit: both numbers, and the fix in place of the button", async ({ page }) => {
-    await startAt(page, "/book/?template=cuda-smoke-test", `${user}-broke`);
+  test("not enough credit: both numbers, and the fix in place of the button", async ({ page, request }) => {
+    await startAt(page, (await freeGpu(request, "cuda-smoke-test")).start, `${user}-broke`);
     // What's held and the ₹0.00 they have, both said; not a dead end: the button is the fix, Credit, which comes back.
     const fix = yourRequest(page).locator('a[href^="/credit/?next="]');
     await expect(fix).toBeVisible({ timeout: 30_000 });
@@ -387,7 +394,7 @@ test.describe("on a laptop", () => {
   });
 
   test("cancelling an upload deletes it", async ({ page, request }) => {
-    await startAt(page, "/book/?template=echo-input");
+    await startAt(page, (await freeGpu(request, "echo-input")).start);
     // Slow storage down, so the upload is still going when it's cancelled.
     await page.route(/\/idleo-local\/uploads\//, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 3_000));
@@ -413,10 +420,11 @@ test.describe("on a laptop", () => {
       .toBe("deleted");
   });
 
-  test("a PDF as the model is refused with the reason, before anything is sent and before Request a GPU", async ({
+  test("a PDF as the model is refused with the reason, before anything is sent and before Rent", async ({
     page,
+    request,
   }) => {
-    await startAt(page, "/book/?service=fine-tune");
+    await startAt(page, (await freeGpu(request, "fine-tune-simulated")).start);
     let uploadOpened = false;
     page.on("request", (r) => {
       uploadOpened ||= r.url().endsWith("/v1/uploads") && r.method() === "POST";
@@ -459,7 +467,7 @@ test("on a phone: a running session stopped, with its charge, and no Run again f
     timeout: 90_000,
   });
   await expectAccessible(page);
-  // long-run is a test job: Book doesn't offer it, so there is no "Run again" (Run again for an offered service is
+  // long-run is a test job, which isn't offered, so there is no "Run again" (Run again for an offered service is
   // the fine-tune journey above).
   await expect(page.getByTestId("again")).toHaveCount(0);
 });

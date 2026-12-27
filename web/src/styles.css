@@ -130,7 +130,7 @@
 @utility cols-credit {
   grid-template-columns: minmax(16rem, 1fr) minmax(0, 40rem);
 }
-/* Book: the questions, and the request that adds up beside them. */
+/* Renting a GPU: what to run, and the GPU with its price beside it. */
 @utility cols-book {
   grid-template-columns: minmax(0, 1fr) 24rem;
 }
@@ -564,6 +564,16 @@ summary:not(.list-none, .list-fold) {
   }
 }
 
+/* The GPUs as cards: three across on a small laptop, four with more room. */
+.gpu-cards {
+  @apply grid gap-4;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+}
+/* What's picked to compare, over the foot of the list. */
+.compare-bar {
+  @apply sticky bottom-3.5 z-raised flex flex-wrap items-center gap-2 self-center rounded-card border border-hairline bg-surface-2 px-4 py-2 shadow-lift;
+}
+
 /* A slider: a thin track, its filled part (--at) the accent's, and a thumb with an edge of its own. */
 .slider {
   @apply h-8 w-full cursor-pointer appearance-none bg-transparent pointer-coarse:h-touch;
@@ -618,25 +628,6 @@ span:has(> .self-end) {
 /* A row's action never speaks louder than the row's own name. */
 td .btn-text {
   @apply font-medium text-ink-muted hover:text-ink;
-}
-
-/* Book's services side by side on a laptop: each a panel of the one frame, its icon over its name. */
-@media (width >= 1200px) {
-  .services-apart {
-    @apply flex-row divide-x divide-y-0;
-    > * {
-      @apply basis-0 items-start gap-4 p-6;
-    }
-    svg {
-      @apply mt-0.5 size-5;
-    }
-    span > span:first-child {
-      @apply text-section;
-    }
-    span > span:last-child {
-      @apply mt-4 text-ink;
-    }
-  }
 }
 
 /* One of a few, joined (web/DESIGN.md "Components"): a quiet frame, the chosen one a step up the ladder. */
@@ -742,14 +733,6 @@ td .btn-text {
 @keyframes idleo-pulse {
   50% {
     opacity: 0.4;
-  }
-}
-
-/* The finding ring breathes: it grows a little and fades, then comes back (web/DESIGN.md "Motion"). */
-@keyframes idleo-breathe {
-  50% {
-    opacity: 0.55;
-    transform: scale(0.94);
   }
 }
 

@@ -1,5 +1,5 @@
 import type { SiteContext } from "../context";
-import { RENTER_QUESTIONS, RENTING_TODAY, renterSteps } from "../marketing/content";
+import { RENTER_QUESTIONS, RENTING_TODAY, RENTER_STEPS } from "../marketing/content";
 import { OpenCountries } from "../marketing/countries";
 import { Actions, Faq, FinalCall, Hero, Sandbox, Steps } from "../marketing/sections";
 import { DOCS, GPUS, PRICING } from "../paths";
@@ -41,7 +41,7 @@ export function Rent({ context }: { context: SiteContext }) {
           />
         </section>
       </Hero>
-      <Steps id="steps" title="How it works" steps={renterSteps(context.services)} />
+      <Steps id="steps" title="How it works" steps={RENTER_STEPS} />
       <Sandbox
         id="sandbox"
         title="Sealed, layer by layer"

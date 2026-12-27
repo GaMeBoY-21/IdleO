@@ -50,14 +50,14 @@ export function AllSessions() {
               panel
               title={ended ? "No ended sessions" : "Nothing running"}
               action={
-                <Link href="/book/" className={buttonClasses("primary", false, true)}>
-                  Book a GPU
+                <Link href="/browse/" className={buttonClasses("primary", false, true)}>
+                  Pick a GPU
                 </Link>
               }
             >
               {ended
                 ? "Sessions that have ended are listed here, with what each one cost."
-                : "Sessions finding a GPU or running show here."}
+                : "Sessions starting or running show here."}
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">

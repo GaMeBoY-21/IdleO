@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { InputFact } from "@/lib/inputs";
 import { data } from "@/test/fixtures";
-import { Finding } from "./Finding";
+import { Starting } from "./Starting";
 import { YourRequestTile } from "./laptop/YourRequestTile";
 
 const GB = 1024 ** 3;
@@ -21,10 +21,10 @@ const inputs: InputFact[] = [
 const template = data.templateList.find((candidate) => candidate.id === "qlora-finetune");
 
 describe("a session with two inputs", () => {
-  it("is asked for, on a phone, by each input's label with its own size", () => {
+  it("says, on a phone, each input by its label with its own size, and what they come to together", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <Finding
+        <Starting
           session={data.foundWithTwoInputs}
           inputs={inputs}
           laptop={false}
@@ -33,6 +33,7 @@ describe("a session with two inputs", () => {
         />
       </QueryClientProvider>,
     );
+    expect(screen.getByText("4.2 GB · 10 files")).toBeInTheDocument();
     expect(screen.getByText("Your model · 4.2 GB · 9 files")).toBeInTheDocument();
     expect(screen.getByText("Your training data · 68 KB")).toBeInTheDocument();
   });

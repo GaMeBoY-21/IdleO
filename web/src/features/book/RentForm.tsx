@@ -7,37 +7,49 @@ import { useLocation } from "wouter";
 import { ApiError, type FieldError } from "@/api/errors";
 import { keys, type Template } from "@/api/queries";
 import { useAfterPaint } from "@/lib/after-first-screen";
+import { gpuKeys, type Gpu } from "@/api/gpus";
+import { Banner } from "@/components/ui/Banner";
+import { Button } from "@/components/ui/Button";
+import type { ToRun } from "@/lib/gpu-links";
+import { formatEstimate, formatMoney } from "@/lib/money";
 import { Advanced } from "./Advanced";
-import { BookLayout } from "./BookLayout";
 import { Budget } from "./Budget";
 import { forgetDraft, keptUploads, saveDraft } from "./draft";
 import { FlowGroup } from "./FlowGroup";
-import { bookSchema, inputGiven, modelBytes, toRequest, type BookValues } from "./form";
-import { CardNames } from "./CardNames";
-import { GpuCard, memoryNeeded, tooBig } from "./GpuCard";
+import { bookSchema, inputGiven, toRequest, vramToAsk, type BookValues } from "./form";
+import { IfLost } from "./IfLost";
 import { ModelLine } from "./ModelLine";
 import { fieldOf } from "./params";
-import { RequestButton } from "./RequestButton";
-import { ServiceHeader } from "./ServiceHeader";
+import { OtherGpus } from "./OtherGpus";
+import { PickedGpu } from "./PickedGpu";
+import { RentButton, type Blocked } from "./RentButton";
+import { RentHeader } from "./RentHeader";
+import { RentLayout } from "./RentLayout";
 import { StepImage } from "./StepImage";
 import { StepInput } from "./StepInput";
 import { StepPreset } from "./StepPreset";
-import { StepGpu, StepParam } from "./StepQuestion";
+import { StepParam } from "./StepQuestion";
 import { advancedParams, chosenOption, stepsOf } from "./steps";
 import { takeDrop } from "./dropped";
 import { useQuote } from "./useQuote";
+import { classGigabytes } from "./vram";
+import { gigabytes } from "@/lib/gpu";
 import { useRequest } from "./useRequest";
 import { isBusy, useUploads, type InputUpload } from "@/features/upload/useUploads";
-import { BIGGEST_MB, neededMb } from "./vram";
-import { YourRequest } from "./YourRequest";
+import { Summary } from "./Summary";
 
-export interface ServiceFormProps {
+export interface RentFormProps {
   template: Template;
-  serviceName: string;
+  /** The GPU picked, as it was read last. */
+  gpu: Gpu;
+  /** It has gone offline since. */
+  offline: boolean;
+  toRun: ToRun;
+  title: string;
   initial: BookValues;
   initialUploads: Record<string, InputUpload | null>;
   laptop: boolean;
-  /** Which template, for a service with more than one. */
+  /** What to run, of what the GPU can. */
   choice: ReactNode;
 }
 
@@ -48,8 +60,12 @@ const asSentence = (detail: string) => {
 
 /** Whether a form field lives behind Advanced. */
 const inAdvanced = (template: Template, field: string) =>
-  ["maxPerHour", "runtimeHours", "runtimeMinutes", "vramMb", "sites"].includes(field) ||
+  ["runtimeHours", "runtimeMinutes", "sites"].includes(field) ||
   advancedParams(template).some((param) => field === `params.${param.name}`);
+
+/** The GPU went, or its price changed, between two readings of it. */
+const changedUnderUs = (error: ApiError) =>
+  ["/problems/gpu-gone", "/problems/gpu-price-changed"].includes(error.type ?? "");
 
 /** The fields a form check found wrong, as their names: `params.epochs`, `budget`. */
 const fieldsOf = (errors: FieldErrors<BookValues>): string[] =>
@@ -58,19 +74,22 @@ const fieldsOf = (errors: FieldErrors<BookValues>): string[] =>
   );
 
 /**
- * A service's booking screen (docs/design/redesign/book-finetune-laptop.html, ADR 0022), built from its template in
- * the catalog: numbered questions (its inputs, then its plain questions), the budget, Advanced, and "Your request"
- * with the GPU this needs, its price and "Request a GPU". There's no GPU or price to choose: the quote shows what
- * fits now and what's held. What's answered is kept per template in this tab until it's requested.
+ * What to run on the picked GPU, built from its template in the catalog (ADR 0022): what to run, its files, the budget and
+ * what to do if the laptop goes away, with the GPU and its price always in view. The renter rents exactly this GPU at the
+ * price they saw (ADR 0087): one that went or got dearer is said plainly, with others to choose, and nothing is ever put in
+ * its place. What's answered is kept per template in this tab until it's rented.
  */
-export function ServiceForm({
+export function RentForm({
   template,
-  serviceName,
+  gpu,
+  offline,
+  toRun,
+  title,
   initial,
   initialUploads,
   laptop,
   choice,
-}: ServiceFormProps) {
+}: RentFormProps) {
   const [, navigate] = useLocation();
   const client = useQueryClient();
   // Made once per template: every render checks the answers against it.
@@ -105,10 +124,21 @@ export function ServiceForm({
     .join();
   useEffect(() => void client.invalidateQueries({ queryKey: keys.uploads }), [client, ready]);
 
-  const request = toRequest(template, values, uploads);
+  // The price this renter has seen and is renting at. A lower one is simply theirs; a higher one needs their yes first.
+  const [agreed, setAgreed] = useState({ gpu: gpu.id, price: gpu.pricePerHour });
+  if (agreed.gpu !== gpu.id || gpu.pricePerHour < agreed.price) {
+    setAgreed({ gpu: gpu.id, price: gpu.pricePerHour });
+  }
+  const dearer = gpu.pricePerHour > agreed.price;
+  const gone = offline || gpu.state !== "free";
+  const needs = vramToAsk(template, values, uploads);
+  const big = needs > gpu.gpuMemoryMb;
+  const blocked: Blocked = gone ? "gone" : dearer ? "price" : big ? "too-big" : null;
+
+  const request = toRequest(template, values, uploads, { id: gpu.id, pricePerHour: agreed.price });
   // Answers the form can see are wrong aren't quoted: the questions say what's needed.
   const quotable = schema.safeParse(values).success;
-  const quote = useQuote(quotable ? request : null, painted);
+  const quote = useQuote(quotable && blocked === null ? request : null, painted);
   // Booked at the rates it was quoted, or refused and quoted again (ADR 0066).
   const conversion = quote.kind === "quoted" ? quote.quote.conversion : null;
   const asked = conversion ? { ...request, fxQuoteId: conversion.fxQuoteId } : request;
@@ -116,8 +146,6 @@ export function ServiceForm({
     forgetDraft(template.id);
     navigate(`/session/?id=${session.id}`);
   });
-  const vram = request.vramNeededMb ?? template.minVramMb;
-  const big = tooBig(quote, vram);
   const going = Object.values(uploads).filter((upload) => upload !== null && isBusy(upload));
   const total = going.reduce((sum, upload) => sum + upload!.size, 0);
   const uploading =
@@ -148,6 +176,9 @@ export function ServiceForm({
     advanced || fieldsOf(form.formState.errors).some((field) => inAdvanced(template, field));
   const quoteError = quote.kind === "error" ? quote.error : null;
   useEffect(() => {
+    if (quoteError instanceof ApiError && changedUnderUs(quoteError)) {
+      void client.invalidateQueries({ queryKey: gpuKeys.one(gpu.id) });
+    }
     if (
       quoteError instanceof ApiError &&
       ["/problems/validation-failed", "/problems/input-not-usable"].includes(quoteError.type ?? "")
@@ -176,6 +207,8 @@ export function ServiceForm({
             if (error instanceof ApiError && error.errors.length > 0) {
               markRefused(error.errors);
             } else {
+              // It went or its price changed in the last seconds: the GPU is read again, and the card says which.
+              void client.invalidateQueries({ queryKey: gpuKeys.one(gpu.id) });
               void client.invalidateQueries({ queryKey: ["quote"] });
             }
           },
@@ -188,38 +221,67 @@ export function ServiceForm({
       },
     )();
 
-  const gpu = (
+  const estimate =
+    typicalMinutes === null
+      ? null
+      : formatEstimate(agreed.price * typicalMinutes, agreed.price * typicalMinutes, 60, gpu.currency);
+  const picked = (
     <div className="flex flex-col gap-2">
-      <GpuCard
-        quote={quotable ? quote : null}
-        vramMb={vram}
-        typicalMinutes={typicalMinutes}
-        laptop={laptop}
-      />
-      <CardNames quote={quotable ? quote : null} />
+      <PickedGpu gpu={gpu} price={agreed.price} toRun={toRun} offline={offline} estimate={estimate} />
       {conversion && <Conversion {...conversion} />}
-      {memoryNeeded(quote, vram) <= BIGGEST_MB && (
-        <ModelLine template={template} values={values} uploads={uploads} />
-      )}
+      {!big && <ModelLine template={template} values={values} uploads={uploads} />}
+      {gone ? (
+        <>
+          <Banner tone="warning" testId="gpu-gone">
+            {offline
+              ? "This GPU went offline."
+              : gpu.state === "in-use"
+                ? "Someone else just rented this GPU."
+                : "Its owner has paused this GPU."}
+          </Banner>
+          <OtherGpus template={template} minMb={needs} not={gpu.id} toRun={toRun} />
+        </>
+      ) : dearer ? (
+        <Banner
+          tone="warning"
+          testId="price-changed"
+          action={
+            <Button variant="secondary" onClick={() => setAgreed({ gpu: gpu.id, price: gpu.pricePerHour })}>
+              OK
+            </Button>
+          }
+        >
+          It&apos;s {formatMoney(gpu.pricePerHour, gpu.currency)} an hour now, not{" "}
+          {formatMoney(agreed.price, gpu.currency)}.
+        </Banner>
+      ) : big ? (
+        <>
+          <Banner tone="warning" testId="too-big">
+            Your model needs about {classGigabytes(needs)} of GPU memory. This one has{" "}
+            {gigabytes(gpu.gpuMemoryMb)}.
+          </Banner>
+          <OtherGpus template={template} minMb={needs} not={gpu.id} toRun={toRun} />
+        </>
+      ) : null}
     </div>
   );
   const button = (
-    <RequestButton
+    <RentButton
       quote={quotable ? quote : null}
       uploadingPercent={uploading}
-      tooBig={big}
+      blocked={blocked}
       busy={book.isPending}
       error={book.error}
-      onRequest={onRequest}
+      onRent={onRequest}
       laptop={laptop}
     />
   );
-  const yourRequest = (
-    <YourRequest
+  const summary = (
+    <Summary
       template={template}
       values={values}
       uploads={uploads}
-      gpu={gpu}
+      gpu={picked}
       button={button}
       laptop={laptop}
     />
@@ -248,15 +310,13 @@ export function ServiceForm({
           />
         );
       case "preset":
-        return <StepPreset key={step.name} {...step} number={null} quote={quotable ? quote : null} />;
+        return <StepPreset key={step.name} {...step} number={null} pricePerHour={agreed.price} />;
       case "param":
         return <StepParam key={step.param.name} {...step} number={null} />;
-      case "gpu":
-        return <StepGpu key="gpu" {...step} number={null} />;
     }
   };
   const filesGiven = needed.length === 0 && uploading === null;
-  const confirmed = quote.kind === "quoted" && quote.quote.enoughCredit && !big;
+  const confirmed = quote.kind === "quoted" && quote.quote.enoughCredit && blocked === null;
   const groups = [
     ...(what.length > 0 || choice
       ? [
@@ -283,19 +343,15 @@ export function ServiceForm({
       body: (
         <>
           <Budget chips={template.budgetChips} />
-          <Advanced
-            template={template}
-            neededMb={neededMb(template, modelBytes(template, values, uploads))}
-            open={advancedOpen}
-            onToggle={() => setAdvanced(!advancedOpen)}
-          />
+          <IfLost />
+          <Advanced template={template} open={advancedOpen} onToggle={() => setAdvanced(!advancedOpen)} />
         </>
       ),
     },
   ];
   const left = (
     <>
-      <ServiceHeader name={serviceName} description={template.description} />
+      <RentHeader title={title} toRun={toRun} />
       {groups.map((group, index) => (
         <FlowGroup
           key={group.id}
@@ -303,7 +359,7 @@ export function ServiceForm({
           number={index + 1}
           title={group.title}
           done={group.done}
-          foot={!laptop && group.id === "step-budget" && yourRequest}
+          foot={!laptop && group.id === "step-budget" && summary}
         >
           {group.body}
         </FlowGroup>
@@ -313,7 +369,7 @@ export function ServiceForm({
 
   return (
     <FormProvider {...form}>
-      <BookLayout laptop={laptop} service left={left} right={laptop ? yourRequest : null} />
+      <RentLayout laptop={laptop} left={left} right={laptop ? summary : null} />
     </FormProvider>
   );
 }

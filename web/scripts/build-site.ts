@@ -65,6 +65,7 @@ function script(source: string): { entry: string; preload: string[] } {
 
 const ISLANDS = {
   pricing: "src/site/islands/pricing.ts",
+  gpus: "src/site/islands/gpus.ts",
   landing: "src/site/islands/landing.ts",
   motion: "src/site/islands/motion.ts",
   earn: "src/site/islands/earn.ts",

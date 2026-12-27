@@ -13,3 +13,5 @@ India's are the invite-only pilot's own (ADR 0070): short and plain, written for
 LEGAL(confirm), India's host terms: what a job reaches on the host's internet (ADR 0081) was added to "Leave the sandbox alone" in `pilot-2026-12` before the pilot opened, without a new version. Whether a lawyer's text must say more about traffic from the host's connection (the sites a renter adds, which the host isn't told), and who answers for it.
 
 LEGAL(confirm), India's privacy notice and terms: what the other side of a conversation can see (delivered, seen, typing, online), how to turn it off, and that edited and deleted messages are kept for reports (ADR 0082) was added in `pilot-2026-12` before the pilot opened, without a new version.
+
+LEGAL(confirm), India's privacy notice and host terms: renters now see each listed laptop's hardware, its measured figures and, where at least 3 laptops share it, its country (ADR 0087), never whose it is. The host guide says so. The notice's own words are drafted for the product owner and not in the text yet.

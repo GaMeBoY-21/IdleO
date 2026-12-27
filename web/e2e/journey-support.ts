@@ -49,6 +49,7 @@ export interface Session {
   maxSpendPaise: number;
   maxPricePaisePerMin: number;
   pricePaisePerMin: number | null;
+  pricePerHour: number | null;
   vramNeededMb: number;
   presets: Record<string, string>;
   inputs: Record<string, { uploadId: string | null; url: string | null }>;
@@ -73,14 +74,27 @@ export async function book(request: APIRequestContext, templateId: string, key: 
   return (await response.json()) as Session;
 }
 
-/** The highest price among the GPUs free now with at least this much memory, as availability says. */
-export async function highestFitting(request: APIRequestContext, vramMb: number): Promise<number | null> {
-  const response = await request.get(`${API}/v1/availability`, { headers: await authorised(request) });
-  const { gpus } = (await response.json()) as {
-    gpus: { vramMb: number; hostsIdle: number; pricePaisePerMin: { max: number } }[];
-  };
-  const fitting = gpus.filter((gpu) => gpu.hostsIdle > 0 && gpu.vramMb >= vramMb);
-  return fitting.length === 0 ? null : Math.max(...fitting.map((gpu) => gpu.pricePaisePerMin.max));
+/** The first GPU a renter is offered for a template now, as `GET /v1/gpus` lists it, and its address in the app; the journeys
+ * share their hosts, so one that's busy is waited for. */
+export async function freeGpu(
+  request: APIRequestContext,
+  templateId: string,
+  who = user,
+): Promise<{ id: string; pricePerHour: number; start: string }> {
+  let found: { id: string; pricePerHour: number } | undefined;
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(`${API}/v1/gpus?free=true&templateId=${templateId}`, {
+          headers: await authorised(request, who),
+        });
+        found = ((await response.json()) as { gpus: { id: string; pricePerHour: number }[] }).gpus[0];
+        return found !== undefined;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  return { ...found!, start: `/start/?gpu=${found!.id}&template=${templateId}` };
 }
 
 /** Seconds from a session's request to the first time it reached `state`, as the control plane recorded it. */

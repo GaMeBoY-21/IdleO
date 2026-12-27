@@ -17,7 +17,7 @@ export const nav: SiteNav = {
   },
   destinations: [
     { href: "/", label: "Home" },
-    { href: "/book/", label: "Book a GPU" },
+    { href: "/browse/", label: "GPUs" },
     { href: "/sessions/", label: "Sessions" },
     { href: "/files/", label: "My files" },
     { href: "/credit/", label: "Credit" },
@@ -25,14 +25,18 @@ export const nav: SiteNav = {
   ],
   phoneDestinations: [
     { href: "/", label: "Home", icon: House },
-    { href: "/book/", label: "Book", icon: Zap },
+    { href: "/browse/", label: "GPUs", icon: Zap },
     { href: "/sessions/", label: "Sessions", icon: Activity },
     { href: "/files/", label: "Files", icon: FolderOpen },
     { href: "/credit/", label: "Credit", icon: Wallet },
   ],
   isCurrent: (pathname, href) =>
-    href === "/sessions/" ? pathname.startsWith("/session") : currentByPrefix(pathname, href),
-  isFlow: (pathname) => pathname.startsWith("/book") || pathname === "/session/",
+    href === "/sessions/"
+      ? pathname.startsWith("/session")
+      : href === "/browse/" && pathname.startsWith("/start")
+        ? true
+        : currentByPrefix(pathname, href),
+  isFlow: (pathname) => pathname.startsWith("/start") || pathname === "/session/",
   accountSections: [
     { href: "/account/", label: "Profile" },
     { href: "/account/security/", label: "Sign-in & security" },

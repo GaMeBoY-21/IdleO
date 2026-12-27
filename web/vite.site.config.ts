@@ -33,6 +33,7 @@ export default defineConfig({
       input: {
         site: "src/site/site.css",
         pricing: "src/site/islands/pricing.ts",
+        gpus: "src/site/islands/gpus.ts",
         landing: "src/site/islands/landing.ts",
         motion: "src/site/islands/motion.ts",
         earn: "src/site/islands/earn.ts",

@@ -26,7 +26,7 @@ describe("the website and the app's sites", () => {
   });
 
   it("keep the app's screens out of the website", () => {
-    for (const path of ["/sign-in/", "/book/", "/hosting/", "/credit/", "/account/", "/admin/"]) {
+    for (const path of ["/sign-in/", "/session/", "/hosting/", "/credit/", "/account/", "/admin/"]) {
       expect(website, path).not.toContain(path);
     }
   });

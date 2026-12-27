@@ -59,7 +59,7 @@ export function LiveTile({
           {session.startedAt ? (
             <RelativeTime value={session.startedAt} prefix="Started" />
           ) : (
-            <RelativeTime value={session.createdAt} prefix="Booked" />
+            <RelativeTime value={session.createdAt} prefix="Rented" />
           )}
           {status && <> · {status}</>}
         </p>

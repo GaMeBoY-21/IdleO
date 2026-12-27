@@ -187,7 +187,7 @@ function Buttons() {
             Suspend user
           </Button>
           <Button variant={variant} large>
-            Request a GPU
+            Rent this GPU
           </Button>
         </Specimen>
       ))}
@@ -266,8 +266,8 @@ function States() {
       </Tile>
       <Tile>
         <SectionHeader>Empty</SectionHeader>
-        <EmptyState title="No sessions yet" action={<Button>Book a GPU</Button>}>
-          Book a GPU to run your first one. It shows here while it runs and after.
+        <EmptyState title="No sessions yet" action={<Button>Pick a GPU</Button>}>
+          Pick a GPU to run your first one. It shows here while it runs and after.
         </EmptyState>
       </Tile>
       <Tile>

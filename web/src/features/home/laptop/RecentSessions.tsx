@@ -9,7 +9,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { useNow } from "@/lib/clock";
 import { offeredServices, serviceOf } from "@/lib/catalog";
 import { gpuName } from "@/lib/gpu";
-import { bookFrom, costSoFar } from "@/lib/sessions";
+import { runAgainHref, costSoFar } from "@/lib/sessions";
 import { formatDuration } from "@/lib/time";
 
 type Catalog = components["schemas"]["TemplateList"];
@@ -113,7 +113,7 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
                 {live && <span className="text-ink-subtle"> so far</span>}
               </DataCell>
               <DataCell className="text-end whitespace-nowrap">
-                <Link href={again ? bookFrom(session) : open} className={buttonClasses("ghost")}>
+                <Link href={again ? runAgainHref(session) : open} className={buttonClasses("ghost")}>
                   {again ? "Run again" : "Open"}
                   <span className="sr-only"> {label}</span>
                 </Link>

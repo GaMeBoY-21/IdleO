@@ -2,9 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
 import { data } from "@/test/fixtures";
-import { bookSchema, defaultValues, toRequest, valuesFrom, vramToAsk, type Uploads } from "./form";
-import { GpuCard } from "./GpuCard";
-import { RequestButton } from "./RequestButton";
+import { defaultValues, toRequest, valuesFrom, vramToAsk, type Uploads } from "./form";
+import { RentButton } from "./RentButton";
 import type { Quote, QuoteState } from "./useQuote";
 import { readyUpload } from "@/features/upload/useUploads";
 
@@ -14,8 +13,9 @@ vi.mock("@/api/top-ups", async (original) => ({
 }));
 
 const fineTune = data.templateList.find((template) => template.id === "qlora-finetune")!;
-const runCode = data.templateList.find((template) => template.id === "run-python")!;
 const GIB = 1024 ** 3;
+/** The GPU picked, at the price the renter saw. */
+const gpu = { id: "01a1a000-0000-4000-8000-000000000001", pricePerHour: 1_080 };
 
 const quote = (overrides: Partial<Quote> = {}): QuoteState => ({
   kind: "quoted",
@@ -38,12 +38,13 @@ const model = (bytes: number) => readyUpload("m1", "my-llm", bytes, 4);
 const nothing: Uploads = { model: null, data: null };
 
 describe("the request", () => {
-  it("leaves the price ceiling to the server unless the renter sets one", () => {
+  it("asks for the GPU picked, at the price the renter saw, and to move it if its laptop goes away", () => {
     const values = defaultValues(fineTune);
-    expect(values.maxPerHour).toBe("");
-    expect(toRequest(fineTune, values, nothing).maxPricePerHour).toBeNull();
-    expect(toRequest(fineTune, { ...values, maxPerHour: "7.20" }, nothing).maxPricePerHour).toBe(720);
-    expect(bookSchema(fineTune).safeParse({ ...values, maxPerHour: "0.001" }).success).toBe(false);
+    const request = toRequest(fineTune, values, nothing, gpu);
+    expect(request).toMatchObject({ gpu: gpu.id, gpuPricePerHour: 1_080, ifLost: "move" });
+    // The server takes one or the other, never a ceiling beside a picked GPU.
+    expect(request).not.toHaveProperty("maxPricePerHour");
+    expect(toRequest(fineTune, { ...values, moveIfLost: false }, nothing, gpu).ifLost).toBe("stop");
   });
 
   it("starts at the preset's default, its parameters set, and the template's default budget chip", () => {
@@ -58,10 +59,10 @@ describe("the request", () => {
     const values = defaultValues(fineTune);
     values.inputs.data = { how: "link", url: " https://example.com/chats.jsonl " };
     const going = { ...model(GIB), progress: { ...model(GIB).progress, phase: "uploading" as const } };
-    expect(toRequest(fineTune, values, { model: going, data: null }).inputs).toEqual({
+    expect(toRequest(fineTune, values, { model: going, data: null }, gpu).inputs).toEqual({
       data: { url: "https://example.com/chats.jsonl" },
     });
-    expect(toRequest(fineTune, values, { model: model(GIB), data: null }).inputs).toEqual({
+    expect(toRequest(fineTune, values, { model: model(GIB), data: null }, gpu).inputs).toEqual({
       model: { uploadId: "m1" },
       data: { url: "https://example.com/chats.jsonl" },
     });
@@ -73,79 +74,30 @@ describe("the request", () => {
     expect(vramToAsk(fineTune, values, { model: model(Math.round(14.2 * GIB)), data: null })).toBe(12_000);
     // A small model still needs the template's least, rounded up to a class: 8 GB.
     expect(vramToAsk(fineTune, values, { model: model(GIB), data: null })).toBe(8_000);
-    // A link's size isn't known: the template's least, unless Advanced asks for more.
+    // A link's size isn't known: the template's least.
     values.inputs.model = { how: "link", url: "https://huggingface.co/me/model" };
     expect(vramToAsk(fineTune, values, nothing)).toBe(6_144);
-    expect(vramToAsk(fineTune, { ...values, vramMb: "16000" }, nothing)).toBe(16_000);
   });
 
-  it("asks for the GPU memory the renter chose, when the template asks", () => {
-    const values = defaultValues(runCode);
-    expect(values.gpuGb).toBe("8");
-    expect(toRequest(runCode, { ...values, gpuGb: "16" }, { code: null, data: null }).vramNeededMb).toBe(
-      16_000,
-    );
-  });
-
-  it("fills Run again from the session: its preset, inputs, budget and answers, but not its ceiling", () => {
+  it("fills Run again from the session: its preset, inputs, budget and answers", () => {
     const session = { ...data.running, presets: { thoroughness: "thorough" }, maxSpendPaise: 7_500 };
     const values = valuesFrom(fineTune, session);
-    expect(values.maxPerHour).toBe("");
     expect(values.presets).toEqual({ thoroughness: "thorough" });
     expect(values.inputs).toEqual({ model: { how: "files", url: "" }, data: { how: "files", url: "" } });
     expect(values).toMatchObject({ budget: "75.00", otherBudget: true });
   });
 });
 
-describe("the GPU card", () => {
-  it("shows the best free GPU with the memory needed, how many fit, the price per hour and an estimate", () => {
-    render(<GpuCard quote={quote()} vramMb={12_000} typicalMinutes={45} laptop />);
-    expect(screen.getByText("Best free 12 GB GPU")).toBeInTheDocument();
-    expect(screen.getByText("3 free now")).toBeInTheDocument();
-    // 45 minutes at 15 to 18 paise a minute.
-    expect(screen.getByText("≈ ₹7–8")).toBeInTheDocument();
-    expect(screen.getByText("₹9.00–10.80/h")).toBeInTheDocument();
-  });
-
-  it("names no size when the job needs less than the smallest class, which every GPU here has", () => {
-    render(<GpuCard quote={quote({ vramNeededMb: 1_024 })} vramMb={1_024} typicalMinutes={null} laptop />);
-    expect(screen.getByText("Best free GPU")).toBeInTheDocument();
-  });
-
-  it("says when no GPU is free", () => {
+describe("Rent this GPU", () => {
+  const button = (props: Partial<Parameters<typeof RentButton>[0]>) =>
     render(
-      <GpuCard quote={{ kind: "none-free", quote: null }} vramMb={16_000} typicalMinutes={null} laptop />,
-    );
-    expect(screen.getByText("No GPU is free right now")).toBeInTheDocument();
-    expect(screen.getByText("Checked every 15 s")).toBeInTheDocument();
-  });
-
-  it("says a model too big for every GPU here is too big, never that none is free", () => {
-    render(
-      <GpuCard
-        quote={quote({ vramNeededMb: 28_648, hostsFitNow: 0 })}
-        vramMb={28_648}
-        typicalMinutes={45}
-        laptop
-      />,
-    );
-    expect(screen.getByTestId("gpu-card")).toHaveTextContent(
-      "Your model needs about 29 GB of GPU memory.The biggest GPUs on IdleO have 24 GB.",
-    );
-    expect(screen.queryByText(/No GPU is free/)).toBeNull();
-  });
-});
-
-describe("Request a GPU", () => {
-  const button = (props: Partial<Parameters<typeof RequestButton>[0]>) =>
-    render(
-      <RequestButton
+      <RentButton
         quote={quote()}
         uploadingPercent={null}
-        tooBig={false}
+        blocked={null}
         busy={false}
         error={null}
-        onRequest={() => undefined}
+        onRent={() => undefined}
         laptop
         {...props}
       />,
@@ -153,7 +105,7 @@ describe("Request a GPU", () => {
 
   it("says what's held and what the renter has, from the quote", () => {
     button({});
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Rent this GPU" })).toBeEnabled();
     expect(screen.getByText(/is held while it runs/)).toHaveTextContent(
       "₹5.40 is held while it runs. You have ₹462.12.",
     );
@@ -170,7 +122,7 @@ describe("Request a GPU", () => {
 
   it("offers the fix when credit is short: Add credit, back to this booking, with both figures", () => {
     button({ quote: quote({ enoughCredit: false, availablePaise: 300 }) });
-    expect(screen.queryByRole("button", { name: "Request a GPU" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rent this GPU" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add ₹2.40 credit" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/credit\/\?next=/),
@@ -180,24 +132,20 @@ describe("Request a GPU", () => {
     );
   });
 
-  it("waits while no GPU is free", () => {
-    button({ quote: { kind: "none-free", quote: null } });
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toHaveAccessibleDescription(
-      "No GPU is free right now",
-    );
-    expect(screen.getByText(/We look again every 15 seconds/)).toBeInTheDocument();
-  });
-
-  it("can't be pressed for a model too big for any GPU here", () => {
-    button({ tooBig: true });
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText(/No GPU here has that much memory/)).toBeInTheDocument();
+  it("can't be pressed once its GPU went, for a dearer price not agreed to, or a model too big for it", () => {
+    for (const blocked of ["gone", "price", "too-big"] as const) {
+      const { unmount } = button({ blocked });
+      expect(screen.getByTestId("request")).toHaveAttribute("aria-disabled", "true");
+      unmount();
+    }
   });
 
   it("can be pressed with answers still to give, which points at them", () => {
-    const refused = new ApiError(400, "/problems/validation-failed", null, null);
+    const refused = new ApiError(400, "/problems/validation-failed", null, null, [
+      { field: "params.epochs", detail: "must be at least 1" },
+    ]);
     button({ quote: { kind: "error", error: refused } });
-    expect(screen.getByRole("button", { name: "Request a GPU" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Rent this GPU" })).toBeEnabled();
     expect(screen.getByText(/Answer the questions/)).toBeInTheDocument();
   });
 });

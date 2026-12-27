@@ -1,6 +1,8 @@
 import type { Session } from "@/api/queries";
 import { aboutRuntime } from "@/lib/catalog";
+import { downloadLine } from "@/lib/images";
 import { formatDuration } from "@/lib/time";
+import { isMoving } from "./headline";
 import type { Stop } from "./Route";
 import { inputsTotal, sessionInputs, type InputFact } from "@/lib/inputs";
 
@@ -19,7 +21,7 @@ export interface ProgressExtras {
   now: number;
 }
 
-/** "in 24 s", "in 2 min": how long finding its GPU took, from booking to the first host that took it. */
+/** "in 24 s", "in 2 min": how long its laptop took to say yes, from booking to the first host that took it. */
 function foundIn(session: Session): string | null {
   const found = session.events.find((event) => event.state === "MATCHED" || event.state === "PROVISIONING");
   if (!found) {
@@ -64,19 +66,27 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
   return [
     ...data,
     finding
-      ? { id: "gpu", title: "Finding your GPU", detail: "Usually under a minute", state: "current" }
+      ? isMoving(session)
+        ? { id: "gpu", title: "Looking for a similar GPU", detail: "Its last save is kept", state: "current" }
+        : session.picked
+          ? { id: "gpu", title: "Asking the laptop", detail: "Usually a few seconds", state: "current" }
+          : { id: "gpu", title: "Finding a free GPU", detail: "Usually under a minute", state: "current" }
       : found === null
-        ? { id: "gpu", title: "Finding your GPU", detail: "No GPU took it", state: "next" }
-        : { id: "gpu", title: "GPU found", detail: found, state: "done" },
+        ? { id: "gpu", title: "Asking the laptop", detail: "It didn't take it", state: "next" }
+        : { id: "gpu", title: "The laptop said yes", detail: found, state: "done" },
     {
       id: "running",
-      title: "Running",
+      title: session.state === "PROVISIONING" ? "Getting ready" : "Running",
       detail:
-        saved > 0
-          ? `${saved} checkpoint${saved === 1 ? "" : "s"} ${running ? "so far" : "saved"}`
-          : session.startedAt && session.endedAt
-            ? `Ran ${formatDuration(session.startedAt, session.endedAt)}`
-            : "It saves checkpoints as it runs",
+        session.state === "PROVISIONING"
+          ? session.imageDownload
+            ? downloadLine(session.imageDownload)
+            : "Fetching your files"
+          : saved > 0
+            ? `${saved} checkpoint${saved === 1 ? "" : "s"} ${running ? "so far" : "saved"}`
+            : session.startedAt && session.endedAt
+              ? `Ran ${formatDuration(session.startedAt, session.endedAt)}`
+              : "It saves checkpoints as it runs",
       state: running ? "current" : session.startedAt ? "done" : "next",
     },
     {

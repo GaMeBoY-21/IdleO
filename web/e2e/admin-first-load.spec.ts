@@ -9,7 +9,8 @@ import { fakeApi, signIn } from "./support";
  */
 const APP_SCREENS = [
   "/",
-  "/book/",
+  "/browse/",
+  "/start/",
   "/credit/",
   "/sessions/",
   "/files/",

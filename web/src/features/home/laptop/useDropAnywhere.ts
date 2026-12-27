@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import type { components } from "@/api/schema.gen";
 import { fromDrop, type DroppedEntry } from "@/features/upload/chosen-files";
 import { holdDrop, isModelFolder } from "@/features/book/dropped";
-import { bookHref } from "@/lib/catalog";
+import { serviceHref } from "@/lib/catalog";
 
 type Service = components["schemas"]["ServiceResponse"];
 
@@ -14,7 +14,7 @@ export function serviceForDrop(services: Service[], model: boolean): Service | u
 
 /**
  * Dropping a folder anywhere on Home (web/DESIGN.md "Overview"): while Home is on a laptop's screen, a file or folder
- * dropped on the page is read as the booking screen reads one, held, and the matching service opened, which takes it
+ * dropped on the page is read as the renting screen reads one, held, and the matching service opened, which takes it
  * as its first upload step. Anything with a `config.json` at its top goes to Fine-tune. Returns whether one is being
  * dragged over, for the raised card to show.
  */
@@ -49,7 +49,7 @@ export function useDropAnywhere(services: Service[], active: boolean): boolean {
         const service = chosen && serviceForDrop(services, isModelFolder(chosen));
         if (chosen && service) {
           holdDrop(chosen);
-          navigate(bookHref(service.id));
+          navigate(serviceHref(service.id));
         }
       });
     };

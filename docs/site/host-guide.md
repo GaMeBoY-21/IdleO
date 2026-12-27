@@ -21,7 +21,7 @@ Hosting is by invite for now, and opens to everyone after our safety tests on re
 - **Nothing at your home exposed.** The program on your laptop will call out to us; nothing will connect in to it.
 - **A locked box.** A renter's job will run in a sandbox as a plain user, with a read-only system, none of your folders mounted, no special privileges, and no access to your home network.
 - **A short lease.** Work will run only while your laptop and our servers are in touch: the lease is renewed every 30 seconds and lasts 2 minutes. If contact is lost, the work stops.
-- **Privacy both ways.** Renters will never see who you are, and you'll never see who rented your laptop, their files or their settings. You'll see that a session ran, how long, and what it earned.
+- **Privacy both ways.** Renters pick a GPU from a list, so they see your laptop's hardware: its GPU, how fast it is, its processor, memory, free disk, internet speed, how reliable it has been, its price and its rating. They see its country too, but only when at least 3 laptops in that country are listed. They never see your name, username, email, city, address or internet address, and you'll never see who rented your laptop, their files or their settings. You'll see that a session ran, how long, and what it earned.
 
 ## Add a laptop
 

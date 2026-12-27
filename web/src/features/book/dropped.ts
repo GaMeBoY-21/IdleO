@@ -2,11 +2,11 @@ import type { Chosen } from "@/features/upload/chosen-files";
 
 /**
  * What was dropped on Home (web/DESIGN.md "Overview"): held until the booking screen it opens takes it as its first upload
- * step. A drop is a pointer shortcut, so it only lives for the one navigation: the screen takes it once, or it is
- * forgotten after a few seconds.
+ * step. A drop is a pointer shortcut, kept while its GPU is picked: the screen takes it once, or it is forgotten after
+ * half an hour.
  */
 let held: { chosen: Chosen; at: number } | null = null;
-const KEPT_MS = 10_000;
+const KEPT_MS = 30 * 60_000;
 
 export function holdDrop(chosen: Chosen): void {
   held = { chosen, at: Date.now() };

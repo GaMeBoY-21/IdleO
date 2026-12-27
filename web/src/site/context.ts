@@ -76,7 +76,7 @@ export interface PageDef {
   body: React.ReactNode;
   /** The scripts the page loads: none, unless it has something live. `motion` loads the home page's planet. */
   islands: (
-    "pricing" | "landing" | "earn" | "contact" | "grievance" | "schemaLinks" | "reading" | "motion"
+    "pricing" | "gpus" | "landing" | "earn" | "contact" | "grievance" | "schemaLinks" | "reading" | "motion"
   )[];
   /** Whether its headlines are in the display face (web/DESIGN.md "The website"), which it then preloads. */
   marketing?: boolean;

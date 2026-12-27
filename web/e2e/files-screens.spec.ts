@@ -93,7 +93,7 @@ test("nothing yet", async ({ page }, info) => {
   await fakeApi(page, api({ "/v1/uploads": { json: data.uploadsPage([]) } }));
   await signIn(page, "asha", "/files/");
   await expect(page.getByTestId("empty")).toBeVisible();
-  await expect(linkTo(page.getByTestId("empty"), "/book/")).toBeVisible();
+  await expect(linkTo(page.getByTestId("empty"), "/browse/")).toBeVisible();
   await expectAccessible(page);
   await capture(page, info, "files-empty");
 });

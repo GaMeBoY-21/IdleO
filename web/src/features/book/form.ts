@@ -3,9 +3,9 @@ import type { components } from "@/api/schema.gen";
 import type { Session, Template } from "@/api/queries";
 import { parseMoney, moneyInput } from "@/lib/money";
 import { paramDefaults, paramsSchema, paramValuesFrom, toParams, type ParamFormValues } from "./params";
-import { asksGpuMemory, budgetOf, presetDefaults, presetSets } from "./steps";
+import { budgetOf, presetDefaults, presetSets } from "./steps";
 import type { InputUpload } from "@/features/upload/useUploads";
-import { classMb, neededMb } from "./vram";
+import { neededMb } from "./vram";
 
 export type CreateSession = components["schemas"]["CreateSessionRequest"];
 
@@ -22,15 +22,8 @@ export interface BookValues {
   /** Each preset question's chosen option. */
   presets: Record<string, string>;
   params: ParamFormValues;
-  /** The "GPU memory you need" question's answer in GB; "" when the template doesn't ask it. */
-  gpuGb: string;
-  /** Advanced: more GPU memory than the job needs, in MB; "" takes what it needs. */
-  vramMb: string;
-  /**
-   * Advanced: the most an hour, in the account's currency (src/lib/money.ts). Empty, as it starts: the server picks
-   * the ceiling, the highest price among the GPUs that fit right now (ADR 0021).
-   */
-  maxPerHour: string;
+  /** If the laptop goes away: move to a similar GPU at the same price or less, or stop with what's saved (ADR 0087). */
+  moveIfLost: boolean;
   /** Advanced: where its host may be, and so where the renter's data goes (ADR 0066). */
   hostsIn: "anywhere" | "my-country" | "eu";
   /** Advanced: what the job reaches on the internet (ADR 0081): the package and model sites, or only its links' sites. */
@@ -58,16 +51,13 @@ const firstHow = (input: Template["inputs"][number]): InputHow => (input.upload 
 
 export function defaultValues(template: Template): BookValues {
   const presets = presetDefaults(template);
-  const gpu = template.questions.find((question) => question.kind === "gpu_memory");
   return {
     inputs: Object.fromEntries(
       template.inputs.map((input) => [input.name, { how: firstHow(input), url: "" }]),
     ),
     presets,
     params: { ...paramDefaults(template.params), ...asFormValues(presetSets(template, presets)) },
-    gpuGb: gpu?.defaultGb == null ? "" : String(gpu.defaultGb),
-    vramMb: "",
-    maxPerHour: "",
+    moveIfLost: true,
     hostsIn: "anywhere",
     internet: "packages",
     sites: "",
@@ -84,14 +74,12 @@ const asFormValues = (values: Record<string, string | number | boolean>): ParamF
   );
 
 /**
- * Run again: the form filled from an earlier session of the same template, its answers, presets and inputs. Its
- * price ceiling isn't carried over: the session doesn't say whether the renter set it or the server picked it, and
- * a new request is matched at today's prices, like a ride. Its uploads come back through Prepared.tsx.
+ * Run again: the form filled from an earlier session of the same template, its answers, presets and inputs. Its GPU and
+ * price are the ones just picked, never the earlier session's. Its uploads come back through Prepared.tsx.
  */
 export function valuesFrom(template: Template, session: Session): BookValues {
   const values = defaultValues(template);
   const chips = budgetOf(template).chips;
-  const gpu = asksGpuMemory(template);
   return {
     ...values,
     inputs: Object.fromEntries(
@@ -107,8 +95,7 @@ export function valuesFrom(template: Template, session: Session): BookValues {
     ),
     presets: { ...values.presets, ...session.presets },
     params: paramValuesFrom(template.params, session.params),
-    gpuGb: gpu ? String(Math.round(session.vramNeededMb / 1_000)) : "",
-    vramMb: !gpu && session.vramNeededMb > template.minVramMb ? String(session.vramNeededMb) : "",
+    moveIfLost: session.ifLost !== "stop",
     hostsIn: session.hostsIn,
     internet: session.internet.mode === "none" ? "none" : "packages",
     sites: (session.internet.sites ?? []).join("\n"),
@@ -155,16 +142,7 @@ export function bookSchema(template: Template) {
       inputs: z.record(z.string(), input),
       presets: z.record(z.string(), z.string()),
       params: paramsSchema(template.params),
-      gpuGb: z.string(),
-      vramMb: z.string(),
-      maxPerHour: z
-        .string()
-        .check(
-          z.refine(
-            (value) => value.trim() === "" || (parseMoney(value) ?? 0) >= 1,
-            "Enter an amount an hour, like 10 or 12.50, or leave it empty.",
-          ),
-        ),
+      moveIfLost: z.boolean(),
       hostsIn: z.enum(["anywhere", "my-country", "eu"]),
       internet: z.enum(["packages", "none"]),
       sites: z
@@ -206,14 +184,9 @@ export function modelBytes(template: Template, values: BookValues, uploads: Uplo
   return uploads[name]?.size ?? null;
 }
 
-/** The GPU memory to ask for: what the job needs, or more when the renter asked for more. */
-export function vramToAsk(template: Template, values: BookValues, uploads: Uploads): number {
-  if (values.gpuGb !== "") {
-    return Math.max(template.minVramMb, classMb(Number(values.gpuGb)));
-  }
-  const needed = neededMb(template, modelBytes(template, values, uploads));
-  return Math.max(needed, Number(values.vramMb || "0"));
-}
+/** The GPU memory this job needs, from its model as given, which the picked GPU must have. */
+export const vramToAsk = (template: Template, values: BookValues, uploads: Uploads): number =>
+  neededMb(template, modelBytes(template, values, uploads));
 
 /** Whether an input has what it needs: a link typed, or an upload that hasn't failed. */
 export function inputGiven(values: BookValues, uploads: Uploads, name: string): boolean {
@@ -226,11 +199,16 @@ export function inputGiven(values: BookValues, uploads: Uploads, name: string): 
 }
 
 /**
- * The API's request for these values and uploads, prices exact, in minor units. A quote takes the same request with only
- * the inputs ready so far, and the GPU memory the uploads still going will need; leaving "the most per hour" empty
- * leaves the ceiling to the server.
+ * The API's request for these values and uploads: the one GPU picked, at the price the renter saw, exactly, in minor units
+ * (ADR 0087); the server refuses it if either has changed. A quote takes the same request with only the inputs ready so far,
+ * and the GPU memory the uploads still going will need.
  */
-export function toRequest(template: Template, values: BookValues, uploads: Uploads): CreateSession {
+export function toRequest(
+  template: Template,
+  values: BookValues,
+  uploads: Uploads,
+  gpu: { id: string; pricePerHour: number },
+): CreateSession {
   const inputs: NonNullable<CreateSession["inputs"]> = {};
   for (const input of template.inputs) {
     const choice = values.inputs[input.name];
@@ -249,7 +227,9 @@ export function toRequest(template: Template, values: BookValues, uploads: Uploa
     presets: values.presets,
     inputs,
     vramNeededMb: vramToAsk(template, values, uploads),
-    maxPricePerHour: values.maxPerHour.trim() === "" ? null : (parseMoney(values.maxPerHour) ?? 1),
+    gpu: gpu.id,
+    gpuPricePerHour: gpu.pricePerHour,
+    ifLost: values.moveIfLost ? "move" : "stop",
     ...(values.hostsIn === "anywhere" ? {} : { hostsIn: values.hostsIn }),
     ...internetOf(values),
     maxSpendPaise: parseMoney(values.budget) ?? 1,

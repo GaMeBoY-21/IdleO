@@ -8,7 +8,7 @@ import type { InputFact } from "@/lib/inputs";
 import type { LogSignals } from "@/lib/log-signals";
 
 /**
- * How far it has got: four columns (uploaded, GPU found, running, outputs), each a 4 px bar, a title and a line
+ * How far it has got: four columns (uploaded, the laptop said yes, running, outputs), each a 4 px bar, a title and a line
  * (approved reference `Session`). A step done is a full bar; the running one fills by progress,
  * the job's own `step 84/120` when its log says one, else how much of the template's typical time has passed, else it
  * is only marked as under way; the rest are empty. All of it the route's words (src/features/flow/progress.ts).

@@ -1,7 +1,7 @@
 import { defineSite, screen } from "../frame";
 
 /**
- * The renter app (app.idleo.in, ADR 0058): booking, sessions, files and credit. No hosting screen is here, and no console:
+ * The renter app (app.idleo.in, ADR 0058): GPUs, renting one, sessions, files and credit. No hosting screen is here, and no console:
  * its old /admin/ addresses redirect to the admin site (src/sites/admin/paths.ts).
  */
 const screens = {
@@ -9,7 +9,8 @@ const screens = {
   "/credit/": screen(() => import("@/features/credit/CreditHistory").then((m) => m.CreditHistory)),
   "/session/": screen(() => import("@/features/session/SessionDetail").then((m) => m.SessionDetail)),
   "/sessions/": screen(() => import("@/features/sessions/AllSessions").then((m) => m.AllSessions)),
-  "/book/": screen(() => import("@/features/book/Book").then((m) => m.Book)),
+  "/browse/": screen(() => import("@/features/gpus/Gpus").then((m) => m.Gpus)),
+  "/start/": screen(() => import("@/features/book/Rent").then((m) => m.Rent)),
   "/files/": screen(() => import("@/features/files/MyFiles").then((m) => m.MyFiles)),
   "/welcome/": screen(() => import("@/features/home/Welcome").then((m) => m.Welcome)),
   "/account/billing/": screen(() => import("@/features/account/Billing").then((m) => m.Billing)),
@@ -28,7 +29,8 @@ export const { App, preloadScreen } = defineSite({
     "/credit/",
     "/session/",
     "/sessions/",
-    "/book/",
+    "/browse/",
+    "/start/",
     "/files/",
     "/account/billing/",
     "/account/keys/",

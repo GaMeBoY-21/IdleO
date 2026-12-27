@@ -30,7 +30,7 @@ const PAGES: {
   short?: true;
 }[] = [
   { site: "app", path: "/", name: "renter home", ready: "Start a session" },
-  { site: "app", path: "/book/", name: "book", ready: "Fine-tune a model", asserted: false },
+  { site: "app", path: "/browse/", name: "GPUs", ready: "GPUs", asserted: false },
   { site: "app", path: "/sessions/", name: "sessions", ready: "Sessions" },
   { site: "app", path: "/files/", name: "files", ready: "My files", asserted: false },
   { site: "app", path: "/credit/", name: "credit", ready: "Credit" },

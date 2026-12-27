@@ -34,11 +34,11 @@
     },
     "offers_exhausted": {
       "sentence": "No host that fits accepted it.",
-      "next": "Run it again, or raise the most per hour so more hosts fit."
+      "next": "Pick another GPU and run it again, or raise the most an hour if you set one."
     },
     "no_candidate": {
       "sentence": "No host that fits was free.",
-      "next": "Run it again in a while, or raise the most per hour so more hosts fit."
+      "next": "Try again in a while, or raise the most an hour if you set one."
     },
     "no_host_for_rematch": {
       "sentence": "Its host dropped and no other host was free to carry on. Lost minutes weren't charged.",
@@ -46,7 +46,7 @@
     },
     "insufficient_credit": {
       "sentence": "There wasn't enough credit to hold for it when a host was found.",
-      "next": "Choose a lower budget, or a lower most per hour in Advanced, and book it again."
+      "next": "Choose a lower budget or a cheaper GPU, and run it again."
     },
     "credit_exhausted": {
       "sentence": "Your credit ran out, so it saved a checkpoint and stopped.",
@@ -66,7 +66,7 @@
     },
     "renter_cancelled": {
       "sentence": "You cancelled it before it started.",
-      "next": "Book it again when you're ready."
+      "next": "Rent it again when you're ready."
     },
     "input_unavailable": {
       "sentence": "The host couldn't fetch your input, so the job never started.",

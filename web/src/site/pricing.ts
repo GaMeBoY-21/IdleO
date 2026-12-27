@@ -22,6 +22,8 @@ export interface PublicAvailability {
   startingCreditPaise: number | null;
   /** Missing from an API older than this page: the website and the API are deployed apart. */
   sessionsRun?: number;
+  /** Models at least three laptops here were measured with, fastest first. Missing from an older API, as above. */
+  measured?: { model: string; gpuMemoryGb: number; speed: number }[];
 }
 
 /** Fewest sessions before their count is shown: below it the number says nothing about us but that we're new. */

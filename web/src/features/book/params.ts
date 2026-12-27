@@ -188,10 +188,8 @@ export function fieldOf(serverField: string): string | null {
     return "sites";
   }
   const fields: Record<string, string> = {
-    maxPricePerHour: "maxPerHour",
     maxSpendPaise: "budget",
     maxRuntimeSeconds: "runtimeHours",
-    vramNeededMb: "vramMb",
   };
   return fields[serverField] ?? null;
 }

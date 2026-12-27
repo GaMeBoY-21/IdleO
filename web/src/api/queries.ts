@@ -113,7 +113,6 @@ export const keys = {
   logs: (id: string) => ["logs", id] as const,
   outputs: (id: string) => ["outputs", id] as const,
   history: ["history"] as const,
-  availability: ["availability"] as const,
   /** My files, every page; an upload's own entry is ["upload", id]. */
   uploads: ["uploads"] as const,
 };
@@ -288,17 +287,6 @@ export function useUploadPages(enabled = true) {
         }),
       ),
     getNextPageParam: (last) => last.nextCursor ?? null,
-  });
-}
-
-/** What's free now, by GPU (ADR 0019): counts and prices, never a host. */
-export function useAvailability(enabled = true, liveEvery?: number) {
-  return useQuery({
-    queryKey: keys.availability,
-    enabled,
-    queryFn: () => data(api.GET("/v1/availability")),
-    // Read again on a timer only while the tab is visible (react-query pauses an interval in the background).
-    refetchInterval: liveEvery ?? false,
   });
 }
 

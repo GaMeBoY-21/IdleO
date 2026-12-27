@@ -1,5 +1,5 @@
 import type { SiteContext } from "../context";
-import { HOME_QUESTIONS, HOSTING_TODAY, HOST_SHARE, RENTING_TODAY, renterSteps } from "../marketing/content";
+import { HOME_QUESTIONS, HOSTING_TODAY, HOST_SHARE, RENTING_TODAY, RENTER_STEPS } from "../marketing/content";
 import {
   Actions,
   Developers,
@@ -51,7 +51,7 @@ export function Landing({ context }: { context: SiteContext }) {
           </p>
         </div>
       </section>
-      <Steps id="how" title="How it works" steps={renterSteps(context.services)} />
+      <Steps id="how" title="How it works" steps={RENTER_STEPS} />
       <section className={section} aria-labelledby="pick">
         <PriceTable
           apiUrl={context.apiUrl}

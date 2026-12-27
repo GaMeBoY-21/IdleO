@@ -129,7 +129,7 @@ export function CreateKey() {
           />
         </div>
         <p className="text-small text-ink-subtle">
-          Full access can book, stop and cancel sessions and revoke keys. Read only can only look.
+          Full access can start, stop and cancel sessions and revoke keys. Read only can only look.
         </p>
         {create.isError && <Banner tone="danger">{problemMessage(create.error)}</Banner>}
         {/* A key needs a fresh sign-in: a passkey here proves one, and the same request goes again. */}

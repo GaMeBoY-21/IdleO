@@ -3,7 +3,7 @@ import type { components } from "@/api/schema.gen";
 import { PageTitle } from "@/components/ui/Headers";
 import { buttonClasses } from "@/components/ui/Button";
 import { Tile, TileLabel, TileLink, type TileTone } from "@/components/ui/Tile";
-import { bookHref, sentence } from "@/lib/catalog";
+import { serviceHref, sentence } from "@/lib/catalog";
 import { SERVICE_ICONS } from "@/lib/service-icons";
 
 type Service = components["schemas"]["ServiceResponse"];
@@ -14,13 +14,13 @@ export function serviceTone(index: number): TileTone {
 }
 
 /**
- * The first service, as the tall tile: its icon, its name and what you bring. It opens Book at it. The catalog
+ * The first service, as the tall tile: its icon, its name and what you bring. It opens the GPUs that can run it. The catalog
  * decides which service is first, so a different one is a change there.
  */
 export function MainServiceTile({ service }: { service: Service }) {
   const Icon = SERVICE_ICONS[service.icon];
   return (
-    <TileLink href={bookHref(service.id)} tone={serviceTone(0)} className="row-span-2">
+    <TileLink href={serviceHref(service.id)} tone={serviceTone(0)} className="row-span-2">
       <Icon aria-hidden="true" className="size-7.5" strokeWidth={1.6} />
       <span className="flex flex-col gap-1">
         <span className="text-section break-words">{service.name}</span>
@@ -36,7 +36,7 @@ export function WideServiceTile({ service, index = 1 }: { service: Service; inde
   const tone = serviceTone(index);
   return (
     <TileLink
-      href={bookHref(service.id)}
+      href={serviceHref(service.id)}
       tone={tone}
       className="col-span-2 flex-row items-center justify-between gap-2"
     >
@@ -77,7 +77,7 @@ export function QuestionTile({ services, newcomer = false }: { services: Service
           return (
             <Link
               key={service.id}
-              href={bookHref(service.id)}
+              href={serviceHref(service.id)}
               className={buttonClasses(index === 0 && !newcomer ? "primary" : "secondary", true)}
             >
               <Icon aria-hidden="true" className="size-5" strokeWidth={1.75} />

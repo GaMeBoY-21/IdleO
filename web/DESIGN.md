@@ -2,7 +2,7 @@
 
 The standard every screen is checked against, now and later. Numbers, not adjectives: if a screen breaks a rule here, the screen is wrong, or this file changes first, with the product owner's say.
 
-The look is **the IdleO system** (ADR 0060, which supersedes ADR 0043's Night Shift): Linear's structure (`design-reference/linear.md`) with IdleO's identity. A surface ladder, hairline borders instead of shadows, compact controls, quiet type with negative tracking on headings, and a single accent, volt, used sparingly. It is not Linear's name, its fonts or its lavender. It comes in two themes with one layout: dark, the default, and light, which follows the device. Requesting a GPU like a ride (ADR 0021's behaviour) is unchanged.
+The look is **the IdleO system** (ADR 0060, which supersedes ADR 0043's Night Shift): Linear's structure (`design-reference/linear.md`) with IdleO's identity. A surface ladder, hairline borders instead of shadows, compact controls, quiet type with negative tracking on headings, and a single accent, volt, used sparingly. It is not Linear's name, its fonts or its lavender. It comes in two themes with one layout: dark, the default, and light, which follows the device. Renters pick the exact GPU they rent (ADR 0087).
 
 The tokens below live in code in one place, `web/src/design/tokens.ts` (the brand's name and wordmark in `web/src/brand/brand.ts`, so the brand stays one change), and Tailwind's theme and the fonts are built from them (`web/scripts/tokens-css.ts`). Nothing outside that file names a colour, a size or a duration; a lint rule refuses raw colours and arbitrary values.
 
@@ -23,8 +23,8 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 | --- | --- | --- |
 | Sign-in, welcome | Phone | Laptop |
 | Home (what's running, credit, what to run) | Phone | Laptop |
-| Book | Laptop | Phone |
-| Session: finding, found, live, done | Phone | Laptop |
+| GPUs, comparing them, one GPU, renting it | Laptop | Phone |
+| Session: starting, live, done | Phone | Laptop |
 | All sessions | Phone | Laptop |
 | Credit history | Phone | Laptop |
 | Hosting: the tab, one machine, price and limits, sessions it ran, earnings | Phone | Laptop |
@@ -32,9 +32,9 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 
 ## Principles
 
-1. **One question per screen, one obvious next step.** A screen asks one thing in big type ("What do you want to run?") and has at most one primary button (volt with canvas text; `primary`): its next step. A screen that only shows information may have none. Two primary buttons on one screen is a bug. The volt button inside the "Your request" card is that screen's one primary.
-2. **Requesting is like a ride.** The renter says what to run and gives their data, then presses "Request a GPU". We match the best free GPU that fits, right now; they never choose a GPU or type a price. They see the price range and an estimate before they request, and pay the matched GPU's price by the minute.
-3. **Money is always exact and always visible where it matters:** credit, the price before requesting, the cost so far while a session runs, and the final charge.
+1. **One question per screen, one obvious next step.** A screen asks one thing in big type ("What do you want to run?") and has at most one primary button (volt with canvas text; `primary`): its next step. A screen that only shows information may have none. Two primary buttons on one screen is a bug. The one exception is a list of GPUs, where every free one has its own **Rent** in volt, and nothing else there is volt; on the page that rents one, "Rent this GPU" is its one primary.
+2. **Renters pick their GPU** (ADR 0087, which replaces ADR 0021's ride). They see the GPUs that are online, compare them, choose one and rent it. They get exactly that one at the price they saw, or are told plainly that it's gone and shown others: never another in its place without a yes. A figure nobody measured or reported says so ("Not measured", "Not reported") and is never guessed, and nothing on a card says whose laptop it is.
+3. **Money is always exact and always visible where it matters:** credit, the price before renting, the cost so far while a session runs, and the final charge.
    - Money is formatted from whole minor units in its own currency, grouped as the reader's language does (₹1,23,456.78 in India), never through floating point.
    - There is one formatting function in the whole app, `formatMoney` in `web/src/lib/money.ts`. It refuses anything that isn't a whole number of minor units, and writes the account's currency unless it's given another.
    - Money is always shown in tabular figures, so digits line up and don't jitter as they change.
@@ -182,18 +182,18 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 - **Spacing is a 4 px base:** 4, 8, 12, 16, 24, 32, 48, 96 px. Padding, margins and gaps stay on the 4/8 px grid and a lint rule (`idleo/design-tokens`) refuses the off-grid half steps (2, 6, 10, 12, 14, 18, 20 px and the rest) there; they stay only for heights and line heights. A button's side padding is 16 px (`px-button`). Larger steps for widths, heights and skeletons are the scale's own: 128 to 384 px.
   - Between sections: 24 to 32 px in the app, 96 px on the website; between a card's title and its content: 16 px; between options: 8 px.
 - **Heights:** buttons and inputs 32 px (`min-h-control`); 40 px for the large button at the foot of a flow; the top bar 48 px; table rows 36 to 40 px. On a touch screen (`pointer-coarse`) every control is 44 px (`touch`), so a thumb always has its target, WCAG 2.5.8; what is drawn smaller (a text link on its own, a sort button) has the rest of its 44 px unseen around it (`src/design/touch.css`).
-- **Named sizes:** the finding ring 88 px on a 168 px disc (`finding-ring`, `finding`); the log panel at least 384 px (`panel`); Book's price beside its GPU card 112 px on a laptop (`price`), so it never moves as it arrives; the website's framed pictures use the same components as the app.
+- **Named sizes:** the log panel at least 384 px (`panel`); the website's framed pictures use the same components as the app.
 - **The layout:**
 
 | Width | Layout | Margin |
 | --- | --- | --- |
-| Up to 767 px (phone) | One column of cards; a 48 px header and a docked 56 px bottom tab bar of the five most used destinations and "More"; Book and the session are full-screen flows with a back button | 16 px |
+| Up to 767 px (phone) | One column of cards; a 48 px header and a docked 56 px bottom tab bar of the five most used destinations and "More"; renting a GPU and the session are full-screen flows with a back button | 16 px |
 | 768 px and up (tablet, small laptop) | The left sidebar and the 48 px top bar; the same cards, wider | 32 px |
 | 1200 px and up (laptop) | The sidebar and a twelve-column grid, content at most 1440 px on the renter and host sites (1360 inside its padding), centred in the space beside the sidebar, the same on every page (full width in the console) | 40 px |
 
-- **Navigation:** each site has its own (ADR 0058, `src/sites/<site>/site.ts`). The renter app: Home, Book a GPU, Sessions, My files and Credit. The host site: Home, Laptops, Earnings, Payouts and Help. Neither has the other's screens; the account menu has one quiet link to the other ("Earn with your laptop", "Rent a GPU").
+- **Navigation:** each site has its own (ADR 0058, `src/sites/<site>/site.ts`). The renter app: Home, GPUs, Sessions, My files and Credit. The host site: Home, Laptops, Earnings, Payouts and Help. Neither has the other's screens; the account menu has one quiet link to the other ("Earn with your laptop", "Rent a GPU").
   - **Laptop and tablet:** a **left sidebar**, 240 px wide (collapsible to 56 px of icons, remembered per browser), on `surface-1` with a hairline on its right: the lit-i wordmark and the collapse button at the top, then the site's destinations (32 px rows, each with its Lucide icon at 16 px), and at the foot the account: its avatar and name, opening a menu of Account, Appearance (Match my device, Light, Dark), the other site and Sign out. The current item goes up to `surface-3` with ink text and a 2 px ink bar at its edge; every row has a 150 ms hover. A local build says so in one quiet line above the account (the development runner's note); no other build has it. A **top bar** of 48 px runs over the content: breadcrumbs on the left; on the right the site's figure (the renter's credit), the command palette with its hint (⌘K or Ctrl K: every page of the site, by name) and the bell.
-  - **Phone (under 768 px):** the sidebar becomes a **bottom tab bar** on `surface-1`, 56 px tall and docked to the edge with a hairline over it: the site's five destinations and "More", which opens the account, the other site and Sign out. The current one is in the ink colour, the others in `ink-subtle`. Book and the session screen are flows: on a phone they are full screen with their own back button.
+  - **Phone (under 768 px):** the sidebar becomes a **bottom tab bar** on `surface-1`, 56 px tall and docked to the edge with a hairline over it: the site's five destinations and "More", which opens the account, the other site and Sign out. The current one is in the ink colour, the others in `ink-subtle`. Renting a GPU and the session screen are flows: on a phone they are full screen with their own back button.
   - A laptop and its price and limits, adding one and approving a link are flows on the host site's phone layout, with their own back button; its home and its earnings keep the bar.
 - **Switches** are 24 px tall (28 px on a touch screen), a whole target; on is ink, never volt.
 
@@ -209,7 +209,7 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 - **Large** (`large`): 40 px, the one at the foot of a flow.
 - **Chips and segmented tabs** are pills; the chosen one goes up the ladder. A pressed button that's waiting shows a small spinner inside it.
 - **Disabled** is plainly off, whatever the variant: `surface-2` with `ink-tertiary` text, never a faded volt. One that can't be pressed says why on hover and on focus (`why`: it stays focusable, `aria-disabled`, and the reason is its description).
-- **Never a red error where there's a fix:** the fix is the action. Short of credit, "Request a GPU" becomes "Add ₹5.40 credit", which opens Credit and comes back to the booking as it was left. Red is for real failures.
+- **Never a red error where there's a fix:** the fix is the action. Short of credit, "Rent this GPU" becomes "Add ₹5.40 credit", which opens Credit and comes back to it as it was left. Red is for real failures.
 - **Inputs** are `surface-1` with a `control` border and, on focus, the volt ring.
 
 ## Motion
@@ -219,9 +219,8 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 - **One easing curve**, ease-out: `cubic-bezier(0, 0, 0.2, 1)`.
 - **What moves:** opacity and small translations (at most 8 px) of things appearing or leaving; colour on hover and press; the skeleton's shimmer.
 - **A card that is a link goes up one step of the ladder on hover** (`tile-motion`). Nothing lifts or scales.
-- **The continuous motions** are the two below, both 2 seconds, and stop under reduced motion:
+- **The one continuous motion** takes 2 seconds and stops under reduced motion:
   - **the running pulse:** while a session is `RUNNING`, the dot beside its state pulses its opacity;
-  - **the finding ring:** while we find a GPU, the large ring breathes (a little smaller and fainter, then back).
   - No other decorative motion.
 - **What never moves:** money figures (they change in place, never count up), page layout, and anything the person is reading or about to tap.
 - **`prefers-reduced-motion: reduce` removes all non-essential motion:** no translations, no shimmer, no pulse. Changes are instant; only focus and state colours remain.
@@ -238,7 +237,7 @@ Every view that shows data designs four states before it's built:
 | State | What it shows |
 | --- | --- |
 | **Loading** | A skeleton with the shape of the content: same cards, same heights, no text. No spinner. |
-| **Empty** | Why it's empty and what to do: "No sessions yet. Book a GPU to run your first one." With the one next step as the primary action. |
+| **Empty** | Why it's empty and what to do: "No sessions yet. Pick a GPU to run your first one." With the one next step as the primary action. |
 | **Error** | What happened, in a sentence, plus a Retry button: "We couldn't load your sessions. Check your connection and try again." Never a raw status code. |
 | **Partial or stale** | The data it has, plus one line at the top: "Couldn't refresh. Showing figures from 12:04. Retrying…" Stale money is never presented as current, and nothing says "Live" while it's stale. |
 
@@ -290,8 +289,10 @@ Both Homes, earnings, payouts and the console's control room: what matters now f
 ### Workspace
 
 Booking, a live session, messages, one laptop, one user: from 1200 px the page is the window's height under the header and its panels scroll on their own (`.workspace`). Shorter content is as tall as itself.
-- **Book** is the services first, then a service's questions in one frame a step, made from its template (ADR 0022), with "Your request" beside them: each answer, the GPU it needs and the price, the hold, and "Request a GPU". On a phone the request is held at the foot. A model too big for any GPU here says so; it never says "No GPU free".
-- **A session** follows its state: finding is one band with the ring and what was asked for; running is a band (time, cost and what it stops at, Stop session) over the GPU's figures and the log; ended is what it made and what it cost, with Run again, and the log open beside it. Nothing is drawn that the log or the session doesn't carry.
+- **GPUs** is what's online now, as cards three or four across on a laptop: the GPU's name large, its memory and price next, one quiet line of its speed, reliability and internet, "Free now", and Rent; or the same as a table. The filters are one row, the rest behind "More filters"; with eight laptops or fewer there is only sorting and "Free now", because a filter that hides one of six helps nobody. Up to three compare side by side, the best of each row with a tick and in weight, and a missing figure never counted as a loss. With nothing online it says so, shows the kinds of GPU we take, and offers to tell the renter once when one is free.
+- **One GPU** is everything known about it, what it can run and why it can't run the rest, what 1, 4 and 12 hours cost, and Rent. On a phone the price and Rent come before the details.
+- **Renting it** keeps the GPU in view with its price; beside it, what to run (only what fits it), then that template's questions in one frame a step (ADR 0022), the budget, and whether to move if its laptop goes offline. On a phone the GPU and "Rent this GPU" are held at the foot. If it goes, or its price rises, while the renter is there, the page says so before they press, shows others, and keeps every file and answer. Looking and uploading hold nothing.
+- **A session** follows its state: starting is one band, "Starting on" the GPU they picked, with the real steps as they happen, and no ring or guess at progress; running is a band (time, cost and what it stops at, Stop session) over the GPU's figures and the log; ended is what it made and what it cost, with Run again, and the log open beside it. Nothing is drawn that the log or the session doesn't carry.
 - **One laptop** has its state, its figures in a strip, what it's running now, and rows to its price, its sessions and its settings. "Status unknown" is never "offline". Pausing says that a session running is finished first. What was earned so far is read from the server, never counted up on the page.
 
 ### Records
@@ -302,7 +303,7 @@ A console table's rows are 36 px, one line on one middle line; a row of more lin
 
 ## The phone action bar
 
-On a phone, a screen whose next step is used while watching something (Stop session while it runs, Cancel request while finding, Download outputs or Try again once it ends) puts that action at the foot of the screen, in a bar over the tab bar's place. It takes its own place at the end of the page, so it covers nothing and nothing moves when it appears. It holds that one action, a second at most, and a line under it.
+On a phone, a screen whose next step is used while watching something (Stop session while it runs, Cancel request while starting, Download outputs or Try again once it ends) puts that action at the foot of the screen, in a bar over the tab bar's place. It takes its own place at the end of the page, so it covers nothing and nothing moves when it appears. It holds that one action, a second at most, and a line under it.
 
 ## Components
 
@@ -388,13 +389,13 @@ One verb for each action, on every site, in buttons, menus and confirms. A butto
 
 ## Voice
 
-Short, plain sentences. Second person ("your credit"), active voice, no exclamation marks. Copy follows the reference screens: "What do you want to run?", "Request a GPU", "Finding your GPU", "GPU found", "Best free GPU for this job".
+Short, plain sentences. Second person ("your credit"), active voice, no exclamation marks. Copy follows the reference screens: "What do you want to run?", "Rent this GPU", "Starting on RTX 4060 Laptop", "Free now", "Not measured".
 
 **The core words, and never a synonym for them:**
 
 | Word | Means | Never say |
 | --- | --- | --- |
-| **service** | Something you can run ("Fine-tune a model"): a card on Home, a choice in Book | product, app, tool |
+| **service** | Something you can run ("Fine-tune a model"): a card on Home, a choice when renting a GPU | product, app, tool |
 | **template** | One way to run a service: the image and its settings | image, recipe, preset, environment |
 | **session** | One booked run of a template on a host's GPU | job, run, instance, rental, task |
 | **credit** | Money in the renter's account, in its currency | balance, funds, wallet, money, coins |

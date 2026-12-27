@@ -5,17 +5,33 @@ import { gpuName, withArticle } from "@/lib/gpu";
 
 type Catalog = components["schemas"]["TemplateList"];
 
+/** Whether its first laptop went away and it's being moved to a similar one. */
+export const isMoving = (session: Pick<Session, "state" | "events">): boolean =>
+  (session.state === "REQUESTED" || session.state === "MATCHED") &&
+  session.events.some((event) => event.state === "HOST_LOST");
+
 /**
- * What a live session is doing, in a few words: "Fine-tuning", "Finding your GPU". Home's running bar and the
+ * "Starting on RTX 4060 Laptop": the GPU the renter picked, or the one it's on. A booking that left the choice to us (the
+ * command line's, the SDK's) has none until a laptop takes it.
+ */
+function startingOn(session: Session): string {
+  if (isMoving(session)) {
+    return "Looking for a similar GPU";
+  }
+  const gpu = session.state === "PROVISIONING" ? (session.gpu ?? session.picked) : session.picked;
+  return gpu ? `Starting on ${gpuName(gpu.model)}` : "Finding a free GPU";
+}
+
+/**
+ * What a live session is doing, in a few words: "Fine-tuning", "Starting on RTX 4060 Laptop". Home's running bar and the
  * session screen's state both say it this way.
  */
 export function headline(session: Session, catalog: Catalog): string {
   switch (session.state) {
     case "REQUESTED":
     case "MATCHED":
-      return "Finding your GPU";
     case "PROVISIONING":
-      return "GPU found";
+      return startingOn(session);
     case "HOST_LOST":
       return "Moving to another GPU";
     case "FINISHING":

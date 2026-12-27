@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * The renter's credit, as the card (approved reference `AppHome`): what they can spend now, from the server
- * and never counted on the client. It opens Credit. Without a book-again tile beside it, it is wide.
+ * and never counted on the client. It opens Credit. Without a run-again tile beside it, it is wide.
  */
 export function CreditTile({ wallet, wide }: { wallet: UseQueryResult<Wallet>; wide: boolean }) {
   return (

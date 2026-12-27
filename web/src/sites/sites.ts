@@ -122,6 +122,8 @@ export const OWNED: Record<SiteName, readonly string[]> = {
   app: [
     "src/features/home/",
     "src/features/book/",
+    "src/features/gpus/",
+    "src/api/gpus.ts",
     "src/features/session/",
     "src/features/sessions/",
     "src/features/files/",

@@ -12,13 +12,8 @@ import { formatBytes } from "@/lib/bytes";
  *  MB, which every card has. */
 export const GPU_CLASSES_GB: readonly number[] = classesGb;
 export const classMb = (gb: number) => gb * mbPerGb;
-/** The smallest class: a job that needs less fits any GPU here. */
-export const SMALLEST_MB = classMb(GPU_CLASSES_GB[0]!);
 /** The most memory any GPU here has: above this, nothing fits. */
 export const BIGGEST_MB = classMb(GPU_CLASSES_GB[GPU_CLASSES_GB.length - 1]!);
-
-/** The sizes whose memory the laptop's own screen takes a noticeable part of: the booking says so (ADR 0085). */
-export const isSmallCard = (mb: number) => mb < classMb(8);
 
 const GIB = 1024 ** 3;
 

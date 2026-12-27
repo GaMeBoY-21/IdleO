@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { aboutRuntime, bookHref, offeredServices, serviceOf } from "@/lib/catalog";
+import { aboutRuntime, serviceHref, offeredServices, serviceOf } from "@/lib/catalog";
 import { data, session } from "@/test/fixtures";
-import { BookAgainTile, latestSetup } from "./BookAgain";
+import { RunAgainTile, latestSetup } from "./RunAgain";
 import { RunningTile } from "./RunningTile";
 import { MainServiceTile, QuestionTile, WideServiceTile } from "./ServiceTiles";
 
@@ -28,7 +28,7 @@ describe("the catalog", () => {
   it("finds a template's service, and links Book to it", () => {
     expect(serviceOf(catalog, "run-python")?.id).toBe("run-code");
     expect(serviceOf(catalog, "gone")).toBeUndefined();
-    expect(bookHref("run-code", "run-python")).toBe("/book/?service=run-code&template=run-python");
+    expect(serviceHref("run-code", "run-python")).toBe("/browse/?service=run-code&template=run-python");
   });
 
   it("says a typical runtime roughly", () => {
@@ -50,9 +50,9 @@ describe("Home", () => {
     expect(tile).toHaveTextContent("₹3.42 so far");
   });
 
-  it("says a session that's still finding its GPU costs nothing yet", () => {
+  it("says a session that's still starting costs nothing yet", () => {
     render(<RunningTile session={data.finding} catalog={catalog} />);
-    expect(screen.getByRole("link")).toHaveTextContent("Finding your GPU");
+    expect(screen.getByRole("link")).toHaveTextContent("Starting on RTX 4080 Laptop");
     expect(screen.getByRole("link")).toHaveTextContent("Nothing is charged until it runs");
   });
 
@@ -66,8 +66,8 @@ describe("Home", () => {
     );
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual([
-      "/book/?service=fine-tune",
-      "/book/?service=run-code",
+      "/browse/?service=fine-tune",
+      "/browse/?service=run-code",
     ]);
     expect(tiles[0]).toHaveTextContent("Fine-tune a modelA model on your data");
   });
@@ -76,28 +76,28 @@ describe("Home", () => {
     render(<QuestionTile services={offeredServices(catalog)} />);
     expect(screen.getByRole("heading", { name: "What do you want to run?" })).toBeInTheDocument();
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/book/?service=fine-tune",
-      "/book/?service=run-code",
+      "/browse/?service=fine-tune",
+      "/browse/?service=run-code",
     ]);
   });
 
   it("offers the last setup that ended, with how long it ran", () => {
     const setup = latestSetup(data.asha.sessions, catalog);
     expect(setup).toBeDefined();
-    render(<BookAgainTile session={setup!} name={templateName(setup!.templateId)} />);
+    render(<RunAgainTile session={setup!} name={templateName(setup!.templateId)} />);
     const tile = screen.getByRole("link");
-    expect(tile).toHaveTextContent("Book again");
+    expect(tile).toHaveTextContent("Run again");
     expect(tile).toHaveTextContent("Fine-tune your model (LoRA) · 6 min 10 s");
-    expect(tile.getAttribute("href")).toMatch(/^\/book\/\?template=qlora-finetune&from=/);
+    expect(tile.getAttribute("href")).toMatch(/^\/browse\/\?template=qlora-finetune&from=/);
   });
 
-  it("never offers to book again a service that isn't offered, such as the test jobs", () => {
+  it("never offers to run again a service that isn't offered, such as the test jobs", () => {
     const echoes = data.asha.sessions.filter((session) => session.templateId === "echo-input");
     expect(echoes.length).toBeGreaterThan(0);
     expect(latestSetup(echoes, catalog)).toBeUndefined();
   });
 
-  it("offers nothing to book again to a new renter", () => {
+  it("offers nothing to run again to a new renter", () => {
     expect(latestSetup([], catalog)).toBeUndefined();
   });
 });

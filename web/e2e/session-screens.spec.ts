@@ -111,10 +111,16 @@ test.describe("a session", () => {
       await expect(page.locator('[data-stop="data"]')).toContainText(words("4.2 GB · 10 files"));
     } else {
       await expect(
-        page.getByRole("listitem").filter({ hasText: words("Your model · 4.2 GB · 9 files") }),
+        page
+          .getByRole("listitem")
+          .filter({ hasText: words("Your model · 4.2 GB · 9 files") })
+          .last(),
       ).toBeVisible();
       await expect(
-        page.getByRole("listitem").filter({ hasText: words("Your training data · 68 KB") }),
+        page
+          .getByRole("listitem")
+          .filter({ hasText: words("Your training data · 68 KB") })
+          .last(),
       ).toBeVisible();
     }
     await expectAccessible(page);
@@ -167,22 +173,22 @@ test.describe("a session", () => {
     await inState(page, "FINISHING");
   });
 
-  test("finding its GPU", async ({ page }, info) => {
+  test("starting on its GPU", async ({ page }, info) => {
     await fakeApi(page, api(data.finding));
     await signIn(page, "asha", open(data.finding));
     await inState(page, "REQUESTED");
     if (onPhone(info)) {
-      await expect(page.getByText(words("File to echo · 46 MB"))).toBeVisible();
+      await expect(page.locator('[data-stop="data"]')).toContainText(words("46 MB"));
     } else {
       await expect(region(page, "request-title")).toContainText(words("dataset.jsonl"));
     }
-    await expect(page.getByText(words("Nothing is charged until it runs")).first()).toBeVisible();
+    await expect(page.getByText(words(/Nothing is charged until it runs/)).first()).toBeVisible();
     await expect(page.getByTestId("cancel-request")).toBeVisible();
     await expectAccessible(page);
-    await capture(page, info, "session-finding");
+    await capture(page, info, "session-starting");
   });
 
-  test("cancelled while finding its GPU: nothing charged", async ({ page }, info) => {
+  test("cancelled before it starts: nothing charged", async ({ page }, info) => {
     // On the real stack a free host takes a request within a second, so this is the screen's side; the control
     // plane's tests cancel in every state that can be cancelled.
     // A service that is offered (a test job isn't, and has no "Try again").
@@ -217,17 +223,17 @@ test.describe("a session", () => {
     await expect(page.getByText(words("Nothing was charged"))).toBeVisible();
     await expect(page.getByTestId("again")).toHaveAttribute("href", /template=qlora-finetune&from=/);
     await expectAccessible(page);
-    await capture(page, info, "session-cancelled-while-finding");
+    await capture(page, info, "session-cancelled-before-it-starts");
   });
 
-  test("its GPU found, starting", async ({ page }, info) => {
+  test("its laptop getting it ready", async ({ page }, info) => {
     await fakeApi(page, api(data.found));
     await signIn(page, "asha", open(data.found));
     await inState(page, "PROVISIONING");
-    await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(words("Starting on RTX 4080 Laptop"));
     await expect(page.getByTestId("cancel-request")).toBeVisible();
     await expectAccessible(page);
-    await capture(page, info, "session-found");
+    await capture(page, info, "session-getting-ready");
   });
 
   test("moved to another host", async ({ page }, info) => {

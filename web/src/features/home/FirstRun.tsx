@@ -4,15 +4,15 @@ import { askForCredit, useTopUps } from "@/api/top-ups";
 import type { components } from "@/api/schema.gen";
 import { Button } from "@/components/ui/Button";
 import { Checklist, type Step } from "@/components/ui/Checklist";
-import { bookHref } from "@/lib/catalog";
+import { serviceHref } from "@/lib/catalog";
 import { lazy, Suspense } from "react";
 import { SAMPLE_TEMPLATE, sampleLabel } from "./sample-template";
 
-// Only a new renter's checklist draws it, so its code (Book's request) is a chunk of its own, never in Home's first load.
+// Only a new renter's checklist draws it, so its code (renting's request) is a chunk of its own, never in Home's first load.
 const SampleJob = lazy(() => import("./SampleJob").then((module) => ({ default: module.SampleJob })));
 
 /** The CUDA test: the job a new renter runs first, which proves a GPU reaches their container. */
-export const FIRST_JOB = bookHref("diagnostics", SAMPLE_TEMPLATE);
+export const FIRST_JOB = serviceHref("diagnostics", SAMPLE_TEMPLATE);
 
 /**
  * A new renter's first run (ADR 0058): accept the Terms, have credit (the free credit counts), run a first test job, in

@@ -18,9 +18,10 @@ The web app's sites (ADR 0058), one workspace built once per site: the renter ap
 | Path | Screen |
 | --- | --- |
 | `/` | Home: starting a session, credit and this month, the recent sessions (a live one first), and the code snippet |
-| `/book/` | Book: the services, then a service's own screen made from its template (`?service=…&template=…`): its numbered inputs and questions, the budget, Advanced, and "Your request" with the best free GPU, its price and "Request a GPU" (web/DESIGN.md "Workspace"); Book again and Run again add `&from=<session id>` |
+| `/browse/` | GPUs: every GPU online the renter may rent, as cards or a table, sorted and filtered (the address holds it all); `?id=…` one GPU, `?view=compare&compare=…` up to three side by side. `&service=…&template=…&from=…` carry what the renter wants to run, and only the GPUs that can run it are shown. `/book/` redirects here (`src/sites/app/paths.ts`) |
+| `/start/?gpu=…` | Renting that GPU: what to run on it, then that template's questions, the budget, Advanced and "Rent this GPU", with the GPU and its price in view (web/DESIGN.md "Workspace"); Run again adds `&from=<session id>` |
 | `/files/` | My files: the renter's uploads, to use again or delete |
-| `/session/?id=…` | One session, following its state like a ride: finding its GPU, GPU found, running (timer, cost against the cap, the GPU's use and temperature, checkpoint, logs), then done with its outputs, or why it ended |
+| `/session/?id=…` | One session, following its state: starting on its GPU, running (timer, cost against the cap, the GPU's use and temperature, checkpoint, logs), then done with its outputs, or why it ended |
 | `/sessions/` | All sessions, active or ended (`?show=ended`), a page at a time |
 | `/credit/` | Credit and its history |
 | Every screen of every site | One of the six patterns of web/DESIGN.md ("The six patterns"): Reading, Settings, Forms, Lists, Overview, Workspace |
@@ -29,7 +30,7 @@ The web app's sites (ADR 0058), one workspace built once per site: the renter ap
 | `/admin/…` | The admin console (ADR 0027, docs/runbooks/admin.md), on the admin site alone (admin.idleo.in; the renter app's old `/admin/` addresses redirect there): its frame one chunk and each screen another, and none of it in the other sites' builds. Setting up the authenticator and the code check, then Dashboard, Users, Hosts, Sessions, Review queue, Money, Invites and the Audit log (`/admin/users/?id=…` and the like open one record). Every action asks why in one sheet. Anyone who isn't an admin sees "We can't find that page" |
 
 How they're built, in short:
-- **A service's booking screen is generated** from its template in the catalog (`src/features/book/steps.ts`, `params.ts`), never written per service.
+- **What renting asks is generated** from the template in the catalog (`src/features/book/steps.ts`, `params.ts`), never written per service.
 - **Session state lives only in the query cache.** The session screen's event stream (`src/api/useLiveSession.ts`) and the lists' polling write it there (`writeSession`); it polls only while the stream is down.
 - **Uploads go straight to storage** in parts (`src/features/upload/upload.ts`), a folder of files or one, each part's ETag remembered in IndexedDB so the same files chosen again carry on where they stopped (`upload-resume.ts`); the build needs storage's origin for its Content Security Policy (`VITE_STORAGE_URL`).
 - **Every problem type and every way a session can end has words:** `src/lib/problems.ts` (checked against `../api/problems.json`) and `src/lib/labels.ts` (checked against the control plane's and the agent's sources).

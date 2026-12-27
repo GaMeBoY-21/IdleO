@@ -148,7 +148,6 @@ ${Object.entries(radii)
   --container-lede: ${px(layout.lede)};
   --container-menu: ${px(layout.menu)};
   --container-narrow: ${px(layout.narrow)};
-  --container-price: ${px(layout.price)};
   --container-amount: ${layout.amount};
   --container-payout: ${layout.payout};
   --ease-enter: ${motion.easing.enter};
@@ -158,7 +157,6 @@ ${Object.entries(radii)
   --duration-large: ${motion.durations.large}ms;
   --default-transition-timing-function: ${motion.easing.enter};
   --animate-pulse: idleo-pulse ${motion.pulse}ms ease-in-out infinite;
-  --animate-breathe: idleo-breathe ${motion.pulse}ms ease-in-out infinite;
 }
 
 @theme inline {

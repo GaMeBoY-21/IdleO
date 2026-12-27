@@ -20,9 +20,9 @@ describe("an account without an invite code", () => {
   });
 
   it("stays where it is when it's already there", () => {
-    window.history.replaceState(null, "", "/invite/?next=%2Fbook%2F");
+    window.history.replaceState(null, "", "/invite/?next=%2Fbrowse%2F");
     sendToInviteStep(inviteRequired());
-    expect(window.location.search).toBe("?next=%2Fbook%2F");
+    expect(window.location.search).toBe("?next=%2Fbrowse%2F");
   });
 
   it("leaves every other error alone", () => {
@@ -33,9 +33,9 @@ describe("an account without an invite code", () => {
   });
 
   it("is taken to choose a username when it has none (ADR 0077), and brought back after", () => {
-    window.history.replaceState(null, "", "/book/");
+    window.history.replaceState(null, "", "/browse/");
     expect(sendToInviteStep(ApiError.of(403, { type: "/problems/username-required" }))).toBe("/username/");
-    expect(window.location.pathname + window.location.search).toBe("/username/?next=%2Fbook%2F");
+    expect(window.location.pathname + window.location.search).toBe("/username/?next=%2Fbrowse%2F");
   });
 
   it("is waiting from then on, whatever the cache said", async () => {

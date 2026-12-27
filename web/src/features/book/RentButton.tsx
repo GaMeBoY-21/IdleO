@@ -12,36 +12,42 @@ import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { problemMessage } from "@/lib/problems";
 import { siteLink } from "@/lib/site-links";
+import { fieldOf } from "./params";
 import type { QuoteState } from "./useQuote";
 
-const settingsRefused = (error: unknown) =>
-  error instanceof ApiError && error.type === "/problems/validation-failed";
+/** Refused for answers this screen asks for, which say so themselves; anything else is said at the button. */
+export const settingsRefused = (error: unknown) =>
+  error instanceof ApiError &&
+  error.type === "/problems/validation-failed" &&
+  error.errors.some((each) => fieldOf(each.field) !== null);
+
+/** Why this GPU can't be rented as things stand; null when it can. */
+export type Blocked = "gone" | "price" | "too-big" | null;
 
 /**
- * "Request a GPU", the screen's one primary button, and the line under it: what's held while it runs and the credit
- * there is, both from the quote (docs/design/redesign/book-finetune-laptop.html). It waits, saying why, while an
- * upload is going ("Waiting for your upload… 64%"), while no GPU is free, when the credit is short (both figures),
- * and for good when no GPU here has the memory the model needs. With answers still to give it can be pressed, and
- * pressing points at them. Above the button, the two things a renter should know before sending anything (ADR 0038): a
- * host is a person at home, so no secret data, and the Terms say what isn't allowed (their words are the lawyer's, only
- * linked here). It sits above so the line under the button, which can wrap once the quote arrives, has nothing below it to
- * move.
+ * "Rent this GPU", the screen's one primary button, and the line under it: what's held while it runs and the credit
+ * there is, both from the quote. It waits, saying why, while an upload is going ("Waiting for your upload… 64%"), while the
+ * GPU can't be rented (it went, its price went up, the model doesn't fit it) and when the credit is short (both figures).
+ * With answers still to give it can be pressed, and pressing points at them. Above the button, the two things a renter
+ * should know before sending anything (ADR 0038): a host is a person at home, so no secret data, and the Terms say what
+ * isn't allowed (their words are the lawyer's, only linked here). It sits above so the line under the button, which can wrap
+ * once the quote arrives, has nothing below it to move.
  */
-export function RequestButton({
+export function RentButton({
   quote,
   uploadingPercent,
-  tooBig,
+  blocked,
   busy,
   error,
-  onRequest,
+  onRent,
   laptop,
 }: {
   quote: QuoteState | null;
   uploadingPercent: number | null;
-  tooBig: boolean;
+  blocked: Blocked;
   busy: boolean;
   error: unknown;
-  onRequest: () => void;
+  onRent: () => void;
   laptop: boolean;
 }) {
   const [pathname] = useLocation();
@@ -51,26 +57,23 @@ export function RequestButton({
   // Short of credit isn't a dead end (web/DESIGN.md "Buttons"): the button becomes the fix, which comes back here. While
   // no credit can be added (ADR 0070) there's nothing to press, and the line under it says whom to ask.
   const topUps = useTopUps();
-  const canAdd = short && topUps === "open";
+  const canAdd = blocked === null && short && topUps === "open";
   const more = quoted && short ? Math.max(0, quoted.holdPaise - quoted.availablePaise) : 0;
   const here = `${pathname}${search ? `?${search}` : ""}`;
   const waiting =
-    tooBig ||
+    blocked !== null ||
     short ||
     uploadingPercent !== null ||
     quote?.kind === "loading" ||
-    quote?.kind === "none-free" ||
     (quote?.kind === "error" && !settingsRefused(quote.error));
 
   let line: ReactNode;
-  if (tooBig) {
-    line = "No GPU here has that much memory, so this can't be requested.";
+  if (blocked !== null) {
+    line = WHY[blocked];
   } else if (quote === null || (quote.kind === "error" && settingsRefused(quote.error))) {
     line = "Answer the questions to see what's held while it runs.";
   } else if (quote.kind === "loading") {
     line = <SkeletonLine size={laptop ? "small" : "caption"} width="w-3/4" />;
-  } else if (quote.kind === "none-free") {
-    line = "No GPU is free right now. We look again every 15 seconds.";
   } else if (quote.kind === "error") {
     line = problemMessage(quote.error);
   } else if (short) {
@@ -94,8 +97,8 @@ export function RequestButton({
     <div className="flex flex-col gap-2">
       {error !== null && !settingsRefused(error) && <Banner tone="danger">{problemMessage(error)}</Banner>}
       <p className="text-caption text-ink-subtle">
-        The price is an hour&apos;s, charged by the minute while it runs. Hosts are people at home, so
-        don&apos;t send secret data. What isn&apos;t allowed is in{" "}
+        Charged by the minute, only while it runs. Hosts are people at home, so don&apos;t send secret data.
+        What isn&apos;t allowed is in{" "}
         <a href={siteLink("/terms/")} target="_blank" rel="noreferrer" className="underline">
           the Terms
         </a>
@@ -116,24 +119,20 @@ export function RequestButton({
           large
           data-testid="request"
           disabled={waiting}
-          why={waitingWhy(tooBig, uploadingPercent, quote, short)}
+          why={waitingWhy(blocked, uploadingPercent, quote, short)}
           busy={busy}
-          onClick={onRequest}
+          onClick={onRent}
         >
-          {uploadingPercent !== null ? (
+          {uploadingPercent !== null && blocked === null ? (
             <span className="tabular">Waiting for your upload… {uploadingPercent}%</span>
           ) : (
-            "Request a GPU"
+            "Rent this GPU"
           )}
         </Button>
       )}
       <div
         aria-live="polite"
-        className={cn(
-          "tabular",
-          laptop ? "min-h-5 text-small" : "min-h-4.5 text-caption",
-          tooBig ? "text-danger" : "text-ink-subtle",
-        )}
+        className={cn("tabular text-ink-subtle", laptop ? "min-h-5 text-small" : "min-h-4.5 text-caption")}
       >
         {line}
       </div>
@@ -141,27 +140,30 @@ export function RequestButton({
   );
 }
 
-/** Why "Request a GPU" can't be pressed yet, for its hover and focus. */
+const WHY: Record<NonNullable<Blocked>, string> = {
+  gone: "Nothing is rented or held. What you filled in is kept.",
+  price: "Say yes to the new price first.",
+  "too-big": "Your model needs more GPU memory than this one has.",
+};
+
+/** Why "Rent this GPU" can't be pressed yet, for its hover and focus. */
 function waitingWhy(
-  tooBig: boolean,
+  blocked: Blocked,
   uploadingPercent: number | null,
   quote: QuoteState | null,
   short: boolean,
 ): string | undefined {
-  if (tooBig) {
-    return "No GPU here has the memory this needs";
+  if (blocked !== null) {
+    return WHY[blocked];
   }
   if (uploadingPercent !== null) {
-    return "It can be requested once your upload has finished";
+    return "It can be rented once your upload has finished";
   }
   if (short) {
     return "You don't have enough credit for this";
   }
   if (quote?.kind === "loading") {
-    return "Finding the best free GPU";
-  }
-  if (quote?.kind === "none-free") {
-    return "No GPU is free right now";
+    return "Checking it's still free";
   }
   if (quote?.kind === "error") {
     return "The price couldn't be worked out";

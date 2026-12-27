@@ -22424,6 +22424,21 @@ components:
       - status
       - unlocked
       - unreadNotifications
+    MeasuredModel:
+      type: object
+      properties:
+        gpuMemoryGb:
+          type: integer
+          format: int32
+        model:
+          type: string
+        speed:
+          type: integer
+          format: int32
+      required:
+      - gpuMemoryGb
+      - model
+      - speed
     MessageOther:
       type: object
       properties:
@@ -23729,6 +23744,10 @@ components:
             $ref: "#/components/schemas/PublicClassAvailability"
         currency:
           type: string
+        measured:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasuredModel"
         sessionsRun:
           type: integer
           format: int64
@@ -23741,6 +23760,7 @@ components:
       - asOf
       - classes
       - currency
+      - measured
       - sessionsRun
     PublicClassAvailability:
       type: object

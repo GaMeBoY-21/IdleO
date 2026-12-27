@@ -6,20 +6,16 @@ import { Select, TextArea } from "@/components/ui/Inputs";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { countryName } from "@/lib/countries";
-import { currencySign, moneyStep } from "@/lib/money";
 import { region } from "@/lib/region";
 import { hoursAndMinutes, type BookValues } from "./form";
 import { ParamFields } from "./ParamFields";
-import { advancedParams, asksGpuMemory } from "./steps";
-import { classGigabytes, classMb, GPU_CLASSES_GB } from "./vram";
+import { advancedParams } from "./steps";
 
-/** The Advanced row's line: what's in it, "Learning rate, LoRA rank, time limit, the most per hour · defaults set". */
+/** The Advanced row's line: what's in it, "Learning rate, LoRA rank, time limit · defaults set". */
 export function advancedSummary(template: Template): string {
   const names = [
     ...advancedParams(template).map((param) => param.label),
-    ...(asksGpuMemory(template) ? [] : ["GPU memory"]),
     "time limit",
-    "the most per hour",
     "where it can run",
     "what it can reach",
   ];
@@ -48,24 +44,20 @@ function internetHint(template: Template, internet: BookValues["internet"]): str
 
 /**
  * "Advanced" (docs/design/redesign/book-finetune-laptop.html): one collapsed row, opened in place, holding every
- * advanced parameter with its default, GPU memory beyond what the job needs (unless it's asked as a question), the
- * most per hour (empty: we pick) and the time limit. It opens by itself when something in it needs fixing.
+ * advanced parameter with its default, where it can move to, what it can reach and the time limit. It opens by itself when something in it needs fixing.
  */
 export function Advanced({
   template,
-  neededMb,
   open,
   onToggle,
 }: {
   template: Template;
-  neededMb: number;
   open: boolean;
   onToggle: () => void;
 }) {
   const form = useFormContext<BookValues>();
   const { errors } = useFormState({ control: form.control });
   const runtimeError = errors.runtimeHours?.message ?? errors.runtimeMinutes?.message;
-  const more = GPU_CLASSES_GB.map(classMb).filter((mb) => mb > neededMb);
   const internet = form.watch("internet");
 
   return (
@@ -93,35 +85,9 @@ export function Advanced({
         {open && (
           <>
             {advancedParams(template).length > 0 && <ParamFields params={advancedParams(template)} />}
-            {!asksGpuMemory(template) && (
-              <Select
-                label="GPU memory"
-                hint="More than the job needs only narrows the GPUs that fit."
-                error={errors.vramMb?.message}
-                {...form.register("vramMb")}
-              >
-                <option value="">What it needs: {classGigabytes(neededMb)}</option>
-                {more.map((mb) => (
-                  <option key={mb} value={String(mb)}>
-                    At least {classGigabytes(mb)}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <Field
-              label={`The most per hour, in ${currencySign()} (optional)`}
-              type="number"
-              inputMode="decimal"
-              step={moneyStep()}
-              min={moneyStep()}
-              placeholder="We pick"
-              hint="Empty: the best free GPU. Set: only GPUs at this price or less."
-              error={errors.maxPerHour?.message}
-              {...form.register("maxPerHour")}
-            />
             <Select
               label="Where it can run"
-              hint="Your files go to the laptop it runs on. Fewer GPUs fit when you narrow it."
+              hint="Your files go to the laptop it runs on. This holds if it moves, too."
               {...form.register("hostsIn")}
             >
               <option value="anywhere">Anywhere</option>

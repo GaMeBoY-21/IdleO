@@ -50,7 +50,7 @@ export function MyImages() {
         {images.data ? (
           images.data.images.length === 0 ? (
             <EmptyState panel title="No images yet">
-              Add one in Book: Run your code, Use my own image.
+              Add one when you rent a GPU: What to run, Use my own image.
             </EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">

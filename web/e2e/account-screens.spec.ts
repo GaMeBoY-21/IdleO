@@ -681,7 +681,7 @@ test.describe("a suspended account", () => {
     await expect(page.locator(`a[href^="${HOST_URL}"]`)).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "account-suspended");
-    await page.goto("/book/");
+    await page.goto("/browse/");
     await expect(linkTo(page.getByRole("main"), "/account/delete/")).toBeVisible();
   });
 

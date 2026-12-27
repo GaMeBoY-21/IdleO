@@ -1,10 +1,11 @@
 import type { Session } from "@/api/queries";
+import { gpusHref } from "./gpu-links";
 
 /** What a session has cost so far: what's been charged, plus what's accrued since the last settlement. */
 export const costSoFar = (session: Pick<Session, "chargedPaise" | "accruedPaise">) =>
   session.chargedPaise + session.accruedPaise;
 
-/** A setup: the template, its settings and its data, which "Book again" offers each once. */
+/** A setup: the template, its settings and its data, which "Run again" offers each once. */
 const setupKey = (session: Session) =>
   JSON.stringify([session.templateId, session.params, session.presets, session.inputs]);
 
@@ -23,7 +24,6 @@ export function lastSetups(sessions: Session[], count: number): Session[] {
     .slice(0, count);
 }
 
-/** Book, filled from an earlier session's setup. */
-export function bookFrom(session: Pick<Session, "id" | "templateId">): string {
-  return `/book/?template=${encodeURIComponent(session.templateId)}&from=${session.id}`;
-}
+/** Run again: the GPUs that can run it, and whichever is picked starts from this session's setup. */
+export const runAgainHref = (session: Pick<Session, "id" | "templateId">): string =>
+  gpusHref({ template: session.templateId, from: session.id });

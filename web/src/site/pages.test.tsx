@@ -75,9 +75,9 @@ describe("the public pages", () => {
     }
   });
 
-  it("only the GPUs page has nothing live: the reading pages follow the scroll, and the rest have their figures and forms", () => {
+  it("every page has its live part: the reading pages follow the scroll, and the rest have their figures and forms", () => {
     const still = all.filter(({ page }) => page.islands.length === 0).map(({ page }) => page.path);
-    expect(still).toEqual(["/gpus/"]);
+    expect(still).toEqual([]);
     const moving = all.filter(({ page }) => page.islands.includes("motion")).map(({ page }) => page.path);
     expect(moving).toEqual(["/"]);
   });
@@ -123,8 +123,8 @@ describe("the public pages", () => {
 
   it("say on the GPUs page, before the table, that what a card manages is typical", () => {
     const gpus = text(all.find(({ page }) => page.path === "/gpus/")!.html);
-    expect(gpus).toContain("Everything below is typical");
-    expect(gpus.indexOf("Everything below is typical")).toBeLessThan(gpus.indexOf("4 GB"));
+    expect(gpus).toContain("This table is typical");
+    expect(gpus.indexOf("This table is typical")).toBeLessThan(gpus.indexOf("4 GB"));
   });
 
   it("show India's pilot texts, each with its version, and contact as a form with the grievance officer", () => {

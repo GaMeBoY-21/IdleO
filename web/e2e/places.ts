@@ -9,6 +9,7 @@ import * as admin from "./fixtures-admin";
 import { routes as adminApi } from "./fixtures-admin-routes";
 import * as hosting from "./fixtures-hosting";
 import { sessionThread } from "./fixtures";
+import { RTX_3050, RTX_4060, RTX_4080 } from "./fixtures-gpus";
 import { hostApi, renterApi, RUNNING, websiteApi } from "./fixtures-sites";
 import * as support from "./fixtures-support";
 import { ADMIN_URL, APP_URL, HOST_URL } from "./sites";
@@ -158,6 +159,7 @@ const SIGNED_OUT = new Set([
 const LINKED: Partial<Record<ReviewSite, Record<string, string>>> = {
   app: {
     "/session/": `/session/?id=${RUNNING.id}`,
+    "/start/": `/start/?gpu=${RTX_4060.id}&service=fine-tune`,
     "/cli-login/": "/cli-login/?code=WDJB-MJHT",
     "/account/help/ticket/": `/account/help/ticket/?id=${support.PRIVACY_TICKET}`,
   },
@@ -193,6 +195,15 @@ export const PLACES: Place[] = [
     `/admin/payouts/?batch=${admin.BATCH_ID}`,
   ].map((path) => ({ site: "admin" as const, path, screen: `${path.split("?")[0]} a record` })),
   ...pagesOf("app", APP_SCREENS),
+  { site: "app", path: `/browse/?id=${RTX_4080.id}`, screen: "/browse/ one GPU" },
+  { site: "app", path: `/browse/?id=${RTX_3050.id}`, screen: "/browse/ one not measured" },
+  {
+    site: "app",
+    path: `/browse/?view=compare&compare=${[RTX_4080, RTX_4060, RTX_3050].map((gpu) => gpu.id).join(",")}`,
+    screen: "/browse/ compare",
+  },
+  { site: "app", path: "/browse/?view=table", screen: "/browse/ table" },
+  { site: "app", path: `/start/?gpu=${RTX_4060.id}`, screen: "/start/ nothing chosen" },
   { site: "app", path: `/messages/?thread=${sessionThread().id}`, screen: "/messages/ open" },
   // The screens every site shares (Account and the rest) are the renter app's to picture; the host site's own are here.
   ...pagesOf("host", HOST_SCREENS).filter((place) => !(place.screen in SHARED_SCREEN_MODULES)),

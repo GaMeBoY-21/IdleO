@@ -14,19 +14,19 @@ const titles = (stops: ReturnType<typeof progressStops>) =>
 describe("a session's title", () => {
   it("says what it's doing on which GPU while it runs, and what it's doing before that", () => {
     expect(sessionTitle(data.running, catalog)).toBe("Fine-tuning on an RTX 4080 Laptop");
-    expect(sessionTitle(data.finding, catalog)).toBe("Finding your GPU");
-    expect(sessionTitle(data.found, catalog)).toBe("GPU found");
+    expect(sessionTitle(data.finding, catalog)).toBe("Starting on RTX 4080 Laptop");
+    expect(sessionTitle(data.found, catalog)).toBe("Starting on RTX 4080 Laptop");
   });
 });
 
 describe("a session's route", () => {
-  it("is at finding its GPU, with its data done", () => {
+  it("is at asking its laptop, with its data done", () => {
     const inputs = [
       { name: "data", label: "Your data", link: false, filename: "d.jsonl", bytes: 48_213_504, files: 1 },
     ];
     expect(titles(progressStops(data.finding, { now, inputs }))).toEqual([
       "Uploaded · 46 MB · done",
-      "Finding your GPU · Usually under a minute · current",
+      "Asking the laptop · Usually a few seconds · current",
       "Running · It saves checkpoints as it runs · next",
       "Outputs · When it's done · end",
     ]);
@@ -62,10 +62,10 @@ describe("a session's route", () => {
     expect(progressStops(session, { now })[0]!.detail).toBe("Ready");
   });
 
-  it("says how long finding its host took, its checkpoints, and when its outputs are due", () => {
+  it("says how long its laptop took to say yes, its checkpoints, and when its outputs are due", () => {
     expect(titles(progressStops(data.running, { now, typicalRuntimeSeconds: 2_700 }))).toEqual([
       "Uploaded · Ready · done",
-      "GPU found · in 2 s · done",
+      "The laptop said yes · in 2 s · done",
       "Running · 4 checkpoints so far · current",
       "Outputs · In about 23 min · end",
     ]);
@@ -79,7 +79,7 @@ describe("a session's route", () => {
       "Outputs · Ready to download · done",
     ]);
     expect(titles(progressStops(data.noHostFree, { now }))[0]).toBe(
-      "Finding your GPU · No GPU took it · next",
+      "Asking the laptop · It didn't take it · next",
     );
   });
 });

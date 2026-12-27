@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import * as data from "./fixtures";
+import { gpuApi, RTX_4080 } from "./fixtures-gpus";
 import * as images from "./fixtures-images";
 import * as payouts from "./fixtures-payouts";
 import {
@@ -17,11 +18,11 @@ import {
 /**
  * A renter's own images (ADR 0042), every state, light and dark, phone and laptop: Account, My images (each check's
  * progress, what it found with its warnings, blocked and not checked, no verified PAN, nothing yet, an error), the
- * known-vulnerabilities list, Remove; and Book's "Use my own image" step (a checked image to choose, a new reference to
+ * known-vulnerabilities list, Remove; and renting's "Use my own image" step (a checked image to choose, a new reference to
  * check, a private registry's token, the check's progress and warnings, and why it can't be used without a PAN).
  * Zero axe violations, no console errors. The API answers from fixtures.
  */
-const OWN_IMAGE = "/book/?service=run-code&template=custom-image";
+const OWN_IMAGE = `/start/?gpu=${RTX_4080.id}&service=run-code&template=custom-image`;
 type QuoteBody = { maxPricePerHour?: number | null; maxSpendPaise: number; vramNeededMb?: number };
 
 const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer> => ({
@@ -34,6 +35,7 @@ const signedIn = (overrides: Record<string, Answer> = {}): Record<string, Answer
   "/v1/uploads": { json: data.uploadsPage() },
   "/v1/session-quotes": (_call, request) => data.quoteAnswer(request.postDataJSON() as QuoteBody),
   "/v1/images": { json: images.imageList() },
+  ...gpuApi(),
   ...overrides,
 });
 
@@ -199,7 +201,7 @@ const imageStep = (page: Page) => region(page, "own-image");
 const imageOption = (page: Page, reference: string) =>
   imageStep(page).locator(`button[value="${reference}"]`);
 
-test.describe("Book: Use my own image", () => {
+test.describe("Rent: Use my own image", () => {
   test("offers the checked images, and choosing one fills the request", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", OWN_IMAGE);
@@ -208,11 +210,11 @@ test.describe("Book: Use my own image", () => {
     await expect(ready).toContainText(words("CUDA 12.4"));
     await expect(imageOption(page, images.downloadingImage.reference)).toHaveCount(0);
     await expectAccessible(page);
-    await capture(page, info, "book-own-image");
+    await capture(page, info, "rent-own-image");
     await ready.click();
     await expect(ready).toHaveAttribute("aria-pressed", "true");
     await expectAccessible(page);
-    await capture(page, info, "book-own-image-chosen");
+    await capture(page, info, "rent-own-image-chosen");
   });
 
   test("a new reference is checked, shows its progress, and is chosen once it's ready", async ({
@@ -241,11 +243,11 @@ test.describe("Book: Use my own image", () => {
     await imageStep(page).locator('[name="reference"]').fill(images.downloadingImage.reference);
     await imageStep(page).getByTestId("check").click();
     await expect(imageStep(page).locator('[data-state="checking"]')).toContainText(words("3.1 of 8.4 GB"));
-    await capture(page, info, "book-own-image-checking");
+    await capture(page, info, "rent-own-image-checking");
     await expect(imageStep(page).locator('[data-testid="state-chip"][data-state="ready"]')).toBeVisible();
     await expect(imageStep(page).getByText(warning("root_user"))).toBeVisible();
     await expectAccessible(page);
-    await capture(page, info, "book-own-image-ready");
+    await capture(page, info, "rent-own-image-ready");
   });
 
   test("a private registry takes a user name and a read-only token, which is never shown back", async ({
@@ -288,13 +290,13 @@ test.describe("Book: Use my own image", () => {
     await expect(imageStep(page).getByText(images.noPan.whyNot!, { exact: false })).toBeVisible();
     await expect(imageStep(page).getByTestId("check")).toHaveCount(0);
     await expectAccessible(page);
-    await capture(page, info, "book-own-image-no-pan");
+    await capture(page, info, "rent-own-image-no-pan");
   });
 
-  test("Run your code has the choice between its own template and your image", async ({ page }) => {
+  test("running your code has the choice between its own template and your image", async ({ page }) => {
     await fakeApi(page, signedIn());
-    await signIn(page, "asha", "/book/?service=run-code");
-    const own = region(page, "template-title").locator('button[value="custom-image"]');
+    await signIn(page, "asha", `/start/?gpu=${RTX_4080.id}&service=run-code`);
+    const own = page.getByRole("main").locator('button[value="custom-image"]');
     await expect(own).toBeVisible();
     await own.click();
     await expect(page).toHaveURL(/template=custom-image/);

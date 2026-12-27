@@ -10,7 +10,8 @@ export type PresetOption = components["schemas"]["PresetOption"];
  * A service's booking screen as the catalog describes it (ADR 0022, docs/design/redesign/book-finetune-laptop.html),
  * so nothing is written by hand per service: the renter's own image first, for the template that runs one (ADR 0042),
  * then one numbered step per input, then each plain question in the catalog's
- * order (a preset's option cards, a basic parameter, or the GPU memory the job needs); then the budget, and the one
+ * order (a preset's option cards or a basic parameter); the catalog's question of how much GPU memory isn't asked here, since
+ * the GPU is picked already (ADR 0087); then the budget, and the one
  * "Advanced" row holding every advanced parameter with its default.
  */
 export type Step =
@@ -24,8 +25,7 @@ export type Step =
       help: string | null;
       options: PresetOption[];
     }
-  | { kind: "param"; number: number; param: TemplateParam; label: string; help: string | null }
-  | { kind: "gpu"; number: number; label: string; help: string | null; choicesGb: number[] };
+  | { kind: "param"; number: number; param: TemplateParam; label: string; help: string | null };
 
 export function stepsOf(template: Template): Step[] {
   // The renter's own image comes first, for the template that runs one (ADR 0042).
@@ -56,8 +56,6 @@ export function stepsOf(template: Template): Step[] {
           help: help ?? param.help ?? null,
         });
       }
-    } else if (question.kind === "gpu_memory") {
-      steps.push({ kind: "gpu", number, label: question.label, help, choicesGb: question.choicesGb });
     }
   }
   return steps;
@@ -66,10 +64,6 @@ export function stepsOf(template: Template): Step[] {
 /** The parameters behind "Advanced", in the catalog's order. */
 export const advancedParams = (template: Template): TemplateParam[] =>
   template.params.filter((param) => param.group === "advanced");
-
-/** Whether the template asks for the GPU memory itself; then Advanced doesn't. */
-export const asksGpuMemory = (template: Template) =>
-  template.questions.some((question) => question.kind === "gpu_memory");
 
 /** The preset questions, with each one's default option. */
 export const presetDefaults = (template: Template): Record<string, string> =>

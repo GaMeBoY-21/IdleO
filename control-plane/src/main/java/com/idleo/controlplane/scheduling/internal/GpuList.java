@@ -170,9 +170,7 @@ class GpuList {
                         looked.free() ? FREE : CandidateFinder.busy(view, host) ? IN_USE : PAUSED,
                         price.perHour().minorUnits(),
                         price.perHour().currencyCode(),
-                        facts.gflops() == null
-                                ? null
-                                : Integer.valueOf(Math.max(1, (int) Math.round(facts.gflops() / GFLOPS_A_POINT))),
+                        facts.gflops() == null ? null : Integer.valueOf(speedOf(facts.gflops())),
                         facts.measuredAt() == null ? null : LocalDate.ofInstant(facts.measuredAt(), ZoneOffset.UTC),
                         facts.reliability(),
                         rating == null ? null : rating.averageStars(),
@@ -192,6 +190,11 @@ class GpuList {
                                 .toList()),
                 looked,
                 price);
+    }
+
+    /** The speed score a measured rate comes to: higher is faster. */
+    static int speedOf(double gflops) {
+        return Math.max(1, (int) Math.round(gflops / GFLOPS_A_POINT));
     }
 
     /**

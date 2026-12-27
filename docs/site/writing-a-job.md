@@ -21,7 +21,7 @@ Your job reaches a site only by its name, and only if the name is on its list. A
 
 - **Package and model sites** (the default): PyPI and its file host, Hugging Face and its file servers, GitHub (clones, archives, releases and raw files), PyTorch's and NVIDIA's package servers, and conda's channels. This is enough for `pip install`, `from_pretrained(...)`, `snapshot_download(...)`, `torch.hub` and `git clone` from GitHub.
 - **Your links:** the site of every https link you give as an input is added by itself. A link to Hugging Face or GitHub brings their file servers along, where the download is redirected.
-- **More sites:** under **Advanced** on the booking screen, add up to 10 more, one a line: `data.example.org`, or `*.example.org` for every site one level below `example.org` (not `example.org` itself, and nothing deeper). A wildcard can't cover a whole public suffix such as `*.co.uk` or `*.github.io`, and an address can't be added. From the command line, `--allow-site data.example.org` (repeat it); from the SDK, `internet={"sites": ["data.example.org"]}`.
+- **More sites:** under **Advanced** when you rent a GPU, add up to 10 more, one a line: `data.example.org`, or `*.example.org` for every site one level below `example.org` (not `example.org` itself, and nothing deeper). A wildcard can't cover a whole public suffix such as `*.co.uk` or `*.github.io`, and an address can't be added. From the command line, `--allow-site data.example.org` (repeat it); from the SDK, `internet={"sites": ["data.example.org"]}`.
 - **No internet:** choose it under Advanced (`--internet none`, or `internet={"mode": "none"}`) and your job reaches only your links' sites. A template that downloads on its own says what it needs; without it, the download fails.
 
 Links are given by name: an https link to a bare address can't be an input, since your job could never reach it.
@@ -103,11 +103,11 @@ You are only charged for minutes your job ran on a GPU while it was held for you
 
 ## Bring your own image
 
-If your code already lives in a container image with its libraries and CUDA baked in, you can run that image instead of ours: Book, Run your code, **Use my own image**. You need a verified PAN first (Hosting, Payout details); until then the page says so.
+If your code already lives in a container image with its libraries and CUDA baked in, you can run that image instead of ours: rent a GPU and, under What to run, choose **Use my own image**. You need a verified PAN first (Hosting, Payout details); until then the page says so.
 
 1. **Give its reference**, a tag or a digest: `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime`, `ghcr.io/you/train:v3`, `nvcr.io/nvidia/pytorch:24.10-py3`. From a private registry, give a user name and a **read-only** token that can read only that repository. We keep the token sealed, use it only to download your image, and delete it after 30 days unused. The host your session runs on receives it for that one download.
 2. **We check it** on our server before it can reach anyone's laptop, usually in a few minutes. It must be `linux/amd64`, at most 15 GB compressed and 127 layers. It's blocked if it can't be downloaded or read, or if any program in any layer is on our list of software that isn't allowed (the acceptable use policy). You also see, without being blocked: its known vulnerabilities (with the full list), anything that looks like a secret baked into it ("Your image seems to contain an AWS key in /app/.env. Anyone with this image can read it."), and whether it runs as root.
-3. **Book it**, with a command or without one. A command runs with `/bin/sh -c` in your image's own working directory; left empty, your image's own entrypoint and command run.
+3. **Rent the GPU**, with a command or without one. A command runs with `/bin/sh -c` in your image's own working directory; left empty, your image's own entrypoint and command run.
 
 What it runs on, and how:
 

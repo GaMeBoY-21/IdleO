@@ -8,6 +8,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { fileURLToPath } from "node:url";
 import { assertSiteAddresses } from "../src/build-settings.ts";
 import { ADMIN_REDIRECTS, MOVED_TO_ADMIN } from "../src/sites/admin/paths.ts";
+import { MOVED_IN_APP } from "../src/sites/app/paths.ts";
 import { MOVED_FROM_APP } from "../src/sites/host/paths.ts";
 import { distOf, siteOf } from "../src/sites/sites.ts";
 import { writePagesConfig } from "./pages-config.ts";
@@ -125,6 +126,7 @@ const elsewhere = (moved: Readonly<Record<string, string>>, address: string) =>
 const redirects: Record<string, string> =
   site === "app"
     ? Object.fromEntries([
+        ...Object.entries(MOVED_IN_APP),
         ...elsewhere(MOVED_FROM_APP, addresses.host),
         ...elsewhere(MOVED_TO_ADMIN, addresses.admin),
       ])

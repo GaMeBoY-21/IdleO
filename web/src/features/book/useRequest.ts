@@ -6,7 +6,7 @@ import { keys, writeSession, type Session } from "@/api/queries";
 import type { CreateSession } from "./form";
 
 /**
- * "Request a GPU": `POST /v1/sessions` with an Idempotency-Key (CLAUDE.md, ADR 0019). The key belongs to the request
+ * "Rent this GPU": `POST /v1/sessions` with an Idempotency-Key (CLAUDE.md, ADR 0019). The key belongs to the request
  * as it stands: pressing again, or a retry after a network failure or a 5xx, sends the same key, so a flaky network
  * never books twice; changing anything makes a new one. A 4xx is the server's final answer and isn't retried.
  */

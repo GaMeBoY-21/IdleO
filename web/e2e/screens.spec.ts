@@ -97,7 +97,7 @@ test.describe("signing in", () => {
     await signInByCode(page, "asha-new@example.com");
     await page.waitForURL("**/welcome/");
     await expect(page.getByRole("main")).toContainText("₹500.00");
-    await expect(page.getByTestId("choose-what-to-run")).toBeVisible();
+    await expect(page.getByTestId("pick-a-gpu")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "welcome");
   });
@@ -122,7 +122,7 @@ test.describe("home", () => {
     } else {
       // On a laptop the live session is the first row of the recent sessions, Running, with its cost so far and Open;
       // Run again is only for a service that is offered (the recent sessions are where a setup is booked again). Which
-      // GPUs are online is Book's, not Home's.
+      // GPUs are online is the GPUs screen's, not Home's.
       const recent = region(page, "recent-title").getByRole("table");
       const row = recent.getByRole("row").filter({ has: page.locator('[data-state="RUNNING"]') });
       await expect(row).toContainText(words("RTX 4080 Laptop"));
@@ -138,9 +138,9 @@ test.describe("home", () => {
       await expect(region(page, "credit-title")).toContainText("₹462.12");
       await expect(region(page, "usage-title")).toBeVisible();
     }
-    // Each service opens Book at it.
-    await expect(linkTo(page, "/book/?service=fine-tune")).toBeVisible();
-    await expect(linkTo(page, "/book/?service=run-code")).toBeVisible();
+    // Each service opens the GPUs that can run it.
+    await expect(linkTo(page, "/browse/?service=fine-tune")).toBeVisible();
+    await expect(linkTo(page, "/browse/?service=run-code")).toBeVisible();
     if (onPhone(info)) {
       await expect(linkTo(page.getByRole("main"), "/credit/")).toContainText("₹462.12");
     }
@@ -251,7 +251,7 @@ test.describe("the sidebar", () => {
     const hrefs = await tabs
       .getByRole("link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-    expect(hrefs).toEqual(["/", "/book/", "/sessions/", "/files/", "/credit/", "/messages/"]);
+    expect(hrefs).toEqual(["/", "/browse/", "/sessions/", "/files/", "/credit/", "/messages/"]);
     await expect(linkTo(tabs, "/")).toHaveAttribute("aria-current", "page");
     // The credit is the top bar's chip, beside Go to (the command palette) and the bell.
     await expect(page.getByTestId("credit-chip")).toHaveAttribute("href", "/credit/");

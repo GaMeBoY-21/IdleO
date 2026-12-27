@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { uploadInfo, useSession, type Template } from "@/api/queries";
 import { readDraft } from "./draft";
 import { defaultValues, valuesFrom, type BookValues } from "./form";
-import { ServiceForm, type ServiceFormProps } from "./ServiceForm";
+import { RentForm, type RentFormProps } from "./RentForm";
 import { readyUpload, type InputUpload } from "@/features/upload/useUploads";
 
 /** A draft's answers over the template's defaults, so an input or question added since still has its own. */
@@ -19,16 +19,16 @@ function fromDraft(template: Template, kept: BookValues): BookValues {
 }
 
 /**
- * What the form starts with (src/features/book/Book.tsx): an earlier session (Run again and Book again, `&from=`), the
+ * What the form starts with (src/features/book/Rent.tsx): an earlier session (Run again and Book again, `&from=`), the
  * draft kept in this tab, or the template's defaults. Each input's earlier upload is used again only while it's still
- * ready. This and the form are a chunk of their own, so Book's frame and the services paint without them.
+ * ready. This and the form are a chunk of their own, so the frame and the GPU paint without them.
  */
 export function Prepared({
   template,
   from,
   fallback,
   ...props
-}: Omit<ServiceFormProps, "initial" | "initialUploads"> & {
+}: Omit<RentFormProps, "initial" | "initialUploads"> & {
   from: string | null;
   fallback: ReactNode;
 }) {
@@ -58,5 +58,5 @@ export function Prepared({
       initialUploads[name] = readyUpload(upload.id, upload.name, upload.sizeBytes, upload.fileCount);
     }
   });
-  return <ServiceForm template={template} initial={initial} initialUploads={initialUploads} {...props} />;
+  return <RentForm template={template} initial={initial} initialUploads={initialUploads} {...props} />;
 }

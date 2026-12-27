@@ -9,7 +9,7 @@ import { Tile } from "@/components/ui/Tile";
 import { RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
 import { ending } from "@/lib/endings";
-import { bookFrom } from "@/lib/sessions";
+import { runAgainHref } from "@/lib/sessions";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { formatDuration } from "@/lib/time";
 import { ActionFoot } from "./Actions";
@@ -33,7 +33,7 @@ const HEADLINES: Record<string, string> = {
 /**
  * A session that has ended. Completed: "Done", the final charge in the raised card and how long it ran, its outputs in the
  * card with "Download outputs" as the one primary action, "How was it?" above them, "Report a problem" and "Run again". Failed,
- * cancelled or never matched: why in plain words, the charge (often nothing), and "Try again", which opens Book filled
+ * cancelled or never matched: why in plain words, the charge (often nothing), and "Try again", which opens the GPUs, renting filled
  * from it. The charge is "so far" until the API says it's settled. On a laptop that card is a band across the top,
  * the outputs and the log under it, and the report and the rating beside them.
  */
@@ -73,7 +73,7 @@ export function Ended({
   // A finished session's "Run again" is plain, at the end of its tiles: its one primary action, Download, is in the
   // outputs tile. Only "Try again" is held at the foot of a phone, where nothing else is.
   const runAgain = (
-    <Link href={bookFrom(session)} className={buttonClasses("ghost", true, true)} data-testid="again">
+    <Link href={runAgainHref(session)} className={buttonClasses("ghost", true, true)} data-testid="again">
       Run again
     </Link>
   );
@@ -81,7 +81,7 @@ export function Ended({
     runAgain
   ) : (
     <ActionFoot laptop={laptop} note={null}>
-      <Link href={bookFrom(session)} className={buttonClasses("primary", true, true)} data-testid="again">
+      <Link href={runAgainHref(session)} className={buttonClasses("primary", true, true)} data-testid="again">
         Try again
       </Link>
     </ActionFoot>
@@ -174,7 +174,7 @@ export function Ended({
           <Charge session={session} laptop />
           {offered && (
             <Link
-              href={bookFrom(session)}
+              href={runAgainHref(session)}
               className={buttonClasses(done ? "secondary" : "primary")}
               data-testid="again"
             >

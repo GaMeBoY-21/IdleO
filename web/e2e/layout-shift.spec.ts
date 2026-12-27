@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import * as data from "./fixtures";
 import * as publicData from "./fixtures-public";
+import { gpuApi, RTX_4060 } from "./fixtures-gpus";
 import * as credit from "./fixtures-credit";
 import * as hosting from "./fixtures-hosting";
 import * as images from "./fixtures-images";
@@ -54,7 +55,7 @@ const screens: {
   ready: (page: Page) => Locator;
   routes?: Record<string, Answer>;
 }[] = [
-  // The phone's "Book again" tile, and the laptop's "Run again" in the recent sessions: both come with the sessions.
+  // The phone's "Run again" tile, and the laptop's "Run again" in the recent sessions: both come with the sessions.
   { name: "home", path: "/", ready: (page) => page.getByRole("main").locator('a[href*="from="]') },
   { name: "credit", path: "/credit/", ready: (page) => page.getByTestId("show-more") },
   {
@@ -68,17 +69,18 @@ const screens: {
     ready: (page) => page.getByText(words(/^Last checkpoint saved/)),
   },
   {
-    name: "a session finding its GPU",
+    name: "a session starting on its GPU",
     path: `/session/?id=${data.finding.id}`,
     ready: (page) => page.getByTestId("cancel-request"),
   },
   { name: "all sessions", path: "/sessions/?show=ended", ready: (page) => page.getByTestId("show-more") },
-  { name: "book", path: "/book/", ready: (page) => linkTo(page, "/book/?service=run-code") },
+  { name: "GPUs", path: "/browse/", ready: (page) => page.getByTestId("rent") },
+  { name: "one GPU", path: `/browse/?id=${RTX_4060.id}`, ready: (page) => page.getByTestId("rent") },
   {
-    name: "book, a service",
-    path: "/book/?service=fine-tune",
+    name: "renting a GPU",
+    path: `/start/?gpu=${RTX_4060.id}&service=fine-tune`,
     ready: (page) =>
-      region(page, "preset-thoroughness").locator('button[value="standard"]').filter({ hasText: "≈ ₹3–8" }),
+      region(page, "preset-thoroughness").locator('button[value="standard"]').filter({ hasText: "≈ ₹5" }),
   },
   { name: "my files", path: "/files/", ready: (page) => page.getByText(words("my-llm-7b/")) },
   {
@@ -266,6 +268,7 @@ for (const screen of screens) {
       "/v1/session-quotes": (_call: number, request: Request) =>
         data.quoteAnswer(request.postDataJSON() as { maxSpendPaise: number; vramNeededMb?: number }),
       "/v1/sessions/[^/]+": { json: data.completed },
+      ...gpuApi(),
       "/v1/wallet/transactions": { json: data.history(0) },
       // The Credit page's money in (ADR 0039), each arriving after the paint like the rest.
       "/v1/wallet/billing-details": { json: credit.billingDetails },

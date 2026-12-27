@@ -17,7 +17,7 @@ import { RailColumns } from "@/components/shell/Layout";
 import { useLogSignals } from "./laptop/useLogSignals";
 import { laptopTiles, useLaptopTiles } from "./laptop/registry";
 import { FRAME } from "@/components/shell/Layout";
-import { Finding } from "./Finding";
+import { Starting } from "./Starting";
 import { useInputFacts } from "./useInputFacts";
 import { Running } from "./Running";
 
@@ -29,7 +29,7 @@ const PAGE_OPENED_AT = Date.now();
 
 /**
  * One session, live (web/DESIGN.md: designed for the phone first, complete on a laptop). The screen changes with
- * its state, like a ride: finding its GPU, GPU found, running, then done or why it ended. It follows the session's
+ * its state: starting on its GPU, running, then done or why it ended. It follows the session's
  * event stream until the session is settled (src/api/useLiveSession.ts). On a phone it's a flow with its own back
  * button; on a laptop, the session on the left and its route and logs on the right.
  */
@@ -115,7 +115,7 @@ export function SessionDetail() {
     )
   );
 
-  // Where it has got, in four steps, beside the log (and above the request on the finding screen).
+  // Where it has got, in four steps, beside the log (and above the request while it starts).
   const { StepsTile, YourRequestTile } = laptop ? laptopTiles() : { StepsTile: null, YourRequestTile: null };
   const steps = StepsTile && (
     <StepsTile
@@ -127,7 +127,7 @@ export function SessionDetail() {
   );
   const serviceName = serviceOf(catalog, current.templateId)?.name ?? templateName;
   const view = FINDING.has(current.state) ? (
-    <Finding
+    <Starting
       session={current}
       inputs={inputs}
       laptop={laptop}

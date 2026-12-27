@@ -3,7 +3,7 @@
  * its tone. `StatusChip` draws the tone as a colour and an icon, so a state is never shown by colour alone. Every screen
  * of every site shows a state through here; a code the map doesn't know yet is shown in plain words, neutral.
  *
- * A session's words are the renter's ("Finding your GPU" for both REQUESTED and MATCHED); `exact` is the console's,
+ * A session's words are the renter's ("Starting" for REQUESTED, MATCHED and PROVISIONING); `exact` is the console's,
  * where the difference matters.
  */
 import type { ConsoleStateDomain } from "@/features/admin/states";
@@ -17,9 +17,9 @@ export interface StateWord {
 }
 
 const SESSION: Record<string, StateWord> = {
-  REQUESTED: { label: "Finding your GPU", tone: "live", exact: "Waiting for a host" },
-  MATCHED: { label: "Finding your GPU", tone: "live", exact: "Matched" },
-  PROVISIONING: { label: "Starting", tone: "live" },
+  REQUESTED: { label: "Starting", tone: "live", exact: "Waiting for a host" },
+  MATCHED: { label: "Starting", tone: "live", exact: "Matched" },
+  PROVISIONING: { label: "Starting", tone: "live", exact: "Provisioning" },
   RUNNING: { label: "Running", tone: "live" },
   HOST_LOST: { label: "Moving to another GPU", tone: "warning", exact: "Host lost" },
   FINISHING: { label: "Saving", tone: "live", exact: "Finishing" },

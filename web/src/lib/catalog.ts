@@ -1,4 +1,5 @@
 import { say } from "virtual:words";
+import { gpusHref } from "./gpu-links";
 import { formatMoney, formatMoneyRange } from "./money";
 import type { components } from "@/api/schema.gen";
 
@@ -42,14 +43,9 @@ export function aboutRuntime(seconds: number | null | undefined): string | null 
   return `about ${Math.round(seconds / 3600)} h`;
 }
 
-/** Book, at a service and, when it's known, one of its templates (web/DESIGN.md "Workspace"). */
-export function bookHref(serviceId: string, templateId?: string): string {
-  const query = new URLSearchParams({ service: serviceId });
-  if (templateId !== undefined) {
-    query.set("template", templateId);
-  }
-  return `/book/?${query.toString()}`;
-}
+/** The GPUs that can run a service and, when it's known, one of its templates (web/DESIGN.md "Workspace"). */
+export const serviceHref = (serviceId: string, templateId?: string): string =>
+  gpusHref({ service: serviceId, template: templateId });
 
 /**
  * A service's typical time, from its templates in the catalog: the shortest to the longest of its presets' minutes
@@ -118,7 +114,7 @@ export function serviceTypicalCost(
 export const serviceSentence = (catalog: Catalog, serviceId: string): string =>
   templatesOf(catalog, serviceId)[0]?.description ?? "";
 
-/** Whether a template's service is one the catalog offers (not hidden): the only ones Book again and Run again offer. */
+/** Whether a template's service is one the catalog offers (not hidden): the only ones Run again offers. */
 export const isOffered = (catalog: Catalog, templateId: string): boolean => {
   const service = serviceOf(catalog, templateId);
   return service !== undefined && offeredServices(catalog).some((offered) => offered.id === service.id);

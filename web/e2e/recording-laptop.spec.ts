@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import * as data from "./fixtures";
+import { gpuApi, RTX_4080 } from "./fixtures-gpus";
 import {
   type Answer,
   fakeApi,
   fakeStorage,
   keep,
-  linkTo,
   region,
   signInByCode,
   slowly,
@@ -57,6 +57,7 @@ test("booking, from template to outputs", async ({ page }) => {
     "/v1/uploads/[^/]+/complete": {
       json: data.newUpload("support-chats.jsonl", 12 * MIB, "ready"),
     },
+    ...gpuApi(),
     "/v1/session-quotes": (_call, request) =>
       data.quoteAnswer(request.postDataJSON() as { maxSpendPaise: number }),
     "/v1/sessions/[^/]+/events": () => snapshot(stage),
@@ -83,9 +84,9 @@ test("booking, from template to outputs", async ({ page }) => {
   await page.goto("/sign-in/");
   await signInByCode(page, "asha@example.com");
   await page.waitForURL((url) => url.pathname === "/");
-  await page.goto("/book/");
+  await page.goto("/browse/?service=fine-tune");
   await slowly(page, 1200);
-  await linkTo(page, "/book/?service=fine-tune").click();
+  await page.getByTestId("gpus").locator(`[data-gpu="${RTX_4080.id}"]`).getByTestId("rent").click();
   await slowly(page);
   const model = region(page, "input-model");
   await model.locator('input[value="files"]').check();
@@ -115,5 +116,5 @@ test("booking, from template to outputs", async ({ page }) => {
   await expect(session).toHaveAttribute("data-state", "COMPLETED", { timeout: 20_000 });
   await page.getByTestId("download-all").click();
   await slowly(page, 2500);
-  await keep(page, "booking-from-template-to-outputs--laptop");
+  await keep(page, "renting-from-the-list-to-outputs--laptop");
 });

@@ -70,7 +70,7 @@ test("a new account enters its invite code, edits its account and signs out", as
   await firstSignIn(page, who);
   await expectAccessible(page);
   // Nothing else is open to an account without a code, even by going straight to it.
-  await page.goto("/book/");
+  await page.goto("/browse/");
   await page.waitForURL("**/invite/**");
 
   // A code that isn't one is refused, and said to be; the person types, and it's shown in groups.

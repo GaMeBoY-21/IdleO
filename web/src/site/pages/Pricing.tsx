@@ -15,7 +15,7 @@ const BILLING = [
   ],
   [
     "A hold of 30 minutes",
-    "When you request a GPU we set aside up to 30 minutes of its price from your credit. It's a hold, not a charge: it's released as your session settles.",
+    "When you rent a GPU we set aside up to 30 minutes of its price from your credit. It's a hold, not a charge: it's released as your session settles.",
   ],
   [
     "Settled as it runs",
@@ -23,7 +23,7 @@ const BILLING = [
   ],
   [
     "Your spending cap",
-    "Every session has a cap, the most it may cost you, shown before you request. It stops there, and a session never takes your credit below zero.",
+    "Every session has a cap, the most it may cost you, shown before you rent. It stops there, and a session never takes your credit below zero.",
   ],
   [
     "Lost time is refunded",
@@ -47,7 +47,7 @@ export function Pricing({ context }: { context: SiteContext }) {
         <h1 className={heading}>Pricing</h1>
         <p className={lede}>
           Prices are an hour&apos;s, charged by the minute. You pay for the minutes your session runs, at the
-          price of the GPU it was given.
+          price of the GPU you picked.
         </p>
         <p className="text-small text-ink-subtle">{RENTING_TODAY}</p>
       </div>

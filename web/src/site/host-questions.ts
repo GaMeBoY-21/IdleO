@@ -12,6 +12,12 @@ export const HOST_QUESTIONS = [
     short: "Nothing of yours: no folders, no accounts, no home network.",
   },
   {
+    question: "What do renters see about me?",
+    answer:
+      "Your laptop's hardware, never you. Renters pick a GPU from a list, with its speed, processor, memory, free disk, internet speed, reliability, price and rating. They see its country only when at least 3 laptops there are listed, and never your name, username, email, city or address.",
+    short: "Your laptop's hardware, price and sometimes its country. Never who you are.",
+  },
+  {
     question: "What will I earn?",
     answer: `You keep ${100 - COMMISSION_PERCENT}% of what renters pay for the minutes your laptop ran their jobs. How much it's rented depends on demand, which may be low at first, so any estimate is arithmetic on what you choose, never a promise.`,
     short: `${100 - COMMISSION_PERCENT}% of what renters pay. How much depends on demand, which may be low at first.`,

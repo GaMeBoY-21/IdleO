@@ -33,6 +33,8 @@ const SHARED = [
   "@/lib/countries",
   "@/lib/hosting",
   "@/lib/cn",
+  // A GPU's name as people say it, on the GPUs page's measured speeds (ADR 0087).
+  "@/lib/gpu",
   "@/brand/brand",
   "@/brand/Wordmark",
   // The footer's Appearance switch, which shares its cookie with the app.

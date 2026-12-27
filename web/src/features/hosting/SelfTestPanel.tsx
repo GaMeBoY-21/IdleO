@@ -91,7 +91,7 @@ export function SelfTestPanel({ host }: { host: Host }) {
         <>
           {since !== null && <StaleNotice updatedAt={since} />}
           <p className="text-small text-ink-subtle">
-            Checks its Linux, GPU, lockdown, disk and line speed. Takes a minute or two.
+            Checks its Linux, GPU and how fast it is, lockdown, disk and line speed. Takes a few minutes.
           </p>
           <p className="min-h-5 text-small font-medium" aria-live="polite">
             {selfTestSummary(run, done, SELF_TEST_CHECKS.length)}

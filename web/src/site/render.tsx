@@ -68,8 +68,8 @@ export function pages(context: SiteContext): PageDef[] {
       title: `What each GPU can run · ${brand.name}`,
       description:
         "What consumer GPUs with 4 to 24 GB typically run: fine-tuning with QLoRA, batches and models.",
-      body: <Gpus links={context.links} />,
-      islands: [],
+      body: <Gpus apiUrl={context.apiUrl} links={context.links} />,
+      islands: ["gpus"],
     },
     {
       path: EARN,

@@ -7,8 +7,8 @@ import { sessionInputs, type InputFact } from "@/lib/inputs";
  * name, size and files, read from the upload (held back until `enabled`, which is after the first paint). One upload's
  * size is never taken for another's: a fine-tune's 4 GB model and its 68 KB examples are two lines, and one total.
  *
- * One query for all of a session's uploads, each read through the cache that Book and My files share, rather than
- * `useQueries`: that hook is used only by Book's draft, and from here it would be a file of its own on the session screen's
+ * One query for all of a session's uploads, each read through the cache that renting and My files share, rather than
+ * `useQueries`: that hook is used only by renting's draft, and from here it would be a file of its own on the session screen's
  * way, another round trip on a slow connection (web/vite.config.ts).
  */
 export function useInputFacts(

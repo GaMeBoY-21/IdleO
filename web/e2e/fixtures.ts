@@ -717,7 +717,8 @@ function build(spec: Spec): Built {
       id: id(spec.n),
       state: spec.state,
       ifLost: "move",
-      picked: null,
+      // What the renter picked (ADR 0087).
+      picked: spec.gpu ?? GPU_4080,
       attempt: spec.moved ? 2 : 1,
       errorCode: spec.state === "FAILED" ? (spec.errorCode ?? spec.endReason ?? "job_failed") : null,
       templateId: template.id,
@@ -1207,7 +1208,7 @@ export function logChunks(session: Session, count = 6): LogChunk[] {
 }
 
 /**
- * The quote for a booking (POST /v1/session-quotes, ADR 0021): the hold is 30 minutes at the ceiling, never past
+ * The quote for a booking (POST /v1/session-quotes): the hold is 30 minutes at the ceiling, never past
  * the spending cap. Without a ceiling of the renter's own, the server's is the highest price among the GPUs free
  * now with enough memory; null when none is (the API's no-gpu-free).
  */
@@ -1248,12 +1249,36 @@ export function quote(
   };
 }
 
-/** How the fake API answers a quote's body: the quote, or no-gpu-free (409) when nothing fits and no ceiling is given. */
+/**
+ * How the fake API answers a quote's body: for the GPU picked, at its price (ADR 0087); without one, the quote for the best
+ * free GPU, or no-gpu-free (409) when nothing fits and no ceiling is given.
+ */
 export function quoteAnswer(
-  body: { maxPricePerHour?: number | null; maxSpendPaise: number; vramNeededMb?: number },
+  body: {
+    gpu?: string | null;
+    gpuPricePerHour?: number | null;
+    maxPricePerHour?: number | null;
+    maxSpendPaise: number;
+    vramNeededMb?: number;
+  },
   wallet: Wallet = asha.wallet,
   fits = availability,
 ) {
+  if (body.gpu && body.gpuPricePerHour) {
+    const holdPaise = Math.min(body.gpuPricePerHour / 2, body.maxSpendPaise);
+    const range = { min: body.gpuPricePerHour, max: body.gpuPricePerHour };
+    return {
+      json: {
+        ...quote(body.gpuPricePerHour / 60, body.maxSpendPaise, wallet, availability, 0)!,
+        vramNeededMb: body.vramNeededMb ?? 0,
+        holdPaise,
+        enoughCredit: wallet.availablePaise >= holdPaise,
+        hostsFitNow: 1,
+        pricePerHour: range,
+        gpuModels: [GPU_4080.model],
+      },
+    };
+  }
   const answer = quote(
     body.maxPricePerHour == null ? null : body.maxPricePerHour / 60,
     body.maxSpendPaise,

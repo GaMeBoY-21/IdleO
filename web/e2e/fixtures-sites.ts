@@ -1,5 +1,6 @@
 import * as credit from "./fixtures-credit";
 import * as data from "./fixtures";
+import { gpuApi } from "./fixtures-gpus";
 import * as images from "./fixtures-images";
 import * as privacy from "./fixtures-privacy";
 import * as publicData from "./fixtures-public";
@@ -45,6 +46,7 @@ export const renterApi = (): Record<string, Answer> => ({
   "/v1/uploads/[^/]+": { json: data.sessionUpload },
   "/v1/uploads": { json: data.uploadsPage() },
   "/v1/availability": { json: data.availability },
+  ...gpuApi(),
   "/v1/session-quotes": (_call, request) => data.quoteAnswer(request.postDataJSON() as QuoteBody),
   "/v1/usage": { json: data.usageOf(data.asha.sessions) },
   "/v1/public/availability": { json: publicData.availability() },

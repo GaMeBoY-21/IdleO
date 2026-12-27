@@ -10,7 +10,7 @@ import { offeredServices, serviceOf } from "@/lib/catalog";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
-import { BookAgainTile, latestSetup } from "./BookAgain";
+import { RunAgainTile, latestSetup } from "./RunAgain";
 import { useTopUps } from "@/api/top-ups";
 import { CreditTile } from "./CreditTile";
 import { FirstRun } from "./FirstRun";
@@ -35,7 +35,7 @@ const PHONE_FRAME = "mx-auto flex w-full max-w-page flex-col gap-2 px-4 pt-1 pb-
 
 /**
  * The renter's home (approved reference `AppHome`): tiles on a grid, each a thing to check or to start. A dark
- * tile for each session that's live, the services (the first volt and tall), credit and what to book again;
+ * tile for each session that's live, the services (the first volt and tall), credit and what to run again;
  * with nothing running, the first tile is the question, with the services inside it. The order is chosen in code, not
  * by CSS, so what a screen reader reads and the tab order follow what's on screen.
  */
@@ -166,7 +166,7 @@ export function Home() {
           services[0] && <MainServiceTile service={services[0]} />
         )}
         <CreditTile wallet={wallet} wide={again === undefined} />
-        {again && <BookAgainTile session={again} name={againName} />}
+        {again && <RunAgainTile session={again} name={againName} />}
         {live.length > 0 &&
           services
             .slice(1)

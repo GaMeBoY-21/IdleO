@@ -997,6 +997,15 @@ class UnlockedEnum(Enum):
     hosting = "hosting"
 
 
+class MeasuredModel(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    gpu_memory_gb: Annotated[int, Field(alias="gpuMemoryGb")]
+    model: str
+    speed: int
+
+
 class MessageOther(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2807,6 +2816,7 @@ class PublicAvailabilityAnswer(BaseModel):
     as_of: Annotated[AwareDatetime, Field(alias="asOf")]
     classes: list[PublicClassAvailability]
     currency: str
+    measured: list[MeasuredModel]
     sessions_run: Annotated[int, Field(alias="sessionsRun")]
     starting_credit_paise: Annotated[int | None, Field(alias="startingCreditPaise")] = None
 

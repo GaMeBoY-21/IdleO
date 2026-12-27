@@ -27,7 +27,7 @@ export function LaptopHomeSkeleton() {
 
 /**
  * Home's header: "Home", or for someone who has run nothing yet a welcome, whose one primary is the first step below it;
- * for everyone else "Book a GPU" is the one primary. The sidebar already says where you are, so nothing explains it.
+ * for everyone else "Pick a GPU" is the one primary. The sidebar already says where you are, so nothing explains it.
  */
 export function HomeHeader({ newcomer = false }: { newcomer?: boolean }) {
   return (
@@ -36,8 +36,8 @@ export function HomeHeader({ newcomer = false }: { newcomer?: boolean }) {
       title={newcomer ? "Welcome to IdleO" : "Home"}
       tabTitle="Home"
       action={
-        <Link href="/book/" className={buttonClasses(newcomer ? "secondary" : "primary")}>
-          Book a GPU
+        <Link href="/browse/" className={buttonClasses(newcomer ? "secondary" : "primary")}>
+          Pick a GPU
         </Link>
       }
     />

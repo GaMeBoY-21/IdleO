@@ -47,7 +47,7 @@ export function RunningTile({
           {session.startedAt ? (
             <RelativeTime value={session.startedAt} prefix="Started" />
           ) : (
-            <RelativeTime value={session.createdAt} prefix="Booked" />
+            <RelativeTime value={session.createdAt} prefix="Rented" />
           )}
           {laptop && ` · ${templateName}`}
         </p>
