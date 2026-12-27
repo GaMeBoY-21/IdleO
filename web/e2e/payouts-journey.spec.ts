@@ -37,7 +37,7 @@ test("gives a PAN, checks a UPI ID with the bank's name for it, and uses it", as
   await pan.locator('[name="pan"]').fill(PAN);
   await pan.locator('[name="name"]').fill(NAME);
   await pan.locator('button[type="submit"]').click();
-  await expect(pan).toHaveAttribute("data-state", "verified");
+  await expect(pan.locator("[data-state]")).toHaveAttribute("data-state", "verified");
   // Only its last four, beside the name.
   await expect(pan).toContainText(PAN.slice(-4));
   await expect(pan).toContainText(NAME);

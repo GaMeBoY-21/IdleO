@@ -33,6 +33,9 @@ function watch(page: Page): { stale: string[]; errors: string[] } {
   return found;
 }
 
+// One after another: they sign in as the same person, and a new code ends the one before it (ADR 0084).
+test.describe.configure({ mode: "default" });
+
 for (const screen of SCREENS) {
   test(`${screen.site}'s development server serves a screen and every screen's code`, async ({ page }) => {
     const found = watch(page);
