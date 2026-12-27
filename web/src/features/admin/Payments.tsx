@@ -300,6 +300,7 @@ function Reconciliation() {
                 ))}
               </Table>
             )}
+            <h3 className="pt-4 text-small font-semibold">Days checked</h3>
             <Table
               caption="Runs"
               name="payment-runs"

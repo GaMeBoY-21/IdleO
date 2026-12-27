@@ -147,7 +147,9 @@ function TicketQueue() {
                   <RowLink href={`/admin/tickets/?id=${ticket.id}`}>{ticketNumber(ticket.number)}</RowLink>
                 </Cell>
                 <Cell>{TOPICS.find(([code]) => code === ticket.topic)?.[1] ?? ticket.topic}</Cell>
-                <Cell>{STATUS[ticket.status] ?? ticket.status}</Cell>
+                <Cell>
+                  <StatusChip size="sm" domain="ticket" state={ticket.status} />
+                </Cell>
                 <Cell>
                   {ticket.dueAt ? (
                     ticket.overdue ? (
@@ -206,7 +208,7 @@ function TicketRecord({ id }: { id: string }) {
           <>
             <Facts
               items={[
-                ["Status", STATUS[ticket.status] ?? ticket.status],
+                ["Status", <StatusChip key="status" size="sm" domain="ticket" state={ticket.status} />],
                 [
                   "Answer to",
                   ticket.replyTo ? (

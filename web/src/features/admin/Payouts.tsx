@@ -166,6 +166,7 @@ function RunsAndPayouts() {
                 ],
               ]}
             />
+            <h3 className="pt-4 text-small font-semibold">Runs</h3>
             <Table
               caption="Runs"
               name="payout-runs"
@@ -202,6 +203,7 @@ function RunsAndPayouts() {
                 </Row>
               ))}
             </Table>
+            <h3 className="pt-4 text-small font-semibold">Payouts</h3>
             <div className="list-head">
               <SmallSelect
                 label="Show"
@@ -438,6 +440,7 @@ function Reconciliation() {
                 ))}
               </Table>
             )}
+            <h3 className="pt-4 text-small font-semibold">Days checked</h3>
             <Table
               caption="Runs"
               name="payout-checks"

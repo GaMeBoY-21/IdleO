@@ -344,25 +344,6 @@ function AppealRecord({ id }: { id: string }) {
                 ]}
               />
             </Section>
-            <Section title="Everything else on this account">
-              <Table
-                caption="History"
-                name="enforcement-history"
-                columns={["When", "As", "Step", "Why", "State"]}
-              >
-                {found.history.map((each) => (
-                  <Row key={each.id}>
-                    <Cell>
-                      <RelativeTime value={each.createdAt} />
-                    </Cell>
-                    <Cell>{each.role}</Cell>
-                    <Cell>{each.step}</Cell>
-                    <Cell className="max-w-64">{each.reason ?? "—"}</Cell>
-                    <Cell>{word(each.state)}</Cell>
-                  </Row>
-                ))}
-              </Table>
-            </Section>
             {found.appeal.sameReviewer && (
               <Banner tone="warning">Same reviewer: whoever took this step also decided its appeal.</Banner>
             )}
@@ -390,6 +371,25 @@ function AppealRecord({ id }: { id: string }) {
                 Decided: {found.appeal.state}. {found.appeal.decisionReason}
               </p>
             )}
+            <Section title="Everything else on this account">
+              <Table
+                caption="History"
+                name="enforcement-history"
+                columns={["When", "As", "Step", "Why", "State"]}
+              >
+                {found.history.map((each) => (
+                  <Row key={each.id}>
+                    <Cell>
+                      <RelativeTime value={each.createdAt} />
+                    </Cell>
+                    <Cell>{each.role}</Cell>
+                    <Cell>{each.step}</Cell>
+                    <Cell className="max-w-64">{each.reason ?? "—"}</Cell>
+                    <Cell>{word(each.state)}</Cell>
+                  </Row>
+                ))}
+              </Table>
+            </Section>
             <ActionSheet
               open={opening !== null}
               onOpenChange={(open) => {

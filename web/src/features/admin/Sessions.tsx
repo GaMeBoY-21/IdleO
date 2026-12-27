@@ -305,7 +305,7 @@ function SessionRecord({ id }: { id: string }) {
                   await client.invalidateQueries({ queryKey: [ADMIN] });
                 }}
               />
-              <Section title="Timeline" testId="timeline">
+              <Section title="How it went" testId="timeline">
                 <Timeline events={found.timeline} />
               </Section>
               <Section title="Attempts">

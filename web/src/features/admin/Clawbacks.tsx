@@ -69,7 +69,7 @@ export function Clawbacks() {
                 "From balance",
                 "Owed",
                 "Recovered",
-                "",
+                "State",
                 "",
               ]}
             >

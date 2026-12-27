@@ -394,7 +394,7 @@ function Evidence({ found }: { found: AdminDispute }) {
   });
   return (
     <>
-      <Section title="Timeline" testId="timeline">
+      <Section title="How it went" testId="timeline">
         <QueryView query={session} what="the session's timeline" skeleton={<TimelineSkeleton />}>
           {(record) => <Timeline events={record.timeline} />}
         </QueryView>
