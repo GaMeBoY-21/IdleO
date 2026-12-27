@@ -90,7 +90,7 @@ export function Rating({
             ? "Rating closed"
             : "How was it?"}
       </h2>
-      <div className="flex items-center justify-between gap-2">
+      <div className="row-end flex items-center justify-between gap-2">
         <StarRow
           value={stars}
           disabled={!open || rate.isPending}
@@ -101,7 +101,7 @@ export function Rating({
         {open && hasRating && !commentOpen && (
           <Button
             variant="quiet"
-            className="px-1 whitespace-nowrap"
+            className="btn-start whitespace-nowrap"
             onClick={() => setDraft(saved)}
             data-testid="edit-comment"
           >
