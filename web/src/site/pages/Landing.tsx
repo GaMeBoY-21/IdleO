@@ -33,7 +33,7 @@ export function Landing({ context }: { context: SiteContext }) {
               Wake the world&apos;s idle GPUs.
             </h1>
             <p className="max-w-lede text-lede text-ink-muted">
-              Rent an RTX GPU by the minute, from a laptop nobody&apos;s using.
+              Rent an NVIDIA GPU by the minute, from a laptop nobody&apos;s using.
             </p>
             <Actions
               primary={{ href: RENT, label: "Rent a GPU" }}

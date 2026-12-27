@@ -9,6 +9,7 @@ import { useAfterPaint } from "@/lib/after-first-screen";
 import { releaseLine } from "@/lib/hosting";
 import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
+import { SmallerCards } from "./SmallerCards";
 
 const LEDE = "One download, one approval, then it earns. No terminal.";
 
@@ -134,10 +135,11 @@ export function AddMachine() {
             divided
             items={[
               ["System", "Windows 10 or 11"],
-              ["Graphics", "NVIDIA RTX graphics with 8 GB or more"],
+              ["Graphics", "NVIDIA GTX 16, RTX 20 or newer, with 4 GB or more"],
               ["Disk", "60 GB free"],
             ]}
           />
+          <SmallerCards />
           <p className="pt-2 text-small text-ink-subtle">
             Have a developer setup? Run <code className="text-ink">idleo-agent link</code> on the laptop.
           </p>

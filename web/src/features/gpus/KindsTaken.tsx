@@ -1,5 +1,5 @@
 import { classesGb } from "../../../../api/gpu-classes.json";
-import { useTypicalPrices } from "@/api/home";
+import { useTypicalPrices } from "@/api/typical-prices";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { SectionHeader } from "@/components/ui/Headers";
 import { formatMoneyRange } from "@/lib/money";

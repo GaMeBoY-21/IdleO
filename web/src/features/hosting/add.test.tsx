@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/hosting", () => ({ useLatestRelease: () => mocks.release }));
+vi.mock("@/api/typical-prices", () => ({ useTypicalPrices: () => ({ data: undefined }) }));
 
 const release: LatestRelease = {
   version: "0.2.0",

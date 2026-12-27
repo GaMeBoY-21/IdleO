@@ -730,9 +730,12 @@ test.describe("adding a laptop", () => {
     await expect(setup(page)).toHaveCount(0);
     await expect(region(page, "needs-title").getByRole("definition")).toHaveText([
       words("Windows 10 or 11"),
-      words("NVIDIA RTX graphics with 8 GB or more"),
+      words("NVIDIA GTX 16, RTX 20 or newer, with 4 GB or more"),
       words("60 GB free"),
     ]);
+    await expect(page.getByTestId("smaller-cards")).toContainText(
+      words("₹2.40–4.20 for 4 GB, ₹3.60–6.60 for 6 GB"),
+    );
     await expect(page.getByText(words("idleo-agent link"))).toBeVisible();
     await expect(page.getByText(words(/enrolment code|one-time code|countdown/i))).toHaveCount(0);
     await expectAccessible(page);

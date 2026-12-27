@@ -72,6 +72,3 @@ export const GPU_CLASSES: GpuClassInfo[] = classesGb.map((gb) => {
   }
   return { gb, ...about };
 });
-
-/** What the pages for hosts offer: the cards the released Windows app takes. */
-export const HOST_CLASSES = GPU_CLASSES.filter(({ gb }) => gb >= 8);

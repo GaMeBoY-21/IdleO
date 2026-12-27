@@ -33,15 +33,16 @@ export function LaptopPitch({ title, checklist }: { title: string; checklist?: R
             Earn from the GPU you aren&apos;t using
           </h2>
           <p className="max-w-prose text-small text-ink-subtle">
-            Add a gaming laptop or desktop with an NVIDIA RTX GPU of 8 GB or more. Renters&apos; jobs run in a
-            locked box, never in your files, and you set the price. Pause or take it back whenever you like.
+            Add a gaming laptop or desktop with an NVIDIA GPU of 4 GB or more, GTX 16 or newer. Renters&apos;
+            jobs run in a locked box, never in your files, and you set the price. Pause or take it back
+            whenever you like.
           </p>
         </div>
         <div className="figure-wide">
           <h3 className="text-section">What it needs</h3>
           <ul className="flex flex-col gap-1 text-small text-ink-subtle">
             <li>Windows 10 or 11</li>
-            <li>An NVIDIA RTX graphics card with 8 GB or more</li>
+            <li>An NVIDIA card, GTX 16 or newer, with 4 GB or more</li>
             <li>Plugged in, with an internet connection that stays on</li>
             <li>About 5 minutes: you approve it in your browser</li>
           </ul>

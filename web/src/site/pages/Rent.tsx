@@ -19,7 +19,7 @@ export function Rent({ context }: { context: SiteContext }) {
         id="rent-title"
         kicker="For renters, by invite"
         title="Rent a GPU, by the minute."
-        lede="Your model or your code, on an RTX GPU nobody's using."
+        lede="Your model or your code, on an NVIDIA GPU nobody's using."
         actions={
           <Actions
             primary={{ href: context.links.getStarted, label: "Rent a GPU" }}

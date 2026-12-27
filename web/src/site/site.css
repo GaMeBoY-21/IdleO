@@ -781,8 +781,7 @@
   /* The GPU sizes as one segmented control of radio buttons. */
   .mk-segment {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     border: 1px solid var(--hairline);
     border-radius: theme(--radius-control);
     background: var(--canvas);

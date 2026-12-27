@@ -5,14 +5,20 @@ order: 6
 path: /docs/hosting/
 ---
 
-A **host** is a person with an NVIDIA RTX gaming laptop or desktop (8 GB of graphics memory or more) who rents out the hours they aren't using it. You set the price; renters run their own jobs on your GPU; you keep 80% of what they pay. (Payouts start with the paid pilot. Until then, earnings are counted but not paid out.) The [Earn page](/earn/) has an earnings estimate you can play with.
+A **host** is a person with an NVIDIA gaming laptop or desktop (4 GB of graphics memory or more) who rents out the hours they aren't using it. You set the price; renters run their own jobs on your GPU; you keep 80% of what they pay. (Payouts start with the paid pilot. Until then, earnings are counted but not paid out.) The [Earn page](/earn/) has an earnings estimate you can play with.
 
 ## What you need
 
 - Windows 10 or 11
-- An NVIDIA RTX graphics card with 8 GB of memory or more
+- An NVIDIA graphics card from the GTX 16 or RTX 20 series or newer, with 4 GB of memory or more
 - Plugged in, with an internet connection that stays on
 - Free disk: you choose how much to keep for yourself (10 to 500 GB, 20 by default); a renter's files are only put on a laptop with room for them beyond that
+
+## If your card has 4 or 6 GB
+
+It's welcome. It fits fewer of the jobs renters bring (fine-tuning a model, for one, needs 8 GB), so expect fewer sessions and less for each hour. We suggest ₹2.40 to ₹4.20 an hour for a 4 GB card and ₹3.60 to ₹6.60 for a 6 GB one, against ₹4.80 to ₹8.40 for 8 GB; the price is yours to set. These are prices to ask, not earnings we promise.
+
+Cards older than the GTX 16 series can't host, whatever their memory: the software renters' jobs use no longer supports them. The app checks your card before it installs anything, and says so if it can't host.
 
 ## How hosting will keep you safe
 

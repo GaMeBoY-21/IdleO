@@ -1,6 +1,7 @@
 import type { Request } from "@playwright/test";
 import * as hosting from "./fixtures-hosting";
 import * as payouts from "./fixtures-payouts";
+import { availability } from "./fixtures-public";
 import type { Answer } from "./support";
 
 const idOf = (request: Request) => new URL(request.url()).pathname.split("/")[3]!;
@@ -17,6 +18,8 @@ export function hostingApi(): Record<string, Answer> {
     "/v1/price-band": { json: hosting.priceBandDefault },
     // No release until a screen says otherwise: the Download button is "coming soon".
     "/v1/agent-releases/latest": { status: 404, problem: "no-agent-release" },
+    // What a smaller card is suggested, on Add a laptop.
+    "/v1/public/availability": { json: availability() },
     "/v1/earnings": { json: hosting.earnings },
     "/v1/demand": { json: hosting.demand },
     // Payouts (ADR 0040): the summary, the history and where they go.

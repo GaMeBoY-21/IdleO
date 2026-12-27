@@ -5,7 +5,7 @@ import type { components } from "@/api/schema.gen";
 import { SectionHeader } from "@/components/ui/Headers";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { offeredServices, serviceTypicalCost } from "@/lib/catalog";
-import { useTypicalPrices } from "@/api/home";
+import { useTypicalPrices } from "@/api/typical-prices";
 import { FirstRun } from "../FirstRun";
 import { CreditPanel } from "./CreditPanel";
 import { DevelopersPanel } from "./DevelopersPanel";

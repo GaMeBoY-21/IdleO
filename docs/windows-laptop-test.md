@@ -22,7 +22,7 @@ Give the friend the parts marked **Friend**. Nothing there needs a terminal exce
 
 **Friend:**
 
-- Windows 11, or Windows 10 22H2, up to date; an NVIDIA RTX GPU with at least 8 GB; 60 GB free; the charger; your home Wi-Fi.
+- Windows 11, or Windows 10 22H2, up to date; an NVIDIA RTX GPU with at least 8 GB (a smaller card can't run step 4's fine-tune; it has a section of its own below); 60 GB free; the charger; your home Wi-Fi.
 - If Windows Update is waiting for a restart, restart first.
 - About three hours in which you don't need the laptop. While you touch it, IdleO pauses, on purpose, for 10 minutes: that is right, and it is why steps 2 to 4 say to leave it alone.
 

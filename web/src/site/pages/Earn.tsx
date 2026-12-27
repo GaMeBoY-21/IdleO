@@ -8,7 +8,7 @@ import {
   priceHint,
 } from "../calculator";
 import type { HourlyRange } from "../pricing";
-import { HOST_CLASSES } from "../gpus";
+import { GPU_CLASSES } from "../gpus";
 import { HOSTING_TODAY, HOST_QUESTIONS_SHORT, HOST_SHARE, HOST_STEPS } from "../marketing/content";
 import { CurrencyChoice, OpenCountries } from "../marketing/countries";
 import { Actions, Faq, FinalCall, Hero, Sandbox, section, SectionHead, Steps } from "../marketing/sections";
@@ -26,7 +26,7 @@ import {
 
 const REQUIREMENTS = [
   "Windows 10 or 11",
-  "An NVIDIA RTX graphics card with 8 GB or more",
+  "An NVIDIA graphics card, GTX 16 or newer, with 4 GB or more",
   "Power, and internet that stays on",
   "Some free disk",
 ] as const;
@@ -154,7 +154,7 @@ function Calculator({ apiUrl, typical }: { apiUrl: string | null; typical: Recor
         <label className={fieldLabel}>
           Your GPU&apos;s memory
           <select id="calc-class" defaultValue="12" className={field}>
-            {HOST_CLASSES.map((gpu) => (
+            {GPU_CLASSES.map((gpu) => (
               <option key={gpu.gb} value={gpu.gb}>
                 {gpu.gb} GB
               </option>

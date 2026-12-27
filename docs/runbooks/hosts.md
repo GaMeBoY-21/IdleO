@@ -122,7 +122,7 @@ Pausing, renaming, removing and the disk kept free are the owner's, from the web
 | 16 GB | 16 | 28 | ₹9.60 to ₹16.80 |
 | 24 GB | 24 | 42 | ₹14.40 to ₹25.20 |
 
-These are starting guesses. Change them in `application.yaml` (no code change) once real listings show what hosts charge; a change needs a deploy.
+These are starting guesses. Change them in `application.yaml` (no code change), and the 4, 6 and 8 GB ones in `docs/site/host-guide.md` too, once real listings show what hosts charge; a change needs a deploy.
 
 **Telemetry** (`GET /v1/hosts/{id}/telemetry`): the latest GPU readings and the last hour, a point a minute, kept in Valkey (`agentgateway:telemetry:{host id}`, a list of 60, gone an hour after the last heartbeat). It feeds the owner's screen only. If Valkey is down the screen shows no history; nothing else is affected.
 
