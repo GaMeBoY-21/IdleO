@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -89,11 +90,12 @@ impl Keystore {
         self.forget_file();
     }
 
-    fn keychain(&self) -> Option<keyring::Entry> {
-        if !self.use_keychain {
+    fn keychain(&self) -> Option<keyring_core::Entry> {
+        static READY: LazyLock<bool> = LazyLock::new(|| open_keychain().is_ok());
+        if !self.use_keychain || !*READY {
             return None;
         }
-        keyring::Entry::new(BIN_NAME, &self.api).ok()
+        keyring_core::Entry::new(BIN_NAME, &self.api).ok()
     }
 
     fn path(&self) -> PathBuf {
@@ -122,6 +124,18 @@ impl Keystore {
         let text = serde_json::to_string_pretty(all).map_err(|e| CliError::failed(e.to_string()))?;
         write_private(&self.path(), text.as_bytes()).map_err(fail)
     }
+}
+
+/// Opens this system's own keychain, once a run: macOS's Keychain, Windows' Credential Manager or Linux's Secret Service.
+fn open_keychain() -> keyring_core::Result<()> {
+    #[cfg(target_os = "macos")]
+    let store = apple_native_keyring_store::keychain::Store::new()?;
+    #[cfg(target_os = "windows")]
+    let store = windows_native_keyring_store::Store::new()?;
+    #[cfg(target_os = "linux")]
+    let store = zbus_secret_service_keyring_store::Store::new()?;
+    keyring_core::set_default_store(store);
+    Ok(())
 }
 
 fn parse(json: &str) -> Option<Stored> {
