@@ -2,51 +2,50 @@ import { COMMISSION_PERCENT } from "@/lib/hosting";
 import type { ServiceInfo } from "../context";
 import { HOST_QUESTIONS } from "../host-questions";
 import { BookingPanel, EarningsPanel, PricePanel, ResultsPanel, SessionPanel, SetupPanel } from "./panels";
-import type { Question, StoryPath } from "./sections";
+import type { Question, Step } from "./sections";
 
 /** What a host keeps of what renters pay, in percent. */
 export const HOST_SHARE = 100 - COMMISSION_PERCENT;
 
-/** The renter's path, in four steps, the first naming what can be run (from the catalog). */
-export function renterPath(services: ServiceInfo[]): StoryPath {
-  return {
-    id: "renters",
-    steps: [
-      {
-        title: "Choose what to run",
-        text: (
-          <span className="flex flex-wrap gap-2">
-            {services.map((service) => (
-              <span
-                key={service.id}
-                className="rounded-full border border-hairline bg-surface-1 px-2 text-small text-ink-muted"
-              >
-                {service.name}
-              </span>
-            ))}
-          </span>
-        ),
-        panel: 0,
-      },
-      { title: "Request a GPU", text: "You see the price range first.", panel: 0 },
-      { title: "Watch it run", panel: 1 },
-      { title: "Download your results", panel: 2 },
-    ],
-    panels: [<BookingPanel key="booking" />, <SessionPanel key="session" />, <ResultsPanel key="results" />],
-  };
-}
+/** The renter's path, in three steps. */
+export const renterSteps = (services: ServiceInfo[]): Step[] => [
+  {
+    title: "Choose what to run",
+    text: "Your code, the GPU memory it needs, and the most it may cost.",
+    panel: <BookingPanel services={services} />,
+  },
+  {
+    title: "Watch it run",
+    text: "The time, the cost and the log, as they happen.",
+    panel: <SessionPanel />,
+  },
+  {
+    title: "Download your results",
+    text: "You pay for the minutes it ran, never past your cap.",
+    panel: <ResultsPanel />,
+  },
+];
 
-/** The host's path, in four steps; hosting opens after the safety tests, as the page's first lines say. */
-export const HOST_PATH: StoryPath = {
-  id: "hosts",
-  steps: [
-    { title: "Install the Windows app", text: "It checks your laptop can host.", panel: 0 },
-    { title: "Set your price", text: "It pauses itself when you play.", panel: 1 },
-    { title: "Earn by the minute", panel: 2 },
-    { title: "Get paid weekly", text: "Once the paid pilot starts.", panel: 2 },
-  ],
-  panels: [<SetupPanel key="setup" />, <PricePanel key="price" />, <EarningsPanel key="earnings" />],
-};
+/** The host's path, in three steps; hosting is by invite until the safety tests are done, as the page's first lines say. */
+export const HOST_STEPS: Step[] = [
+  {
+    title: "Install the Windows app",
+    text: "It checks your laptop can host, and links it to your account.",
+    panel: <SetupPanel />,
+  },
+  { title: "Set your price", text: "It pauses itself when you play.", panel: <PricePanel /> },
+  {
+    title: "Earn by the minute",
+    text: "Paid weekly, once the paid pilot starts.",
+    panel: <EarningsPanel />,
+  },
+];
+
+/** Where hosting is today, said once on the home page and once on Earn. */
+export const HOSTING_TODAY = "Hosting is by invite for now, and opens to everyone after our safety tests.";
+
+/** What renting takes today, from the terms: said wherever a page asks someone to start. */
+export const RENTING_TODAY = "Free credit during the pilot. You need an invite code.";
 
 /** What renters ask first. */
 export const RENTER_QUESTIONS: readonly Question[] = [

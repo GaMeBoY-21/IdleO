@@ -51,6 +51,9 @@ export function showCountries(): void {
       });
       open!.textContent = say(`Open now: ${names.join(", ") || "nowhere yet"}.`);
       country.value = likelyCountry();
+      if (country.selectedIndex < 0) {
+        country.selectedIndex = 0;
+      }
       form.classList.remove("invisible");
     })
     // India, as the page was built, and no form: nothing here that can't be done.

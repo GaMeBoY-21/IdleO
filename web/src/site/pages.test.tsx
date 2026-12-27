@@ -42,7 +42,7 @@ describe("the public pages", () => {
     expect(all.some(({ page }) => page.path === "/about/")).toBe(false);
   });
 
-  it("each has one heading, the header with the five ways on and the footer", () => {
+  it("each has one heading, the header with the ways on and the footer", () => {
     for (const { page, html } of all) {
       expect(html.match(/<h1[ >]/g), page.path).toHaveLength(1);
       for (const label of [
@@ -75,17 +75,11 @@ describe("the public pages", () => {
     }
   });
 
-  it("only the home page, rent, pricing, earn, contact, privacy and the API reference (old schema links) have anything live", () => {
-    const live = all.filter(({ page }) => page.islands.length > 0).map(({ page }) => page.path);
-    expect(live.sort()).toEqual([
-      "/",
-      "/contact/",
-      "/docs/api/",
-      "/earn/",
-      "/pricing/",
-      "/privacy/",
-      "/rent/",
-    ]);
+  it("only the GPUs page has nothing live: the reading pages follow the scroll, and the rest have their figures and forms", () => {
+    const still = all.filter(({ page }) => page.islands.length === 0).map(({ page }) => page.path);
+    expect(still).toEqual(["/gpus/"]);
+    const moving = all.filter(({ page }) => page.islands.includes("motion")).map(({ page }) => page.path);
+    expect(moving).toEqual(["/"]);
   });
 
   it("give two clear paths from the front door, and one button each from the rent and earn pages (ADR 0058)", () => {
@@ -120,16 +114,17 @@ describe("the public pages", () => {
 
   it("promise the host's protections as what hosting will have, after our safety tests", () => {
     const earn = text(all.find(({ page }) => page.path === "/earn/")!.html);
-    expect(earn).toContain("Hosting opens after our safety tests");
+    expect(earn).toContain("opens to everyone after our safety tests");
     expect(earn).not.toMatch(/\bwork runs in a sandbox\b|Safe by design/);
     const landing = text(all.find(({ page }) => page.path === "/")!.html);
-    expect(landing).toContain("Hosting opens after our safety tests");
+    expect(landing).toContain("opens to everyone after our safety tests");
     expect(landing).not.toContain("What you can run today");
   });
 
-  it("say typical wherever the GPUs page says what a card manages", () => {
+  it("say on the GPUs page, before the table, that what a card manages is typical", () => {
     const gpus = text(all.find(({ page }) => page.path === "/gpus/")!.html);
-    expect(gpus.match(/typical/gi)?.length).toBeGreaterThanOrEqual(16);
+    expect(gpus).toContain("Everything below is typical");
+    expect(gpus.indexOf("Everything below is typical")).toBeLessThan(gpus.indexOf("4 GB"));
   });
 
   it("show India's pilot texts, each with its version, and contact as a form with the grievance officer", () => {
@@ -147,9 +142,9 @@ describe("the public pages", () => {
     }
   });
 
-  it("offer the Windows app only once the API says there is one, in the same box as coming soon", () => {
+  it("offer the Windows app only once the API says there is one, in the same box as the words it replaces", () => {
     const earn = all.find(({ page }) => page.path === "/earn/")!.html;
-    expect(text(earn)).toContain("Windows app: coming soon");
+    expect(text(earn)).toContain("Windows app, by invite");
     expect(earn).toMatch(
       /<a data-role="download" hidden="" href="https:\/\/api\.example\.invalid\/v1\/agent-releases\/latest\/setup"/,
     );
@@ -169,12 +164,12 @@ describe("the public pages", () => {
     );
   });
 
-  it("draw the pricing rows at one size whether loading or loaded, with the examples from the catalog", () => {
+  it("draw the pricing rows whole before anything has loaded, with the examples from the catalog", () => {
     const html = all.find(({ page }) => page.path === "/pricing/")!.html;
     expect(html.match(/data-class-row="/g)).toHaveLength(GPU_CLASSES.length);
     expect(html.match(/data-example=""/g)).toHaveLength(context.examples.length);
     expect(context.examples.length).toBe(2);
-    expect(html.match(/class="[^"]*\bh-24\b/g)!.length).toBeGreaterThanOrEqual(6);
+    expect(html.match(/data-role="price"[^>]*>₹/g)).toHaveLength(GPU_CLASSES.length);
   });
 
   it("name the product only through the one constant, never in a page's own words", async () => {

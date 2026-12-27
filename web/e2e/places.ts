@@ -23,11 +23,12 @@ import type { ReviewSite } from "./ui-review-capture";
  * - loading: every request but the frame's held, never answered;
  * - error: every request but the frame's answered 503, so each screen's error state shows once its retries are spent;
  * - empty: every list in every answer emptied;
+ * - few: every list cut to its first two;
  * - long: every name, title and description made long, with one long unbroken word, and every email long;
  * - many: every list in every answer made 60 long.
  */
 export const SITE_URL = process.env.SITE_URL ?? "http://localhost:3002";
-export type State = "full" | "loading" | "empty" | "error" | "long" | "many";
+export type State = "full" | "loading" | "empty" | "few" | "error" | "long" | "many";
 
 /** What the frame itself asks for, left as it is so a screen's own states are what shows. */
 const FRAME =
@@ -35,6 +36,8 @@ const FRAME =
 /** Fields that hold words a person reads, which `long` lengthens. */
 const WORDY =
   /^(name|displayName|title|label|description|summary|reason|detail|note|body|subject|message|text|serviceName|templateName|gpuName|gpu|model|fileName|filename|hostName|company|city|address|legalName|tagline|what|why)$/;
+/** Lists whose length is a chart's or a setting's, whoever's data it is. */
+const FIXED = /^(weeks|days|hours|months|buckets|stars|topics)$/i;
 const LONG = " with a much longer name than anyone expects, to see where it wraps or truncates";
 const LONG_WORD = "Supercalifragilisticexpialidociousdatasetfolder";
 
@@ -49,7 +52,10 @@ function changed(value: unknown, state: State, key = "", depth = 0): unknown {
       return [];
     }
     // A chart's weeks and days are as many as it has, whoever's they are.
-    if (state === "many" && depth < 3 && !/^(weeks|days|hours|months|buckets|stars)$/i.test(key)) {
+    if (state === "few" && depth < 3 && !FIXED.test(key)) {
+      return value.slice(0, 2).map((item) => changed(item, state, key, depth + 1));
+    }
+    if (state === "many" && depth < 3 && !FIXED.test(key)) {
       return Array.from({ length: Math.max(60, value.length) }, (_, index) => {
         const item = value[index % value.length] as Record<string, unknown>;
         return index < value.length ? item : withId(item, index);
@@ -217,6 +223,7 @@ export const SETTLE: Record<State, number> = {
   full: 1200,
   loading: 700,
   empty: 1200,
+  few: 1200,
   error: 4500,
   long: 1200,
   many: 1500,

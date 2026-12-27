@@ -36,7 +36,7 @@ fetch jetbrainsmono OFL-JetBrainsMono.txt OFL.txt
 
 cut inter.ttf "opsz=14 wght=400:700" inter-400-700.woff2
 cut inter.ttf "opsz=14 wght=400:700" inter-400-700-latin1.woff2 "$accents"
-# Inter Display, the marketing pages' headlines (web/DESIGN.md "Marketing expression"): its 32 px optical size at 600, only
+# Inter Display, the marketing pages' headlines (web/DESIGN.md "The website"): its 32 px optical size at 600, only
 # letters, figures and a headline's punctuation, kerned; small enough to preload beside Inter.
 display="U+0020-002F,U+0030-003F,U+0041-005A,U+0061-007A,U+00A0,U+2013-2014,U+2018-2019,U+201C-201D,U+20B9"
 cut inter.ttf "opsz=32 wght=600" inter-display-600.woff2 "$display" "kern"

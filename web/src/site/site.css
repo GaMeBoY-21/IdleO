@@ -1,6 +1,8 @@
 /* The public pages' style sheet (ADR 0029): the app's tokens, fonts and type, and only the classes these pages use. Tailwind
    is told to read nothing but this folder and the wordmark, so none of the app's styles are in it. Its preflight is left
-   out for the reset below, which covers only the elements these pages have (no images, media, date or file inputs). */
+   out for the reset below, which covers only the elements these pages have (no images, media, date or file inputs).
+   `theme(--spacing-4)` is a token's value written in as the sheet is built, not its name on every page (the 60 KB of
+   scripts/site/bundle.test.ts); a colour stays `var()`, since it changes with the theme. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme) source(none);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
@@ -53,8 +55,14 @@
     background-color: transparent;
     border-radius: 0;
   }
+  /* A text box grows with what's written in it, from the rows it's given. */
   textarea {
     resize: vertical;
+    field-sizing: content;
+  }
+  select {
+    appearance: none;
+    text-overflow: ellipsis;
   }
   [hidden]:where(:not([hidden="until-found"])) {
     display: none !important;
@@ -73,15 +81,27 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+    /* A heading jumped to stops below the header. */
+    scroll-padding-top: theme(--spacing-20);
   }
   body {
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
+    font-size: theme(--text-body);
+    line-height: theme(--text-body--line-height);
+    /* A short page's footer is at the window's foot, never halfway up it. */
+    display: flex;
+    flex-direction: column;
     min-height: 100dvh;
+  }
+  #content {
+    flex: 1 0 auto;
   }
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* The page itself takes the focus only for the skip link: no ring around everything. */
+  main:focus-visible {
+    outline: none;
   }
 }
 
@@ -99,32 +119,170 @@
   }
 }
 
-/* The docs' pages are Markdown turned into HTML when the site is built, so their elements are styled here, from the
-   same tokens, rather than by classes on each one. */
+/* The frame (src/site/Shell.tsx): one header at the top of the window all along, and a short footer. */
 @layer components {
-  .docs {
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
+  .site-header {
+    position: sticky;
+    top: 0;
+  }
+  .site-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: theme(--spacing-6);
+    height: 60px;
+  }
+  .site-links {
+    display: grid;
+    grid-template-columns: 1.8fr 1fr 1fr 1fr;
+    gap: theme(--spacing-8);
+  }
+  @variant max-md {
+    /* On a phone the pages have a row of their own, and that row is what stays. */
+    /* It scrolls away: a phone's window is the page's, and a sticky one moved a reload off the top of the page. */
+    .site-header {
+      position: static;
+    }
+    html {
+      scroll-padding-top: 0;
+    }
+    .site-bar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      height: auto;
+      padding-block: theme(--spacing-2) theme(--spacing-1);
+    }
+    .site-bar nav {
+      grid-area: 2 / 1 / auto / -1;
+      margin-inline: calc(-1 * theme(--spacing-2));
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .site-links {
+      grid-template-columns: 1fr 1fr;
+    }
+    .site-links > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* Reading (src/site/pages/Reading.tsx): the pages beside it, the text, and what's on the page; and the text's own elements,
+   which arrive as HTML from Markdown, so they're styled here, from the same tokens, rather than by classes on each one. */
+@layer components {
+  .read {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 720px) 208px;
+    justify-content: space-between;
+    align-items: start;
+    column-gap: theme(--spacing-8);
+    padding-block: theme(--spacing-12) theme(--spacing-20);
+  }
+  .read-list,
+  .read-toc {
+    position: sticky;
+    top: calc(60px + theme(--spacing-10));
+    max-height: calc(100dvh - 60px - theme(--spacing-16));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--hairline) transparent;
+  }
+  .read-list > div + div {
+    margin-top: theme(--spacing-6);
+  }
+  .read-list li {
+    flex: none;
+  }
+  .read-list a {
+    border-radius: theme(--radius-control);
+    padding-inline: theme(--spacing-2);
+  }
+  .read-list [aria-current] {
+    background: var(--surface-2);
+    font-weight: theme(--font-weight-medium);
+  }
+  .read-group {
+    margin-bottom: theme(--spacing-1);
+    padding-inline: theme(--spacing-2);
+    font-size: theme(--text-small);
+    line-height: theme(--text-small--line-height);
+    font-weight: theme(--font-weight-semibold);
     color: var(--ink);
   }
+  /* A list longer than the window fades at its foot. */
+  .read-toc {
+    padding-bottom: theme(--spacing-8);
+    mask-image: linear-gradient(#000 calc(100% - theme(--spacing-8)), transparent);
+  }
+  .read-toc ul {
+    border-inline-start: 1px solid var(--hairline);
+  }
+  .read-toc .read-group {
+    padding-inline: 0;
+    margin-bottom: theme(--spacing-2);
+  }
+  .read-toc-link {
+    display: block;
+    margin-inline-start: -1px;
+    border-inline-start: 1px solid transparent;
+    padding: theme(--spacing-1) theme(--spacing-3);
+    font-size: theme(--text-small);
+    line-height: theme(--text-small--line-height);
+    color: var(--ink-subtle);
+    overflow-wrap: anywhere;
+  }
+  .read-toc-link:is(:hover, [aria-current]) {
+    color: var(--ink);
+  }
+  .read-toc-link[aria-current] {
+    border-color: var(--ink);
+  }
+  .read-note {
+    margin-top: theme(--spacing-2);
+  }
+  .read-next {
+    display: flex;
+    gap: theme(--spacing-6);
+    margin-top: theme(--spacing-12);
+    border-top: 1px solid var(--hairline);
+    padding-top: theme(--spacing-6);
+  }
+  .docs .read-next a {
+    display: flex;
+    flex-direction: column;
+    font-weight: theme(--font-weight-medium);
+    text-decoration: none;
+  }
+  .docs {
+    font-size: theme(--text-card);
+    line-height: 1.625rem;
+    color: var(--ink-muted);
+  }
+  .docs :is(h1, h2, h3, h4, strong, th) {
+    color: var(--ink);
+  }
+  .docs h1 + div,
+  .read-note + div {
+    margin-top: theme(--spacing-6);
+  }
   .docs > div > * + * {
-    margin-top: var(--spacing-4);
+    margin-top: theme(--spacing-4);
   }
-  .docs h2 {
-    margin-top: var(--spacing-10);
-    font-size: var(--text-section);
-    line-height: var(--text-section--line-height);
-    letter-spacing: var(--text-section--letter-spacing);
-    font-weight: var(--text-section--font-weight);
+  .docs > div > h2 {
+    margin-top: theme(--spacing-12);
+    font-size: 1.25rem;
+    line-height: theme(--text-figure--line-height);
+    letter-spacing: theme(--text-section--letter-spacing);
+    font-weight: theme(--text-section--font-weight);
   }
-  .docs h3 {
-    margin-top: var(--spacing-8);
-    font-size: var(--text-card);
-    line-height: var(--text-card--line-height);
-    font-weight: var(--text-card--font-weight);
+  .docs > div > h3 {
+    margin-top: theme(--spacing-8);
+    font-weight: theme(--font-weight-semibold);
   }
-  .docs h4 {
-    margin-top: var(--spacing-6);
+  .docs > div > h4 {
+    margin-top: theme(--spacing-6);
+  }
+  .docs > div > :is(h2, h3, h4) + * {
+    margin-top: theme(--spacing-2);
   }
   /* A long path in the API reference breaks, rather than widening a phone's page. */
   .docs h4 code {
@@ -132,291 +290,516 @@
   }
   .docs :is(h4, th),
   .docs .method {
-    font-weight: var(--font-weight-medium);
+    font-weight: theme(--font-weight-medium);
   }
-  .docs :is(p, li) {
-    @apply max-w-prose;
-  }
-  .docs :is(ul, ol) {
-    padding-inline-start: var(--spacing-6);
+  .docs > div :is(ul, ol) {
+    padding-inline-start: theme(--spacing-6);
     list-style: disc;
   }
-  .docs ol {
+  .docs > div ol {
     list-style: decimal;
   }
-  .docs li + li {
-    margin-top: var(--spacing-1);
+  .docs li::marker {
+    color: var(--ink-subtle);
+  }
+  .docs > div li + li {
+    margin-top: theme(--spacing-2);
   }
   .docs a {
+    color: var(--ink);
     text-decoration: underline;
+    text-decoration-color: var(--hairline-tertiary);
     text-underline-offset: 4px;
   }
-  .docs :is(code, .method) {
-    border-radius: var(--radius-tag);
-    background: var(--surface-3);
-    padding-inline: var(--spacing-2);
-    font-family: var(--font-mono);
+  .docs a:hover {
+    text-decoration-color: currentColor;
   }
-  .docs :is(code, pre code, table) {
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
+  .docs code,
+  .docs .method {
+    border-radius: theme(--radius-tag);
+    background: var(--surface-2);
+    padding: 2px theme(--spacing-1);
+    font-family: var(--font-mono);
+    color: var(--ink);
+  }
+  .docs code,
+  .docs table {
+    font-size: 0.875rem;
+  }
+  .docs :is(h2, h3, h4) code {
+    background: none;
+    overflow-wrap: anywhere;
+    padding: 0;
+    font-size: inherit;
+  }
+  /* A line is 24 px: links on neighbouring lines of a cell are each a target of their own (WCAG 2.5.8). */
+  .docs table {
+    width: 100%;
+    line-height: theme(--text-body--line-height);
+  }
+  .docs th {
+    white-space: nowrap;
+  }
+  .docs .part {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 20rem;
+  }
+  /* The API reference's own contents: every group of operations, down the columns. */
+  .docs .groups {
+    columns: 10rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+  }
+  .docs .groups a {
+    text-decoration-color: transparent;
   }
   .docs :is(pre, blockquote) {
     border: 1px solid var(--hairline);
-    border-radius: var(--radius-card);
-    padding: var(--spacing-4);
+    border-radius: theme(--radius-card);
+    padding: theme(--spacing-4);
   }
   .docs pre {
     overflow-x: auto;
-    background: var(--surface-2);
+    background: var(--surface-1);
+    font-size: theme(--text-small);
+    line-height: 1.375rem;
   }
   .docs pre code {
     background: none;
     padding: 0;
+    font-size: inherit;
+  }
+  /* A code block and its copy button, in the block's corner. */
+  .docs .code {
+    position: relative;
+  }
+  .code > button {
+    position: absolute;
+    inset-block-start: theme(--spacing-3);
+    inset-inline-end: theme(--spacing-3);
+    min-height: theme(--spacing-8);
+    border: 1px solid var(--hairline);
+    border-radius: theme(--radius-control);
+    background: var(--surface-1);
+    padding-inline: theme(--spacing-2);
+    font-size: theme(--text-caption);
+    color: var(--ink-subtle);
+    cursor: pointer;
+  }
+  .code > button:hover {
+    color: var(--ink);
+  }
+  .docs .code pre {
+    padding-inline-end: theme(--spacing-20);
   }
   .docs .table-scroll {
     overflow-x: auto;
   }
-  .docs table {
-    width: max-content;
-    min-width: 100%;
+  /* A table's first column is one width all down a page, and what's code in it starts where the column does. */
+  .docs :is(th, td):first-child {
+    width: 15rem;
+  }
+  .docs td[data-label="Up to"] {
+    white-space: nowrap;
+  }
+  .docs td code {
+    background: none;
+    padding: 0;
   }
   .docs :is(th, td) {
-    padding: var(--spacing-2) var(--spacing-4);
-    text-align: start;
-  }
-  .docs th {
-    background: var(--surface-2);
-  }
-  .docs td {
     border-bottom: 1px solid var(--hairline);
+    padding: theme(--spacing-2) theme(--spacing-4) theme(--spacing-2) 0;
+    text-align: start;
     vertical-align: top;
+  }
+  @variant md {
+    .docs td:first-child code {
+      white-space: nowrap;
+    }
   }
   .docs blockquote {
     background: var(--surface-1);
-    color: var(--ink-subtle);
-  }
-  .docs :target {
-    scroll-margin-top: 1rem;
   }
   .docs .method {
     display: inline-block;
-    margin-inline-end: var(--spacing-2);
-    font-size: var(--text-caption);
-    line-height: var(--text-caption--line-height);
+    margin-inline-end: theme(--spacing-2);
+    font-size: theme(--text-caption);
+    line-height: theme(--text-caption--line-height);
+  }
+  @variant max-xl {
+    .read {
+      grid-template-columns: 208px minmax(0, 720px);
+      justify-content: start;
+      column-gap: theme(--spacing-12);
+    }
+    .read-toc {
+      display: none;
+    }
+  }
+  @variant max-md {
+    .read {
+      display: block;
+      padding-block: 0 theme(--spacing-12);
+    }
+    /* The siblings as one row to push along, over the text. */
+    .read-list {
+      position: static;
+      display: flex;
+      gap: theme(--spacing-1);
+      margin: 0 calc(-1 * theme(--spacing-4)) theme(--spacing-6);
+      border-bottom: 1px solid var(--hairline);
+      padding: theme(--spacing-1) theme(--spacing-2);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+    .read-list > div + div {
+      margin-top: 0;
+    }
+    .read-list ul {
+      display: flex;
+    }
+    .read-list .read-group {
+      display: none;
+    }
+    .read-list {
+      mask-image: linear-gradient(90deg, #000 calc(100% - theme(--spacing-8)), transparent);
+    }
+    .read-list > :last-child {
+      padding-inline-end: theme(--spacing-8);
+    }
+    /* A table's row is a block of its own, each cell under or beside its column's name. */
+    .docs thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .docs tr {
+      display: block;
+      border-bottom: 1px solid var(--hairline);
+      padding-block: theme(--spacing-3);
+    }
+    .docs :is(td, td:first-child) {
+      position: relative;
+      display: block;
+      width: auto;
+      border: 0;
+      padding: theme(--spacing-1) 0;
+    }
+    .docs td:first-child {
+      color: var(--ink);
+    }
+    .docs td:empty {
+      display: none;
+    }
   }
 }
 
-/* The marketing expression (web/DESIGN.md "Marketing expression"): the home, Rent and Earn pages go further than the app
-   with light, glow, grain and depth around volt, from the same tokens. This is the page as it stands with no script at
-   all, complete and readable; the motion build (src/motion/) only adds to it. Glows are a token colour under opacity
-   (color-mix would be written twice for old browsers). Effect parameters that are not sizes of the interface (a glow's
-   reach, the 3D view's perspective, the grain's tile) are written beside their effect. */
-:root {
-  /* The page's own canvas, for a night band to hand over to: resolved here, so it stays the page's inside the band. */
-  --page-canvas: var(--canvas);
-}
-
+/* The parts: a table to compare sizes in, a form beside what helps, and the lists of an inner page. */
 @layer components {
-  /* The film grain: one small tile of noise over everything, faint, never in the way of a click. */
-  .mk::after {
-    @apply z-raised;
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    opacity: var(--marketing-grain);
-    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  .site-table {
+    width: 100%;
+    font-size: theme(--text-body);
+    line-height: theme(--text-button--line-height);
+    color: var(--ink-subtle);
   }
-  .mk-header {
-    @apply z-sticky;
-    position: absolute;
-    inset: 0 0 auto;
+  .site-table :is(th, td) {
+    border-bottom: 1px solid var(--hairline);
+    padding: theme(--spacing-3) theme(--spacing-8) theme(--spacing-3) 0;
+    text-align: start;
+    vertical-align: middle;
   }
-  /* Links whose underline draws in from the left. */
-  .mk-u {
-    position: relative;
+  .site-table :is(th, td):last-child {
+    padding-inline-end: 0;
   }
-  .mk-u::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 var(--spacing-1);
-    border-top: 1px solid;
-    transform: scaleX(0);
-    transform-origin: right;
+  .site-table thead th {
+    padding-block: 0 theme(--spacing-2);
+    font-size: theme(--text-small);
+    font-weight: theme(--font-weight-medium);
+    color: var(--ink-muted);
+    vertical-align: bottom;
   }
-  .mk-u:hover::after,
-  .mk-u[aria-current="page"]::after {
-    transform: none;
-    transform-origin: left;
+  .site-table .text-end {
+    text-align: end;
   }
-  /* A night band: the hero and the closing call, dark whatever the page's theme, handing over to the page. */
-  .mk-night {
-    position: relative;
-    isolation: isolate;
-    overflow: clip;
-    background: var(--canvas);
+  .site-table tbody th {
+    white-space: nowrap;
+  }
+  /* Fixed columns: a price that arrives longer than the one it replaces moves nothing. */
+  .gpu-table,
+  .price-table {
+    table-layout: fixed;
+  }
+  .price-table th:first-child {
+    width: 7rem;
+  }
+  .price-table th:last-child {
+    width: 18rem;
+  }
+  .gpu-table :is(th, td) {
+    padding-inline-end: theme(--spacing-6);
+    vertical-align: top;
+  }
+  .gpu-table td[data-label="Running a model"] {
     color: var(--ink);
   }
+  .gpu-table tbody th {
+    line-height: theme(--text-button--line-height);
+  }
+  .gpu-table th:first-child {
+    width: 112px;
+    white-space: nowrap;
+  }
+  .contact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    gap: theme(--spacing-20);
+  }
+  .officer {
+    border-top: 1px solid var(--hairline);
+    padding-top: theme(--spacing-6);
+  }
+  .docs .officer {
+    margin-top: theme(--spacing-10);
+  }
+  .price-examples {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: theme(--spacing-16);
+  }
+  .billing,
+  .mk-needs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: theme(--spacing-8) theme(--spacing-10);
+    margin-top: theme(--spacing-6);
+  }
+  .mk-needs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: theme(--spacing-10);
+  }
+  :is(.billing, .mk-needs) > * {
+    border-top: 1px solid var(--hairline);
+    padding-top: theme(--spacing-4);
+  }
+  .open-countries {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: theme(--spacing-6) theme(--spacing-16);
+  }
+  .open-countries form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: theme(--spacing-3) theme(--spacing-4);
+  }
+  .open-countries form p {
+    grid-column: 1 / -1;
+  }
+  @media (width < 1024px) {
+    .contact,
+    .price-examples,
+    .open-countries {
+      grid-template-columns: minmax(0, 1fr);
+      gap: theme(--spacing-10);
+    }
+    .billing,
+    .mk-needs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @variant max-md {
+    .billing,
+    .mk-needs,
+    .open-countries form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* A row of a table is a block of its own: the size and its price on one line, the rest under them. */
+    .site-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .site-table tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: theme(--spacing-1) theme(--spacing-4);
+      border-bottom: 1px solid var(--hairline);
+      padding-block: theme(--spacing-4);
+    }
+    .site-table :is(th, td) {
+      display: block;
+      border: 0;
+      padding: 0;
+    }
+    .site-table td:not(.text-end) {
+      grid-column: 1 / -1;
+    }
+    .site-table td.text-end {
+      grid-area: 1 / 2;
+    }
+    .site-table td[data-label] {
+      margin-top: theme(--spacing-2);
+      font-size: theme(--text-small);
+    }
+    /* A cell's column's name, at its side. */
+    td[data-label]:not(:first-child) {
+      position: relative;
+      padding-inline-start: 7rem !important;
+    }
+    td[data-label]:not(:first-child)::before {
+      content: attr(data-label);
+      position: absolute;
+      inset-inline-start: 0;
+      width: 6rem;
+      color: var(--ink-subtle);
+    }
+  }
+  .price-status {
+    min-height: 1lh;
+  }
+  @variant max-md {
+    .price-status {
+      min-height: 2lh;
+    }
+  }
+}
+
+/* The marketing pages (web/DESIGN.md "The website"): the home page, Rent and Earn, on the same frame and in larger type. */
+@layer components {
+  .mk-section {
+    padding-block: theme(--spacing-20);
+  }
+  .mk-section + .mk-section {
+    padding-top: 0;
+  }
+  /* Laid out only as they near the window: the first paint does the top of the page's work, and no more. */
+  .mk-section:nth-of-type(n + 4) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 36rem;
+  }
+  .mk-hero + .mk-section {
+    padding-top: theme(--spacing-6);
+  }
+  .mk-h1,
+  .est-figure {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+  .mk-h1 {
+    font-size: clamp(2.75rem, 5.2vw, 5.25rem);
+    line-height: 1;
+  }
+  @variant md {
+    .mk-hero .price-table :is(td, th) {
+      padding-block: theme(--spacing-2);
+    }
+  }
   .mk-hero {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    min-height: 94svh;
-    padding-block: var(--spacing-32) var(--spacing-10);
-  }
-  /* The art behind a night band: a glow of volt until the light field, or its still frame (the motion build's canvas,
-     styled in src/motion/motion.css), fades in over it. */
-  .mk-art,
-  .mk-art::before,
-  .mk-art::after {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .mk-art {
-    z-index: -1;
-    --at: 70% 44%;
-  }
-  .mk-art[data-field="calm"] {
-    --at: 50% 60%;
-  }
-  .mk-art::before {
-    content: "";
-    background: radial-gradient(50% 56% at var(--at), var(--volt), transparent 72%);
-    opacity: var(--marketing-glow);
-  }
-  .mk-art::after {
-    content: "";
-    background: linear-gradient(var(--page-canvas), transparent 26%, transparent 66%, var(--page-canvas));
-  }
-  .mk-hero .mk-art::after {
-    background: linear-gradient(transparent calc(100% - var(--spacing-16)), var(--page-canvas));
-  }
-  /* The load sequence: the headline is painted from its first frame and rises into place; the rest follows. */
-  .mk-rise {
-    display: block;
-    overflow: clip;
-    padding-bottom: 0.08em;
-    margin-bottom: -0.08em;
-  }
-  .mk-rise > span {
-    display: block;
-    animation: mk-rise var(--duration-load) var(--ease-marketing) both calc(var(--i, 0) * 70ms);
-  }
-  .mk-enter {
-    animation: mk-enter var(--duration-load) var(--ease-marketing) both calc(240ms + var(--i, 0) * 80ms);
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    align-items: center;
+    gap: theme(--spacing-16);
+    padding-block: theme(--spacing-16) theme(--spacing-20);
   }
   .mk-dot {
+    flex: none;
     width: var(--spacing-1\.5);
     height: var(--spacing-1\.5);
     border-radius: 50%;
     background: var(--live);
-    box-shadow: 0 0 10px var(--live);
   }
-  .mk-mono,
-  .mk-step-n,
-  .mk-layer,
-  .mk-code {
-    font-family: var(--font-mono);
+  /* Three steps in three columns whose titles, lines and panels each start on one line. */
+  .mk-steps {
+    display: grid;
+    grid-template: auto auto 1fr / repeat(3, minmax(0, 1fr));
+    column-gap: theme(--spacing-6);
+    margin-top: theme(--spacing-10);
   }
-  /* A panel: a surface whose 1 px hairline catches the light, from the top edge at rest and from the pointer when the
-     pointer is over it (--mx and --my, and data-lit, set by the motion build). */
-  .mk-panel {
-    position: relative;
-    border: 1px solid transparent;
-    border-radius: var(--radius-panel);
-    background:
-      linear-gradient(var(--surface-2), var(--surface-1)) padding-box,
-      radial-gradient(
-          320px circle at var(--mx, 50%) var(--my, 0%),
-          var(--glint, var(--hairline-tertiary)),
-          var(--hairline) 70%
-        )
-        border-box;
+  .mk-steps > li {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: theme(--spacing-1);
   }
-  /* Everything that moves here moves on the one long-settling curve. */
-  .mk-u::after,
-  .mk-step,
-  .mk-plus {
-    transition: var(--duration-reveal) var(--ease-marketing);
-    transition-property: opacity, transform;
+  .mk-steps .mk-panel {
+    margin-top: theme(--spacing-6);
   }
-  .mk-step {
+  .mk-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: theme(--spacing-1);
+    height: theme(--spacing-24);
+  }
+  .mk-bars > span {
+    flex: 1;
+    border-radius: 2px;
+  }
+  .mk-split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: theme(--spacing-16);
+  }
+  .mk-estimate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: theme(--spacing-16);
+    margin-top: theme(--spacing-10);
+    padding: theme(--spacing-8);
+  }
+  .est-figure {
+    font-size: clamp(3rem, 6vw, 5rem);
+    line-height: 1.1;
+  }
+  .est-day {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .est-day span {
+    height: theme(--spacing-2);
+    border-radius: 2px;
+    background: var(--hairline-strong);
+  }
+  .est-day span[data-on] {
+    background: var(--volt);
+  }
+  .mk-range {
+    width: 100%;
+    accent-color: var(--volt);
+  }
+  /* The GPU sizes as one segmented control of radio buttons. */
+  .mk-segment {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    border: 1px solid var(--hairline);
+    border-radius: theme(--radius-control);
+    background: var(--canvas);
+    padding: 3px;
+  }
+  .mk-segment :checked + span {
+    background: var(--surface-3);
+    color: var(--ink);
+  }
+  .mk-segment :focus-visible + span {
+    outline: 2px solid var(--focus);
+  }
+  .mk-faq details {
     border-top: 1px solid var(--hairline);
   }
-  .mk-step-n {
-    font-size: var(--text-caption);
-    color: var(--live);
-  }
-  /* The sandbox, as an exploded view: the layers apart, each named. */
-  .mk-stack-view {
-    display: grid;
-    place-items: center;
-    height: var(--spacing-sandbox);
-    perspective: 1800px;
-    /* On a phone the turned plates would reach past the page's edge. */
-    @variant max-md {
-      overflow: clip;
-    }
-  }
-  .mk-stack {
-    --layer-gap: 52px;
-    position: relative;
-    width: min(76%, var(--spacing-80));
-    aspect-ratio: 1.2;
-    transform-style: preserve-3d;
-    transform: translateY(80px) rotateX(58deg) rotateZ(-38deg);
-  }
-  .mk-layer {
-    opacity: 0.94;
-    transform: translateZ(calc(var(--i) * var(--layer-gap)));
-  }
-  .mk-layer[data-kind="laptop"] {
-    background: repeating-linear-gradient(90deg, var(--hairline) 0 1px, transparent 0 22px) var(--surface-1);
-  }
-  .mk-layer[data-kind="space"] {
-    border-style: dashed;
-  }
-  .mk-layer[data-kind="firewall"] {
-    background: repeating-linear-gradient(135deg, var(--hairline-tertiary) 0 1px, transparent 0 12px)
-      var(--surface-2);
-  }
-  .mk-layer:is([data-kind="container"], [data-kind="firewall"]) {
-    border-color: var(--volt);
-  }
-  .mk-layer[data-kind="disk"] {
-    border-color: var(--volt);
-    background: radial-gradient(var(--volt), var(--surface-3) 75%);
-    color: var(--on-volt);
-    box-shadow: 0 0 56px -8px var(--volt);
-  }
-  /* Developers: the code panel, the same height before it types itself in and after. */
-  .mk-code {
-    font-size: var(--text-small);
-    line-height: var(--text-body--line-height);
-    color: var(--ink-muted);
-  }
-  .mk-code-line {
-    display: block;
-    width: max-content;
-    min-height: 1lh;
-    white-space: pre;
-  }
-  /* The questions: open and close smoothly where the browser can size to content. */
-  .mk-faq details {
+  .mk-faq details:last-child {
     border-bottom: 1px solid var(--hairline);
-    interpolate-size: allow-keywords;
-  }
-  .mk-faq details::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition:
-      block-size var(--duration-reveal) var(--ease-marketing),
-      content-visibility var(--duration-reveal) allow-discrete;
-  }
-  .mk-faq details[open]::details-content {
-    block-size: auto;
   }
   .mk-faq summary {
     list-style: none;
@@ -427,187 +810,146 @@
   }
   .mk-plus {
     flex: none;
-    font-size: var(--text-section);
+    font-size: theme(--text-figure);
+    font-weight: 400;
+    transition: transform var(--duration-press);
   }
   [open] .mk-plus {
     transform: rotate(45deg);
   }
-  .mk-range {
-    width: 100%;
-    accent-color: var(--volt);
+  .mk-final {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: theme(--spacing-6);
+    margin-top: theme(--spacing-20);
+    border-top: 1px solid var(--hairline);
+    padding-top: theme(--spacing-14);
   }
-  /* The GPU sizes as one segmented control of radio buttons. */
-  .mk-segment :checked + span {
-    border-color: var(--hairline-tertiary);
-    background: var(--surface-4);
+
+  /* How a job is sealed in: boxes inside boxes, the firewall every connection goes through, and what's past it. */
+  .seal {
+    --edge: theme(--spacing-16);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(2 * var(--edge)) 280px;
+    margin-top: theme(--spacing-10);
+  }
+  .seal-box {
+    border: 1px solid var(--hairline-strong);
+    border-radius: theme(--radius-panel);
+    background: var(--surface-1);
+    padding: theme(--spacing-4) theme(--spacing-5) theme(--spacing-5);
+  }
+  .seal-box .seal-box {
+    margin-top: theme(--spacing-4);
+    border-radius: theme(--radius-card);
+    background: var(--surface-2);
+  }
+  .seal-box .seal-box .seal-box {
+    background: var(--surface-3);
+  }
+  .seal-name > :last-child {
+    margin-inline-start: theme(--spacing-2);
+  }
+  .seal-core {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: theme(--spacing-3);
+    margin-top: theme(--spacing-4);
+  }
+  .seal-core > * {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-radius: theme(--radius-control);
+    padding: theme(--spacing-4);
+    min-height: theme(--spacing-20);
+  }
+  .seal-job {
+    background: var(--volt);
+    font-size: theme(--text-card);
+    font-weight: theme(--font-weight-semibold);
+    color: var(--on-volt);
+  }
+  .seal-disk {
+    border: 1px dashed var(--hairline-tertiary);
+  }
+  .seal-wall {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(var(--live), var(--live)) center / 2px 100% no-repeat;
+  }
+  .seal-wall span {
+    background: var(--canvas);
+    padding: theme(--spacing-2) 0;
+    font-weight: theme(--font-weight-semibold);
     color: var(--ink);
   }
-  .mk-segment :focus-visible + span {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
+  .seal-out {
+    display: grid;
+    align-content: space-evenly;
+    gap: theme(--spacing-6);
   }
-  /* The footer's large name, in the site's own display type, as wide as the frame, cut by the page's edge. */
-  .mk-wordmark {
-    color: var(--hairline-strong);
-    font-family: var(--font-display);
-    font-weight: 600;
-    line-height: 0.78;
-    letter-spacing: -0.06em;
-    font-size: min(36vw, 26rem);
-    margin-bottom: -0.12em;
-  }
-  /* Drawn, not written: decoration, like the outlined wordmark it replaces, so it is no text to read or measure. */
-  .mk-wordmark::before {
-    content: attr(data-name);
-  }
-  .mk-header {
-    view-transition-name: header;
-  }
-  /* Over the home page's fixed stage, on its own canvas. */
-  .mk-footer {
+  .seal-out li {
     position: relative;
-    z-index: 1;
-    background: var(--canvas);
-    box-shadow: 0 0 0 100vmax var(--canvas);
-    clip-path: inset(0 -100vmax);
+    display: flex;
+    flex-direction: column;
+    border: 1px dashed var(--hairline-strong);
+    border-radius: theme(--radius-card);
+    padding: theme(--spacing-4);
   }
-}
-
-/* Outside the layers, so they outrank the utilities they undo or extend. */
-/* The Appearance switch's chosen button, over its resting and hover colours. */
-[data-appearance] [aria-pressed="true"] {
-  border-color: var(--hairline-tertiary);
-  background: var(--surface-3);
-  color: var(--ink);
-}
-/* The docs' page in their menu, over its hover colour. */
-nav[aria-label="Docs"] [aria-current="page"] {
-  background: var(--surface-3);
-}
-/* The skip link (sr-only): out of sight until a keyboard reaches it. */
-.skip:focus {
-  clip-path: none;
-  width: auto;
-  height: auto;
-  margin: 0;
-  white-space: normal;
-  top: var(--spacing-4);
-  inset-inline-start: var(--spacing-4);
-  border-radius: var(--radius-control);
-  padding: var(--spacing-4);
-  background: var(--volt);
-  color: var(--on-volt);
-}
-/* A section's headline, past the app's sizes on a wide screen. */
-.mk-h2 {
-  @variant xl {
-    font-size: var(--text-statement);
-    line-height: var(--text-statement--line-height);
-    letter-spacing: var(--text-statement--letter-spacing);
-  }
-}
-@keyframes mk-rise {
-  from {
-    transform: translate3d(0, 40%, 0);
-  }
-}
-@keyframes mk-enter {
-  from {
-    transform: translate3d(0, var(--spacing-4), 0);
-  }
-}
-
-/* The home page's journey (ADR 0063): sections over a fixed stage the motion build draws on. Each stop puts its words on
-   one side and leaves the other to its subject: the scene, or the page's own figure when the scene isn't running. */
-@layer components {
-  /* Sideways overflow clipped, not scrolled: clip makes no scroll container, so the stops still stick. */
-  .mk {
-    overflow-x: clip;
-  }
-  .mk-home > :not(.jr-stage) {
-    position: relative;
-    z-index: 1;
-  }
-  /* The journey is night whatever the theme: the stage is its own night canvas. */
-  .jr-stage {
-    position: fixed;
-    /* As tall as a phone's screen gets, so its address bar coming and going never resizes the scene. */
-    inset: 0 0 auto;
-    height: 100lvh;
-    z-index: 0;
-    pointer-events: none;
-    background: var(--canvas);
-  }
-  /* A night section's words in the night's own ink: the scheme changes the colours, and this the inherited text colour. */
-  .mk-home [data-scheme="night"] {
-    color: var(--ink);
-  }
-  /* The sections after the journey follow the theme, on their own canvas over the stage. */
-  .jr-rest {
-    background: var(--canvas);
-  }
-  .jr-stage::before,
-  .jr-glow {
+  .seal-out li::before {
     content: "";
     position: absolute;
-    inset: 0;
-    background: radial-gradient(40% 50% at 72% 48%, var(--volt), transparent 70%);
-    opacity: 0.07;
+    inset-block-start: 50%;
+    inset-inline: calc(-1 * var(--edge) - 1px) 100%;
+    border-top: 2px dashed var(--hairline-strong);
   }
-  html[data-journey="on"] :is(.jr-figure, .jr-still),
-  html[data-journey="on"] .jr-stage::before {
-    visibility: hidden;
+  .seal-out [data-open] {
+    border-style: solid;
+    background: var(--surface-1);
   }
-  .jr-stage > canvas,
-  .jr-still > canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+  .seal-out [data-open]::before {
+    border-top: 2px solid var(--live);
   }
-  .jr-h1,
-  .jr-h2,
-  .fin-h2,
-  .pr-gb,
-  .est-figure {
-    font-family: var(--font-display);
-    font-weight: 600;
-    text-wrap: balance;
+
+  /* The night band: Earth at night, dark whatever the page's theme, painted with the page before any script (src/motion/
+     draws the lights over it, in the same place and at the same size). */
+  .night {
+    position: relative;
+    overflow: clip;
+    background: var(--canvas);
+    color: var(--ink);
   }
-  /* The hero and the stops lay out in the site's one container and its 12 columns, as the header and the footer do. */
-  .jr-hero {
-    display: flex;
-    min-height: 100svh;
-    padding-block: var(--spacing-32) var(--spacing-6);
-  }
-  .jr-hero-grid {
+  .night-frame {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-content: end;
-    column-gap: var(--spacing-6);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: center;
+    min-height: clamp(520px, calc(100svh - 61px), 780px);
+    padding-block: theme(--spacing-10) theme(--spacing-16);
   }
-  .jr-hero-art {
-    position: absolute;
-    inset: 0 0 0 48%;
+  .night .mk-h1 {
+    font-size: clamp(2.75rem, 6vw, 6rem);
   }
-  .jr-still {
-    position: absolute;
-    inset: 0;
+  .night-copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: theme(--spacing-6);
   }
-  /* The planet, painted with the page, before any script: dark, hazy at its edge, its right side catching the sun. The scene
-     (src/motion/globe.ts) and its still frame draw the lights in the same place and at the same size. */
-  .jr-planet {
-    position: absolute;
-    top: 49%;
-    inset-inline-start: 49%;
-    width: min(84svh, 44vw);
+  .planet {
+    position: relative;
+    justify-self: center;
+    width: min(76svh, 44vw, 620px);
     aspect-ratio: 1;
     border-radius: 50%;
-    translate: -50% -50%;
     background: radial-gradient(circle at 36% 54%, var(--surface-1) 58%, var(--hairline-strong) 72%);
-    transition: opacity 1.6s var(--ease-marketing);
   }
-  .jr-planet::before {
+  .planet::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -617,380 +959,156 @@ nav[aria-label="Docs"] [aria-current="page"] {
       1vmin -0.4vmin 6vmin var(--ink-muted),
       inset -1vmin 0.4vmin 3vmin var(--ink-muted);
   }
-  html[data-journey="on"] .jr-planet {
+  /* The lights reach a little past the edge, for the arcs. */
+  .planet canvas {
+    position: absolute;
+    inset: -10%;
+    width: 120%;
+    height: 120%;
     opacity: 0;
+    transition: opacity 400ms;
   }
-  /* The planet first, then the words, landing beside it: painted from the first frame, they only settle into place later. */
-  .jr-hero .mk-rise > span {
-    animation-delay: calc(360ms + var(--i, 0) * 110ms);
+  .planet[data-ready] canvas {
+    opacity: 1;
   }
-  .jr-hero .mk-enter {
-    animation-delay: calc(620ms + var(--i, 0) * 90ms);
-  }
-  .jr-hero-copy {
-    grid-column: 1 / span 6;
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-6);
-    max-width: 44vw;
-  }
-  .jr-h1 {
-    font-size: clamp(2.75rem, 6.6vw, 7rem);
-    line-height: 0.92;
-    letter-spacing: -0.045em;
-  }
-  .jr-hero-foot {
-    grid-column: 1 / -1;
-    background: var(--canvas);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--spacing-2) var(--spacing-6);
-    margin-top: var(--spacing-16);
-    padding-top: var(--spacing-4);
-    border-top: 1px solid var(--hairline);
-  }
-  .jr-stop {
-    min-height: 170svh;
-  }
-  .jr-layers {
-    min-height: 560svh;
-  }
-  .jr-frame {
-    position: sticky;
-    top: 0;
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-items: center;
-    column-gap: var(--spacing-6);
-    min-height: 100svh;
-    padding-block: var(--spacing-24);
-  }
-  .jr-copy {
-    position: relative;
-    grid-column: 1 / span 5;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-6);
-  }
-  /* The words stay readable over the field: a soft pool of the canvas behind them. */
-  .jr-copy::before {
-    content: "";
+  .night-note {
     position: absolute;
-    inset: -20% -30%;
-    z-index: -1;
-    background: radial-gradient(closest-side, var(--canvas) 55%, transparent);
-    opacity: 0.85;
+    inset: auto theme(--spacing-8) theme(--spacing-5);
   }
-  [data-side="right"] .jr-copy {
-    grid-column: 8 / span 5;
-  }
-  .jr-art {
-    grid-column: 7 / span 6;
-    grid-row: 1;
-    display: grid;
-    place-items: center;
-    height: 70svh;
-  }
-  [data-side="right"] .jr-art {
-    grid-column: 1 / span 6;
-  }
-  .jr-figure {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-  }
-  .jr-h2 {
-    font-size: clamp(2rem, 3.6vw, 3.75rem);
-    line-height: 1;
-    letter-spacing: -0.04em;
-  }
-  /* A product panel in perspective, lit from the top edge, with a faint sheen. */
-  .jr-panel {
-    perspective: 1600px;
-    max-width: var(--container-card);
-  }
-  .jr-panel > *,
-  .dev-code {
-    transform: rotateY(-9deg) rotateX(5deg);
-    transform-origin: left center;
-    box-shadow: 0 48px 96px -40px var(--scrim);
-  }
-  [data-side="right"] .jr-panel > * {
-    transform: rotateY(9deg) rotateX(5deg);
-    transform-origin: right center;
-  }
-  .jr-panel > *::after,
-  .dev-code::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: linear-gradient(115deg, var(--paper), transparent 35%);
-    opacity: 0.04;
-  }
-  .jr-layer-list li {
-    display: flex;
-    gap: var(--spacing-4);
-    padding-block: var(--spacing-4);
-    border-top: 1px solid var(--hairline);
-  }
-  /* The layers on a solid panel, readable over the field; the one in view in full ink, the rest quieter but still AA. */
-  .jr-layer-list {
-    display: flex;
-    flex-direction: column;
-    padding-inline: var(--spacing-4);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-panel);
-    background: var(--surface-1);
-  }
-  .jr-layer-list li:first-child {
-    border-top: 0;
-  }
-  html[data-journey="on"] .jr-layer-list li:not([data-active]) .text-card {
-    color: var(--ink-muted);
-  }
-  html[data-journey="on"] .jr-layer-list li[data-active] .mk-step-n {
-    color: var(--volt);
-  }
-  /* The host's laptop, drawn in the page for when the scene isn't running. */
-  .jr-laptop {
-    position: relative;
-    width: min(80%, var(--spacing-96));
-    aspect-ratio: 1.5;
-    perspective: 1200px;
-  }
-  .jr-laptop-lid,
-  .jr-laptop-base {
-    position: absolute;
-    inset-inline: 0;
-    border: 1px solid var(--hairline-strong);
-    border-radius: var(--radius-card);
-    background: linear-gradient(var(--surface-3), var(--surface-1));
-  }
-  .jr-laptop-base {
-    bottom: 0;
-    height: 30%;
-    transform: rotateX(62deg);
-    transform-origin: bottom;
-  }
-  .jr-laptop-lid {
-    bottom: 26%;
-    height: 8%;
-    transform-origin: bottom;
-  }
-  .is-open .jr-laptop-lid {
-    height: 68%;
-    background: var(--canvas);
-    box-shadow: 0 0 80px -20px var(--volt);
-  }
-  .jr-laptop-screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-2);
-    padding: var(--spacing-4);
-    font-size: var(--text-caption);
-    color: var(--ink-subtle);
-  }
-  .jr-laptop-tag {
-    position: absolute;
-    top: 0;
-    inset-inline-end: 0;
-  }
-
-  /* The prices as one typographic table. */
-  .pr-row {
-    display: grid;
-    grid-template-columns: 2fr 3fr 3fr 2fr;
-    align-items: baseline;
-    gap: var(--spacing-6);
-    padding-block: var(--spacing-8);
-    border-top: 1px solid var(--hairline);
-  }
-  .pr-row:last-child {
-    border-bottom: 1px solid var(--hairline);
-  }
-  .pr-gb {
-    font-size: clamp(3rem, 6.5vw, 6rem);
-    line-height: 0.9;
-    letter-spacing: -0.045em;
-  }
-  .pr-gb small {
-    font-size: 0.32em;
-    letter-spacing: 0;
-    color: var(--ink-subtle);
-  }
-  .pr-price {
-    font-size: clamp(1.25rem, 2.2vw, 2rem);
-    letter-spacing: -0.02em;
-  }
-  .pr-kind {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-1);
-    text-align: end;
-  }
-  /* The estimate: one big figure, and the day's 24 hours beside the controls. */
-  .est-figure {
-    font-size: clamp(3.5rem, 10vw, 9rem);
-    line-height: 0.9;
-    letter-spacing: -0.05em;
-  }
-  .est-day {
-    display: grid;
-    grid-template-columns: repeat(24, minmax(0, 1fr));
-    align-items: end;
-    gap: 3px;
-    height: var(--spacing-16);
-  }
-  .est-day span {
-    height: 30%;
-    border-radius: 2px;
-    background: var(--hairline-strong);
-    transition:
-      height var(--duration-reveal) var(--ease-marketing),
-      background var(--duration-reveal);
-  }
-  .est-day span[data-on] {
-    height: 100%;
-    background: var(--volt);
-  }
-  .dev-code {
-    position: relative;
-  }
-  .faq-aside {
-    align-self: start;
-    @variant md {
-      position: sticky;
-      top: var(--spacing-24);
+  /* A wide window has room past the frame: the planet takes it, clear of the headline. */
+  @media (width >= 1600px) {
+    .planet {
+      inset-inline-start: theme(--spacing-20);
     }
   }
-  /* The last word on the left, beside a calm India. */
-  .fin {
-    display: grid;
-    align-items: center;
-    min-height: 100svh;
-  }
-  .fin-frame {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--spacing-10);
-    padding-block: var(--spacing-32);
-  }
-  /* On its own night canvas, the stage's colour, so its background is what is measured, not the page's below the stage. */
-  .fin-h2 {
-    background: var(--canvas);
-    max-width: 44vw;
-    font-size: clamp(3rem, 6.4vw, 7rem);
-    line-height: 0.92;
-    letter-spacing: -0.045em;
-  }
-
-  @variant max-md {
-    .jr-hero {
-      padding-block: 54svh var(--spacing-6);
+  @media (width < 1024px) {
+    .mk-hero,
+    .mk-split {
+      grid-template-columns: minmax(0, 1fr);
+      gap: theme(--spacing-10);
     }
-    .jr-hero-grid {
+    .seal {
       grid-template-columns: minmax(0, 1fr);
     }
-    .jr-hero-art {
-      inset: 9svh 0 46% 0;
+    .seal-wall {
+      height: calc(2 * var(--edge));
+      background-size: 100% 2px;
     }
-    .jr-planet {
-      top: 50%;
-      inset-inline-start: 50%;
-      width: min(40lvh, 90vw);
+    .seal-wall span {
+      padding: 0 theme(--spacing-3);
     }
-    .jr-hero-copy {
-      grid-column: 1;
-      max-width: none;
+    .seal-out {
+      grid-template-columns: 1fr 1fr;
     }
-    .jr-stop,
-    .jr-layers {
+    .seal-out li::before {
+      inset: calc(-1 * var(--edge) - 1px) auto 100% 50%;
+      border-top: 0;
+      border-inline-start: 2px dashed var(--hairline-strong);
+    }
+    .seal-out [data-open]::before {
+      border-top: 0;
+      border-inline-start: 2px solid var(--live);
+    }
+  }
+  @variant max-md {
+    .mk-section {
+      padding-block: theme(--spacing-14);
+    }
+    .mk-hero {
+      padding-block: theme(--spacing-10) theme(--spacing-14);
+    }
+    .mk-steps {
+      display: flex;
+      flex-direction: column;
+      gap: theme(--spacing-10);
+    }
+    .mk-steps > li {
+      display: flex;
+      flex-direction: column;
+      gap: theme(--spacing-1);
+    }
+    .mk-steps .mk-panel {
+      margin-top: theme(--spacing-4);
+    }
+    .mk-estimate {
+      grid-template-columns: minmax(0, 1fr);
+      gap: theme(--spacing-8);
+      padding: theme(--spacing-4);
+    }
+    .seal-box {
+      padding: theme(--spacing-3);
+    }
+    .seal-name > :last-child {
+      display: block;
+      margin: 0;
+    }
+    .seal-core {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .seal-core > * {
       min-height: 0;
     }
-    .jr-frame {
-      position: relative;
+    /* The planet rises from the foot of the band, half of it. */
+    .night-frame {
       grid-template-columns: minmax(0, 1fr);
-      align-content: end;
-      padding-block: 52svh var(--spacing-16);
+      gap: theme(--spacing-10);
+      min-height: 0;
+      padding-bottom: 0;
     }
-    .jr-copy,
-    [data-side="right"] .jr-copy {
-      grid-column: 1;
+    .planet {
+      width: 112vw;
+      margin-inline: -10vw;
+      margin-bottom: -52vw;
+      clip-path: inset(-20% -20% 46%);
     }
-    /* Below its window, a stop's words sit on the canvas itself: nothing of the field behind them. */
-    .jr-copy {
-      margin-inline: calc(var(--spacing-4) * -1);
-      padding: var(--spacing-6) var(--spacing-4) 0;
+    .night-note {
+      position: relative;
+      inset: auto;
+      margin-inline: calc(-1 * theme(--spacing-4));
       background: var(--canvas);
-    }
-    .jr-copy::before {
-      display: none;
-    }
-    .fin-h2 {
-      max-width: none;
-    }
-    .fin-frame {
-      justify-content: flex-end;
-      min-height: 100svh;
-      padding-block: 50svh var(--spacing-16);
-    }
-    /* The window at the top of its stop: out of the grid, so it is placed in the frame and not in the words' row. */
-    .jr-art,
-    [data-side="right"] .jr-art {
-      position: absolute;
-      inset: 0 0 auto;
-      grid-area: auto;
-      height: 50svh;
-    }
-    .jr-panel > *,
-    [data-side="right"] .jr-panel > *,
-    .dev-code {
-      transform: none;
-    }
-    .pr-row {
-      grid-template-columns: auto minmax(0, 1fr);
-      row-gap: var(--spacing-2);
-    }
-    .pr-cards {
-      grid-column: 1 / -1;
-      grid-row: 2;
-    }
-    .pr-kind {
-      grid-column: 1 / -1;
-      text-align: start;
+      padding: theme(--spacing-3) theme(--spacing-4);
     }
   }
 }
 
-/* The marketing pages' calls to action: 48 px, with a glow that follows the pointer across them (feel.ts).
-   Outside the layers, so they outrank the button's own height utilities. */
-.mk-cta {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: 48px;
-  padding-inline: var(--spacing-6);
-  border-radius: var(--radius-full);
+/* Outside the layers, so they outrank the utilities they undo or extend. */
+textarea {
+  min-height: calc(5lh + theme(--spacing-5));
 }
-.mk-cta::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0;
-  background: radial-gradient(90px circle at var(--gx, 50%) var(--gy, 50%), var(--volt), transparent 70%);
-  transition: opacity var(--duration-reveal) var(--ease-marketing);
+/* Our own arrow on every select, 9 px from its edge. */
+select {
+  padding-inline-end: theme(--spacing-8);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 14px center,
+    right 9px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
-.mk-cta:hover::before {
-  opacity: 0.35;
+:dir(rtl) select {
+  background-position:
+    left 9px center,
+    left 14px center;
 }
-.mk-cta:hover {
-  box-shadow: 0 0 40px -8px var(--volt);
+/* The Appearance switch's chosen button, over its resting and hover colours. */
+[data-appearance] [aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+/* The skip link (sr-only): out of sight until a keyboard reaches it. */
+.skip:focus {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  white-space: normal;
+  top: theme(--spacing-4);
+  inset-inline-start: theme(--spacing-4);
+  z-index: 100;
+  border-radius: theme(--radius-control);
+  padding: theme(--spacing-4);
+  background: var(--volt);
+  color: var(--on-volt);
 }

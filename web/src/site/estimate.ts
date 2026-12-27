@@ -3,7 +3,7 @@ import { earnings, middlePrice } from "./calculator";
 import type { HourlyRange } from "./pricing";
 
 /**
- * The home page's estimate (web/DESIGN.md "Marketing expression"): what a host would keep in 30 days for a GPU size's
+ * The home page's estimate (web/DESIGN.md "The website"): what a host would keep in 30 days for a GPU size's
  * range and the hours a day it's rented, at the middle of the range. The page draws the first one at build time and its
  * script (src/site/islands/landing.ts) every one after, with the same reckoning.
  */

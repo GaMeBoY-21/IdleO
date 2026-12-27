@@ -1,5 +1,5 @@
 import type { EntryLinks } from "./paths";
-import type { HourlyRange, WorkedExample } from "./pricing";
+import type { HourlyRange, PageExample } from "./pricing";
 
 /** What an input a service takes looks like to a reader (from templates/catalog.yaml). */
 export interface ServiceInput {
@@ -28,8 +28,9 @@ export interface ServiceInfo {
   youGet: string | null;
   inputs: ServiceInput[];
   questions: ServiceQuestion[];
-  /** Where the inputs came from: the production catalog's own template, or the development catalog's mirror. */
-  source: "catalog" | "development";
+  /** Whether it can be booked now: the production catalog has a template for it. If not, what it takes is read from the
+   * development catalog's mirror. The pages say which by themselves, so they never promise one that isn't there. */
+  open: boolean;
 }
 
 /** One page of the docs, its body already rendered to HTML at build time. */
@@ -44,7 +45,11 @@ export interface DocPage {
 /** One of the four legal pages of one set of texts (ADR 0066, docs/site/legal/): the lawyer's text, or none yet. */
 export interface LegalPage {
   path: string;
+  /** Whose texts these are: a folder of docs/site/legal/ ("in"). */
+  set: string;
   page: "terms" | "privacy" | "host-terms" | "refunds";
+  /** "Version pilot-2026-12.", the text's own first words. */
+  version: string | null;
   html: string | null;
 }
 
@@ -55,7 +60,7 @@ export interface SiteContext {
   /** Where the buttons that enter the app and the host site lead (`IDLEO_APP_URL`, `IDLEO_HOST_URL`, src/site/paths.ts). */
   links: EntryLinks;
   services: ServiceInfo[];
-  examples: WorkedExample[];
+  examples: PageExample[];
   /** Each GPU memory class's typical price, paise an hour, from the price table at build time: what the pages show until
    * live prices arrive (scripts/site/prices.ts). */
   typical: Record<number, HourlyRange>;
@@ -69,8 +74,10 @@ export interface PageDef {
   title: string;
   description: string;
   body: React.ReactNode;
-  /** The scripts the page loads: none, unless it has something live. `motion` loads the marketing pages' motion build. */
-  islands: ("pricing" | "landing" | "earn" | "contact" | "grievance" | "schemaLinks" | "motion")[];
-  /** A marketing page (web/DESIGN.md "Marketing expression"): the header over its night hero, and the large wordmark. */
+  /** The scripts the page loads: none, unless it has something live. `motion` loads the home page's planet. */
+  islands: (
+    "pricing" | "landing" | "earn" | "contact" | "grievance" | "schemaLinks" | "reading" | "motion"
+  )[];
+  /** Whether its headlines are in the display face (web/DESIGN.md "The website"), which it then preloads. */
   marketing?: boolean;
 }

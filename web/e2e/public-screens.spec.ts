@@ -195,9 +195,8 @@ test.describe("pricing", () => {
     // Nothing waits to be filled: the price table's typical figures are there from the first paint, said to be typical.
     const row = page.locator('[data-class-row="12"]');
     await expect(row.locator('[data-role="price"]')).toHaveText(words(/^₹[\d.]+–[\d.]+ an hour$/));
-    // Prices said to be typical, word for word, until live ones take their place.
-    await expect(row.locator('[data-role="kind"]')).toHaveText(words("Typical"));
-    await expect(page.getByText(words(/^Typical prices, from our price table\./))).toBeVisible();
+    // Prices said to be typical, once for them all, until live ones take their place.
+    await expect(page.getByText(words(/^Typical prices, from our price table,/))).toBeVisible();
     const waiting = await row.boundingBox();
 
     await page.unrouteAll();
@@ -226,12 +225,11 @@ test.describe("pricing", () => {
     );
   });
 
-  test("with no host online says so for every class and shows the typical ranges", async ({ page }) => {
+  test("with no host online says so once for them all, and shows the typical ranges", async ({ page }) => {
     await fakeApi(page, { "/v1/public/availability": { json: nobodyOnline() } });
     await page.goto("/pricing/");
-    await expect(page.locator("[data-class-row]").getByText(words("None online now"))).toHaveCount(
-      classes().length,
-    );
+    await expect(pricesAre(page, "loaded")).toHaveText(words(/no GPUs are online right now/));
+    await expect(page.locator('[data-class-row] [data-role="kind"]:visible')).toHaveCount(0);
     await expect(priceOf(page, 16)).toHaveText(words("₹9.60–16.80 an hour"));
     await expect(page.locator('[data-class-row][data-state="typical"]')).toHaveCount(classes().length);
     await expectAccessible(page);
@@ -251,8 +249,8 @@ test.describe("pricing", () => {
     await page.goto("/pricing/");
     await expect.poll(() => calls).toBe(1);
     const row = page.locator('[data-class-row="12"]');
-    await expect(row.locator('[data-role="kind"]')).toHaveText(words("Typical"));
-    await expect(page.getByText(words(/^Typical prices, from our price table\./))).toBeVisible();
+    await expect(row.locator('[data-role="price"]')).toHaveText(words(/^₹[\d.]+–[\d.]+ an hour$/));
+    await expect(page.getByText(words(/^Typical prices, from our price table,/))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "public-pricing-error");
     await page.clock.runFor(61_000);

@@ -127,7 +127,7 @@ describe("the docs generators", () => {
     expect(page("/docs/").html).toContain('href="https://app.example.invalid/sign-in/"');
     for (const path of ["/docs/hosting/", "/docs/faq/"]) {
       const html = page(path).html;
-      expect(html, path).toContain("Hosting opens after our safety tests");
+      expect(html, path).toContain("opens to everyone after our safety tests");
       // Only ever in the future tense: "will run in a sandbox", never "runs in a sandbox".
       expect(html, path).not.toMatch(/(?<!will )\bruns? in a sandbox/);
     }

@@ -1,112 +1,109 @@
 import { COMMISSION_PERCENT } from "@/lib/hosting";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import type { ServiceInfo } from "../context";
 import { GPU_CLASSES } from "../gpus";
-import { exampleTag } from "../ui";
+import { exampleTag, panel as surface } from "../ui";
 import { order } from "./sections";
 
 /**
- * The product, drawn as it looks in the app (web/DESIGN.md "Marketing expression"): the booking form, the session screen,
- * its results, and the host's setup, price and earnings. Each is a picture with an "Example" tag and a label for screen
+ * The product, drawn as it looks in the app (web/DESIGN.md "The website"): the booking form, the session screen, its
+ * results, and the host's setup, price and earnings. Each is a picture with an "Example" tag and a label for screen
  * readers; no figure in them is real, and none pretends to be.
  */
-export const panel = "mk-panel flex flex-col gap-4 p-4 text-ink md:p-6";
+const panel = `${surface} mk-panel flex flex-col gap-4 p-4`;
+const row = "flex items-center justify-between gap-4 text-small";
 
-function Head({ title, live }: { title: string; live?: string }) {
+function Head({ title, live }: { title: string; live?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      {live ? (
-        <span className="flex items-center gap-2 text-caption text-ink">
-          <span className="mk-dot" />
-          {live}
-        </span>
-      ) : (
-        <span className="text-card">{title}</span>
-      )}
+      <span className="flex items-center gap-2 text-small font-medium text-ink">
+        {live && <span className="mk-dot" />}
+        {title}
+      </span>
       <span className={exampleTag}>Example</span>
     </div>
   );
 }
 
-/** A figure on a panel; with `tick`, its paise count up to it and on, a few at a time, while it's in view (motion only). */
 /** One figure: words, or `money` in paise, which the page writes in the visitor's currency once it knows it (ADR 0066). */
-function Figure({
-  name,
-  ...figure
-}: { name: string } & ({ value: string } | { money: number; tick?: boolean })) {
+function Figure({ name, ...figure }: { name: string } & ({ value: string } | { money: number })) {
   const money = "money" in figure ? figure.money : undefined;
   return (
-    <div className="rounded-card border border-hairline bg-surface-2 p-4">
+    <div>
       <span className="block text-caption text-ink-subtle">{name}</span>
-      <span
-        className="tabular text-section"
-        data-money={money}
-        data-tick={"money" in figure && figure.tick ? money : undefined}
-      >
+      <span className="tabular text-card" data-money={money}>
         {"money" in figure ? formatMoney(figure.money) : figure.value}
       </span>
     </div>
   );
 }
 
-/** The booking form: what to run, the GPU memory, and the request. */
-export function BookingPanel() {
+/** The panel's one button, drawn: nothing to press in a picture, so not in volt, which is the page's own way in. */
+function Pressed({ children }: { children: string }) {
+  return (
+    <span className="mt-auto flex min-h-9 items-center justify-center rounded-control border border-hairline-strong bg-surface-3 text-button">
+      {children}
+    </span>
+  );
+}
+
+/** The booking form: what to run (from the catalog, what's open first), the GPU memory, and the request. */
+export function BookingPanel({ services }: { services: ServiceInfo[] }) {
+  const [chosen, ...others] = [...services].sort((a, b) => Number(b.open) - Number(a.open));
   return (
     <div
       role="img"
-      aria-label="An example of the booking form: fine-tune a model chosen, 12 GB of GPU memory, and the request button"
+      aria-label="An example of the booking form: your own code chosen, 12 GB of GPU memory, a spending cap and the request button"
       className={panel}
-      data-panel=""
-      data-cursor="panel"
     >
       <Head title="What do you want to run?" />
-      <div className="flex flex-col gap-2" data-focus="choose">
-        {(
-          [
-            ["1", "Fine-tune a model", true],
-            ["2", "Run your code", false],
-          ] as const
-        ).map(([n, name, chosen]) => (
-          <div
-            key={n}
-            className={cn(
-              "flex items-center gap-4 rounded-card border px-4 py-4",
-              chosen ? "border-hairline-tertiary bg-surface-3" : "border-hairline bg-surface-1",
-            )}
-          >
-            <span className="mk-mono flex size-9 items-center justify-center rounded-control border border-hairline bg-surface-4 text-caption text-ink-muted">
-              {n}
+      <div className="flex flex-col gap-2 text-small">
+        {[chosen, ...others].map(
+          (service, index) =>
+            service && (
+              <span
+                key={service.id}
+                className={cn(
+                  "flex min-h-9 items-center justify-between rounded-control border px-4",
+                  index === 0
+                    ? "border-hairline-tertiary bg-surface-3 text-ink"
+                    : "border-hairline text-ink-subtle",
+                )}
+              >
+                {service.name}
+                {!service.open && <span className="text-caption">Not open yet</span>}
+              </span>
+            ),
+        )}
+      </div>
+      <div className="flex flex-col gap-2 text-small">
+        <span className="text-ink-subtle">GPU memory</span>
+        <div className="flex gap-1 rounded-control border border-hairline p-1">
+          {GPU_CLASSES.map(({ gb }) => (
+            <span
+              key={gb}
+              className={cn(
+                "tabular flex-1 rounded-tag py-1 text-center",
+                gb === 12 ? "bg-surface-4 text-ink" : "text-ink-subtle",
+              )}
+            >
+              {gb} GB
             </span>
-            <span className="flex-1 text-card">{name}</span>
-            {chosen && <span className="mk-dot" />}
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-      <div className="flex gap-1 rounded-control border border-hairline bg-surface-1 p-1 text-small">
-        {GPU_CLASSES.map(({ gb }) => (
-          <span
-            key={gb}
-            className={cn(
-              "tabular flex-1 rounded-tag py-1 text-center",
-              gb === 12 ? "bg-surface-4 text-ink" : "text-ink-subtle",
-            )}
-          >
-            {gb} GB
-          </span>
-        ))}
-      </div>
-      <div
-        className="flex flex-col gap-2 rounded-card border border-hairline bg-surface-2 p-4"
-        data-focus="request"
-      >
-        <span className="flex items-center justify-between gap-2 text-small">
-          <span className="text-ink-subtle">Best free GPU</span>
-          <span>RTX 4080 Laptop</span>
+      <span className={row}>
+        <span className="text-ink-subtle">Best free GPU</span>
+        <span>RTX 4080 Laptop</span>
+      </span>
+      <span className={row}>
+        <span className="text-ink-subtle">Spending cap</span>
+        <span className="tabular" data-money={5000}>
+          {formatMoney(5000)}
         </span>
-        <span className="inline-flex min-h-10 items-center justify-center rounded-control bg-volt text-button text-on-volt">
-          Request a GPU
-        </span>
-      </div>
+      </span>
+      <Pressed>Request a GPU</Pressed>
     </div>
   );
 }
@@ -117,7 +114,6 @@ const LOG = [
   ["step 1840", "loss 0.412"],
   ["step 1860", "loss 0.409"],
   ["checkpoint", "saved"],
-  ["step 1880", "loss 0.405"],
 ] as const;
 
 /** The session screen while it runs: time, cost against the cap, the loss and the log. */
@@ -125,43 +121,31 @@ export function SessionPanel() {
   return (
     <div
       role="img"
-      aria-label="An example of a running session: a fine-tune on a laptop RTX GPU, its time, cost so far against the cap, the training loss and the log"
+      aria-label="An example of a running session: a training script on a laptop RTX GPU, its time, cost so far against the cap, the training loss and the log"
       className={panel}
-      data-panel=""
-      data-cursor="panel"
     >
-      <Head title="" live="Running · epoch 4 of 5" />
-      <div>
-        <span className="block text-section">Fine-tune your model</span>
-        <span className="text-small text-ink-subtle">RTX 4080 Laptop · 12 GB</span>
+      <Head title="Running on an RTX 4080 Laptop" live />
+      <div className="grid grid-cols-3 gap-2">
+        <Figure name="Time" value="1:24:10" />
+        <Figure name="Spent" money={986} />
+        <Figure name="Cap" money={5000} />
       </div>
-      <div
-        className="grid h-hero-chart grid-cols-14 items-end gap-1 rounded-card border border-hairline bg-canvas p-4"
-        data-alive="bars"
-      >
+      <div className="mk-bars grow">
         {CURVE.map((height, index) => (
           <span
             key={index}
-            className={`rounded-tag ${index === CURVE.length - 1 ? "bg-live" : "bg-hairline-tertiary"}`}
+            className={index === CURVE.length - 1 ? "bg-live" : "bg-hairline-tertiary"}
             style={{ height: `${height}%`, ...order(index) }}
           />
         ))}
-        <span className="rounded-tag bg-hairline" style={{ height: "8%" }} />
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Figure name="Time" value="1:24:10" />
-        <Figure name="Spent" money={986} tick />
-        <Figure name="Cap" money={5000} />
-      </div>
-      <div className="mk-mono h-18 overflow-hidden rounded-card border border-hairline bg-canvas px-4 text-caption text-ink-subtle">
-        <div className="flex flex-col gap-1 py-4" data-alive="log">
-          {LOG.map(([left, right]) => (
-            <span key={left} className="flex justify-between gap-4" translate="no">
-              <span>{left}</span>
-              <span className="text-ink-muted">{right}</span>
-            </span>
-          ))}
-        </div>
+      <div className="flex flex-col border-t border-hairline pt-4 text-caption text-ink-subtle">
+        {LOG.map(([left, right]) => (
+          <span key={left} className="flex justify-between gap-4" translate="no">
+            <code>{left}</code>
+            <code className="text-ink-muted">{right}</code>
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -172,45 +156,30 @@ export function ResultsPanel() {
   return (
     <div
       role="img"
-      aria-label="An example of a finished session: two output files to download and what it was charged"
+      aria-label="An example of a finished session: four output files to download and what it was charged"
       className={panel}
-      data-panel=""
-      data-cursor="panel"
     >
-      <Head title="" live="Done · settled" />
-      <span className="text-section">Your outputs</span>
-      <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-card border border-hairline bg-hairline">
-        {(
-          [
-            ["adapter_model.safetensors", "48.2 MB"],
-            ["result.json", "1 KB"],
-          ] as const
-        ).map(([name, size], index) => (
-          <li
-            key={name}
-            className="flex items-center justify-between gap-4 bg-surface-1 px-4 py-2 text-small"
-          >
-            <span className="mk-mono truncate" translate="no">
-              {name}
-            </span>
-            <span className="flex shrink-0 items-center gap-4">
-              <span className="tabular text-ink-subtle">{size}</span>
-              <span
-                className={cn(
-                  "rounded-control border px-2 text-caption",
-                  index === 0 ? "border-volt text-ink" : "border-hairline text-ink-subtle",
-                )}
-              >
-                Download
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="grid grid-cols-2 gap-2">
+      <Head title="Done and settled" />
+      <div className="grid grid-cols-3 gap-2">
         <Figure name="Ran" value="1 h 26 min" />
         <Figure name="Charged" money={1012} />
       </div>
+      <div className="flex flex-col">
+        {(
+          [
+            ["model.safetensors", "48.2 MB"],
+            ["config.json", "2 KB"],
+            ["result.json", "1 KB"],
+            ["train.log", "36 KB"],
+          ] as const
+        ).map(([name, size]) => (
+          <span key={name} className={`${row} border-t border-hairline py-2`}>
+            <code translate="no">{name}</code>
+            <span className="tabular text-ink-subtle">{size}</span>
+          </span>
+        ))}
+      </div>
+      <Pressed>Download all</Pressed>
     </div>
   );
 }
@@ -222,109 +191,98 @@ export function SetupPanel() {
       role="img"
       aria-label="An example of the Windows app's check: Windows, the RTX card, virtualization and the sandbox, each ready"
       className={panel}
-      data-panel=""
-      data-cursor="panel"
     >
       <Head title="Can this laptop host?" />
-      <ul className="flex flex-col gap-2">
+      <div className="flex flex-col">
         {(
           [
             ["Windows 11", "Ready"],
-            ["NVIDIA RTX 4060 Laptop · 8 GB", "Ready"],
+            ["RTX 4060 Laptop, 8 GB", "Ready"],
             ["Virtualization", "On"],
             ["The sandbox", "Ready"],
           ] as const
         ).map(([name, state]) => (
-          <li
-            key={name}
-            className="flex items-center justify-between gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-4 text-small"
-          >
+          <span key={name} className={`${row} border-t border-hairline py-2`}>
             <span>{name}</span>
-            <span className="flex items-center gap-2 text-ink-muted">
+            <span className="flex items-center gap-2 text-ink-subtle">
               <span className="mk-dot" />
               {state}
             </span>
-          </li>
+          </span>
         ))}
-      </ul>
-      <span className="inline-flex min-h-10 items-center justify-center rounded-control bg-volt text-button text-on-volt">
-        Link this laptop
-      </span>
+      </div>
+      <Pressed>Link this laptop</Pressed>
     </div>
   );
 }
 
 /** The price a host sets, and what they keep of it. */
+/** The host's example: an 8 GB laptop at the middle of its size's typical range, in paise an hour, rented 12 hours in a week. */
+const EXAMPLE_PRICE = 660;
+const WEEK_HOURS = [2, 0.5, 1, 3, 1.5, 1, 3] as const;
+const EXAMPLE_WEEK =
+  (WEEK_HOURS.reduce((sum, hours) => sum + hours, 0) * EXAMPLE_PRICE * (100 - COMMISSION_PERCENT)) / 100;
+
 export function PricePanel() {
-  const price = 900;
+  const price = EXAMPLE_PRICE;
+  const kept = (price * (100 - COMMISSION_PERCENT)) / 100;
   return (
     <div
       role="img"
       aria-label={`An example of setting a price by the hour, of which the host keeps ${100 - COMMISSION_PERCENT}%, and pausing while they play`}
       className={panel}
-      data-panel=""
-      data-cursor="panel"
     >
       <Head title="Your price" />
-      <div className="flex items-end justify-between gap-4 rounded-card border border-hairline bg-surface-2 p-4">
-        <span>
-          <span className="tabular block text-title" data-money={price}>
-            {formatMoney(price)}
-          </span>
-          <span className="text-small text-ink-subtle">an hour</span>
+      <span>
+        <span className="tabular block text-title" data-money={price}>
+          {formatMoney(price)}
         </span>
-        <span className="text-end">
-          <span
-            className="tabular block text-section text-live"
-            data-money={(price * (100 - COMMISSION_PERCENT)) / 100}
-          >
-            {formatMoney((price * (100 - COMMISSION_PERCENT)) / 100)}
+        <span className="text-small text-ink-subtle">an hour</span>
+      </span>
+      <div className="flex flex-col">
+        <span className={`${row} border-t border-hairline py-2`}>
+          <span>You keep, {100 - COMMISSION_PERCENT}%</span>
+          <span className="tabular" data-money={kept}>
+            {formatMoney(kept)}
           </span>
-          <span className="text-small text-ink-subtle">you keep, {100 - COMMISSION_PERCENT}%</span>
+        </span>
+        <span className={`${row} border-t border-hairline py-2`}>
+          <span>Pause while I play</span>
+          <span className="flex h-5 w-9 items-center justify-end rounded-full bg-volt p-1">
+            <span className="size-3 rounded-full bg-on-volt" />
+          </span>
         </span>
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-4 text-small">
-        <span>Pause while I play</span>
-        <span className="flex h-6 w-10 items-center justify-end rounded-full bg-volt p-1">
-          <span className="size-4 rounded-full bg-on-volt" />
-        </span>
-      </div>
+      <Pressed>Save the price</Pressed>
     </div>
   );
 }
 
 /** The host's earnings card: a week of days, as tall as each day's share of the busiest. */
-const WEEK = [30, 8, 55, 80, 25, 12, 64] as const;
-const DAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
-
 export function EarningsPanel() {
   return (
     <div
       role="img"
       aria-label="An example of the host's earnings card: what this week earned so far, a bar for each day, and the next payout"
       className={panel}
-      data-panel=""
-      data-cursor="panel"
     >
       <Head title="Earned this week" />
-      <span className="tabular text-title text-live" data-tick={128460} data-money={128460}>
-        {formatMoney(128460)}
+      <span className="tabular text-title" data-money={EXAMPLE_WEEK}>
+        {formatMoney(EXAMPLE_WEEK)}
       </span>
-      <div className="flex h-chart items-end gap-2" data-alive="bars">
-        {WEEK.map((height, index) => (
-          <span key={index} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <span
-              className={`w-full rounded-tag ${index === WEEK.length - 1 ? "bg-live" : "bg-hairline-tertiary"}`}
-              style={{ height: `${height}%`, ...order(index) }}
-            />
-            <span className="text-caption text-ink-subtle">{DAYS[index]}</span>
-          </span>
+      <div className="mk-bars grow">
+        {WEEK_HOURS.map((hours, index) => (
+          <span
+            key={index}
+            className={index === WEEK_HOURS.length - 1 ? "bg-live" : "bg-hairline-tertiary"}
+            style={{ height: `${(hours / 3) * 100}%`, ...order(index) }}
+          />
         ))}
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-2 text-small">
+      <span className={`${row} border-t border-hairline pt-4`}>
         <span className="text-ink-subtle">Next payout</span>
         <span>Monday</span>
-      </div>
+      </span>
     </div>
   );
 }

@@ -37,6 +37,7 @@ export default defineConfig({
         motion: "src/site/islands/motion.ts",
         earn: "src/site/islands/earn.ts",
         contact: "src/site/islands/contact.ts",
+        reading: "src/site/islands/reading.ts",
         grievance: "src/site/islands/grievance.ts",
         schemaLinks: "src/site/islands/schemaLinks.ts",
         vitals: "src/site/islands/vitals.ts",

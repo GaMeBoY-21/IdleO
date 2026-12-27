@@ -16,7 +16,7 @@ A **host** is a person with an NVIDIA RTX gaming laptop or desktop (8 GB of grap
 
 ## How hosting will keep you safe
 
-Hosting opens after our safety tests on real Windows laptops. These are the protections it will have:
+Hosting is by invite for now, and opens to everyone after our safety tests on real Windows laptops. These are the protections it will have:
 
 - **Nothing at your home exposed.** The program on your laptop will call out to us; nothing will connect in to it.
 - **A locked box.** A renter's job will run in a sandbox as a plain user, with a read-only system, none of your folders mounted, no special privileges, and no access to your home network.
@@ -32,7 +32,7 @@ Hosting opens after our safety tests on real Windows laptops. These are the prot
 
 During the invited pilot, Windows may say "Windows protected your PC" about an unknown publisher, because the app isn't signed with a publisher's certificate yet: if we invited you, press **More info**, then **Run anyway**.
 
-The Windows app is still being finished: until it is, the Add a laptop page says so and offers no download. A developer can link a laptop from a terminal with `idleo-agent link`, which opens the same page.
+A developer can link a laptop from a terminal with `idleo-agent link`, which opens the same page.
 
 ## Your price and limits
 

@@ -54,6 +54,12 @@ export interface WorkedExample {
   gpuMemoryGb: number;
 }
 
+/** An example on the page: with whether its service can be booked now (the production catalog has a template for it). */
+export interface PageExample extends WorkedExample {
+  service: string;
+  open: boolean;
+}
+
 export interface Priced extends WorkedExample {
   lowPaise: number;
   highPaise: number;

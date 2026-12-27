@@ -1,103 +1,89 @@
 import type { SiteContext } from "../context";
-import { HOME_QUESTIONS, HOST_SHARE } from "../marketing/content";
-import { JourneyHero, LaptopFigure, Layers, Stage, Stop } from "../marketing/journey";
-import { BookingPanel, EarningsPanel, PricePanel, SessionPanel } from "../marketing/panels";
-import { Actions, Developers, Estimate, Faq, FinalCall, PriceCards } from "../marketing/sections";
+import { HOME_QUESTIONS, HOSTING_TODAY, HOST_SHARE, RENTING_TODAY, renterSteps } from "../marketing/content";
+import {
+  Actions,
+  Developers,
+  Estimate,
+  Faq,
+  FinalCall,
+  Kicker,
+  Sandbox,
+  section,
+  SectionHead,
+  Steps,
+} from "../marketing/sections";
 import { DOCS, EARN, RENT } from "../paths";
+import { column } from "../ui";
+import { PriceTable } from "./PriceTable";
 
 /**
- * The home page (ADR 0029, ADR 0063, web/DESIGN.md "Marketing expression"): one journey, told by one camera. Earth at
- * night; down to India and into Bengaluru, where a renter's job finds a host's laptop; the lid opens and the GPU wakes; the
- * machine separates into the five sealed layers the job runs in; and back up to Earth, where hosts' laptops earn. Then
- * the prices (the price table's typical ones as built, live ones once they arrive), a host's estimate, the developers'
- * tools, the questions, and one last way in. The pictures tell it: a section is one headline of at most eight words and at
- * most one short line. Every figure is live, typical, an example or an estimate, and says which.
+ * The home page (ADR 0029, ADR 0086, web/DESIGN.md "The website"), in seven sections: Earth at night; how it works, in
+ * three steps with the product's own screens; the GPUs and their prices (the price table's typical ones as built, live
+ * ones once they arrive); how a job is sealed in; what a laptop could earn; the developers' tools; and the questions with
+ * one last way in. Every figure is live, typical, an example or an estimate, and says which.
  */
 export function Landing({ context }: { context: SiteContext }) {
   return (
-    <div className="mk mk-home">
-      <Stage />
-      <JourneyHero
-        id="what"
-        kicker="Open in India first, by invite"
-        lines={["Wake the", "world's", "idle GPUs."]}
-        lede="Rent an RTX GPU by the minute, from a laptop nobody's using."
-        actions={
-          <Actions
-            primary={{ href: RENT, label: "Rent a GPU" }}
-            secondary={{ href: EARN, label: "Earn with your laptop" }}
-          />
-        }
-      />
-      <Stop
-        id="across"
-        stop="india"
-        side="left"
-        title="Gaming GPUs sleep while you do."
-        figure={<div className="jr-glow" />}
-      />
-      <Stop
-        id="book"
-        stop="city"
-        side="right"
-        title="Book one. A laptop answers."
-        text="You pay for the minutes it runs, up to your cap."
-        panel={<BookingPanel />}
-        figure={<div className="jr-glow" />}
-      />
-      <Stop
-        id="host-laptop"
-        stop="laptop"
-        side="left"
-        title="Plugged in, idle, priced by its owner."
-        panel={<PricePanel />}
-        figure={<LaptopFigure open={false} />}
-      />
-      <Stop
-        id="runs"
-        stop="open"
-        side="right"
-        title="The lid opens. Your job runs."
-        panel={<SessionPanel />}
-        figure={<LaptopFigure open />}
-      />
-      <Layers
-        id="sealed"
-        title="Sealed inside five layers."
-        note="A host owns the laptop: don't send truly secret data."
-      />
-      <Stop
-        id="hosts"
-        stop="host"
-        side="right"
-        title="It's always night somewhere."
-        text={`Hosts keep ${HOST_SHARE}%. Hosting opens after our safety tests.`}
-        panel={<EarningsPanel />}
-        figure={<div className="jr-glow" />}
-      />
-      <div className="jr-rest" data-stop="rest" data-steps={2}>
-        <PriceCards id="pick" apiUrl={context.apiUrl} typical={context.typical} title="Pick a GPU." />
-        <Estimate
-          id="estimate"
+    <>
+      <section className="night" data-scheme="night" aria-labelledby="what">
+        <div className={`${column} night-frame`}>
+          <div className="night-copy">
+            <Kicker>Open in India first, by invite</Kicker>
+            <h1 id="what" className="mk-h1">
+              Wake the world&apos;s idle GPUs.
+            </h1>
+            <p className="max-w-lede text-lede text-ink-muted">
+              Rent an RTX GPU by the minute, from a laptop nobody&apos;s using.
+            </p>
+            <Actions
+              primary={{ href: RENT, label: "Rent a GPU" }}
+              secondary={{ href: EARN, label: "Earn with your laptop" }}
+            />
+            <p className="text-small text-ink-subtle">{RENTING_TODAY}</p>
+          </div>
+          <div className="planet" data-planet="" aria-hidden="true" />
+          <p className="night-note text-caption text-ink-subtle">
+            The lights are an illustration, not live laptops. Places:{" "}
+            <a className="underline underline-offset-4 hover:text-ink" href="https://www.geonames.org/">
+              GeoNames
+            </a>
+            , CC BY 4.0.
+          </p>
+        </div>
+      </section>
+      <Steps id="how" title="How it works" steps={renterSteps(context.services)} />
+      <section className={section} aria-labelledby="pick">
+        <PriceTable
           apiUrl={context.apiUrl}
           typical={context.typical}
-          share={HOST_SHARE}
-          calculator={`${EARN}#calculator`}
+          head={<SectionHead id="pick" title="Pick a GPU" />}
         />
-        <Developers id="developers" docs={DOCS} />
-        <Faq id="questions" questions={HOME_QUESTIONS} />
-      </div>
-      <FinalCall
-        id="final"
-        stop="calm"
-        title="Wake one up."
-        actions={
-          <Actions
-            primary={{ href: context.links.getStarted, label: "Get started" }}
-            secondary={{ href: EARN, label: "Earn with your laptop" }}
-          />
-        }
+      </section>
+      <Sandbox
+        id="sealed"
+        title="Sealed in, layer by layer"
+        note="A host owns the laptop: don't send truly secret data."
       />
-    </div>
+      <Estimate
+        id="estimate"
+        apiUrl={context.apiUrl}
+        typical={context.typical}
+        share={HOST_SHARE}
+        calculator={`${EARN}#calculator`}
+        note={`Hosts keep ${HOST_SHARE}%. ${HOSTING_TODAY}`}
+      />
+      <Developers id="developers" docs={DOCS} />
+      <Faq id="questions" questions={HOME_QUESTIONS}>
+        <FinalCall
+          title="Wake one up."
+          actions={
+            <Actions
+              primary={{ href: context.links.getStarted, label: "Get started" }}
+              secondary={{ href: EARN, label: "Earn with your laptop" }}
+            />
+          }
+        />
+      </Faq>
+    </>
   );
 }

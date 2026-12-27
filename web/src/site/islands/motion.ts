@@ -1,7 +1,7 @@
 import { painted } from "../painted";
 
 /**
- * Loads the marketing pages' motion (web/DESIGN.md "Marketing expression"), a build of its own (src/motion/,
+ * Loads the home page's planet (web/DESIGN.md "The website"), a build of its own (src/motion/,
  * vite.motion.config.ts) whose entry scripts/build-site.ts names in the body's `data-motion`, once the page has loaded,
  * its largest paint has happened, and the browser is idle: a module script, from the site's own origin, which starts
  * itself. Waiting for the paint means none of its files can arrive before it, however slow the device or busy the

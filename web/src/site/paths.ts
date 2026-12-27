@@ -10,6 +10,9 @@ export const RENT = "/rent/";
 export const GPUS = "/gpus/";
 export const EARN = "/earn/";
 export const DOCS = "/docs/";
+export const FAQ = "/docs/faq/";
+export const CLI = "/docs/cli/";
+export const SDK = "/docs/sdk/";
 /** The API reference's operations, and its schemas on a page of their own (the operations' page stays quick to load). */
 export const API_OPERATIONS = "/docs/api/";
 export const API_SCHEMAS = "/docs/api/schemas/";

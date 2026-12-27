@@ -25,7 +25,7 @@ import {
   SECURITY,
 } from "./paths";
 import { Shell } from "./Shell";
-import { band, column, heading, link, muted } from "./ui";
+import { heading, lede, largeButton, primaryButton, secondaryButton, pageHead } from "./ui";
 
 /** For scripts/build-site.ts, which draws the pages in each language there is (ADR 0066). */
 export { say, speak } from "virtual:words";
@@ -60,7 +60,7 @@ export function pages(context: SiteContext): PageDef[] {
       description:
         "How renting a GPU works, the GPUs online and what they cost right now, how the sandbox keeps your job apart, and the questions people ask first.",
       body: <Rent context={context} />,
-      islands: ["pricing", "motion"],
+      islands: ["pricing"],
       marketing: true,
     },
     {
@@ -77,7 +77,7 @@ export function pages(context: SiteContext): PageDef[] {
       description:
         "Rent out your RTX laptop or desktop while you aren't using it. How it stays safe, what you need, and an honest earnings estimate.",
       body: <Earn apiUrl={context.apiUrl} links={context.links} typical={context.typical} />,
-      islands: ["earn", "motion"],
+      islands: ["earn"],
       marketing: true,
     },
     {
@@ -91,8 +91,8 @@ export function pages(context: SiteContext): PageDef[] {
       path: SECURITY,
       title: `Security · ${brand.name}`,
       description: `How to report a security problem in ${brand.name}, and what we do with a report.`,
-      body: <Security />,
-      islands: [],
+      body: <Security legal={context.legal} />,
+      islands: ["reading"],
     },
   ] satisfies PageDef[];
   const docs = context.docs.map((page) => ({
@@ -101,14 +101,14 @@ export function pages(context: SiteContext): PageDef[] {
     description: page.description,
     body: <Docs page={page} pages={context.docs} />,
     // The API reference used to hold the schemas too: an old link to one of them (#schema-…) is sent on to their page.
-    islands: page.path === API_OPERATIONS ? ["schemaLinks" as const] : [],
+    islands: ["reading" as const, ...(page.path === API_OPERATIONS ? ["schemaLinks" as const] : [])],
   }));
   const help = MAKERS.map((maker) => ({
     path: `${HELP_VIRTUALIZATION}${maker.slug}/`,
     title: `Turn on virtualization · ${brand.name}`,
     description: `How to turn on virtualization in ${laptop(maker)}'s startup menu, which hosting needs.`,
     body: <Help maker={maker} />,
-    islands: [] as PageDef["islands"],
+    islands: ["reading"] as PageDef["islands"],
   }));
   const legal = context.legal.map((page) => ({
     path: page.path,
@@ -117,8 +117,8 @@ export function pages(context: SiteContext): PageDef[] {
       page.html === null
         ? `${LEGAL_TITLES[page.page]} of ${brand.name}, being drafted.`
         : LEGAL_DESCRIPTIONS[page.page](brand.name),
-    body: <Legal page={page} apiUrl={context.apiUrl} />,
-    islands: page.page === "privacy" ? ["grievance" as const] : [],
+    body: <Legal page={page} pages={context.legal} apiUrl={context.apiUrl} />,
+    islands: ["reading" as const, ...(page.page === "privacy" ? ["grievance" as const] : [])],
   }));
   return [...base, ...legal, ...docs, ...help];
 }
@@ -126,7 +126,7 @@ export function pages(context: SiteContext): PageDef[] {
 /** One page's body as HTML inside the shared frame. */
 export function renderPage(page: PageDef, links: EntryLinks, apiUrl: string | null = null): string {
   return renderToStaticMarkup(
-    <Shell path={page.path} links={links} apiUrl={apiUrl} marketing={page.marketing ?? false}>
+    <Shell path={page.path} links={links} apiUrl={apiUrl}>
       {page.body}
     </Shell>,
   );
@@ -139,14 +139,18 @@ export function notFoundPage(): PageDef {
     title: `Page not found · ${brand.name}`,
     description: "This page isn't here.",
     body: (
-      <section className={`${column} ${band}`}>
+      <section className={pageHead}>
         <h1 className={heading}>Page not found</h1>
-        <p className={`${muted} mt-4 max-w-prose`}>
-          There is nothing at this address.{" "}
-          <a href={LANDING} className={link}>
+        <p className={lede}>
+          There is nothing at this address. It may have moved, or the link may be cut short.
+        </p>
+        <p className="mt-2 flex flex-wrap gap-2">
+          <a href={LANDING} className={`${primaryButton} ${largeButton}`}>
             Go to the home page
           </a>
-          .
+          <a href={CONTACT} className={`${secondaryButton} ${largeButton}`}>
+            Contact us
+          </a>
         </p>
       </section>
     ),

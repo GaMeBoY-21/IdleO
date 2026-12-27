@@ -4,10 +4,11 @@ import { onRegionChange } from "@/lib/region";
 import { estimateDetail, estimateFor } from "../estimate";
 import { shown, typicalRows, type ClassRow, type HourlyRange } from "../pricing";
 import type { Outcome } from "./availability";
+import "./copy";
 import { livePrices } from "./prices";
 
 /**
- * The home page's live parts (ADR 0029, web/DESIGN.md "Marketing expression"): the prices, drawn typical and made live
+ * The home page's live parts (ADR 0029, web/DESIGN.md "The website"): the prices, drawn typical and made live
  * once GET /v1/public/availability answers (src/site/islands/prices.ts), and the host's estimate, drawn at build time from
  * the same typical prices and worked again for each choice, its figure rolling to each new value (at once under reduced
  * motion), the day's rented hours lit. Also the copy buttons. Plain script, and none of it needs the motion build.
@@ -82,25 +83,3 @@ const prices = $("[data-live-prices]");
 if (prices) {
   livePrices(prices, heard);
 }
-
-// Copy buttons: the text of the element they name, a code block's lines joined as lines.
-document.addEventListener("click", (event) => {
-  const button = (event.target as Element).closest<HTMLButtonElement>("button[data-copy]");
-  const source = button && document.getElementById(button.dataset.copy!);
-  if (!button || !source) {
-    return;
-  }
-  const lines = [...source.querySelectorAll(".mk-code-line")].map((line) => line.textContent);
-  const label = button.getAttribute("aria-label");
-  const tell = (words: string, name: string | null) => {
-    button.textContent = say(words);
-    button.setAttribute("aria-label", name ?? say(words));
-  };
-  navigator.clipboard.writeText(lines.length ? lines.join("\n") : source.textContent.trim()).then(
-    () => {
-      tell("Copied", null);
-      setTimeout(() => tell("Copy", label), 1600);
-    },
-    () => tell("Select and copy", null),
-  );
-});

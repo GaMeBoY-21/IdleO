@@ -2,7 +2,7 @@
 // plain HTML drawn at build time by src/site/render.tsx (built apart from the app, vite.site.config.ts), linking the
 // style sheet and, on the two pages with something live, one small script. Nothing of the app is on them. Also writes
 // the 404 page, sitemap.xml, robots.txt, the headers a host should send, and the redirect from the old landing page. The
-// marketing pages' motion is a build of its own (vite.motion.config.ts): its files are copied under /site-assets/motion/
+// home page's planet is a build of its own (vite.motion.config.ts): its files are copied under /site-assets/motion/
 // and its entry is named on the pages that load it, for src/site/islands/motion.ts to fetch after the page has painted.
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -70,6 +70,7 @@ const ISLANDS = {
   earn: "src/site/islands/earn.ts",
   contact: "src/site/islands/contact.ts",
   grievance: "src/site/islands/grievance.ts",
+  reading: "src/site/islands/reading.ts",
   schemaLinks: "src/site/islands/schemaLinks.ts",
   vitals: "src/site/islands/vitals.ts",
   theme: "src/site/islands/theme.ts",

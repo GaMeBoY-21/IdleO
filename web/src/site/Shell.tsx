@@ -2,25 +2,28 @@ import type { ReactNode } from "react";
 import { brand } from "@/brand/brand";
 import { Wordmark } from "@/brand/Wordmark";
 import {
+  API_OPERATIONS,
+  CLI,
   CONTACT,
   DOCS,
   EARN,
+  FAQ,
   GPUS,
+  HOST_TERMS,
   LANDING,
   PRICING,
-  HOST_TERMS,
   PRIVACY,
   REFUNDS,
+  RENT,
+  SDK,
   SECURITY,
   TERMS,
   type EntryLinks,
 } from "./paths";
-import { column, secondaryButton, primaryButton } from "./ui";
-
-/** The machine-readable security contact (RFC 9116), which scripts/build-site.ts writes. */
-const SECURITY_TXT = "/.well-known/security.txt";
+import { column, inkButton, secondaryButton } from "./ui";
 
 const NAV = [
+  { href: RENT, label: "Rent" },
   { href: PRICING, label: "Pricing" },
   { href: GPUS, label: "GPUs" },
   { href: EARN, label: "Earn" },
@@ -31,83 +34,90 @@ const FOOTER = [
   {
     title: "Product",
     links: [
+      { href: RENT, label: "Rent" },
       { href: PRICING, label: "Pricing" },
       { href: GPUS, label: "GPUs" },
       { href: EARN, label: "Earn" },
     ],
   },
-  { title: "Developers", links: [{ href: DOCS, label: "Docs" }] },
   {
-    title: "Company",
+    title: "Developers",
     links: [
+      { href: DOCS, label: "Docs" },
+      { href: CLI, label: "Command line" },
+      { href: SDK, label: "Python SDK" },
+      { href: API_OPERATIONS, label: "API" },
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      { href: FAQ, label: "FAQ" },
       { href: CONTACT, label: "Contact" },
-      { href: TERMS, label: "Terms" },
-      { href: HOST_TERMS, label: "Host terms" },
-      { href: REFUNDS, label: "Refunds" },
-      { href: PRIVACY, label: "Privacy" },
-      { href: `${PRIVACY}#do-not-sell`, label: "Do not sell or share" },
       { href: SECURITY, label: "Security" },
-      { href: SECURITY_TXT, label: "security.txt", code: true },
     ],
   },
 ] as const;
 
-/** Appearance: the same three choices, in the same words, as the app's (src/components/shell/AppearanceChoice.tsx). */
-const APPEARANCE = [
-  { value: "system", label: "Match my device" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+const LEGAL = [
+  { href: TERMS, label: "Terms" },
+  { href: HOST_TERMS, label: "Host terms" },
+  { href: REFUNDS, label: "Refunds" },
+  { href: PRIVACY, label: "Privacy" },
+  { href: `${PRIVACY}#do-not-sell`, label: "Do not sell or share" },
 ] as const;
 
+/** Appearance: the same three choices, in the same words, as the app's (src/components/shell/AppearanceChoice.tsx). */
+const APPEARANCE = [
+  { value: "system", label: "Match my device", icon: "M2 3h12v8H2zM6 14h4M8 11v3" },
+  {
+    value: "light",
+    label: "Light",
+    icon: "M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6M8 1.5v1.2M8 13.3v1.2M1.5 8h1.2M13.3 8h1.2M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9",
+  },
+  { value: "dark", label: "Dark", icon: "M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z" },
+] as const;
+
+const quiet = "flex items-center text-ink-subtle hover:text-ink pointer-coarse:min-h-touch";
+
 /**
- * The frame every public page shares (ADR 0029): the header with the wordmark, the pages, "Log in" and the volt "Get
- * started" button, both into the app at its own address, and the footer with its Appearance switch. Plain markup; the
- * switch is made to work by the one small script every page loads (src/site/islands/theme.ts), and holds its place until
- * then. On a phone the pages sit on a row of their own under the wordmark and the two buttons, so nothing is hidden
- * behind a menu that would need script. On the marketing pages (`marketing`: home, Rent and Earn, web/DESIGN.md "Marketing
- * expression") the header lies over the night hero, its links draw their underline in, and the footer ends on the large
- * wordmark.
+ * The frame every public page shares (ADR 0029, web/DESIGN.md "The website"): one header, 60 px and at the top of the
+ * window all along, with the wordmark, the pages, "Log in" and "Get started", both into the app at its own
+ * address; and a short footer, the pages in three groups over one quiet line with the legal pages and the Appearance
+ * switch. Plain markup; the switch is made to work by the one small script every page loads
+ * (src/site/islands/theme.ts), and holds its place until then. On a phone the pages sit on a row of their own under
+ * the wordmark and the two buttons, so nothing is hidden behind a menu that would need script.
  */
 export function Shell({
   path,
   links,
   apiUrl = null,
-  marketing = false,
   children,
 }: {
   path: string;
   links: EntryLinks;
   /** The control plane's address, for the footer's status line (ADR 0056); none, and the line stays empty. */
   apiUrl?: string | null;
-  marketing?: boolean;
   children: ReactNode;
 }) {
-  const current = (href: string) =>
-    path === href || (href !== LANDING && path.startsWith(href)) ? "page" : undefined;
+  const current = (href: string) => (path.startsWith(href) ? "page" : undefined);
   return (
     <>
       <a href="#content" className="skip sr-only">
         Skip to the content
       </a>
-      <header
-        className={marketing ? "mk-header" : "border-b border-hairline"}
-        data-scheme={marketing ? "night" : undefined}
-      >
-        <div className={`${column} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4`}>
-          <a
-            href={LANDING}
-            className="flex min-h-touch items-center text-ink"
-            aria-label={`${brand.name} home`}
-          >
-            <Wordmark className="text-title" />
+      <header className="site-header z-sticky border-b border-hairline bg-canvas">
+        <div className={`${column} site-bar`}>
+          <a href={LANDING} className="flex items-center text-ink" aria-label={`${brand.name} home`}>
+            <Wordmark className="text-figure" />
           </a>
-          <nav aria-label="Pages" className="order-last flex w-full gap-1 md:order-none md:w-auto">
+          <nav aria-label="Pages" className="flex items-center gap-1">
             {NAV.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 aria-current={current(item.href)}
-                className={`flex min-h-control items-center rounded-control px-2 text-button text-ink-subtle hover:text-ink aria-[current=page]:text-ink pointer-coarse:min-h-touch ${marketing ? "mk-u" : "hover:bg-surface-2"}`}
+                className="flex min-h-control items-center rounded-control px-2 text-button text-ink-subtle hover:text-ink aria-[current=page]:text-ink pointer-coarse:min-h-touch"
               >
                 {item.label}
               </a>
@@ -117,7 +127,7 @@ export function Shell({
             <a href={links.logIn} className={secondaryButton}>
               Log in
             </a>
-            <a href={links.getStarted} className={primaryButton}>
+            <a href={links.getStarted} className={inkButton}>
               Get started
             </a>
           </div>
@@ -126,65 +136,75 @@ export function Shell({
       <main id="content" tabIndex={-1}>
         {children}
       </main>
-      <footer
-        className={`${column} ${marketing ? "mk-footer" : ""} flex flex-col gap-12 pt-12 pb-10 md:pt-16`}
-      >
-        <div className="grid grid-cols-1 gap-8 text-small sm:grid-cols-2 md:grid-cols-4">
+      <footer className="border-t border-hairline text-small">
+        <div className={`${column} site-links pt-10 pb-8`}>
+          <div className="flex flex-col gap-2">
+            <Wordmark className="text-figure text-ink" />
+            <p className="max-w-narrow text-balance text-ink-subtle">
+              We provide the GPU; you bring your own model, data and code.
+            </p>
+            <p
+              data-status=""
+              data-api={apiUrl ?? ""}
+              className="max-w-narrow text-ink-subtle"
+              aria-live="polite"
+            />
+          </div>
           {FOOTER.map((group) => (
-            <nav key={group.title} aria-label={group.title} className="flex flex-col gap-1">
-              <p className="mb-1 text-eyebrow text-ink-tertiary">{group.title}</p>
+            <nav key={group.title} aria-label={group.title} className="flex flex-col">
+              <p className="mb-1 text-small font-semibold text-ink">{group.title}</p>
               {group.links.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  translate={"code" in item ? "no" : undefined}
-                  className="mk-u flex min-h-control items-center self-start text-ink-subtle hover:text-ink pointer-coarse:min-h-touch"
-                >
+                <a key={item.href} href={item.href} className={`${quiet} min-h-control self-start`}>
                   {item.label}
                 </a>
               ))}
             </nav>
           ))}
-          <div className="flex flex-col gap-1">
-            <p id="appearance" className="mb-1 text-eyebrow text-ink-tertiary">
-              Appearance
-            </p>
+        </div>
+        <div className="border-t border-hairline">
+          <div className={`${column} flex flex-wrap items-center gap-x-6 gap-y-2 py-4`}>
+            <span className="text-ink-subtle">© {brand.name}</span>
+            <nav aria-label="Legal" className="flex flex-wrap gap-x-6 gap-y-2">
+              {LEGAL.map((item) => (
+                <a key={item.href} href={item.href} className={quiet}>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
             <div
               role="group"
-              aria-labelledby="appearance"
+              aria-label="Appearance"
               data-appearance=""
-              className="invisible flex flex-wrap gap-1"
+              className="invisible ms-auto flex rounded-control border border-hairline"
             >
               {APPEARANCE.map((choice) => (
                 <button
                   key={choice.value}
                   type="button"
                   aria-pressed="false"
+                  aria-label={choice.label}
+                  title={choice.label}
                   data-choice={choice.value}
-                  className="min-h-control rounded-control border border-hairline bg-surface-1 px-button text-button text-ink-subtle hover:bg-surface-2 pointer-coarse:min-h-touch"
+                  className="flex size-8 items-center justify-center rounded-control text-ink-subtle hover:text-ink pointer-coarse:size-11"
                 >
-                  {choice.label}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={choice.icon} />
+                  </svg>
                 </button>
               ))}
             </div>
           </div>
         </div>
-        <p
-          data-status=""
-          data-api={apiUrl ?? ""}
-          className="min-h-6 text-small text-ink-subtle"
-          aria-live="polite"
-        />
-        <p className="text-small text-ink-tertiary">
-          © {brand.name}. We provide the GPU; you bring your own model, data and code.
-        </p>
-        {marketing && (
-          <div
-            className="mk-wordmark overflow-hidden"
-            aria-hidden="true"
-            data-name={brand.name.toLowerCase()}
-          />
-        )}
       </footer>
     </>
   );

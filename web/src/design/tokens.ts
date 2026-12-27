@@ -207,7 +207,7 @@ export const fonts = {
     more: { file: "inter-400-700-latin1.woff2", range: LATIN_ACCENTS },
     fallback: [107.17, 90.39, 22.51],
   },
-  /** The marketing pages' headlines (web/DESIGN.md "Marketing expression"): Inter's 32 px optical size, only at 600. */
+  /** The marketing pages' headlines (web/DESIGN.md "The website"): Inter's 32 px optical size, only at 600. */
   display: {
     family: "Inter Display",
     file: "inter-display-600.woff2",
@@ -325,15 +325,6 @@ export const spacing = {
   /** The bell's panel on a laptop, at its tallest: about ten messages, then it scrolls. */
   "bell-panel": 480,
   recent: 320,
-  /** The hero card's chart on the website. */
-  "hero-chart": 168,
-  /** A step card on the website, at its least. */
-  step: 256,
-  /** The marketing pages (web/DESIGN.md "Marketing expression"): the story's stage of product panels, the sandbox's
-   * exploded view, and the developers' code panel, the same height before it types and after. */
-  stage: 520,
-  sandbox: 480,
-  code: 304,
 } as const;
 
 /**
@@ -396,30 +387,6 @@ export const motion = {
   /** The running pulse: the only continuous motion beside the shimmer. */
   pulse: 2_000,
   easing: { enter: "cubic-bezier(0, 0, 0.2, 1)", leave: "cubic-bezier(0, 0, 0.2, 1)" },
-} as const;
-
-/**
- * The marketing expression (web/DESIGN.md "Marketing expression"): the website's home, Rent and Earn pages go further
- * than the app, with the same colours and fonts. Headlines larger than `display`, one long-settling curve for every reveal
- * and hand-over, a load sequence that never holds back the text, and how strongly volt glows and the
- * film grain shows. The app never uses these.
- */
-export const marketing = {
-  /** Headline sizes past `display`: px, set at 600 with tight tracking (px). */
-  type: {
-    statement: { size: 72, lineHeight: 72, tracking: -2.9 },
-    poster: { size: 120, lineHeight: 108, tracking: -5.4 },
-  },
-  /** Fast out, long settle (an exponential ease-out): reveals and panels. */
-  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
-  /** A reveal on scroll, ms. */
-  reveal: 900,
-  /** The whole page-load sequence, ms: under 1.2 s, and the headline is painted from its first frame. */
-  load: 1_100,
-  /** Volt's glow behind a night band: its opacity. */
-  glow: 0.18,
-  /** The film grain's opacity. */
-  grain: 0.05,
 } as const;
 
 /**

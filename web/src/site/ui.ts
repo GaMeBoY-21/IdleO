@@ -10,35 +10,40 @@ const button =
 
 /** The one primary button of a screen: volt, with canvas text. */
 export const primaryButton = cn(button, "bg-volt text-on-volt hover:bg-volt-hover active:bg-volt-pressed");
+/** The frame's own "Get started", on every page: filled in the ink's colour, so volt is left for what the page itself asks. */
+export const inkButton = cn(button, "bg-ink text-canvas hover:bg-ink-muted active:bg-ink-muted");
 /** The secondary button beside it: surface-1 with a hairline border. */
 export const secondaryButton = cn(
   button,
   "border border-hairline-strong bg-surface-1 text-ink hover:bg-surface-2",
 );
 export const largeButton = "min-h-10 rounded-control px-4";
-export const link = "text-ink underline underline-offset-4 hover:text-ink-muted";
+export const link = "text-ink underline decoration-hairline-tertiary underline-offset-4 hover:decoration-ink";
 
-/** The card (web/DESIGN.md "Shapes and space"): a card on the canvas. */
-export const tile = "rounded-card border border-hairline bg-surface-1 p-6 text-ink";
-/** A framed picture of the product (web/DESIGN.md "The public pages"): a 16 px panel, its figures labelled as examples. */
-export const frame =
-  "rounded-panel border border-hairline bg-surface-1 p-4 [box-shadow:var(--shadow-lift)] md:p-6";
+/** A framed picture of the product, or a block of controls: a panel on the canvas, its figures labelled as examples. */
+export const panel = "rounded-panel border border-hairline bg-surface-1 text-ink";
 /** The "Example" label on a picture's figures: the rule against invented numbers still holds. */
 export const exampleTag =
   "inline-flex items-center rounded-tag border border-hairline bg-surface-2 px-2 text-caption text-ink-subtle";
-/** The grid the pages lay their panels on: 16 px apart. */
-export const grid = "grid grid-cols-1 gap-4";
+/** A field, at the height every control has; a select's arrow and a text box's growth are drawn in site.css. */
+export const field =
+  "min-h-control w-full rounded-control border border-control bg-surface-1 px-2 text-body text-ink pointer-coarse:min-h-touch";
+/** A field's name over it, 8 px apart. */
+export const fieldLabel = "flex flex-col gap-2 text-small font-medium text-ink";
 
 /** The page's frame, as drawn: 1280 px with 32 px at the sides (16 on a phone). */
 export const column = "mx-auto w-full max-w-site px-4 md:px-8";
-/** The docs' column of text, inside the frame. */
-export const readable = "mx-auto max-w-content";
-/** A band of the page, with room above and below. */
-export const band = "py-10 md:py-16";
-/** A page's headline: 28 px at 600, tight. */
-export const heading = "text-title text-ink";
+/** A page's own head: its title, and one short paragraph beside or under it. */
+export const pageHead = `${column} flex flex-col gap-4 pt-12 pb-10`;
+/** A band of an inner page: 56 px between one and the next. */
+export const band = `${column} pb-14`;
+/** A band of the pricing page, further from the next: 80 px, under a title of its own. */
+export const pricingBand = `${column} pb-20`;
+export const bandTitle = "text-title text-ink";
+/** A page's headline. */
+export const heading = "text-title text-ink md:text-hero";
+/** What a page says under its headline. */
+export const lede = "max-w-prose text-card font-regular text-ink-subtle";
 /** A sub-section's title on an inner page. */
 export const sectionTitle = "text-section text-ink";
 export const muted = "text-body text-ink-subtle";
-/** A small label above a headline: 12 px, tracked out a little, in sentence case. */
-export const label = "text-eyebrow text-ink-subtle";

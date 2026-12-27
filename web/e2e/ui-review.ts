@@ -50,7 +50,7 @@ const SITE_NAMES: Record<string, string> = {
   host: "The host site",
   website: "The website",
 };
-const STATE_ORDER = ["full", "loading", "empty", "error", "long", "many"];
+const STATE_ORDER = ["full", "loading", "few", "empty", "error", "long", "many"];
 
 function runBrowser(): number {
   rmSync(join(out, "raw"), { recursive: true, force: true });

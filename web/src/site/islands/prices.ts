@@ -31,11 +31,14 @@ function show(element: HTMLElement | null, text: string | null): void {
   }
 }
 
-function fillRow(row: HTMLElement, data: ClassRow): void {
+/** A row's figure, and beside it which it is, once some row differs from the rest (`some` are online). */
+function fillRow(row: HTMLElement, data: ClassRow, some: boolean): void {
   const { range, kind } = shown(data);
-  show(part(row, "online"), data.online ? "Online now" : "None online now");
   show(part(row, "price"), formatRange(range));
-  show(part(row, "kind"), kind === "live" ? "Live, across the hosts online" : "Typical");
+  show(
+    part(row, "kind"),
+    some ? (kind === "live" ? "Live" : data.online ? "Online now" : "None online") : null,
+  );
   row.dataset.state = kind;
 }
 
@@ -49,13 +52,14 @@ function render(root: HTMLElement, outcome: Outcome): void {
   }
   root.dataset.state = outcome.kind;
   const data: PublicAvailability = outcome.data;
+  const online = data.classes.some((row) => row.online);
   for (const row of root.querySelectorAll<HTMLElement>("[data-class-row]")) {
     const found = data.classes.find((candidate) => candidate.gpuMemoryGb === Number(row.dataset.classRow));
     if (found) {
-      fillRow(row, found);
+      fillRow(row, found, online);
     }
   }
-  for (const example of root.querySelectorAll<HTMLElement>("[data-example]")) {
+  for (const example of document.querySelectorAll<HTMLElement>("[data-example]")) {
     show(
       part(example, "cost"),
       exampleCost(
@@ -74,7 +78,11 @@ function render(root: HTMLElement, outcome: Outcome): void {
     part(root, "status"),
     outcome.kind === "stale"
       ? `Couldn't refresh. Prices from ${asOf}; trying again in a minute.`
-      : `${live ? "Live prices where enough hosts are online, typical elsewhere" : "Typical prices: too few hosts online for live ones"}, as of ${asOf}.`,
+      : live
+        ? `Live prices where enough hosts are online, typical elsewhere, as of ${asOf}.`
+        : online
+          ? `Typical prices: too few hosts online for live ones, as of ${asOf}.`
+          : `Typical prices: no GPUs are online right now, as of ${asOf}.`,
   );
   // One line whose height the page already holds: what a new account starts with, and how many sessions have run.
   const credit = part(root, "credit");

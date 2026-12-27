@@ -226,6 +226,9 @@ function publicSchemas(spec: Spec, operations: ReturnType<typeof publicOperation
   return Object.keys(spec.components.schemas).filter((candidate) => used.has(candidate));
 }
 
+/** A piece of a very long page, which the browser lays out only as it's reached (`.part`, src/site/site.css). */
+const part = (body: string): string => `<section class="part">\n\n${body}\n\n</section>\n`;
+
 /** The operations' page body: how to call the API, then every operation, grouped by what it acts on. */
 export function apiReference(spec: Spec): string {
   const operations = publicOperations(spec);
@@ -238,7 +241,9 @@ export function apiReference(spec: Spec): string {
     "- **Creating things:** calls that create send an `Idempotency-Key` header, so a repeat never creates twice.",
     "- **Limits:** a person's requests are limited each minute, and the answer to going over is `429` with `Retry-After`.",
     "",
-    `The operations are grouped by what they act on: ${tags.map((tag) => `[${words(tag)}](#tag-${tag})`).join(", ")}. The data they take and give is described on the [API schemas](${API_SCHEMAS}) page.`,
+    `What the operations take and give is on the [API schemas](${API_SCHEMAS}) page.`,
+    "",
+    `<ul class="groups">${tags.map((tag) => `<li><a href="#tag-${tag}">${words(tag)}</a></li>`).join("")}</ul>`,
     "",
     "## Operations",
     "",
@@ -246,7 +251,7 @@ export function apiReference(spec: Spec): string {
   for (const tag of tags) {
     out.push(`<h3 id="tag-${tag}">${words(tag)}</h3>`, "");
     for (const item of operations.filter((candidate) => candidate.tag === tag)) {
-      out.push(operationSection(item));
+      out.push(part(operationSection(item)));
     }
   }
   return out.join("\n");
@@ -259,7 +264,7 @@ export function apiSchemas(spec: Spec): string {
     "",
   ];
   for (const name of publicSchemas(spec, publicOperations(spec))) {
-    out.push(schemaSection(spec, name));
+    out.push(part(schemaSection(spec, name)));
   }
   return out.join("\n");
 }

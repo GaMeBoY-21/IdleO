@@ -1,6 +1,6 @@
 # 0063. The website's motion build
 
-- **Status:** Accepted
+- **Status:** Superseded by 0086
 - **Date:** 2026-11-30
 
 ## Context

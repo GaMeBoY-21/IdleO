@@ -6,6 +6,8 @@ import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 export const SITE_BUDGET_KB = 80;
+/** Every script the home page ever loads, its planet's included (ADR 0086): what the browser gets after the first paint too. */
+export const HOME_SCRIPT_BUDGET_KB = 60;
 
 const dist = fileURLToPath(
   new URL(`../${process.env.IDLEO_WEBSITE_DIST ?? "dist-website"}/`, import.meta.url),
@@ -51,5 +53,29 @@ console.log(
 );
 if (worst.kb > SITE_BUDGET_KB) {
   console.error(`${worst.page} is ${worst.kb.toFixed(1)} KB, over the ${SITE_BUDGET_KB} KB budget`);
+  process.exit(1);
+}
+
+// The home page's motion arrives after the first paint, so it's in no page's first load: its scripts are counted here.
+const home = readFileSync(`${dist}index.html`, "utf8");
+const motion = readdirSync(`${dist}site-assets/motion`).filter((name) => /\.(js|css)$/.test(name));
+const planet = motion.reduce((sum, name) => sum + gz(`${dist}site-assets/motion/${name}`), 0);
+// What the page names, and what those import in turn, now or later.
+const own = new Set([...home.matchAll(/="\/site-assets\/([^"/]+\.js)"/g)].map((m) => m[1]!));
+for (const name of own) {
+  for (const [, imported] of readFileSync(`${dist}site-assets/${name}`, "utf8").matchAll(
+    /["'`]\.\/([^"'`/]+\.js)["'`]/g,
+  )) {
+    own.add(imported!);
+  }
+}
+const scripts = [...own].reduce((sum, name) => sum + gz(`${dist}site-assets/${name}`), planet);
+console.log(
+  `${scripts.toFixed(1).padStart(6)} KB  the home page's scripts, ${planet.toFixed(1)} KB of it the planet (budget ${HOME_SCRIPT_BUDGET_KB} KB)`,
+);
+if (scripts > HOME_SCRIPT_BUDGET_KB) {
+  console.error(
+    `the home page's scripts are ${scripts.toFixed(1)} KB, over the ${HOME_SCRIPT_BUDGET_KB} KB budget`,
+  );
   process.exit(1);
 }

@@ -1,7 +1,8 @@
 import type { LegalPage } from "../context";
-import { band, column, heading, muted, sectionTitle } from "../ui";
+import { SECURITY } from "../paths";
+import { muted } from "../ui";
 import { Grievance } from "./Contact";
-import { Placeholder } from "./Placeholder";
+import { Reading, sectionsOf, type Section } from "./Reading";
 
 export const LEGAL_TITLES: Record<LegalPage["page"], string> = {
   terms: "Terms",
@@ -26,43 +27,73 @@ const NOTE: Record<LegalPage["page"], string> = {
   refunds: "When credit and sessions are refunded will be here before payments open.",
 };
 
+const ORDER: LegalPage["page"][] = ["terms", "host-terms", "refunds", "privacy"];
+
+/** The one list the legal pages share, with how to report a security problem at its end. */
+export function legalList(pages: LegalPage[], set = "in") {
+  const mine = pages.filter((page) => page.set === set);
+  const links = ORDER.flatMap((name) => mine.filter((page) => page.page === name)).map((page) => ({
+    href: page.path,
+    label: LEGAL_TITLES[page.page],
+  }));
+  return [{ title: "Legal", links: [...links, { href: SECURITY, label: "Security" }] }];
+}
+
+/** What Privacy says beside the lawyer's text, with the grievance officer. */
+const PRIVACY_SECTIONS: Section[] = [
+  { id: "do-not-sell", text: "Do not sell or share" },
+  { id: "cookies", text: "Cookies" },
+  { id: "grievance", text: "Grievance officer" },
+];
+
 /**
  * One legal page (ADR 0066): the lawyer's text, or that it's being drafted. Privacy also says, whichever law the reader has, the
  * two things that are already true of what's built, and names the grievance officer.
  */
-export function Legal({ page, apiUrl }: { page: LegalPage; apiUrl: string | null }) {
-  const title = LEGAL_TITLES[page.page];
+export function Legal({
+  page,
+  pages,
+  apiUrl,
+}: {
+  page: LegalPage;
+  pages: LegalPage[];
+  apiUrl: string | null;
+}) {
+  const privacy = page.page === "privacy";
   return (
-    <>
+    <Reading
+      label="Legal"
+      groups={legalList(pages, page.set)}
+      path={page.path}
+      title={LEGAL_TITLES[page.page]}
+      note={page.version}
+      sections={[...sectionsOf(page.html ?? ""), ...(privacy ? PRIVACY_SECTIONS : [])]}
+    >
       {page.html === null ? (
-        <Placeholder title={title} note={NOTE[page.page]} />
+        <div>
+          <p className={muted}>Being drafted.</p>
+          <p className={muted}>{NOTE[page.page]}</p>
+        </div>
       ) : (
-        <article className={`docs ${column} ${band}`}>
-          <h1 className={`${heading} mb-6`}>{title}</h1>
-          <div className="max-w-prose" dangerouslySetInnerHTML={{ __html: page.html }} />
-        </article>
+        <div dangerouslySetInnerHTML={{ __html: page.html }} />
       )}
-      {page.page === "privacy" && (
-        <section className={`${column} flex flex-col gap-6 pb-12`}>
-          <div id="do-not-sell" className="max-w-prose">
-            <h2 className={sectionTitle}>We don&apos;t sell or share your personal information</h2>
-            <p className={`${muted} mt-2`}>
-              We don&apos;t sell it, and we don&apos;t share it for advertising, so there&apos;s nothing to
-              opt out of. That includes what California&apos;s law calls selling or sharing.
-            </p>
-          </div>
-          <div id="cookies" className="max-w-prose">
-            <h2 className={sectionTitle}>Cookies</h2>
-            <p className={`${muted} mt-2`}>
-              We keep only what the site needs to work: that you&apos;re signed in, and choices you made, such
-              as light or dark and your currency. There&apos;s no advertising and no tracking, so there&apos;s
-              no banner to answer. Pages do tell us how fast they loaded and what broke, with nothing that
-              says who you are.
-            </p>
-          </div>
-          <Grievance apiUrl={apiUrl} className="max-w-prose" />
-        </section>
+      {privacy && (
+        <div>
+          <h2 id="do-not-sell">We don&apos;t sell or share your personal information</h2>
+          <p>
+            We don&apos;t sell it, and we don&apos;t share it for advertising, so there&apos;s nothing to opt
+            out of. That includes what California&apos;s law calls selling or sharing.
+          </p>
+          <h2 id="cookies">Cookies</h2>
+          <p>
+            We keep only what the site needs to work: that you&apos;re signed in, and choices you made, such
+            as light or dark and your currency. There&apos;s no advertising and no tracking, so there&apos;s
+            no banner to answer. Pages do tell us how fast they loaded and what broke, with nothing that says
+            who you are.
+          </p>
+          <Grievance apiUrl={apiUrl} />
+        </div>
       )}
-    </>
+    </Reading>
   );
 }

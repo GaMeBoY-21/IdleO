@@ -19,10 +19,15 @@ export function legalPages(directory: string): LegalPage[] {
   return sets.flatMap((set) =>
     PAGES.map((page) => {
       const file = `${directory}/${set}/${page}.md`;
+      const html = existsSync(file) ? toHtml(withServer(withProductName(readFileSync(file, "utf8")))) : null;
+      // A text opens with its version, which the page sets in small type under its title.
+      const [, version, rest] = /^<p>(Version [\w-]+\.) ([\s\S]*)$/.exec(html ?? "") ?? [];
       return {
         path: set === FIRST ? `/${page}/` : `/legal/${set}/${page}/`,
+        set,
         page,
-        html: existsSync(file) ? toHtml(withServer(withProductName(readFileSync(file, "utf8")))) : null,
+        version: version ?? null,
+        html: rest ? `<p>${rest}` : html,
       };
     }),
   );

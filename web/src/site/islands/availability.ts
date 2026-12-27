@@ -91,10 +91,7 @@ function examples({ classes: [row] }: PublicAvailability): void {
   const built = document.querySelector<HTMLElement>("[data-built]")?.dataset.built;
   const rate = currency === "INR" ? 1 : row!.typicalPricePaisePerHour.max / Number(built);
   for (const figure of document.querySelectorAll<HTMLElement>("[data-money]")) {
-    const amount = Math.ceil(Number(figure.dataset.money) * rate);
-    figure.textContent = formatMoney(amount);
-    // For the motion build, which counts it up (src/motion/alive.ts).
-    figure.dataset.amount = `${amount} ${currency}`;
+    figure.textContent = formatMoney(Math.ceil(Number(figure.dataset.money) * rate));
   }
 }
 

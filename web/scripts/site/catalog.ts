@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import type { ServiceInfo, ServiceInput, ServiceQuestion } from "../../src/site/context.ts";
 import { EXAMPLE_CLASS_GB } from "../../src/site/examples.ts";
-import type { WorkedExample } from "../../src/site/pricing.ts";
+import type { PageExample } from "../../src/site/pricing.ts";
 
 interface RawOption {
   id: string;
@@ -115,24 +115,26 @@ export function loadServices(catalogPath: string, developmentPath: string): Serv
         youGet: template?.you_get ?? null,
         inputs,
         questions: template ? questions(template) : [],
-        source: own ? "catalog" : "development",
+        open: own !== undefined,
       };
     });
 }
 
+const RUN_MINUTES = [15, 45] as const;
+
 /**
  * The pricing page's worked examples, from the catalog's own typical minutes: the options of the first preset question
  * of each service that has one, the quickest and the one it starts on, priced on the example class. Services with no
- * typical time in the catalog have none, and are not made up.
+ * typical time in the catalog have none, and are not made up. While none of those can be booked, the examples are the
+ * service that can, for two lengths of time: arithmetic, and said to be.
  */
-export function workedExamples(catalogPath: string, developmentPath: string): WorkedExample[] {
+export function workedExamples(catalogPath: string, developmentPath: string): PageExample[] {
   const catalog = read(catalogPath);
   const development = read(developmentPath);
-  const examples: WorkedExample[] = [];
+  const examples: PageExample[] = [];
   for (const service of catalog.services.filter((candidate) => !candidate.hidden)) {
-    const template =
-      catalog.templates.find((candidate) => candidate.service === service.id) ??
-      development.templates.find((candidate) => candidate.service === service.id);
+    const own = catalog.templates.find((candidate) => candidate.service === service.id);
+    const template = own ?? development.templates.find((candidate) => candidate.service === service.id);
     const preset = template?.questions?.find((question) => question.preset && question.options?.length);
     if (!preset?.options) {
       continue;
@@ -144,8 +146,25 @@ export function workedExamples(catalogPath: string, developmentPath: string): Wo
         label: `${service.name}: ${option.label}`,
         minutes: option.minutes,
         gpuMemoryGb: EXAMPLE_CLASS_GB,
+        service: service.name,
+        open: own !== undefined,
       });
     }
   }
-  return examples.slice(0, 2);
+  if (examples.some((example) => example.open)) {
+    return examples.filter((example) => example.open).slice(0, 2);
+  }
+  const service = catalog.services.find(
+    (candidate) =>
+      !candidate.hidden && catalog.templates.some((template) => template.service === candidate.id),
+  );
+  return service
+    ? RUN_MINUTES.map((minutes) => ({
+        label: service.name,
+        minutes,
+        gpuMemoryGb: EXAMPLE_CLASS_GB,
+        service: service.name,
+        open: true,
+      }))
+    : examples.slice(0, 2);
 }

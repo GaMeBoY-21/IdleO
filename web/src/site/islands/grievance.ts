@@ -41,7 +41,8 @@ export function showGrievance(root: HTMLElement): void {
       }
       set("name", details.grievanceOfficer.name);
       set("email", details.grievanceOfficer.email);
-      set("address", details.grievanceOfficer.postalAddress);
+      // "Bengaluru,Karnataka,India", as it was typed, reads as an address with its spaces.
+      set("address", details.grievanceOfficer.postalAddress.replace(/,(?=\S)/g, ", "));
       set(
         "days",
         `We acknowledge a grievance within 24 hours and resolve it within ${details.responseDays} days.`,

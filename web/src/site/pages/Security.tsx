@@ -1,34 +1,41 @@
 import { brand } from "@/brand/brand";
-import { band, column, heading, link, muted, sectionTitle } from "../ui";
+import type { LegalPage } from "../context";
+import { SECURITY } from "../paths";
+import { link } from "../ui";
+import { legalList } from "./Legal";
+import { Reading } from "./Reading";
 
 /** The domain the sites are on (scripts/domain.ts, written in by vite.site.config.ts). */
 const domain = import.meta.env.IDLEO_DOMAIN;
 const contact = `security@${domain}`;
 
-const list = `${muted} flex max-w-prose list-disc flex-col gap-2 ps-6`;
+const SECTIONS = [
+  { id: "what-to-send", text: "What to send" },
+  { id: "what-we-promise", text: "What we promise" },
+  { id: "the-rules", text: "The rules" },
+  { id: "whats-covered", text: "What's covered" },
+];
 
 /**
  * How to report a security problem (ADR 0062), and what we do with a report: the page security.txt names as its
  * Policy. Plain words, the rules a researcher can follow without a lawyer, and nothing promised we can't keep.
  */
-export function Security() {
+export function Security({ legal }: { legal: LegalPage[] }) {
   const mail = (
     <a className={link} href={`mailto:${contact}`} translate="no">
       {contact}
     </a>
   );
   return (
-    <section className={`${column} ${band} flex flex-col gap-8`}>
-      <div className="flex flex-col gap-4">
-        <h1 className={heading}>Security</h1>
-        <p className={`${muted} max-w-prose`}>
+    <Reading label="Legal" groups={legalList(legal)} path={SECURITY} title="Security" sections={SECTIONS}>
+      <div>
+        <p>
           Found a security problem in {brand.name}? Write to {mail}. We&apos;d much rather hear it from you
           than from anyone else.
         </p>
-      </div>
-      <div className="flex flex-col gap-4">
-        <h2 className={sectionTitle}>What to send</h2>
-        <ul className={list}>
+
+        <h2 id="what-to-send">What to send</h2>
+        <ul>
           <li>
             What you found, and where: the website, the app, the host site, the API, the host app or the
             command line.
@@ -36,13 +43,10 @@ export function Security() {
           <li>The steps to see it again, and what someone could do with it.</li>
           <li>How to reach you.</li>
         </ul>
-        <p className={`${muted} max-w-prose`}>
-          Leave other people&apos;s data out of the report: a screenshot with it covered is enough.
-        </p>
-      </div>
-      <div className="flex flex-col gap-4">
-        <h2 className={sectionTitle}>What we promise</h2>
-        <ul className={list}>
+        <p>Leave other people&apos;s data out of the report: a screenshot with it covered is enough.</p>
+
+        <h2 id="what-we-promise">What we promise</h2>
+        <ul>
           <li>An answer within 3 working days, and news at least every 7 days until it&apos;s fixed.</li>
           <li>What puts money or people&apos;s data at risk is fixed first.</li>
           <li>
@@ -53,10 +57,9 @@ export function Security() {
             With your agreement, our thanks by name once it&apos;s fixed. There&apos;s no paid reward yet.
           </li>
         </ul>
-      </div>
-      <div className="flex flex-col gap-4">
-        <h2 className={sectionTitle}>The rules</h2>
-        <ul className={list}>
+
+        <h2 id="the-rules">The rules</h2>
+        <ul>
           <li>
             Test only with accounts and laptops that are yours. Never reach into another person&apos;s
             account, session, files or money; if you do by accident, stop there and tell us.
@@ -72,16 +75,15 @@ export function Security() {
             unless we agree another date together.
           </li>
         </ul>
-      </div>
-      <div className="flex flex-col gap-4">
-        <h2 className={sectionTitle}>What&apos;s covered</h2>
-        <p className={`${muted} max-w-prose`}>
+
+        <h2 id="whats-covered">What&apos;s covered</h2>
+        <p>
           {domain}, app.{domain}, host.{domain}, admin.{domain} and api.{domain}; the {brand.name} host app
           for Windows; and the idleo command line and Python SDK. Not covered: a scanner&apos;s report with
           nothing shown to be at risk, a missing header that changes nothing, and anything that needs a device
           already broken into.
         </p>
-        <p className={`${muted} max-w-prose`}>
+        <p>
           The same, for tools:{" "}
           <a className={link} href="/.well-known/security.txt" translate="no">
             /.well-known/security.txt
@@ -89,6 +91,6 @@ export function Security() {
           .
         </p>
       </div>
-    </section>
+    </Reading>
   );
 }

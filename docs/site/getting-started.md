@@ -13,7 +13,7 @@ path: /docs/
 
 ## 2. Pick a service
 
-Home shows what you can run. Today that is **Fine-tune a model** and **Run your code**; the [Services](/docs/services/) page says what each one takes.
+Home shows what you can run. Today that is {{services}}; the [Services](/docs/services/) page says what each one takes.
 
 ## 3. Bring your files
 

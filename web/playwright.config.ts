@@ -21,6 +21,8 @@ const laptop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
  * UI_REVIEW_DIR is set. 390 is a phone (its name says so, as `onPhone` reads it); 768 and up are not.
  */
 const REVIEW_WIDTHS = (process.env.UI_REVIEW_WIDTHS ?? "1440,1280,1024,768,390").split(",").map(Number);
+/** The height a browser leaves on a real laptop's screen, by its width (web/DESIGN.md "The windows"). */
+const LAPTOP_HEIGHTS: Record<number, number> = { 1920: 950, 1536: 730, 1440: 789, 1280: 650 };
 const REVIEW_THEMES = (process.env.UI_REVIEW_THEMES ?? "dark,light").split(",") as ("dark" | "light")[];
 const reviewProjects = process.env.UI_REVIEW_DIR
   ? REVIEW_WIDTHS.flatMap((width) =>
@@ -32,7 +34,7 @@ const reviewProjects = process.env.UI_REVIEW_DIR
           width < 768
             ? { ...phone, viewport: { width, height: 844 }, deviceScaleFactor: 1, colorScheme: theme }
             : {
-                viewport: { width, height: width >= 1920 ? 1080 : 900 },
+                viewport: { width, height: LAPTOP_HEIGHTS[width] ?? 900 },
                 deviceScaleFactor: 1,
                 colorScheme: theme,
               },
