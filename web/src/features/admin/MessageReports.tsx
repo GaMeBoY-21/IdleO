@@ -1,7 +1,6 @@
 import { queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useSearch } from "wouter";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Moment, RelativeTime } from "@/components/ui/Time";
 import { cn } from "@/lib/cn";
@@ -25,6 +24,7 @@ import {
   SmallSelect,
   Table,
   countOf,
+  Facts,
 } from "./ui";
 import { word } from "./words";
 
@@ -93,8 +93,7 @@ function ReportQueue() {
   });
   return (
     <AdminPage title="Message reports" count={countOf(reports, (page) => page.reports)}>
-      <div className="flex flex-wrap gap-2">
-        <ListBar list="message-reports" extra={state === "all" ? {} : { state }} />
+      <div className="list-head">
         <SmallSelect
           label="Show"
           value={state}
@@ -105,6 +104,7 @@ function ReportQueue() {
             ["resolved", "Resolved"],
           ]}
         />
+        <ListBar list="message-reports" extra={state === "all" ? {} : { state }} />
       </div>
       <PagedView
         query={reports}
@@ -295,7 +295,7 @@ function ReportRecord({ id }: { id: string }) {
                 />
               )}
               <Section title="The two people">
-                <KeyValueList
+                <Facts
                   items={[
                     ["Renter", <PartyName key="renter" party={found.renter} />],
                     ["Host", <PartyName key="host" party={found.host} />],
@@ -451,7 +451,7 @@ function Summary({ found }: { found: Report }) {
       </span>,
     ]);
   }
-  return <KeyValueList items={items} />;
+  return <Facts items={items} />;
 }
 
 /**

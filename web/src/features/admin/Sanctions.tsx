@@ -35,19 +35,21 @@ export function Sanctions() {
   return (
     <AdminPage title="Sanctions" count={countOf(matches, (page) => page.matches)}>
       <Section title="Names on a sanctions list">
-        <div className="flex">
-          <SmallSelect
-            label="Show"
-            value={state}
-            onChange={setState}
-            options={[
-              ["open", "To decide"],
-              ["cleared", "Someone else"],
-              ["confirmed", "Confirmed"],
-            ]}
-          />
+        <div className="list-head">
+          <div className="flex">
+            <SmallSelect
+              label="Show"
+              value={state}
+              onChange={setState}
+              options={[
+                ["open", "To decide"],
+                ["cleared", "Someone else"],
+                ["confirmed", "Confirmed"],
+              ]}
+            />
+          </div>
+          <ListBar list="sanctions-matches" filters={{ state: "state" }} />
         </div>
-        <ListBar list="sanctions-matches" filters={{ state: "state" }} />
         <PagedView
           query={matches}
           what="the matches"
@@ -61,7 +63,7 @@ export function Sanctions() {
               caption="Sanctions matches"
               list="sanctions-matches"
               sorts={{ Found: "foundAt" }}
-              columns={["Found", "Account", "List", "Listed as", "", ""]}
+              columns={["Found", "Account", "List", "Listed as", "State", ""]}
             >
               {rows.map((match) => (
                 <Row key={match.id}>

@@ -21,7 +21,7 @@ const Prepared = lazy(() => loadForm().then((module) => ({ default: module.Prepa
 const QUESTION = "What do you want to run?";
 
 /**
- * Book a GPU (web/DESIGN.md "Book", designed for a laptop first). Without a service, the services to choose from;
+ * Book a GPU (web/DESIGN.md "Workspace", designed for a laptop first). Without a service, the services to choose from;
  * with one (`?service=fine-tune`), that service's own screen, built from its template in the catalog
  * (docs/design/redesign/book-finetune-laptop.html). The choice is in the URL, so back, forward and reload keep it; a
  * service with one template needs no `&template=`. Book again and Run again add `&from=<session>` to start from an
@@ -68,7 +68,7 @@ export function Book() {
                 The services are paused for a moment. Your sessions and files are as they were.
               </EmptyState>
             ) : catalog ? (
-              // Each service a large card, the whole card the way into its form (web/DESIGN.md "Book").
+              // Each service a large card, the whole card the way into its form (web/DESIGN.md "Workspace").
               <ServicesTile
                 services={offeredServices(catalog)}
                 catalog={catalog}

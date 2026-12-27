@@ -36,7 +36,7 @@ const MessageSettings = lazy(() => import("@/features/messages/MessageSettings")
 const DANGER = "shrink-0 border border-danger";
 
 /**
- * Account's Profile (web/DESIGN.md "Account", ADR 0024): who you are, where and how the app reads, what you're told about,
+ * Account's Profile (web/DESIGN.md "Settings", ADR 0024): who you are, where and how the app reads, what you're told about,
  * and at the foot the danger zone. Each section is a card of rows, each row's one quiet button at its end. The
  * notification choices come after the profile on purpose, so their skeleton, whatever height their rows turn out, moves
  * nothing above it.
@@ -253,7 +253,7 @@ export function Fact({
         {value === undefined ? (
           <SkeletonLine size="card" width="w-1/2" />
         ) : (
-          // Never cut short: a long email wraps (web/DESIGN.md "Type").
+          // Never cut short: a long email wraps (web/DESIGN.md "Typography").
           <p className="text-body break-all text-ink">{value}</p>
         )}
         {note !== undefined && <p className="text-small text-danger">{note}</p>}

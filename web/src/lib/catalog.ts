@@ -42,7 +42,7 @@ export function aboutRuntime(seconds: number | null | undefined): string | null 
   return `about ${Math.round(seconds / 3600)} h`;
 }
 
-/** Book, at a service and, when it's known, one of its templates (web/DESIGN.md "Book"). */
+/** Book, at a service and, when it's known, one of its templates (web/DESIGN.md "Workspace"). */
 export function bookHref(serviceId: string, templateId?: string): string {
   const query = new URLSearchParams({ service: serviceId });
   if (templateId !== undefined) {

@@ -96,22 +96,26 @@ export function Audit() {
         <SmallField label="From" takes="day" value={form.from} onChange={set("from")} />
         <SmallField label="To" name="to" takes="day" value={form.to} onChange={set("to")} />
       </FilterBar>
-      <Section title="Entries">
-        <ListBar
-          list="audit"
-          tags={false}
-          extra={Object.fromEntries(
-            Object.entries({
-              actor: asked.actor,
-              action: asked.action,
-              targetId: asked.targetId,
-              approvalId: asked.approvalId,
-              requestId: asked.requestId,
-              from: range.from ?? "",
-              to: range.to ?? "",
-            }).filter(([, value]) => value),
-          )}
-        />
+      <Section
+        title="Entries"
+        action={
+          <ListBar
+            list="audit"
+            tags={false}
+            extra={Object.fromEntries(
+              Object.entries({
+                actor: asked.actor,
+                action: asked.action,
+                targetId: asked.targetId,
+                approvalId: asked.approvalId,
+                requestId: asked.requestId,
+                from: range.from ?? "",
+                to: range.to ?? "",
+              }).filter(([, value]) => value),
+            )}
+          />
+        }
+      >
         <PagedView
           query={entries}
           what="the audit log"
@@ -270,10 +274,12 @@ function AccessLog() {
   });
   return (
     <Section title="Access to personal data">
-      <FilterBar onSubmit={() => setAsked(subject.trim())}>
-        <SmallField label="Person's id" takes="id" value={subject} onChange={setSubject} width="w-72" />
-      </FilterBar>
-      <ListBar list="access-log" tags={false} extra={asked ? { subject: asked } : {}} />
+      <div className="list-head">
+        <FilterBar onSubmit={() => setAsked(subject.trim())}>
+          <SmallField label="Person's id" takes="id" value={subject} onChange={setSubject} width="w-72" />
+        </FilterBar>
+        <ListBar list="access-log" tags={false} extra={asked ? { subject: asked } : {}} />
+      </div>
       <PagedView
         query={entries}
         what="the access log"

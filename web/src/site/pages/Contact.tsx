@@ -3,7 +3,7 @@ import { FAQ, SECURITY } from "../paths";
 import { band, field, fieldLabel, heading, lede, link, pageHead, primaryButton } from "../ui";
 
 /**
- * Contact (ADR 0037, web/DESIGN.md "Form"): a message to us, from anyone, signed in or not, answered by email; and beside
+ * Contact (ADR 0037, web/DESIGN.md "Forms"): a message to us, from anyone, signed in or not, answered by email; and beside
  * it where else to look and the grievance officer the law asks for, read from the control plane's configuration. The
  * form is plain HTML that works with the island (src/site/islands/contact.ts), which sends it and says what happened. A
  * hidden field and the time since the page opened tell a person from a machine; no captcha service sees anyone.

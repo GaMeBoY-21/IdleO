@@ -2,7 +2,6 @@ import { dayEnd, hourHere, midnight } from "@/lib/time";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useMemo, useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
@@ -27,6 +26,7 @@ import {
   Table,
   Timeline,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { usePaletteActions } from "./Palette";
@@ -239,7 +239,7 @@ function SessionRecord({ id }: { id: string }) {
           const summary = found.session;
           return (
             <>
-              <KeyValueList
+              <Facts
                 items={[
                   [
                     "Session id",

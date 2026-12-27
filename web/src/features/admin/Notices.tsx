@@ -32,37 +32,41 @@ export function Notices() {
         title="Tell people what happened"
         help="For a breach: what happened, what it means for them, what we've done and what they should do. Follow docs/runbooks/breach.md and keep a copy."
       >
-        <TextArea
-          label="Account ids, one per line"
-          name="accounts"
-          rows={4}
-          value={people}
-          onChange={(event) => setPeople(event.target.value)}
-          hint={ids.length === 1 ? "1 person" : `${ids.length} people`}
-        />
-        <Field
-          label="Subject"
-          name="subject"
-          value={subject}
-          maxLength={200}
-          onChange={(event) => setSubject(event.target.value)}
-        />
-        <TextArea
-          label="The notice"
-          name="notice"
-          rows={10}
-          maxLength={10000}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-        />
-        <ActionButton
-          data-testid="email-the-notice"
-          permission="notices.publish"
-          className="self-start"
-          onClick={() => setConfirming(true)}
-        >
-          Email the notice
-        </ActionButton>
+        <div className="notice-form">
+          <TextArea
+            label="Account ids, one per line"
+            name="accounts"
+            rows={6}
+            value={people}
+            onChange={(event) => setPeople(event.target.value)}
+            hint={ids.length === 1 ? "1 person" : `${ids.length} people`}
+          />
+          <div className="flex flex-col gap-4">
+            <Field
+              label="Subject"
+              name="subject"
+              value={subject}
+              maxLength={200}
+              onChange={(event) => setSubject(event.target.value)}
+            />
+            <TextArea
+              label="The notice"
+              name="notice"
+              rows={6}
+              maxLength={10000}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+            />
+            <ActionButton
+              data-testid="email-the-notice"
+              permission="notices.publish"
+              className="self-end"
+              onClick={() => setConfirming(true)}
+            >
+              Email the notice
+            </ActionButton>
+          </div>
+        </div>
         {result && (
           <p role="status" className="text-small">
             Emailed to {result.sent}.{" "}

@@ -5,7 +5,7 @@ import { useTitle } from "@/lib/title";
 import { Hint } from "./Hint";
 
 /**
- * The page header and the section header (web/DESIGN.md "Page headers"): one pattern on every page of every site.
+ * The page header and the section header (web/DESIGN.md "Components"): one pattern on every page of every site.
  *
  * A page: its breadcrumbs (a page under another), its title (the page's one h1) with what it's for behind a "?" beside it,
  * never a paragraph under it, its one primary action at the top right, then its filters. It names the browser tab too, so
@@ -52,7 +52,7 @@ export function Breadcrumbs({
 /** The page title's sizes: a page's own, the console's denser one, and a title held by a panel. */
 const TITLE = {
   page: "text-title",
-  dense: "text-figure",
+  dense: "text-title",
   display: "text-hero",
   panel: "text-title",
   "panel-lg": "text-hero",
@@ -107,7 +107,7 @@ export function PageHeader({
   crumb?: string;
   /** The tab's name for this page, when the title isn't plain words (a name that's still loading: null). */
   tabTitle?: string | null;
-  /** What the page is for: behind the title's "?", never on the page (web/DESIGN.md "Text"). */
+  /** What the page is for: behind the title's "?", never on the page (web/DESIGN.md "Typography"). */
   description?: ReactNode;
   /** A count beside the title ("Users 50+"), in quiet tabular figures. */
   count?: ReactNode;

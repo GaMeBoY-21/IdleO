@@ -132,8 +132,10 @@ function PanReviews({
     ),
   );
   return (
-    <Section title="PANs">
-      <ListBar list="verification-pans" tags={false} extra={{ state: "review" }} />
+    <Section
+      title="PANs"
+      action={<ListBar list="verification-pans" tags={false} extra={{ state: "review" }} />}
+    >
       <QueryView
         query={reviews}
         what="the PANs"
@@ -210,8 +212,10 @@ function UpiReviews({ setAction }: { setAction: (action: Action) => void }) {
     ),
   );
   return (
-    <Section title="UPI IDs">
-      <ListBar list="verification-upi-ids" tags={false} extra={{ state: "review" }} />
+    <Section
+      title="UPI IDs"
+      action={<ListBar list="verification-upi-ids" tags={false} extra={{ state: "review" }} />}
+    >
       <QueryView
         query={reviews}
         what="the UPI IDs"

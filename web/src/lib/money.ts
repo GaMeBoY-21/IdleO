@@ -108,7 +108,7 @@ function withoutSign(text: string, currency: string): string {
 /**
  * An estimate, the one place money is rounded: "≈ ₹5–8", whole units, each end to the nearest (half up), in integer
  * arithmetic; "≈ ₹5" when both ends round alike; "under ₹1" when even the top is less than one. Only for what a session might
- * cost before it runs (web/DESIGN.md "Book"), never for a charge, a hold or credit. `per` divides both ends first: 60 for an
+ * cost before it runs (web/DESIGN.md "Workspace"), never for a charge, a hold or credit. `per` divides both ends first: 60 for an
  * hour's price times minutes.
  */
 export function formatEstimate(min: number, max: number, per = 1, currency = region().currency): string {

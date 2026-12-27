@@ -12,7 +12,7 @@ import type { LogSignals } from "@/lib/log-signals";
 import { CheckpointTile } from "./Outputs";
 
 /**
- * A session that has started and not ended (web/DESIGN.md "The session screen"): the raised card with its state, the
+ * A session that has started and not ended (web/DESIGN.md "Workspace"): the raised card with its state, the
  * time and the cost, then tiles for the GPU (use and temperature), the checkpoints, the log and Stop. Moving to
  * another host and saving its outputs keep the same screen, without Stop. On a phone they stack, the logs a row that
  * opens; on a laptop it's a workspace: the band and the session's progress across the top, then the GPU's panel

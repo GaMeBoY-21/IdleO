@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { word } from "./words";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useState, type ReactNode } from "react";
 import { Link, useSearch } from "wouter";
@@ -36,6 +35,7 @@ import {
   Table,
   Timeline,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { ActionButton, useCan } from "./permissions";
@@ -84,8 +84,7 @@ function DisputeQueue() {
   });
   return (
     <AdminPage title="Reports" count={countOf(disputes, (page) => page.disputes)}>
-      <div className="flex flex-wrap gap-2">
-        <ListBar list="reports" extra={state === "all" ? {} : { open: String(state === "open") }} />
+      <div className="list-head">
         <SmallSelect
           label="Show"
           value={state}
@@ -96,6 +95,7 @@ function DisputeQueue() {
             ["resolved", "Resolved"],
           ]}
         />
+        <ListBar list="reports" extra={state === "all" ? {} : { open: String(state === "open") }} />
       </div>
       <PagedView
         query={disputes}
@@ -267,7 +267,7 @@ function Summary({ found }: { found: AdminDispute }) {
   const { dispute, session, rating } = found;
   return (
     <>
-      <KeyValueList
+      <Facts
         items={[
           ["State", <StatePill key="state" dispute={dispute} />],
           ["Reason", reasonTitle(dispute.reason)],
@@ -304,7 +304,7 @@ function Summary({ found }: { found: AdminDispute }) {
         ]}
       />
       <Section title="What it cost">
-        <KeyValueList
+        <Facts
           items={[
             [
               "The renter paid",
@@ -338,7 +338,7 @@ function Summary({ found }: { found: AdminDispute }) {
       </Section>
       {dispute.state !== "open" && (
         <Section title="How it was decided" testId="decided">
-          <KeyValueList items={decision(dispute)} />
+          <Facts items={decision(dispute)} />
         </Section>
       )}
     </>

@@ -62,21 +62,23 @@ function ImageList() {
   return (
     <AdminPage title="Images" count={countOf(images, (page) => page.items)}>
       <Section title="Renters' own images">
-        <div className="flex">
-          <SmallSelect
-            label="Show"
-            value={state}
-            onChange={setState}
-            options={[
-              ["", "All"],
-              ["checking", "Being checked"],
-              ["ready", "Ready"],
-              ["blocked", "Blocked"],
-              ["failed", "Not checked"],
-            ]}
-          />
+        <div className="list-head">
+          <div className="flex">
+            <SmallSelect
+              label="Show"
+              value={state}
+              onChange={setState}
+              options={[
+                ["", "All"],
+                ["checking", "Being checked"],
+                ["ready", "Ready"],
+                ["blocked", "Blocked"],
+                ["failed", "Not checked"],
+              ]}
+            />
+          </div>
+          <ListBar list="images" filters={{ state: "state" }} />
         </div>
-        <ListBar list="images" filters={{ state: "state" }} />
         <PagedView
           query={images}
           what="the images"

@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * A table (web/DESIGN.md "Tables"), one way on every site: a caption for screen readers, quiet 12 px headings, a
+ * A table (web/DESIGN.md "Lists"), one way on every site: a caption for screen readers, quiet 12 px headings, a
  * 36 px row (44 on a tablet) with a hairline between rows and a quiet hover, and numbers aligned right in tabular figures, so their
  * digits line up. The console's dense table (features/admin/Table.tsx: columns to show, pin and resize, sorting, saved
  * views, bulk selection and long lists drawn as they scroll) is this one with those features on top: its headings and

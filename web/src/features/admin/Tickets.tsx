@@ -1,7 +1,6 @@
 import { say } from "virtual:words";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { TextArea } from "@/components/ui/Inputs";
@@ -25,6 +24,7 @@ import {
   SmallSelect,
   Table,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { ActionButton, useCan } from "./permissions";
@@ -96,34 +96,36 @@ function TicketQueue() {
   });
   return (
     <AdminPage title="Tickets" count={countOf(tickets, (page) => page.tickets)}>
-      <ListBar
-        list="tickets"
-        filters={{ topic: "topic", status: "status" }}
-        extra={age ? { before: new Date(now - Number(age) * 86_400_000).toISOString() } : {}}
-      />
-      <div className="flex flex-wrap gap-2">
-        <SmallSelect label="Topic" value={topic} onChange={setTopic} options={TOPICS} />
-        <SmallSelect
-          label="Status"
-          value={status}
-          onChange={setStatus}
-          options={[
-            ["open", "Open"],
-            ["waiting", "Waiting on the person"],
-            ["resolved", "Resolved"],
-            ["", "All"],
-          ]}
-        />
-        <SmallSelect
-          label="Age"
-          value={age}
-          onChange={setAge}
-          options={[
-            ["", "Any age"],
-            ["2", "Older than 2 days"],
-            ["7", "Older than a week"],
-            ["30", "Older than a month"],
-          ]}
+      <div className="list-head">
+        <div className="flex flex-wrap items-end gap-4">
+          <SmallSelect label="Topic" value={topic} onChange={setTopic} options={TOPICS} />
+          <SmallSelect
+            label="Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              ["open", "Open"],
+              ["waiting", "Waiting on the person"],
+              ["resolved", "Resolved"],
+              ["", "All"],
+            ]}
+          />
+          <SmallSelect
+            label="Age"
+            value={age}
+            onChange={setAge}
+            options={[
+              ["", "Any age"],
+              ["2", "Older than 2 days"],
+              ["7", "Older than a week"],
+              ["30", "Older than a month"],
+            ]}
+          />
+        </div>
+        <ListBar
+          list="tickets"
+          filters={{ topic: "topic", status: "status" }}
+          extra={age ? { before: new Date(now - Number(age) * 86_400_000).toISOString() } : {}}
         />
       </div>
       <PagedView
@@ -174,6 +176,9 @@ function TicketQueue() {
   );
 }
 
+/** A ticket's topic, in words. */
+const topicOf = (topic: string) => say(TOPICS.find(([code]) => code === topic)?.[1] ?? topic);
+
 function TicketRecord({ id }: { id: string }) {
   const client = useQueryClient();
   const can = useCan();
@@ -189,89 +194,89 @@ function TicketRecord({ id }: { id: string }) {
   return (
     <AdminPage
       title="Ticket"
-      name={thread.data ? ticketNumber(thread.data.ticket.number) : null}
+      name={
+        thread.data
+          ? `${ticketNumber(thread.data.ticket.number)} · ${topicOf(thread.data.ticket.topic)}`
+          : null
+      }
       trail={[{ label: "Tickets", href: "/admin/tickets/" }]}
     >
       <QueryView query={thread} what="this ticket">
         {({ ticket, messages }) => (
           <>
-            <Section
-              title={`${ticketNumber(ticket.number)} · ${say(TOPICS.find(([code]) => code === ticket.topic)?.[1] ?? ticket.topic)}`}
-            >
-              <KeyValueList
-                items={[
-                  ["Status", STATUS[ticket.status] ?? ticket.status],
-                  [
-                    "Answer to",
-                    ticket.replyTo ? (
-                      <Reveal key="reply" field="reply_to" id={ticket.id} masked={ticket.replyTo} />
+            <Facts
+              items={[
+                ["Status", STATUS[ticket.status] ?? ticket.status],
+                [
+                  "Answer to",
+                  ticket.replyTo ? (
+                    <Reveal key="reply" field="reply_to" id={ticket.id} masked={ticket.replyTo} />
+                  ) : (
+                    "Erased"
+                  ),
+                ],
+                [
+                  "Person",
+                  ticket.userId ? (
+                    <RowLink href={`/admin/users/?id=${ticket.userId}`}>
+                      <Id value={ticket.userId} />
+                    </RowLink>
+                  ) : (
+                    "Not signed in"
+                  ),
+                ],
+                [
+                  "Session",
+                  ticket.sessionId ? (
+                    <RowLink href={`/admin/sessions/?id=${ticket.sessionId}`}>
+                      <Id value={ticket.sessionId} />
+                    </RowLink>
+                  ) : (
+                    "—"
+                  ),
+                ],
+                [
+                  "Laptop",
+                  ticket.hostId ? (
+                    <RowLink href={`/admin/hosts/?id=${ticket.hostId}`}>
+                      <Id value={ticket.hostId} />
+                    </RowLink>
+                  ) : (
+                    "—"
+                  ),
+                ],
+                [
+                  "Due",
+                  ticket.dueAt ? (
+                    ticket.overdue ? (
+                      <StatusChip
+                        size="sm"
+                        domain="due"
+                        state="overdue"
+                        label={`Overdue since ${formatDay(ticket.dueAt)}`}
+                      />
                     ) : (
-                      "Erased"
-                    ),
-                  ],
-                  [
-                    "Person",
-                    ticket.userId ? (
-                      <RowLink href={`/admin/users/?id=${ticket.userId}`}>
-                        <Id value={ticket.userId} />
-                      </RowLink>
-                    ) : (
-                      "Not signed in"
-                    ),
-                  ],
-                  [
-                    "Session",
-                    ticket.sessionId ? (
-                      <RowLink href={`/admin/sessions/?id=${ticket.sessionId}`}>
-                        <Id value={ticket.sessionId} />
-                      </RowLink>
-                    ) : (
-                      "—"
-                    ),
-                  ],
-                  [
-                    "Laptop",
-                    ticket.hostId ? (
-                      <RowLink href={`/admin/hosts/?id=${ticket.hostId}`}>
-                        <Id value={ticket.hostId} />
-                      </RowLink>
-                    ) : (
-                      "—"
-                    ),
-                  ],
-                  [
-                    "Due",
-                    ticket.dueAt ? (
-                      ticket.overdue ? (
-                        <StatusChip
-                          size="sm"
-                          domain="due"
-                          state="overdue"
-                          label={`Overdue since ${formatDay(ticket.dueAt)}`}
-                        />
-                      ) : (
-                        formatDay(ticket.dueAt)
-                      )
-                    ) : (
-                      "No due date"
-                    ),
-                  ],
-                ]}
-              />
-              <div className="flex flex-wrap gap-2">
-                {STATUSES.filter((status) => status !== ticket.status).map((status) => (
-                  <ActionButton
-                    data-testid="mark"
-                    permission="tickets.reply"
-                    key={status}
-                    variant="secondary"
-                    onClick={() => setChanging(status)}
-                  >
-                    Mark {STATUS[status]?.toLowerCase()}
-                  </ActionButton>
-                ))}
-              </div>
-            </Section>
+                      formatDay(ticket.dueAt)
+                    )
+                  ) : (
+                    "No due date"
+                  ),
+                ],
+              ]}
+            />
+            <div className="flex flex-wrap gap-2">
+              {STATUSES.filter((status) => status !== ticket.status).map((status) => (
+                <ActionButton
+                  data-testid="mark"
+                  permission="tickets.reply"
+                  key={status}
+                  variant="secondary"
+                  onClick={() => setChanging(status)}
+                >
+                  Mark {STATUS[status]?.toLowerCase()}
+                </ActionButton>
+              ))}
+            </div>
             {can("privacy.read") &&
               (ticket.topic === "privacy" || ticket.topic === "grievance") &&
               ticket.userId && <PrivacyRequest userId={ticket.userId} onExport={() => setExporting(true)} />}
@@ -415,7 +420,7 @@ function PrivacyRequest({ userId, onExport }: { userId: string; onExport: () => 
         </ActionButton>
       }
     >
-      <KeyValueList
+      <Facts
         items={[
           [
             "Deletion",

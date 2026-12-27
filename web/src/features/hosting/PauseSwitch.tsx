@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/Inputs";
 import { problemMessage } from "@/lib/problems";
 
 /**
- * Whether a laptop takes new sessions, switched on its card (web/DESIGN.md "Hosting"): off pauses it until it's switched
+ * Whether a laptop takes new sessions, switched on its card (web/DESIGN.md "Overview"): off pauses it until it's switched
  * back on, on resumes it. A session it's running always finishes; the choice of how long a pause lasts is on the
  * laptop's own screen (PauseControl).
  */

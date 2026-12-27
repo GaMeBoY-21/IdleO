@@ -1,3 +1,4 @@
+import { StatGrid, StatTile } from "@/components/ui/KeyValues";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useState } from "react";
@@ -147,6 +148,7 @@ function Rollouts() {
                     {(item.paused || item.percent < 100) && (
                       <ActionButton
                         permission="rollouts.widen"
+                        variant="secondary"
                         onClick={() => {
                           setStep(String(STEPS.find((each) => Number(each) > item.percent) ?? item.percent));
                           setActing({ rollout: item, action: "widen" });
@@ -220,27 +222,37 @@ function Summary() {
       <QueryView query={summary} what="the fleet">
         {(fleet) => (
           <div className="flex flex-col gap-4">
-            <p className="text-body">
-              <span className="tabular font-semibold">{fleet.hosts}</span> hosts;{" "}
-              {fleet.latestRelease ? (
-                <>
-                  <span className="tabular font-semibold">{fleet.stragglers}</span> behind{" "}
-                  {fleet.latestRelease};{" "}
-                </>
-              ) : null}
-              <span className="tabular font-semibold">{fleet.offlineDay}</span> not seen for more than a day;
-              self-tests passed{" "}
-              <span className="tabular font-semibold">
+            <StatGrid>
+              <StatTile label="Hosts">{fleet.hosts}</StatTile>
+              {fleet.latestRelease && (
+                <StatTile label={`Behind ${fleet.latestRelease}`}>{fleet.stragglers}</StatTile>
+              )}
+              <StatTile label="Not seen for a day">{fleet.offlineDay}</StatTile>
+              <StatTile label="Self-tests passed, 30 days">
                 {fleet.selfTestPassRate == null ? "—" : `${Math.round(fleet.selfTestPassRate * 100)}%`}
-              </span>{" "}
-              over 30 days.
-            </p>
-            <div className="grid grid-cols-1 gap-4 *:min-w-0 md:grid-cols-2 xl:grid-cols-3">
-              <Counts caption="Agent versions" counts={fleet.agentVersions} param="agentVersion" />
-              <Counts caption="Distributions" counts={fleet.distroVersions} param="distroVersion" />
-              <Counts caption="GPU models" counts={fleet.gpuModels} param="gpuModel" />
-              <Counts caption="Drivers" counts={fleet.driverVersions} param="driverVersion" />
-              <Counts caption="Blocklists" counts={fleet.blocklistVersions} param="blocklistVersion" />
+              </StatTile>
+            </StatGrid>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-6 *:min-w-0 md:grid-cols-2 2xl:grid-cols-3">
+              <Counts
+                caption="Agent versions"
+                named="Agent version"
+                counts={fleet.agentVersions}
+                param="agentVersion"
+              />
+              <Counts
+                caption="Distributions"
+                named="Distro"
+                counts={fleet.distroVersions}
+                param="distroVersion"
+              />
+              <Counts caption="GPU models" named="GPU model" counts={fleet.gpuModels} param="gpuModel" />
+              <Counts caption="Drivers" named="Driver" counts={fleet.driverVersions} param="driverVersion" />
+              <Counts
+                caption="Blocklists"
+                named="Blocklist"
+                counts={fleet.blocklistVersions}
+                param="blocklistVersion"
+              />
             </div>
           </div>
         )}
@@ -250,9 +262,20 @@ function Summary() {
 }
 
 /** One kind's counts, each value a link to the hosts that have it. */
-function Counts({ caption, counts, param }: { caption: string; counts: Count[]; param: string }) {
+function Counts({
+  caption,
+  named,
+  counts,
+  param,
+}: {
+  caption: string;
+  /** What is counted, over its values. */
+  named: string;
+  counts: Count[];
+  param: string;
+}) {
   return (
-    <Table caption={caption} name={param} columns={["Value", "Hosts"]}>
+    <Table caption={caption} name={param} columns={[named, "Hosts"]} plain>
       {counts.map((count) => (
         <Row key={count.value}>
           <Cell>
@@ -310,59 +333,9 @@ function Hosts() {
     ...new Set((hosts.data?.pages ?? []).flatMap((page) => page.hosts.map((host) => host.ownerId))),
   ];
   return (
-    <Section title="Hosts">
-      <FilterBar onSubmit={() => setAsked({ ...draft })}>
-        <SmallField
-          label="Agent version"
-          value={draft.agentVersion}
-          onChange={(value) => setDraft({ ...draft, agentVersion: value })}
-          width="w-32"
-        />
-        <SmallField
-          label="Distro"
-          value={draft.distroVersion}
-          onChange={(value) => setDraft({ ...draft, distroVersion: value })}
-          width="w-32"
-        />
-        <SmallField
-          label="GPU model"
-          value={draft.gpuModel}
-          onChange={(value) => setDraft({ ...draft, gpuModel: value })}
-        />
-        <SmallField
-          label="Driver"
-          value={draft.driverVersion}
-          onChange={(value) => setDraft({ ...draft, driverVersion: value })}
-          width="w-32"
-        />
-        <SmallField
-          label="Blocklist"
-          value={draft.blocklistVersion}
-          onChange={(value) => setDraft({ ...draft, blocklistVersion: value })}
-          width="w-56"
-        />
-        <SmallSelect
-          label="Seen"
-          value={draft.offline}
-          onChange={(value) => setDraft({ ...draft, offline: value })}
-          options={[
-            ["", "Any time"],
-            ["day", "Not for a day"],
-          ]}
-        />
-      </FilterBar>
-      <ListBar
-        list="fleet"
-        filters={{
-          agentVersion: "agentVersion",
-          distroVersion: "distroVersion",
-          gpuModel: "gpuModel",
-          driverVersion: "driverVersion",
-          blocklistVersion: "blocklistVersion",
-          offline: "offline",
-        }}
-      />
-      <div className="flex justify-end">
+    <Section
+      title="Hosts"
+      action={
         <ActionButton
           permission="notices.publish"
           variant="secondary"
@@ -372,6 +345,60 @@ function Hosts() {
         >
           Notify these owners
         </ActionButton>
+      }
+    >
+      <div className="list-head">
+        <FilterBar onSubmit={() => setAsked({ ...draft })}>
+          <SmallField
+            label="Agent version"
+            value={draft.agentVersion}
+            onChange={(value) => setDraft({ ...draft, agentVersion: value })}
+            width="w-32"
+          />
+          <SmallField
+            label="Distro"
+            value={draft.distroVersion}
+            onChange={(value) => setDraft({ ...draft, distroVersion: value })}
+            width="w-32"
+          />
+          <SmallField
+            label="GPU model"
+            value={draft.gpuModel}
+            onChange={(value) => setDraft({ ...draft, gpuModel: value })}
+          />
+          <SmallField
+            label="Driver"
+            value={draft.driverVersion}
+            onChange={(value) => setDraft({ ...draft, driverVersion: value })}
+            width="w-32"
+          />
+          <SmallField
+            label="Blocklist"
+            value={draft.blocklistVersion}
+            onChange={(value) => setDraft({ ...draft, blocklistVersion: value })}
+            width="w-56"
+          />
+          <SmallSelect
+            label="Seen"
+            value={draft.offline}
+            onChange={(value) => setDraft({ ...draft, offline: value })}
+            options={[
+              ["", "Any time"],
+              ["day", "Not for a day"],
+            ]}
+          />
+        </FilterBar>
+        <ListBar
+          list="fleet"
+          filters={{
+            agentVersion: "agentVersion",
+            distroVersion: "distroVersion",
+            gpuModel: "gpuModel",
+            driverVersion: "driverVersion",
+            blocklistVersion: "blocklistVersion",
+            offline: "offline",
+          }}
+        />
       </div>
       <PagedView
         query={hosts}

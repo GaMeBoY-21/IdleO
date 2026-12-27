@@ -2,7 +2,6 @@ import { bookDay } from "@/lib/books";
 import { useQuery } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { Link } from "wouter";
 import { Money as Paise } from "@/components/ui/Money";
 import type { components } from "@/api/schema.gen";
@@ -20,6 +19,7 @@ import {
   SmallSelect,
   Table,
   CurrencyChoice,
+  Facts,
 } from "./ui";
 
 type Figure = components["schemas"]["AdminFigure"];
@@ -208,7 +208,7 @@ function Liabilities() {
         {(found) => (
           <>
             <CurrencyChoice currencies={found.currencies} value={found.currency} onChange={setCurrency} />
-            <KeyValueList
+            <Facts
               items={[
                 [
                   "Renters' bought credit",

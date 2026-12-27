@@ -12,7 +12,7 @@ import { appendFileSync, copyFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { review, siteOf } from "./ui-review-capture";
 
-/** Whether this Playwright project is a phone: the laptop layout starts at 1200 px (web/DESIGN.md "Laptop layout"). */
+/** Whether this Playwright project is a phone: the laptop layout starts at 1200 px (web/DESIGN.md "The six patterns"). */
 export const onPhone = (info: TestInfo): boolean => info.project.name.includes("phone");
 
 export const API = process.env.API_URL ?? "http://localhost:8080";

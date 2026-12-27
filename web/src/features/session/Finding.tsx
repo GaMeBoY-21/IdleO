@@ -13,7 +13,7 @@ import { Banners } from "./Banners";
 
 /**
  * While we find its GPU (`REQUESTED`, `MATCHED`) and once one is found (`PROVISIONING`), like a ride app finding a
- * driver (web/DESIGN.md "The session screen"): one big raised card with the ring, large and slowly breathing (still under
+ * driver (web/DESIGN.md "Workspace"): one big raised card with the ring, large and slowly breathing (still under
  * reduced motion), and a small card for what was asked for and what's done, that nothing is charged until it
  * runs, and "Cancel request". On a laptop it's one band with a small ring, the words and "Cancel request", and the steps and
  * the request under it.

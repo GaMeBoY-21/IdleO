@@ -12,7 +12,7 @@ export function Reveal({ field, id, masked }: { field: string; id: string; maske
   const [asking, setAsking] = useState(false);
   const [whole, setWhole] = useState<string | null>(null);
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
+    <span className="reveal">
       <span className="tabular break-all">{whole ?? masked}</span>
       {whole === null && (
         <ActionButton

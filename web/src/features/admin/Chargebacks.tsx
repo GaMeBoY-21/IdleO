@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
@@ -23,6 +22,7 @@ import {
   SmallSelect,
   Table,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { ListBar } from "./Lists";
@@ -76,18 +76,20 @@ function ChargebackList() {
   });
   return (
     <AdminPage title="Chargebacks" count={countOf(chargebacks, (page) => page.chargebacks)}>
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={state}
-          onChange={setState}
-          options={[
-            ["open", "Open, by the date evidence is due"],
-            ["all", "All, the newest first"],
-          ]}
-        />
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Show"
+            value={state}
+            onChange={setState}
+            options={[
+              ["open", "Open, by the date evidence is due"],
+              ["all", "All, the newest first"],
+            ]}
+          />
+        </div>
+        <ListBar list="chargebacks" />
       </div>
-      <ListBar list="chargebacks" />
       <PagedView
         query={chargebacks}
         what="the chargebacks"
@@ -147,7 +149,7 @@ function ChargebackRecord({ id }: { id: string }) {
       <QueryView query={chargeback} what="this chargeback">
         {(found) => (
           <>
-            <KeyValueList
+            <Facts
               items={[
                 ["State", <OutcomePill key="state" chargeback={found} />],
                 [
@@ -198,7 +200,7 @@ function ChargebackRecord({ id }: { id: string }) {
             </p>
             <Section title="The payment" testId="payment">
               {found.payment ? (
-                <KeyValueList
+                <Facts
                   items={[
                     [
                       "Paid",

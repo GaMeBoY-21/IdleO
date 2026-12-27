@@ -1,4 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { Columns3, Rows4 } from "lucide-react";
 import { NUMERIC } from "@/components/ui/DataTable";
 import {
   Children,
@@ -53,12 +54,23 @@ type Shape = {
   compact: boolean;
   /** The columns of numbers, aligned right in tabular figures, heading and cells (`numberColumns`). */
   numeric: ReadonlySet<number>;
+  /** The columns with no heading: its rows' buttons, at the row's end. */
+  actions: ReadonlySet<number>;
 };
 
-const TableShape = createContext<Shape>({ order: [], pins: new Map(), compact: false, numeric: new Set() });
+const TableShape = createContext<Shape>({
+  order: [],
+  pins: new Map(),
+  compact: false,
+  numeric: new Set(),
+  actions: new Set(),
+});
 
 // A cell's text that is a number: money, a count, a share or a size ("₹1,200.00", "42", "−3", "12%", "4.5 GB").
 const NUMBER_TEXT = /^[−+-]?₹?\d[\d,]*(?:\.\d+)?\s?(?:%|×|GB|MB|KB|min|h|s|ms)?$/;
+
+/** Columns whose values look like numbers and are names: a version ("566.14") reads from its start. */
+const VERSIONS: ReadonlySet<string> = new Set(["Driver", "Distro", "Agent", "Release"]);
 
 /** What a cell holds, as far as aligning it goes: a number, nothing ("—" or empty), or anything else. */
 function cellKind(node: ReactNode): "number" | "empty" | "other" {
@@ -111,7 +123,8 @@ function numberColumns(rows: readonly ReactNode[], width: number): ReadonlySet<n
       }
     });
   }
-  return new Set(kinds.flatMap((kind, index) => (kind === "number" ? [index] : [])));
+  // The first names its row ("0.4.0", minute 3): it starts where the heading over the table does.
+  return new Set(kinds.flatMap((kind, index) => (kind === "number" && index > 0 ? [index] : [])));
 }
 
 type RowState = {
@@ -187,14 +200,20 @@ export function Table({
     );
   }, [pinned, settings.widths, rows.length]);
   const numeric = useMemo(() => {
-    const read = numberColumns(rows, columns.length);
+    const read = [...numberColumns(rows, columns.length)].filter(
+      (index) => !VERSIONS.has(columns[index] ?? ""),
+    );
     return numbers
       ? new Set([...read, ...columns.flatMap((column, index) => (numbers.includes(column) ? [index] : []))])
-      : read;
+      : new Set(read);
   }, [rows, columns, numbers]);
+  const rowActions = useMemo(
+    () => new Set(columns.flatMap((column, index) => (column === "" && index > 0 ? [index] : []))),
+    [columns],
+  );
   const shape = useMemo<Shape>(
-    () => ({ order, pins: pinWidths, compact, numeric }),
-    [order, pinWidths, compact, numeric],
+    () => ({ order, pins: pinWidths, compact, numeric, actions: rowActions }),
+    [order, pinWidths, compact, numeric, rowActions],
   );
 
   // While a long list flicks past faster than anyone can read, its rows are plain placeholders: building a whole screen
@@ -392,10 +411,10 @@ export function Table({
       {selected.size > 0 && list !== undefined && (
         <BulkBar list={list} actions={actions} ids={[...selected]} onDone={() => setSelected(new Set())} />
       )}
-      {/* One card: the table's own tools in a strip along its top, the table under it. */}
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface-1">
+      {/* No box of its own: a rule under its heading and between its rows. Its tools sit at the end of its heading. */}
+      <div className="relative flex min-w-0 flex-col">
         {!plain && columns.filter((column) => column !== "").length >= 3 && (
-          <div className="border-b border-hairline px-2 py-1">
+          <div className="admin-table-tools">
             <TableControls columns={columns} settings={settings} onChange={setSettings} caption={caption} />
           </div>
         )}
@@ -419,7 +438,7 @@ export function Table({
             <thead>
               <tr className="border-b border-hairline text-start text-caption text-ink-subtle">
                 {selectable && (
-                  <th scope="col" className="sticky top-0 z-sticky bg-surface-1 px-0 py-0">
+                  <th scope="col" className="sticky top-0 z-sticky bg-canvas px-0 py-0">
                     <label className={TICK}>
                       <input
                         type="checkbox"
@@ -460,7 +479,7 @@ export function Table({
                         ...(pin === undefined ? {} : { left: pin }),
                       }}
                       className={cn(
-                        "group sticky top-0 bg-surface-1 px-2 py-2 font-medium text-ink-subtle first:ps-4 last:pe-4",
+                        "group sticky top-0 bg-canvas py-2 pe-4 font-medium text-ink-subtle last:pe-0",
                         numeric.has(index) ? "text-end" : "text-start",
                         pin === undefined ? "z-raised" : "z-sticky",
                       )}
@@ -556,9 +575,10 @@ const RowPlace = memo(function RowPlace({
 });
 
 export function Row({ children, className }: { children: ReactNode; className?: string }) {
-  const { order, pins, numeric } = useContext(TableShape);
+  const { order, pins, numeric, actions } = useContext(TableShape);
   const row = useContext(ThisRow);
   const cells = Children.toArray(children);
+  const last = order[order.length - 1];
   // A row that doesn't fill the table's columns (one cell spanning them) stays as it was written.
   const shown =
     cells.length === 0 || order.some((index) => index >= cells.length)
@@ -566,7 +586,8 @@ export function Row({ children, className }: { children: ReactNode; className?: 
       : order.map((index) => {
           const cell = cells[index];
           const pin = pins.get(index);
-          if ((pin === undefined && !numeric.has(index)) || !isValidElement(cell)) {
+          const acts = actions.has(index);
+          if ((pin === undefined && !numeric.has(index) && !acts) || !isValidElement(cell)) {
             return cell;
           }
           const element = cell as ReactElement<{ className?: string; style?: CSSProperties }>;
@@ -574,6 +595,7 @@ export function Row({ children, className }: { children: ReactNode; className?: 
             className: cn(
               element.props.className,
               numeric.has(index) && NUMERIC,
+              acts && (index === last ? "cell-actions" : "text-end"),
               pin !== undefined && "sticky z-raised bg-surface-1",
             ),
             style: pin === undefined ? element.props.style : { ...element.props.style, left: pin },
@@ -624,7 +646,7 @@ export function Cell({
   return (
     <td
       style={style}
-      className={cn("px-2 first:ps-4 last:pe-4", compact ? "py-1" : "py-2", numeric && NUMERIC, className)}
+      className={cn("pe-4 last:pe-0", compact ? "py-px" : "py-1", numeric && NUMERIC, className)}
     >
       {children}
     </td>
@@ -678,14 +700,11 @@ function TableControls({
   const small =
     "min-h-6 min-w-6 rounded-control border border-hairline-strong bg-surface-1 px-1 text-caption font-medium";
   return (
-    // Quiet, at the table's end: a tool for the table, never louder than what's in it (web/DESIGN.md "Tables").
-    <div className="flex flex-wrap items-center justify-end gap-1 text-caption text-ink-subtle">
+    // Quiet, at the table's end: a tool for the table, never louder than what's in it (web/DESIGN.md "Lists").
+    <div className="flex items-center text-ink-subtle">
       <details ref={details} className="relative" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary
-          data-testid="columns"
-          className="flex min-h-control cursor-pointer items-center rounded-control px-2 transition-colors duration-press hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-touch"
-        >
-          Columns
+        <summary data-testid="columns" aria-label="Columns" title="Columns" className="table-tool list-none">
+          <Columns3 aria-hidden="true" className="size-4" strokeWidth={1.75} />
         </summary>
         {/* Only while it's open, so a closed menu's column names aren't labels on the page beside the real fields. */}
         {open && (
@@ -775,9 +794,11 @@ function TableControls({
         onClick={() =>
           onChange({ ...settings, density: settings.density === "compact" ? "comfortable" : "compact" })
         }
-        className="flex min-h-control items-center rounded-control px-2 transition-colors duration-press hover:bg-surface-2 hover:text-ink aria-pressed:text-ink pointer-coarse:min-h-touch"
+        aria-label="Compact rows"
+        title="Compact rows"
+        className="table-tool"
       >
-        Compact rows
+        <Rows4 aria-hidden="true" className="size-4" strokeWidth={1.75} />
       </button>
     </div>
   );

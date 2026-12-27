@@ -4,7 +4,7 @@ import { FRAME } from "@/components/shell/Layout";
 import { cn } from "@/lib/cn";
 
 /**
- * Book's frame (web/DESIGN.md "Book"). On a laptop, choosing a service is one column across the frame; a service's
+ * Book's frame (web/DESIGN.md "Workspace"). On a laptop, choosing a service is one column across the frame; a service's
  * questions are its steps on the left, a frame each, with "Your request" (`service`), the raised card, on the right, which
  * sticks to the top as the questions scroll. On a phone, a flow without the bars: the services under a back button, or a service's questions
  * as tiles with "Your request" held at the foot (part of `left`), its own "← All services" at the top.

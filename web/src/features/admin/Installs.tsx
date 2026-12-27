@@ -28,8 +28,7 @@ export function Installs() {
     { refetchInterval: 60_000 },
   );
   return (
-    <Section title="Installs">
-      <ListBar list="installs" tags={false} />
+    <Section title="Installs" action={<ListBar list="installs" tags={false} />}>
       <QueryView
         query={installs}
         what="the installs"

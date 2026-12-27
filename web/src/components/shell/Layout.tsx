@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * The frame and grid (web/DESIGN.md "Laptop layout"): one content width on every page, at most 1200 px, centred in the
+ * The frame and grid (web/DESIGN.md "The six patterns"): one content width on every page, at most 1200 px, centred in the
  * space beside the sidebar, inside the same side gutter everywhere (16 px on a phone, 32 from 768 px, 40 from 1200 px).
  * Cards sit on a 12-column grid (6 on a tablet) with a 16 px gap.
  */

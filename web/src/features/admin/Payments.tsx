@@ -95,19 +95,21 @@ function Search() {
   });
   return (
     <Section title="Find a payment">
-      <FilterBar onSubmit={() => setAsked({ query: typed.trim() })}>
-        <SmallField
-          label="Renter's id, top-up id, order or payment id"
-          name="query"
-          value={typed}
-          onChange={setTyped}
-          width="w-96"
+      <div className="list-head">
+        <FilterBar onSubmit={() => setAsked({ query: typed.trim() })}>
+          <SmallField
+            label="Renter's id, top-up id, order or payment id"
+            name="query"
+            value={typed}
+            onChange={setTyped}
+            width="w-96"
+          />
+        </FilterBar>
+        <ListBar
+          list="payments"
+          extra={asked ? { [/^[0-9a-f-]{36}$/i.test(asked) ? "id" : "razorpay"]: asked } : {}}
         />
-      </FilterBar>
-      <ListBar
-        list="payments"
-        extra={asked ? { [/^[0-9a-f-]{36}$/i.test(asked) ? "id" : "razorpay"]: asked } : {}}
-      />
+      </div>
       {asked === "" && view.tag === undefined ? (
         <Empty title="Look a payment up">
           Give a renter&apos;s id, or Razorpay&apos;s order or payment id.
@@ -217,20 +219,22 @@ function Reconciliation() {
         </ActionButton>
       }
     >
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={state}
-          onChange={setState}
-          options={[
-            ["open", "Open"],
-            ["fixed", "Fixed by a later run"],
-            ["accepted", "Accepted"],
-            ["all", "All"],
-          ]}
-        />
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Show"
+            value={state}
+            onChange={setState}
+            options={[
+              ["open", "Open"],
+              ["fixed", "Fixed by a later run"],
+              ["accepted", "Accepted"],
+              ["all", "All"],
+            ]}
+          />
+        </div>
+        <ListBar list="payment-mismatches" tags={false} extra={state === "all" ? {} : { state }} />
       </div>
-      <ListBar list="payment-mismatches" tags={false} extra={state === "all" ? {} : { state }} />
       <QueryView query={reconciliation} what="the reconciliation">
         {(found) => (
           <>

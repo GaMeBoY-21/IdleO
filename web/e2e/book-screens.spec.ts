@@ -17,7 +17,7 @@ import {
 } from "./support";
 
 /**
- * Book a GPU in every state (web/DESIGN.md "Book", docs/design/redesign/book-finetune-laptop.html), light and dark,
+ * Book a GPU in every state (web/DESIGN.md "Workspace", docs/design/redesign/book-finetune-laptop.html), light and dark,
  * phone and laptop: the services; a service's screen built from its template (inputs, plain questions, budget,
  * Advanced, and "Your request" with the best free GPU and its price); a model folder uploading; My files; a model too
  * big for any GPU here; and the ways a request can't go ahead. The API and storage answer from fixtures; the quote

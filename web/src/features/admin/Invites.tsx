@@ -64,24 +64,29 @@ export function Invites() {
   const howMany = Number.parseInt(count, 10);
   const expiry = days.trim() === "" ? null : Number.parseInt(days, 10);
   return (
-    <AdminPage title="Invites" count={countOf(invites, (page) => page.invites)}>
-      <div className="flex flex-wrap gap-2">
-        <ActionButton
-          data-testid="invite-a-friend"
-          permission="invites.create"
-          onClick={() => setInviting(true)}
-        >
-          Invite a friend
-        </ActionButton>
-        <ActionButton
-          data-testid="make-invite-codes"
-          permission="invites.create"
-          variant="secondary"
-          onClick={() => setMaking(true)}
-        >
-          Make invite codes
-        </ActionButton>
-      </div>
+    <AdminPage
+      action={
+        <>
+          <ActionButton
+            data-testid="invite-a-friend"
+            permission="invites.create"
+            onClick={() => setInviting(true)}
+          >
+            Invite a friend
+          </ActionButton>
+          <ActionButton
+            data-testid="make-invite-codes"
+            permission="invites.create"
+            variant="secondary"
+            onClick={() => setMaking(true)}
+          >
+            Make invite codes
+          </ActionButton>
+        </>
+      }
+      title="Invites"
+      count={countOf(invites, (page) => page.invites)}
+    >
       <InviteFriend open={inviting} onOpenChange={setInviting} onMade={setInvitation} />
       {invitation !== null && <InvitationReady made={invitation} onDone={() => setInvitation(null)} />}
       {made !== null && (
@@ -165,28 +170,30 @@ export function Invites() {
         }}
       />
       <Section title="Codes">
-        <div className="flex flex-wrap gap-2">
+        <div className="list-head">
+          <div className="flex flex-wrap items-end gap-4">
+            <SmallSelect
+              label="Show"
+              value={used}
+              onChange={setUsed}
+              options={[
+                ["", "All"],
+                ["unused", "Not used yet"],
+                ["used", "Used"],
+              ]}
+            />
+            <SmallSelect
+              label="Unlocks"
+              name="unlocks"
+              value={kind}
+              onChange={setKind}
+              options={[["", "Any"], ...KINDS]}
+            />
+          </div>
           <ListBar
             list="invites"
             tags={false}
             extra={{ ...(used ? { used: String(used === "used") } : {}), ...(kind ? { unlocks: kind } : {}) }}
-          />
-          <SmallSelect
-            label="Show"
-            value={used}
-            onChange={setUsed}
-            options={[
-              ["", "All"],
-              ["unused", "Not used yet"],
-              ["used", "Used"],
-            ]}
-          />
-          <SmallSelect
-            label="Unlocks"
-            name="unlocks"
-            value={kind}
-            onChange={setKind}
-            options={[["", "Any"], ...KINDS]}
           />
         </div>
         <PagedView
@@ -200,7 +207,7 @@ export function Invites() {
               caption="Invite codes"
               list="invites"
               sorts={{ Made: "createdAt" }}
-              columns={["For", "Unlocks", "Free credit", "Status", "Made", "Lapses", "", "Made by"]}
+              columns={["For", "Unlocks", "Free credit", "Status", "Made", "Lapses", "Made by", ""]}
             >
               {rows.map((invite) => (
                 <Row key={invite.id}>
@@ -239,6 +246,7 @@ export function Invites() {
                       "never"
                     )}
                   </Cell>
+                  <Cell>{invite.createdBy}</Cell>
                   <Cell>
                     {invite.state === "waiting" && (
                       <ActionButton
@@ -261,7 +269,6 @@ export function Invites() {
                       </ActionButton>
                     )}
                   </Cell>
-                  <Cell>{invite.createdBy}</Cell>
                 </Row>
               ))}
             </Table>

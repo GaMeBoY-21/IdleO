@@ -100,7 +100,7 @@ export function YourData() {
 }
 
 /**
- * What we hold as one table (web/DESIGN.md "Tables"): a heading row a kind, then a row a thing we keep, with how many and
+ * What we hold as one table (web/DESIGN.md "Lists"): a heading row a kind, then a row a thing we keep, with how many and
  * the first and latest dates, so it reads like a statement rather than a database dump. A kind with nothing says so.
  */
 function Groups({ data }: { data: Data }) {

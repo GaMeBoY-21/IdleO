@@ -34,20 +34,22 @@ export function Clawbacks() {
   return (
     <AdminPage title="Clawbacks" count={countOf(clawbacks, (page) => page.clawbacks)}>
       <Section title="Refunds of earnings already paid out">
-        <div className="flex">
-          <SmallSelect
-            label="Show"
-            value={state}
-            onChange={setState}
-            options={[
-              ["owed", "Still owed"],
-              ["recovered", "Recovered"],
-              ["waived", "Waived"],
-              ["all", "All"],
-            ]}
-          />
+        <div className="list-head">
+          <div className="flex">
+            <SmallSelect
+              label="Show"
+              value={state}
+              onChange={setState}
+              options={[
+                ["owed", "Still owed"],
+                ["recovered", "Recovered"],
+                ["waived", "Waived"],
+                ["all", "All"],
+              ]}
+            />
+          </div>
+          <ListBar list="clawbacks" filters={{ state: "state" }} />
         </div>
-        <ListBar list="clawbacks" filters={{ state: "state" }} />
         <PagedView
           query={clawbacks}
           what="the clawbacks"

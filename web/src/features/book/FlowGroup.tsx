@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * One of a booking's three steps (web/DESIGN.md "Book"): what to run, your files, then budget and confirm. Its number
+ * One of a booking's three steps (web/DESIGN.md "Workspace"): what to run, your files, then budget and confirm. Its number
  * turns into a check once everything in it is given; its questions are in one frame under it, a hairline between two.
  */
 export function FlowGroup({

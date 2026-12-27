@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { components } from "@/api/schema.gen";
-import { Field } from "@/components/ui/Field";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { countryName } from "@/lib/countries";
 import { ActionSheet } from "./ActionSheet";
@@ -50,13 +49,7 @@ export function Markets() {
     <AdminPage title="Countries">
       <Section title="Where IdleO is open">
         <div className="flex flex-wrap items-end gap-4">
-          <Field
-            label="Find a country"
-            name="country"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <SmallField label="Find a country" name="country" type="search" value={query} onChange={setQuery} />
           <SmallSelect
             label="Show"
             value={show}

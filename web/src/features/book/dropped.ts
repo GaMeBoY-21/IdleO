@@ -1,7 +1,7 @@
 import type { Chosen } from "@/features/upload/chosen-files";
 
 /**
- * What was dropped on Home (web/DESIGN.md "Home"): held until the booking screen it opens takes it as its first upload
+ * What was dropped on Home (web/DESIGN.md "Overview"): held until the booking screen it opens takes it as its first upload
  * step. A drop is a pointer shortcut, so it only lives for the one navigation: the screen takes it once, or it is
  * forgotten after a few seconds.
  */

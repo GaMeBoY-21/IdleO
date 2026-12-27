@@ -11,7 +11,7 @@ import { actionWords, approvalValue, shortIds } from "./words";
 import { useMe } from "@/api/queries";
 import { ListBar } from "./Lists";
 import { useListView } from "./listView";
-import { AdminPage, Cell, Empty, PagedView, Row, Section, SmallSelect, Table, Problem, countOf } from "./ui";
+import { AdminPage, Cell, Empty, PagedView, Row, SmallSelect, Table, Problem, countOf, Id } from "./ui";
 
 /** A change, as the approver reads it. */
 function Changes({ request }: { request: AdminApproval }) {
@@ -76,117 +76,113 @@ export function Approvals() {
   };
   return (
     <AdminPage title="Approvals" count={countOf(requests, (page) => page.requests)}>
-      <Section
-        title="Requests"
-        action={
-          <SmallSelect
-            label="Show"
-            name="show"
-            value={which}
-            onChange={setWhich}
-            options={[
-              ["pending", "Waiting"],
-              ["mine", "Mine"],
-              ["decided", "Decided"],
-            ]}
-          />
-        }
-      >
-        <Problem error={error} />
+      <Problem error={error} />
+      <div className="list-head">
+        <SmallSelect
+          label="Show"
+          name="show"
+          value={which}
+          onChange={setWhich}
+          options={[
+            ["pending", "Waiting"],
+            ["mine", "Mine"],
+            ["decided", "Decided"],
+          ]}
+        />
         <ListBar
           list="approvals"
           tags={false}
           extra={which === "mine" ? (me.data ? { requestedBy: me.data.id } : {}) : { which }}
         />
-        <PagedView
-          query={requests}
-          what="the approvals"
-          items={(page) => page.requests}
-          empty={<Empty title="No requests waiting" />}
-        >
-          {(rows) => (
-            <Table
-              caption="Approval requests"
-              list="approvals"
-              sorts={{ Asked: "createdAt", What: "kind", State: "state" }}
-              columns={COLUMNS}
-            >
-              {rows.map((request) => (
-                <Row key={request.id}>
-                  <Cell>
-                    <RelativeTime value={request.createdAt} />
-                    <span className="tabular block text-caption text-ink-subtle break-all">
-                      {request.requestedBy}
+      </div>
+      <PagedView
+        query={requests}
+        what="the approvals"
+        items={(page) => page.requests}
+        empty={<Empty title="No requests waiting" />}
+      >
+        {(rows) => (
+          <Table
+            caption="Approval requests"
+            list="approvals"
+            sorts={{ Asked: "createdAt", What: "kind", State: "state" }}
+            columns={COLUMNS}
+          >
+            {rows.map((request) => (
+              <Row key={request.id}>
+                <Cell>
+                  <RelativeTime value={request.createdAt} />
+                  <span className="block text-caption text-ink-subtle">
+                    by <Id value={request.requestedBy} />
+                  </span>
+                </Cell>
+                <Cell className="font-medium">
+                  <span title={request.kind} translate="no">
+                    {actionWords(request.kind)}
+                  </span>
+                </Cell>
+                <Cell className="max-w-64">
+                  <Changes request={request} />
+                </Cell>
+                <Cell className="max-w-64">{request.reason}</Cell>
+                <Cell>
+                  <StatusChip size="sm" domain="approval" state={request.state} />
+                  {request.state === "pending" && request.solo && request.runAfter && (
+                    <span className="block text-caption text-ink-subtle">
+                      Runs by itself at {formatDateTime(request.runAfter)}
                     </span>
-                  </Cell>
-                  <Cell className="font-medium">
-                    <span title={request.kind} translate="no">
-                      {actionWords(request.kind)}
-                    </span>
-                  </Cell>
-                  <Cell className="max-w-64">
-                    <Changes request={request} />
-                  </Cell>
-                  <Cell className="max-w-64">{request.reason}</Cell>
-                  <Cell>
-                    <StatusChip size="sm" domain="approval" state={request.state} />
-                    {request.state === "pending" && request.solo && request.runAfter && (
-                      <span className="block text-caption text-ink-subtle">
-                        Runs by itself at {formatDateTime(request.runAfter)}
-                      </span>
-                    )}
-                    {request.failure && (
-                      <span className="block text-caption text-ink-subtle">{request.failure}</span>
-                    )}
-                    {request.decisionReason && (
-                      <span className="block text-caption text-ink-subtle">{request.decisionReason}</span>
-                    )}
-                  </Cell>
-                  <Cell>
-                    {request.state === "pending" && (
-                      <div className="flex flex-wrap gap-2">
-                        <ActionButton
-                          data-testid="approve"
-                          permission={request.permission}
-                          variant="secondary"
-                          onClick={() => setDeciding({ request, kind: "approve" })}
-                        >
-                          Approve
-                        </ActionButton>
-                        <ActionButton
-                          data-testid="reject"
-                          permission={request.permission}
-                          variant="quiet"
-                          onClick={() => setDeciding({ request, kind: "reject" })}
-                        >
-                          Reject
-                        </ActionButton>
-                        <ActionButton
-                          data-testid="cancel"
-                          permission="approvals.decide"
-                          variant="quiet"
-                          onClick={() => setDeciding({ request, kind: "cancel" })}
-                        >
-                          Cancel
-                        </ActionButton>
-                      </div>
-                    )}
-                    {request.downloadable && (
-                      <Button
-                        data-testid="fetch-the-file"
+                  )}
+                  {request.failure && (
+                    <span className="block text-caption text-ink-subtle">{request.failure}</span>
+                  )}
+                  {request.decisionReason && (
+                    <span className="block text-caption text-ink-subtle">{request.decisionReason}</span>
+                  )}
+                </Cell>
+                <Cell>
+                  {request.state === "pending" && (
+                    <div className="flex flex-wrap gap-2">
+                      <ActionButton
+                        data-testid="approve"
+                        permission={request.permission}
                         variant="secondary"
-                        onClick={() => void download(request)}
+                        onClick={() => setDeciding({ request, kind: "approve" })}
                       >
-                        Fetch the file, once
-                      </Button>
-                    )}
-                  </Cell>
-                </Row>
-              ))}
-            </Table>
-          )}
-        </PagedView>
-      </Section>
+                        Approve
+                      </ActionButton>
+                      <ActionButton
+                        data-testid="reject"
+                        permission={request.permission}
+                        variant="quiet"
+                        onClick={() => setDeciding({ request, kind: "reject" })}
+                      >
+                        Reject
+                      </ActionButton>
+                      <ActionButton
+                        data-testid="cancel"
+                        permission="approvals.decide"
+                        variant="quiet"
+                        onClick={() => setDeciding({ request, kind: "cancel" })}
+                      >
+                        Cancel
+                      </ActionButton>
+                    </div>
+                  )}
+                  {request.downloadable && (
+                    <Button
+                      data-testid="fetch-the-file"
+                      variant="secondary"
+                      onClick={() => void download(request)}
+                    >
+                      Fetch the file, once
+                    </Button>
+                  )}
+                </Cell>
+              </Row>
+            ))}
+          </Table>
+        )}
+      </PagedView>
       <ActionSheet
         open={deciding !== null}
         onOpenChange={(next) => !next && setDeciding(null)}

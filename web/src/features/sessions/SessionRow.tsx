@@ -12,7 +12,7 @@ import { costSoFar } from "@/lib/sessions";
 import { formatDuration } from "@/lib/time";
 
 /**
- * One session in a list, as one card that is a link (web/DESIGN.md "The session screen"): a volt dot when it is live,
+ * One session in a list, as one card that is a link (web/DESIGN.md "Workspace"): a volt dot when it is live,
  * its template's whole name, which wraps and is never cut off; its state; when it started, relative; how long it has
  * run, ticking while it's live; and its cost so far, or its final charge.
  */
@@ -64,7 +64,7 @@ export function SessionRow({ session }: { session: Session }) {
 }
 
 /**
- * The laptop's table of sessions (web/DESIGN.md "Tables"): no box around it, a 36 px row (44 on a tablet) for each session as a link,
+ * The laptop's table of sessions (web/DESIGN.md "Lists"): no box around it, a 36 px row (44 on a tablet) for each session as a link,
  * with its columns under a quiet header: what, when it started, how long, its state and what it cost. Each column is as wide
  * as what's in it, in any language and currency, and the service has the rest; below a laptop's width the two times leave it room.
  */

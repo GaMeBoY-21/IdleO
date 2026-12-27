@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Labels and their values (web/DESIGN.md "Key-value lists and figures"), the one way on every site.
+ * Labels and their values (web/DESIGN.md "Components"), the one way on every site.
  *
  * `KeyValueList`: a record's fields, label beside value from 768 px (`columns`, the console's), or label at the start and
  * value at the end of one line (`split`, a request's or a price's breakdown), optionally with a line between rows.
+ * `facts` puts each small label over its value, as many side by side as fit: a console record's.
  * `StatGrid` and `StatTile`: a few figures in one strip, each a label, its figure in tabular numbers and a line on it, the
  * same height loading and loaded.
  */
@@ -19,11 +20,23 @@ export function KeyValueList({
   className,
 }: {
   items: readonly KeyValue[];
-  layout?: "columns" | "split";
+  layout?: "columns" | "split" | "facts";
   divided?: boolean;
   size?: "small" | "body";
   className?: string;
 }) {
+  if (layout === "facts") {
+    return (
+      <dl className="facts">
+        {items.map(([label, value], index) => (
+          <div key={typeof label === "string" ? label : index}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
   return (
     <dl
       className={cn(

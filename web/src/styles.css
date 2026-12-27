@@ -59,13 +59,17 @@
   }
 }
 
-/* The console sets text at 14 px: the same scale, one step down for its body. */
+/* The console sets text at 14 px and its titles as the signed-in sites do on a laptop, at every width. */
 .dense {
   --text-body: 0.875rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-section: 0.9375rem;
+  --text-section--line-height: 1.375rem;
 }
 
 /*
- * A laptop reads denser than a phone (web/DESIGN.md "Laptop layout"): from 1200 px the signed-in sites take the scale a
+ * A laptop reads denser than a phone (web/DESIGN.md "The six patterns"): from 1200 px the signed-in sites take the scale a
  * step down, as Linear, Vercel and Stripe do, so a screen holds a working amount without looking like a phone blown up.
  * Phones and tablets keep the scale above; the website keeps it everywhere.
  */
@@ -107,7 +111,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The phone's tile grid: rows of 88 px (web/DESIGN.md "Tiles"). */
+/* The phone's tile grid: rows of 88 px (web/DESIGN.md "Shapes and space"). */
 @utility auto-rows-tile {
   grid-auto-rows: minmax(var(--spacing-tile-row), auto);
 }
@@ -116,7 +120,7 @@
   grid-auto-rows: minmax(var(--spacing-tile-row-lg), auto);
 }
 
-/* The laptop's grids (web/DESIGN.md "Laptop layout"): a rail and the rest, and the two row splits that fill the screen
+/* The laptop's grids (web/DESIGN.md "The six patterns"): a rail and the rest, and the two row splits that fill the screen
    between the header and the bottom padding. */
 @utility cols-rail-lg {
   grid-template-columns: var(--container-rail-lg) minmax(0, 1fr);
@@ -281,6 +285,10 @@ input[type="checkbox"]:not(.switch-track) {
   > button {
     @apply md:mt-6.5;
   }
+}
+/* Room for a select's arrow, whatever else it wears. */
+select:not([multiple]) {
+  padding-inline-end: 2.25rem;
 }
 /* A switch: its label's row, its track and its knob. */
 .switch {
@@ -512,7 +520,7 @@ summary:not(.list-none, .list-fold) {
   }
 }
 
-/* Figures in one strip (web/DESIGN.md "Figures"): one frame, a hairline between two, never a box each. A line that wraps is
+/* Figures in one strip (web/DESIGN.md "Overview"): one frame, a hairline between two, never a box each. A line that wraps is
    filled by what's on it. */
 .figures {
   @apply flex flex-wrap gap-px overflow-hidden rounded-card border border-hairline bg-hairline;
@@ -536,6 +544,11 @@ summary:not(.list-none, .list-fold) {
       flex-basis: 40%;
       min-width: 0;
     }
+  }
+  /* Two to a row, each the link to its list. */
+  &.figures-two > * {
+    flex-basis: 40%;
+    padding: 0;
   }
   /* One that holds a chart, or a sentence, has the room of three. */
   > .figure-wide {
@@ -595,7 +608,7 @@ summary:not(.list-none, .list-fold) {
 .btn-start {
   @apply ps-0 underline-offset-4 hover:bg-transparent hover:underline;
 }
-:is(td:last-child, .row-end) > .btn-text:last-child {
+:is(td:last-child:not(.cell-actions), .row-end) > .btn-text:last-child {
   @apply pe-0 underline-offset-4 hover:bg-transparent hover:underline;
 }
 /* A button with its reason is in a span of its own: the end it asks for is the span's. */
@@ -626,7 +639,7 @@ td .btn-text {
   }
 }
 
-/* One of a few, joined (web/DESIGN.md "Choices"): a quiet frame, the chosen one a step up the ladder. */
+/* One of a few, joined (web/DESIGN.md "Components"): a quiet frame, the chosen one a step up the ladder. */
 .segments {
   @apply inline-flex max-w-full flex-wrap self-start rounded-control border border-hairline bg-surface-1;
   padding: 2px;
@@ -818,25 +831,203 @@ td .btn-text {
 /* A console list's one toolbar: what it's narrowed by at the start, its tags, views and export at the end. */
 .list-head {
   @apply flex flex-wrap items-end justify-between gap-x-4 gap-y-2;
+  > * {
+    @apply max-w-full min-w-0;
+  }
   > :last-child {
     flex: 1 1 auto;
+  }
+}
+/* On a phone a search's fields run the screen's width, one under another. */
+@media (width < 48rem) {
+  [role="search"] > .small-field {
+    flex: 1 1 100%;
+    > input {
+      @apply w-full;
+    }
+  }
+}
+/* A search of many fields keeps them short, so they share one row on a laptop. */
+@media (width >= 48rem) {
+  [role="search"] > .small-field:nth-of-type(n + 5) input,
+  [role="search"] > .small-field:has(~ .small-field:nth-of-type(n + 5)) input {
+    max-width: 8.5rem;
+  }
+}
+/* On a phone a console section's buttons go under its title when they don't fit beside it. */
+.admin-section > :first-child {
+  @apply flex-wrap gap-y-2;
+  > .row-end {
+    @apply shrink flex-wrap;
   }
 }
 
 /* A row's own actions (features/admin/ui.tsx RowLink) show as a mouse comes over the row, or as the keyboard reaches it;
    on a touch screen they're always there. Still in the page either way, for screen readers and tests. */
 @media (pointer: fine) {
-  .admin-table tr .row-action {
+  .admin-table tr .cell-actions .row-action {
     opacity: 0;
     transition: opacity var(--duration-press, 150ms) ease-out;
   }
-  .admin-table tr:hover .row-action,
-  .admin-table tr:focus-within .row-action,
-  .admin-table tr[aria-current] .row-action {
+  .admin-table tr:hover .cell-actions .row-action,
+  .admin-table tr:focus-within .cell-actions .row-action,
+  .admin-table tr[aria-current] .cell-actions .row-action {
     opacity: 1;
   }
   .admin-table tr:has(.row-action) {
     cursor: pointer;
+  }
+}
+
+/* A record's facts, and what's under them (features/admin/ui.tsx Facts, QueryView). */
+.facts {
+  @apply grid gap-x-6 gap-y-4 border-y border-hairline py-4 text-small;
+  grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+  @media (width >= 48rem) {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+  > div {
+    @apply flex min-w-0 flex-col gap-1;
+  }
+  dt {
+    @apply text-caption text-ink-subtle;
+  }
+  dd {
+    @apply flex min-h-6 min-w-0 flex-wrap items-center;
+    overflow-wrap: anywhere;
+    > .state-chip {
+      @apply self-center;
+    }
+  }
+}
+/* A record on a laptop (web/DESIGN.md "Workspace"): its facts down one side, label and value on a line, in view while what
+   they're about scrolls beside them. */
+@media (min-width: 75rem) {
+  .record > .query:has(> .facts:first-child) {
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: 2.5rem;
+    row-gap: 0;
+    > * {
+      @apply mt-0 mb-8 min-w-0;
+      grid-column: 2;
+    }
+    > :is(button, a, span) {
+      justify-self: start;
+    }
+    > .facts {
+      @apply sticky mb-0 gap-0 border-0 py-0;
+      inset-block-start: calc(var(--spacing-header) + 1rem);
+      grid-column: 1;
+      grid-row: 1 / span 40;
+      grid-template-columns: minmax(0, 1fr);
+      > div {
+        @apply flex-row items-start gap-4 border-b border-hairline py-2;
+      }
+      dt {
+        @apply shrink-0 basis-24 leading-6;
+      }
+      dd {
+        @apply flex-1;
+      }
+    }
+  }
+}
+/* A masked value and "Reveal", a quiet word beside it. */
+.reveal {
+  @apply inline-flex min-w-0 flex-wrap items-center gap-x-2;
+  > button {
+    @apply min-h-6 px-0 text-caption text-ink-subtle underline underline-offset-4 pointer-coarse:min-h-touch;
+  }
+}
+/* On a record, the page's own breadcrumbs say where it is: the bar over it says only the group. */
+.dense:has(.record) .here {
+  display: none;
+}
+/* Seven figures are one line on a laptop, never six and one. */
+@media (min-width: 75rem) {
+  .facts:has(> :nth-child(7):last-child) {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.query {
+  @apply flex min-w-0 flex-col gap-4;
+  > .admin-section:not(:first-child) {
+    @apply mt-4;
+  }
+}
+/* Who a notice goes to, beside what it says. */
+.notice-form {
+  @apply grid grid-cols-1 items-start gap-x-6 gap-y-4 xl:grid-cols-3;
+  > :last-child {
+    @apply xl:col-span-2;
+  }
+}
+/* A form in a record: as wide as what's typed in it is read, its button at its end. */
+.admin-section form.flex-col {
+  @apply w-full max-w-card gap-4;
+  > button {
+    @apply self-end;
+  }
+  > .small-field {
+    @apply self-start;
+  }
+}
+/* A row's buttons stay in sight at the table's end, whatever is scrolled under them; long words wrap before they push. */
+.admin-table {
+  tbody tr:not(:hover, [aria-current]) {
+    @apply bg-canvas;
+  }
+  /* One line to a row, all on one middle line; a row of more lines reads from its top. */
+  tbody tr {
+    @apply h-9 align-middle;
+  }
+  tbody tr:has(td :is(ul, p, br, .block)) {
+    @apply align-top;
+  }
+  td {
+    max-width: 20rem;
+  }
+  /* On a laptop a table a little too wide wraps its words, never slides under its own buttons. */
+  @media (min-width: 75rem) {
+    min-width: 0;
+    :is(time, button, .tabular, .state-chip, .text-end) {
+      white-space: nowrap;
+    }
+  }
+  /* A row's actions are one kind of small button, whatever the page calls them. */
+  .cell-actions button {
+    @apply min-h-7 whitespace-nowrap rounded-control border border-hairline-strong bg-surface-1 px-2 text-caption font-medium text-ink hover:bg-surface-3 hover:no-underline pointer-coarse:min-h-touch;
+  }
+  /* A quiet button in a row's middle starts on its column's edge. */
+  td:not(.cell-actions) > .btn-text:first-child {
+    @apply ps-0;
+  }
+  /* On a phone they scroll with the row: held at the edge they'd cover the link beside them. */
+  .cell-actions {
+    @apply text-end md:sticky md:end-0;
+    background: inherit;
+    > div,
+    > span {
+      @apply flex-nowrap justify-end;
+    }
+    > div {
+      @apply gap-1.5;
+    }
+  }
+}
+aside .admin-table {
+  tbody tr:not(:hover, [aria-current]) {
+    @apply bg-surface-1;
+  }
+}
+.admin-table-tools + div td:last-child:not(.cell-actions) {
+  padding-inline-end: 4.25rem;
+}
+@media (pointer: fine) {
+  .admin-table tr:not(:hover, :focus-within, [aria-current]) > .cell-actions:has(.row-action) {
+    background: transparent;
   }
 }
 

@@ -8,7 +8,7 @@ import { WaysIn } from "./WaysIn";
 import { ChangeThemElsewhere, EDITS } from "./WaysInParts";
 
 /**
- * Account's Sign-in & security (web/DESIGN.md "Account", ADR 0068): every way into the account, the one this session
+ * Account's Sign-in & security (web/DESIGN.md "Settings", ADR 0068): every way into the account, the one this session
  * used marked, with Add, Change and Remove on the renter app; then the passkeys that prove it's you when something asks
  * for a fresh sign-in. Signing out everywhere is the danger zone's, on Profile.
  */

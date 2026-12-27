@@ -81,7 +81,7 @@ export function ServiceForm({
     mode: "onTouched",
   });
   const { uploads, choose, retry, pick, remove } = useUploads(initialUploads);
-  // What was dropped on Home becomes the first upload step, once (web/DESIGN.md "Home").
+  // What was dropped on Home becomes the first upload step, once (web/DESIGN.md "Overview").
   const [dropped] = useState(takeDrop);
   useEffect(() => {
     const first = template.inputs[0];
@@ -224,7 +224,7 @@ export function ServiceForm({
       laptop={laptop}
     />
   );
-  // The three steps (web/DESIGN.md "Book"): what to run (the template's choice and plain questions), your files (its
+  // The three steps (web/DESIGN.md "Workspace"): what to run (the template's choice and plain questions), your files (its
   // inputs), then budget and confirm. A template with no files has two. Each is done once everything in it is given.
   const steps = stepsOf(template);
   const files = steps.filter((step) => step.kind === "input");

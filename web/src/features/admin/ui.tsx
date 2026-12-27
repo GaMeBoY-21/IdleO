@@ -1,3 +1,4 @@
+import { KeyValueList, type KeyValue } from "@/components/ui/KeyValues";
 import { Moment } from "@/components/ui/Time";
 import { useQueryClient, type UseInfiniteQueryResult, type UseQueryResult } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
@@ -61,14 +62,14 @@ export function AdminPage({
     return panel({ kind: title, name, action, children });
   }
   return (
-    <div className="flex flex-col gap-6">
+    <div className={cn("flex flex-col gap-8", (record || trail) && "record")}>
       <PageHeader
         dense
         title={
           record ? (
             <>
-              <span className="block font-sans text-caption font-semibold text-ink-subtle">{title}</span>{" "}
-              <span className="block">{name ?? "…"}</span>
+              {/* A record with no name of its own goes by its kind and the end of its id: "Session …0000c001". */}
+              <span className={name?.startsWith("…") ? undefined : "sr-only"}>{title}</span> {name ?? "…"}
             </>
           ) : (
             title
@@ -115,22 +116,22 @@ export function Section({
 }) {
   const id = useId();
   return (
-    // A card, as Stripe's and Vercel's consoles set each block apart: its title in a header row, its content under it.
-    <section
-      aria-labelledby={id}
-      data-testid={testId}
-      className="flex min-w-0 flex-col rounded-card border border-hairline bg-surface-1"
-    >
-      <div className="flex min-h-12 items-center border-b border-hairline px-4 py-2">
-        <div className="min-w-0 flex-1">
-          <SectionHeader id={id} action={action} description={help}>
-            {title}
-          </SectionHeader>
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-col gap-4 p-4">{children}</div>
+    // Its title, then its content, apart by space alone (web/DESIGN.md "Lists"): never a box round a table.
+    <section aria-labelledby={id} data-testid={testId} className="admin-section flex min-w-0 flex-col gap-2">
+      <SectionHeader id={id} action={action} description={help}>
+        {title}
+      </SectionHeader>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </section>
   );
+}
+
+/**
+ * What a record holds, each a small label over its value, side by side in as many columns as fit: a record's facts are read
+ * at a glance over what's under them, never down one tall column (web/DESIGN.md "Records").
+ */
+export function Facts({ items }: { items: readonly KeyValue[] }) {
+  return <KeyValueList layout="facts" items={items} />;
 }
 
 /** A loading table: its header and `rows` grey rows, each a row's height, announced as loading `what`. */
@@ -138,7 +139,7 @@ export function TableSkeleton({ what, rows = 5 }: { what: string; rows?: number 
   return (
     <div role="status" aria-label={`Loading ${what}`} data-testid="loading" className="flex flex-col gap-1">
       {Array.from({ length: rows + 1 }, (_, index) => (
-        <Skeleton key={index} className="h-11 w-full" />
+        <Skeleton key={index} className="h-9 w-full" />
       ))}
     </div>
   );
@@ -192,7 +193,7 @@ export function QueryView<T>({
   }
   const stale = staleSince(query);
   return (
-    <div className="flex flex-col gap-2">
+    <div className="query">
       {stale !== null && <StaleNotice updatedAt={stale} />}
       {isEmpty?.(query.data) ? empty : children(query.data)}
       {"hasNextPage" in query && query.hasNextPage && (
@@ -264,9 +265,9 @@ export function Problem({ error }: { error: unknown }) {
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  // A quiet line in the middle of its card, with what it means said beside it, never a bare sentence at the edge.
+  // A quiet line where the rows would be, between the list's own rules.
   return (
-    <div className="flex flex-col items-center gap-1 py-8 text-center" data-testid="empty">
+    <div className="flex flex-col gap-1 border-y border-hairline py-4" data-testid="empty">
       <p className="text-small font-medium text-ink">{title}</p>
       {children && <p className="max-w-prose text-caption text-ink-subtle">{children}</p>}
     </div>
@@ -300,7 +301,7 @@ export function RowLink({ href, children }: { href: string; children: ReactNode 
       state={{ panel: true }}
       onPointerEnter={ask}
       onFocus={ask}
-      className="row-action inline-flex min-h-touch items-center font-semibold underline-offset-4 hover:underline"
+      className="row-action inline-flex min-h-7 items-center font-medium pointer-coarse:min-h-touch underline-offset-4 hover:underline"
     >
       {children}
     </Link>
@@ -414,8 +415,8 @@ export function SmallField({
 }) {
   const id = useId();
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-1">
-      <label htmlFor={id} className="text-caption font-medium">
+    <div className="small-field">
+      <label htmlFor={id} className="text-caption font-medium text-ink-subtle">
         {label}
       </label>
       <input
@@ -430,7 +431,7 @@ export function SmallField({
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          "min-h-touch max-w-full rounded-control border border-hairline bg-surface-1 px-4 text-small text-ink placeholder:text-ink-subtle",
+          "min-h-control max-w-full rounded-control border border-control bg-surface-1 px-2 text-small text-ink placeholder:text-ink-tertiary pointer-coarse:min-h-touch",
           width,
         )}
       />
@@ -458,8 +459,8 @@ export function SmallSelect({
 }) {
   const id = useId();
   return (
-    <div className="flex max-w-full min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-caption font-medium">
+    <div className="small-field">
+      <label htmlFor={id} className="text-caption font-medium text-ink-subtle">
         {label}
       </label>
       <select
@@ -468,7 +469,7 @@ export function SmallSelect({
         value={value}
         required={required}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-touch max-w-full rounded-control border border-hairline bg-surface-1 px-4 text-small text-ink"
+        className="min-h-control max-w-full rounded-control border border-control bg-surface-1 px-2 text-small text-ink pointer-coarse:min-h-touch"
       >
         {options.map(([option, text]) => (
           <option key={option} value={option}>

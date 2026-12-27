@@ -89,23 +89,25 @@ function InvoiceSearch() {
   });
   return (
     <AdminPage title="Invoices" count={countOf(found, (page) => page.invoices)}>
-      <FilterBar onSubmit={() => setAsked({ number: form.number.trim(), userId: form.userId.trim() })}>
-        <SmallField
-          label="Number"
-          value={form.number}
-          onChange={(number) => setForm({ ...form, number })}
-          width="w-56"
-        />
-        <SmallField
-          label="Or the renter's id"
-          name="renter"
-          takes="id"
-          value={form.userId}
-          onChange={(userId) => setForm({ ...form, userId })}
-          width="w-80"
-        />
-      </FilterBar>
-      <ListBar list="invoices" filters={{ number: "number", userId: "user" }} />
+      <div className="list-head">
+        <FilterBar onSubmit={() => setAsked({ number: form.number.trim(), userId: form.userId.trim() })}>
+          <SmallField
+            label="Number"
+            value={form.number}
+            onChange={(number) => setForm({ ...form, number })}
+            width="w-56"
+          />
+          <SmallField
+            label="Or the renter's id"
+            name="renter"
+            takes="id"
+            value={form.userId}
+            onChange={(userId) => setForm({ ...form, userId })}
+            width="w-80"
+          />
+        </FilterBar>
+        <ListBar list="invoices" filters={{ number: "number", userId: "user" }} />
+      </div>
       {asked.number === "" && asked.userId === "" && view.tag === undefined ? (
         <Empty title="Look a document up">Give its number, or the renter&apos;s id for all of theirs.</Empty>
       ) : (

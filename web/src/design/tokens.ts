@@ -10,7 +10,7 @@
  * button, the focus ring, the brand mark and live indicators. `dark` is the default; `light` follows the device. The
  * status colours (success, warning, danger, info) are for chips' dots, small marks and charts, never fills.
  *
- * Two values are a touch off the reference so the contrast table (web/DESIGN.md "Contrast") holds: the light theme's
+ * Two values are a touch off the reference so the contrast table (web/DESIGN.md "Contrast, WCAG 2.2 AA") holds: the light theme's
  * `ink-subtle` and `ink-tertiary` are darker, and `control` (the border of a field or a switch, WCAG 1.4.11) is
  * stronger than a hairline.
  */
@@ -156,7 +156,7 @@ export const typeScale = {
   card: [16, 24],
   /** The website's opening paragraph: large, but regular weight. */
   lede: [18, 28],
-  /** A section's title (web/DESIGN.md "Type"): 18 px at 600. */
+  /** A section's title (web/DESIGN.md "Typography"): 18 px at 600. */
   section: [18, 26],
   figure: [24, 28],
   title: [28, 34],

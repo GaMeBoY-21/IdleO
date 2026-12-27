@@ -156,7 +156,7 @@ export interface PauseChoice {
 }
 
 /**
- * How long a pause may last (web/DESIGN.md "Hosting"): until I resume, 1 hour, until tonight (6 pm where the owner is; not
+ * How long a pause may last (web/DESIGN.md "Overview"): until I resume, 1 hour, until tonight (6 pm where the owner is; not
  * offered once it's past) and until tomorrow morning (8 am). Each is well inside the API's 7 days.
  */
 export function pauseChoices(now: number): PauseChoice[] {
@@ -209,7 +209,7 @@ export interface MachineState {
 }
 
 /**
- * A machine's state in words (web/DESIGN.md "Hosting"). One state at a time: a session that's running comes first
+ * A machine's state in words (web/DESIGN.md "Overview"). One state at a time: a session that's running comes first
  * (a paused machine finishes it), then a pause, then an agent that must update, then a status we can't read just now
  * (never shown as offline: the laptop is likely fine), then offline, then a machine that hasn't been activated, a
  * suspended one, and at last idle.

@@ -24,7 +24,7 @@ export interface Step {
 }
 
 /**
- * A first run's steps (ADR 0058, web/DESIGN.md "New users"): a progress line, left to right from 768 px and down the
+ * A first run's steps (ADR 0058, web/DESIGN.md "Overview"): a progress line, left to right from 768 px and down the
  * page on a phone, each step ticked when done. Only the next step carries an action; with `primary` it is the screen's
  * one primary (a new renter's Home), otherwise a secondary one (the screen has its own). Shown until every step is done.
  */

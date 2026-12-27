@@ -159,14 +159,7 @@ function Ask() {
   // A fixed template's legs move together: one amount for both.
   const setAmount = (rupees: string) => setLegs(legs.map((leg) => ({ ...leg, rupees })));
   return (
-    <Section
-      title="Ask for an adjustment"
-      action={
-        <ActionButton data-testid="ask-for-approval" permission="money.adjust" onClick={() => setOpen(true)}>
-          Ask for approval
-        </ActionButton>
-      }
-    >
+    <Section title="Ask for an adjustment">
       <div className="flex flex-wrap items-end gap-2">
         <SmallSelect
           label="Template"
@@ -207,8 +200,13 @@ function Ask() {
           value={correctsMonth}
           onChange={setCorrectsMonth}
         />
+        <SmallField
+          label="Currency"
+          value={typed}
+          onChange={(code) => setTyped(code.trim().toUpperCase())}
+          width="w-24"
+        />
       </div>
-      <SmallField label="Currency" value={typed} onChange={(code) => setTyped(code.trim().toUpperCase())} />
       {!fixed && (
         <div className="flex flex-col gap-2">
           {legs.map((leg, index) => (
@@ -274,6 +272,11 @@ function Ask() {
         <Paise paise={totals.credits} currency={currency} />
         {totals.problem ? ` — ${totals.problem}` : ", balanced."}
       </p>
+      <div className="flex">
+        <ActionButton data-testid="ask-for-approval" permission="money.adjust" onClick={() => setOpen(true)}>
+          Ask for approval
+        </ActionButton>
+      </div>
       <ActionSheet
         open={open}
         onOpenChange={setOpen}
@@ -346,8 +349,7 @@ function Posted() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <Section title="Posted">
-      <ListBar list="adjustments" tags={false} />
+    <Section title="Posted" action={<ListBar list="adjustments" tags={false} />}>
       <PagedView
         query={adjustments}
         what="the adjustments"

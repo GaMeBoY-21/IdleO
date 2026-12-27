@@ -86,6 +86,7 @@ export function Months() {
                       <ActionButton
                         data-testid="close-month"
                         permission="periods.close"
+                        variant="secondary"
                         onClick={() => setActing({ period, action: "close" })}
                       >
                         Close

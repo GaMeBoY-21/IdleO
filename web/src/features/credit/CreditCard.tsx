@@ -13,7 +13,7 @@ import { formatDay, formatTime } from "@/lib/time";
 const PAGE_OPENED_AT = Date.now();
 
 /**
- * The renter's credit, one card across the page (web/DESIGN.md "Credit"): what they can spend now, big, and under it on one
+ * The renter's credit, one card across the page (web/DESIGN.md "Overview"): what they can spend now, big, and under it on one
  * muted line what's on hold, bought and free (ADR 0039) when that says more than the figure, then when free credit runs
  * out; beside it, `add`: Add credit with its amounts, or the pilot's free credit. A stale refresh is said once, at the top
  * of the screen (staleSince), not here.

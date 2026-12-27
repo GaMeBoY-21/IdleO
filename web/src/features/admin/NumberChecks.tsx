@@ -35,19 +35,21 @@ export function NumberChecks() {
   return (
     <AdminPage title="Number checks" count={countOf(checks, (page) => page.checks)}>
       <Section title="Accounts an old phone number signed in to">
-        <div className="flex">
-          <SmallSelect
-            label="Show"
-            value={state}
-            onChange={setState}
-            options={[
-              ["support", "To check"],
-              ["refused", "Refused"],
-              ["email", "Waiting for their email"],
-            ]}
-          />
+        <div className="list-head">
+          <div className="flex">
+            <SmallSelect
+              label="Show"
+              value={state}
+              onChange={setState}
+              options={[
+                ["support", "To check"],
+                ["refused", "Refused"],
+                ["email", "Waiting for their email"],
+              ]}
+            />
+          </div>
+          <ListBar list="number-checks" filters={{ state: "state" }} />
         </div>
-        <ListBar list="number-checks" filters={{ state: "state" }} />
         <PagedView
           query={checks}
           what="the number checks"
@@ -63,7 +65,7 @@ export function NumberChecks() {
               caption="Number checks"
               list="number-checks"
               sorts={{ Since: "since" }}
-              columns={["Since", "Account", "Number", "", ""]}
+              columns={["Since", "Account", "Number", "State", ""]}
             >
               {rows.map((check) => (
                 <Row key={check.userId}>

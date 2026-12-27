@@ -50,7 +50,7 @@ function Running({ from }: { from: string }) {
 }
 
 /**
- * "Recent sessions" (web/DESIGN.md "Home"): a table of the last few, a live one first with its time and cost so far:
+ * "Recent sessions" (web/DESIGN.md "Overview"): a table of the last few, a live one first with its time and cost so far:
  * what each was, its GPU, its state, how long it ran and what it cost, and one action at the row's end: "Run again" for a service Home offers, "Open" for the rest. With none, Home
  * leaves it out.
  */

@@ -5,7 +5,7 @@ import { region } from "@/lib/region";
 import { useTitle } from "@/lib/title";
 
 /**
- * Billing (web/DESIGN.md "Account"): who the invoices and receipts are for (ADR 0039). In India the state, which decides
+ * Billing (web/DESIGN.md "Settings"): who the invoices and receipts are for (ADR 0039). In India the state, which decides
  * how GST is split, and a business's GSTIN and name; elsewhere the provider asks for the address and tax number as the
  * person pays (ADR 0066). The state alone is also asked beside Pay, the first time.
  */

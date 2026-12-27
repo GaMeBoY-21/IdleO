@@ -11,7 +11,7 @@ import { AppLink } from "@/components/ui/AppLink";
 import { cn } from "@/lib/cn";
 
 /**
- * Credit on a laptop's Home, the strip's first figure (web/DESIGN.md "Home"): what can be spent, as one large number,
+ * Credit on a laptop's Home, the strip's first figure (web/DESIGN.md "Overview"): what can be spent, as one large number,
  * then on one muted line what's on hold, bought and free, only the parts that aren't zero, and none when the one part is
  * the number itself; all the server's. "Add credit" opens Credit; while top-ups are paused for the pilot (ADR 0070) it
  * says "Free credit" instead.

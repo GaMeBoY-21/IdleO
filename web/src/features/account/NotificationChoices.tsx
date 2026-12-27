@@ -46,7 +46,7 @@ function byTopic(items: NotificationItem[]): { name: string; items: Notification
 }
 
 /**
- * What the person is told about (web/DESIGN.md "Account"): a table by topic (Sessions, Money, Hosts, Account), one
+ * What the person is told about (web/DESIGN.md "Settings"): a table by topic (Sessions, Money, Hosts, Account), one
  * switch each for email and for the app. The kinds about money and safety are locked on, which the section says
  * once; each locked row carries the lock and its own reason. A switch moves only when the server has saved it
  * (never optimistically); until then every switch waits, and says so: a locked switch is described by its reason, and a

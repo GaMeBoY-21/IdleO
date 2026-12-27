@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useMemo, useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { buttonClasses } from "@/components/ui/Button";
@@ -25,6 +24,7 @@ import {
   SmallSelect,
   Table,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { usePaletteActions } from "./Palette";
@@ -75,17 +75,19 @@ function HostSearch() {
   });
   return (
     <AdminPage title="Hosts" count={countOf(hosts, (page) => page.hosts)}>
-      <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
-        <SmallField
-          label="Name, host id or owner id"
-          name="query"
-          value={query}
-          onChange={setQuery}
-          width="w-72"
-        />
-        <SmallSelect label="Status" value={status} onChange={setStatus} options={STATUSES} />
-      </FilterBar>
-      <ListBar list="hosts" filters={{ query: "query", status: "status" }} />
+      <div className="list-head">
+        <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
+          <SmallField
+            label="Name, host id or owner id"
+            name="query"
+            value={query}
+            onChange={setQuery}
+            width="w-72"
+          />
+          <SmallSelect label="Status" value={status} onChange={setStatus} options={STATUSES} />
+        </FilterBar>
+        <ListBar list="hosts" filters={{ query: "query", status: "status" }} />
+      </div>
       <PagedView
         query={hosts}
         what="hosts"
@@ -140,7 +142,7 @@ function HostScore({ score }: { score: AdminScore | null }) {
       {score === null ? (
         <Empty title="No score yet">Worked out nightly and after each session. New hosts count as 0.5.</Empty>
       ) : (
-        <KeyValueList
+        <Facts
           items={[
             ["Reliability", `${score.reliability.toFixed(3)} (${score.label})`],
             [
@@ -297,7 +299,7 @@ function HostRecord({ id }: { id: string }) {
       <QueryView query={host} what="this host">
         {(found) => (
           <>
-            <KeyValueList
+            <Facts
               items={[
                 ["Name", found.name],
                 ["Status", <HostStatus key="status" status={found.status} />],

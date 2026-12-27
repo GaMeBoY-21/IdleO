@@ -61,7 +61,7 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 - **Numbers** (money, durations, counts, times) use tabular figures everywhere: the body sets `font-variant-numeric: tabular-nums`, and the `tabular` class sets it where a component resets it.
 - **Weights:** 400 for reading, 500 for buttons, navigation, labels and card titles, 600 for page and section titles, heroes and figures. Nothing is heavier than 600. Headings are tight: negative letter-spacing is built into the token of every size from `section` up (−0.2 px at 18, −0.4 px at 24, −0.6 px at 28, −1.0 px at 40, −1.8 px at 56 and the timers).
 - **The eyebrow** is `text-eyebrow`: 12 px at 500, tracked +0.4 px, in sentence case.
-- **One hierarchy, on every screen:** page title 28/600 (`text-title`); section 18/600 (`text-section`); body 14–15 (`text-button`, `text-body`); a label 13/500 in `ink-subtle` (`TileLabel`); meta 12–13 in `ink-subtle`; numbers in tabular figures. **Meta is never louder than what it describes:** a card's name comes first, what you bring under it in `ink-muted`, its typical time and cost last in `ink-subtle`.
+- **One hierarchy, on every screen:** page title 22/600 in the apps and the console (`text-title`, `.laptop-dense` and the console's `.dense`; 28 on the website); section 18/600 (`text-section`); body 14–15 (`text-button`, `text-body`); a label 13/500 in `ink-subtle` (`TileLabel`); meta 12–13 in `ink-subtle`; numbers in tabular figures. **Meta is never louder than what it describes:** a card's name comes first, what you bring under it in `ink-muted`, its typical time and cost last in `ink-subtle`.
 - **One colour for each role:** content in `ink`, descriptions in `ink-muted`, labels and meta in `ink-subtle`. Nothing is squeezed into a column that breaks it a word a line, and no email or name is cut short without its whole value on hover and focus: it wraps instead.
 
 | Token | Size / line height | Used for |
@@ -74,7 +74,7 @@ Each screen is designed first for the size it's mostly used on, then checked ful
 | `text-lede` | 18 / 28 px | The website's opening paragraph (regular) |
 | `text-section` | 18 / 26 px | A section's title (weight 600, −0.2 px) |
 | `text-figure` | 24 / 28 px | A figure on a small card (weight 600) |
-| `text-title` | 28 / 34 px | A page's title (weight 600, −0.6 px) |
+| `text-title` | 28 / 34 px | A page's title (weight 600, −0.6 px); 22 / 28 px in the apps |
 | `text-hero` | 40 / 44 px | A page hero, a big figure (weight 600, −1.0 px) |
 | `text-display` | 56 / 62 px | The website's headline (weight 600, −1.8 px) |
 | `text-timer` | 54 / 54 px | The running timer on a phone, and the big credit |
@@ -176,12 +176,12 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 
 ## Shapes and space
 
-- **Cards, depth from the ladder.** A card is `surface-1` with a 1 px `hairline` and 12 px corners (`rounded-card`), 16 px of padding on a phone, 24 to 32 on a laptop. A raised card (`surface-2`) is what matters now. A big panel (`rounded-panel`, 16 px: a dialog, a sheet, the website's framed pictures) also gets the faint top-edge highlight. There are no shadows beside the menu's and the lifted panel's.
+- **Cards, depth from the ladder.** A card is `surface-1` with a 1 px `hairline` and 12 px corners (`rounded-card`), 16 to 20 px of padding. A raised card (`surface-2`) is what matters now. A big panel (`rounded-panel`, 16 px: a dialog, a sheet, the website's framed pictures) also gets the faint top-edge highlight. There are no shadows beside the menu's and the lifted panel's.
 - **Corners:** 6 px on tags (`rounded-tag`); 8 px on buttons and inputs (`rounded-control`); 12 px on cards (`rounded-card`); 16 px on big panels (`rounded-panel`); pills (`rounded-full`) on status chips, segmented tabs and the avatar.
 - **The selected option** goes up the ladder (`surface-3`) with a stronger border and a check; the ones not selected are plain cards.
 - **Spacing is a 4 px base:** 4, 8, 12, 16, 24, 32, 48, 96 px. Padding, margins and gaps stay on the 4/8 px grid and a lint rule (`idleo/design-tokens`) refuses the off-grid half steps (2, 6, 10, 12, 14, 18, 20 px and the rest) there; they stay only for heights and line heights. A button's side padding is 16 px (`px-button`). Larger steps for widths, heights and skeletons are the scale's own: 128 to 384 px.
   - Between sections: 24 to 32 px in the app, 96 px on the website; between a card's title and its content: 16 px; between options: 8 px.
-- **Heights:** buttons and inputs 32 px (`min-h-control`); 40 px for the large button at the foot of a flow; the top bar 48 px; table rows 44 px, and 36 px in the console. On a touch screen (`pointer-coarse`) every control is 44 px (`touch`), so a thumb always has its target, WCAG 2.5.8; what is drawn smaller (a text link on its own, a sort button) has the rest of its 44 px unseen around it (`src/design/touch.css`).
+- **Heights:** buttons and inputs 32 px (`min-h-control`); 40 px for the large button at the foot of a flow; the top bar 48 px; table rows 36 to 40 px. On a touch screen (`pointer-coarse`) every control is 44 px (`touch`), so a thumb always has its target, WCAG 2.5.8; what is drawn smaller (a text link on its own, a sort button) has the rest of its 44 px unseen around it (`src/design/touch.css`).
 - **Named sizes:** the finding ring 88 px on a 168 px disc (`finding-ring`, `finding`); the log panel at least 384 px (`panel`); Book's price beside its GPU card 112 px on a laptop (`price`), so it never moves as it arrives; the website's framed pictures use the same components as the app.
 - **The layout:**
 
@@ -189,18 +189,12 @@ Every text pair meets 4.5:1 (1.4.3; the 24 px and larger headlines need only 3:1
 | --- | --- | --- |
 | Up to 767 px (phone) | One column of cards; a 48 px header and a docked 56 px bottom tab bar of the five most used destinations and "More"; Book and the session are full-screen flows with a back button | 16 px |
 | 768 px and up (tablet, small laptop) | The left sidebar and the 48 px top bar; the same cards, wider | 32 px |
-| 1200 px and up (laptop) | The sidebar and a twelve-column grid, content at most 1200 px on the renter and host sites, centred in the space beside the sidebar, the same width and side padding on every page (full width in the console); Book is its questions beside the "Your request" card | 40 px |
+| 1200 px and up (laptop) | The sidebar and a twelve-column grid, content at most 1440 px on the renter and host sites (1360 inside its padding), centred in the space beside the sidebar, the same on every page (full width in the console) | 40 px |
 
 - **Navigation:** each site has its own (ADR 0058, `src/sites/<site>/site.ts`). The renter app: Home, Book a GPU, Sessions, My files and Credit. The host site: Home, Laptops, Earnings, Payouts and Help. Neither has the other's screens; the account menu has one quiet link to the other ("Earn with your laptop", "Rent a GPU").
   - **Laptop and tablet:** a **left sidebar**, 240 px wide (collapsible to 56 px of icons, remembered per browser), on `surface-1` with a hairline on its right: the lit-i wordmark and the collapse button at the top, then the site's destinations (32 px rows, each with its Lucide icon at 16 px), and at the foot the account: its avatar and name, opening a menu of Account, Appearance (Match my device, Light, Dark), the other site and Sign out. The current item goes up to `surface-3` with ink text and a 2 px ink bar at its edge; every row has a 150 ms hover. A local build says so in one quiet line above the account (the development runner's note); no other build has it. A **top bar** of 48 px runs over the content: breadcrumbs on the left; on the right the site's figure (the renter's credit), the command palette with its hint (⌘K or Ctrl K: every page of the site, by name) and the bell.
   - **Phone (under 768 px):** the sidebar becomes a **bottom tab bar** on `surface-1`, 56 px tall and docked to the edge with a hairline over it: the site's five destinations and "More", which opens the account, the other site and Sign out. The current one is in the ink colour, the others in `ink-subtle`. Book and the session screen are flows: on a phone they are full screen with their own back button.
   - A laptop and its price and limits, adding one and approving a link are flows on the host site's phone layout, with their own back button; its home and its earnings keep the bar.
-- **Tables:** 36 px rows in the console and 44 px elsewhere, a hairline between rows, sticky headings, a quiet hover on `surface-2`, numbers aligned right in tabular figures.
-- **Fewer boxes:** group with space and section headings; a card holds one object (a service, the credit, a session), never a section of the page.
-- **Empty states:** a small icon, one line saying what would be here, and one button. Calm, not big. A tile of zeros isn't drawn until there's something in it.
-- **New users:** Home for someone who has run nothing leads with a welcome and the three steps (Terms, credit, a test job) as a progress line, whose next step is the screen's one primary; then the services and their free credit.
-- **Settings (Account, and every screen under it):** the sections as a plain list on the left that stays in view; on the right, settings cards (`SettingsCard`: a title, an action beside it where the section has one, and rows under hairlines) of rows at most a form's width, each row its label and one line on it at the left and its control at the right. Notifications are one table by topic (Sessions, Money, Hosts, Account), a switch each for email and the app, the locked ones explained in one line above it and each marked with a lock and its reason. The last card is the danger zone: Sign out everywhere and Delete account, each a danger button behind a confirm dialog. Sign out itself is in the account menu.
-- **Credit:** one balance card (what can be spent, then on one line what's on hold, bought and free, only the parts that aren't zero); billing details before Add credit, and Pay without a state is "Choose your state to pay", which takes the renter to the field; the history is one table (what, when, amount), a session's row its link.
 - **Switches** are 24 px tall (28 px on a touch screen), a whole target; on is ink, never volt.
 
 ## Buttons
@@ -254,119 +248,61 @@ Every view that shows data designs four states before it's built:
 - **Elapsed time ticks** every second while a session runs, as a clock ("18:42", "1:02:05"), and stops when it ends. Durations of ended sessions keep seconds only under ten minutes ("6 min 10 s", "41 min").
 - **One clock for the app** (`src/lib/clock.ts`): every relative time moves on together every 30 seconds, and every elapsed time every second, from a single timer.
 
+## The six patterns
+
+Every page is one of these, or two of them one after the other. Each is built once; a page that needs something they haven't got changes the pattern, never only itself. They're judged by looking at pictures at 1440 × 789, 1536 × 730, 1280 × 650 and 1920 × 950, and at 390, in both themes.
+
+**Rules they share**
+- Structure comes from alignment and space. A frame goes round one object, or round a strip of what belongs together with hairlines inside it (`.stack`, `.figures`), never round a page's section, and never a frame in a frame.
+- A heading differs from what's under it in at least two of size, weight and colour, and is never the fainter of the two.
+- Nothing is reserved that can be seen: an error takes its room as it appears, and what may not come is drawn only with its content. Layout shift is still zero.
+- A list with nothing in it is one line and one action inside its own frame (`EmptyState`).
+- The keyboard's focus has a ring; a click has none.
+- Volt is the one main action of a page. An amount, a "Paid" or a "Verified" is ink.
+- Nothing is added to fill a space: no invented words, figures or claims.
+
+### Reading
+
+The docs, the legal pages, help. See "The website".
+
+### Settings
+
+Every page of Account. The sidebar becomes Account's own (with a way back), so there's never navigation beside navigation. A page is sections under one another (`.settings-section`): the section's name and what it's about at the start, its rows beside it. A row (`.setting`) is its label, what it's set to, and its control at the end of the line, a hairline between two. Notifications are one table of a kind and its two switches, the locked ones with their reason. Signing out everywhere and deleting the account come last, each a danger button behind a confirm dialog.
+
+### Forms
+
+- A field is its label, its control and what's under it, 6 px apart; 16 px between two. Short fields share a row from 768 px (`.fields`), a field and its one button share a line (`.field-row`).
+- One height for every field, select and button. A text box starts at five lines and grows with what's written.
+- The button closes the form at its right end. What helps (an answer's time, earlier messages, what it comes to) sits beside the form, never in a column of tips.
+- Tick boxes, switches, selects and sliders are ours, in both themes. A refused field is red, its ring too, with the reason under it.
+- **Signed-out screens** (`SignInFrame`: sign-in, a code, a password, joining, the invite, a command line's approval) are one 400 px column down the middle, with no card, its top always the same distance down, so nothing jumps from step to step.
+
+### Lists
+
+One full-width table: its filters on one line over it, rows of 36 to 40 px, the row's own actions at its end and never louder than its name, numbers at the right. A short column is as wide as what's in it and the name has what's left; a column that matters less gives way under 1360 px (`.roomy`). Two rows still look finished. On a phone a row is a block with each figure's name beside it, and nothing scrolls sideways.
+
+**In the console** the list's toolbar (`.list-head`) has what it's narrowed by at the start, and its tags, views and export at the end; a section with no filters keeps those on its heading's line. Which columns and how tall the rows are two small icons over the table's end. A row's buttons stay at the table's end, held there from 768 px, and are never volt.
+
+### Overview
+
+Both Homes, earnings, payouts and the console's control room: what matters now first, the figures in one strip (`.figures`, `StatGrid`) and not a box each, then the list that explains them. A renter's Home is starting a session, credit and this month, recent sessions, and the code snippet. A new renter's leads with the three steps to a first job. A host's is titled "Hosting", with Add a laptop.
+
+### Workspace
+
+Booking, a live session, messages, one laptop, one user: from 1200 px the page is the window's height under the header and its panels scroll on their own (`.workspace`). Shorter content is as tall as itself.
+- **Book** is the services first, then a service's questions in one frame a step, made from its template (ADR 0022), with "Your request" beside them: each answer, the GPU it needs and the price, the hold, and "Request a GPU". On a phone the request is held at the foot. A model too big for any GPU here says so; it never says "No GPU free".
+- **A session** follows its state: finding is one band with the ring and what was asked for; running is a band (time, cost and what it stops at, Stop session) over the GPU's figures and the log; ended is what it made and what it cost, with Run again, and the log open beside it. Nothing is drawn that the log or the session doesn't carry.
+- **One laptop** has its state, its figures in a strip, what it's running now, and rows to its price, its sessions and its settings. "Status unknown" is never "offline". Pausing says that a session running is finished first. What was earned so far is read from the server, never counted up on the page.
+
+### Records
+
+A console record: its name as the title (one with no name of its own goes by its kind and the end of its id), its facts down the left on a laptop, staying in sight, each label beside its value (`Facts`, `.record .facts`; two to a row on a phone), and beside them what can be done to it, then a section for each thing it has, apart by space alone. On a laptop a record opens in a panel beside its list.
+
+A console table's rows are 36 px, one line on one middle line; a row of more lines reads from its top. Its actions are one kind of small outlined button at the row's end, whatever they do, never volt. From 1200 px a table too wide for the window wraps its words rather than sliding under them.
+
 ## The phone action bar
 
-On a phone, a screen whose next step is used while watching something (Stop session while it runs, Cancel request while finding, Download outputs or Try again once it ends) puts that action at the foot of the screen, in a bar on the page's colour above the tab bar's place. The bar is stuck to the bottom of the screen but takes its own place at the end of the page, so it covers nothing and nothing moves when it appears. It holds that one action, a second one at most ("Run again"), and a line under it ("Saves a checkpoint first. Nothing more is charged."). On a laptop the same actions sit in the grid.
-
-## Home
-
-The screens below keep their arrangement under ADR 0060; where one still names an old colour or a night, ember, ion or lime card, read a plain card (`surface-1`) or a raised one (`surface-2`): colour is never a card's fill now, and headings are Inter in the scale above, never uppercase.
-
-
-Home follows the approved `AppHome` reference. On a phone it is a two-column grid of these cards:
-
-| Tile | Size | Colour | What it holds |
-| --- | --- | --- | --- |
-| Running now | 2 × 2 | raised | "Running now", what it's doing and on which GPU, the elapsed time at 54 px and the cost in volt; opens the session. One for each live session. |
-| The first service | 1 × 2 | raised | The service's icon, its name and what you bring; opens Book at it. |
-| Credit | 1 × 1 | panel | "Credit" and the available amount; opens Credit. |
-| Book again | 1 × 1 | panel | "Book again" and the last setup ("Fine-tune · 41 min"); opens Book filled in from it. Not there for a new renter. |
-| Another service | 2 × 1 | panel | The service's name, what you bring, its icon; opens Book at it. |
-| Earn with your GPU | 2 × 2 | volt | "For gamers", "Your GPU sits idle. Let it earn.", "Rent out your gaming laptop →"; opens Hosting. |
-
-With nothing running, the first card is "What do you want to run?" with the two services. On a laptop the same cards sit on four columns; the services come from the catalog, never typed here, so a third service is a third card.
-
-## Book
-
-Book is the services first ("What do you want to run?"), then each service's own screen, made from its template in the catalog, never written by hand (ADR 0022).
-- **Choosing a service** (the product owner, 2026-12-13) is one column across the frame: the services as two large cards, Home's own (its icon, name, what you bring, the typical time and cost), the whole card the way into its form; then "GPUs online now", a table of each size class ("12 GB GPUs") with how many are online and free and their price an hour, every figure right-aligned. Nothing beside them explains what happens next: the space is the form's. With nothing offered, one line says so.
-
-A service's questions are stacked cards:
-- **Top:** "← All services", the service's name in big type, and a line on what you bring and what you get.
-- **One panel for each question:** each input ("1. Your model"), with Upload (a folder or a file, starting as soon as it's chosen and carrying on where it stopped if the same files are chosen again), From My files and, where the template allows, Link; then each plain question: a preset as **selectable cards**, the selected one volt with a check, with their typical time and "≈ ₹" at today's prices, labelled as typical; a basic setting; or the GPU memory the job needs.
-- **Budget:** the template's chips ("Stop at ₹100"), as pills, and "Other amount".
-- **Advanced:** one row, closed, naming what's inside, with every default set; it opens by itself when something in it needs fixing.
-- **Your request:** the **raised card**: each answer, what you get, the GPU card with how many fit now and the price, the hold, and "Request a GPU" as a volt button inside it. On a laptop it sits beside the questions; on a phone it is the last card, and the button is held at the foot like the action bar.
-- **The GPU card** names the memory the job needs, from the model's size when the template says so ("Your 14.2 GB model needs a 12 GB GPU"). A model too big for any GPU here says how much it needs and that the biggest have 24 GB, and the button stays off; it never says "No GPU free", since waiting won't help.
-
-My files is a list of the renter's uploads (name, size, files, when last used), reached from the account menu and from each input's From My files; Delete asks once more in its row.
-
-## The session screen
-
-The session screen follows the state, as cards:
-
-| State | What it shows | Its action |
-| --- | --- | --- |
-| Finding (`REQUESTED`, `MATCHED`) | One big raised card with the ring, breathing; "Finding your GPU", "Usually under a minute"; what's done ("train.jsonl uploaded"); "Nothing is charged until it runs"; and a small panel for what was asked for | Cancel request |
-| Found (`PROVISIONING`) | "GPU found", the GPU and its memory, "Starting…" | Cancel request |
-| Running (and moving host, saving) | The raised card holds the time and cost (54 px), the state and "of about 45 min"; then cards for the GPU (use and temperature), the checkpoints, the log (a panel with a monospace body), and Stop. On a laptop they sit in a grid beside the log | Stop session, asking first |
-| Done (`COMPLETED`) | The charge (raised card), the outputs (volt, with Download), the rating, "Report a problem" and Run again | Download outputs, then Run again |
-| Ended otherwise | Why, in plain words, and what to do; the charge, often "Nothing was charged" | Try again, filled from it |
-
-All sessions is a list of panels, newest first, with a volt dot on the live one.
-
-Raising the cap and sharing a live link are not built yet.
-
-## Credit
-
-One raised card: Available, large, with what is on hold and the free credit under it (a single part equal to Available isn't repeated), and beside it Add credit (amount chips, the state the receipt goes to, Pay as the one primary). Then the refund card when there is one, and History: one table grouped by month (Date, What, Session, Amount, Receipt), amounts at the end, a receipt's Download on its top-up's row and "Download all" on a month with more than one. Invoice details (state, GSTIN, business name) live under Account › Billing; Credit links there with a secondary button.
-
-## Hosting
-
-The owner's screens (ADR 0023), for someone who wants to know "is my machine earning, and is it safe?" from their phone. They follow the same pattern: one dark summary card, then panels.
-- **The Hosting tab:** "Earned this week" as the raised card, big, with the total beside "payouts start with the paid pilot" and the last 7 days as bars in volt (today in full, a day with nothing a thin line); their machines, each an ember or panel with its state in words; "Add a machine". With none, what hosting is and that one step.
-- **A machine's states,** one at a time, in this order: running a session (the raised card, its dot pulsing, "earning ₹2.73 so far"), paused (until when), update needed, status unknown ("Status unknown, checking…" while we can't read whether its agent is connected: never "offline", which would tell a host their laptop dropped), offline, checking (not yet activated), suspended, idle. A paused machine finishes a session it's running, and says so.
-- **One machine:** a raised card with its state, name and GPU; then cards for its temperature and use against the limit its owner set; "Right now", the session running and what it has earned so far; the privacy line ("Renters never see who you are, and their work never touches your files."); rows to its price and limits, the sessions it ran, and renaming or removing it; and at the foot, "Pause hosting" (a choice of how long, opened in place) or "Resume".
-- **Money is the server's:** "earned so far" is read again every 5 seconds while a session runs and changes in place; it's never counted up on the client (principle 4). The elapsed time ticks.
-- **Price and limits:** the price an hour with − and + in ₹0.60 steps inside a panel, what the owner keeps of it and the 20% fee, worked out from whole paise; the range others charge (or the usual range for a GPU like theirs); the temperature to pause above (60 to 95 °C); the disk to keep free (10 to 500 GB); and a fixed line that it's one session at a time.
-- **Removing** asks first in a sheet that names the machine, never a browser dialog; the one other dialog the app has.
-- **Add a machine** is "Earn with this laptop" (ADR 0032): what a laptop needs, the download (a disabled "Windows app: coming soon" until the installer exists), and the one command that links it. No code is shown or typed.
-- **The link page** (`/link/<id>/`, features/hosting/LinkApproval.tsx): a signed-in screen in a centred card. "Link this laptop to your account?" over the laptop as it described itself (name, GPU, system, agent version, minutes left), a name field, the price with "You'll earn ₹x an hour (renters pay ₹y)" and Change (the machine's own price form), "Approve and start earning" and "This isn't my laptop". It is drawn whole while loading. Expired, denied and linked are states of the same card; linked says new laptops are checked before they go live and opens the machine.
-- **Words:** here, and only here, a host's owner calls their own host a **machine**. Renters never see "host" or "machine"; owners never see who rented one.
-
-## Account, sign-in and the rest
-
-Sign-in, the invite step, Account, API keys, the notifications list and the CLI approval are panels on the page colour, with one primary action each. The admin console (ADR 0027) stays dense: it takes the fonts, the colours and the radii (and both themes), with smaller type and tighter tables, and a 240 px sidebar with all its sections in eight groups (The admin sidebar, above), items 36 px tall from 768 px. Its headlines are Archivo uppercase at 26 px, its tables sit in a panel with tracked uppercase headings and 8 px of padding in a row, and its pills are `raised`, `ok` or `danger-soft`.
-
-## Laptop layout
-
-From 1200 px every signed-in screen is laid out for the screen, not as the phone's cards in a column. The approved references are `AppHome` and `Session` (each in both themes); screens that are not drawn follow the same rules. Judged at 1440 × 900.
-
-**The system**
-- **Breakpoints:** phone under 768 px; tablet 768 to 1199 px (the laptop's header and tabs, with 6 columns and stacked rails); laptop from 1200 px (`xl:`, `useLaptop()`); a wide step at 1680 px (`2xl:`).
-- **Frame and grid** (`components/shell/Layout.tsx`, `FRAME`): one content width on every page, at most 1200 px (`max-w-page`, 1280 px with its gutters), centred beside the sidebar, and the top bar's contents in the same column; side padding 16 px on a phone, 32 from 768 px and 40 from 1200 px; no page stretches a form or a short table across the window: a form keeps its own width (`max-w-form`) at the column's start; 12 columns with a 16 px gap, 6 columns on a tablet. A screen that fills the window (Hosting) is 100% of the height less 32 px above and 48 px below (`FIT_FRAME`, `fit-screen`).
-- **The shell** is the left sidebar (see Navigation): the wordmark, the site's destinations, and the account at the bottom, with the credit in a panel on Home and Credit. Appearance (Match my device, Light, Dark) is under Account, in Profile. A phone has the bottom tab bar instead.
-- **Rails** (`RailColumns`): a left column of 400 px (320 px for Account) of summary cards and the rest beside it, stacked on a tablet. The live session, Hosting's pages, Credit and Account use it; the left column's first card is dark.
-- **Tiles hold their space:** no more than about 35% of a card is empty at 1440 × 900. A card is as tall as its content, or two cards share a row's height; one with nothing to say isn't drawn (no free GPUs, a log with under two loss values, a host with no sessions). Figures are tabular and come only from the API; money is `formatMoney`.
-- **Rules that stay:** one dark primary button on a screen; touch targets of 44 px or more; no layout shift, so a skeleton is exactly its card's height; the first screen's requests are only what it needs to paint, and the cards that need more ask after the paint (`useAfterPaint`).
-
-**Home** (the product owner, 2026-12-13), a column of rows under the page padding (32 px above, 48 px below), 32 px apart:
-
-| Row | Holds |
-| --- | --- |
-| Header | "Home" (a new renter: "Welcome to IdleO"), and "Book a GPU" (`primary`) at the end; no "?" and no line under it |
-| Credit and this month | Two cards of one height: the credit (Available at 40 px, on hold and free on one muted line only when they say more than the number, "Add credit" as a secondary button, or a "Free credit" tag while top-ups are paused for the pilot) and this month (what was spent at 40 px, the GPU time under it, the days as bars beside it) |
-| Start a session | One card for each service of the catalog, the whole card a link to Book at it: its icon, name, what you bring, and its typical time and cost. Dropping a folder anywhere opens the matching service with it |
-| Recent sessions | A table of the last four, a live one first: What, GPU, Status (the session's chip), Ran ("22 min", one format on every row, counting on while it runs), Cost (with "so far" while it runs), and one secondary button at the row's end on hover or focus, always on a touch screen: "Run again" for a service Home offers, "Open" for the rest. "All sessions" is a secondary button beside the title |
-| From your code | The SDK snippet with Copy, the docs and API keys as secondary buttons |
-
-Which GPUs are online is Book's, not Home's; a live session is the recent sessions' first row, not a card of its own. A new renter sees the three steps to a first job, the services and their credit, and no empty tiles of zeros.
-
-**The live session** (approved `Session`): a night band across the top with 32 px corners (the state and the epoch in volt, the service's name, when it started and the live status; on the right the time, the cost so far in volt with what it stops at, and "Stop session" in `secondary`). Under it two panels side by side, 580 px at least so nothing under them moves as the log is read: the GPU's panel (its model and memory, and four small cards: busy, temperature, checkpoints, step) with the training loss under it as 20 bars in ion-deep and the latest in the running colour (drawn only when the log carries two or more loss values); and the log, a panel with a monospace body, Copy and Download. Under them the four steps of the run (uploaded, GPU found, running, outputs), each a 6 px bar, a title and a line. Finding is the raised card with the ring and the request beside it; Done is the charge, the outputs (volt, with Download), the rating and "Run again". Nothing is drawn that the log or the session doesn't carry.
-
-**Hosting**, two equal rows: the raised card of the week (the amount, the total and hours rented, the seven days as bars) over 8 columns and the "Add a machine" card (what a machine needs, one-time code, about 5 minutes) over 4; then each machine as a 4-column card (state, temperature and use, name, GPU and price, "Earning now" or Pause or Resume) and "Latest earnings" with the last entries and All. With more than two machines they are a grid of three a row, and the earnings sit under them. Machine, Price, Sessions it ran, Earnings and Add have the 400 px rail with a dark summary card (the machine's state, name and rating; or the screen's title and what it is) and panels beside it.
-
-**Account**: a 240 px list of sections (Profile, Sign-in & security, Billing, API keys, Your data, My images, Reports, Help; the host site's Profile, Sign-in & security, Payout details, Your data, Help). Profile is three cards: Your details (name and country with secondary Edit buttons, Appearance as Match my device, Light or Dark), Notifications, a table of a kind and two switches (Email, In the app), the kinds about money and safety locked on with their reason. and the danger zone. Sign-in & security is the ways to sign in (the one in use tagged "Signed in now") and Passkeys, with Add a passkey opening a sheet. Billing is the invoice details form. API keys, My files and Reports are cards of rows in the same frame.
-
-**The other screens**
-- **Book:** choosing a service is one column (see Book); a service is the full width with 7 columns of questions and, sticky at the top, the dark "Your request" in 5.
-- **Sessions:** a full-width table (service, started, time, state, charge) in one panel, a row a link; Active and Ended pills; paging as before.
-- **Credit:** the balance and Add credit in one raised card across the column, and the history table by month under it (see Credit).
-- **Sign-in** (the product owner, 2026-12-13): one calm column, 400 px wide (`max-w-signin`), centred in the window both ways, with no card and nothing beside it: the wordmark (a link back to the website), "Sign in" and one muted line ("Rent a GPU by the minute.", the host site's "Earn from your laptop's idle GPU."), Continue with Google as a full-width secondary button, a thin "or", the email and password with Sign in as the primary, Email me a code instead under it, Forgot your password? and "New here? Create your account" (ADR 0084; the admin site, and a build without passwords, has the email with Email me a code as the primary), the phone only where it's switched on (never in the pilot), and the terms line, small, at the foot. A development build's notice is one quiet caption under it, never a box. "Get started" from the website arrives as "Create your account", which asks for the email alone, then its 6-digit code on the same page, then a password that can be skipped. The other single-card screens (welcome, the invite step, a wrong link) are one card in the same centred column, at most 600 px.
-- **Notifications, the CLI approval, the invite step:** one panel, 7 columns, centred, never a phone column.
-- **The admin console** takes the same tokens, denser: smaller type, tighter tables, and the sidebar with all its sections.
-
-**The website** (ADR 0029) has its own frame, 1280 px wide and centred (see The public pages).
+On a phone, a screen whose next step is used while watching something (Stop session while it runs, Cancel request while finding, Download outputs or Try again once it ends) puts that action at the foot of the screen, in a bar over the tab bar's place. It takes its own place at the end of the page, so it covers nothing and nothing moves when it appears. It holds that one action, a second at most, and a line under it.
 
 ## Components
 

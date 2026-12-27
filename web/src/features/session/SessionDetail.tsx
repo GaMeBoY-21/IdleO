@@ -38,7 +38,7 @@ export function SessionDetail() {
   useTitle("Session");
   const { session, stream } = useLiveSession(id);
   const templates = useTemplates();
-  // From 768 px the session is tiles on a grid, side by side from 1200 px (web/DESIGN.md "Laptop layout").
+  // From 768 px the session is tiles on a grid, side by side from 1200 px (web/DESIGN.md "The six patterns").
   const laptop = useWide();
   const signals = useLogSignals(id ?? "");
   const painted = useAfterPaint(session.data !== undefined);

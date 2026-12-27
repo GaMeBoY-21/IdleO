@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 
 /**
- * The one dialog shell on every site (ADR 0057, web/DESIGN.md "Dialogs"): every sheet, confirm, the console's search box
+ * The one dialog shell on every site (ADR 0057, web/DESIGN.md "Components"): every sheet, confirm, the console's search box
  * and keys panel are this, so they all trap focus, give it back when they close, answer Esc, rise in 200 ms (not at all
  * under reduced motion) and look the same. Nothing else opens a dialog; a lint rule (idleo/one-component) refuses it.
  */
@@ -71,7 +71,7 @@ export function Sheet({
 export const SheetClose = Dialog.Close;
 
 /**
- * Asking once more before something that can't be undone or costs something (web/DESIGN.md "Dialogs"): what will happen,
+ * Asking once more before something that can't be undone or costs something (web/DESIGN.md "Components"): what will happen,
  * the one button that does it, saying what it does ("Stop the session", never "OK"), and the way out ("Keep it running").
  * The button shows it's working and can't be pressed twice; a problem shows above the buttons, where it happened.
  */

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import "./states";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Toasts } from "@/components/shell/Toasts";
 import { Link, Route, Switch, useLocation } from "wouter";
 import { LogOut } from "lucide-react";
@@ -159,7 +159,7 @@ const GROUPS: { label: string; hrefs: readonly string[] }[] = [
 const COUNT = "tabular ms-auto rounded-full bg-surface-3 px-2 text-caption text-ink-muted";
 
 /**
- * The console's frame (web/DESIGN.md "Account, sign-in and the rest"): the app's sidebar, denser: 240 px wide, its
+ * The console's frame (web/DESIGN.md "Forms"): the app's sidebar, denser: 240 px wide, its
  * sections in eight groups with items 36 px tall from 768 px, and the sidebar itself scrolls when the window is shorter
  * than the list. On a phone it's one bar, the sections (44 px items) behind Menu, so each screen starts with its own content.
  */
@@ -186,6 +186,11 @@ function Layout({ children }: { children: React.ReactNode }) {
     forgetRecent();
     client.removeQueries({ queryKey: [ADMIN] });
   };
+  // The page's own item is in sight in a sidebar shorter than its list.
+  const sections = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sections.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [path, screens.length]);
   const item = (screen: (typeof ADMIN_SCREENS)[number]) => {
     const current = path === screen.href;
     const Icon = icons ? (icons.ICONS[screen.href] ?? icons.FALLBACK) : null;
@@ -247,6 +252,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           <PaletteButton />
         </div>
         <nav
+          ref={sections}
           aria-label="Admin"
           data-testid="admin-nav"
           className={cn("md:min-h-0 md:flex-1 md:overflow-y-auto md:px-2 md:pb-4", menuOpen && "basis-full")}
@@ -294,8 +300,10 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="sticky top-0 z-popover hidden h-header items-center justify-between gap-4 border-b border-hairline bg-canvas/80 px-8 backdrop-blur md:flex">
           <p className="truncate text-small text-ink-subtle">
             {group && <span>{group.label}</span>}
-            {group && <span className="px-2 text-ink-tertiary">/</span>}
-            <span className="font-medium text-ink">{here?.label ?? "Control room"}</span>
+            <span className="here">
+              {group && <span className="px-2 text-ink-tertiary">/</span>}
+              <span className="font-medium text-ink">{here?.label ?? "Control room"}</span>
+            </span>
           </p>
           <div className="flex items-center gap-2">
             <HelpButton />

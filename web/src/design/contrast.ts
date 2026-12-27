@@ -1,4 +1,4 @@
-/** WCAG 2.2 relative luminance and contrast ratio, for checking the tokens (web/DESIGN.md "Contrast"). */
+/** WCAG 2.2 relative luminance and contrast ratio, for checking the tokens (web/DESIGN.md "Contrast, WCAG 2.2 AA"). */
 export function luminance(hex: string): number {
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!match?.[1]) {

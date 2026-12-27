@@ -64,22 +64,24 @@ function RefundList() {
   };
   return (
     <AdminPage title="Refunds" count={countOf(refunds, (page) => page.refunds)}>
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={status}
-          onChange={setStatus}
-          options={[
-            ["requested", "Waiting for an answer"],
-            ["refunding", "On their way"],
-            ["refunded", "Refunded"],
-            ["failed", "Failed"],
-            ["declined", "Declined"],
-            ["all", "All"],
-          ]}
-        />
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Show"
+            value={status}
+            onChange={setStatus}
+            options={[
+              ["requested", "Waiting for an answer"],
+              ["refunding", "On their way"],
+              ["refunded", "Refunded"],
+              ["failed", "Failed"],
+              ["declined", "Declined"],
+              ["all", "All"],
+            ]}
+          />
+        </div>
+        <ListBar list="refunds" filters={{ status: "status" }} />
       </div>
-      <ListBar list="refunds" filters={{ status: "status" }} />
       <PagedView
         query={refunds}
         what="the refunds"

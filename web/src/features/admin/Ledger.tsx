@@ -309,26 +309,28 @@ function Entries({ initial }: { initial: EntryFilters }) {
   });
   return (
     <Section title="Entries">
-      <FilterBar
-        onSubmit={() =>
-          setAsked(Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) as EntryFilters)
-        }
-      >
-        <SmallField label="Transaction id" takes="id" value={form.txn} onChange={set("txn")} width="w-72" />
-        <SmallField label="Or an account" value={form.account} onChange={set("account")} />
-        <SmallField
-          label="Its owner (user or host id)"
-          takes="id"
-          value={form.owner}
-          onChange={set("owner")}
-          width="w-72"
-        />
-        <SmallField label="Cause (ref type)" value={form.refType} onChange={set("refType")} />
-        <SmallField label="Currency (like INR)" value={form.currency} onChange={set("currency")} />
-        <SmallField label="From (ISO moment)" value={form.from} onChange={set("from")} />
-        <SmallField label="To (ISO moment, not included)" value={form.to} onChange={set("to")} />
-      </FilterBar>
-      {ready && <ListBar list="ledger" tags={false} extra={query} />}
+      <div className="list-head">
+        <FilterBar
+          onSubmit={() =>
+            setAsked(Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) as EntryFilters)
+          }
+        >
+          <SmallField label="Transaction id" takes="id" value={form.txn} onChange={set("txn")} width="w-72" />
+          <SmallField label="Or an account" value={form.account} onChange={set("account")} />
+          <SmallField
+            label="Its owner (user or host id)"
+            takes="id"
+            value={form.owner}
+            onChange={set("owner")}
+            width="w-72"
+          />
+          <SmallField label="Cause" value={form.refType} onChange={set("refType")} />
+          <SmallField label="Currency (like INR)" value={form.currency} onChange={set("currency")} />
+          <SmallField label="From" placeholder="2026-10-07T00:00Z" value={form.from} onChange={set("from")} />
+          <SmallField label="Before" placeholder="2026-10-08T00:00Z" value={form.to} onChange={set("to")} />
+        </FilterBar>
+        {ready && <ListBar list="ledger" tags={false} extra={query} />}
+      </div>
       {ready ? (
         <PagedView
           query={entries}

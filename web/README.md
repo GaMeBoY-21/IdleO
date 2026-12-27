@@ -17,13 +17,13 @@ The web app's sites (ADR 0058), one workspace built once per site: the renter ap
 
 | Path | Screen |
 | --- | --- |
-| `/` | Home: "What do you want to run?", a black bar for a running session, the services as tiles, "Book again" |
-| `/book/` | Book: the services, then a service's own screen made from its template (`?service=…&template=…`): its numbered inputs and questions, the budget, Advanced, and "Your request" with the best free GPU, its price and "Request a GPU" (web/DESIGN.md "Book"); Book again and Run again add `&from=<session id>` |
+| `/` | Home: starting a session, credit and this month, the recent sessions (a live one first), and the code snippet |
+| `/book/` | Book: the services, then a service's own screen made from its template (`?service=…&template=…`): its numbered inputs and questions, the budget, Advanced, and "Your request" with the best free GPU, its price and "Request a GPU" (web/DESIGN.md "Workspace"); Book again and Run again add `&from=<session id>` |
 | `/files/` | My files: the renter's uploads, to use again or delete |
 | `/session/?id=…` | One session, following its state like a ride: finding its GPU, GPU found, running (timer, cost against the cap, the GPU's use and temperature, checkpoint, logs), then done with its outputs, or why it ended |
 | `/sessions/` | All sessions, active or ended (`?show=ended`), a page at a time |
 | `/credit/` | Credit and its history |
-| `/sessions/` and the Account and Credit tabs, and the host site's | On a laptop, from 1200 px, full width on a 12-column grid with the one header (web/DESIGN.md "Laptop layout") |
+| Every screen of every site | One of the six patterns of web/DESIGN.md ("The six patterns"): Reading, Settings, Forms, Lists, Overview, Workspace |
 | The website: `/`, `/pricing/`, `/gpus/`, `/earn/`, `/docs/…`, `/terms/`, `/privacy/`, `/contact/` | Not the app: the website (ADR 0029) is its own build at its own address, loading none of the app's code; see "The public site" below |
 | `/welcome/`, `/sign-in/` | A new account's first screen; sign-in |
 | `/admin/…` | The admin console (ADR 0027, docs/runbooks/admin.md), on the admin site alone (admin.idleo.in; the renter app's old `/admin/` addresses redirect there): its frame one chunk and each screen another, and none of it in the other sites' builds. Setting up the authenticator and the code check, then Dashboard, Users, Hosts, Sessions, Review queue, Money, Invites and the Audit log (`/admin/users/?id=…` and the like open one record). Every action asks why in one sheet. Anyone who isn't an admin sees "We can't find that page" |

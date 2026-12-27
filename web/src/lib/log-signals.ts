@@ -1,7 +1,7 @@
 import type { LogState } from "@/api/logs";
 
 /**
- * What the job's own log lines say about its progress (web/DESIGN.md "The session screen"), read from lines the job
+ * What the job's own log lines say about its progress (web/DESIGN.md "Workspace"), read from lines the job
  * already prints, never invented: `epoch 4/5`, `step 84/120` and `loss 0.9889`. A job that prints none has no signal,
  * and nothing built from it is drawn.
  */

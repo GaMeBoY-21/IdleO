@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
+import { useState, type ReactNode } from "react";
 import { StatusChip, Tag } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { TextArea } from "@/components/ui/Inputs";
@@ -30,6 +29,7 @@ import {
   SmallSelect,
   Table,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
@@ -101,8 +101,7 @@ function AbuseQueue() {
   });
   return (
     <AdminPage title="Abuse" count={countOf(items, (page) => page.items)}>
-      <div className="flex flex-wrap gap-2">
-        <ListBar list="abuse" extra={state === "all" ? {} : { state }} />
+      <div className="list-head">
         <SmallSelect
           label="Show"
           value={state}
@@ -114,6 +113,7 @@ function AbuseQueue() {
             ["all", "All"],
           ]}
         />
+        <ListBar list="abuse" extra={state === "all" ? {} : { state }} />
       </div>
       <PagedView
         query={items}
@@ -265,8 +265,7 @@ function WaitingBuilds() {
   );
   const [removing, setRemoving] = useState<BlocklistAddition | null>(null);
   return (
-    <Section title="Blocklist additions">
-      <ListBar list="blocklist-additions" tags={false} />
+    <Section title="Blocklist additions" action={<ListBar list="blocklist-additions" tags={false} />}>
       <QueryView
         query={additions}
         what="the blocklist additions"
@@ -350,38 +349,42 @@ function AbuseRecord({ id }: { id: string }) {
       <QueryView query={detail} what="this review">
         {(found) => (
           <>
-            <Summary found={found} />
-            {found.item.state !== "cleared" && (
-              <div className="flex flex-wrap gap-2">
-                {found.item.state === "open" && (
-                  <ActionButton
-                    permission="abuse.decide"
-                    variant="secondary"
-                    onClick={() => setDeciding("confirm")}
-                  >
-                    Keep the suspension
-                  </ActionButton>
-                )}
-                {!found.item.banned && (
-                  <ActionButton
-                    data-testid="confirm-and-ban"
-                    permission="abuse.decide"
-                    variant="secondary"
-                    onClick={() => setDeciding("ban")}
-                  >
-                    Confirm and ban
-                  </ActionButton>
-                )}
-                <ActionButton
-                  data-testid="clear-and-refund"
-                  permission="abuse.clear"
-                  variant="primary"
-                  onClick={() => setDeciding("clear")}
-                >
-                  Clear and refund
-                </ActionButton>
-              </div>
-            )}
+            <Summary
+              found={found}
+              decision={
+                found.item.state !== "cleared" && (
+                  <div className="flex flex-wrap gap-2">
+                    {found.item.state === "open" && (
+                      <ActionButton
+                        permission="abuse.decide"
+                        variant="secondary"
+                        onClick={() => setDeciding("confirm")}
+                      >
+                        Keep the suspension
+                      </ActionButton>
+                    )}
+                    {!found.item.banned && (
+                      <ActionButton
+                        data-testid="confirm-and-ban"
+                        permission="abuse.decide"
+                        variant="secondary"
+                        onClick={() => setDeciding("ban")}
+                      >
+                        Confirm and ban
+                      </ActionButton>
+                    )}
+                    <ActionButton
+                      data-testid="clear-and-refund"
+                      permission="abuse.clear"
+                      variant="primary"
+                      onClick={() => setDeciding("clear")}
+                    >
+                      Clear and refund
+                    </ActionButton>
+                  </div>
+                )
+              }
+            />
             <ActionSheet
               open={deciding === "confirm" || deciding === "ban"}
               onOpenChange={(next) => !next && setDeciding(null)}
@@ -484,11 +487,11 @@ function AbuseRecord({ id }: { id: string }) {
   );
 }
 
-function Summary({ found }: { found: AbuseDetail }) {
+function Summary({ found, decision }: { found: AbuseDetail; decision: ReactNode }) {
   const { item } = found;
   return (
     <>
-      <KeyValueList
+      <Facts
         items={[
           ["State", <StatePill key="state" item={item} />],
           ["Done by itself", ACTIONS[item.action] ?? item.action],
@@ -510,6 +513,7 @@ function Summary({ found }: { found: AbuseDetail }) {
           ],
         ]}
       />
+      {decision}
       <Section title="What was seen">
         <ol className="flex flex-col gap-2 text-small">
           {found.signals.map((signal, index) => (

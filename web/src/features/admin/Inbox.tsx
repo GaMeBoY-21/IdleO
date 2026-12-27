@@ -155,11 +155,13 @@ export function Inbox() {
   useScreenKeys(screenKeys);
   return (
     <AdminPage title="Inbox">
-      <div className="flex flex-wrap items-end gap-2">
-        <SmallSelect label="Show" name="show" value={listView} onChange={setListView} options={VIEWS} />
-        <SmallSelect label="Kind of work" name="type" value={type} onChange={setType} options={KINDS} />
+      <div className="list-head">
+        <div className="flex flex-wrap items-end gap-2">
+          <SmallSelect label="Show" name="show" value={listView} onChange={setListView} options={VIEWS} />
+          <SmallSelect label="Kind of work" name="type" value={type} onChange={setType} options={KINDS} />
+        </div>
+        <ListBar list="inbox" extra={type ? { type } : {}} />
       </div>
-      <ListBar list="inbox" extra={type ? { type } : {}} />
       <Problem error={problem} />
       <QueryView
         query={items}
@@ -187,7 +189,7 @@ export function Inbox() {
                     <span className="block text-caption text-ink-subtle">A session is running</span>
                   )}
                 </Cell>
-                <Cell>{KIND_WORDS[item.type] ?? item.type}</Cell>
+                <Cell>{item.type === "ticket" ? "Ticket" : (KIND_WORDS[item.type] ?? item.type)}</Cell>
                 <Cell>
                   <StatusChip size="sm" domain="priority" state={item.priority} />
                   {item.overridden && (
@@ -207,8 +209,7 @@ export function Inbox() {
                   {item.moneyPaise > 0 ? <Money paise={item.moneyPaise} currency={item.currency} /> : "—"}
                 </Cell>
                 <Cell>
-                  {/* Two by two, so all four fit beside the row at every width rather than run off its edge. */}
-                  <div className="grid w-max grid-cols-2 gap-1">
+                  <div className="flex">
                     {item.assigneeId ? (
                       <ActionButton
                         data-testid="let-go"
@@ -301,14 +302,14 @@ export function Inbox() {
       <Below query={items}>
         {/* The inbox's own settings, folded away under the work: opened when an admin means to change them. */}
         {(can("macros.manage") || can("queues.read")) && (
-          <details className="group rounded-card border border-hairline bg-surface-1">
+          <details className="group border-y border-hairline">
             <summary
               data-testid="inbox-settings"
-              className="flex min-h-12 cursor-pointer items-center px-4 text-small font-medium text-ink-subtle hover:text-ink"
+              className="flex min-h-12 cursor-pointer items-center text-small font-medium text-ink-subtle hover:text-ink"
             >
               Inbox settings: replies and targets
             </summary>
-            <div className="flex flex-col gap-4 border-t border-hairline p-4">
+            <div className="flex flex-col gap-4 pb-4">
               {can("macros.manage") && <Macros />}
               {can("queues.read") && <Targets />}
             </div>

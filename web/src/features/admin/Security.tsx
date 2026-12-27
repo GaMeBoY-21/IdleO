@@ -195,8 +195,10 @@ function Sessions({
     await client.invalidateQueries({ queryKey: [ADMIN, session.current ? "session" : "admin-sessions"] });
   };
   return (
-    <Section title={title}>
-      {path === "/admin/v1/admins/sessions" && <ListBar list="admin-sessions" tags={false} />}
+    <Section
+      title={title}
+      action={path === "/admin/v1/admins/sessions" && <ListBar list="admin-sessions" tags={false} />}
+    >
       <QueryView
         query={sessions}
         what={title.toLowerCase()}
@@ -248,8 +250,7 @@ function Admins() {
   );
   const [changing, setChanging] = useState<RoleChange | null>(null);
   return (
-    <Section title="Admins and their roles">
-      <ListBar list="admins" tags={false} />
+    <Section title="Admins and their roles" action={<ListBar list="admins" tags={false} />}>
       <QueryView query={admins} what="the admins" skeleton={<TableSkeleton what="the admins" rows={2} />}>
         {(found) => (
           <>

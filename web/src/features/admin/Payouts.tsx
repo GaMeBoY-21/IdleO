@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
@@ -21,6 +20,7 @@ import {
   SmallField,
   SmallSelect,
   Table,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { ActionButton } from "./permissions";
@@ -50,10 +50,7 @@ export function Payouts() {
   const batch = search.get("batch");
   if (batch) {
     return (
-      <AdminPage title="Payout batch">
-        <Link href="/admin/payouts/" className="text-small underline">
-          ← All runs and payouts
-        </Link>
+      <AdminPage title="Payout batch" trail={[{ label: "Payouts", href: "/admin/payouts/" }]}>
         <Batch id={batch} />
       </AdminPage>
     );
@@ -132,22 +129,6 @@ function RunsAndPayouts() {
         </div>
       }
     >
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={status}
-          onChange={setStatus}
-          options={[
-            ["all", "All"],
-            ["processing", "On their way"],
-            ["queued", "Queued"],
-            ["processed", "Processed"],
-            ["failed", "Failed"],
-            ["reversed", "Reversed"],
-            ["created", "Not accepted yet"],
-          ]}
-        />
-      </div>
       {outcome && (
         <p role="status" className="text-small">
           {outcome}
@@ -156,7 +137,7 @@ function RunsAndPayouts() {
       <QueryView query={payouts} what="the payouts">
         {(found) => (
           <>
-            <KeyValueList
+            <Facts
               items={[
                 ["Next run", <Moment key="at" value={found.nextPayday} />],
                 [
@@ -221,7 +202,23 @@ function RunsAndPayouts() {
                 </Row>
               ))}
             </Table>
-            <ListBar list="payouts" filters={{ status: "status" }} />
+            <div className="list-head">
+              <SmallSelect
+                label="Show"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  ["all", "All"],
+                  ["processing", "On their way"],
+                  ["queued", "Queued"],
+                  ["processed", "Processed"],
+                  ["failed", "Failed"],
+                  ["reversed", "Reversed"],
+                  ["created", "Not accepted yet"],
+                ]}
+              />
+              <ListBar list="payouts" filters={{ status: "status" }} />
+            </div>
             <PagedView
               query={list}
               what="the payouts"
@@ -363,7 +360,7 @@ function Reconciliation() {
         </ActionButton>
       }
     >
-      <div className="flex">
+      <div className="list-head">
         <SmallSelect
           label="Show"
           value={state}
@@ -568,7 +565,7 @@ function Batch({ id }: { id: string }) {
             ) : null
           }
         >
-          <KeyValueList
+          <Facts
             items={[
               [
                 "State",

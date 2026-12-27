@@ -97,7 +97,7 @@ export function AllSessions() {
   );
 }
 
-/** From 768 px the list runs the full width of the window, as the other tabs do (web/DESIGN.md "Laptop layout"). */
+/** From 768 px the list runs the full width of the window, as the other tabs do (web/DESIGN.md "The six patterns"). */
 function LaptopFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={cn(FIT_FRAME, "flex flex-col gap-6")}>

@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { useMemo, useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip, Tag } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { buttonClasses } from "@/components/ui/Button";
@@ -26,6 +25,7 @@ import {
   Table,
   Id,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 import { usePaletteActions } from "./Palette";
@@ -70,27 +70,29 @@ function UserSearch() {
   });
   return (
     <AdminPage title="Users" count={countOf(users, (page) => page.users)}>
-      <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
-        <SmallField
-          label="Email, name, @username or id"
-          name="query"
-          value={query}
-          onChange={setQuery}
-          width="w-72"
-        />
-        <SmallSelect
-          label="Status"
-          value={status}
-          onChange={setStatus}
-          options={[
-            ["", "Any"],
-            ["active", "Active"],
-            ["waiting", "Waiting for an invite"],
-            ["suspended", "Suspended"],
-          ]}
-        />
-      </FilterBar>
-      <ListBar list="users" filters={{ query: "query", status: "status" }} />
+      <div className="list-head">
+        <FilterBar onSubmit={() => setAsked({ query: query.trim(), status })}>
+          <SmallField
+            label="Email, name, @username or id"
+            name="query"
+            value={query}
+            onChange={setQuery}
+            width="w-72"
+          />
+          <SmallSelect
+            label="Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              ["", "Any"],
+              ["active", "Active"],
+              ["waiting", "Waiting for an invite"],
+              ["suspended", "Suspended"],
+            ]}
+          />
+        </FilterBar>
+        <ListBar list="users" filters={{ query: "query", status: "status" }} />
+      </div>
       <PagedView
         query={users}
         what="users"
@@ -245,7 +247,7 @@ function UserRecord({ id }: { id: string }) {
       <QueryView query={user} what="this user">
         {(found) => (
           <>
-            <KeyValueList
+            <Facts
               items={[
                 [
                   "Email",
@@ -407,92 +409,91 @@ function UserRecord({ id }: { id: string }) {
                 await refresh();
               }}
             />
+            {can("money.read") && (
+              <Section title="Credit grants">
+                <QueryView
+                  query={grants}
+                  what="their credit grants"
+                  isEmpty={(list) => list.grants.length === 0}
+                  empty={<Empty title="No grants yet" />}
+                >
+                  {(list) => (
+                    <Table
+                      caption="Credit grants"
+                      list="credit-grants"
+                      columns={["Amount", "Reason", "Granted by", "When", "Reversed", ""]}
+                    >
+                      {list.grants.map((grant) => (
+                        <Row key={grant.id}>
+                          <Cell>
+                            <Money paise={grant.amountPaise} currency={grant.currency} />
+                          </Cell>
+                          {/* An admin's own words and handle: never translated. */}
+                          <Cell>
+                            <span translate="no">{grant.reason}</span>
+                          </Cell>
+                          <Cell>
+                            <span translate="no">{grant.grantedBy}</span>
+                          </Cell>
+                          <Cell>
+                            <RelativeTime value={grant.createdAt} />
+                          </Cell>
+                          <Cell>
+                            {grant.reversedAt ? (
+                              <RelativeTime value={grant.reversedAt} prefix={grant.reversedBy ?? ""} />
+                            ) : (
+                              "—"
+                            )}
+                          </Cell>
+                          <Cell>
+                            {grant.reversalId === null && (
+                              <ActionButton
+                                data-testid="reverse"
+                                permission="money.adjust"
+                                variant="quiet"
+                                onClick={() => open({ reverse: grant })}
+                              >
+                                Reverse
+                                <span className="sr-only">
+                                  {" "}
+                                  the grant of {formatMoney(grant.amountPaise, grant.currency)}
+                                </span>
+                              </ActionButton>
+                            )}
+                          </Cell>
+                        </Row>
+                      ))}
+                    </Table>
+                  )}
+                </QueryView>
+              </Section>
+            )}
+            {action !== null && typeof action === "object" && (
+              <ActionSheet
+                open
+                onOpenChange={(next) => !next && setAction(null)}
+                record={action.reverse}
+                typed={action.reverse.id.slice(0, 8)}
+                title={`Reverse the grant of ${formatMoney(action.reverse.amountPaise, action.reverse.currency)}?`}
+                change={`${formatMoney(action.reverse.amountPaise, action.reverse.currency)} is taken back from their wallet with an opposite transaction. Refused if credit already spent or held would be needed.`}
+                confirm="Reverse the grant"
+                destructive
+                onConfirm={async (reason) => {
+                  await adminData(
+                    adminApi.POST("/admin/v1/credit-grants/{id}/reverse", {
+                      params: { path: { id: action.reverse.id } },
+                      body: { reason },
+                    }),
+                  );
+                  await refresh();
+                }}
+              />
+            )}
+            <UsernameSection user={found} />
+            <UserTabs id={id} can={can} />
           </>
         )}
       </QueryView>
-      {/* What's under the record waits for it, so it doesn't sit under the loading one and then jump down. */}
-      {user.data && can("money.read") && (
-        <Section title="Credit grants">
-          <QueryView
-            query={grants}
-            what="their credit grants"
-            isEmpty={(list) => list.grants.length === 0}
-            empty={<Empty title="No grants yet" />}
-          >
-            {(list) => (
-              <Table
-                caption="Credit grants"
-                list="credit-grants"
-                columns={["Amount", "Reason", "Granted by", "When", "Reversed", ""]}
-              >
-                {list.grants.map((grant) => (
-                  <Row key={grant.id}>
-                    <Cell>
-                      <Money paise={grant.amountPaise} currency={grant.currency} />
-                    </Cell>
-                    {/* An admin's own words and handle: never translated. */}
-                    <Cell>
-                      <span translate="no">{grant.reason}</span>
-                    </Cell>
-                    <Cell>
-                      <span translate="no">{grant.grantedBy}</span>
-                    </Cell>
-                    <Cell>
-                      <RelativeTime value={grant.createdAt} />
-                    </Cell>
-                    <Cell>
-                      {grant.reversedAt ? (
-                        <RelativeTime value={grant.reversedAt} prefix={grant.reversedBy ?? ""} />
-                      ) : (
-                        "—"
-                      )}
-                    </Cell>
-                    <Cell>
-                      {grant.reversalId === null && (
-                        <ActionButton
-                          data-testid="reverse"
-                          permission="money.adjust"
-                          variant="quiet"
-                          onClick={() => open({ reverse: grant })}
-                        >
-                          Reverse
-                          <span className="sr-only">
-                            {" "}
-                            the grant of {formatMoney(grant.amountPaise, grant.currency)}
-                          </span>
-                        </ActionButton>
-                      )}
-                    </Cell>
-                  </Row>
-                ))}
-              </Table>
-            )}
-          </QueryView>
-        </Section>
-      )}
-      {action !== null && typeof action === "object" && (
-        <ActionSheet
-          open
-          onOpenChange={(next) => !next && setAction(null)}
-          record={action.reverse}
-          typed={action.reverse.id.slice(0, 8)}
-          title={`Reverse the grant of ${formatMoney(action.reverse.amountPaise, action.reverse.currency)}?`}
-          change={`${formatMoney(action.reverse.amountPaise, action.reverse.currency)} is taken back from their wallet with an opposite transaction. Refused if credit already spent or held would be needed.`}
-          confirm="Reverse the grant"
-          destructive
-          onConfirm={async (reason) => {
-            await adminData(
-              adminApi.POST("/admin/v1/credit-grants/{id}/reverse", {
-                params: { path: { id: action.reverse.id } },
-                body: { reason },
-              }),
-            );
-            await refresh();
-          }}
-        />
-      )}
-      {user.data && <UsernameSection user={user.data} />}
-      {user.data && <UserTabs id={id} can={can} />}
     </AdminPage>
   );
 }

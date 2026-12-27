@@ -15,7 +15,7 @@ const ROW_PX = 18;
 export const logButton = buttonClasses("ghost");
 
 /**
- * A session's log lines in the log tile (web/DESIGN.md "The session screen"): the newest 2,000 at most, in the
+ * A session's log lines in the log tile (web/DESIGN.md "Workspace"): the newest 2,000 at most, in the
  * system's monospace font. It follows the end while the reader is at the bottom, offers "Jump to latest" once they've
  * scrolled up and "Show earlier" at the top, and marks where each new attempt begins. Copy and Download sit in its
  * header, after `title`.

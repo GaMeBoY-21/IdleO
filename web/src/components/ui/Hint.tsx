@@ -1,7 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 /**
- * Help that stays off the page (web/DESIGN.md "Text"): a small "?" beside a label or a title, and what it would have said
+ * Help that stays off the page (web/DESIGN.md "Typography"): a small "?" beside a label or a title, and what it would have said
  * in a popover under it. The browser's own popover does the work, so it costs no script: a press opens it, a press
  * anywhere else or Esc closes it, and the keyboard reaches it like any button. Where the browser can't anchor a popover,
  * it opens in the middle of the screen.

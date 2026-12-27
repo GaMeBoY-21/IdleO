@@ -189,7 +189,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
               // Nothing booked: one line, not a row of tiles that each say "—".
               <Empty title="No sessions in the last 24 hours" />
             ) : (
-              <ul aria-label="The marketplace now" className="grid grid-cols-2 gap-2">
+              <ul aria-label="The marketplace now" className="figures figures-two">
                 <Figure
                   label="Waiting to match"
                   value={market.bookingsWaiting}
@@ -331,7 +331,9 @@ function Panels({ figures }: { figures: ControlRoom }) {
           >
             {figures.health.map((check) => (
               <li key={check.name} className="flex items-start gap-2 text-small">
-                <StatusChip size="sm" domain="health" state={check.ok ? "ok" : "look"} />
+                <span className="flex min-h-7 w-20 shrink-0 items-center">
+                  <StatusChip size="sm" domain="health" state={check.ok ? "ok" : "look"} />
+                </span>
                 <span className="min-w-0 wrap-anywhere">
                   {HEALTH_LINKS[check.name] !== undefined ? (
                     <Link
@@ -341,7 +343,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
                       {check.name}
                     </Link>
                   ) : (
-                    <span className="font-medium">{check.name}</span>
+                    <span className="inline-flex min-h-7 items-center font-medium">{check.name}</span>
                   )}
                   <span className="block text-caption text-ink-subtle">{check.detail}</span>
                 </span>
@@ -500,13 +502,15 @@ function Demand({ cells }: { cells: DemandCell[] }) {
   );
   return (
     <div className="flex flex-col gap-4">
-      <SmallSelect
-        label="Show"
-        name="measure"
-        value={shown}
-        onChange={setMeasure}
-        options={Object.entries(DEMAND_WORDS)}
-      />
+      <div className="list-head">
+        <SmallSelect
+          label="Show"
+          name="measure"
+          value={shown}
+          onChange={setMeasure}
+          options={Object.entries(DEMAND_WORDS)}
+        />
+      </div>
       <Heatmap
         caption={`${DEMAND_WORDS[shown]}: bookings by GPU class and hour of day, India, last 7 days`}
         name={`demand-${shown}`}

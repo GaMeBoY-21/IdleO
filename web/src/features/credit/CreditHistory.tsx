@@ -36,7 +36,7 @@ const monthName = /* @__PURE__ */ dateFormat({ month: "long", year: "numeric" })
 const SESSION_KINDS = ["session", "session_refund", "dispute_refund"];
 
 /**
- * The renter's credit (web/DESIGN.md "Credit"): one card with what can be spent and Add credit beside it (ADR 0039), then
+ * The renter's credit (web/DESIGN.md "Overview"): one card with what can be spent and Add credit beside it (ADR 0039), then
  * every movement of it, newest first, a month at a time, with each top-up's receipt on its own row and every document of a
  * month a click away. Billing details are Account's (Invoice details). It is a page load of its own (AppLink), with the
  * policy that lets Razorpay's Checkout run.

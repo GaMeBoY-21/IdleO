@@ -91,19 +91,21 @@ function SettlementList() {
         </ActionButton>
       }
     >
-      <div className="flex">
-        <SmallSelect
-          label="Whose"
-          value={provider}
-          onChange={setProvider}
-          options={[
-            ["", "Both"],
-            ["razorpay", "Razorpay"],
-            ["stripe", "Stripe"],
-          ]}
-        />
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Whose"
+            value={provider}
+            onChange={setProvider}
+            options={[
+              ["", "Both"],
+              ["razorpay", "Razorpay"],
+              ["stripe", "Stripe"],
+            ]}
+          />
+        </div>
+        <ListBar list="settlements" tags={false} extra={provider ? { provider } : {}} />
       </div>
-      <ListBar list="settlements" tags={false} extra={provider ? { provider } : {}} />
       <PagedView
         query={settlements}
         what="the settlements"
@@ -202,19 +204,21 @@ function Items() {
   });
   return (
     <Section title="What disagrees">
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={state}
-          onChange={setState}
-          options={[
-            ["open", "Open"],
-            ["resolved", "Resolved"],
-            ["", "Every item"],
-          ]}
-        />
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Show"
+            value={state}
+            onChange={setState}
+            options={[
+              ["open", "Open"],
+              ["resolved", "Resolved"],
+              ["", "Every item"],
+            ]}
+          />
+        </div>
+        <ListBar list="settlement-items" tags={false} extra={state ? { state } : {}} />
       </div>
-      <ListBar list="settlement-items" tags={false} extra={state ? { state } : {}} />
       <PagedView
         query={items}
         what="the settlement items"

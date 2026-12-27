@@ -62,16 +62,19 @@ function BroadcastList() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   return (
-    <Section title="Broadcasts">
-      <div className="flex justify-end">
+    <Section
+      title="Broadcasts"
+      action={
         <ActionButton
           data-testid="write-a-broadcast"
           permission="broadcasts.send"
+          variant="secondary"
           onClick={() => setWriting(true)}
         >
           Write a broadcast
         </ActionButton>
-      </div>
+      }
+    >
       <PagedView
         query={list}
         what="broadcasts"

@@ -107,6 +107,7 @@ export function Flags() {
                     ) : (
                       <ActionButton
                         permission="flags.change"
+                        variant="secondary"
                         onClick={() => {
                           setChoice("open");
                           setActing({ flag: item, action: "pause" });

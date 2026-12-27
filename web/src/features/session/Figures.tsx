@@ -13,7 +13,7 @@ import { gigabytes, gpuName } from "@/lib/gpu";
 import { costSoFar } from "@/lib/sessions";
 
 /**
- * A running session's raised card (web/DESIGN.md "The session screen"): its state, what it's doing on which GPU, the big
+ * A running session's raised card (web/DESIGN.md "Workspace"): its state, what it's doing on which GPU, the big
  * timer ticking with "of about 45 min" when the template's typical runtime is known, the cost so far in volt against
  * the spending cap with a bar, and the price an hour. Money changes in place and never counts up. Its status has a
  * line of its own, always there, so nothing below moves as it changes.

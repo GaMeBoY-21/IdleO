@@ -25,7 +25,7 @@ const COLUMNS: readonly Column[] = [
 ];
 
 /**
- * The laptop's Laptops tab (web/DESIGN.md "Tables"): one row a laptop, as a fleet is listed (Tailscale's machines,
+ * The laptop's Laptops tab (web/DESIGN.md "Lists"): one row a laptop, as a fleet is listed (Tailscale's machines,
  * Vercel's projects), so ten laptops fit on one screen. The name opens the laptop; the switch pauses it in place.
  */
 export function LaptopTable({

@@ -71,7 +71,7 @@ export function TileLink({
   );
 }
 
-/** A card's small label ("Credit", "Running now"): 13 px at 500 in ink-subtle (web/DESIGN.md "Type"). */
+/** A card's small label ("Credit", "Running now"): 13 px at 500 in ink-subtle (web/DESIGN.md "Typography"). */
 export function TileLabel({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
   return <span className={cn("text-small font-medium", tileMuted, className)} {...props} />;
 }

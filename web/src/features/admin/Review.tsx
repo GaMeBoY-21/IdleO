@@ -43,24 +43,26 @@ export function Review() {
   });
   return (
     <AdminPage title="Review queue" count={countOf(minutes, (page) => page.minutes)}>
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={state}
-          onChange={setState}
-          options={[
-            ["open", "Waiting for a decision"],
-            ["decided", "Decided"],
-            ["all", "All"],
-          ]}
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Show"
+            value={state}
+            onChange={setState}
+            options={[
+              ["open", "Waiting for a decision"],
+              ["decided", "Decided"],
+              ["all", "All"],
+            ]}
+          />
+        </div>
+        <ListBar
+          list="review-minutes"
+          filters={{ state: "state" }}
+          extra={state === "all" ? {} : { state }}
+          tags={false}
         />
       </div>
-      <ListBar
-        list="review-minutes"
-        filters={{ state: "state" }}
-        extra={state === "all" ? {} : { state }}
-        tags={false}
-      />
       <PagedView
         query={minutes}
         what="the review queue"

@@ -1,7 +1,6 @@
 import { midnight } from "@/lib/time";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyValueList } from "@/components/ui/KeyValues";
 import { StatusChip, Tag } from "@/components/ui/StatusChip";
 import { useSearch } from "wouter";
 import { Banner } from "@/components/ui/Banner";
@@ -29,6 +28,7 @@ import {
   SmallSelect,
   Table,
   countOf,
+  Facts,
 } from "./ui";
 import { ListAndRecord } from "./Split";
 
@@ -241,19 +241,21 @@ function AppealList() {
   });
   return (
     <AdminPage title="Appeals" count={countOf(appeals, (page) => page.appeals)}>
-      <div className="flex">
-        <SmallSelect
-          label="Show"
-          value={state}
-          onChange={setState}
-          options={[
-            ["open", "Waiting for a decision"],
-            ["upheld", "Kept"],
-            ["reversed", "Reversed"],
-          ]}
-        />
+      <div className="list-head">
+        <div className="flex">
+          <SmallSelect
+            label="Show"
+            value={state}
+            onChange={setState}
+            options={[
+              ["open", "Waiting for a decision"],
+              ["upheld", "Kept"],
+              ["reversed", "Reversed"],
+            ]}
+          />
+        </div>
+        <ListBar list="appeals" tags={false} extra={{ state }} />
       </div>
-      <ListBar list="appeals" tags={false} extra={{ state }} />
       <PagedView
         query={appeals}
         what="the appeals"
@@ -332,7 +334,7 @@ function AppealRecord({ id }: { id: string }) {
               )}
             </Section>
             <Section title="The decision they're appealing">
-              <KeyValueList
+              <Facts
                 items={[
                   ["Step", found.enforcement.step],
                   ["Why", found.enforcement.reason ?? "—"],

@@ -38,17 +38,19 @@ function Reconciliation() {
     <Section
       title="The ledger's checks"
       action={
-        <ActionButton
-          data-testid="run-the-check-now"
-          permission="reconciliation.run"
-          variant="secondary"
-          onClick={() => setRunning(true)}
-        >
-          Run the check now
-        </ActionButton>
+        <>
+          <ListBar list="wallet-reconciliation" tags={false} />
+          <ActionButton
+            data-testid="run-the-check-now"
+            permission="reconciliation.run"
+            variant="secondary"
+            onClick={() => setRunning(true)}
+          >
+            Run the check now
+          </ActionButton>
+        </>
       }
     >
-      <ListBar list="wallet-reconciliation" tags={false} />
       <QueryView
         query={runs}
         what="the reconciliation runs"
