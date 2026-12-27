@@ -44,7 +44,14 @@ describe("the security headers", () => {
 
   it("let no plain string become code or markup on the admin site, and only there", () => {
     const admin = contentSecurityPolicy({ VITE_AUTH: "firebase" }, [], undefined, true);
-    expect(admin).toContain("require-trusted-types-for 'script'; trusted-types default");
+    expect(admin).toContain("require-trusted-types-for 'script'; trusted-types default gapi#gapi goog#html");
+    const elsewhere = contentSecurityPolicy(
+      { VITE_OIDC_ISSUER: "http://localhost:8099" },
+      [],
+      undefined,
+      true,
+    );
+    expect(directive(elsewhere, "trusted-types")).toBe("trusted-types default");
     expect(production).not.toContain("trusted-types");
   });
 

@@ -51,6 +51,9 @@ export function checkoutSources(env: BuildEnv, collecting = false): CheckoutSour
   return CHECKOUT_ORIGINS;
 }
 
+/** The names Google's sign-in script makes its own markup and addresses under. Without both, its window never opens. */
+const GOOGLE_POLICIES = ["gapi#gapi", "goog#html"];
+
 /**
  * The app's security headers (ADR 0018), in one place. The Content Security Policy also goes into every page
  * as a <meta> tag, so it holds on a host that sets no headers; the rest need a header, so the build writes them
@@ -58,7 +61,8 @@ export function checkoutSources(env: BuildEnv, collecting = false): CheckoutSour
  * (`checkout`), goes into its page and dist/path-headers.json (ADR 0039).
  *
  * Scripts: only our own files and the inline scripts whose hashes the build computed; never 'unsafe-inline'. With
- * `trustedTypes`, the admin site's, no plain string becomes code or markup in the page either (trusted-scripts.ts).
+ * `trustedTypes`, the admin site's, no plain string becomes code or markup in the page either (trusted-scripts.ts); Google's sign-in
+ * script alone may make its own.
  */
 export function contentSecurityPolicy(
   env: BuildEnv,
@@ -103,7 +107,7 @@ export function contentSecurityPolicy(
     ...(trustedTypes
       ? [
           ["require-trusted-types-for", "'script'"],
-          ["trusted-types", "default"],
+          ["trusted-types", "default", ...(firebase ? GOOGLE_POLICIES : [])],
         ]
       : []),
     ...((env.IDLEO_DEPLOYMENT ?? "local") === "local" ? [] : [["upgrade-insecure-requests"]]),

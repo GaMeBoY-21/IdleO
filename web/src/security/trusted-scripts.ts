@@ -2,7 +2,8 @@
  * The admin site's one Trusted Types policy (security/headers.ts turns it on). Its header refuses
  * every place the DOM makes code or markup out of a plain string, and the browser asks this policy instead: a script's
  * address passes if it is ours, or Google's sign-in, which Firebase loads; markup never does. So a string that reaches the page
- * from a person's name or message can't become code there, whatever component it got through.
+ * from a person's name or message can't become code there, whatever component it got through. Google's script makes its own
+ * markup under two names the header lists (headers.ts).
  */
 const ALLOWED = [window.location.origin, "https://apis.google.com"];
 
