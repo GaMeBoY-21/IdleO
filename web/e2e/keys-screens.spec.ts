@@ -335,7 +335,7 @@ test.describe("approving a CLI sign-in", () => {
     await fakeApi(page, login({ "/v1/cli-logins": { status: 503 } }));
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
     await expect(page.getByTestId("error")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("error").getByRole("button")).toBeVisible();
+    await expect(page.locator("main").getByRole("button")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "cli-login-error");
   });

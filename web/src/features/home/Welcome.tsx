@@ -41,12 +41,12 @@ function WelcomeCard() {
   };
 
   return (
-    <SignInFrame title={`Welcome to ${brand.name}`}>
-      <div className="flex flex-col gap-6">
-        <p className="text-body text-ink-subtle">
-          Run your code on idle gaming GPUs. Pay only for the minutes it runs.
-        </p>
-        <div className="min-h-6 text-card">
+    <SignInFrame
+      title={`Welcome to ${brand.name}`}
+      lede="Run your code on idle gaming GPUs. Pay only for the minutes it runs."
+    >
+      <>
+        <div className="flex min-h-12 items-center justify-center rounded-card border border-hairline bg-surface-1 px-4 text-center text-body">
           {wallet.data ? (
             wallet.data.availablePaise > 0 ? (
               <p>
@@ -57,20 +57,20 @@ function WelcomeCard() {
               <p className="text-ink-subtle">Your credit will show on your home screen.</p>
             )
           ) : (
-            <SkeletonLine size="card" width="w-3/4" />
+            <SkeletonLine size="body" width="w-3/4" />
           )}
         </div>
         <ol className="flex flex-col gap-4">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="flex gap-2">
+            <li key={step.title} className="flex gap-4">
               <span
                 aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface-3 text-small text-ink"
+                className="flex size-6 shrink-0 items-center justify-center rounded-full border border-hairline-strong text-caption font-medium text-ink-subtle"
               >
                 {index + 1}
               </span>
               <div>
-                <p className="text-card font-semibold">{step.title}</p>
+                <p className="text-body font-medium">{step.title}</p>
                 <p className="text-small text-ink-subtle">{step.detail}</p>
               </div>
             </li>
@@ -80,11 +80,11 @@ function WelcomeCard() {
           <Button block large data-testid="choose-what-to-run" onClick={() => leave("/book/")}>
             Choose what to run
           </Button>
-          <Button block large variant="quiet" data-testid="go-home" onClick={() => leave("/")}>
+          <Button block large variant="ghost" data-testid="go-home" onClick={() => leave("/")}>
             Go to your home
           </Button>
         </div>
-      </div>
+      </>
     </SignInFrame>
   );
 }

@@ -38,53 +38,67 @@ function Approval() {
 
   if (approve.isSuccess) {
     return (
-      <SignInFrame title="Signed in">
-        <div className="flex flex-col gap-4" data-testid="approved">
-          <Check aria-hidden="true" className="size-8 text-live" strokeWidth={1.75} />
-          <p className="text-body">You can close this tab. The command line has what it needs.</p>
-        </div>
+      <SignInFrame
+        title="Signed in"
+        lede={<span data-testid="approved">You can close this tab. The command line has what it needs.</span>}
+      >
+        <Check aria-hidden="true" className="size-8 self-center text-live" strokeWidth={1.75} />
       </SignInFrame>
     );
   }
   if (cancelled) {
     return (
-      <SignInFrame title="Not signed in">
-        <div className="flex flex-col gap-6" data-testid="not-approved">
-          <p className="text-body text-ink-subtle">
+      <SignInFrame
+        title="Not signed in"
+        lede={
+          <span data-testid="not-approved">
             Nothing was approved. The sign-in expires by itself in a few minutes.
-          </p>
-          <Link href="/" className={buttonClasses("ghost", true, true)}>
-            Back to IdleO
-          </Link>
-        </div>
+          </span>
+        }
+      >
+        <Link href="/" className={buttonClasses("secondary", true, true)}>
+          Back to IdleO
+        </Link>
       </SignInFrame>
     );
   }
   if (code === null || code === "") {
     return (
-      <SignInFrame title="Sign in the command line">
-        <p className="text-body text-ink-subtle" data-testid="no-code">
-          Run <span className="font-semibold">idleo login</span> in a terminal and open the link it prints.
-        </p>
-      </SignInFrame>
+      <SignInFrame
+        title="Sign in the command line"
+        lede={
+          <span data-testid="no-code">
+            Run <span className="font-semibold text-ink">idleo login</span> in a terminal and open the link it
+            prints.
+          </span>
+        }
+      />
     );
   }
   if (login.isError) {
     const gone = login.error instanceof ApiError && login.error.status === 404;
     return (
-      <SignInFrame title={gone ? "That sign-in has ended" : "We couldn't check that sign-in"}>
-        <div className="flex flex-col gap-4" data-testid={gone ? "ended" : "error"}>
-          <p className="text-body text-ink-subtle">
+      <SignInFrame
+        title={gone ? "That sign-in has ended" : "We couldn't check that sign-in"}
+        lede={
+          <span data-testid={gone ? "ended" : "error"}>
             {gone
               ? "It has expired, was already approved, or the code is wrong. Run idleo login again for a new one."
               : problemMessage(login.error)}
-          </p>
-          {!gone && (
-            <Button variant="ghost" large block onClick={() => void login.refetch()} busy={login.isFetching}>
-              Try again
-            </Button>
-          )}
-        </div>
+          </span>
+        }
+      >
+        {!gone && (
+          <Button
+            variant="secondary"
+            large
+            block
+            onClick={() => void login.refetch()}
+            busy={login.isFetching}
+          >
+            Try again
+          </Button>
+        )}
       </SignInFrame>
     );
   }
@@ -92,31 +106,30 @@ function Approval() {
   // still to come, and nothing moves when it arrives.
   const device = login.data?.deviceName;
   return (
-    <SignInFrame title="Sign in the command line?">
+    <SignInFrame
+      title="Sign in the command line?"
+      lede="A command line is asking to sign in as you. Check that this is the code your terminal shows. If it isn't, don't approve it."
+    >
       <div className="flex flex-col gap-6" aria-busy={device === undefined}>
-        <div className="flex flex-col gap-1">
-          <p className="text-body text-ink-subtle">
-            A command line is asking to sign in as you. Check that this is the code your terminal shows. If it
-            isn&apos;t, don&apos;t approve it.
+        <div className="flex flex-col items-center gap-2 rounded-card border border-hairline bg-surface-1 p-4 text-center">
+          <p
+            className="text-title tabular"
+            aria-label="The code to compare"
+            data-testid="code"
+            translate="no"
+          >
+            {code.toUpperCase()}
           </p>
           {device === undefined ? (
-            <div role="status" aria-label="Loading the sign-in">
-              <SkeletonLine size="body" width="w-1/2" />
+            <div role="status" aria-label="Loading the sign-in" className="w-1/2">
+              <SkeletonLine size="small" width="w-full" />
             </div>
           ) : (
-            <p className="truncate text-body font-semibold" title={device} data-testid="device">
+            <p className="max-w-full truncate text-small text-ink-subtle" title={device} data-testid="device">
               On {device}
             </p>
           )}
         </div>
-        <p
-          className="rounded-control bg-surface-2 p-6 text-title tabular"
-          aria-label="The code to compare"
-          data-testid="code"
-          translate="no"
-        >
-          {code.toUpperCase()}
-        </p>
         {approve.isError && <Banner tone="danger">{problemMessage(approve.error)}</Banner>}
         <div className="flex flex-col gap-2">
           <Button

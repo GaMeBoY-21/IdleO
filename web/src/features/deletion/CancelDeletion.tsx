@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, useSearch } from "wouter";
 import { useCancelByLink } from "@/api/privacy";
+import { buttonClasses } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { problemMessage } from "@/lib/problems";
@@ -25,25 +26,28 @@ export function CancelDeletion() {
   }, [mutate, requestId, token]);
 
   return (
-    <SignInFrame title={cancel.isSuccess ? "Your account stays" : "Keep my account"}>
+    <SignInFrame
+      title={cancel.isSuccess ? "Your account stays" : "Keep my account"}
+      lede={
+        cancel.isSuccess ? (
+          "We won't delete your account. Everything stays as it was."
+        ) : cancel.isError ? (
+          <span role="alert">{problemMessage(cancel.error)}</span>
+        ) : requestId === "" || token === "" ? (
+          <span role="alert">
+            That link isn&apos;t complete. Open it again from the email, or cancel in Account.
+          </span>
+        ) : undefined
+      }
+    >
       {cancel.isSuccess ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-body">We won&apos;t delete your account. Everything stays as it was.</p>
-          <Link href="/" className="text-small underline">
-            Go to IdleO
-          </Link>
-        </div>
+        <Link href="/" className={buttonClasses("primary", true, true)}>
+          Go to IdleO
+        </Link>
       ) : cancel.isError || requestId === "" || token === "" ? (
-        <div className="flex flex-col gap-4">
-          <p role="alert" className="text-body">
-            {cancel.isError
-              ? problemMessage(cancel.error)
-              : "That link isn't complete. Open it again from the email, or cancel in Account."}
-          </p>
-          <Link href="/account/delete/" className="text-small underline">
-            Cancel in Account
-          </Link>
-        </div>
+        <Link href="/account/delete/" className={buttonClasses("primary", true, true)}>
+          Cancel in Account
+        </Link>
       ) : (
         <div className="flex flex-col gap-4" role="status" aria-label="Cancelling">
           <Skeleton className="h-12 w-full" />

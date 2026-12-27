@@ -2,7 +2,8 @@ import { Link, useSearch } from "wouter";
 import { useConfirmDeletion, useDeletion } from "@/api/privacy";
 import { useMe } from "@/api/queries";
 import { RequireAuth } from "@/components/shell/RequireAuth";
-import { Button } from "@/components/ui/Button";
+import { Banner } from "@/components/ui/Banner";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { problemMessage } from "@/lib/problems";
@@ -34,28 +35,34 @@ function ConfirmStep() {
   const scheduled = standing.data?.request?.state === "scheduled" ? standing.data.request : null;
 
   return (
-    <SignInFrame title={scheduled ? "Your account will be deleted" : "Confirm deleting your account"}>
-      {scheduled?.deleteAfter ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-body">
+    <SignInFrame
+      title={scheduled ? "Your account will be deleted" : "Confirm deleting your account"}
+      lede={
+        scheduled?.deleteAfter ? (
+          <>
             On {formatDay(scheduled.deleteAfter)} we delete your account. Until then you can cancel, in
             Account or with the link in the email we just sent.
-          </p>
-          <Link href="/account/delete/" className="text-small underline">
-            Back to your account
-          </Link>
-        </div>
+          </>
+        ) : standing.isPending ? undefined : (
+          <>
+            Once you confirm, we wait {standing.data?.waitingDays ?? 7} days, then delete your account. You
+            can cancel any time until then.
+          </>
+        )
+      }
+    >
+      {scheduled?.deleteAfter ? (
+        <Link href="/account/delete/" className={buttonClasses("secondary", true, true)}>
+          Back to your account
+        </Link>
       ) : standing.isPending ? (
         <div className="flex flex-col gap-4" role="status" aria-label="Loading">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-10 pointer-coarse:h-touch w-full" />
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          <p className="text-body text-ink-subtle">
-            Once you confirm, we wait {standing.data?.waitingDays ?? 7} days, then delete your account. You
-            can cancel any time until then.
-          </p>
+        <div className="flex flex-col gap-2">
+          {confirm.isError && <Banner tone="danger">{problemMessage(confirm.error)}</Banner>}
           <Button
             variant="danger"
             solid
@@ -68,10 +75,7 @@ function ConfirmStep() {
           >
             Confirm: delete my account
           </Button>
-          <p role="alert" className="min-h-4.5 text-caption text-danger">
-            {confirm.isError ? problemMessage(confirm.error) : undefined}
-          </p>
-          <Link href="/" className="text-small underline">
+          <Link href="/" className={buttonClasses("ghost", true, true)}>
             Keep my account
           </Link>
         </div>

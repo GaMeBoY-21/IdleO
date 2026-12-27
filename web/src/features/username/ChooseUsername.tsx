@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useMe } from "@/api/queries";
 import { normalised, SHORTEST, useChooseUsername, useUsernameCheck } from "@/api/usernames";
-import { signOut, useAuth } from "@/auth";
+import { useAuth } from "@/auth";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { destinationAfterSignIn } from "@/features/after-sign-in";
+import { SignedInAs } from "@/features/sign-in/SignedInAs";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
@@ -58,21 +59,19 @@ function UsernameStep() {
   const refused = choose.isError ? problemMessage(choose.error) : undefined;
 
   return (
-    <SignInFrame title="Choose a username">
-      <p className="mb-2 text-body text-ink-subtle">This is how you appear in messages, as @username.</p>
-      <p className="mb-8 text-small text-ink-subtle">
-        Others you rent with will see this. Don&apos;t use your real name.
-      </p>
+    <SignInFrame
+      title="Choose a username"
+      lede="This is how you appear in messages, as @username. Others you rent with will see this, so don't use your real name."
+    >
       {me.isPending ? (
-        <div className="flex flex-col gap-2" role="status" aria-label="Loading">
-          <Skeleton className="h-control pointer-coarse:h-touch w-full" />
-          <div className="h-4.5" />
+        <div className="flex flex-col gap-4" role="status" aria-label="Loading">
+          <Skeleton className="mt-6 h-10 pointer-coarse:h-touch w-full" />
           <Skeleton className="h-10 pointer-coarse:h-touch w-full" />
         </div>
       ) : (
         <form
           noValidate
-          className="flex flex-col gap-6"
+          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (name.length < SHORTEST || choose.isPending) {
@@ -96,6 +95,8 @@ function UsernameStep() {
           />
           <Button
             type="submit"
+            large
+            block
             data-testid="use-this-username"
             busy={choose.isPending}
             disabled={check.answer !== undefined && check.answer.status !== "available"}
@@ -104,12 +105,7 @@ function UsernameStep() {
           </Button>
         </form>
       )}
-      <p className="mt-6 text-caption text-ink-subtle">
-        {email ? `Signed in as ${email}. ` : ""}
-        <button type="button" className="min-h-touch underline" onClick={() => void signOut()}>
-          Sign out
-        </button>
-      </p>
+      <SignedInAs email={email} />
     </SignInFrame>
   );
 }

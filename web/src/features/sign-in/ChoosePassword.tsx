@@ -37,7 +37,6 @@ export function ChoosePassword({ onDone }: { onDone: () => void }) {
     <SignInFrame
       title="Choose a password"
       lede="Next time, sign in with your email and this password. A code sent to your email works too."
-      plain
     >
       <div className="flex flex-col gap-2" data-testid="choose-password">
         <Suspense fallback={<FormSkeleton />}>
@@ -57,10 +56,12 @@ export function ChoosePassword({ onDone }: { onDone: () => void }) {
 
 function FormSkeleton() {
   return (
-    <div className="flex flex-col gap-2" role="status" aria-label="Loading the password form">
-      <SkeletonLine size="small" width="w-1/3" />
-      <div className="h-control pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
-      <div className="min-h-4.5" />
+    <div className="flex flex-col gap-4" role="status" aria-label="Loading the password form">
+      <div className="field">
+        <SkeletonLine size="small" width="w-1/3" />
+        <div className="h-10 pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
+        <SkeletonLine size="caption" width="w-1/3" />
+      </div>
       <div className="h-10 pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
     </div>
   );

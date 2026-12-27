@@ -62,10 +62,10 @@ export function FinishSignIn() {
 
   if (step.kind === "needs-email") {
     return (
-      <SignInFrame title="Confirm your email">
-        <p className="mb-8 text-body text-ink-subtle">
-          You opened the link on a different device or browser. Enter the address it was sent to.
-        </p>
+      <SignInFrame
+        title="Confirm your email"
+        lede="You opened the link on a different device or browser. Enter the address it was sent to."
+      >
         <LazyEmailForm label="Email" submit="Sign in" onSubmit={({ email }) => finish(email)} />
       </SignInFrame>
     );
@@ -78,12 +78,10 @@ export function FinishSignIn() {
   if (step.kind === "failed") {
     return (
       <SignInFrame title="That link didn't work">
-        <div className="flex flex-col gap-6">
-          <Banner tone="danger">{step.message}</Banner>
-          <Link href="/sign-in/" className={buttonClasses("primary", true, true)}>
-            Sign in again
-          </Link>
-        </div>
+        <Banner tone="danger">{step.message}</Banner>
+        <Link href="/sign-in/" className={buttonClasses("primary", true, true)}>
+          Sign in again
+        </Link>
       </SignInFrame>
     );
   }
@@ -93,7 +91,7 @@ export function FinishSignIn() {
       <p className="sr-only" role="status">
         Signing you in
       </p>
-      <Skeleton className="h-touch w-full" />
+      <Skeleton className="h-10 w-full" />
     </SignInFrame>
   );
 }

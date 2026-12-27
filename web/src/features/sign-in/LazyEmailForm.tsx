@@ -14,7 +14,9 @@ export function LazyEmailForm(props: ComponentProps<typeof Form>) {
     const frame = requestAnimationFrame(() => setPainted(true));
     return () => cancelAnimationFrame(frame);
   }, []);
-  const skeleton = <EmailFormSkeleton password={props.onForgot !== undefined} />;
+  const skeleton = (
+    <EmailFormSkeleton password={props.onForgot !== undefined} others={Boolean(props.children)} />
+  );
   if (!painted) {
     return skeleton;
   }
@@ -25,8 +27,8 @@ export function LazyEmailForm(props: ComponentProps<typeof Form>) {
   );
 }
 
-/** Label, input and the buttons: the form's own heights, with a password's or without. */
-function EmailFormSkeleton({ password }: { password: boolean }) {
+/** Label, input and the buttons: the form's own heights, with a password's or without, and with other ways in or not. */
+function EmailFormSkeleton({ password, others }: { password: boolean; others: boolean }) {
   // The large button's height as drawn (Button's min-h-10): 40 px, 44 on a touch screen.
   const button = (
     <div className="h-10 pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
@@ -34,7 +36,7 @@ function EmailFormSkeleton({ password }: { password: boolean }) {
   const field = (
     <div className="field">
       <SkeletonLine size="small" width="w-1/6" />
-      <div className="h-control pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
+      <div className="h-10 pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
     </div>
   );
   return (
@@ -42,12 +44,7 @@ function EmailFormSkeleton({ password }: { password: boolean }) {
       {field}
       {password && field}
       {button}
-      {password && (
-        <>
-          {button}
-          <div className="h-control pointer-coarse:h-touch" />
-        </>
-      )}
+      {(password || others) && button}
     </div>
   );
 }

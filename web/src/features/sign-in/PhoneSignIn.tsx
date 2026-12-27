@@ -24,8 +24,8 @@ export function PhoneSignIn() {
     return (
       <div className="flex flex-col gap-4" role="status" aria-label="Loading phone sign-in">
         <SkeletonLine size="small" width="w-1/4" />
-        <div className="h-control pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
-        <div className="h-control pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
+        <div className="h-10 pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
+        <div className="h-10 pointer-coarse:h-touch rounded-control border border-hairline bg-surface-1" />
       </div>
     );
   }

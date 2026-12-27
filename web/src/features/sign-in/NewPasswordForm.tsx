@@ -59,7 +59,7 @@ export function NewPasswordForm({
     <form
       noValidate
       data-testid="new-password-form"
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void submitted();

@@ -133,7 +133,7 @@ export function SignIn() {
 
   if (choosing) {
     return (
-      <Suspense fallback={<SignInFrame title="Choose a password" plain children={null} />}>
+      <Suspense fallback={<SignInFrame title="Choose a password" />}>
         <ChoosePassword
           onDone={() =>
             void destinationAfterSignIn(client, next).then((to) => navigate(to, { replace: true }))
@@ -145,7 +145,7 @@ export function SignIn() {
 
   if (sent) {
     return (
-      <SignInFrame title="Check your email" plain back>
+      <SignInFrame title="Check your email" back>
         <Suspense fallback={<div className="min-h-64" role="status" aria-label="Loading the code's form" />}>
           <CodeForm
             email={sent.email}
@@ -171,6 +171,12 @@ export function SignIn() {
     );
   }
 
+  const byPhone = PHONE && codeFor !== "forgot" && check !== "email" && (
+    <Button variant="secondary" large block onClick={() => setPhone(true)}>
+      <Smartphone aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      Phone number
+    </Button>
+  );
   const nextPart = next === null ? "" : `next=${encodeURIComponent(next)}`;
   return (
     <SignInFrame
@@ -178,10 +184,9 @@ export function SignIn() {
       lede={
         codeFor === "forgot" ? <>We&apos;ll email you a code. Then you choose a new password.</> : <Lede />
       }
-      plain
       back
     >
-      <div className="flex flex-col gap-6">
+      <>
         {check === "email" && (
           <Banner tone="warning">
             That number hadn&apos;t signed in for a while, so it may have a new owner. Continue with a code
@@ -251,7 +256,9 @@ export function SignIn() {
                     await sendCode(email);
                   }
                 }}
-              />
+              >
+                {byPhone}
+              </LazyEmailForm>
             ) : (
               <LazyEmailForm
                 key="code"
@@ -259,17 +266,13 @@ export function SignIn() {
                 submit="Email me a code"
                 defaultEmail={typed}
                 onSubmit={({ email }) => sendCode(email)}
-              />
+              >
+                {byPhone}
+              </LazyEmailForm>
             )}
             {picked !== null && (
               <Button variant="ghost" large block onClick={() => pick(null)}>
                 Use a password instead
-              </Button>
-            )}
-            {PHONE && codeFor !== "forgot" && check !== "email" && (
-              <Button variant="secondary" large block onClick={() => setPhone(true)}>
-                <Smartphone aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                Use a phone number
               </Button>
             )}
           </div>
@@ -291,7 +294,7 @@ export function SignIn() {
             </Link>
           </p>
         )}
-        <p className="text-center text-caption text-ink-subtle">
+        <p className="text-center text-caption text-balance text-ink-subtle">
           By continuing you agree to the{" "}
           <a href={siteLink("/terms/")} className="underline">
             terms
@@ -309,7 +312,7 @@ export function SignIn() {
             Local sign-in: any @example.com address works, and its codes arrive in Mailpit.
           </p>
         )}
-      </div>
+      </>
     </SignInFrame>
   );
 }

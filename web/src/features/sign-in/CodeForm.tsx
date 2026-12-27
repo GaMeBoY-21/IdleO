@@ -90,7 +90,7 @@ export function CodeForm({
     <form
       noValidate
       data-testid="code-form"
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void confirm();

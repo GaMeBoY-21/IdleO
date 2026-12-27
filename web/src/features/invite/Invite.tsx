@@ -2,10 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useMe } from "@/api/queries";
-import { signOut, useAuth } from "@/auth";
+import { useAuth } from "@/auth";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { destinationAfterSignIn } from "@/features/after-sign-in";
+import { SignedInAs } from "@/features/sign-in/SignedInAs";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { CodeForm } from "./CodeForm";
 import { useTitle } from "@/lib/title";
@@ -43,29 +44,23 @@ function InviteStep() {
   }, [me.data?.status]);
 
   return (
-    <SignInFrame title="Enter your invite code">
-      <p className="mb-8 text-body text-ink-subtle">
-        IdleO is open by invitation for now. Enter the code you were given to carry on.
-      </p>
+    <SignInFrame
+      title="Enter your invite code"
+      lede="IdleO is open by invitation for now. Enter the code you were given to carry on."
+    >
       {me.isPending ? (
-        <div className="flex flex-col gap-2" role="status" aria-label="Loading">
-          <Skeleton className="h-control pointer-coarse:h-touch w-full" />
-          <div className="h-4.5" />
+        <div className="flex flex-col gap-4" role="status" aria-label="Loading">
+          <Skeleton className="mt-6 h-10 pointer-coarse:h-touch w-full" />
           <Skeleton className="h-10 pointer-coarse:h-touch w-full" />
         </div>
       ) : (
         <CodeForm onDone={leave} />
       )}
-      <p className="mt-6 text-small text-ink-subtle">
+      <p className="text-center text-small text-balance text-ink-subtle">
         Were you sent a link? Open it again in this browser. Without a link or a code, ask the person who
         invited you.
       </p>
-      <p className="mt-4 text-caption text-ink-subtle">
-        {email ? `Signed in as ${email}. ` : ""}
-        <button type="button" className="underline" onClick={() => void signOut()}>
-          Sign out
-        </button>
-      </p>
+      <SignedInAs email={email} />
     </SignInFrame>
   );
 }

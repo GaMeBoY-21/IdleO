@@ -4,7 +4,7 @@ import { useLocation, useSearch } from "wouter";
 import { useAcceptNotices } from "@/api/account";
 import { useMarkets, useSaveRegion } from "@/api/markets";
 import { useMe } from "@/api/queries";
-import { signOut, useAuth } from "@/auth";
+import { useAuth } from "@/auth";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Inputs";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { config } from "@/config";
 import { destinationAfterSignIn } from "@/features/after-sign-in";
 import { NotOpenYet } from "@/features/region/NotOpenYet";
+import { SignedInAs } from "@/features/sign-in/SignedInAs";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { browserTimeZone, countryName, likelyCountry } from "@/lib/countries";
 import { problemMessage } from "@/lib/problems";
@@ -104,12 +105,14 @@ function AgreeStep() {
       : undefined;
 
   return (
-    <SignInFrame title="Before you start">
-      <p className="mb-8 text-body text-ink-subtle">
-        {changed
+    <SignInFrame
+      title="Before you start"
+      lede={
+        changed
           ? "Our Terms or Privacy notice changed since you last agreed. Read them, then agree to carry on."
-          : "Read our Terms and Privacy notice. You need to agree to them to use IdleO."}
-      </p>
+          : "Read our Terms and Privacy notice. You need to agree to them to use IdleO."
+      }
+    >
       {closed ? (
         <div className="flex flex-col gap-6">
           <NotOpenYet key={country} country={country} side={side} email={email} />
@@ -122,7 +125,6 @@ function AgreeStep() {
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-touch w-full" />
           <Skeleton className="h-touch w-full" />
-          <div className="h-4.5" />
           <Skeleton className="h-10 pointer-coarse:h-touch w-full" />
         </div>
       ) : (
@@ -153,14 +155,12 @@ function AgreeStep() {
               Privacy notice
             </a>
           </Tick>
-          {askAge ? (
+          {askAge && (
             <Tick checked={adult} onChange={setAdult} testId="agree-age">
               I&apos;m {notices?.minimumAge ?? 18} or older
             </Tick>
-          ) : (
-            <div className="h-touch" aria-hidden="true" />
           )}
-          <p role="alert" className="min-h-4.5 text-caption text-danger">
+          <p role="alert" className={error ? "appear text-caption text-danger" : "sr-only"}>
             {error}
           </p>
           <Button type="submit" large block data-testid="agree" busy={accept.isPending}>
@@ -168,12 +168,7 @@ function AgreeStep() {
           </Button>
         </form>
       )}
-      <p className="mt-6 text-caption text-ink-subtle">
-        {email ? `Signed in as ${email}. ` : ""}
-        <button type="button" className="underline" onClick={() => void signOut()}>
-          Sign out
-        </button>
-      </p>
+      <SignedInAs email={email} />
     </SignInFrame>
   );
 }
@@ -201,11 +196,11 @@ function Tick({
   testId: string;
 }) {
   return (
-    <label className="flex min-h-touch cursor-pointer items-center gap-2 text-body">
+    <label className="flex min-h-control cursor-pointer items-center gap-2 text-body pointer-coarse:min-h-touch">
       <input
         type="checkbox"
         data-testid={testId}
-        className="size-5 shrink-0 cursor-pointer accent-volt"
+        className="size-4 shrink-0 cursor-pointer accent-volt pointer-coarse:size-5"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />

@@ -6,11 +6,15 @@ import { useTitle } from "@/lib/title";
 export function ErrorPage({ reset }: { reset: () => void }) {
   useTitle("Something went wrong");
   return (
-    <SignInFrame title="Something went wrong">
-      <p className="mb-8 text-body text-ink-subtle" data-testid="crash">
-        This page hit a problem it couldn&apos;t recover from. Try again; if it keeps happening, reload the
-        page.
-      </p>
+    <SignInFrame
+      title="Something went wrong"
+      lede={
+        <span data-testid="crash">
+          This page hit a problem it couldn&apos;t recover from. Try again; if it keeps happening, reload the
+          page.
+        </span>
+      }
+    >
       <Button block large onClick={reset}>
         Try again
       </Button>

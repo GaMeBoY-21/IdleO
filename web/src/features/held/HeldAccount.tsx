@@ -29,7 +29,7 @@ export function HeldShell({ children }: { children: ReactNode }) {
               <Wordmark className="text-section" />
             </Link>
           </div>
-          <div className="w-sidebar">
+          <div className="max-w-sidebar">
             <UserMenuButton />
           </div>
         </div>
@@ -58,7 +58,7 @@ export function HeldAccount() {
             about you, delete your account, and write to us. If you think this is a mistake, write to us and
             say so.
           </p>
-          <div className="flex flex-col gap-2 md:flex-row">
+          <div className="flex flex-col gap-2 md:flex-row md:*:w-auto">
             <Link href="/account/help/" className={buttonClasses("primary", true)}>
               Write to us
             </Link>

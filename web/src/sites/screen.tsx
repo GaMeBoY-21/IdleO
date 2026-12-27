@@ -63,7 +63,7 @@ export function SignedOutScreen({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <SignInFrame title="">
-          <Skeleton className="h-touch w-full" />
+          <Skeleton className="h-10 w-full" />
         </SignInFrame>
       }
     >

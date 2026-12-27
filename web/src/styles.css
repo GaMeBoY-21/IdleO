@@ -261,6 +261,49 @@
 .switch-knob {
   @apply pointer-events-none absolute start-1 size-4 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-5 peer-checked:bg-canvas pointer-coarse:size-5;
 }
+/* A signed-out screen (features/sign-in/SignInFrame.tsx): one column down the middle, its top the same distance from the
+   window's on every screen, so nothing jumps from one step to the next. */
+.signed-out {
+  @apply mx-auto flex flex-col gap-6 pb-12 text-ink;
+  width: min(var(--container-signin), 100% - 2rem);
+  padding-block-start: clamp(1.5rem, 10dvh, 8rem);
+  /* The wordmark. */
+  > :first-child {
+    @apply flex min-h-touch items-center self-center;
+  }
+  > header {
+    @apply mb-2 flex flex-col items-center gap-2 text-center;
+    > p {
+      @apply text-body text-balance text-ink-subtle;
+    }
+  }
+  /* The code's form says first where it was sent. */
+  form > p:first-child {
+    @apply text-center text-balance;
+  }
+  /* One height down the column: a field, a choice and a button. */
+  .field-control:not(textarea) {
+    @apply min-h-10 pointer-coarse:min-h-touch;
+  }
+}
+/* A password's two small buttons: "Show" in the field's end, and "Forgot your password?" on its label's line. */
+.password {
+  @apply relative;
+  .field-control {
+    padding-inline-end: 3.75rem;
+  }
+}
+.password-show {
+  @apply absolute end-0 flex min-h-control items-center px-button text-caption text-ink-subtle hover:text-ink pointer-coarse:min-h-touch;
+  /* Under its label's line and the gap a field has. */
+  top: calc(1lh + 0.375rem);
+  .signed-out & {
+    @apply min-h-10 pointer-coarse:min-h-touch;
+  }
+}
+.password-forgot {
+  @apply absolute end-0 top-0 text-small text-ink-subtle underline-offset-4 hover:text-ink hover:underline;
+}
 /* What a screen in every shell wears, kept here rather than in its script (scripts/first-load.ts). */
 .toasts {
   @apply pointer-events-none fixed inset-x-4 bottom-24 z-toast flex flex-col items-center gap-2 md:bottom-8;

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod/mini";
@@ -30,6 +31,7 @@ export function EmailForm({
   defaultEmail,
   onForgot,
   onInstead,
+  children,
 }: {
   label: string;
   submit: string;
@@ -39,6 +41,8 @@ export function EmailForm({
   onForgot?: (email: string) => void;
   /** A code in place of the password, with the address typed so far, checked: undefined when it isn't one yet. */
   onInstead?: (email: string | undefined) => Promise<void>;
+  /** Another way in, sharing the row under the button. */
+  children?: ReactNode;
 }) {
   const password = onForgot !== undefined;
   const form = useForm<EmailValues>({
@@ -66,32 +70,37 @@ export function EmailForm({
           label="Password"
           autoComplete="current-password"
           error={form.formState.errors.password?.message}
+          beside={
+            <button
+              type="button"
+              data-testid="forgot-password"
+              className="password-forgot"
+              onClick={() => onForgot(form.getValues("email"))}
+            >
+              Forgot your password?
+            </button>
+          }
           {...form.register("password")}
         />
       )}
       <Button type="submit" large block busy={form.formState.isSubmitting}>
         {submit}
       </Button>
-      {onInstead && (
-        <Button
-          variant="secondary"
-          large
-          block
-          data-testid="code-instead"
-          onClick={() => void onInstead(typed())}
-        >
-          Email me a code instead
-        </Button>
-      )}
-      {onForgot && (
-        <Button
-          variant="ghost"
-          block
-          data-testid="forgot-password"
-          onClick={() => onForgot(form.getValues("email"))}
-        >
-          Forgot your password?
-        </Button>
+      {(onInstead || children) && (
+        <div className="flex gap-2">
+          {onInstead && (
+            <Button
+              variant="secondary"
+              large
+              block
+              data-testid="code-instead"
+              onClick={() => void onInstead(typed())}
+            >
+              Email me a code
+            </Button>
+          )}
+          {children}
+        </div>
       )}
     </form>
   );

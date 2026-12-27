@@ -54,7 +54,7 @@ export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me)
   return (
     <form
       noValidate
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

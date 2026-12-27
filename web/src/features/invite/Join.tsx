@@ -35,11 +35,10 @@ export function Join() {
   }
   // While sign-in is being restored the invitation shows already, as the built page has it: most who come are new.
   return code === null && auth.status === "signed-out" ? (
-    <SignInFrame title="This invite link isn't complete">
-      <p className="text-body text-ink-subtle">
-        Part of it is missing. Open the link again from the message you were sent, or ask the person who
-        invited you for a new one.
-      </p>
+    <SignInFrame
+      title="This invite link isn't complete"
+      lede="Part of it is missing. Open the link again from the message you were sent, or ask the person who invited you for a new one."
+    >
       <Link href="/sign-in/" className={buttonClasses("secondary", true, true)}>
         Sign in without it
       </Link>
@@ -52,7 +51,7 @@ export function Join() {
       <Link href="/sign-in/?start=1" data-testid="join" className={buttonClasses("primary", true, true)}>
         Create your account
       </Link>
-      <p className="text-small text-ink-subtle">
+      <p className="text-center text-small text-balance text-ink-subtle">
         Your invite is used by itself once you&apos;ve signed in. Sign in with this browser, within a day.
       </p>
     </SignInFrame>
@@ -93,10 +92,14 @@ function SignedIn() {
     );
   }
   return isIn ? (
-    <SignInFrame title="You're already in">
-      <p className="text-body text-ink-subtle" data-testid="already-in">
-        Your account doesn&apos;t need another invite, so opening this link used nothing up.
-      </p>
+    <SignInFrame
+      title="You're already in"
+      lede={
+        <span data-testid="already-in">
+          Your account doesn&apos;t need another invite, so opening this link used nothing up.
+        </span>
+      }
+    >
       <Button block large onClick={() => navigate(next, { replace: true })}>
         Carry on
       </Button>
