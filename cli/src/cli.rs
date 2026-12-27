@@ -31,8 +31,8 @@ pub enum Command {
     Credit(CreditArgs),
     /// What you can run, and what each takes.
     Templates(TemplatesArgs),
-    /// What GPUs are free now, by memory.
-    Gpus,
+    /// The GPUs online now, one laptop a line: its price, speed and reliability, and the id that rents it.
+    Gpus(GpusArgs),
     /// What a booking would hold and cost now, without booking it.
     Quote(BookingArgs),
     /// Book a GPU for a template, then follow it until it ends.
@@ -123,6 +123,47 @@ pub enum TemplatesCommand {
     },
 }
 
+#[derive(Debug, Args)]
+pub struct GpusArgs {
+    /// Only the ones free now.
+    #[arg(long)]
+    pub free: bool,
+    /// Only the ones that can run this template (see `templates`).
+    #[arg(long = "for", value_name = "TEMPLATE")]
+    pub template: Option<String>,
+    /// Only this GPU, like "RTX 4060 Laptop GPU".
+    #[arg(long, value_name = "NAME")]
+    pub model: Option<String>,
+    /// At least this much GPU memory, like 12GB.
+    #[arg(long, value_name = "SIZE")]
+    pub gpu_memory: Option<String>,
+    /// At most this price an hour, in your currency.
+    #[arg(long, value_name = "AMOUNT")]
+    pub max_price: Option<String>,
+    /// What comes first: the best match, the lowest price, the fastest, the most speed for the price, the most memory or the
+    /// most reliable.
+    #[arg(long, value_enum, default_value = "best", value_name = "ORDER")]
+    pub sort: GpuOrder,
+}
+
+/// What comes first in `gpus`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum GpuOrder {
+    Best,
+    Price,
+    Fastest,
+    Value,
+    Memory,
+    Reliable,
+}
+
+/// What becomes of a job whose laptop goes offline (`--if-lost`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum IfLost {
+    Move,
+    Stop,
+}
+
 /// What to book: the same for `run` and `quote`.
 #[derive(Debug, Args)]
 pub struct BookingArgs {
@@ -144,6 +185,17 @@ pub struct BookingArgs {
     /// The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out.
     #[arg(long, value_name = "AMOUNT")]
     pub max_price: Option<String>,
+    /// The GPU to rent, by its id from `gpus`: that laptop or none, never another in its place. Left out, we pick the best
+    /// one free.
+    #[arg(long, value_name = "GPU_ID", requires = "gpu_price", conflicts_with = "max_price")]
+    pub gpu: Option<String>,
+    /// The price an hour you saw for `--gpu`. If it has changed, nothing is booked and you're told the new one.
+    #[arg(long, value_name = "AMOUNT", requires = "gpu")]
+    pub gpu_price: Option<String>,
+    /// If the laptop goes offline: `move`, the default, carries on on a similar one at the same price or less; `stop` ends
+    /// there and keeps what was saved.
+    #[arg(long, value_enum, value_name = "WHAT")]
+    pub if_lost: Option<IfLost>,
     /// GPU memory, like 12GB, when the template asks.
     #[arg(long, value_name = "SIZE")]
     pub gpu_memory: Option<String>,

@@ -57,6 +57,8 @@ pub struct Registry {
     events: broadcast::Sender<String>,
     /// Goes up when downloads are to stop.
     pulls: watch::Sender<u64>,
+    /// Turned true to end a speed measurement under way.
+    speed_stop: watch::Sender<bool>,
 }
 
 /// One attempt as the runner holds it.
@@ -224,6 +226,7 @@ impl Registry {
             entries: Mutex::new(BTreeMap::new()),
             events,
             pulls: watch::channel(0).0,
+            speed_stop: watch::channel(false).0,
         })
     }
 
@@ -286,6 +289,8 @@ impl Registry {
         {
             return Err(Failure::new(code::BAD_REQUEST, "the start lacks a session, an attempt, a runtime or a lease"));
         }
+        // The GPU is the job's from now on.
+        self.cancel_speed();
         let now = self.clock.now();
         let (stop, stop_rx) = watch::channel(None);
         let entry = Arc::new(Entry {
@@ -421,6 +426,27 @@ impl Registry {
         }
     }
 
+    /// How fast the GPU calculates in `image`. Only while no session runs: one that starts ends it.
+    ///
+    /// # Errors
+    /// Why it wasn't measured.
+    pub async fn measure_speed(&self, image: &str) -> Result<jobcore::protocol::GpuSpeed, Failure> {
+        let refused = |why: String| Failure::new(code::BAD_REQUEST, why);
+        container::check_image(image).map_err(|r| refused(r.0))?;
+        // Listening first, so a session that starts between the two lines still ends it.
+        self.speed_stop.send_replace(false);
+        let stop = self.speed_stop.subscribe();
+        if self.entries().values().any(|entry| entry.state().ended.is_none()) {
+            return Err(refused("a session is running".to_owned()));
+        }
+        self.machine.measure_speed(image, stop).await.map_err(refused)
+    }
+
+    /// Ends a speed measurement under way.
+    pub fn cancel_speed(&self) {
+        self.speed_stop.send_replace(true);
+    }
+
     /// The self-test's checks.
     pub async fn self_check(&self, cuda_image: Option<&str>, quick: bool) -> Vec<Check> {
         self.machine.self_check(cuda_image, quick).await
@@ -448,6 +474,14 @@ impl Registry {
             Request::Forget { session, attempt } => done(self.forget(&session, attempt)),
             Request::SelfCheck { cuda_image, quick } => {
                 Outcome::Ok(Answer::SelfCheck { checks: self.self_check(cuda_image.as_deref(), quick).await })
+            }
+            Request::MeasureSpeed { image } => match self.measure_speed(&image).await {
+                Ok(speed) => Outcome::Ok(Answer::Speed(speed)),
+                Err(failure) => Outcome::Err(failure),
+            },
+            Request::CancelSpeed => {
+                self.cancel_speed();
+                Outcome::Ok(Answer::Done)
             }
             Request::Blocklist { file, signature } => match self.machine.set_blocklist(&file, &signature) {
                 Ok(version) => Outcome::Ok(Answer::Blocklist { version }),

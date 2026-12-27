@@ -38,6 +38,7 @@ class HostAgentReportService implements HostAgentReports {
     private final SelfTestRuns runs;
     private final IdGenerator ids;
     private final HostScoreService scores;
+    private final GpuSpeeds gpuSpeeds;
 
     HostAgentReportService(
             JdbcClient jdbc,
@@ -47,7 +48,9 @@ class HostAgentReportService implements HostAgentReports {
             HostMetrics metrics,
             SelfTestRuns runs,
             IdGenerator ids,
-            HostScoreService scores) {
+            HostScoreService scores,
+            GpuSpeeds gpuSpeeds) {
+        this.gpuSpeeds = gpuSpeeds;
         this.scores = scores;
         this.metrics = metrics;
         this.runs = runs;
@@ -108,6 +111,9 @@ class HostAgentReportService implements HostAgentReports {
         if (selfTest.runId() != null) {
             runs.finished(hostId, selfTest.runId(), selfTest.passed(), selfTest.checks());
         }
+        if (selfTest.gpuSpeed() != null) {
+            gpuSpeeds.measured(hostId, selfTest.gpuSpeed());
+        }
         scores.refresh(hostId);
         metrics.selfTest(selfTest);
         if (!selfTest.passed() || !settings.autoActivate()) {
@@ -165,6 +171,7 @@ class HostAgentReportService implements HostAgentReports {
                 .param("now", now)
                 .param("hostId", hostId)
                 .update();
+        recordMachine(hostId, hello.machine(), now);
         for (var gpu : hello.gpus()) {
             jdbc.sql("""
                             insert into hosts.host_gpus
@@ -195,6 +202,33 @@ class HostAgentReportService implements HostAgentReports {
                 .param("now", now)
                 .param("hostId", hostId)
                 .param("reported", hello.gpus().stream().map(ReportedGpu::uuid).toArray(String[]::new))
+                .update();
+    }
+
+    /** What it said last; an app that says nothing about it (one rolled back) leaves nothing old standing. */
+    private void recordMachine(UUID hostId, HostAgentReports.@Nullable Machine machine, Timestamp now) {
+        if (machine == null) {
+            jdbc.sql("delete from hosts.machines where host_id = :hostId")
+                    .param("hostId", hostId)
+                    .update();
+            return;
+        }
+        jdbc.sql("""
+                        insert into hosts.machines
+                            (host_id, cpu_name, cpu_cores, memory_mb, disk_mb, job_memory_mb, reported_at)
+                        values (:hostId, :cpu, :cores, :memory, :disk, :jobMemory, :now)
+                        on conflict (host_id) do update
+                        set cpu_name = excluded.cpu_name, cpu_cores = excluded.cpu_cores, memory_mb = excluded.memory_mb,
+                            disk_mb = excluded.disk_mb, job_memory_mb = excluded.job_memory_mb,
+                            reported_at = excluded.reported_at
+                        """)
+                .param("hostId", hostId)
+                .param("cpu", machine.cpuName())
+                .param("cores", machine.cpuCores())
+                .param("memory", machine.memoryMb())
+                .param("disk", machine.diskMb())
+                .param("jobMemory", machine.jobMemoryMb())
+                .param("now", now)
                 .update();
     }
 

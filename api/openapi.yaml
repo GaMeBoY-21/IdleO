@@ -2227,6 +2227,40 @@ paths:
         idToken: []
       tags:
       - adminHostEarnings
+  /admin/v1/hosts/{id}/gpu-speed:
+    post:
+      operationId: adminHostsGpuSpeed
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GpuSpeedDecision"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminHost"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminHosts
   /admin/v1/hosts/{id}/history:
     get:
       operationId: adminHostHistoryHistory
@@ -8511,6 +8545,211 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerEarnings
+  /v1/gpu-wait:
+    delete:
+      operationId: gpuWaitDelete
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - gpuWait
+    get:
+      operationId: gpuWaitGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GpuWaitResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - gpuWait
+    put:
+      operationId: gpuWaitPut
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GpuWaitRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GpuWaitResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - gpuWait
+  /v1/gpus:
+    get:
+      operationId: gpusList
+      parameters:
+      - in: query
+        name: free
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: model
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: minGpuMemoryMb
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - in: query
+        name: maxPricePerHour
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      - in: query
+        name: reliability
+        required: false
+        schema:
+          type: string
+          enum:
+          - good
+          - fair
+          - new
+      - in: query
+        name: minDownloadKbps
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - in: query
+        name: minCpuCores
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - in: query
+        name: minMemoryMb
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - in: query
+        name: minFreeDiskMb
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - in: query
+        name: country
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: minCuda
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: templateId
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: sort
+        required: false
+        schema:
+          type: string
+          default: best
+          enum:
+          - best
+          - price
+          - fastest
+          - value
+          - memory
+          - reliable
+      - in: query
+        name: offset
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 60
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GpuPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - gpus
+  /v1/gpus/{id}:
+    get:
+      operationId: gpusGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GpuListing"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - gpus
   /v1/host-installs/{installId}/events:
     post:
       operationId: hostInstallRecord
@@ -12224,6 +12463,8 @@ components:
           - pool_lookup
           - connection_drops
           - mining_pattern
+          - linked_accounts
+          - rents_one_host
         sha256:
           type: string
         stopped:
@@ -14252,6 +14493,33 @@ components:
       - hosts
       - offlineDay
       - stragglers
+    AdminGpuSpeed:
+      type: object
+      properties:
+        gflops:
+          type: integer
+          format: int32
+        measuredAt:
+          type: string
+          format: date-time
+        method:
+          type: integer
+          format: int32
+        seconds:
+          type: integer
+          format: int32
+        state:
+          type: string
+        why:
+          type:
+          - string
+          - "null"
+      required:
+      - gflops
+      - measuredAt
+      - method
+      - seconds
+      - state
     AdminHideMessage:
       type: object
       properties:
@@ -14302,6 +14570,10 @@ components:
         lastUpdate:
           oneOf:
           - $ref: "#/components/schemas/AdminUpdateResult"
+          - type: "null"
+        machine:
+          oneOf:
+          - $ref: "#/components/schemas/AdminMachine"
           - type: "null"
         name:
           type: string
@@ -14489,6 +14761,10 @@ components:
           format: date-time
         model:
           type: string
+        speed:
+          oneOf:
+          - $ref: "#/components/schemas/AdminGpuSpeed"
+          - type: "null"
         uuid:
           type: string
         vramMb:
@@ -15216,6 +15492,38 @@ components:
           minLength: 0
       required:
       - reason
+    AdminMachine:
+      type: object
+      properties:
+        cpu:
+          type:
+          - string
+          - "null"
+        cpuCores:
+          type:
+          - integer
+          - "null"
+          format: int32
+        diskMb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        jobMemoryMb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        memoryMb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        reportedAt:
+          type: string
+          format: date-time
+      required:
+      - reportedAt
     AdminMacro:
       type: object
       properties:
@@ -19874,6 +20182,17 @@ components:
           - string
           - "null"
           format: uuid
+        gpu:
+          type:
+          - string
+          - "null"
+          format: uuid
+        gpuPricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 1
         hostsIn:
           type:
           - string
@@ -19882,6 +20201,13 @@ components:
           - anywhere
           - my-country
           - eu
+        ifLost:
+          type:
+          - string
+          - "null"
+          enum:
+          - move
+          - stop
         imageId:
           type:
           - string
@@ -20679,6 +21005,138 @@ components:
       required:
       - model
       - vramMb
+    GpuListing:
+      type: object
+      properties:
+        country:
+          type:
+          - string
+          - "null"
+        cpu:
+          type:
+          - string
+          - "null"
+        cpuCores:
+          type:
+          - integer
+          - "null"
+          format: int32
+        cuda:
+          type:
+          - string
+          - "null"
+        currency:
+          type: string
+        downloadKbps:
+          type:
+          - integer
+          - "null"
+          format: int32
+        freeDiskMb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        gpuMemoryMb:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        memoryMb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        model:
+          type: string
+        pricePerHour:
+          type: integer
+          format: int64
+        rating:
+          type:
+          - number
+          - "null"
+        ratings:
+          type:
+          - integer
+          - "null"
+          format: int32
+        reliability:
+          type: string
+          enum:
+          - good
+          - fair
+          - new
+        runs:
+          type: array
+          items:
+            type: string
+        speed:
+          type:
+          - integer
+          - "null"
+          format: int32
+        speedMeasuredOn:
+          type:
+          - string
+          - "null"
+          format: date
+        state:
+          type: string
+          enum:
+          - free
+          - in-use
+          - paused
+        uploadKbps:
+          type:
+          - integer
+          - "null"
+          format: int32
+      required:
+      - currency
+      - gpuMemoryMb
+      - id
+      - model
+      - pricePerHour
+      - reliability
+      - runs
+      - state
+    GpuPage:
+      type: object
+      properties:
+        countries:
+          type: array
+          items:
+            type: string
+        gpus:
+          type: array
+          items:
+            $ref: "#/components/schemas/GpuListing"
+        known:
+          type: boolean
+        models:
+          type: array
+          items:
+            type: string
+        nextOffset:
+          type:
+          - integer
+          - "null"
+          format: int32
+        online:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+      required:
+      - countries
+      - gpus
+      - known
+      - models
+      - online
+      - total
     GpuResponse:
       type: object
       properties:
@@ -20693,6 +21151,61 @@ components:
       - gone
       - model
       - vramMb
+    GpuSpeedDecision:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 5
+        show:
+          type: boolean
+      required:
+      - reason
+      - show
+    GpuWait:
+      type: object
+      properties:
+        askedAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        gpuMemoryMb:
+          type: integer
+          format: int32
+        maxPricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
+      required:
+      - askedAt
+      - currency
+      - gpuMemoryMb
+    GpuWaitRequest:
+      type: object
+      properties:
+        gpuMemoryMb:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        maxPricePerHour:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 1
+      required:
+      - gpuMemoryMb
+    GpuWaitResponse:
+      type: object
+      properties:
+        waitingFor:
+          oneOf:
+          - $ref: "#/components/schemas/GpuWait"
+          - type: "null"
     GrievanceOfficer:
       type: object
       properties:
@@ -22377,6 +22890,8 @@ components:
         attempt:
           type: integer
           format: int32
+        checkpoint:
+          type: boolean
         files:
           type: array
           items:
@@ -22389,6 +22904,7 @@ components:
           format: uuid
       required:
       - attempt
+      - checkpoint
       - files
       - linksExpireAt
       - sessionId
@@ -22909,6 +23425,17 @@ components:
       required:
       - device
       - phoneNumber
+    PickedGpu:
+      type: object
+      properties:
+        model:
+          type: string
+        vramMb:
+          type: integer
+          format: int32
+      required:
+      - model
+      - vramMb
     Point:
       type: object
       properties:
@@ -23119,6 +23646,10 @@ components:
           - /problems/version-stale
           - /problems/insufficient-credit
           - /problems/no-gpu-free
+          - /problems/gpu-gone
+          - /problems/gpu-price-changed
+          - /problems/gpu-cannot-run
+          - /problems/own-gpu
           - /problems/rates-changed
           - /problems/country-not-open
           - /problems/country-change-refused
@@ -24146,6 +24677,11 @@ components:
         id:
           type: string
           format: uuid
+        ifLost:
+          type: string
+          enum:
+          - move
+          - stop
         image:
           type: string
         imageDownload:
@@ -24181,6 +24717,10 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/ParamValue"
+        picked:
+          oneOf:
+          - $ref: "#/components/schemas/PickedGpu"
+          - type: "null"
         presets:
           type: object
           additionalProperties:
@@ -24222,6 +24762,7 @@ components:
       - events
       - hostsIn
       - id
+      - ifLost
       - image
       - inputs
       - internet

@@ -54,6 +54,15 @@ The newest movements of your credit, up to `limit`: grants, top-ups, sessions an
 
 What you've run and spent this month, in all and day by day.
 
+### `client.gpus(*, free: bool = False, template: str | None = None, model: str | None = None, gpu_memory_gb: int | None = None, max_price_per_hour: int | None = None, sort: str = best) -> list[GpuListing]`
+
+The GPUs online now, one per laptop, to pick from: pass one to `sessions.run(gpu=...)`. A figure nobody has
+measured or reported is None.
+
+`free` keeps the ones free now, `template` the ones that can run it, `gpu_memory_gb` those with at least that
+much memory, `max_price_per_hour` (in paise) those at that price or less. `sort` is `best`, `price`, `fastest`,
+`value` (the most speed for the price), `memory` or `reliable`.
+
 ### `client.availability() -> Availability`
 
 Which GPU memory classes have a host online now, and their price.
@@ -106,7 +115,7 @@ Deletes an upload. Sessions that already used it keep their outputs.
 
 Booking, finding and following sessions.
 
-### `client.sessions.run(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None) -> Session`
+### `client.sessions.run(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None) -> Session`
 
 Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
 
@@ -119,8 +128,13 @@ goes: by default only in a notebook. `max_spend` is the old name of `max_spend_p
 `internet` is what the job reaches: left out, the package and model sites (PyPI, Hugging Face, GitHub, PyTorch,
 NVIDIA, conda) and your links' sites; `{"sites": ["data.example.org", "*.example.org"]}` adds up to 10 more;
 `{"mode": "none"}` leaves only your links' sites.
+`gpu` is the GPU to rent, from `client.gpus()`: that laptop at that price, or GpuGone or GpuPriceChanged is
+raised; never another in its place. By its id alone, give the price you saw too, as `gpu_price_per_hour`, in
+paise. Left out, we pick the best one free. `if_lost` is what happens if the laptop goes offline: `"move"`,
+the default, carries on on a similar one at the same price or less; `"stop"` ends there and keeps what was
+saved.
 
-### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None) -> QuoteResponse`
+### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None) -> QuoteResponse`
 
 What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
 `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
@@ -128,7 +142,7 @@ What booking exactly this would set aside to start (`hold_paise`; the most it ca
 It's the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check
 reads them; `run()` with the same files then uses that upload. The arguments are `run()`'s.
 
-### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None) -> Session`
+### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None) -> Session`
 
 Books a session without uploading anything: each input is an https:// link or the id of an upload made
 with `client.uploads.upload()`. It doesn't follow the session either. The arguments are `run()`'s.
@@ -448,6 +462,10 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `VersionStale` | `version-stale` | 412 | 1 |
 | `InsufficientCredit` | `insufficient-credit` | 402 | 3 |
 | `NoGpuFree` | `no-gpu-free` | 409 | 4 |
+| `GpuGone` | `gpu-gone` | 409 | 4 |
+| `GpuPriceChanged` | `gpu-price-changed` | 409 | 1 |
+| `GpuCannotRun` | `gpu-cannot-run` | 409 | 1 |
+| `OwnGpu` | `own-gpu` | 409 | 1 |
 | `RatesChanged` | `rates-changed` | 409 | 1 |
 | `CountryNotOpen` | `country-not-open` | 403 | 1 |
 | `CountryChangeRefused` | `country-change-refused` | 409 | 1 |

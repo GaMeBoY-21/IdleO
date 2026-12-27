@@ -34,6 +34,19 @@ Then decide, and write a reason (5 to 500 characters; no email or address in it)
 
 Everything is in the audit log by id (`abuse-watch` for what the runner did by itself, your user id for what you did).
 
+### Two accounts that rent from each other (ADR 0087)
+
+Nobody can rent their own laptop, so someone who wants to look busy or well rated uses a second account. When a session ends,
+its renter and the laptop's owner go to this queue, once in 90 days, with one of two signals:
+
+- **Linked accounts**: they share a device, a PAN or a UPI ID.
+- **Rent mostly to each other**: 5 sessions or more in 30 days, and at least 4 in 5 of everything either of them did.
+
+Nothing was stopped or held, and nobody was told. Two friends, or a college lab with one laptop, look the same as a trick: look
+at what the jobs did each minute, at the ratings they gave each other, and at whether real credit moved. **Clear** closes it and
+refunds nothing, since nothing was wrong with the session. **Confirm and ban** bans the renter; to stop the owner's side, enforce
+on their own account.
+
 ### What to say
 
 To a **renter** who wrote in because their account is suspended (they see "Your account is suspended" and are told to write

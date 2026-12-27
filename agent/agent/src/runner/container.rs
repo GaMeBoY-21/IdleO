@@ -173,6 +173,22 @@ impl ContainerRunner {
         }
     }
 
+    /// How fast the GPU calculates in `image`: a little over a minute's work, and the time to start it.
+    ///
+    /// # Errors
+    /// If it couldn't be measured, or a session ended it.
+    pub async fn measure_speed(&self, image: String) -> Result<jobcore::protocol::GpuSpeed, Failure> {
+        match self.link.request_within(Request::MeasureSpeed { image }, Duration::from_secs(200)).await? {
+            Answer::Speed(speed) => Ok(speed),
+            other => Err(Failure::new(code::RUNNER_FAILED, format!("unexpected answer {other:?}"))),
+        }
+    }
+
+    /// Ends a measurement under way.
+    pub fn cancel_speed(&self) {
+        self.link.notify(Request::CancelSpeed);
+    }
+
     /// Downloads an image, reporting `(downloaded bytes, total bytes if known)` as it goes.
     ///
     /// # Errors

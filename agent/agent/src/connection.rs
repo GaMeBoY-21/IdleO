@@ -440,7 +440,9 @@ impl Manager {
         };
         let largest_gpu_vram_mb = gpus.iter().map(|gpu| gpu.vram_mb).max().unwrap_or(0);
         let (outbound, requests) = mpsc::channel(16);
-        let hello = hello(gpus, self.sessions.lock().running(), self.options.disk.free_mb(), self.blocklist.version());
+        let machine = system::machine(&self.options.data_dir, &self.options.host.settings().limits);
+        let hello =
+            hello(gpus, self.sessions.lock().running(), self.options.disk.free_mb(), self.blocklist.version(), machine);
         tracing::debug!(?hello, "sending Hello");
         // Hello goes in before the call starts: the control plane answers nothing until it has it.
         if outbound.send(envelope(AgentBody::Hello(hello))).await.is_err() {
@@ -878,6 +880,7 @@ fn hello(
     running_sessions: Vec<agent_proto::v1::RunningSession>,
     free_disk_mb: Option<i32>,
     blocklist_version: String,
+    machine: agent_proto::v1::MachineInfo,
 ) -> Hello {
     Hello {
         agent_version: AGENT_VERSION.to_owned(),
@@ -897,6 +900,7 @@ fn hello(
         running_sessions,
         free_disk_mb,
         blocklist_version,
+        machine: Some(machine),
     }
 }
 

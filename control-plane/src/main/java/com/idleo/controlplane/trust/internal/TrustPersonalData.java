@@ -206,6 +206,9 @@ class TrustPersonalData implements PersonalData {
                         update trust.abuse_notes set note = ''
                         where note <> '' and item_id in (select id from trust.abuse_items where renter_id = :user)
                         """).param("user", userId).update();
+        jdbc.sql("delete from trust.paired_rentals where renter_id = :user or owner_id = :user")
+                .param("user", userId)
+                .update();
         jdbc.sql("delete from trust.idempotency_keys where user_id = :user")
                 .param("user", userId)
                 .update();

@@ -81,7 +81,8 @@ class SessionsPersonalData implements PersonalData {
                                 select id, template_id, type, state, attempt, created_at, started_at, state_changed_at,
                                        error_code, price_paise_per_min, max_price_paise_per_min, max_spend_paise,
                                        max_runtime_seconds, vram_needed_mb, params, presets, internet,
-                                       array_to_string(internet_sites, ' ') as internet_sites
+                                       array_to_string(internet_sites, ' ') as internet_sites, picked_gpu,
+                                       picked_vram_mb, if_lost
                                 from sessions.sessions where renter_id = :user order by created_at
                                 """, params)),
                 new Part("sessions", "inputs", rows.list(jdbc, """

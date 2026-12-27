@@ -24,6 +24,8 @@ public interface SessionBookings {
      * @param terms the quote the booking locked, and where its host may be (ADR 0066)
      * @param attempt the attempt being booked: 1, and one more after each lost host
      * @param spec what it runs, as the agent's Offer and StartSession carry it
+     * @param vramNeededMb the least GPU memory: what the job needs, or, once a laptop its renter picked was lost, the memory
+     *     class of that one's GPU (ADR 0087)
      * @param diskNeededMb the free disk a host needs for its uploaded inputs and scratch disk, with a margin
      * @param cudaNeeded the CUDA version the renter's own image needs ({@code 12.4}, ADR 0042): only a host whose GPU's
      *     driver runs it is offered the session; null when it says none, and for every other session
@@ -61,6 +63,9 @@ public interface SessionBookings {
      * towards the objective for the wait for a GPU (ADR 0076). Within the match's transaction; once set, it stays.
      */
     void hostFreeAtBooking(UUID sessionId);
+
+    /** Whether its renter picked the laptop it runs on (ADR 0087), which its first attempt is offered to and no other. */
+    boolean picked(UUID sessionId);
 
     /** MATCHED back to REQUESTED: the host declined or let the offer expire. */
     boolean offerDeclined(UUID sessionId, String reason);

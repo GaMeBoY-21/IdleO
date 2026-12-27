@@ -120,7 +120,7 @@ def test_the_exit_table_is_the_command_lines():
     for arm in re.finditer(r"((?:\"[a-z-]+\"\s*\|?\s*)+)=> Self::(\w+)", arms):
         for slug in re.findall(r"\"([a-z-]+)\"", arm.group(1)):
             expected[slug] = code[arm.group(2)]
-    assert len(expected) == 11
+    assert len(expected) == 12
     from idleo._problem import _EXIT_BY_SLUG
 
     assert expected == _EXIT_BY_SLUG

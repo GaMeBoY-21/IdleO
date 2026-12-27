@@ -128,18 +128,21 @@ SCANNER_ALLOW_PRIVATE="registry.idleo.test,host.docker.internal" stack_start_sca
 user="real-$(perl -e 'printf "%08x", int(rand(2**32))')"
 token="$(stack_token "$user")"
 [[ -n "$token" ]] || fail "no token from the development sign-in server"
+# The laptop is another account's: nobody rents their own (ADR 0087).
+owner_token="$(stack_token "$user-owner")"
+[[ -n "$owner_token" ]] || fail "no token for the laptop's owner"
 api_get() { curl -sf "$api$1" -H "Authorization: Bearer ${token_for:-$token}"; }
 me="$(api_get /v1/me | json_get .id)"
 ops grant-credits --user "$me" --paise 50000 --reason "'Real runner test credit'" --key "real-$me" || fail "grant-credits failed; see private/real-runner/ops.log"
 
-host="$(stack_register_host "$token" "Real runner laptop" "$user-host")"
+host="$(stack_register_host "$owner_token" "Real runner laptop" "$user-host")"
 stack_agent_config 1
-stack_enrol_agent 1 "$(stack_enrolment_code "$token" "$host")"
-curl -sf -X PUT "$api/v1/hosts/$host/listing" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+stack_enrol_agent 1 "$(stack_enrolment_code "$owner_token" "$host")"
+curl -sf -X PUT "$api/v1/hosts/$host/listing" -H "Authorization: Bearer $owner_token" -H 'Content-Type: application/json' \
   -d '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "keepFreeGb": 10}' >/dev/null || fail "PUT listing failed"
 stack_runner="--container-runner docker:$distro"
 run_agent() { stack_run_agent 1 --fake-free-disk-mb 200000 --fake-gpu-vram-mb 12282; }
-host_online() { curl -sf "$api/v1/hosts/$host" -H "Authorization: Bearer $token" | grep -q '"online":true'; }
+host_online() { curl -sf "$api/v1/hosts/$host" -H "Authorization: Bearer $owner_token" | grep -q '"online":true'; }
 await_online() {
   local deadline=$((SECONDS + ${1:-60}))
   until host_online; do

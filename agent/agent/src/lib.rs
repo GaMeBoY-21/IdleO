@@ -18,6 +18,7 @@ pub mod disk;
 pub mod enrol;
 pub mod facts;
 pub mod fair_use;
+pub mod gpu_speed;
 pub mod host;
 pub mod limits;
 pub mod link;

@@ -1,11 +1,12 @@
 package com.idleo.controlplane.scheduling.internal;
 
 import com.idleo.controlplane.HourlyPrice;
+import com.idleo.controlplane.sessions.GpuNeeds;
 import com.idleo.controlplane.sessions.PriceCeilings;
 import com.idleo.controlplane.sessions.RenterTerms;
 import java.util.Comparator;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,9 +24,8 @@ class FittingPrices implements PriceCeilings {
     }
 
     @Override
-    public Optional<HourlyPrice> highestFitting(
-            int vramNeededMb, int diskNeededMb, @Nullable String cudaNeeded, RenterTerms terms) {
-        return candidates.free(null, vramNeededMb, diskNeededMb, cudaNeeded, terms).stream()
+    public Optional<HourlyPrice> highestFitting(UUID renterId, GpuNeeds needs, RenterTerms terms) {
+        return candidates.free(renterId, null, needs, terms).stream()
                 .map(candidate -> terms.priceOf(candidate.price()))
                 .max(Comparator.naturalOrder());
     }

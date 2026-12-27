@@ -62,17 +62,18 @@ final class HostReliability {
             int reportsUpheld,
             int flags) {
 
-        /** The word the owner sees. */
+        /** The word the owner sees, and a renter in the list of GPUs. */
         Label label() {
-            boolean known = sessionsFinished + sessionsLost >= SESSIONS_TO_BE_KNOWN;
-            if (reliability >= GOOD_FROM) {
-                return Label.GOOD;
-            }
-            if (!known && reliability >= FAIR_FROM) {
-                return Label.NEW;
-            }
-            return Label.FAIR;
+            return HostReliability.label(reliability, sessionsFinished + sessionsLost);
         }
+    }
+
+    /** The word for a reliability worked out from this many sessions. */
+    static Label label(double reliability, int sessions) {
+        if (reliability >= GOOD_FROM) {
+            return Label.GOOD;
+        }
+        return sessions < SESSIONS_TO_BE_KNOWN && reliability >= FAIR_FROM ? Label.NEW : Label.FAIR;
     }
 
     enum Label {

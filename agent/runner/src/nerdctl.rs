@@ -1132,6 +1132,14 @@ impl Machine for Nerdctl {
         Box::pin(self.checks(cuda_image, quick))
     }
 
+    fn measure_speed<'a>(
+        &'a self,
+        image: &'a str,
+        stop: tokio::sync::watch::Receiver<bool>,
+    ) -> Fut<'a, Result<jobcore::protocol::GpuSpeed, String>> {
+        Box::pin(self.speed(image, stop))
+    }
+
     fn leftovers(&self) -> Fut<'_, Vec<String>> {
         Box::pin(self.what_is_left())
     }

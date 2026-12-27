@@ -101,7 +101,8 @@ mkdir -p "$out" "$state" "$root/private/local"
 laptops=("RTX 4060 Laptop|8188|12" "RTX 4080 Laptop|12282|18")
 # The seeded accounts: name | credit in paise.
 accounts=("nikki|50000" "nikki-low|100" "nikki-broke|0")
-owner=nikki
+# The laptops are another account's: nobody rents their own (ADR 0087).
+owner=nikki-host
 
 # Every service, the observability ones too (compose profile observability), so stopping and wiping reach them all.
 compose() { COMPOSE_PROJECT_NAME="$compose_project" docker compose -f "$root/control-plane/compose.yaml" --profile observability --profile scanner "$@"; }
@@ -716,7 +717,8 @@ else
   Email          http://localhost:$mail_web_port   (Mailpit: every email the stack sends, none delivered)
   Monitoring     http://localhost:$grafana_port   (Grafana: Platform health, Marketplace, Fleet, Money and Inbox; alerts arrive in Mailpit)
 
-  Sign in as     nikki@example.com (₹500, owns both laptops)
+  Sign in as     nikki@example.com (₹500)
+                 nikki-host@example.com (owns both laptops)
                  nikki-low@example.com (₹1)
                  nikki-broke@example.com (₹0)
   Laptops        RTX 4060 Laptop (8 GB, ₹7.20/h), RTX 4080 Laptop (12 GB, ₹10.80/h), online

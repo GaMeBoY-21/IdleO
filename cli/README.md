@@ -79,11 +79,11 @@ Parameters (--param NAME=VALUE):
   epochs         integer, Epochs
 
 $ idleo gpus
-GPU MEMORY  FREE NOW  ONLINE  PRICE
-8 GB        1         1       ₹7.20/h
-12 GB       1         1       ₹10.80/h
-16 GB       0         0       —
-24 GB       0         0       —
+GPU                   MEMORY  PRICE     SPEED         RELIABILITY  NOW     ID
+RTX 4060 Laptop GPU   8 GB    ₹7.20/h   not measured  good         free    7d0c1c52-6b1a-4a7e-9d0f-2f6f6f1f4a10
+RTX 4080 Laptop GPU   12 GB   ₹10.80/h  not measured  new          in use  c2a5e0de-0f43-4a55-8a37-5a2f0f7f2b31
+
+Rent one: idleo run TEMPLATE --gpu ID --gpu-price PRICE
 ```
 
 ### Run something
@@ -110,6 +110,8 @@ Download them: idleo outputs 01a12ffa-… --download ./out
 
 - **`--input NAME=PATH|https-URL`**, repeated for each input the template names. A folder goes up as a multi-file upload; a file as one; an `https://` link is fetched by the job inside its sandbox, never by us. With a template that takes one input, `--input PATH` alone is enough.
 - **`--param NAME=VALUE`**, typed as the template says (`epochs=3`, `fast=true`). **`--preset QUESTION=OPTION`** answers a question; any you leave out use its usual answer.
+- **`--gpu ID --gpu-price AMOUNT`** rents the GPU you picked in `idleo gpus`, at the price you saw. If it's gone (exit code 4) or its price has changed, nothing is booked and you're told so, with GPUs like it that are free; you never get another in its place. Leave both out and we pick the best one free.
+- **`--if-lost stop`** ends the job if its laptop goes offline, and keeps what it saved; the default, `move`, carries on on a similar laptop at the same price or less.
 - **`--gpu-memory 12GB`** asks for a class (4, 6, 8, 12, 16 or 24 GB) when the template lets you; **`--max-spend AMOUNT`** is the most it may cost (the template's usual budget if left out); **`--max-price AMOUNT`** is the most an hour you'll pay (the best GPU that fits, if left out); **`--max-runtime 90m`**.
 - **`--detach`** books and prints the session's id without following it.
 - **Uploads carry on.** Each file goes up in parts straight to storage, three at a time; what storage has taken is remembered in a small file. If you press Ctrl-C, lose the connection or close the laptop, run the same command again: it prints `carrying on from where it stopped` and sends only what's missing.

@@ -246,6 +246,29 @@ public final class People {
                         + " values (?, true, '0.1.1', cast('[]' as jsonb), ?)",
                 host,
                 ts(now));
+        // What the laptop is and how fast it is, a wish for a free GPU, and a pair sent to the abuse queue (ADR 0087).
+        jdbc.update(
+                "insert into hosts.machines (host_id, cpu_name, cpu_cores, memory_mb, disk_mb, reported_at)"
+                        + " values (?, ?, 16, 32000, 1000000, ?) on conflict do nothing",
+                host,
+                "Ryzen of " + marker,
+                ts(now));
+        jdbc.update(
+                "insert into hosts.gpu_speeds (host_id, gpu_uuid, gflops, method, seconds, measured_at, state)"
+                        + " values (?, ?, 9000, 1, 60, ?, 'shown')",
+                host,
+                "GPU-" + marker,
+                ts(now));
+        jdbc.update(
+                "insert into scheduling.gpu_waits (user_id, vram_mb, max_price_per_hour, currency, asked_at)"
+                        + " values (?, 8000, 1000, 'INR', ?)",
+                me,
+                ts(now));
+        jdbc.update(
+                "insert into trust.paired_rentals (renter_id, owner_id, raised_at) values (?, ?, ?)",
+                me,
+                IDS.generate(),
+                ts(now));
         jdbc.update(
                 "insert into hosts.update_results (host_id, version, outcome, detail, reported_at)"
                         + " values (?, '0.1.0', 'installed', '', ?)",

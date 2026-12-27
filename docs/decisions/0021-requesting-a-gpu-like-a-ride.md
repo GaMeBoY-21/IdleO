@@ -1,6 +1,6 @@
 # 0021. Requesting a GPU like a ride: the look, no GPU or price to choose, the server-set ceiling, and services in the catalog
 
-- **Status:** Accepted. Its look is superseded by ADR 0031 (Bento, Oct 16) and then ADR 0043 (Night Shift, Oct 27); its behaviour stays.
+- **Status:** Superseded by ADR 0087 (renters pick the GPU, Dec 28). Its look was superseded by ADR 0031 (Bento, Oct 16) and then ADR 0043 (Night Shift, Oct 27). The server's price ceiling, the services in the catalog, the quote without its input and the GPU's use on a session stay.
 - **Date:** 2026-10-08
 
 Sources:

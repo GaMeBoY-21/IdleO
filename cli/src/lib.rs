@@ -53,7 +53,7 @@ pub async fn execute(cli: Cli) -> Result<()> {
         Command::Whoami => commands::login::whoami(&ctx).await,
         Command::Credit(args) => commands::reads::credit(&ctx, &args).await,
         Command::Templates(args) => commands::reads::templates(&ctx, &args).await,
-        Command::Gpus => commands::reads::gpus(&ctx).await,
+        Command::Gpus(args) => commands::reads::gpus(&ctx, &args).await,
         Command::Run(args) => {
             let stores = Stores { resume: resume::ResumeStore::new(&dir), pending: pending::PendingKeys::new(&dir) };
             commands::run::run(&ctx, &stores, &args).await

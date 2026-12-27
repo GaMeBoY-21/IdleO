@@ -526,6 +526,38 @@ class NoGpuFree(IdleoError):
     title = "No GPU is free"
 
 
+class GpuGone(IdleoError):
+    """That GPU isn't free any more (HTTP 409)."""
+
+    slug = "gpu-gone"
+    status = 409
+    title = "That GPU isn't free any more"
+
+
+class GpuPriceChanged(IdleoError):
+    """That GPU's price changed (HTTP 409)."""
+
+    slug = "gpu-price-changed"
+    status = 409
+    title = "That GPU's price changed"
+
+
+class GpuCannotRun(IdleoError):
+    """That GPU can't run this job (HTTP 409)."""
+
+    slug = "gpu-cannot-run"
+    status = 409
+    title = "That GPU can't run this job"
+
+
+class OwnGpu(IdleoError):
+    """That's your own laptop (HTTP 409)."""
+
+    slug = "own-gpu"
+    status = 409
+    title = "That's your own laptop"
+
+
 class RatesChanged(IdleoError):
     """Exchange rates changed (HTTP 409)."""
 
@@ -1096,6 +1128,10 @@ __all__ = [
     "VersionStale",
     "InsufficientCredit",
     "NoGpuFree",
+    "GpuGone",
+    "GpuPriceChanged",
+    "GpuCannotRun",
+    "OwnGpu",
     "RatesChanged",
     "CountryNotOpen",
     "CountryChangeRefused",
@@ -1227,6 +1263,10 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "version-stale": VersionStale,
     "insufficient-credit": InsufficientCredit,
     "no-gpu-free": NoGpuFree,
+    "gpu-gone": GpuGone,
+    "gpu-price-changed": GpuPriceChanged,
+    "gpu-cannot-run": GpuCannotRun,
+    "own-gpu": OwnGpu,
     "rates-changed": RatesChanged,
     "country-not-open": CountryNotOpen,
     "country-change-refused": CountryChangeRefused,

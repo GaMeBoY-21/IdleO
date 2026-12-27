@@ -151,19 +151,22 @@ pass "a made-up X-Forwarded-For ($forged) is ignored; the request counts under $
 user="smoke-$(openssl rand -hex 4)"
 token="$(stack_token "$user")"
 [[ -n "$token" ]] || fail "no token from the development sign-in server"
+# The laptop is another account's: nobody rents their own (ADR 0087).
+owner_token="$(stack_token "$user-owner")"
+[[ -n "$owner_token" ]] || fail "no token for the laptop's owner"
 api_get() { curl -sf "$api$1" -H "Authorization: Bearer $token"; }
-api_put() { curl -sf -X PUT "$api$1" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$2"; }
+api_put() { curl -sf -X PUT "$api$1" -H "Authorization: Bearer $owner_token" -H 'Content-Type: application/json' -d "$2"; }
 user_id="$(api_get /v1/me | json_get .id)"
 log "building the agent"
 stack_build_agent
-host_id="$(stack_register_host "$token" "Smoke test laptop" "$user-host")"
+host_id="$(stack_register_host "$owner_token" "Smoke test laptop" "$user-host")"
 rm -rf "$state/agent-1"
 stack_agent_config 1
-stack_enrol_agent 1 "$(stack_enrolment_code "$token" "$host_id")"
+stack_enrol_agent 1 "$(stack_enrolment_code "$owner_token" "$host_id")"
 : >"$out/agent-1.log"
 stack_run_agent 1 --fake-gpu-model "RTX 4060 Laptop" --fake-gpu-vram-mb 8192 --fake-free-disk-mb 200000
 agent_pid="$(cat "$state/agent-1.pid")"
-host_online() { [[ "$(api_get "/v1/hosts/$host_id" | json_get .online)" == True ]]; }
+host_online() { [[ "$(token="$owner_token" api_get "/v1/hosts/$host_id" | json_get .online)" == True ]]; }
 deadline=$((SECONDS + 60))
 until host_online; do
   kill -0 "$agent_pid" 2>/dev/null || fail "the agent exited; see private/k8s/logs/agent-1.log"

@@ -299,6 +299,8 @@
                     <include>cuda-drivers.json</include>
                     <!-- Which cards may host and the GPU memory classes, shared with everything that lists them (ADR 0085). -->
                     <include>gpu-classes.json</include>
+                    <!-- What each GPU model can do at most, to tell a measured speed that can't be right (ADR 0087). -->
+                    <include>gpu-speeds.json</include>
                     <!-- The sites a job reaches by default, shared with the runner (ADR 0081). -->
                     <include>internet-sites.json</include>
                 </includes>

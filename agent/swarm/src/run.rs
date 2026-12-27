@@ -347,6 +347,7 @@ fn hello(host: &Host, jobs: &HashMap<String, Job>) -> Hello {
         running_sessions: running(jobs),
         free_disk_mb: Some(400_000),
         blocklist_version: String::new(),
+        machine: None,
     }
 }
 

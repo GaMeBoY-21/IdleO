@@ -30,10 +30,13 @@
 //! 9. `disk`: free space where the distribution's disk lives.
 //! 10. `storage_speed`: 32 MB up to our storage and back, only in the running agent once linked.
 //!
+//! 11. `gpu_speed`: how fast the GPU calculates, measured for over a minute with the laptop plugged in and nobody using it
+//!     ([`crate::gpu_speed`]), only in the running agent. Never a failure: what wasn't measured says why.
+//!
 //! Beside the checks, a development build's setup can ask for environment facts (`--facts`, [`crate::facts`]); they never
 //! change whether the test passed.
 //!
-//! `--quick` skips the slow ones (`gpu_in_container`, `lockdown`, `network_lockdown`, `gpu_scrub`, `storage_speed`). On Linux and macOS, and with fake
+//! `--quick` skips the slow ones (`gpu_in_container`, `lockdown`, `network_lockdown`, `gpu_scrub`, `storage_speed`, `gpu_speed`). On Linux and macOS, and with fake
 //! GPUs, every check is skipped and the test passes, so the local stack is unchanged.
 
 use std::future::Future;
@@ -136,6 +139,9 @@ pub struct Report {
     /// The owner's other Linux apps (ADR 0081): for setup and the window only. The control plane is told how many, never which.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other_linux: Option<Vec<String>>,
+    /// How fast the GPU calculates, when this self-test measured it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_speed: Option<crate::gpu_speed::Measured>,
 }
 
 impl Report {
@@ -157,6 +163,7 @@ impl Report {
             download_kbps: self.download_kbps.unwrap_or(0),
             run_id: run_id.to_owned(),
             other_linux_apps: self.other_linux.as_ref().map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX)),
+            gpu_speed: self.gpu_speed.as_ref().map(crate::gpu_speed::Measured::to_message),
         }
     }
 }
@@ -190,6 +197,15 @@ pub trait RunnerChecks: Send + Sync {
         cuda_image: Option<String>,
         quick: bool,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<jobcore::protocol::Check>, String>> + Send + '_>>;
+    /// How fast the GPU calculates in `image`, over a minute or more ([`crate::gpu_speed`]).
+    fn measure_speed(
+        &self,
+        _image: String,
+    ) -> Pin<Box<dyn Future<Output = Result<jobcore::protocol::GpuSpeed, String>> + Send + '_>> {
+        Box::pin(async { Err("the job runner can't measure it".to_owned()) })
+    }
+    /// Ends a measurement under way.
+    fn cancel_speed(&self) {}
 }
 
 impl RunnerChecks for crate::runner::container::ContainerRunner {
@@ -203,6 +219,17 @@ impl RunnerChecks for crate::runner::container::ContainerRunner {
         quick: bool,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<jobcore::protocol::Check>, String>> + Send + '_>> {
         Box::pin(async move { self.self_check(cuda_image, quick).await.map_err(|failure| failure.message) })
+    }
+
+    fn measure_speed(
+        &self,
+        image: String,
+    ) -> Pin<Box<dyn Future<Output = Result<jobcore::protocol::GpuSpeed, String>> + Send + '_>> {
+        Box::pin(async move { Self::measure_speed(self, image).await.map_err(|failure| failure.message) })
+    }
+
+    fn cancel_speed(&self) {
+        Self::cancel_speed(self);
     }
 }
 
@@ -230,6 +257,8 @@ pub struct Environment {
     pub cuda_image: Option<CudaImage>,
     /// The least upload, in kbit/s, a job may use whatever the line measures (`min_upload_kbps` in `agent.toml`).
     pub min_upload_kbps: u32,
+    /// Whether the laptop is quiet enough to measure its GPU's speed; `None` where it's never measured (setup's own self-test).
+    pub quiet: Option<Arc<dyn crate::gpu_speed::Quiet>>,
 }
 
 /// Runs the self-test. `quick` leaves out the slow checks; `speed` is the storage speed check, only in the running,
@@ -431,8 +460,26 @@ pub async fn run_with(
         };
         checks.push(Check { name: "storage_speed".to_owned(), passed, detail, took_ms: millis(started) });
     }
+    let mut gpu_speed = None;
+    if !quick && speed.is_some() {
+        let started = Instant::now();
+        let measured = crate::gpu_speed::measure(environment).await;
+        let detail = match &measured {
+            Ok(speed) => {
+                format!("{} billion calculations a second, after {} s of work", speed.gflops, speed.seconds)
+            }
+            Err(why) => format!("not measured: {why}"),
+        };
+        gpu_speed = measured.ok();
+        checks.push(Check {
+            name: "gpu_speed".to_owned(),
+            passed: true,
+            detail: cut(&detail),
+            took_ms: millis(started),
+        });
+    }
     let report = finish(checks.list, version, (upload_kbps, download_kbps), environment.min_upload_kbps);
-    Report { other_linux: others.ok(), ..report }
+    Report { other_linux: others.ok(), gpu_speed, ..report }
 }
 
 fn names(quick: bool, speed: bool) -> Vec<&'static str> {
@@ -451,7 +498,7 @@ fn names(quick: bool, speed: bool) -> Vec<&'static str> {
     }
     names.push("disk");
     if !quick && speed {
-        names.push("storage_speed");
+        names.extend(["storage_speed", "gpu_speed"]);
     }
     names
 }
@@ -472,6 +519,7 @@ fn finish(
         upload_cap_kbps: upload_kbps.map(|measured| crate::fair_use::cap_kbps(measured, floor_kbps)),
         download_kbps,
         other_linux: None,
+        gpu_speed: None,
     }
 }
 
@@ -628,6 +676,7 @@ mod tests {
             runner: Some(Arc::new(runner)),
             cuda_image: None,
             min_upload_kbps: 5_000,
+            quiet: None,
         }
     }
 
@@ -673,12 +722,13 @@ mod tests {
                 "network_lockdown",
                 "gpu_scrub",
                 "disk",
-                "storage_speed"
+                "storage_speed",
+                "gpu_speed"
             ]
         );
         assert!(report.passed, "{report:?}");
         assert_eq!(report.distro_version, "0.1.0");
-        assert_eq!(report.to_message().checks.len(), 14);
+        assert_eq!(report.to_message().checks.len(), 15);
         let in_container = report.checks.iter().find(|c| c.name == "gpu_in_container").unwrap();
         assert!(
             in_container.detail.contains("CUDA calculation skipped: the job image isn't downloaded yet"),

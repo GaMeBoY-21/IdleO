@@ -8,6 +8,8 @@ import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.sessions.CreateSessionRequest;
+import com.idleo.controlplane.sessions.GpuNeeds;
+import com.idleo.controlplane.sessions.PickedGpus;
 import com.idleo.controlplane.sessions.PriceCeilings;
 import com.idleo.controlplane.sessions.SessionRequests;
 import jakarta.validation.Valid;
@@ -32,7 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
  * the one booking makes ({@link CreditReservations#holdFor}), and the hosts that fit are found by the scheduler's own
  * filters, so the quote and the booking that follows never disagree. Two differences from booking (ADR 0021): the
  * input may be left out, so the price shows while an upload is still going; and a quote without a maximum price
- * uses the server's ceiling, as booking would, or is refused with no-gpu-free when no GPU fits.
+ * uses the server's ceiling, as booking would, or is refused with no-gpu-free when no GPU fits. A quote for the GPU the renter
+ * picked (ADR 0087) is at its price, and is refused as booking it would be: gone, too small for the job, or theirs.
  */
 @RestController
 @RequestMapping("/v1/session-quotes")
@@ -42,6 +45,7 @@ class QuoteController {
     private final CreditReservations reservations;
     private final CandidateFinder candidates;
     private final PriceCeilings ceilings;
+    private final PickedGpus pickedGpus;
     private final AccountProfiles profiles;
     private final ExchangeRates rates;
     private final Markets markets;
@@ -51,6 +55,7 @@ class QuoteController {
             CreditReservations reservations,
             CandidateFinder candidates,
             PriceCeilings ceilings,
+            PickedGpus pickedGpus,
             AccountProfiles profiles,
             ExchangeRates rates,
             Markets markets) {
@@ -61,6 +66,7 @@ class QuoteController {
         this.reservations = reservations;
         this.candidates = candidates;
         this.ceilings = ceilings;
+        this.pickedGpus = pickedGpus;
     }
 
     /** The lowest and highest price, in minor units of the renter's currency a minute, rounded up. */
@@ -122,15 +128,20 @@ class QuoteController {
     @PostMapping
     QuoteResponse create(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody CreateSessionRequest request) {
         var checked = requests.check(user.id(), request, true);
-        var cuda = checked.image() == null ? null : checked.image().cudaNeeded();
+        var needs = GpuNeeds.of(checked);
         var renter = profiles.of(user.id());
         markets.requireRenting(renter.country());
         var terms = request.terms(renter, rates);
-        var ceiling =
-                ceilings.ceiling(request.maxPrice(renter), checked.vramNeededMb(), checked.diskNeededMb(), cuda, terms);
+        var maxPrice = request.maxPrice(renter);
+        var picked = request.gpu() == null
+                ? null
+                : pickedGpus.check(user.id(), request.gpu(), request.shownPrice(renter), needs, terms);
+        var ceiling = picked == null ? ceilings.ceiling(user.id(), maxPrice, needs, terms) : picked.price();
         var hold = reservations.holdFor(ceiling, renter.money(request.maxSpendPaise()));
         var available = reservations.available(user.id());
-        var fit = candidates.free(ceiling, checked.vramNeededMb(), checked.diskNeededMb(), cuda, terms);
+        var fit = candidates.free(user.id(), ceiling, needs, terms).stream()
+                .filter(candidate -> picked == null || candidate.hostId().equals(picked.hostId()))
+                .toList();
         var prices = fit.stream()
                 .map(candidate -> terms.priceOf(candidate.price()))
                 .sorted()

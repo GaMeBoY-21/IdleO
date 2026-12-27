@@ -37,6 +37,12 @@ import org.jspecify.annotations.Nullable;
  * @param imageId the renter's own image to run, checked first, for a template that runs one (ADR 0042); left out for
  *     every other template
  * @param internet what the job reaches on the internet (ADR 0081); left out, the package and model sites
+ * @param gpu the laptop to rent, by its id in {@code GET /v1/gpus} (ADR 0087): that one or none; left out, the server
+ *     chooses among those that fit
+ * @param gpuPricePerHour the price an hour the renter saw for it, in minor units of their currency: booking needs it with
+ *     {@code gpu} and is refused with gpu-price-changed when it isn't the price now
+ * @param ifLost if the laptop goes offline while the job runs: {@code move} it to one with as much GPU memory at the same
+ *     price or less (the default), or {@code stop} and keep what it saved
  */
 public record CreateSessionRequest(
         @NotBlank String templateId,
@@ -64,7 +70,47 @@ public record CreateSessionRequest(
 
         @Nullable UUID fxQuoteId,
 
-        @Nullable @Valid Internet internet) {
+        @Nullable @Valid Internet internet,
+
+        @Nullable UUID gpu,
+        @Nullable @Min(1) Long gpuPricePerHour,
+
+        @Nullable @Schema(allowableValues = {"move", "stop"}) @Matches("move|stop")
+        String ifLost) {
+
+    /** Everything from before a renter picked the GPU. */
+    public CreateSessionRequest(
+            String templateId,
+            @Nullable Integer maxPricePaisePerMin,
+            Long maxSpendPaise,
+            @Nullable Integer vramNeededMb,
+            @Nullable Integer maxRuntimeSeconds,
+            @Nullable Map<String, Object> params,
+            @Nullable Map<String, String> presets,
+            @Nullable Map<String, SessionInput> inputs,
+            @Nullable UUID imageId,
+            @Nullable Long maxPricePerHour,
+            @Nullable String hostsIn,
+            @Nullable UUID fxQuoteId,
+            @Nullable Internet internet) {
+        this(
+                templateId,
+                maxPricePaisePerMin,
+                maxSpendPaise,
+                vramNeededMb,
+                maxRuntimeSeconds,
+                params,
+                presets,
+                inputs,
+                imageId,
+                maxPricePerHour,
+                hostsIn,
+                fxQuoteId,
+                internet,
+                null,
+                null,
+                null);
+    }
 
     /** Everything from before a renter chose what a job reaches. */
     public CreateSessionRequest(
@@ -122,8 +168,21 @@ public record CreateSessionRequest(
                 null);
     }
 
+    /** The price the renter saw for the GPU they picked; null when they gave none. */
+    public @Nullable HourlyPrice shownPrice(AccountProfile renter) {
+        if (gpu == null && gpuPricePerHour != null) {
+            throw ApiProblem.invalid("gpuPricePerHour", "is the price of the GPU you picked: name it in gpu.");
+        }
+        return gpuPricePerHour == null ? null : new HourlyPrice(renter.money(gpuPricePerHour));
+    }
+
     /** The renter's own maximum price, in their currency; null when they leave it to the server. */
     public @Nullable HourlyPrice maxPrice(AccountProfile renter) {
+        if (gpu != null && (maxPricePerHour != null || maxPricePaisePerMin != null)) {
+            throw ApiProblem.invalid(
+                    maxPricePerHour != null ? "maxPricePerHour" : "maxPricePaisePerMin",
+                    "leave this out with gpu: you pay the price of the GPU you picked.");
+        }
         if (maxPricePerHour != null && maxPricePaisePerMin != null) {
             throw ApiProblem.invalid("maxPricePerHour", "give a maximum an hour or a minute, not both.");
         }

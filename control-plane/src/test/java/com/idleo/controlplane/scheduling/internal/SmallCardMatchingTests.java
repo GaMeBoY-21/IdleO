@@ -6,6 +6,7 @@ import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
 import com.idleo.controlplane.TestRates;
+import com.idleo.controlplane.sessions.GpuNeeds;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /** A renter never gets a card their job can't run on (ADR 0085), by the scheduler's own filters (CandidateFinder). */
 @ControlPlaneTest
 class SmallCardMatchingTests {
+
+    private static final java.util.UUID ANYONE = java.util.UUID.randomUUID();
 
     @Autowired
     MockMvc mvc;
@@ -56,7 +59,7 @@ class SmallCardMatchingTests {
     }
 
     private boolean offered(int vramMb) {
-        return finder.free(TestRates.inr(10), vramMb, 0, null, TestRates.india()).stream()
+        return finder.free(ANYONE, TestRates.inr(10), new GpuNeeds(vramMb, 0, 0, null), TestRates.india()).stream()
                 .anyMatch(candidate -> candidate.hostId().equals(host.id()));
     }
 }

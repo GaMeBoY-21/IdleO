@@ -45,6 +45,8 @@ const SIGNALS: Record<string, string> = {
   pool_lookup: "The job looked up a mining pool",
   connection_drops: "Its new connections were dropped for 5 minutes running",
   mining_pattern: "Its numbers look like mining for 15 minutes",
+  linked_accounts: "Its renter and its host share a device, a PAN or a UPI ID",
+  rents_one_host: "Its renter and its host rent mostly to each other",
 };
 
 const ACTIONS: Record<string, string> = {

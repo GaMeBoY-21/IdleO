@@ -8,6 +8,7 @@ import com.idleo.controlplane.AdminTagged;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.Money;
+import com.idleo.controlplane.NoContactDetails;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.hosts.HostPresence;
@@ -20,11 +21,15 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.ResponseEntity;
@@ -63,6 +68,7 @@ class AdminHostsController {
     private final Approvals approvals;
     private final PersonalDataAccess accessLog;
     private final AdminTagged tagged;
+    private final GpuSpeeds speeds;
     private final JsonMapper json = JsonMapper.builder().build();
     private static final TypeReference<List<AdminSelfTestCheck>> SELF_TEST_CHECKS = new TypeReference<>() {};
 
@@ -78,7 +84,9 @@ class AdminHostsController {
             SelfTestRuns selfTests,
             Approvals approvals,
             PersonalDataAccess accessLog,
-            AdminTagged tagged) {
+            AdminTagged tagged,
+            GpuSpeeds speeds) {
+        this.speeds = speeds;
         this.accessLog = accessLog;
         this.tagged = tagged;
         this.approvals = approvals;
@@ -120,7 +128,37 @@ class AdminHostsController {
             @Nullable String driverVersion,
             Instant firstSeenAt,
             Instant lastReportedAt,
-            @Nullable Instant goneAt) {}
+            @Nullable Instant goneAt,
+            @Nullable AdminGpuSpeed speed) {}
+
+    /**
+     * How fast a GPU calculated in its laptop's last full self-test (ADR 0087): billions of 32-bit calculations a second, by
+     * which method, for how long and when. {@code state} is shown (renters see it), held (it waits for an admin, and {@code
+     * why} says what's wrong with it) or hidden.
+     */
+    record AdminGpuSpeed(
+            int gflops,
+            int method,
+            int seconds,
+            Instant measuredAt,
+            String state,
+            @Nullable String why) {}
+
+    /** What the laptop is besides its GPUs, as its app says; a figure it didn't report is null. */
+    record AdminMachine(
+            @Nullable String cpu,
+            @Nullable Integer cpuCores,
+            @Nullable Integer memoryMb,
+            @Nullable Integer diskMb,
+            @Nullable Integer jobMemoryMb,
+            Instant reportedAt) {}
+
+    /** Whether renters see a speed that was held, and why. */
+    record GpuSpeedDecision(
+            @NotNull Boolean show,
+
+            @NotBlank @Size(min = 5, max = 500) @NoContactDetails
+            String reason) {}
 
     /** One certificate issued to the host's agent, by its serial in hex. */
     record AdminHostCertificate(
@@ -202,6 +240,7 @@ class AdminHostsController {
             @Nullable AdminSelfTest selfTest,
             @Nullable AdminUpdateResult lastUpdate,
             @Nullable AdminScore score,
+            @Nullable AdminMachine machine,
             long version) {}
 
     /** The list, its filters, orders and CSV (ADR 0052). */
@@ -366,6 +405,20 @@ class AdminHostsController {
         return selfTests.status(id);
     }
 
+    /** Decides about a GPU speed that was held as unlikely: renters see it, or never do. */
+    @RequiresPermission(value = AdminPermission.HOSTS_ACTIVATE, record = "host")
+    @PostMapping("/{id}/gpu-speed")
+    AdminHost gpuSpeed(
+            @AuthenticationPrincipal CurrentUser admin,
+            @PathVariable UUID id,
+            @Valid @RequestBody GpuSpeedDecision request) {
+        find(id);
+        if (!speeds.decide(id, request.show(), request.reason().strip(), audit.admin(admin))) {
+            throw ApiProblem.of(Problem.ACTION_REFUSED, "No GPU speed of this host waits for a decision.");
+        }
+        return find(id);
+    }
+
     /** Revokes every certificate the host has: its agent is cut off until its owner enrols it again. */
     @RequiresPermission(value = AdminPermission.HOSTS_CERTIFICATES_REVOKE, record = "host")
     @PostMapping("/{id}/revoke-certificates")
@@ -388,6 +441,27 @@ class AdminHostsController {
                 .query((rs, n) -> new HourlyPrice(Money.of(rs.getLong("price_per_hour"), rs.getString("currency"))))
                 .optional()
                 .orElse(null);
+        var measured = speeds.of(id).stream()
+                .collect(Collectors.toMap(
+                        GpuSpeeds.Speed::gpuUuid,
+                        speed -> new AdminGpuSpeed(
+                                speed.gflops(),
+                                speed.method(),
+                                speed.seconds(),
+                                speed.measuredAt(),
+                                speed.state(),
+                                speed.why())));
+        var machine = jdbc.sql("select * from hosts.machines where host_id = :id")
+                .param("id", id)
+                .query((rs, n) -> new AdminMachine(
+                        rs.getString("cpu_name"),
+                        rs.getObject("cpu_cores", Integer.class),
+                        rs.getObject("memory_mb", Integer.class),
+                        rs.getObject("disk_mb", Integer.class),
+                        rs.getObject("job_memory_mb", Integer.class),
+                        rs.getTimestamp("reported_at").toInstant()))
+                .optional()
+                .orElse(null);
         var gpus = jdbc.sql("select * from hosts.host_gpus where host_id = :id order by first_seen_at, gpu_uuid")
                 .param("id", id)
                 .query((rs, n) -> new AdminHostGpu(
@@ -397,7 +471,8 @@ class AdminHostsController {
                         rs.getString("driver_version"),
                         rs.getTimestamp("first_seen_at").toInstant(),
                         rs.getTimestamp("last_reported_at").toInstant(),
-                        instant(rs.getTimestamp("gone_at"))))
+                        instant(rs.getTimestamp("gone_at")),
+                        measured.get(rs.getString("gpu_uuid"))))
                 .list();
         var issued = jdbc.sql("select * from hosts.host_certificates where host_id = :id order by created_at desc")
                 .param("id", id)
@@ -465,6 +540,7 @@ class AdminHostsController {
                 selfTest,
                 lastUpdate,
                 score(id),
+                machine,
                 host.version());
     }
 

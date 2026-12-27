@@ -383,6 +383,32 @@ public enum Problem {
             "No GPU is free",
             "The booking left out its price ceiling, so the server uses the highest price among the GPUs that fit "
                     + "right now, and none fits right now. Nothing was created; try again shortly, or set a ceiling."),
+    GPU_GONE(
+            "gpu-gone",
+            HttpStatus.CONFLICT,
+            "That GPU isn't free any more",
+            "The GPU the booking picked was rented by someone else, paused by its owner or went offline since it was listed. "
+                    + "Nothing was created and nothing was charged. `state` says which (`in-use`, `paused`, `offline`, or "
+                    + "`unknown` when we can't tell just now), and `similar` lists up to 3 GPUs free now that could run the "
+                    + "job: we never put one in its place unasked."),
+    GPU_PRICE_CHANGED(
+            "gpu-price-changed",
+            HttpStatus.CONFLICT,
+            "That GPU's price changed",
+            "The GPU the booking picked isn't at the price in `gpuPricePerHour` any more. Nothing was created: `pricePerHour` "
+                    + "is what it costs now, in `currency`; book again with it if that suits you."),
+    GPU_CANNOT_RUN(
+            "gpu-cannot-run",
+            HttpStatus.CONFLICT,
+            "That GPU can't run this job",
+            "The GPU the booking picked lacks something the job needs. Nothing was created. `missing` says what "
+                    + "(`gpu-memory`, `memory`, `disk` or `driver`), and `similar` lists up to 3 GPUs free now that could run "
+                    + "it."),
+    OWN_GPU(
+            "own-gpu",
+            HttpStatus.CONFLICT,
+            "That's your own laptop",
+            "The GPU the booking picked is on a laptop of the same account. Nobody rents their own: pick another."),
     RATES_CHANGED(
             "rates-changed",
             HttpStatus.CONFLICT,

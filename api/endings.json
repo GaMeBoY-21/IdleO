@@ -20,6 +20,14 @@
       "sentence": "It lost its host too many times to carry on. Minutes lost with a host weren't charged.",
       "next": "Run it again; it starts from its last checkpoint if it saved one."
     },
+    "host_lost_stopped": {
+      "sentence": "The laptop went offline, and you chose to stop rather than move to another. Minutes lost with it weren't charged.",
+      "next": "Download what it had saved, if anything, then rent another GPU and run it again."
+    },
+    "picked_gpu_gone": {
+      "sentence": "The laptop you picked didn't take the job, so nothing ran.",
+      "next": "Rent another GPU: we never put one in its place without asking you."
+    },
     "start_timeout": {
       "sentence": "The host didn't start it in time.",
       "next": "Run it again; you won't be charged for the attempt that failed to start."

@@ -112,15 +112,15 @@ describe("Run self-test", () => {
     let items = within(screen.getByRole("list", { name: "Checks" })).getAllByRole("listitem");
     expect(items).toHaveLength(SELF_TEST_CHECKS.length);
     expect(items.every((item) => item.textContent.includes("waiting"))).toBe(true);
-    expect(screen.getByText("Running · 0 of 11 checks done")).toBeInTheDocument();
+    expect(screen.getByText("Running · 0 of 12 checks done")).toBeInTheDocument();
     unmount();
 
     panel(data.selfTestHalfWay);
     items = within(screen.getByRole("list", { name: "Checks" })).getAllByRole("listitem");
     expect(items).toHaveLength(SELF_TEST_CHECKS.length);
     expect(items.filter((item) => item.textContent.includes("passed"))).toHaveLength(5);
-    expect(items.filter((item) => item.textContent.includes("waiting"))).toHaveLength(6);
-    expect(screen.getByText("Running · 5 of 11 checks done")).toBeInTheDocument();
+    expect(items.filter((item) => item.textContent.includes("waiting"))).toHaveLength(7);
+    expect(screen.getByText("Running · 5 of 12 checks done")).toBeInTheDocument();
     expect(items[0]).toHaveTextContent("IdleO's Linux is installed");
     expect(items[0]).toHaveTextContent("distro_registered found nothing wrong");
   });
@@ -162,7 +162,7 @@ describe("Run self-test", () => {
     panel(data.selfTestTimedOut);
     expect(screen.getByText(/The app didn't answer\. Open IdleO/)).toBeInTheDocument();
     const items = within(screen.getByRole("list", { name: "Checks" })).getAllByRole("listitem");
-    expect(items.filter((item) => item.textContent.includes("not run"))).toHaveLength(9);
+    expect(items.filter((item) => item.textContent.includes("not run"))).toHaveLength(10);
   });
 
   it("says in words when the app wouldn't run it", () => {

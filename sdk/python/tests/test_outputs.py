@@ -18,6 +18,7 @@ def listing(*files: tuple[str, bytes], token: str = "a") -> dict:
         "sessionId": ID,
         "attempt": 1,
         "linksExpireAt": "2026-10-14T11:00:00Z",
+        "checkpoint": False,
         "files": [{"path": p, "sizeBytes": len(b), "url": f"{STORAGE}/out/{token}/{p}"} for p, b in files],
     }
 

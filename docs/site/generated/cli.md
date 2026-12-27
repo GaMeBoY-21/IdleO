@@ -78,11 +78,20 @@ idleo templates show <ID>
 
 ## `idleo gpus`
 
-What GPUs are free now, by memory.
+The GPUs online now, one laptop a line: its price, speed and reliability, and the id that rents it.
 
 ```
-idleo gpus
+idleo gpus [OPTIONS]
 ```
+
+| Argument | What it does |
+| --- | --- |
+| `--free` | Only the ones free now. |
+| `--for <TEMPLATE>` | Only the ones that can run this template (see `templates`). |
+| `--model <NAME>` | Only this GPU, like "RTX 4060 Laptop GPU". |
+| `--gpu-memory <SIZE>` | At least this much GPU memory, like 12GB. |
+| `--max-price <AMOUNT>` | At most this price an hour, in your currency. |
+| `--sort <ORDER>` | What comes first: the best match, the lowest price, the fastest, the most speed for the price, the most memory or the most reliable. Default: best. |
 
 ## `idleo quote`
 
@@ -100,6 +109,9 @@ idleo quote <TEMPLATE> [OPTIONS]
 | `--preset <QUESTION=OPTION>` | A question's answer, as `question=option`. |
 | `--max-spend <AMOUNT>` | The most to spend on this session, in your currency; the template's usual budget if left out. |
 | `--max-price <AMOUNT>` | The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out. |
+| `--gpu <GPU_ID>` | The GPU to rent, by its id from `gpus`: that laptop or none, never another in its place. Left out, we pick the best one free. |
+| `--gpu-price <AMOUNT>` | The price an hour you saw for `--gpu`. If it has changed, nothing is booked and you're told the new one. |
+| `--if-lost <WHAT>` | If the laptop goes offline: `move`, the default, carries on on a similar one at the same price or less; `stop` ends there and keeps what was saved. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
@@ -122,6 +134,9 @@ idleo run <TEMPLATE> [OPTIONS]
 | `--preset <QUESTION=OPTION>` | A question's answer, as `question=option`. |
 | `--max-spend <AMOUNT>` | The most to spend on this session, in your currency; the template's usual budget if left out. |
 | `--max-price <AMOUNT>` | The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out. |
+| `--gpu <GPU_ID>` | The GPU to rent, by its id from `gpus`: that laptop or none, never another in its place. Left out, we pick the best one free. |
+| `--gpu-price <AMOUNT>` | The price an hour you saw for `--gpu`. If it has changed, nothing is booked and you're told the new one. |
+| `--if-lost <WHAT>` | If the laptop goes offline: `move`, the default, carries on on a similar one at the same price or less; `stop` ends there and keeps what was saved. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |

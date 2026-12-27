@@ -716,6 +716,8 @@ function build(spec: Spec): Built {
     session: {
       id: id(spec.n),
       state: spec.state,
+      ifLost: "move",
+      picked: null,
       attempt: spec.moved ? 2 : 1,
       errorCode: spec.state === "FAILED" ? (spec.errorCode ?? spec.endReason ?? "job_failed") : null,
       templateId: template.id,
@@ -1170,6 +1172,7 @@ export function history(page: number, source: Account = asha) {
 export const outputs = {
   sessionId: completed.id,
   attempt: 1,
+  checkpoint: false,
   linksExpireAt: new Date(NOW.getTime() + 15 * MINUTE).toISOString(),
   files: [
     { path: "result.json", sizeBytes: 412, url: "http://localhost:3000/assets/fixture-output" },

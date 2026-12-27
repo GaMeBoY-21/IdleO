@@ -33,6 +33,9 @@ use crate::outbox::Outbox;
 use crate::owner::{MachineInputs, stays_awake};
 use crate::settings;
 
+/// How long nobody has touched the laptop before its GPU's speed is measured.
+const QUIET_FOR: Duration = Duration::from_mins(2);
+
 /// What a queued message is, so its ack can be acted on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
@@ -123,6 +126,8 @@ struct Inner {
     gpu_temp: Option<u32>,
     /// Whether the GPU's use and heat count for auto-pause: real GPUs on Windows only (see [`Host::ignore_gpu_use`]).
     gpu_watched: bool,
+    /// Our own speed measurement is using the GPU, which is no game of the owner's.
+    measuring: bool,
     /// When the running job began running.
     job_started_at: Option<OffsetDateTime>,
     /// The earnings IdleO last said, and when.
@@ -223,6 +228,7 @@ impl Host {
             gpu_util: None,
             gpu_temp: None,
             gpu_watched: true,
+            measuring: false,
             job_started_at: None,
             earnings,
             server_seen_at: None,
@@ -441,7 +447,7 @@ impl Host {
             idle: sample.idle,
             fullscreen: sample.fullscreen,
             on_battery: sample.on_battery,
-            gpu_util_pct: inner.gpu_util,
+            gpu_util_pct: if inner.measuring { None } else { inner.gpu_util },
             session_running,
             gpu_temp_c: inner.gpu_temp,
             metered: sample.metered,
@@ -477,6 +483,28 @@ impl Host {
             inner.gpu_util = util;
             inner.gpu_temp = temp_c;
         }
+    }
+
+    /// Whether the GPU's speed can be measured now: plugged in, nobody using the laptop, no job running.
+    ///
+    /// # Errors
+    /// Why not, in words that follow "not measured:".
+    pub fn quiet(&self) -> Result<(), &'static str> {
+        let sample = self.inputs.sample();
+        if self.lock().session_running {
+            Err("a job is running")
+        } else if sample.on_battery {
+            Err("the laptop is on battery")
+        } else if sample.fullscreen || sample.idle < QUIET_FOR {
+            Err("someone is using the laptop")
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Our own measurement is (or no longer is) what keeps the GPU busy.
+    pub fn set_measuring(&self, measuring: bool) {
+        self.lock().measuring = measuring;
     }
 
     /// Never counts the GPU's use for auto-pause: on Linux and macOS, where nobody is watched (`crate::owner`), and

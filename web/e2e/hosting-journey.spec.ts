@@ -89,10 +89,13 @@ async function connected(agent: ChildProcess, output: () => string, timeoutMs: n
   return Date.now() - started;
 }
 
+/** Who rents it: nobody rents their own laptop (ADR 0087), so not the person this journey signs in as. */
+const renter = process.env.E2E_RENTER_USER ?? "";
+
 /** How many hosts a quote for a small job says fit now, and the price range among them. */
 async function quote(request: APIRequestContext) {
   const response = await request.post(`${API}/v1/session-quotes`, {
-    headers: await authorised(request),
+    headers: await authorised(request, renter),
     data: { templateId: "cuda-smoke-test", maxSpendPaise: 10_000 },
   });
   expect(response.status()).toBe(200);
@@ -248,9 +251,9 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   await expect(region(page, "right-now")).toHaveAttribute("data-state", "idle");
   await expectAccessible(page);
   await page.getByRole("navigation").locator('a[href="/"]').filter({ visible: true }).first().click();
-  // The laptop's machine tile: its state, then its GPU.
+  // The laptop's row: its state, and its GPU beside it.
   await expect(tile).toHaveAttribute("data-state", "idle");
-  await expect(tile).toContainText(GPU);
+  await expect(page.getByRole("row").filter({ has: tile })).toContainText(GPU);
   numbers.addedMachine = { hostId, name: NAME };
   report();
 });
@@ -316,7 +319,7 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   // Hosts are ranked as they were up to 3 seconds ago (ADR 0065): once a quote has the new price, so has the next match.
   await expect.poll(async () => (await quote(request)).pricePaisePerMin?.min).toBe(1);
   const booked = await request.post(`${API}/v1/sessions`, {
-    headers: { ...(await authorised(request)), "Idempotency-Key": `${user}-hosting-journey` },
+    headers: { ...(await authorised(request, renter)), "Idempotency-Key": `${user}-hosting-journey` },
     data: { templateId: "charged-run", maxSpendPaise: 10_000 },
   });
   expect(booked.status()).toBe(201);
@@ -326,12 +329,14 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "running", {
     timeout: 90_000,
   });
-  expect((await getSession(request, id)).hostId).toBe(hostId);
+  expect((await getSession(request, id, renter)).hostId).toBe(hostId);
   await expect(region(page, "right-now")).toHaveAttribute("data-state", "running");
   await expectAccessible(page);
 
-  await expect.poll(async () => (await getSession(request, id)).settled, { timeout: 300_000 }).toBe(true);
-  const session = await getSession(request, id);
+  await expect
+    .poll(async () => (await getSession(request, id, renter)).settled, { timeout: 300_000 })
+    .toBe(true);
+  const session = await getSession(request, id, renter);
   // 150 s is 3 started minutes at 1 paisa: charged 3, of which the host keeps 2 (80%, rounded down).
   expect(session.chargedPaise).toBe(3);
   await expect.poll(async () => (await earnings(request)).totalPaise, { timeout: 60_000 }).toBe(2);
@@ -355,7 +360,7 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   const row = page.getByRole("main").locator("tr[data-state]").first();
   await expect(row).toHaveAttribute("data-state", /^completed$/i);
   await expect(row).toContainText("+₹0.02");
-  await expect(page.getByRole("main")).not.toContainText(user);
+  await expect(page.getByRole("main")).not.toContainText(renter);
   await expectAccessible(page);
   numbers.earnings = {
     sessionId: id,

@@ -39,6 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * traffic, 15 minutes running, on a "Run your code" session) only open an item, which never stops a job: a false stop costs
  * an honest renter their work.
  *
+ * <p>A renter and a host who look like one person, or rent mostly to each other, open an item too ({@link PairedRentals}).
+ *
  * <p>An admin <b>confirms</b> an item (the suspension stays; perhaps a ban, which only clearing the item lifts), <b>clears</b>
  * it (the account is reinstated and the session's charge refunded, one ledger transaction naming the item) or adds a note;
  * each is one audit row with a typed reason. The host was paid for the time the GPU was used; a refund comes from the
@@ -280,7 +282,27 @@ class AbuseReviews implements SessionSignals {
         if (outcome.isEmpty()) {
             return;
         }
-        var renterId = outcome.get().renterId();
+        put(hostId, sessionId, attempt, outcome.get().renterId(), kind, detail, sha256, count, stopped);
+    }
+
+    /**
+     * Two accounts that look like one person or a pair renting from each other (ADR 0087, {@link PairedRentals}), on the item
+     * of the session that showed it. It only opens an item, and clearing it gives nothing back: the session was a fair one.
+     */
+    void raisePair(UUID sessionId, UUID renterId, UUID hostId, String kind, String detail) {
+        put(hostId, sessionId, 1, renterId, kind, detail, "", 0, false);
+    }
+
+    private void put(
+            UUID hostId,
+            UUID sessionId,
+            int attempt,
+            UUID renterId,
+            String kind,
+            String detail,
+            String sha256,
+            long count,
+            boolean stopped) {
         transactions.executeWithoutResult(status -> {
             var now = Timestamp.from(Instant.now(clock));
             var itemId = jdbc.sql("""
@@ -454,7 +476,7 @@ class AbuseReviews implements SessionSignals {
             }
             SessionRefunds.Refund refund = null;
             var paid = refunds.paid(item.sessionId()).renterPaid();
-            if (paid.isPositive()) {
+            if (paid.isPositive() && !onlyAboutThePair(id)) {
                 refund = refunds.refund(item.sessionId(), item.renterId(), refundTxnId(id), paid);
             }
             var now = Timestamp.from(Instant.now(clock));
@@ -510,6 +532,14 @@ class AbuseReviews implements SessionSignals {
             audit.record(new AuditTrail.Entry(actor, "abuse.note", "abuse_item", id.toString(), note, null, null));
             return new Result.Done(item);
         }));
+    }
+
+    /** Whether every signal is about who rented from whom: nothing was wrong with the session, so there's nothing to refund. */
+    private boolean onlyAboutThePair(UUID itemId) {
+        return jdbc.sql("""
+                        select count(*) > 0 and bool_and(kind in ('linked_accounts', 'rents_one_host'))
+                        from trust.abuse_signals where item_id = :id
+                        """).param("id", itemId).query(Boolean.class).single();
     }
 
     private @Nullable Item lock(UUID id) {

@@ -35,8 +35,8 @@ export async function token(request: APIRequestContext, who = user): Promise<str
   return ((await response.json()) as { access_token: string }).access_token;
 }
 
-export const authorised = async (request: APIRequestContext) => ({
-  Authorization: `Bearer ${await token(request)}`,
+export const authorised = async (request: APIRequestContext, who = user) => ({
+  Authorization: `Bearer ${await token(request, who)}`,
 });
 
 export interface Session {
@@ -56,8 +56,10 @@ export interface Session {
   events: { state: string; reason: string; at: string }[];
 }
 
-export async function getSession(request: APIRequestContext, id: string): Promise<Session> {
-  const response = await request.get(`${API}/v1/sessions/${id}`, { headers: await authorised(request) });
+export async function getSession(request: APIRequestContext, id: string, who = user): Promise<Session> {
+  const response = await request.get(`${API}/v1/sessions/${id}`, {
+    headers: await authorised(request, who),
+  });
   return (await response.json()) as Session;
 }
 

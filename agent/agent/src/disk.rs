@@ -53,6 +53,25 @@ fn mib(bytes: u64) -> i32 {
 }
 
 #[cfg(unix)]
+/// The size, in bytes, of the volume holding `path`.
+///
+/// # Errors
+/// If it can't be read.
+pub fn size_bytes(path: &std::path::Path) -> io::Result<u64> {
+    let stats = rustix::fs::statvfs(path)?;
+    Ok(stats.f_blocks.saturating_mul(stats.f_frsize))
+}
+
+#[cfg(windows)]
+/// The size, in bytes, of the volume holding `path`.
+///
+/// # Errors
+/// If it can't be read.
+pub fn size_bytes(path: &std::path::Path) -> io::Result<u64> {
+    agent_windows::disk_size(path)
+}
+
+#[cfg(unix)]
 /// Bytes this user may still write on the volume holding `path`.
 ///
 /// # Errors

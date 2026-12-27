@@ -7,6 +7,7 @@ import com.idleo.controlplane.TestHosts;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
 import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.hosts.SchedulableHosts;
+import com.idleo.controlplane.sessions.GpuNeeds;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @ControlPlaneTest
 class CudaMatchingTests {
+
+    private static final java.util.UUID ANYONE = java.util.UUID.randomUUID();
 
     @Autowired
     MockMvc mvc;
@@ -54,25 +57,28 @@ class CudaMatchingTests {
         jdbc.update("update hosts.host_gpus set driver_version = '581.57' where host_id = ?", newer.id());
 
         var ids = List.of(older.id(), newer.id());
-        var forCuda13 = finder.free(TestRates.inr(10), 1024, 0, "13.0", TestRates.india()).stream()
-                .map(SchedulableHosts.Candidate::hostId)
-                .filter(ids::contains)
-                .toList();
+        var forCuda13 =
+                finder.free(ANYONE, TestRates.inr(10), new GpuNeeds(1024, 0, 0, "13.0"), TestRates.india()).stream()
+                        .map(SchedulableHosts.Candidate::hostId)
+                        .filter(ids::contains)
+                        .toList();
         assertThat(forCuda13).containsExactly(newer.id());
-        var forCuda12 = finder.free(TestRates.inr(10), 1024, 0, "12.4", TestRates.india()).stream()
-                .map(SchedulableHosts.Candidate::hostId)
-                .filter(ids::contains)
-                .toList();
+        var forCuda12 =
+                finder.free(ANYONE, TestRates.inr(10), new GpuNeeds(1024, 0, 0, "12.4"), TestRates.india()).stream()
+                        .map(SchedulableHosts.Candidate::hostId)
+                        .filter(ids::contains)
+                        .toList();
         assertThat(forCuda12).containsExactlyInAnyOrderElementsOf(ids);
-        var forNone = finder.free(TestRates.inr(10), 1024, 0, null, TestRates.india()).stream()
+        var forNone = finder.free(ANYONE, TestRates.inr(10), new GpuNeeds(1024, 0, 0, null), TestRates.india()).stream()
                 .map(SchedulableHosts.Candidate::hostId)
                 .filter(ids::contains)
                 .toList();
         assertThat(forNone).as("an image that names no CUDA runs anywhere").containsExactlyInAnyOrderElementsOf(ids);
-        var forCuda14 = finder.free(TestRates.inr(10), 1024, 0, "14.0", TestRates.india()).stream()
-                .map(SchedulableHosts.Candidate::hostId)
-                .filter(ids::contains)
-                .toList();
+        var forCuda14 =
+                finder.free(ANYONE, TestRates.inr(10), new GpuNeeds(1024, 0, 0, "14.0"), TestRates.india()).stream()
+                        .map(SchedulableHosts.Candidate::hostId)
+                        .filter(ids::contains)
+                        .toList();
         assertThat(forCuda14).as("a CUDA the table doesn't know runs nowhere").isEmpty();
     }
 }

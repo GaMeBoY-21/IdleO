@@ -48,8 +48,8 @@ pub use crate::shell::{Progress, ask, create_pipe_server, create_shortcut, messa
 pub use crate::toast::toast;
 #[cfg(windows)]
 pub use crate::windows::{
-    create_private_file, file_access, free_disk_space, idle_time, is_arm, is_s_mode, performance_counter,
-    system_manufacturer, total_memory_mb, windows_build,
+    create_private_file, disk_size, file_access, free_disk_space, idle_time, is_arm, is_s_mode, performance_counter,
+    processor_cores, processor_name, system_manufacturer, total_memory_mb, windows_build,
 };
 
 /// The language and country this Windows account writes in, as Windows names it: `en-IN`, `de-DE`. English when it doesn't say.

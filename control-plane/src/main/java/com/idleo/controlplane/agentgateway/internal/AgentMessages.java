@@ -1,6 +1,7 @@
 package com.idleo.controlplane.agentgateway.internal;
 
 import com.idleo.controlplane.SemanticVersion;
+import com.idleo.controlplane.hosts.HostAgentReports;
 import com.idleo.controlplane.hosts.HostAgentReports.AgentHello;
 import com.idleo.controlplane.hosts.HostAgentReports.ReportedGpu;
 import com.idleo.controlplane.hosts.HostAgentReports.SelfTest;
@@ -15,6 +16,7 @@ import gpu.agent.v1.Session.SessionStatus;
 import gpu.agent.v1.Session.UsageReport;
 import gpu.agent.v1.Telemetry.GpuTelemetry;
 import gpu.agent.v1.Telemetry.Heartbeat;
+import gpu.agent.v1.Telemetry.MachineInfo;
 import gpu.agent.v1.Telemetry.OperatingSystem;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -30,6 +32,16 @@ final class AgentMessages {
 
     /** The uuid prefix of the agent's invented GPUs (`--fake-gpu`), for development only. */
     static final String FAKE_GPU_PREFIX = "GPU-00000000-fake";
+
+    /** The longest processor name kept, and the most cores, memory and disk (16 TB) a laptop is believed to have. */
+    private static final int MAX_CPU_NAME = 100;
+
+    private static final int MAX_CPU_CORES = 512;
+    private static final int MAX_MACHINE_MB = 16_000_000;
+    /** A speed measured for less than this says nothing about a laptop once it's hot (ADR 0087). */
+    private static final int LEAST_SPEED_SECONDS = 60;
+
+    private static final int MAX_SPEED_METHOD = 1_000;
 
     private AgentMessages() {}
 
@@ -90,9 +102,46 @@ final class AgentMessages {
                     blankToNull(gpu.getComputeCapability())));
         }
         return new HelloResult.Valid(new ValidHello(
-                new AgentHello(os, hello.getAgentVersion(), gpus, hello.getBlocklistVersion()),
+                new AgentHello(
+                        os,
+                        hello.getAgentVersion(),
+                        gpus,
+                        hello.getBlocklistVersion(),
+                        hello.hasMachine() ? machine(hello.getMachine()) : null),
                 version.get(),
                 Set.copyOf(uuids)));
+    }
+
+    /** What a laptop says about itself; a figure it couldn't read, or one no laptop has, is "Not reported". */
+    private static HostAgentReports.Machine machine(MachineInfo machine) {
+        var cpu = machine.getCpuName().strip();
+        return new HostAgentReports.Machine(
+                cpu.isEmpty() ? null : cpu.substring(0, Math.min(cpu.length(), MAX_CPU_NAME)),
+                within(machine.getCpuCores(), MAX_CPU_CORES),
+                within(machine.getMemoryMb(), MAX_MACHINE_MB),
+                within(machine.getDiskMb(), MAX_MACHINE_MB),
+                within(machine.getJobMemoryMb(), MAX_MACHINE_MB));
+    }
+
+    private static @Nullable Integer within(int value, int most) {
+        return value > 0 && value <= most ? value : null;
+    }
+
+    /** The measured speed, or null for a self-test without one, and for one that says nothing usable. */
+    private static HostAgentReports.@Nullable GpuSpeed speed(SelfTestReport report) {
+        if (!report.hasGpuSpeed()) {
+            return null;
+        }
+        var speed = report.getGpuSpeed();
+        return speed.getGpuUuid().isBlank()
+                        || speed.getGpuUuid().length() > 100
+                        || speed.getGflops() <= 0
+                        || speed.getMethod() <= 0
+                        || speed.getMethod() > MAX_SPEED_METHOD
+                        || speed.getSeconds() < LEAST_SPEED_SECONDS
+                ? null
+                : new HostAgentReports.GpuSpeed(
+                        speed.getGpuUuid(), speed.getGflops(), speed.getMethod(), speed.getSeconds());
     }
 
     /** Why a heartbeat is invalid, or empty if it is valid for a host with these GPUs. */
@@ -301,7 +350,8 @@ final class AgentMessages {
                 report.getUploadCapKbps(),
                 report.getDownloadKbps(),
                 runId,
-                report.hasOtherLinuxApps() ? report.getOtherLinuxApps() : null));
+                report.hasOtherLinuxApps() ? report.getOtherLinuxApps() : null,
+                speed(report)));
     }
 
     /** A requested self-test's progress, or why it isn't valid. */

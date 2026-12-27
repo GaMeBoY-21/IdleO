@@ -6,6 +6,7 @@ import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.TestRates;
 import com.idleo.controlplane.agentgateway.AgentPresence;
 import com.idleo.controlplane.hosts.SchedulableHosts;
+import com.idleo.controlplane.sessions.GpuNeeds;
 import com.idleo.controlplane.sessions.SessionBookings;
 import gpu.agent.v1.Session.SessionSpec;
 import java.lang.reflect.Proxy;
@@ -25,45 +26,61 @@ import org.junit.jupiter.api.Test;
 /** The shared view of the fleet (ADR 0065): read once for everyone, and never trusted for a "none" or an offer. */
 class FleetTests {
 
+    private static final java.util.UUID ANYONE = java.util.UUID.randomUUID();
+
     private final List<SchedulableHosts.Candidate> listed = new ArrayList<>();
     private final Set<UUID> busy = new HashSet<>();
     private int wholeReads;
 
-    private final CandidateFinder finder = new CandidateFinder(new Fleet(
-            new SchedulableHosts() {
-                @Override
-                public List<Candidate> listedForBatch() {
-                    wholeReads++;
-                    return List.copyOf(listed);
-                }
+    private final CandidateFinder finder = new CandidateFinder(
+            new Fleet(
+                    new SchedulableHosts() {
+                        @Override
+                        public List<Candidate> listedForBatch() {
+                            wholeReads++;
+                            return List.copyOf(listed);
+                        }
 
-                @Override
-                public List<Candidate> listedForBatch(Collection<UUID> hostIds) {
-                    return listed.stream()
-                            .filter(host -> hostIds.contains(host.hostId()))
-                            .toList();
-                }
+                        @Override
+                        public List<Candidate> listedForBatch(Collection<UUID> hostIds) {
+                            return listed.stream()
+                                    .filter(host -> hostIds.contains(host.hostId()))
+                                    .toList();
+                        }
 
-                @Override
-                public boolean lockForBooking(UUID hostId) {
-                    throw new UnsupportedOperationException();
-                }
-            },
-            hostIds -> new AgentPresence.Lookup(
-                    hostIds.stream().collect(Collectors.toMap(id -> id, FleetTests::idle)), true),
-            (SessionBookings) Proxy.newProxyInstance(
-                    getClass().getClassLoader(), new Class<?>[] {SessionBookings.class}, (proxy, method, args) -> {
-                        assertThat(method.getName()).isEqualTo("hostsWithLiveSessions");
-                        return Set.copyOf(busy);
-                    }),
-            new SchedulingProperties(
-                    Duration.ofSeconds(10),
-                    3,
-                    Duration.ofSeconds(1),
-                    Duration.ofSeconds(5),
-                    Duration.ofMinutes(10),
-                    Duration.ofHours(1),
-                    Map.of())));
+                        @Override
+                        public boolean lockForBooking(UUID hostId) {
+                            throw new UnsupportedOperationException();
+                        }
+
+                        @Override
+                        public boolean lockForPick(UUID hostId) {
+                            throw new UnsupportedOperationException();
+                        }
+
+                        @Override
+                        public java.util.Optional<UUID> byListing(UUID listingId) {
+                            throw new UnsupportedOperationException();
+                        }
+                    },
+                    hostIds -> new AgentPresence.Lookup(
+                            hostIds.stream().collect(Collectors.toMap(id -> id, FleetTests::idle)), true),
+                    (SessionBookings) Proxy.newProxyInstance(
+                            getClass().getClassLoader(),
+                            new Class<?>[] {SessionBookings.class},
+                            (proxy, method, args) -> {
+                                assertThat(method.getName()).isEqualTo("hostsWithLiveSessions");
+                                return Set.copyOf(busy);
+                            }),
+                    new SchedulingProperties(
+                            Duration.ofSeconds(10),
+                            3,
+                            Duration.ofSeconds(1),
+                            Duration.ofSeconds(5),
+                            Duration.ofMinutes(10),
+                            Duration.ofHours(1),
+                            Map.of())),
+            user -> Set.of());
 
     private static AgentPresence.LiveAgent idle(UUID hostId) {
         return new AgentPresence.LiveAgent(
@@ -88,7 +105,10 @@ class FleetTests {
                 0.5,
                 0.5,
                 "572.16",
-                testRenterId);
+                testRenterId,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                SchedulableHosts.Facts.NONE);
         listed.add(host);
         return host;
     }
@@ -118,7 +138,7 @@ class FleetTests {
         host(10);
         for (int asked = 0; asked < 50; asked++) {
             assertThat(finder.look()).hasSize(1);
-            assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+            assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                     .hasSize(1);
         }
         assertThat(wholeReads).isEqualTo(1);
@@ -129,7 +149,7 @@ class FleetTests {
         assertThat(finder.look()).isEmpty();
         var arrived = host(10);
 
-        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                 .containsExactly(arrived);
     }
 
@@ -137,12 +157,12 @@ class FleetTests {
     void aHostThisInstanceMatchedIsFreeForNobodyElse() {
         var first = host(10);
         var second = host(10);
-        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                 .containsExactly(first, second);
 
         finder.matched(first.hostId());
 
-        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                 .containsExactly(second);
     }
 
@@ -151,7 +171,7 @@ class FleetTests {
         var booked = host(10);
         var dearer = host(10);
         var still = host(10);
-        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                 .hasSize(3);
 
         busy.add(booked.hostId());
@@ -169,7 +189,10 @@ class FleetTests {
                 0.5,
                 0.5,
                 "572.16",
-                null));
+                null,
+                dearer.ownerId(),
+                dearer.listingId(),
+                SchedulableHosts.Facts.NONE));
 
         assertThat(finder.stillFree(booking(20), List.of(candidate(booked), candidate(dearer), candidate(still))))
                 .containsExactly(candidate(still));
@@ -182,7 +205,7 @@ class FleetTests {
         var ours = host(10, booking.renterId());
 
         assertThat(finder.look()).extracting(CandidateFinder.Looked::candidate).containsExactly(real);
-        assertThat(finder.free(TestRates.inr(20), 8000, 0, null, TestRates.india()))
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                 .containsExactly(real);
         assertThat(finder.stillFree(booking(20), List.of(candidate(real), candidate(ours))))
                 .containsExactly(candidate(real));

@@ -120,7 +120,9 @@ def errors_table() -> list[str]:
 def page() -> str:
     lines = INTRO.splitlines()
     lines.append("")
-    lines += document("Client", "client", Client, ["me", "credit", "credit_history", "usage", "availability", "close"])
+    lines += document(
+        "Client", "client", Client, ["me", "credit", "credit_history", "usage", "gpus", "availability", "close"]
+    )
     lines += document("client.templates", "client.templates", Templates, ["list", "get"])
     lines += document("client.uploads", "client.uploads", Uploads, ["upload", "list", "iter", "get", "delete"])
     lines += document("client.sessions", "client.sessions", Sessions, ["run", "quote", "create", "get", "list", "iter"])

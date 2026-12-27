@@ -1,17 +1,18 @@
-//! `credit`, `templates`, `gpus`, `usage` and `notifications`: what you have, what you can run, what's free now, what you've
+//! `credit`, `templates`, `gpus`, `usage` and `notifications`: what you have, what you can run, the GPUs online, what you've
 //! run, and what we've told you.
 
 use jiff::Timestamp;
 
 use crate::api::{
-    Availability, HistoryPage, InboxPage, MonthUsage, ReadRequest, TemplateInputKind, TemplateList,
-    TemplateQuestionKind, TemplateResponse, Unread, WalletResponse,
+    GpuPage, HistoryPage, InboxPage, MonthUsage, ReadRequest, TemplateInputKind, TemplateList, TemplateQuestionKind,
+    TemplateResponse, Unread, WalletResponse,
 };
-use crate::cli::{CreditArgs, CreditCommand, NotificationsArgs, TemplatesArgs, TemplatesCommand};
+use crate::brand::BIN_NAME;
+use crate::cli::{CreditArgs, CreditCommand, GpuOrder, GpusArgs, NotificationsArgs, TemplatesArgs, TemplatesCommand};
 use crate::context::Context;
 use crate::error::{CliError, Result};
-use crate::gpu_class::{class_of, classes_gb};
-use crate::money::{format_money, format_per_hour};
+use crate::gpu_class::parse_gpu_memory;
+use crate::money::{format_money, format_per_hour, parse_money};
 use crate::table::table;
 use crate::time::ago;
 
@@ -158,35 +159,80 @@ fn describe(template: &TemplateResponse) -> String {
     out.join("\n")
 }
 
-pub async fn gpus(ctx: &Context) -> Result<()> {
-    let available: Availability = ctx.client.get("/v1/availability", &[]).await?;
-    ctx.result(&available, || {
-        let rows: Vec<Vec<String>> = classes_gb()
-            .iter()
-            .map(|gb| {
-                let cards: Vec<_> = available.gpus.iter().filter(|gpu| class_of(gpu.vram_mb) == Some(*gb)).collect();
-                let free: i32 = cards.iter().map(|gpu| gpu.hosts_idle).sum();
-                let online: i32 = cards.iter().map(|gpu| gpu.hosts_online).sum();
-                let price = match (
-                    cards.iter().map(|gpu| gpu.price_per_hour.min).min(),
-                    cards.iter().map(|gpu| gpu.price_per_hour.max).max(),
-                ) {
-                    (Some(low), Some(high)) if free > 0 && low == high => format_per_hour(low, &available.currency),
-                    (Some(low), Some(high)) if free > 0 => {
-                        format!(
-                            "{}–{}",
-                            format_per_hour(low, &available.currency),
-                            format_per_hour(high, &available.currency)
-                        )
-                    }
-                    _ => "—".to_owned(),
-                };
-                vec![format!("{gb} GB"), free.to_string(), online.to_string(), price]
-            })
-            .collect();
-        table(&["GPU MEMORY", "FREE NOW", "ONLINE", "PRICE"], &rows)
-    });
+/// `gpus`: the GPUs online now (`GET /v1/gpus`), every page of them.
+pub async fn gpus(ctx: &Context, args: &GpusArgs) -> Result<()> {
+    let mut query = vec![("limit", "100".to_owned())];
+    if args.free {
+        query.push(("free", "true".to_owned()));
+    }
+    if let Some(template) = &args.template {
+        query.push(("templateId", template.clone()));
+    }
+    if let Some(model) = &args.model {
+        query.push(("model", model.clone()));
+    }
+    if let Some(size) = &args.gpu_memory {
+        query.push(("minGpuMemoryMb", parse_gpu_memory(size).map_err(CliError::usage)?.to_string()));
+    }
+    if let Some(price) = &args.max_price {
+        let wallet: WalletResponse = ctx.client.get("/v1/wallet", &[]).await?;
+        let price = parse_money(price, &wallet.currency).map_err(CliError::usage)?;
+        query.push(("maxPricePerHour", price.to_string()));
+    }
+    query.push((
+        "sort",
+        match args.sort {
+            GpuOrder::Best => "best",
+            GpuOrder::Price => "price",
+            GpuOrder::Fastest => "fastest",
+            GpuOrder::Value => "value",
+            GpuOrder::Memory => "memory",
+            GpuOrder::Reliable => "reliable",
+        }
+        .to_owned(),
+    ));
+    let mut page: GpuPage = ctx.client.get("/v1/gpus", &query).await?;
+    while let Some(next) = page.next_offset {
+        let mut more = query.clone();
+        more.push(("offset", next.to_string()));
+        let after: GpuPage = ctx.client.get("/v1/gpus", &more).await?;
+        page.gpus.extend(after.gpus);
+        page.next_offset = after.next_offset;
+    }
+    ctx.result(&page, || describe_gpus(&page));
     Ok(())
+}
+
+fn describe_gpus(page: &GpuPage) -> String {
+    if !page.known {
+        return "We can't tell just now which GPUs are online. Try again in a moment.".to_owned();
+    }
+    if page.gpus.is_empty() {
+        return if page.online == 0 {
+            "No GPU is online right now.".to_owned()
+        } else {
+            format!("None of the {} online fits that.", page.online)
+        };
+    }
+    let rows: Vec<Vec<String>> = page
+        .gpus
+        .iter()
+        .map(|gpu| {
+            vec![
+                gpu.model.clone(),
+                format!("{} GB", (f64::from(gpu.gpu_memory_mb) / 1024.0).round()),
+                format_per_hour(gpu.price_per_hour, &gpu.currency),
+                gpu.speed.map_or_else(|| "not measured".to_owned(), |speed| speed.to_string()),
+                gpu.reliability.to_string(),
+                gpu.state.to_string().replace('-', " "),
+                gpu.id.to_string(),
+            ]
+        })
+        .collect();
+    format!(
+        "{}\n\nRent one: {BIN_NAME} run TEMPLATE --gpu ID --gpu-price PRICE",
+        table(&["GPU", "MEMORY", "PRICE", "SPEED", "RELIABILITY", "NOW", "ID"], &rows)
+    )
 }
 
 pub async fn usage(ctx: &Context) -> Result<()> {

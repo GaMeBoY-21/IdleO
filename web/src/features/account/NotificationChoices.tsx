@@ -24,6 +24,7 @@ const TOPICS: { name: string; kinds: string[] }[] = [
       "stopped-for-credit",
       "no-host-free",
       "host-lost",
+      "gpu-free",
       "outputs-expiring",
       "rating-reminder",
     ],

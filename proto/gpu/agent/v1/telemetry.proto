@@ -36,6 +36,28 @@ message GpuInfo {
   string compute_capability = 6;
 }
 
+// What the machine is made of beside its GPUs, sent once per connection in
+// Hello, so a renter choosing between machines knows what each has. A fact the
+// agent couldn't read is left empty or zero: the control plane then says it
+// isn't reported, and never guesses.
+message MachineInfo {
+  // The processor's name as it gives it, for example
+  // "13th Gen Intel(R) Core(TM) i7-13700HX". Empty when it couldn't be read.
+  string cpu_name = 1;
+  // How many cores the processor has, not threads. Zero when it couldn't be
+  // read.
+  uint32 cpu_cores = 2;
+  // The machine's memory, in MB. Zero when it couldn't be read.
+  uint32 memory_mb = 3;
+  // The size, in MB, of the disk where sessions' scratch folders and staged
+  // inputs go. Zero when it couldn't be read.
+  uint32 disk_mb = 4;
+  // The most of the machine's memory its owner lets one job use, in MB: the
+  // agent declines an offer that needs more. Zero when it isn't known, which
+  // means no limit.
+  uint32 job_memory_mb = 5;
+}
+
 // One GPU's readings at heartbeat time.
 message GpuTelemetry {
   // Which GPU, matching GpuInfo.uuid.

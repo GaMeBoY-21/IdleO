@@ -16,6 +16,7 @@ CALLS = [
     ("get", "/v1/me", "client.me()"),
     ("get", "/v1/wallet", "client.credit()"),
     ("get", "/v1/availability", "client.availability()"),
+    ("get", "/v1/gpus", "client.gpus()"),
     ("get", "/v1/templates", "client.templates"),
     ("post", "/v1/uploads", "client.uploads.upload(): open, with an Idempotency-Key"),
     ("post", "/v1/uploads/{id}/part-urls", "an upload's part links"),

@@ -3,6 +3,7 @@ package com.idleo.controlplane.sessions.internal;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.images.CheckedImages;
+import com.idleo.controlplane.sessions.GpuClasses;
 import com.idleo.controlplane.sessions.RenterTerms;
 import com.idleo.controlplane.sessions.SessionBookings;
 import java.sql.Timestamp;
@@ -67,7 +68,7 @@ class SessionBookingService implements SessionBookings {
                                 session.version(),
                                 session.attempt(),
                                 spec,
-                                session.vramNeededMb(),
+                                vramNeededMb(session),
                                 diskNeededMb(session),
                                 session.maxPrice(),
                                 session.maxSpend(),
@@ -84,6 +85,21 @@ class SessionBookingService implements SessionBookings {
                 ? new ExchangeRates.Quote(null, currency, 0, null, null, java.util.Map.of())
                 : rates.quote(session.quoteId()).orElseThrow();
         return new RenterTerms(quote, session.hostsIn(), session.renterCountry());
+    }
+
+    /** A job moved from the laptop its renter picked goes only to one with as much GPU memory (ADR 0087). */
+    private static int vramNeededMb(SessionStore.Session session) {
+        var picked = session.choice().vramMb();
+        return session.attempt() == 1 || picked == null
+                ? session.vramNeededMb()
+                : Math.max(session.vramNeededMb(), GpuClasses.classOf(picked));
+    }
+
+    @Override
+    public boolean picked(UUID sessionId) {
+        return store.find(sessionId)
+                .filter(session -> session.choice().hostId() != null)
+                .isPresent();
     }
 
     private int diskNeededMb(SessionStore.Session session) {

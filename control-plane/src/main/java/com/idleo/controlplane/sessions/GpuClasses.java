@@ -20,6 +20,15 @@ public final class GpuClasses {
         return gb * GpuCards.MB_PER_GB;
     }
 
+    /** What the largest class a GPU of {@code mb} belongs to asks for: 8,000 for an 8,188 MB one; {@code mb} below them all. */
+    public static int classOf(int mb) {
+        return GB.stream()
+                .map(GpuClasses::mb)
+                .filter(size -> size <= mb)
+                .reduce((smaller, larger) -> larger)
+                .orElse(mb);
+    }
+
     /** The smallest class with at least {@code mb}; {@code mb} itself when it's above every class. */
     public static int roundUp(int mb) {
         return GB.stream()

@@ -660,6 +660,8 @@ scheduling:
   # Every listed host, with its presence and whether it's busy, is read once for everyone who asks within this long
   # (ADR 0065): quotes, availability, and the order hosts are tried in. A host is read again before it's offered a session.
   fleet-max-age: 3s
+  # How often we look for a GPU for whoever asked to be told when one is free (ADR 0087).
+  gpu-waits-every: 30s
   # The price range suggested to a host when fewer than 3 other active hosts have its GPU model (ADR 0023), by
   # GPU memory class in GB, in paise a minute: 1 paisa a minute is ₹0.60 an hour.
   price-band-defaults:
@@ -757,6 +759,9 @@ retention:
     # How each session was matched; setup's measurements; what each person was told; durable events once delivered;
     # the nightly wallet check's results.
     offers: 365d
+    # A GPU someone asked to be told about (ADR 0087); a pair of accounts sent to the abuse queue, after which it may be again.
+    gpu-waits: 30d
+    paired-rentals: 365d
     install-events: 365d
     # Each self-test's outcome (the host score reads the last 30 days) and each run asked for in the web app.
     self-test-results: 60d

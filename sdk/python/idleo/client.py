@@ -8,6 +8,7 @@ import time
 import uuid
 import warnings
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from types import TracebackType
@@ -20,11 +21,15 @@ from idleo import _run_args as args
 from idleo._config import api_url as resolve_api_url
 from idleo._config import config_dir as resolve_config_dir
 from idleo._generated.errors import RateLimited
+from idleo._generated.gpu_classes import MB_PER_GB
 from idleo._generated.models import (
     Availability,
     CreateSessionRequest,
+    GpuListing,
+    GpuPage,
     HistoryEntry,
     HistoryPage,
+    IfLost,
     Internet,
     MeResponse,
     MonthUsage,
@@ -53,6 +58,9 @@ from idleo.session import Session
 
 #: An image to run: one of yours, or its id.
 ImageArg = Image | str | uuid.UUID
+
+#: A GPU to rent: one from `client.gpus()`, or its id.
+GpuArg = GpuListing | str | uuid.UUID
 
 #: How many times a booking is tried when the answer doesn't come, always with the same key.
 BOOKING_TRIES = 3
@@ -152,6 +160,9 @@ class Sessions:
         max_spend: int | None = None,
         image: ImageArg | None = None,
         internet: Mapping[str, Any] | None = None,
+        gpu: GpuArg | None = None,
+        gpu_price_per_hour: int | None = None,
+        if_lost: str | None = None,
     ) -> Session:
         """Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
 
@@ -164,8 +175,14 @@ class Sessions:
         `internet` is what the job reaches: left out, the package and model sites (PyPI, Hugging Face, GitHub, PyTorch,
         NVIDIA, conda) and your links' sites; `{"sites": ["data.example.org", "*.example.org"]}` adds up to 10 more;
         `{"mode": "none"}` leaves only your links' sites.
+        `gpu` is the GPU to rent, from `client.gpus()`: that laptop at that price, or GpuGone or GpuPriceChanged is
+        raised; never another in its place. By its id alone, give the price you saw too, as `gpu_price_per_hour`, in
+        paise. Left out, we pick the best one free. `if_lost` is what happens if the laptop goes offline: `"move"`,
+        the default, carries on on a similar one at the same price or less; `"stop"` ends there and keeps what was
+        saved.
         """
         budget = _budget(max_spend_paise, max_spend)
+        picked = _Picked.of(gpu, gpu_price_per_hour, if_lost)
 
         kept: builtins.list[Uploaded] = []
 
@@ -176,7 +193,7 @@ class Sessions:
 
         found = self._templates.get(template)
         request, asked = self._request(
-            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image, internet
+            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image, internet, picked
         )
         return self._book(request, asked, kept)
 
@@ -193,17 +210,21 @@ class Sessions:
         max_spend: int | None = None,
         image: ImageArg | None = None,
         internet: Mapping[str, Any] | None = None,
+        gpu: GpuArg | None = None,
+        gpu_price_per_hour: int | None = None,
+        if_lost: str | None = None,
     ) -> Session:
         """Books a session without uploading anything: each input is an https:// link or the id of an upload made
         with `client.uploads.upload()`. It doesn't follow the session either. The arguments are `run()`'s."""
         budget = _budget(max_spend_paise, max_spend)
+        picked = _Picked.of(gpu, gpu_price_per_hour, if_lost)
 
         def refuse(name: str, path: Path) -> uuid.UUID:
             raise UsageError(f"{name} is a path on this computer; use sessions.run() to upload it, or uploads.upload()")
 
         found = self._templates.get(template)
         request, asked = self._request(
-            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image, internet
+            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image, internet, picked
         )
         return self._book(request, asked, [])
 
@@ -220,19 +241,23 @@ class Sessions:
         progress: bool | None = None,
         image: ImageArg | None = None,
         internet: Mapping[str, Any] | None = None,
+        gpu: GpuArg | None = None,
+        gpu_price_per_hour: int | None = None,
+        if_lost: str | None = None,
     ) -> QuoteResponse:
         """What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
         `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
 
         It's the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check
         reads them; `run()` with the same files then uses that upload. The arguments are `run()`'s."""
+        picked = _Picked.of(gpu, gpu_price_per_hour, if_lost)
 
         def upload(name: str, path: Path) -> uuid.UUID:
             return uuid.UUID(self._uploads._upload(path.expanduser(), name, progress, keep_record=True).id)
 
         found = self._templates.get(template)
         request, _ = self._request(
-            found, inputs, params, presets, gpu_memory_gb, max_spend_paise, max_runtime, upload, image, internet
+            found, inputs, params, presets, gpu_memory_gb, max_spend_paise, max_runtime, upload, image, internet, picked
         )
         return self._transport.post("/v1/session-quotes", QuoteResponse, request)
 
@@ -263,6 +288,7 @@ class Sessions:
         upload: Callable[[str, Path], uuid.UUID],
         image: ImageArg | None = None,
         internet: Mapping[str, Any] | None = None,
+        picked: _Picked | None = None,
     ) -> tuple[CreateSessionRequest, str]:
         """Everything is checked against the template first; only then is anything uploaded, in the order the
         template names its inputs. Returns the request and what was asked for (`_run_args.asked_for`)."""
@@ -300,6 +326,12 @@ class Sessions:
             request.internet = Internet.model_validate(dict(internet))
             # What the job reaches is part of what was asked for, when it's said.
             asked += "|internet=" + request.internet.model_dump_json(exclude_none=True)
+        if picked is not None:
+            request.gpu = picked.gpu
+            request.gpu_price_per_hour = picked.price_per_hour
+            request.if_lost = picked.if_lost
+            # Another laptop, or another price for it, is another booking.
+            asked += f"|gpu={picked.gpu}@{picked.price_per_hour}|if_lost={picked.if_lost}"
         return request, asked
 
     def _book(self, request: CreateSessionRequest, asked: str, kept: builtins.list[Uploaded]) -> Session:
@@ -339,6 +371,33 @@ class Sessions:
             else:
                 answered()
                 return Session(self._transport, data)
+
+
+@dataclass(frozen=True)
+class _Picked:
+    """The GPU to rent, at the price the renter saw, and what happens if its laptop is lost (ADR 0087)."""
+
+    gpu: uuid.UUID | None
+    price_per_hour: int | None
+    if_lost: IfLost | None
+
+    @staticmethod
+    def of(gpu: GpuArg | None, price_per_hour: int | None, if_lost: str | None) -> _Picked | None:
+        if if_lost not in (None, "move", "stop"):
+            raise UsageError(f"if_lost is 'move' or 'stop', not {if_lost!r}")
+        lost = None if if_lost is None else IfLost(if_lost)
+        if gpu is None:
+            if price_per_hour is not None:
+                raise UsageError("gpu_price_per_hour is the price of the GPU you picked: name it in gpu=")
+            return None if lost is None else _Picked(None, None, lost)
+        if isinstance(gpu, GpuListing):
+            return _Picked(gpu.id, gpu.price_per_hour if price_per_hour is None else price_per_hour, lost)
+        if price_per_hour is None:
+            raise UsageError("give the price you saw too, as gpu_price_per_hour, or pass the GPU from client.gpus()")
+        try:
+            return _Picked(gpu if isinstance(gpu, uuid.UUID) else uuid.UUID(str(gpu)), price_per_hour, lost)
+        except ValueError:
+            raise UsageError(f"{gpu!r} isn't a GPU's id; see client.gpus()") from None
 
 
 def _image_id(template: TemplateResponse, image: ImageArg | None) -> uuid.UUID | None:
@@ -433,6 +492,40 @@ class Client:
     def availability(self) -> Availability:
         """Which GPU memory classes have a host online now, and their price."""
         return self._transport.get("/v1/availability", Availability)
+
+    def gpus(
+        self,
+        *,
+        free: bool = False,
+        template: str | None = None,
+        model: str | None = None,
+        gpu_memory_gb: int | None = None,
+        max_price_per_hour: int | None = None,
+        sort: str = "best",
+    ) -> builtins.list[GpuListing]:
+        """The GPUs online now, one per laptop, to pick from: pass one to `sessions.run(gpu=...)`. A figure nobody has
+        measured or reported is None.
+
+        `free` keeps the ones free now, `template` the ones that can run it, `gpu_memory_gb` those with at least that
+        much memory, `max_price_per_hour` (in paise) those at that price or less. `sort` is `best`, `price`, `fastest`,
+        `value` (the most speed for the price), `memory` or `reliable`."""
+        given: dict[str, str | int | bool | None] = {
+            "free": free or None,
+            "templateId": template,
+            "model": model,
+            "minGpuMemoryMb": None if gpu_memory_gb is None else gpu_memory_gb * MB_PER_GB,
+            "maxPricePerHour": max_price_per_hour,
+            "sort": sort,
+            "limit": PAGE,
+        }
+        params = {name: value for name, value in given.items() if value is not None}
+        found: builtins.list[GpuListing] = []
+        offset: int | None = 0
+        while offset is not None:
+            page = self._transport.get("/v1/gpus", GpuPage, {**params, "offset": offset})
+            found += page.gpus
+            offset = page.next_offset
+        return found
 
     def close(self) -> None:
         """Closes the connections; a `with Client() as client:` block does it for you."""

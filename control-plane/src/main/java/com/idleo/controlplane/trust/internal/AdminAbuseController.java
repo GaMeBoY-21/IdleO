@@ -108,7 +108,9 @@ class AdminAbuseController {
                         "process_hash",
                         "pool_lookup",
                         "connection_drops",
-                        "mining_pattern"
+                        "mining_pattern",
+                        "linked_accounts",
+                        "rents_one_host"
                     })
             String kind,
 

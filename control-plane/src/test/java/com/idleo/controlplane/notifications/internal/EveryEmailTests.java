@@ -3,8 +3,10 @@ package com.idleo.controlplane.notifications.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.idleo.controlplane.AccountProfile;
+import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Words;
+import com.idleo.controlplane.scheduling.GpuFree;
 import com.idleo.controlplane.sessions.SessionOutcomes.Outcome;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -83,6 +85,15 @@ class EveryEmailTests {
                     List.of("The host's GPU dropped out <twice> & more.");
                 default -> List.of("ASUS ROG Strix <G16> & co");
             };
+        }
+        if (type == GpuFree.class) {
+            return List.of(new GpuFree(
+                    ID,
+                    ID,
+                    "NVIDIA GeForce RTX 4060 Laptop GPU",
+                    8_188,
+                    new HourlyPrice(Money.of(720, reader.currency())),
+                    Instant.EPOCH));
         }
         if (type == UUID.class) {
             return List.of(ID);

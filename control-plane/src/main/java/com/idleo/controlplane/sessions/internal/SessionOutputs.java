@@ -19,8 +19,15 @@ class SessionOutputs {
     private final SessionStorage storage;
     private final StorageProperties properties;
     private final SessionStore store;
+    private final Checkpoints checkpoints;
 
-    SessionOutputs(SessionService sessions, SessionStorage storage, StorageProperties properties, SessionStore store) {
+    SessionOutputs(
+            SessionService sessions,
+            SessionStorage storage,
+            StorageProperties properties,
+            SessionStore store,
+            Checkpoints checkpoints) {
+        this.checkpoints = checkpoints;
         this.sessions = sessions;
         this.storage = storage;
         this.properties = properties;
@@ -29,19 +36,35 @@ class SessionOutputs {
 
     record Output(String path, long sizeBytes, String url) {}
 
-    record Outputs(UUID sessionId, int attempt, Instant linksExpireAt, List<Output> files) {}
+    /**
+     * @param checkpoint whether these are the last checkpoint its job saved, not its results: what there is of a job that
+     *     stopped because its laptop was lost (ADR 0087)
+     */
+    record Outputs(UUID sessionId, int attempt, Instant linksExpireAt, List<Output> files, boolean checkpoint) {}
 
-    /** The outputs of the renter's session; 404 if it isn't theirs, 409 unless it's COMPLETED. */
+    /**
+     * The outputs of the renter's session; 404 if it isn't theirs, 409 unless it's COMPLETED. One that lost its laptop and was
+     * to stop gives what it had saved instead, while its checkpoints are kept (7 days).
+     */
     Outputs of(UUID renterId, UUID sessionId) {
         var session = sessions.owned(renterId, sessionId);
-        if (session.state() != SessionState.COMPLETED) {
+        boolean stoppedWithItsLaptop = HostLosses.LOST_AND_STOPPED.equals(session.errorCode());
+        if (session.state() != SessionState.COMPLETED && !stoppedWithItsLaptop) {
             throw ApiProblem.of(
                     Problem.OUTPUTS_NOT_READY,
                     "Outputs can be downloaded once the session is COMPLETED; it's " + session.state() + ".");
         }
-        var prefix = StorageLayout.outputsPrefix(sessionId, session.attempt());
+        var prefix = stoppedWithItsLaptop
+                ? checkpoints
+                        .newest(sessionId, session.attempt())
+                        .map(newest -> StorageLayout.checkpointFolder(sessionId, session.attempt(), newest.seq()))
+                        .orElse(null)
+                : StorageLayout.outputsPrefix(sessionId, session.attempt());
         var ttl = properties.downloadLinkTtl();
         var expiresAt = store.now().plus(ttl);
+        if (prefix == null) {
+            return new Outputs(sessionId, session.attempt(), expiresAt, List.of(), true);
+        }
         var files = storage.list(prefix).stream()
                 .filter(object -> !object.key().equals(prefix + StorageLayout.COMPLETE))
                 .map(object -> new Output(
@@ -49,6 +72,6 @@ class SessionOutputs {
                         object.size(),
                         storage.downloadLink(object.key(), ttl).toString()))
                 .toList();
-        return new Outputs(sessionId, session.attempt(), expiresAt, files);
+        return new Outputs(sessionId, session.attempt(), expiresAt, files, stoppedWithItsLaptop);
     }
 }

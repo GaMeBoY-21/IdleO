@@ -39,6 +39,8 @@ class HostLosses implements SessionReconciliation {
 
     private static final Logger log = LoggerFactory.getLogger(HostLosses.class);
     private static final int BATCH = 50;
+    /** Why a session ends when its laptop is lost and its renter chose to stop. */
+    static final String LOST_AND_STOPPED = "host_lost_stopped";
 
     private final SessionStore store;
     private final SessionStops stops;
@@ -113,6 +115,17 @@ class HostLosses implements SessionReconciliation {
                 .param("attempt", session.attempt())
                 .update();
         meters.counter("sessions.hosts.lost", "reason", reason).increment();
+        if (session.choice().stopsIfLost()) {
+            // Its renter chose to stop rather than move to another laptop (ADR 0087): what it saved stays theirs.
+            store.transition(sessionId, SessionEvent.LOST_REPEATEDLY, LOST_AND_STOPPED, null, SessionStore.KEEP);
+            jdbc.sql("update sessions.sessions set error_code = :code where id = :id")
+                    .param("code", LOST_AND_STOPPED)
+                    .param("id", sessionId)
+                    .update();
+            holds.releaseUnlessMetered(sessionId);
+            log.info("Session {} lost host {} ({}): stopped, as its renter chose", sessionId, session.hostId(), reason);
+            return true;
+        }
         if (session.attempt() >= maxLostAttempts) {
             store.transition(sessionId, SessionEvent.LOST_REPEATEDLY, "host_lost_repeatedly", null, SessionStore.KEEP);
             jdbc.sql("update sessions.sessions set error_code = 'host_lost_repeatedly' where id = :id")

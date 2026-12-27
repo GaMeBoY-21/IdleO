@@ -69,6 +69,7 @@ export const SELF_TEST_CHECKS: ReadonlyArray<readonly [name: string, label: stri
   ["network_lockdown", "Jobs can't reach your home network"],
   ["disk", "There's enough free disk"],
   ["storage_speed", "The line to IdleO's storage is fast enough"],
+  ["gpu_speed", "How fast your GPU calculates"],
 ];
 
 /** Why the app wouldn't run a requested self-test, from its code. */

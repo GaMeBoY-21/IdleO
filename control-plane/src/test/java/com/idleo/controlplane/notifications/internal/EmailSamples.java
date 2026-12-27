@@ -53,6 +53,13 @@ class EmailSamples {
                                 + " Add credit to carry on from the checkpoint.",
                         "/session/?id=" + ID));
         samples.put(
+                NotificationKind.GPU_FREE,
+                new Message(
+                        "A GPU you wait for is free",
+                        "NVIDIA GeForce RTX 4060 Laptop GPU, 8 GB, at ₹7.20 an hour. It isn't held for you, so rent it before"
+                                + " someone else does. We tell you once: ask again if you miss it.",
+                        "/book/"));
+        samples.put(
                 NotificationKind.LOW_CREDIT,
                 new Message(
                         "Your credit is running low",

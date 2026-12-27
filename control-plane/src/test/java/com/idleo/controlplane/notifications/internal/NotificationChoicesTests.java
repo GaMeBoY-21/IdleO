@@ -76,7 +76,7 @@ class NotificationChoicesTests {
     void everyKindIsOnByDefaultAndTheMoneyAndSafetyKindsAreLocked() throws Exception {
         var items = json.readTree(current()).get("items");
 
-        assertThat(items).hasSize(19);
+        assertThat(items).hasSize(20);
         var locked = new java.util.ArrayList<String>();
         for (var item : items) {
             assertThat(item.get("email").asBoolean()).isTrue();

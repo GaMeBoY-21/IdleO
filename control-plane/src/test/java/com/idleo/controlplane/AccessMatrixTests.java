@@ -93,6 +93,8 @@ class AccessMatrixTests {
             "linking by approval (ADR 0032): denying only ends the request",
             "POST /v1/me/ways-in/{way}/permits",
             "not an id (ADR 0068): the way is google, email or phone, and only ever one of the caller's own",
+            "GET /v1/gpus/{id}",
+            "a listing (ADR 0087): what any renter sees of a laptop, by an id that names neither it nor its owner",
             "GET /v1/usernames/{name}/availability",
             "not an id (ADR 0077): a name typed, answered only available or taken, and limited per person");
 

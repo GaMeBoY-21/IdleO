@@ -184,6 +184,14 @@ pub enum Request {
         #[serde(default)]
         quick: bool,
     },
+    /// Measures how fast the GPU calculates, in the job image, for a little over a minute. Nothing else may use the GPU
+    /// meanwhile; [`Request::CancelSpeed`] ends it at once.
+    MeasureSpeed {
+        /// The job image, which must be on the laptop.
+        image: String,
+    },
+    /// Ends a speed measurement under way: a session is starting, or someone is using the laptop.
+    CancelSpeed,
     /// A newer abuse blocklist (ADR 0038): the signed file's exact bytes as text and its signature. The agent has verified
     /// it against the release key, and the runner does so again with the key in its own image before anything else: a list
     /// without a signature that verifies is refused. It also refuses what it can't match safely or what isn't newer than the
@@ -435,12 +443,29 @@ pub enum Answer {
         /// Each check and how it went.
         checks: Vec<Check>,
     },
+    /// Answer to [`Request::MeasureSpeed`].
+    Speed(GpuSpeed),
     /// Answer to [`Request::Blocklist`]: the version now in use.
     Blocklist {
         /// The list's version.
         version: String,
     },
 }
+
+/// How fast the GPU calculated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuSpeed {
+    /// Billions of 32-bit calculations a second, over the last part of the measurement only.
+    pub gflops: u32,
+    /// The version of the method that measured it ([`SPEED_METHOD`]).
+    pub method: u32,
+    /// How long the GPU worked, in seconds.
+    pub seconds: u32,
+}
+
+/// The version of the way the runner measures a GPU's speed. A change to what is calculated, or for how long, raises it: results
+/// of two methods never compare.
+pub const SPEED_METHOD: u32 = 1;
 
 /// Who the runner is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

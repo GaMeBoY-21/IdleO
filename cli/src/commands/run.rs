@@ -131,6 +131,14 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
         // The renter's own image is part of what was asked for; without one the key is as it always was.
         asked = format!("{asked}|image={image}");
     }
+    let picked = picked_gpu(args, template)?;
+    if let Some((id, price)) = &picked {
+        // Another laptop, or another price for it, is another booking.
+        asked = format!("{asked}|gpu={id}@{price}");
+    }
+    if let Some(chosen) = args.if_lost {
+        asked = format!("{asked}|if_lost={chosen:?}");
+    }
 
     // Uploads first: each folder or file once, in the order the template names its inputs.
     let mut given: HashMap<String, SessionInput> = HashMap::new();
@@ -170,8 +178,28 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
         vram_needed_mb: shape.vram_mb,
         image_id,
         internet: internet(args),
+        gpu: picked.as_ref().map(|(id, _)| *id),
+        gpu_price_per_hour: picked.map(|(_, price)| price),
+        if_lost: args.if_lost.map(|chosen| match chosen {
+            crate::cli::IfLost::Move => crate::api::CreateSessionRequestIfLost::Move,
+            crate::cli::IfLost::Stop => crate::api::CreateSessionRequestIfLost::Stop,
+        }),
     };
     Ok(Prepared { request, asked, uploaded })
+}
+
+/// The GPU the renter picked (ADR 0087) and the price they saw for it, an hour: `--gpu` and `--gpu-price`.
+fn picked_gpu(args: &BookingArgs, template: &TemplateResponse) -> Result<Option<(uuid::Uuid, NonZeroU64)>> {
+    let (Some(id), Some(price)) = (&args.gpu, &args.gpu_price) else {
+        return Ok(None);
+    };
+    let id =
+        id.trim().parse().map_err(|_| CliError::usage(format!("{id:?} isn't a GPU's id; see `{BIN_NAME} gpus`")))?;
+    let price = u64::try_from(parse_money(price, &template.currency).map_err(CliError::usage)?)
+        .ok()
+        .and_then(NonZeroU64::new)
+        .ok_or_else(|| CliError::usage("--gpu-price must be more than nothing an hour"))?;
+    Ok(Some((id, price)))
 }
 
 /// What the job reaches (ADR 0081), from `--internet` and `--allow-site`; left out, the server's default list. The server

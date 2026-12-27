@@ -3,6 +3,7 @@ package com.idleo.controlplane.notifications.internal;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.When;
+import com.idleo.controlplane.scheduling.GpuFree;
 import com.idleo.controlplane.sessions.SessionOutcomes.Outcome;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -98,6 +99,17 @@ class Messages {
                 sessionLink(session.sessionId()));
     }
 
+    /** The GPU a renter asked to hear about: free now, and held for nobody (ADR 0087). */
+    Message gpuFree(GpuFree gpu) {
+        return new Message(
+                "A GPU you wait for is free",
+                gpu.model() + ", " + Math.round(gpu.gpuMemoryMb() / 1024.0) + " GB, at "
+                        + MoneyText.format(gpu.price().perHour())
+                        + " an hour. It isn't held for you, so rent it before someone else does. We tell you once: ask again"
+                        + " if you miss it.",
+                "/book/");
+    }
+
     Message hostLost(Outcome session) {
         return new Message(
                 "Your session is moving to another GPU",
@@ -110,7 +122,7 @@ class Messages {
     Message machineOffline(String machineName, UUID hostId) {
         return new Message(
                         machineName + " went offline during a session",
-                        "It was running a session when it lost its connection, so the session moved to another laptop."
+                        "It was running a session when it lost its connection, so that session has left it."
                                 + " Check that it's on and connected; it takes new work again once it is.",
                         "/laptop/?id=" + hostId)
                 .onHostSite();

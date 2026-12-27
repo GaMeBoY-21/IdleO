@@ -16,7 +16,7 @@ const CALLS: &[(&str, &str, &str)] = &[
     ("get", "/v1/wallet", "credit"),
     ("get", "/v1/wallet/transactions", "credit history"),
     ("get", "/v1/templates", "templates, run"),
-    ("get", "/v1/availability", "gpus"),
+    ("get", "/v1/gpus", "gpus"),
     ("post", "/v1/uploads", "run"),
     ("post", "/v1/uploads/{id}/part-urls", "run"),
     ("post", "/v1/uploads/{id}/complete", "run"),

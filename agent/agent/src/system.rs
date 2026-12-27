@@ -1,6 +1,9 @@
 //! The operating system, as `Hello` reports it.
 
-use agent_proto::v1::OperatingSystem;
+use std::path::Path;
+
+use agent_proto::v1::{MachineInfo, OperatingSystem};
+use idleo_release::settings::Limits;
 
 /// This build's operating system. macOS is for development only: a production control plane
 /// refuses it, because a Mac has no NVIDIA GPU to rent out.
@@ -15,6 +18,34 @@ pub fn os() -> OperatingSystem {
     } else {
         OperatingSystem::Unspecified
     }
+}
+
+/// What the machine is made of, as `Hello` reports it: its processor, its memory, the disk that holds `data_dir`, and how much
+/// memory its owner lets a job use. What can't be read is left empty, which the control plane shows as "Not reported".
+#[must_use]
+pub fn machine(data_dir: &Path, limits: &Limits) -> MachineInfo {
+    let fits = |mb: u64| u32::try_from(mb).unwrap_or(u32::MAX);
+    let memory = total_memory_mb();
+    let (cpu_name, cpu_cores) = processor().unwrap_or_default();
+    MachineInfo {
+        cpu_name,
+        cpu_cores,
+        memory_mb: memory.map_or(0, fits),
+        disk_mb: crate::disk::size_bytes(data_dir).map_or(0, |bytes| fits(bytes / (1024 * 1024))),
+        job_memory_mb: memory.map_or(0, |total| fits(limits.memory_to_offer_mb(total))),
+    }
+}
+
+/// The processor's name and its number of cores.
+#[cfg(windows)]
+fn processor() -> Option<(String, u32)> {
+    Some((agent_windows::processor_name().ok()?, agent_windows::processor_cores().unwrap_or(0)))
+}
+
+/// The processor's name and its number of cores.
+#[cfg(not(windows))]
+fn processor() -> Option<(String, u32)> {
+    None
 }
 
 /// The laptop's memory, in MB, where it can be read (Windows); the host's memory limit counts only then.

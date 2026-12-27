@@ -71,6 +71,17 @@ class HostsPersonalData implements PersonalData {
                                 from hosts.host_gpus g join hosts.hosts h on h.id = g.host_id
                                 where h.owner_user_id = :user order by g.first_seen_at
                                 """, params)),
+                new Part("hosting", "computer", rows.list(jdbc, """
+                                select m.host_id, m.cpu_name, m.cpu_cores, m.memory_mb, m.disk_mb, m.job_memory_mb,
+                                       m.reported_at
+                                from hosts.machines m join hosts.hosts h on h.id = m.host_id
+                                where h.owner_user_id = :user order by m.reported_at
+                                """, params)),
+                new Part("hosting", "speeds", rows.list(jdbc, """
+                                select s.host_id, s.gpu_uuid, s.gflops, s.method, s.seconds, s.measured_at, s.state
+                                from hosts.gpu_speeds s join hosts.hosts h on h.id = s.host_id
+                                where h.owner_user_id = :user order by s.measured_at
+                                """, params)),
                 new Part("hosting", "prices", rows.list(jdbc, """
                                 select p.host_id, p.workload_type, p.price_per_hour, p.currency, p.updated_at
                                 from hosts.price_listings p join hosts.hosts h on h.id = p.host_id
@@ -135,6 +146,8 @@ class HostsPersonalData implements PersonalData {
                         .update();
                 for (var table : List.of(
                         "hosts.host_gpus",
+                        "hosts.machines",
+                        "hosts.gpu_speeds",
                         "hosts.self_tests",
                         "hosts.self_test_results",
                         "hosts.self_test_runs",

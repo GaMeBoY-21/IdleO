@@ -222,6 +222,11 @@ class HostsIn(Enum):
     eu = "eu"
 
 
+class IfLost(Enum):
+    move = "move"
+    stop = "stop"
+
+
 class Purpose(Enum):
     files = "files"
     appeal = "appeal"
@@ -503,6 +508,57 @@ class GpuInfo(BaseModel):
     vram_mb: Annotated[int, Field(alias="vramMb", ge=1, le=1000000)]
 
 
+class Reliability(Enum):
+    good = "good"
+    fair = "fair"
+    new = "new"
+
+
+class State(Enum):
+    free = "free"
+    in_use = "in-use"
+    paused = "paused"
+
+
+class GpuListing(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: str | None = None
+    cpu: str | None = None
+    cpu_cores: Annotated[int | None, Field(alias="cpuCores")] = None
+    cuda: str | None = None
+    currency: str
+    download_kbps: Annotated[int | None, Field(alias="downloadKbps")] = None
+    free_disk_mb: Annotated[int | None, Field(alias="freeDiskMb")] = None
+    gpu_memory_mb: Annotated[int, Field(alias="gpuMemoryMb")]
+    id: UUID
+    memory_mb: Annotated[int | None, Field(alias="memoryMb")] = None
+    model: str
+    price_per_hour: Annotated[int, Field(alias="pricePerHour")]
+    rating: float | None = None
+    ratings: int | None = None
+    reliability: Reliability
+    runs: list[str]
+    speed: int | None = None
+    speed_measured_on: Annotated[date_aliased | None, Field(alias="speedMeasuredOn")] = None
+    state: State
+    upload_kbps: Annotated[int | None, Field(alias="uploadKbps")] = None
+
+
+class GpuPage(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    countries: list[str]
+    gpus: list[GpuListing]
+    known: bool
+    models: list[str]
+    next_offset: Annotated[int | None, Field(alias="nextOffset")] = None
+    online: int
+    total: int
+
+
 class GpuResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -510,6 +566,31 @@ class GpuResponse(BaseModel):
     gone: bool
     model: str
     vram_mb: Annotated[int, Field(alias="vramMb")]
+
+
+class GpuWait(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    asked_at: Annotated[AwareDatetime, Field(alias="askedAt")]
+    currency: str
+    gpu_memory_mb: Annotated[int, Field(alias="gpuMemoryMb")]
+    max_price_per_hour: Annotated[int | None, Field(alias="maxPricePerHour")] = None
+
+
+class GpuWaitRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    gpu_memory_mb: Annotated[int, Field(alias="gpuMemoryMb", ge=1, le=1000000)]
+    max_price_per_hour: Annotated[int | None, Field(alias="maxPricePerHour", ge=1)] = None
+
+
+class GpuWaitResponse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    waiting_for: Annotated[GpuWait | None, Field(alias="waitingFor")] = None
 
 
 class GrievanceOfficer(BaseModel):
@@ -643,7 +724,7 @@ class Reason(Enum):
     not_checked = "not_checked"
 
 
-class State(Enum):
+class State1(Enum):
     queued = "queued"
     checking = "checking"
     ready = "ready"
@@ -1077,6 +1158,7 @@ class Outputs(BaseModel):
         populate_by_name=True,
     )
     attempt: int
+    checkpoint: bool
     files: list[Output]
     links_expire_at: Annotated[AwareDatetime, Field(alias="linksExpireAt")]
     session_id: Annotated[UUID, Field(alias="sessionId")]
@@ -1262,6 +1344,14 @@ class PhoneCodeRequest(BaseModel):
     phone_number: Annotated[str, Field(alias="phoneNumber", max_length=16, min_length=0)]
 
 
+class PickedGpu(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    model: str
+    vram_mb: Annotated[int, Field(alias="vramMb")]
+
+
 class PollCliLoginRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1383,6 +1473,10 @@ class Type(Enum):
     field_problems_version_stale = "/problems/version-stale"
     field_problems_insufficient_credit = "/problems/insufficient-credit"
     field_problems_no_gpu_free = "/problems/no-gpu-free"
+    field_problems_gpu_gone = "/problems/gpu-gone"
+    field_problems_gpu_price_changed = "/problems/gpu-price-changed"
+    field_problems_gpu_cannot_run = "/problems/gpu-cannot-run"
+    field_problems_own_gpu = "/problems/own-gpu"
     field_problems_rates_changed = "/problems/rates-changed"
     field_problems_country_not_open = "/problems/country-not-open"
     field_problems_country_change_refused = "/problems/country-change-refused"
@@ -1629,7 +1723,7 @@ class ReleaseUrls(BaseModel):
     setup: str
 
 
-class Reliability(BaseModel):
+class ReliabilityModel(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -1830,6 +1924,7 @@ class SessionResponse(BaseModel):
     host_id: Annotated[UUID | None, Field(alias="hostId")] = None
     hosts_in: Annotated[HostsIn, Field(alias="hostsIn")]
     id: UUID
+    if_lost: Annotated[IfLost, Field(alias="ifLost")]
     image: str
     image_download: Annotated[ImageDownload | None, Field(alias="imageDownload")] = None
     image_id: Annotated[UUID | None, Field(alias="imageId")] = None
@@ -1841,6 +1936,7 @@ class SessionResponse(BaseModel):
     max_runtime_seconds: Annotated[int, Field(alias="maxRuntimeSeconds")]
     max_spend_paise: Annotated[int, Field(alias="maxSpendPaise")]
     params: dict[str, ParamValue]
+    picked: PickedGpu | None = None
     presets: dict[str, str]
     price_paise_per_min: Annotated[int | None, Field(alias="pricePaisePerMin")] = None
     price_per_hour: Annotated[int | None, Field(alias="pricePerHour")] = None
@@ -2069,7 +2165,7 @@ class Kind2(Enum):
     erased = "erased"
 
 
-class State1(Enum):
+class State2(Enum):
     sent = "sent"
     delivered = "delivered"
     seen = "seen"
@@ -2090,7 +2186,7 @@ class ThreadMessage(BaseModel):
     reply_to: Annotated[QuotedMessage | None, Field(alias="replyTo")] = None
     seen_at: Annotated[AwareDatetime | None, Field(alias="seenAt")] = None
     session_id: Annotated[UUID | None, Field(alias="sessionId")] = None
-    state: State1 | None = None
+    state: State2 | None = None
 
 
 class ThreadMessages(BaseModel):
@@ -2429,7 +2525,10 @@ class CreateSessionRequest(BaseModel):
         populate_by_name=True,
     )
     fx_quote_id: Annotated[UUID | None, Field(alias="fxQuoteId")] = None
+    gpu: UUID | None = None
+    gpu_price_per_hour: Annotated[int | None, Field(alias="gpuPricePerHour", ge=1)] = None
     hosts_in: Annotated[HostsIn | None, Field(alias="hostsIn")] = None
+    if_lost: Annotated[IfLost | None, Field(alias="ifLost")] = None
     image_id: Annotated[UUID | None, Field(alias="imageId")] = None
     inputs: dict[str, Any] | None = None
     internet: Internet | None = None
@@ -2873,7 +2972,7 @@ class HostResponse(BaseModel):
     paused_until: Annotated[AwareDatetime | None, Field(alias="pausedUntil")] = None
     presence: Presence
     rating: Rating | None = None
-    reliability: Reliability
+    reliability: ReliabilityModel
     status: str
     update_required: Annotated[bool, Field(alias="updateRequired")]
     update_waiting: Annotated[bool, Field(alias="updateWaiting")]
@@ -2893,7 +2992,7 @@ class ImageResponse(BaseModel):
     reason: Reason | None = None
     reference: str
     result: ImageResult | None = None
-    state: State
+    state: State1
 
 
 class TemplateList(BaseModel):

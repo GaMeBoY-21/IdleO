@@ -26,6 +26,16 @@ class AbuseRetention {
                         .update());
     }
 
+    /** A pair of accounts already raised once (ADR 0087): kept while it stops the same pair from being raised again. */
+    @Bean
+    RetentionRule pairedRentalsRule(JdbcClient jdbc, com.idleo.controlplane.RetentionPeriods periods) {
+        return RetentionRule.of(
+                "paired-rentals",
+                now -> jdbc.sql("delete from trust.paired_rentals where raised_at < :before")
+                        .param("before", Timestamp.from(now.minus(periods.of("paired-rentals"))))
+                        .update());
+    }
+
     @Bean
     RetentionRule abuseReviewsRule(JdbcClient jdbc, LegalSettings legal) {
         return RetentionRule.of("abuse-reviews", now -> {

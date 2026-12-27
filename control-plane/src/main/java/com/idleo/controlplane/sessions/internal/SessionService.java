@@ -14,6 +14,8 @@ import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.images.CheckedImages;
 import com.idleo.controlplane.sessions.CreateSessionRequest;
+import com.idleo.controlplane.sessions.GpuNeeds;
+import com.idleo.controlplane.sessions.PickedGpus;
 import com.idleo.controlplane.sessions.PriceCeilings;
 import com.idleo.controlplane.sessions.SessionCancelled;
 import com.idleo.controlplane.sessions.SessionRequested;
@@ -42,6 +44,7 @@ class SessionService {
     private final CreditReservations reservations;
     private final SessionHolds holds;
     private final PriceCeilings ceilings;
+    private final PickedGpus pickedGpus;
     private final UploadStore uploads;
     private final UploadProperties uploadProperties;
     private final ApplicationEventPublisher events;
@@ -64,6 +67,7 @@ class SessionService {
             CreditReservations reservations,
             SessionHolds holds,
             PriceCeilings ceilings,
+            PickedGpus pickedGpus,
             UploadStore uploads,
             UploadProperties uploadProperties,
             ApplicationEventPublisher events,
@@ -88,6 +92,7 @@ class SessionService {
         this.reservations = reservations;
         this.holds = holds;
         this.ceilings = ceilings;
+        this.pickedGpus = pickedGpus;
         this.uploads = uploads;
         this.uploadProperties = uploadProperties;
         this.events = events;
@@ -104,6 +109,9 @@ class SessionService {
      * their maximum price, capped at their maximum spend). A booking that leaves its maximum price out gets the
      * highest price among the GPUs that fit right now (ADR 0021), or no-gpu-free when none does. The same key with
      * the same request returns the session it created; with a different request it's refused.
+     *
+     * <p>A booking that names the laptop it wants (ADR 0087) holds that laptop's row first, so one renter gets it and the
+     * next is told it's gone; it is offered the session in this transaction, or nothing is created.
      */
     Created create(UUID renterId, String idempotencyKey, CreateSessionRequest request) {
         var checked = checks.check(renterId, request);
@@ -113,12 +121,32 @@ class SessionService {
         var renter = profiles.of(renterId);
         var maxPrice = request.maxPrice(renter);
         var maxSpend = renter.money(request.maxSpendPaise());
+        var shown = request.shownPrice(renter);
+        if (request.gpu() != null && shown == null) {
+            throw ApiProblem.invalid(
+                    "gpuPricePerHour", "give the price you saw for this GPU, so you never pay another.");
+        }
         var hash = hash(
-                request.templateId(), maxPrice, request.hostsIn(), request.maxSpendPaise(), vram, maxRuntime, checked);
+                request.templateId(),
+                maxPrice,
+                request.hostsIn(),
+                request.maxSpendPaise(),
+                vram,
+                maxRuntime,
+                checked,
+                request);
         return Objects.requireNonNull(transactions.execute(status -> {
             var existing = store.findByKey(renterId, idempotencyKey);
             if (existing.isPresent()) {
                 return repeat(existing.get(), hash);
+            }
+            if (request.gpu() != null) {
+                pickedGpus.hold(request.gpu());
+                // The same request sent twice waited for itself, and has now booked it: that isn't a laptop gone.
+                existing = store.findByKey(renterId, idempotencyKey);
+                if (existing.isPresent()) {
+                    return repeat(existing.get(), hash);
+                }
             }
             // The kill switches (ADR 0056): a booking that can't start isn't taken either.
             flags.require(Flag.BOOKINGS_NEW);
@@ -126,19 +154,18 @@ class SessionService {
             markets.requireRenting(renter.country());
             limits.checkNewSession(renterId);
             var terms = request.terms(renter, rates);
-            var ceiling = ceilings.ceiling(
-                    maxPrice,
-                    vram,
-                    checked.diskNeededMb(),
-                    checked.image() == null ? null : checked.image().cudaNeeded(),
-                    terms);
+            var needs = GpuNeeds.of(checked);
+            var picked = request.gpu() == null ? null : pickedGpus.check(renterId, request.gpu(), shown, needs, terms);
+            // With a laptop picked, its price is the most this session ever pays: a job that moves pays that or less.
+            var ceiling = picked == null ? ceilings.ceiling(renterId, maxPrice, needs, terms) : picked.price();
             var hold = reservations.holdFor(ceiling, maxSpend);
             var available = reservations.available(renterId);
             if (hold.isGreaterThan(available)) {
                 throw ApiProblem.of(
                         Problem.INSUFFICIENT_CREDIT,
-                        "Booking holds " + MoneyText.format(hold) + " (30 minutes at your maximum price, up to your "
-                                + "maximum spend), but only " + MoneyText.format(available)
+                        "Booking holds " + MoneyText.format(hold) + " (30 minutes at "
+                                + (picked == null ? "your maximum price" : "its price")
+                                + ", up to your maximum spend), but only " + MoneyText.format(available)
                                 + " of credit is available.");
             }
             var now = store.now();
@@ -178,7 +205,12 @@ class SessionService {
                             .toList(),
                     checked.image() == null ? null : checked.image().id(),
                     new SessionStore.JobInternet(
-                            checked.internet().mode(), checked.internet().sites()));
+                            checked.internet().mode(), checked.internet().sites()),
+                    new SessionStore.Choice(
+                            picked == null ? null : picked.hostId(),
+                            picked == null ? null : picked.model(),
+                            picked == null ? null : picked.vramMb(),
+                            request.ifLost()));
             if (!store.insert(session)) {
                 // A concurrent request with the same key got there first.
                 return repeat(store.findByKey(renterId, idempotencyKey).orElseThrow(), hash);
@@ -187,6 +219,10 @@ class SessionService {
             uploads.used(session.uploadIds(), now, uploadProperties.readyTtl());
             if (session.imageId() != null) {
                 images.used(session.imageId());
+            }
+            if (picked != null) {
+                pickedGpus.offer(session.id(), picked.hostId());
+                return new Created(store.find(session.id()).orElseThrow(), true);
             }
             events.publishEvent(new SessionRequested(session.id()));
             return new Created(session, true);
@@ -293,7 +329,8 @@ class SessionService {
             long maxSpend,
             int vram,
             Duration maxRuntime,
-            SessionRequests.Checked checked) {
+            SessionRequests.Checked checked,
+            CreateSessionRequest request) {
         var params = new StringBuilder();
         checked.params()
                 .forEach((name, value) -> params.append(name)
@@ -323,7 +360,10 @@ class SessionService {
                 + (checked.internet().equals(SessionStore.JobInternet.DEFAULT_CHOICE)
                         ? ""
                         : "|internet=" + checked.internet().mode()
-                                + checked.internet().sites());
+                                + checked.internet().sites())
+                // Only a booking that picked its GPU, or chose what happens without it, says so.
+                + (request.gpu() == null ? "" : "|gpu=" + request.gpu() + "@" + request.gpuPricePerHour())
+                + (request.ifLost() == null ? "" : "|lost=" + request.ifLost());
         try {
             return HexFormat.of()
                     .formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));

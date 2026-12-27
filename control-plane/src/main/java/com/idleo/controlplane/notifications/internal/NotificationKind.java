@@ -17,6 +17,7 @@ enum NotificationKind {
             "stopped-for-credit", "Stopped for credit or cap", "Stopped sessions are about your money.", true),
     LOW_CREDIT("low-credit", "Low credit", null, true),
     NO_HOST_FREE("no-host-free", "No GPU free", null, false),
+    GPU_FREE("gpu-free", "A GPU you wait for is free", null, true),
     HOST_LOST("host-lost", "Host lost", "A lost host changes your charges.", false),
     OUTPUTS_EXPIRING("outputs-expiring", "Outputs expiring soon", null, true),
     MACHINE_OFFLINE("machine-offline", "Laptop offline", "It affects a renter and your earnings.", true),

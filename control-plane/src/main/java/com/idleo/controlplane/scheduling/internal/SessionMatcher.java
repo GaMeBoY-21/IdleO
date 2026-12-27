@@ -1,6 +1,7 @@
 package com.idleo.controlplane.scheduling.internal;
 
 import com.google.protobuf.Duration;
+import com.idleo.controlplane.AfterCommit;
 import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdGenerator;
@@ -62,6 +63,9 @@ class SessionMatcher {
 
     /** How many of the ranked hosts are read again at once, before the first of them still free is offered the session. */
     static final int CHECKED_AT_ONCE = 10;
+
+    /** Why a session ends when the laptop its renter picked didn't take it. */
+    static final String PICKED_GONE = "picked_gpu_gone";
 
     /** The tries used so far, by session, while presence is unknown. */
     private final ConcurrentHashMap<UUID, Integer> presenceRetries = new ConcurrentHashMap<>();
@@ -146,6 +150,12 @@ class SessionMatcher {
             metrics.outcome("starts_paused");
             return;
         }
+        if (request.attempt() == 1 && sessions.picked(sessionId)) {
+            // Its renter picked one laptop, which was offered it as it was booked: never another in its place (ADR
+            // 0087).
+            endWithoutHost(sessionId, PICKED_GONE);
+            return;
+        }
         if (offers.count(sessionId, request.attempt()) >= properties.maxOffers()) {
             endWithoutHost(sessionId, "offers_exhausted");
             return;
@@ -227,6 +237,25 @@ class SessionMatcher {
         // The scheduler's own clock: a delay, not a business time.
         scheduler.schedule(
                 () -> match(sessionId), scheduler.getClock().instant().plus(PRESENCE_RETRIES.get(tries - 1)));
+    }
+
+    /**
+     * Offers a session being booked to the laptop its renter picked, in the booking's own transaction (ADR 0087): false,
+     * with nothing kept of it once that rolls back, if it couldn't be.
+     */
+    boolean offerPicked(SessionBookings.BookingRequest request, Scoring.Candidate candidate) {
+        long started = System.nanoTime();
+        try {
+            book(request, candidate, true);
+        } catch (Rollback rollback) {
+            metrics.outcome("picked_refused");
+            return false;
+        }
+        AfterCommit.run(() -> {
+            candidates.matched(candidate.hostId());
+            metrics.matched(java.time.Duration.ofNanos(System.nanoTime() - started), 1);
+        });
+        return true;
     }
 
     private Attempt tryCandidate(

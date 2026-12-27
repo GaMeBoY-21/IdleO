@@ -20,7 +20,10 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW};
-use windows::Win32::System::SystemInformation::{GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows::Win32::System::SystemInformation::{
+    GetLogicalProcessorInformation, GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::core::{PCWSTR, PWSTR};
 
@@ -40,6 +43,19 @@ pub fn free_disk_space(path: &Path) -> io::Result<u64> {
     unsafe { GetDiskFreeSpaceExW(PCWSTR(name.as_ptr()), Some(&raw mut available), None, None) }
         .map_err(io::Error::other)?;
     Ok(available)
+}
+
+/// The size, in bytes, of the volume holding `path`.
+///
+/// # Errors
+/// If Windows can't say.
+pub fn disk_size(path: &Path) -> io::Result<u64> {
+    let name = wide(path);
+    let mut size = 0u64;
+    // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the call, and `size` is a valid, writable u64; the two
+    // other outputs are optional and left out.
+    unsafe { GetDiskFreeSpaceExW(PCWSTR(name.as_ptr()), None, Some(&raw mut size), None) }.map_err(io::Error::other)?;
+    Ok(size)
 }
 
 /// Time since the last keyboard or mouse input in this session.
@@ -107,6 +123,37 @@ pub fn windows_build() -> io::Result<u32> {
 /// If the registry value can't be read.
 pub fn system_manufacturer() -> io::Result<String> {
     machine_string(r"HARDWARE\DESCRIPTION\System\BIOS", "SystemManufacturer").map(|text| text.trim().to_owned())
+}
+
+/// The processor's name as it gives it, for example `13th Gen Intel(R) Core(TM) i7-13700HX`.
+///
+/// # Errors
+/// If the registry value can't be read.
+pub fn processor_name() -> io::Result<String> {
+    machine_string(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString")
+        .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+/// How many cores the processor has, not threads.
+///
+/// # Errors
+/// If Windows can't say.
+pub fn processor_cores() -> io::Result<u32> {
+    let mut bytes = 0u32;
+    // SAFETY: with no buffer the call only writes the size it needs to `bytes`, a valid, writable u32; it fails as documented.
+    let _ = unsafe { GetLogicalProcessorInformation(None, &raw mut bytes) };
+    let each = size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION>();
+    let mut found = vec![SYSTEM_LOGICAL_PROCESSOR_INFORMATION::default(); (bytes as usize).div_ceil(each)];
+    if found.is_empty() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `found` is a writable buffer of at least `bytes` bytes, aligned for the entries the call writes, and `bytes` says so.
+    unsafe { GetLogicalProcessorInformation(Some(found.as_mut_ptr()), &raw mut bytes) }.map_err(io::Error::other)?;
+    let cores = found[..(bytes as usize / each).min(found.len())]
+        .iter()
+        .filter(|entry| entry.Relationship == RelationProcessorCore)
+        .count();
+    u32::try_from(cores).map_err(io::Error::other)
 }
 
 /// The laptop's memory, in MB.

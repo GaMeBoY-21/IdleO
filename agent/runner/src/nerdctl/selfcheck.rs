@@ -7,7 +7,8 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use jobcore::kernel::{self, Standing};
-use jobcore::protocol::{Check, CheckStatus, Spec};
+use jobcore::protocol::{Check, CheckStatus, GpuSpeed, SPEED_METHOD, Spec};
+use tokio::sync::watch;
 
 use super::{Nerdctl, SELF_CHECK_IMAGE, nerdctl};
 use crate::container::Plan;
@@ -28,6 +29,38 @@ const MATMUL: &str = "import torch\ntorch.backends.cuda.matmul.allow_tf32 = Fals
 a = torch.randn(512, 512, device='cuda')\nb = torch.randn(512, 512, device='cuda')\n\
 assert torch.allclose((a @ b).cpu(), a.cpu() @ b.cpu(), rtol=1e-3, atol=1e-2), 'the GPU and the CPU disagree'\n\
 print('matmul ok on', torch.cuda.get_device_name(0))";
+
+/// The speed measurement finishes within this, starting `PyTorch` included, or it's a failure.
+const SPEED_LIMIT: Duration = Duration::from_secs(150);
+/// What the speed measurement's container is called.
+const SPEED_NAME: &str = "speed";
+
+/// How fast the GPU calculates (method 1, [`SPEED_METHOD`]): two 4096 by 4096 matrices of 32-bit numbers multiplied over and
+/// over for 75 seconds, as training and running a model mostly do. The first 45 only warm the laptop up; what it does in the last
+/// 30 is its speed, so one that slows down once it's hot shows what a job of an hour would get. Each multiplication is 2 n^3
+/// calculations. It needs 200 MB of the GPU's memory, which every card that may host has.
+const SPEED: &str = "import time, torch\n\
+torch.backends.cuda.matmul.allow_tf32 = False\n\
+n, warm, total = 4096, 45.0, 75.0\n\
+a = torch.randn(n, n, device='cuda')\nb = torch.randn(n, n, device='cuda')\nc = torch.empty(n, n, device='cuda')\n\
+torch.mm(a, b, out=c)\ntorch.cuda.synchronize()\n\
+start = time.monotonic()\ncounting, done = None, 0\n\
+while True:\n\
+    for _ in range(8): torch.mm(a, b, out=c)\n\
+    torch.cuda.synchronize()\n\
+    now = time.monotonic()\n\
+    if counting is not None: done += 8\n\
+    elif now - start >= warm: counting = now\n\
+    if now - start >= total and done: break\n\
+print('speed', round(done * 2 * n ** 3 / (now - counting) / 1e9), int(now - start))";
+
+/// What [`SPEED`] printed: `speed 9120 75`.
+fn speed_of(printed: &str) -> Option<GpuSpeed> {
+    let mut words = printed.lines().find_map(|line| line.strip_prefix("speed "))?.split_whitespace();
+    let gflops = words.next()?.parse().ok().filter(|gflops| *gflops > 0)?;
+    let seconds = words.next()?.parse().ok().filter(|seconds| *seconds >= 60)?;
+    Some(GpuSpeed { gflops, method: SPEED_METHOD, seconds })
+}
 
 fn check(name: &str, status: CheckStatus, detail: impl Into<String>) -> Check {
     Check { name: name.to_owned(), status, detail: detail.into() }
@@ -217,6 +250,16 @@ impl Nerdctl {
         args: Vec<String>,
         gpu: bool,
     ) -> Result<Probe, String> {
+        self.probe_until((name, image, entrypoint, args, gpu), PROBE_LIMIT, watch::channel(false).1).await
+    }
+
+    /// [`Self::probe`], allowed `limit`, and ended at once when `stop` turns true.
+    async fn probe_until(
+        &self,
+        (name, image, entrypoint, args, gpu): (&str, &str, &str, Vec<String>, bool),
+        limit: Duration,
+        mut stop: watch::Receiver<bool>,
+    ) -> Result<Probe, String> {
         let container_name = format!("idleo-{name}");
         let scratch = self.make_scratch(name, 64).await?;
         let plan = Plan {
@@ -233,7 +276,7 @@ impl Nerdctl {
                 cpu_millicores: 1000,
                 pids_limit: 256,
                 scratch_mb: 64,
-                max_runtime_secs: 60,
+                max_runtime_secs: limit.as_secs().max(60),
                 checkpoint_interval_secs: 0,
                 gpu,
                 internet: Some(REACHABLE.iter().map(|site| (*site).to_owned()).collect()),
@@ -252,7 +295,7 @@ impl Nerdctl {
             let container = self.start_container(plan).await.map_err(|why| why.to_string())?;
             let mut output = container.take_output();
             let mut text = String::new();
-            let collected = tokio::time::timeout(PROBE_LIMIT, async {
+            let collecting = tokio::time::timeout(limit, async {
                 let exit = container.wait();
                 tokio::pin!(exit);
                 let mut exit_code = None;
@@ -271,17 +314,20 @@ impl Nerdctl {
                         return exit_code.unwrap_or(-1);
                     }
                 }
-            })
-            .await;
+            });
+            let collected = tokio::select! {
+                collected = collecting => collected.map_err(|_| "the probe didn't finish in time".to_owned()),
+                // A sender that has gone never stops it: the limit does.
+                () = stopped(&mut stop) => {
+                    Err("it was stopped".to_owned())
+                }
+            };
             let network = nerdctl(&["inspect", "--format", "{{range .NetworkSettings.Networks}}{{.NetworkID}}{{end}}", &container_name])
                 .await
                 .map(|out| out.stdout.trim().to_owned())
                 .unwrap_or_default();
             container.remove().await;
-            match collected {
-                Ok(exit_code) => Ok(Probe { exit_code, stdout: text, network }),
-                Err(_) => Err("the probe didn't finish in time".to_owned()),
-            }
+            collected.map(|exit_code| Probe { exit_code, stdout: text, network })
         }
         .await;
         self.remove_scratch(&scratch).await;
@@ -378,6 +424,22 @@ impl Nerdctl {
         }
     }
 
+    /// How fast the GPU calculates in `image` (`Request::MeasureSpeed`), or why it couldn't be measured.
+    pub(super) async fn speed(&self, image: &str, stop: watch::Receiver<bool>) -> Result<GpuSpeed, String> {
+        if !Self::gpu_present() {
+            return Err("no GPU is visible in this distribution".to_owned());
+        }
+        if !Self::image_present(image).await {
+            return Err("the job image isn't downloaded yet".to_owned());
+        }
+        let script = vec!["-c".to_owned(), SPEED.to_owned()];
+        let probe = self.probe_until((SPEED_NAME, image, "python", script, true), SPEED_LIMIT, stop).await?;
+        if probe.exit_code != 0 {
+            return Err(format!("the calculation failed (exit code {}): {}", probe.exit_code, probe.stdout.trim()));
+        }
+        speed_of(&probe.stdout).ok_or_else(|| format!("the calculation said {:?}", probe.stdout.trim()))
+    }
+
     async fn cuda_check(&self, image: Option<&str>) -> Check {
         const NAME: &str = "cuda_matmul";
         let Some(image) = image else {
@@ -400,5 +462,26 @@ impl Nerdctl {
             ),
             Err(why) => check(NAME, CheckStatus::Failed, why),
         }
+    }
+}
+
+/// Returns once `stop` turns true; never if its sender has gone.
+async fn stopped(stop: &mut watch::Receiver<bool>) {
+    let told = stop.wait_for(|stop| *stop).await.is_ok();
+    if !told {
+        std::future::pending::<()>().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_speed_is_read_only_from_a_whole_measurement() {
+        assert_eq!(speed_of("speed 9120 75\n"), Some(GpuSpeed { gflops: 9120, method: SPEED_METHOD, seconds: 75 }));
+        assert_eq!(speed_of("speed 9120 12"), None, "too short to have warmed up");
+        assert_eq!(speed_of("speed 0 75"), None);
+        assert_eq!(speed_of("Traceback"), None);
     }
 }

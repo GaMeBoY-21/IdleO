@@ -176,6 +176,17 @@ pub trait Machine: Send + Sync + 'static {
     fn start_container(&self, plan: Plan) -> Fut<'_, Result<Arc<dyn Container>, StartError>>;
     /// The checks of a self-check.
     fn self_check<'a>(&'a self, cuda_image: Option<&'a str>, quick: bool) -> Fut<'a, Vec<Check>>;
+    /// How fast the GPU calculates in `image`, measured for a little over a minute; ended early when `stop` turns true.
+    ///
+    /// # Errors
+    /// Why it couldn't be measured. Never a guess.
+    fn measure_speed<'a>(
+        &'a self,
+        _image: &'a str,
+        _stop: tokio::sync::watch::Receiver<bool>,
+    ) -> Fut<'a, Result<jobcore::protocol::GpuSpeed, String>> {
+        Box::pin(async { Err("this machine has no GPU to measure".to_owned()) })
+    }
     /// What finished sessions have left behind in this distribution, one phrase for each kind of thing ("1 process", "2 mounts"):
     /// containers, processes, mounts, loop devices, scratch files and what a session attached to its network (interfaces, address
     /// leases) that no session running now holds. Empty

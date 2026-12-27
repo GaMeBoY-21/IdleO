@@ -152,21 +152,24 @@ git worktree add --detach "$state/previous" "$previous" >/dev/null 2>&1 || fail 
 agent="$k8s_state/previous-agent-target/release/idleo-agent"
 user="canary-$(openssl rand -hex 4)"
 token="$(stack_token "$user")"
+# The laptop is another account's: nobody rents their own (ADR 0087).
+owner_token="$(stack_token "$user-owner")"
+[[ -n "$owner_token" ]] || fail "no token for the laptop's owner"
 api_get() { curl -sf "$api$1" -H "Authorization: Bearer $token"; }
 user_id="$(api_get /v1/me | json_get .id)"
-host_id="$(stack_register_host "$token" "Previous release's agent" "$user-host")"
+host_id="$(stack_register_host "$owner_token" "Previous release's agent" "$user-host")"
 rm -rf "$state/agent-old"
 stack_agent_config old
-stack_enrol_agent old "$(stack_enrolment_code "$token" "$host_id")"
+stack_enrol_agent old "$(stack_enrolment_code "$owner_token" "$host_id")"
 stack_run_agent old --fake-gpu-model "RTX 4060 Laptop" --fake-gpu-vram-mb 8192 --fake-free-disk-mb 200000
 pids+=("$(cat "$state/agent-old.pid")")
-host_online() { [[ "$(api_get "/v1/hosts/$host_id" | json_get .online)" == True ]]; }
+host_online() { [[ "$(token="$owner_token" api_get "/v1/hosts/$host_id" | json_get .online)" == True ]]; }
 deadline=$((SECONDS + 90))
 until host_online; do
   ((SECONDS < deadline)) || fail "the previous release's agent didn't come online; see private/k8s/logs/agent-old.log"
   sleep 2
 done
-curl -sf -X PUT "$api/v1/hosts/$host_id/listing" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+curl -sf -X PUT "$api/v1/hosts/$host_id/listing" -H "Authorization: Bearer $owner_token" -H 'Content-Type: application/json' \
   -d '{"batchPricePaisePerMin": 2, "gpuTempCapC": 85, "keepFreeGb": 10}' >/dev/null ||
   fail "the host's listing couldn't be set"
 ops activate-host --host "$host_id" --reason "'Canary test'" || fail "activate-host failed"

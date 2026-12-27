@@ -1,9 +1,12 @@
 package com.idleo.controlplane.hosts;
 
 import com.idleo.controlplane.HourlyPrice;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** What the scheduler needs from hosts (ADR 0015). */
 public interface SchedulableHosts {
@@ -13,13 +16,16 @@ public interface SchedulableHosts {
      * that may host ({@link GpuCards}) and isn't gone (ties by uuid).
      *
      * @param price its price an hour, in its owner's currency (ADR 0066)
-     * @param country its owner's country: for matching only, never shown to a renter
+     * @param country its owner's country: for matching, and shown in the list of GPUs where enough laptops share it
      * @param keepFreeMb the disk its owner keeps free for themselves, in MB (ADR 0023)
      * @param paused its owner paused it, and the pause hasn't ended: no new offers
      * @param reliability its host score's reliability, 0 to 1; 0.5 until it has one
      * @param bandwidth its line's speed against the fleet's 90th percentile, 0 to 1; 0.5 until its speed is measured
      * @param gpuDriverVersion that GPU's NVIDIA driver, as its agent reported it ({@code 572.16}); null if it hasn't
      * @param testRenterId the one account our own test machine may be offered to (ADR 0069); null for every real host
+     * @param ownerId whose it is: never offered to them, and never shown to a renter
+     * @param listingId its name in the list of GPUs (ADR 0087), which leads back to nobody
+     * @param facts what else the list says about it
      */
     record Candidate(
             UUID hostId,
@@ -33,13 +39,46 @@ public interface SchedulableHosts {
             boolean paused,
             double reliability,
             double bandwidth,
-            @org.jspecify.annotations.Nullable String gpuDriverVersion,
-            @org.jspecify.annotations.Nullable UUID testRenterId) {
+            @Nullable String gpuDriverVersion,
+            @Nullable UUID testRenterId,
+            UUID ownerId,
+            UUID listingId,
+            Facts facts) {
 
-        /** Whether this renter's jobs may run on it: anyone's on a real host, one account's on our test machine. */
-        public boolean openTo(@org.jspecify.annotations.Nullable UUID renterId) {
-            return testRenterId == null || testRenterId.equals(renterId);
+        /**
+         * Whether this renter's jobs may run on it: on a real host anyone's but its owner's, on our test machine one
+         * account's. Renting one's own laptop would be paying oneself to look busy (ADR 0087).
+         */
+        public boolean openTo(@Nullable UUID renterId) {
+            return testRenterId == null ? !ownerId.equals(renterId) : testRenterId.equals(renterId);
         }
+    }
+
+    /**
+     * What the list of GPUs says about a laptop besides what matching needs (ADR 0087). Null is what its app didn't report or
+     * nothing has measured: shown as that, never guessed.
+     *
+     * @param jobMemoryMb the most of its memory its owner lets one job use: a job that needs more can't run there
+     * @param diskMb the size of the disk jobs use; how much is free comes with each heartbeat
+     * @param cudaVersion the newest CUDA its driver runs ({@code 12.9})
+     * @param gflops how fast its GPU calculates, when that was measured and is believed
+     * @param reliability good, fair or new
+     */
+    record Facts(
+            @Nullable String cpu,
+            @Nullable Integer cpuCores,
+            @Nullable Integer memoryMb,
+            @Nullable Integer jobMemoryMb,
+            @Nullable Integer diskMb,
+            @Nullable String cudaVersion,
+            @Nullable Integer uploadKbps,
+            @Nullable Integer downloadKbps,
+            @Nullable Integer gflops,
+            @Nullable Instant measuredAt,
+            String reliability) {
+
+        /** A laptop that has reported nothing and has no history. */
+        public static final Facts NONE = new Facts(null, null, null, null, null, null, null, null, null, null, "new");
     }
 
     /**
@@ -56,4 +95,13 @@ public interface SchedulableHosts {
      * booking holds it; false, without waiting, otherwise ({@code FOR UPDATE SKIP LOCKED}).
      */
     boolean lockForBooking(UUID hostId);
+
+    /**
+     * The same for a laptop its renter picked (ADR 0087), waiting for whoever holds the row: of two renters after one laptop,
+     * the second looks at it only once the first is done, and then sees it taken. False if it isn't active any more.
+     */
+    boolean lockForPick(UUID hostId);
+
+    /** The laptop with this name in the list, whatever its state; empty for a name nothing has. */
+    Optional<UUID> byListing(UUID listingId);
 }

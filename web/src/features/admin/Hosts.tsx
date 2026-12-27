@@ -205,7 +205,30 @@ function HostStatus({ status }: { status: string }) {
   return <StatusChip size="sm" domain="account" state={status} />;
 }
 
-type Action = "activate" | "suspend" | "revoke-certificates" | "run-self-test";
+const NOT_REPORTED = "Not reported";
+
+const gigabytes = (mb: number | null | undefined) =>
+  mb == null ? NOT_REPORTED : `${Math.round(mb / 1024)} GB`;
+
+/** What a full self-test measured (ADR 0087): billions of 32-bit calculations a second, and whether renters see it. */
+function GpuSpeed({ speed }: { speed: AdminHost["gpus"][number]["speed"] }) {
+  if (speed == null) {
+    return "Not measured yet";
+  }
+  const states: Record<string, string> = {
+    held: `held, not shown: ${speed.why ?? "unlikely for this GPU"}`,
+    hidden: "hidden by an admin",
+  };
+  return (
+    <>
+      <span className="tabular">{speed.gflops.toLocaleString("en-IN")} GFLOPS</span>,{" "}
+      <RelativeTime value={speed.measuredAt} />
+      {speed.state in states ? ` (${states[speed.state]})` : null}
+    </>
+  );
+}
+
+type Action = "activate" | "suspend" | "revoke-certificates" | "run-self-test" | "show-speed" | "hide-speed";
 
 /** How an update offered to the host ended, in words. */
 const UPDATE_OUTCOMES: Record<string, string> = {
@@ -238,6 +261,20 @@ const ACTIONS: Record<
     confirm: "Run self-test",
     change: (host) =>
       `${host.name}'s app runs its full self-test now and sends each check as it ends. It takes a minute or two; it can't run while a session does, and a machine gets 6 a day.`,
+    destructive: false,
+  },
+  "show-speed": {
+    title: "Show the GPU speed of",
+    confirm: "Show it",
+    change: (host) =>
+      `Renters see the speed ${host.name} measured, in the list of GPUs. It was held because it's unlikely for that GPU.`,
+    destructive: false,
+  },
+  "hide-speed": {
+    title: "Hide the GPU speed of",
+    confirm: "Hide it",
+    change: (host) =>
+      `Renters see "Not measured yet" for ${host.name} until its next full self-test measures it again.`,
     destructive: false,
   },
   "revoke-certificates": {
@@ -432,6 +469,16 @@ function HostRecord({ id }: { id: string }) {
                 confirm={ACTIONS[action].confirm}
                 destructive={ACTIONS[action].destructive}
                 onConfirm={async (reason) => {
+                  if (action === "show-speed" || action === "hide-speed") {
+                    await adminData(
+                      adminApi.POST("/admin/v1/hosts/{id}/gpu-speed", {
+                        params: { path: { id } },
+                        body: { show: action === "show-speed", reason },
+                      }),
+                    );
+                    await client.invalidateQueries({ queryKey: [ADMIN] });
+                    return;
+                  }
                   const path =
                     action === "activate"
                       ? "/admin/v1/hosts/{id}/activate"
@@ -474,7 +521,7 @@ function HostRecord({ id }: { id: string }) {
                 <Table
                   caption="GPUs"
                   name="gpus"
-                  columns={["Model", "Memory", "Driver", "First seen", "Gone"]}
+                  columns={["Model", "Memory", "Driver", "Speed", "First seen", "Gone"]}
                 >
                   {found.gpus.map((gpu) => (
                     <Row key={gpu.uuid}>
@@ -482,12 +529,53 @@ function HostRecord({ id }: { id: string }) {
                       <Cell className="tabular">{Math.round(gpu.vramMb / 1024)} GB</Cell>
                       <Cell>{gpu.driverVersion ?? "—"}</Cell>
                       <Cell>
+                        <GpuSpeed speed={gpu.speed ?? null} />
+                      </Cell>
+                      <Cell>
                         <RelativeTime value={gpu.firstSeenAt} />
                       </Cell>
                       <Cell>{gpu.goneAt ? <RelativeTime value={gpu.goneAt} /> : "—"}</Cell>
                     </Row>
                   ))}
                 </Table>
+              )}
+              {found.gpus.some((gpu) => gpu.speed?.state === "held") && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <ActionButton
+                    data-testid="show-speed"
+                    permission="hosts.activate"
+                    variant="secondary"
+                    onClick={() => setAction("show-speed")}
+                  >
+                    Show its speed to renters
+                  </ActionButton>
+                  <ActionButton
+                    data-testid="hide-speed"
+                    permission="hosts.activate"
+                    variant="secondary"
+                    onClick={() => setAction("hide-speed")}
+                  >
+                    Keep it hidden
+                  </ActionButton>
+                </div>
+              )}
+            </Section>
+            <Section title="Computer">
+              {found.machine ? (
+                <Facts
+                  items={[
+                    ["Processor", found.machine.cpu ?? NOT_REPORTED],
+                    ["Processor cores", found.machine.cpuCores ?? NOT_REPORTED],
+                    ["Memory", gigabytes(found.machine.memoryMb)],
+                    ["Memory one job may use", gigabytes(found.machine.jobMemoryMb)],
+                    ["Disk", gigabytes(found.machine.diskMb)],
+                    ["Reported", <RelativeTime key="reported" value={found.machine.reportedAt} />],
+                  ]}
+                />
+              ) : (
+                <Empty title="Not reported">
+                  Its app is older than 0.2.0, or hasn&apos;t connected since.
+                </Empty>
               )}
             </Section>
             <Section title="Certificates">

@@ -30,6 +30,7 @@ _EXIT_BY_SLUG = {
     "side-not-unlocked": EXIT_NOT_SIGNED_IN,
     "insufficient-credit": EXIT_NOT_ENOUGH_CREDIT,
     "no-gpu-free": EXIT_NO_GPU_FREE,
+    "gpu-gone": EXIT_NO_GPU_FREE,
     "rate-limited": EXIT_RATE_LIMITED,
     "too-many-new-sessions": EXIT_RATE_LIMITED,
     "validation-failed": EXIT_USAGE,

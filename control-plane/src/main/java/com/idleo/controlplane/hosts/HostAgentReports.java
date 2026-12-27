@@ -49,7 +49,8 @@ public interface HostAgentReports {
      * is how fast the machine downloaded in the same check, {@code runId} the requested run it answers, if any; {@code
      * uploadKbps} is how fast the machine uploaded to our storage and {@code uploadCapKbps} the most a job may upload at
      * once on it (ADR 0038), both in kbit/s and 0 when this self-test didn't measure the speed; {@code otherLinuxApps} is how
-     * many other Linux distributions share its one kernel with ours (ADR 0081), empty from an agent that doesn't count them.
+     * many other Linux distributions share its one kernel with ours (ADR 0081), empty from an agent that doesn't count them;
+     * {@code gpuSpeed} is how fast its GPU calculates (ADR 0087), null when this self-test didn't measure it.
      */
     record SelfTest(
             boolean passed,
@@ -59,7 +60,8 @@ public interface HostAgentReports {
             int uploadCapKbps,
             int downloadKbps,
             @Nullable UUID runId,
-            @Nullable Integer otherLinuxApps) {
+            @Nullable Integer otherLinuxApps,
+            @Nullable GpuSpeed gpuSpeed) {
 
         public SelfTest {
             checks = List.copyOf(checks);
@@ -68,7 +70,7 @@ public interface HostAgentReports {
         /** A self-test the agent ran on its own that measured an upload speed and no download speed. */
         public SelfTest(
                 boolean passed, String distroVersion, List<SelfTestCheck> checks, int uploadKbps, int uploadCapKbps) {
-            this(passed, distroVersion, checks, uploadKbps, uploadCapKbps, 0, null, null);
+            this(passed, distroVersion, checks, uploadKbps, uploadCapKbps, 0, null, null, null);
         }
 
         /** A self-test that measured no speed. */
@@ -76,6 +78,12 @@ public interface HostAgentReports {
             this(passed, distroVersion, checks, 0, 0);
         }
     }
+
+    /**
+     * How fast one GPU calculated for {@code seconds} (ADR 0087): {@code gflops} billion 32-bit calculations a second, by the
+     * agent's {@code method}. Two results compare only within one method.
+     */
+    record GpuSpeed(String gpuUuid, int gflops, int method, int seconds) {}
 
     /** One check of a self-test. */
     record SelfTestCheck(String name, boolean passed, String detail, long tookMs) {}
@@ -92,13 +100,36 @@ public interface HostAgentReports {
      * A validated Hello.
      *
      * @param blocklistVersion the signed abuse blocklist the agent holds; empty when it holds none (ADR 0041)
+     * @param machine what the laptop is besides its GPUs; null from an agent that doesn't say (ADR 0087)
      */
-    record AgentHello(String os, String agentVersion, List<ReportedGpu> gpus, String blocklistVersion) {
+    record AgentHello(
+            String os,
+            String agentVersion,
+            List<ReportedGpu> gpus,
+            String blocklistVersion,
+            @Nullable Machine machine) {
+
+        /** A Hello from an agent that says nothing about the laptop besides its GPUs. */
+        public AgentHello(String os, String agentVersion, List<ReportedGpu> gpus, String blocklistVersion) {
+            this(os, agentVersion, gpus, blocklistVersion, null);
+        }
 
         public AgentHello {
             gpus = List.copyOf(gpus);
         }
     }
+
+    /**
+     * A laptop's processor, memory and disk, each null when it couldn't be read: "Not reported", never a guess.
+     *
+     * @param jobMemoryMb the most of its memory its owner lets one job use
+     */
+    record Machine(
+            @Nullable String cpuName,
+            @Nullable Integer cpuCores,
+            @Nullable Integer memoryMb,
+            @Nullable Integer diskMb,
+            @Nullable Integer jobMemoryMb) {}
 
     /** One GPU as the agent reports it. */
     record ReportedGpu(

@@ -1,0 +1,35 @@
+{
+  "about": "What each NVIDIA model can do at most, to tell a measured GPU speed that can't be right (ADR 0087). A model's CUDA cores times two calculations a clock times the highest clock its generation reaches is a ceiling no real run passes; a run under lowestShare of it is far too slow to be that model. A speed outside the two, or of a model not here, waits for an admin and no renter sees it. Never shown to anyone as a laptop's own speed. The cores of the laptop 30 series and of the 40 and 50 series are from NVIDIA's comparison pages (nvidia.com, GeForce, Compare), read 2026-12-28; those of the 16 and 20 series and the desktop 30 series, which those pages no longer list, are the commonly published figures and weren't checked against a page of NVIDIA's. Where a name covers two chips, the larger is here.",
+  "lowestShare": 0.08,
+  "generations": [
+    {
+      "name": "Turing", "highestMhz": 2100,
+      "cores": {
+        "GTX 1630": 512, "GTX 1650": 1024, "GTX 1650 Ti": 1024, "GTX 1650 SUPER": 1280, "GTX 1660": 1408, "GTX 1660 SUPER": 1408, "GTX 1660 Ti": 1536,
+        "RTX 2060": 2176, "RTX 2060 SUPER": 2176, "RTX 2070": 2304, "RTX 2070 SUPER": 2560, "RTX 2080": 2944, "RTX 2080 SUPER": 3072, "RTX 2080 Ti": 4352
+      }
+    },
+    {
+      "name": "Ampere", "highestMhz": 2200,
+      "cores": {
+        "RTX 2050": 2048,
+        "RTX 3050 Laptop": 2560, "RTX 3050 Ti Laptop": 2560, "RTX 3060 Laptop": 3840, "RTX 3070 Laptop": 5120, "RTX 3070 Ti Laptop": 5888, "RTX 3080 Laptop": 6144, "RTX 3080 Ti Laptop": 7424,
+        "RTX 3050": 2560, "RTX 3060": 3584, "RTX 3060 Ti": 4864, "RTX 3070": 5888, "RTX 3070 Ti": 6144, "RTX 3080": 8960, "RTX 3080 Ti": 10240, "RTX 3090": 10496, "RTX 3090 Ti": 10752
+      }
+    },
+    {
+      "name": "Ada Lovelace", "highestMhz": 3000,
+      "cores": {
+        "RTX 4050 Laptop": 2560, "RTX 4060 Laptop": 3072, "RTX 4070 Laptop": 4608, "RTX 4080 Laptop": 7424, "RTX 4090 Laptop": 9728,
+        "RTX 4060": 3072, "RTX 4060 Ti": 4352, "RTX 4070": 5888, "RTX 4070 SUPER": 7168, "RTX 4070 Ti": 7680, "RTX 4070 Ti SUPER": 8448, "RTX 4080": 9728, "RTX 4080 SUPER": 10240, "RTX 4090": 16384
+      }
+    },
+    {
+      "name": "Blackwell", "highestMhz": 3200,
+      "cores": {
+        "RTX 5050 Laptop": 2560, "RTX 5060 Laptop": 3328, "RTX 5070 Laptop": 4608, "RTX 5070 Ti Laptop": 5888, "RTX 5080 Laptop": 7680, "RTX 5090 Laptop": 10496,
+        "RTX 5050": 2560, "RTX 5060": 3840, "RTX 5060 Ti": 4608, "RTX 5070": 6144, "RTX 5070 Ti": 8960, "RTX 5080": 10752, "RTX 5090": 21760
+      }
+    }
+  ]
+}

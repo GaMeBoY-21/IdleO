@@ -63,6 +63,7 @@ Every one of these has to say passed. The words in brackets are what each proves
 | `lockdown`, `network_lockdown` | the home network can't be reached, and the internet can | a VPN on the laptop: turn it off, again. Without one: stop |
 | `gpu_scrub` | the GPU's memory was cleared, with its time: **write it down** | stop: no job runs without it |
 | `disk`, `storage_speed` | room for a job, and the line's speed | free up space; a slow line is only a number |
+| `gpu_speed` | "… billion calculations a second, after 75 s of work": **write it down**. In the first self-test it says "not measured: the job image isn't downloaded yet"; once the image is here, leave the laptop plugged in and alone for five minutes and it measures by itself (ADR 0087) | write down the words after "not measured"; it's never a failure |
 
 Then, **product owner:** console → Hosts → the laptop → **Approve**. The tray turns green: "Ready for renters".
 

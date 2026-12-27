@@ -35,6 +35,7 @@ Constraints:
 | low-credit | renter | its credit falls under 10 minutes; once for each session | app, email |
 | no-host-free | renter | no GPU was free | app |
 | host-lost | renter | its host dropped; it is moving to another | app (locked) |
+| gpu-free | renter | a GPU with the memory and price they asked to be told about is free (ADR 0087); once, then the wish is gone | app, email |
 | machine-offline | the host's owner | their machine dropped a session | app, email (locked) |
 
 A session the renter stopped says nothing: they did it themselves. "Agent update needed" isn't sent: nothing detects an outdated agent yet, and a sender nothing calls is dead code. The kinds' channels are in `NotificationKind`; a person's email switch for a kind that never emails changes nothing.

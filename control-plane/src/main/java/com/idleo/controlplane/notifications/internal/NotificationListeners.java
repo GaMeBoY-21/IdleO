@@ -16,6 +16,7 @@ import com.idleo.controlplane.messaging.MessagesWaiting;
 import com.idleo.controlplane.notifications.Announcement;
 import com.idleo.controlplane.payouts.PayoutMethodChanged;
 import com.idleo.controlplane.payouts.PayoutSettled;
+import com.idleo.controlplane.scheduling.GpuFree;
 import com.idleo.controlplane.sessions.AttemptLost;
 import com.idleo.controlplane.sessions.OutputsExpiring;
 import com.idleo.controlplane.sessions.SessionCosts;
@@ -44,6 +45,7 @@ class NotificationListeners {
     private static final Set<String> CREDIT_STOPS = Set.of("credit_exhausted", "max_spend_reached");
     private static final String RENTER_STOPPED = "renter_stopped";
     private static final String OPERATOR_STOPPED = "operator_stopped";
+    private static final String STOPPED_WHEN_LOST = "host_lost_stopped";
 
     private final SessionOutcomes sessions;
     private final SessionCosts costs;
@@ -87,6 +89,16 @@ class NotificationListeners {
         } else {
             notifier.tellInApp(event.userId(), NotificationKind.ACCOUNT_AND_DATA, event.dedupeKey(), message);
         }
+    }
+
+    /** A GPU like the one a renter waits for is free (ADR 0087). */
+    @NoticeListener
+    void on(GpuFree event) {
+        notifier.tell(
+                event.userId(),
+                NotificationKind.GPU_FREE,
+                "gpu-free:" + event.userId() + ":" + event.askedAt(),
+                messages.gpuFree(event));
     }
 
     /** Messages unread for a while: at most once an hour for each thread, by the messaging module's own count. */
@@ -351,7 +363,11 @@ class NotificationListeners {
             return;
         }
         var key = event.sessionId() + ":" + event.attempt();
-        notifier.tell(session.renterId(), NotificationKind.HOST_LOST, "host-lost:" + key, messages.hostLost(session));
+        if (!STOPPED_WHEN_LOST.equals(session.endCode())) {
+            // One that stops with its laptop, as its renter chose, says so in the message that it ended.
+            notifier.tell(
+                    session.renterId(), NotificationKind.HOST_LOST, "host-lost:" + key, messages.hostLost(session));
+        }
         sessions.hostOfAttempt(event.sessionId(), event.attempt())
                 .ifPresent(hostId -> owners.ownerOf(hostId)
                         .ifPresent(ownerId -> notifier.tell(

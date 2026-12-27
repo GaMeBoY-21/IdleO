@@ -690,6 +690,7 @@ pub mod fake {
                 upload_cap_kbps: None,
                 download_kbps: None,
                 other_linux: None,
+                gpu_speed: None,
             })
         }
 

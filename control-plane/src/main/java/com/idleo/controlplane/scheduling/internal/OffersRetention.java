@@ -11,6 +11,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Configuration(proxyBeanMethods = false)
 class OffersRetention {
 
+    /** A wait nothing has met (ADR 0087): after this long nobody remembers asking. */
+    @Bean
+    RetentionRule gpuWaitsRule(JdbcClient jdbc, RetentionPeriods periods) {
+        return RetentionRule.of(
+                "gpu-waits",
+                now -> jdbc.sql("delete from scheduling.gpu_waits where asked_at < :before")
+                        .param("before", Timestamp.from(now.minus(periods.of("gpu-waits"))))
+                        .update());
+    }
+
     @Bean
     RetentionRule offersRule(JdbcClient jdbc, RetentionPeriods periods) {
         return RetentionRule.of(

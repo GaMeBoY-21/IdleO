@@ -34,7 +34,7 @@ impl Exit {
             "unauthenticated" | "invite-required" | "side-not-unlocked" => Self::NotSignedIn,
             "browser-sign-in-required" | "terms-not-accepted" => Self::NotSignedIn,
             "insufficient-credit" => Self::NotEnoughCredit,
-            "no-gpu-free" => Self::NoHostFree,
+            "no-gpu-free" | "gpu-gone" => Self::NoHostFree,
             "rate-limited" | "too-many-new-sessions" => Self::RateLimited,
             "validation-failed" | "malformed-request" => Self::Usage,
             _ => Self::Failed,

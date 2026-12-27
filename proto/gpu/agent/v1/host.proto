@@ -37,6 +37,30 @@ message SelfTestReport {
   // one kernel with the agent's. Never their names. Absent when the check
   // didn't run, and from agents older than this field.
   optional uint32 other_linux_apps = 8;
+  // How fast the GPU calculates, measured in this self-test. Absent when it
+  // wasn't measured: the job image isn't on the machine yet, it's on battery,
+  // someone is using it, or a session started. The control plane then keeps
+  // what it had. Absent from agents older than this field.
+  optional GpuSpeed gpu_speed = 9;
+}
+
+// How fast a GPU calculates, measured by multiplying matrices on it in the
+// job image, as a job would, for at least a minute with the machine plugged in
+// and nobody using it. Only the last part of that minute counts, so a machine
+// that slows down once it's hot shows the speed it keeps.
+message GpuSpeed {
+  // Which GPU, matching GpuInfo.uuid.
+  // Empty is invalid; the receiver ignores the measurement.
+  string gpu_uuid = 1;
+  // Billions of 32-bit calculations a second.
+  // Zero is invalid; the receiver ignores the measurement.
+  uint32 gflops = 2;
+  // The version of the method. Two results compare only within one version.
+  // Zero is invalid; the receiver ignores the measurement.
+  uint32 method = 3;
+  // How long the GPU worked, in seconds.
+  // Under 60 is invalid; the receiver ignores the measurement.
+  uint32 seconds = 4;
 }
 
 // One named check of a self-test.

@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 
 use crate::brand::BIN_NAME;
 use crate::error::{CliError, Exit, Result};
+use crate::money::format_per_hour;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
@@ -249,6 +250,15 @@ pub fn from_problem(status: StatusCode, body: &serde_json::Value, retry_after: O
     for field in body["errors"].as_array().into_iter().flatten() {
         if let (Some(name), Some(why)) = (field["field"].as_str(), field["detail"].as_str()) {
             let _ = write!(message, "\n  {name}: {why}");
+        }
+    }
+    // The GPU the renter picked is gone (ADR 0087): the ones like it that are free now, for them to choose from.
+    for (at, gpu) in body["similar"].as_array().into_iter().flatten().enumerate() {
+        if let (Some(id), Some(model), Some(price), Some(currency)) =
+            (gpu["id"].as_str(), gpu["model"].as_str(), gpu["pricePerHour"].as_i64(), gpu["currency"].as_str())
+        {
+            let lead = if at == 0 { "\nFree now, and like it:" } else { "" };
+            let _ = write!(message, "{lead}\n  {model}, {}  --gpu {id}", format_per_hour(price, currency));
         }
     }
     if let Some(seconds) = retry_after {

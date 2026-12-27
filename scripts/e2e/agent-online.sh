@@ -96,8 +96,24 @@ if ! git check-ignore -q "$out/probe"; then
   exit 1
 fi
 
-api_get() { curl -sf "$api$1" -H "Authorization: Bearer $token"; }
-api_patch() { curl -sf -X PATCH "$api$1" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "${@:2}"; }
+# The run's hosts are $user's, and nobody rents their own laptop (ADR 0087), so what $user books and pays is renter A's
+# ($user-a): a call for a session, its credit, uploads or reports made as $user goes with renter A's token.
+main_token="" renter_token=""
+as_main() {
+  main_token="$(stack_token "$user")"
+  token="$main_token"
+  [[ -n "$token" ]] || fail "no token from the development sign-in server"
+  [[ -z "$renter_token" ]] || renter_token="$(stack_token "$user-a")"
+}
+bearer() {
+  if [[ -n "$renter_token" && "$token" == "$main_token" && "$1" =~ ^/v1/(sessions|session-quotes|wallet|uploads|disputes) ]]; then
+    printf '%s' "$renter_token"
+  else
+    printf '%s' "$token"
+  fi
+}
+api_get() { curl -sf "$api$1" -H "Authorization: Bearer $(bearer "$1")"; }
+api_patch() { curl -sf -X PATCH "$api$1" -H "Authorization: Bearer $(bearer "$1")" -H 'Content-Type: application/json' "${@:2}"; }
 # Sets a host's listing: $1 the host, $2 its price in paise a minute. It keeps the least disk free (10 GB), so a
 # small machine still has room for the test sessions' files.
 list_host() {
@@ -106,7 +122,7 @@ list_host() {
     fail "PUT listing failed for host $1"
 }
 json_str() { python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"; }
-api_post() { curl -sf -X POST "$api$1" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "${@:2}"; }
+api_post() { curl -sf -X POST "$api$1" -H "Authorization: Bearer $(bearer "$1")" -H 'Content-Type: application/json' "${@:2}"; }
 # Access is by invitation (ADR 0024): the run's accounts are activated with codes an operator made, as a person
 # would enter one. An account that's already active is left alone, so this also works with E2E_INVITE_ONLY=false.
 # E2E_PARTS names which groups of scenarios to run, so CI can run them on parallel jobs (.github/workflows/e2e.yml);
@@ -497,17 +513,16 @@ summary+=("control plane ready: $(seconds_since "$started_at") s")
 #    port, so wait for its discovery document too.
 stack_await_sign_in
 user="e2e-$(perl -e 'printf "%08x", int(rand(2**32))')"
-token="$(stack_token "$user")"
-[[ -n "$token" ]] || fail "no token from the development sign-in server"
+as_main
 
 # 3a. Invite codes (docs/runbooks/invites.md): one for each account the run makes, and two spare for the web
 #     journey that signs in as a new person and enters one; the later scenarios take theirs by index: the admin's (8),
 #     the privacy journey's (10), payments' (11), the payouts admin's and payee's (12, 13), the other admins' (14 to 18)
 #     the payouts approver's (19), and the inbox's three admins and its person (20 to 23).
 log "making invite codes for the run's accounts"
-ops create-invites --count 37 --note "'e2e run'" --expires 1d || fail "create-invites failed; see private/e2e/ops.log"
-invite_codes=($(grep -o 'IDLE-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$out/ops.log" | tail -n 37))
-((${#invite_codes[@]} == 37)) || fail "create-invites didn't print 37 codes; see private/e2e/ops.log"
+ops create-invites --count 38 --note "'e2e run'" --expires 1d || fail "create-invites failed; see private/e2e/ops.log"
+invite_codes=($(grep -o 'IDLE-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$out/ops.log" | tail -n 38))
+((${#invite_codes[@]} == 38)) || fail "create-invites didn't print 38 codes; see private/e2e/ops.log"
 export E2E_INVITE_CODE="${invite_codes[7]}"
 # Where the browsers read their sign-in codes.
 export E2E_MAIL_API="$mail_api"
@@ -698,7 +713,13 @@ if $keep_running; then
   exit 0
 fi
 
-user_id="$(api_get /v1/me | json_get .id)"
+# Renter A, whose sessions run on $user's hosts; its invite code is the last, which no scenario names.
+renter_token="$(stack_token "$user-a")"
+[[ -n "$renter_token" ]] || fail "no token for the first renter"
+invite_next=37
+activate_user "$renter_token"
+invite_next=1
+user_id="$(token="$renter_token" api_get /v1/me | json_get .id)"
 token_b="$(stack_token "$user-b")"
 [[ -n "$token_b" ]] || fail "no token for the second renter"
 activate_user "$token_b"
@@ -1424,7 +1445,7 @@ scenario_hosting_web() {
   local host sum report="$out/hosting-journey.json"
   publish_test_release
   E2E_RELEASE_VERSION="$release_version" E2E_RELEASE_SETUP_BYTES=1234567 \
-    E2E_WEB_USER="$web_user" E2E_AGENT="$agent" E2E_AGENT_CA="$root/private/dev-ca/root.pem" E2E_GRPC_PORT="$grpc_port" \
+    E2E_WEB_USER="$web_user" E2E_RENTER_USER="$user-a" E2E_AGENT="$agent" E2E_AGENT_CA="$root/private/dev-ca/root.pem" E2E_GRPC_PORT="$grpc_port" \
     E2E_ACTIVATE_HOST="$root/scripts/e2e/activate-host.sh" LOCAL_SIGN_IN_PORT="$sign_in_port" \
     COMPOSE_PROJECT_NAME="$compose_project" E2E_HOSTING_REPORT="$report" SKIP_VISUAL=1 \
     web_test --project=hosting-journey --reporter=line >>"$out/hosting-journey.log" 2>&1 ||
@@ -2212,7 +2233,7 @@ earn() {
 # minimum. Once a run: a second call finds them ready.
 payee_ready() {
   local owner_id id
-  token="$(stack_token "$user")"
+  as_main
   owner_id="$(api_get /v1/me | json_get .id)"
   if [[ "$(sql "select state from payouts.pans where user_id = '$owner_id'")" != verified ]]; then
     E2E_PAYOUTS_USER="$user" E2E_PAYOUTS_STEP=verify SKIP_VISUAL=1 \
@@ -2720,8 +2741,7 @@ summary+=("wallet reconciliation after the run: $(grep '^ledger:' "$out/ops.log"
 
 # 10. Stop the agents and wait for the hosts to go offline. A fresh token first: the development sign-in server's
 #     last an hour (control-plane/local-sign-in.json), and a --web run is longer than that by now.
-token="$(stack_token "$user")"
-[[ -n "$token" ]] || fail "no fresh token from the development sign-in server"
+as_main
 stopped_at="$(now_ms)"
 for i in $(seq 1 "$agents"); do kill -TERM "$(cat "$out/agent-$i.pid")"; done
 deadline=$((SECONDS + 30))

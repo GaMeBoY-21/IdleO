@@ -92,7 +92,72 @@ class SessionStore {
             Map<String, String> presets,
             List<Input> inputs,
             @Nullable UUID imageId,
-            JobInternet internet) {
+            JobInternet internet,
+            Choice choice) {
+
+        /** A booking whose renter picked no laptop and chose nothing about losing it. */
+        Session(
+                UUID id,
+                UUID renterId,
+                @Nullable UUID hostId,
+                String type,
+                SessionState state,
+                int attempt,
+                String templateId,
+                String imageDigest,
+                int vramNeededMb,
+                HourlyPrice maxPrice,
+                @Nullable HourlyPrice price,
+                @Nullable HourlyPrice hostPrice,
+                Money maxSpend,
+                @Nullable UUID quoteId,
+                HostsIn hostsIn,
+                String renterCountry,
+                int maxRuntimeSeconds,
+                String idempotencyKey,
+                String requestHash,
+                Instant stateChangedAt,
+                int version,
+                Instant createdAt,
+                @Nullable Instant startedAt,
+                @Nullable String errorCode,
+                Map<String, Object> params,
+                Map<String, String> presets,
+                List<Input> inputs,
+                @Nullable UUID imageId,
+                JobInternet internet) {
+            this(
+                    id,
+                    renterId,
+                    hostId,
+                    type,
+                    state,
+                    attempt,
+                    templateId,
+                    imageDigest,
+                    vramNeededMb,
+                    maxPrice,
+                    price,
+                    hostPrice,
+                    maxSpend,
+                    quoteId,
+                    hostsIn,
+                    renterCountry,
+                    maxRuntimeSeconds,
+                    idempotencyKey,
+                    requestHash,
+                    stateChangedAt,
+                    version,
+                    createdAt,
+                    startedAt,
+                    errorCode,
+                    params,
+                    presets,
+                    inputs,
+                    imageId,
+                    internet,
+                    Choice.NONE);
+        }
 
         Session {
             params = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(params));
@@ -103,6 +168,25 @@ class SessionStore {
         /** The uploads among its inputs. */
         List<UUID> uploadIds() {
             return inputs.stream().map(Input::uploadId).filter(Objects::nonNull).toList();
+        }
+    }
+
+    /**
+     * What its renter chose about the laptop (ADR 0087): the one they picked, with its GPU as it was then, all null when they
+     * left that to us; and what happens if it goes offline, {@code move} or {@code stop}, null for {@code move}.
+     */
+    record Choice(
+            @Nullable UUID hostId,
+            @Nullable String gpu,
+            @Nullable Integer vramMb,
+            @Nullable String ifLost) {
+
+        static final String MOVE = "move";
+        static final String STOP = "stop";
+        static final Choice NONE = new Choice(null, null, null, null);
+
+        boolean stopsIfLost() {
+            return STOP.equals(ifLost);
         }
     }
 
@@ -191,11 +275,12 @@ class SessionStore {
                              max_price_paise_per_min, max_price_per_hour, currency, price_paise_per_min,
                              max_spend_paise, max_runtime_seconds, idempotency_key, request_hash, state_changed_at,
                              version, created_at, params, presets, image_id, fx_quote_id, hosts_in, renter_country,
-                             internet, internet_sites)
+                             internet, internet_sites, picked_host_id, picked_gpu, picked_vram_mb, if_lost)
                         values (:id, :renterId, null, :type, :state, 1, :templateId, :image, :vram,
                                 :maxPerMinute, :maxPerHour, :currency, null, :maxSpend, :maxRuntime, :key, :hash, :now,
                                 0, :now, cast(:params as jsonb), cast(:presets as jsonb), :imageId, :quoteId, :hostsIn,
-                                :renterCountry, :internet, string_to_array(:internetSites, ' '))
+                                :renterCountry, :internet, string_to_array(:internetSites, ' '),
+                                :pickedHost, :pickedGpu, :pickedVram, :ifLost)
                         on conflict (renter_id, idempotency_key) do nothing
                         """)
                 .param("id", session.id())
@@ -221,6 +306,10 @@ class SessionStore {
                 .param("imageId", session.imageId())
                 .param("internet", session.internet().mode())
                 .param("internetSites", String.join(" ", session.internet().sites()))
+                .param("pickedHost", session.choice().hostId())
+                .param("pickedGpu", session.choice().gpu())
+                .param("pickedVram", session.choice().vramMb())
+                .param("ifLost", session.choice().ifLost())
                 .update();
         if (inserted == 1) {
             for (var input : session.inputs()) {
@@ -536,7 +625,12 @@ class SessionStore {
                 presets(rs.getString("presets")),
                 inputs(rs.getString("inputs_json")),
                 rs.getObject("image_id", UUID.class),
-                internet(rs));
+                internet(rs),
+                new Choice(
+                        rs.getObject("picked_host_id", UUID.class),
+                        rs.getString("picked_gpu"),
+                        rs.getObject("picked_vram_mb", Integer.class),
+                        rs.getString("if_lost")));
     }
 
     private static JobInternet internet(ResultSet rs) throws SQLException {

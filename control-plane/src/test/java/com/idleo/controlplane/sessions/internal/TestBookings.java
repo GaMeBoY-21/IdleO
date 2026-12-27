@@ -131,7 +131,7 @@ final class TestBookings implements AutoCloseable {
      * session that lost its host waits for the next (a session that already ran isn't ended for want of a host), so the first offer
      * a new host hears may be that one's: it's declined, and the one this test booked comes after.
      */
-    private String offerFor(ConnectedHost host, UUID sessionId) throws Exception {
+    String offerFor(ConnectedHost host, UUID sessionId) throws Exception {
         while (true) {
             var offerId = awaitOffer(host).getOfferId();
             var ours = jdbc.queryForObject(

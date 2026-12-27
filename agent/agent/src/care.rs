@@ -91,11 +91,18 @@ pub struct Timing {
     pub stop_after: Duration,
     /// How long to wait after a failed download before trying again.
     pub retry_after: Duration,
+    /// How long to wait after a speed measurement that was given up before trying again.
+    pub measure_again_after: Duration,
 }
 
 impl Default for Timing {
     fn default() -> Self {
-        Self { tick: Duration::from_secs(5), stop_after: Duration::from_mins(5), retry_after: Duration::from_mins(2) }
+        Self {
+            tick: Duration::from_secs(5),
+            stop_after: Duration::from_mins(5),
+            retry_after: Duration::from_mins(2),
+            measure_again_after: Duration::from_mins(30),
+        }
     }
 }
 
@@ -113,7 +120,12 @@ pub struct Care {
     pub largest_gpu_vram_mb: i32,
     /// Intervals.
     pub timing: Timing,
+    /// Runs and reports the full self-test, and says whether it measured the GPU's speed; `None` where that's never measured.
+    pub measure: Option<Measure>,
 }
+
+/// See [`Care::measure`].
+pub type Measure = Box<dyn Fn() -> Fut<'static, bool> + Send + Sync>;
 
 /// What's been downloaded, for one distribution version.
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -161,6 +173,8 @@ impl Care {
         let mut idle_since: Option<Instant> = None;
         let mut retry_at: Option<Instant> = None;
         let mut pruned_at: Option<Instant> = None;
+        let mut measure_at: Option<Instant> = None;
+        let stamp = crate::gpu_speed::stamp(&self.distro_version);
         let mut ticks = tokio::time::interval(self.timing.tick);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
@@ -198,6 +212,23 @@ impl Care {
                 host.set_prefetch(None);
             }
             if downloading {
+                idle_since = Some(Instant::now());
+                continue;
+            }
+            // The GPU's speed, once the job image is here and the laptop is quiet: a minute's work, once for each version.
+            if let Some(measure) = &self.measure
+                && pending.is_empty()
+                && !done.is_empty()
+                && ready_for_work(&host)
+                && host.quiet().is_ok()
+                && measure_at.is_none_or(|at| Instant::now() >= at)
+                && crate::gpu_speed::due(&self.data_dir, &stamp)
+            {
+                if measure().await {
+                    crate::gpu_speed::remember(&self.data_dir, &stamp);
+                } else {
+                    measure_at = Some(Instant::now() + self.timing.measure_again_after);
+                }
                 idle_since = Some(Instant::now());
                 continue;
             }
@@ -376,7 +407,9 @@ mod tests {
                 tick: Duration::from_secs(1),
                 stop_after: Duration::from_secs(300),
                 retry_after: Duration::from_secs(60),
+                measure_again_after: Duration::from_mins(30),
             },
+            measure: None,
         };
         (Rig { distribution, connection, host, sessions, dir }, care)
     }

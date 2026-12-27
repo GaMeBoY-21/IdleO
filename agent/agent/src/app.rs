@@ -229,6 +229,7 @@ fn environment(
         runner,
         cuda_image: None,
         min_upload_kbps: config.min_upload_kbps,
+        quiet: None,
     }
 }
 
@@ -604,6 +605,7 @@ async fn run_command(
     };
     let checks_runner = containers.clone().map(|runner| runner as Arc<dyn crate::self_test::RunnerChecks>);
     let mut self_test_environment = environment(&config, Arc::clone(&gpus), None, fake, checks_runner);
+    self_test_environment.quiet = Some(Arc::clone(&host) as Arc<dyn crate::gpu_speed::Quiet>);
     // The CUDA calculation runs in the job image the control plane named, once it's on this machine.
     let cuda_host = Arc::clone(&host);
     self_test_environment.cuda_image =
@@ -651,6 +653,8 @@ async fn run_command(
     });
     // Keeping the distribution ready and light (ADR 0035): job images downloaded before they're needed, the distribution
     // stopped when it has been idle for a while. On a laptop `wsl --terminate` stops it; the Mac's stand-in is left running.
+    let speed_test = Arc::clone(&self_test);
+    let speed_host = Arc::clone(&host);
     let care = containers.clone().map(|runner| {
         let distro = if cfg!(windows) { Updater::current_distro(&Layout::for_user()) } else { None };
         let stop = distro
@@ -668,6 +672,18 @@ async fn run_command(
             distro_version: distro.unwrap_or_else(|| "development".to_owned()),
             largest_gpu_vram_mb: 0,
             timing: crate::care::Timing::default(),
+            // The full self-test, reported, once the job image is here: the first one ran before it was (ADR 0087).
+            measure: Some(Box::new(move || {
+                let (self_test, host) = (Arc::clone(&speed_test), Arc::clone(&speed_host));
+                Box::pin(async move {
+                    let report = self_test(false).await;
+                    host.queue(
+                        agent_proto::v1::open_stream_request::Body::SelfTestReport(report.to_message()),
+                        crate::host::Kind::SelfTest,
+                    );
+                    report.gpu_speed.is_some()
+                })
+            })),
         }
     });
     let options = RunOptions {

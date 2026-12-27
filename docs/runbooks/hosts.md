@@ -67,6 +67,18 @@ OPERATOR=<handle> scripts/go-online/cluster.sh scripts/k8s/ops.sh \
 
 A suspended host gets no new work, and its agent is refused (`PERMISSION_DENIED`) at its next connection, after which it retries every 10 minutes (ADR 0011, ADR 0012). To bring it back, activate it again: the same checks apply.
 
+## A GPU speed that waits for you (ADR 0087)
+
+A laptop's full self-test measures how fast its GPU calculates, and renters see it. A figure outside what that model can do
+(`api/gpu-speeds.json`), or for a model that file doesn't name, is held: renters see "Not measured yet", and the laptop is in
+the **Host quality** queue. Open it in the console, Hosts, and read the GPUs table: the speed, when, and why it was held.
+
+- **Far too high:** nothing real passes the ceiling, so somebody changed the app or the file is wrong. Keep it hidden, and look
+  at the owner's account.
+- **Far too low:** usually a laptop on battery saver or badly hot. Keep it hidden; its next full self-test measures it again.
+- **A model the file doesn't name:** if the figure looks right beside its neighbours, show it, then add the model to
+  `api/gpu-speeds.json` with its CUDA cores from NVIDIA's page.
+
 ## Checking
 
 Read-only:

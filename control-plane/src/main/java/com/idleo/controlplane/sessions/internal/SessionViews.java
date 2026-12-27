@@ -105,6 +105,8 @@ class SessionViews {
      * @param conversion how the host's price became this one, when it's paid in another currency
      * @param imageDownload while PROVISIONING, how far its host has got downloading the renter's own image; null otherwise
      * @param internet what its job reaches (ADR 0081), as booked, for Run again to book the same
+     * @param picked the GPU its renter picked; null when they left that to us
+     * @param ifLost what happens if its laptop goes offline: its job moves to another, or stops
      */
     record SessionResponse(
             UUID id,
@@ -146,7 +148,13 @@ class SessionViews {
             String hostsIn,
 
             @Nullable CurrencyConversion conversion,
-            CreateSessionRequest.Internet internet) {}
+            CreateSessionRequest.Internet internet,
+            @Nullable PickedGpu picked,
+
+            @Schema(allowableValues = {"move", "stop"}) String ifLost) {}
+
+    /** The GPU its renter picked (ADR 0087), as it was when they did: never the laptop's own id. */
+    record PickedGpu(String model, int vramMb) {}
 
     /**
      * How the host's price became the renter's, when the host is paid in another currency (ADR 0066): its own price an hour,
@@ -249,7 +257,11 @@ class SessionViews {
                 session.hostsIn().code(),
                 conversion(session),
                 new CreateSessionRequest.Internet(
-                        session.internet().mode(), session.internet().sites()));
+                        session.internet().mode(), session.internet().sites()),
+                session.choice().gpu() == null || session.choice().vramMb() == null
+                        ? null
+                        : new PickedGpu(session.choice().gpu(), session.choice().vramMb()),
+                session.choice().stopsIfLost() ? SessionStore.Choice.STOP : SessionStore.Choice.MOVE);
     }
 
     private @Nullable ImageDownload download(SessionStore.Session session) {

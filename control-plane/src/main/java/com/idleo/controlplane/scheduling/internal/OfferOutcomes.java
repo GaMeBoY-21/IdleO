@@ -17,7 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * What an offer's answer does (ADR 0015). Accepted in time: the session moves to PROVISIONING. Declined or
  * expired: in one transaction the offer is closed with its reason, the hold is released (a first attempt's
  * only), and the session goes back to REQUESTED for the next candidate, or to NO_HOST_FREE after the third
- * offer for the attempt. A late reply,
+ * offer for the attempt; at once when its renter picked that laptop, since no other is offered in its place (ADR 0087). A
+ * late reply,
  * a reply to a withdrawn offer, or one for an unknown offer is ignored (but still acked).
  */
 @Component
@@ -106,8 +107,9 @@ class OfferOutcomes implements OfferReplies {
     private void close(OfferStore.Offer offer, String status, String reason, Instant now) {
         offers.answer(offer.id(), status, reason, now);
         metrics.offerAnswered(status);
-        if (offers.count(offer.sessionId(), offer.sessionAttempt()) >= properties.maxOffers()) {
-            if (sessions.noHostFree(offer.sessionId(), "offers_exhausted")) {
+        boolean picked = offer.sessionAttempt() == 1 && sessions.picked(offer.sessionId());
+        if (picked || offers.count(offer.sessionId(), offer.sessionAttempt()) >= properties.maxOffers()) {
+            if (sessions.noHostFree(offer.sessionId(), picked ? SessionMatcher.PICKED_GONE : "offers_exhausted")) {
                 if (!sessions.hasRun(offer.sessionId())) {
                     reservations.release(offer.sessionId());
                 }
