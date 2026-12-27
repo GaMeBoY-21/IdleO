@@ -1,11 +1,11 @@
+import { Check } from "lucide-react";
+import { SettingsSection } from "@/features/account/SettingsSection";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/api/errors";
 import { useSubmitPan } from "@/api/pan";
 import type { components } from "@/api/schema.gen";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { SectionHeader } from "@/components/ui/Headers";
-import { Tile } from "@/components/ui/Tile";
 import { maskedPan, PAN_SHAPE } from "@/lib/pan";
 import { problemMessage } from "@/lib/problems";
 
@@ -36,69 +36,72 @@ export function PanTile({ pan, why }: { pan: PanView | null | undefined; why?: R
       : undefined;
   const editable = pan == null || pan.state === "rejected";
   return (
-    <Tile
-      as="section"
-      aria-labelledby="pan-title"
-      className="flex flex-col gap-4"
-      data-state={pan?.state ?? "none"}
-    >
-      <SectionHeader id="pan-title" description={why}>
-        PAN
-      </SectionHeader>
-      {pan && (
-        <div className="flex flex-col gap-1">
-          <p className="text-card font-semibold tabular">
-            {maskedPan(pan.last4)} · {pan.name}
-          </p>
-          <p className={pan.state === "verified" ? "text-small text-live" : "text-small text-ink-subtle"}>
-            {PAN_STATE[pan.state] ?? pan.state}
-            {pan.state === "rejected" && pan.reason && `: ${pan.reason}`}
-          </p>
-        </div>
-      )}
-      {editable && (
-        <form
-          noValidate
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setShown(true);
-            if (PAN_SHAPE.test(typed) && name.trim() !== "") {
-              submit.mutate({ pan: typed, name: name.trim() });
-            }
-          }}
-        >
-          <Field
-            label="PAN"
-            name="pan"
-            value={number}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={10}
-            error={shapeError ?? fieldError("pan")}
-            hint="10 characters, like ABCPE1234F. Only its last 4 are ever shown."
-            onChange={(event) => setNumber(event.target.value)}
-          />
-          <Field
-            label="Name exactly as on your PAN"
-            name="name"
-            value={name}
-            autoComplete="name"
-            maxLength={85}
-            error={shown && name.trim() === "" ? "Write the name as it is on the card." : fieldError("name")}
-            hint="Your UPI ID must be registered in this name."
-            onChange={(event) => setName(event.target.value)}
-          />
-          <div className="flex items-center gap-2">
-            <Button type="submit" variant="ghost" busy={submit.isPending}>
-              Save PAN
-            </Button>
-            <p role="alert" className="text-small text-danger">
-              {submit.error && !fieldError("pan") && !fieldError("name") ? problemMessage(submit.error) : ""}
+    <SettingsSection id="pan-title" title="PAN" description={why} rows={false}>
+      <div className="flex flex-col gap-4" data-state={pan?.state ?? "none"}>
+        {pan && (
+          <div className="flex flex-col gap-1">
+            <p className="text-card font-semibold tabular">
+              {maskedPan(pan.last4)} · {pan.name}
+            </p>
+            <p className={pan.state === "verified" ? "text-small text-ink" : "text-small text-ink-subtle"}>
+              {pan.state === "verified" && (
+                <Check aria-hidden="true" className="me-1 inline size-4 text-success" strokeWidth={2} />
+              )}
+              {PAN_STATE[pan.state] ?? pan.state}
+              {pan.state === "rejected" && pan.reason && `: ${pan.reason}`}
             </p>
           </div>
-        </form>
-      )}
-    </Tile>
+        )}
+        {editable && (
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setShown(true);
+              if (PAN_SHAPE.test(typed) && name.trim() !== "") {
+                submit.mutate({ pan: typed, name: name.trim() });
+              }
+            }}
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field
+                label="PAN"
+                name="pan"
+                value={number}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={10}
+                error={shapeError ?? fieldError("pan")}
+                hint="10 characters, like ABCPE1234F. Only its last 4 are ever shown."
+                onChange={(event) => setNumber(event.target.value)}
+              />
+              <Field
+                label="Name exactly as on your PAN"
+                name="name"
+                value={name}
+                autoComplete="name"
+                maxLength={85}
+                error={
+                  shown && name.trim() === "" ? "Write the name as it is on the card." : fieldError("name")
+                }
+                hint="Your UPI ID must be registered in this name."
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-row-reverse items-center justify-between gap-4">
+              <Button type="submit" busy={submit.isPending}>
+                Save PAN
+              </Button>
+              <p role="alert" className="text-small text-danger">
+                {submit.error && !fieldError("pan") && !fieldError("name")
+                  ? problemMessage(submit.error)
+                  : ""}
+              </p>
+            </div>
+          </form>
+        )}
+      </div>
+    </SettingsSection>
   );
 }

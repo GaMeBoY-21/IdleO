@@ -2,21 +2,14 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Link } from "wouter";
 import { Page } from "@/components/shell/AppShell";
 import { KeyValueList } from "@/components/ui/KeyValues";
-import { PageTitle, SectionHeader } from "@/components/ui/Headers";
-import { FIT_FRAME } from "@/components/shell/Layout";
+import { SectionHeader } from "@/components/ui/Headers";
 import { useAfterPaint } from "@/lib/after-first-screen";
-import { cn } from "@/lib/cn";
-import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
 import { usePayoutDetails } from "@/api/payouts";
 import { maskedPan } from "@/lib/pan";
 import { SkeletonLine } from "@/components/ui/Skeleton";
-import { Tile } from "@/components/ui/Tile";
-import { useEarnings } from "@/api/hosting";
-import { BarsSkeleton } from "@/components/ui/Bars";
 import { PayoutHistory, PayoutsTile, StatementTile } from "./Payouts";
-import { WeeksBars } from "./WeekBars";
 import { region } from "@/lib/region";
 
 /**
@@ -27,50 +20,27 @@ import { region } from "@/lib/region";
 export function HostPayouts() {
   useTitle("Payouts");
   const painted = useAfterPaint();
-  const wide = useWide();
-  if (wide) {
-    return (
-      <div className={cn(FIT_FRAME, "flex flex-col gap-6")}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <PageTitle>Payouts</PageTitle>
-          <Link href={HOST_PATHS.payoutDetails} className={buttonClasses("secondary")}>
-            Payout details
-          </Link>
+  return (
+    <Page
+      title="Payouts"
+      action={
+        <Link href={HOST_PATHS.payoutDetails} className={buttonClasses("secondary")}>
+          Payout details
+        </Link>
+      }
+    >
+      <PayoutsTile enabled={painted} />
+      <div className="grid grid-cols-1 items-start gap-8 xl:cols-ended xl:gap-10">
+        {/* Last on a phone: as long as the payouts are, so it arriving moves nothing above it. */}
+        <div className="min-w-0 max-xl:order-1">
+          <PayoutHistory enabled={painted} />
         </div>
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-5">
-          <div className="flex flex-col gap-4 xl:col-span-2">
-            <PayoutsTile enabled={painted} />
-            <WhereTile enabled={painted} />
-            <StatementTile enabled={painted} />
-          </div>
-          <div className="flex flex-col gap-4 xl:col-span-3">
-            <WeeksOnTheWay enabled={painted} />
-            <PayoutHistory enabled={painted} />
-          </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <WhereTile enabled={painted} />
+          <StatementTile enabled={painted} />
         </div>
       </div>
-    );
-  }
-  return (
-    <Page title="Payouts">
-      <PayoutsTile enabled={painted} />
-      <WhereTile enabled={painted} />
-      <StatementTile enabled={painted} />
-      {/* Last: as long as the payouts are, so it arriving moves nothing above it. */}
-      <PayoutHistory enabled={painted} />
     </Page>
-  );
-}
-
-/** The last 8 weeks earned (ADR 0058): what payouts are made of, week by week. */
-function WeeksOnTheWay({ enabled }: { enabled: boolean }) {
-  const earnings = useEarnings(false, enabled);
-  const owner = earnings.data?.pages[0];
-  return (
-    <Tile as="section" aria-labelledby="weeks-paid-title" className="flex flex-col gap-2 xl:p-6">
-      <SectionHeader id="weeks-paid-title">Earned, the last 8 weeks</SectionHeader>
-      <div className="h-18">{owner ? <WeeksBars weeks={owner.weeks} /> : <BarsSkeleton count={8} />}</div>
-    </Tile>
   );
 }
 
@@ -94,11 +64,14 @@ function WhereTile({ enabled }: { enabled: boolean }) {
         ]
     : null;
   return (
-    <Tile as="section" aria-labelledby="where-title" className="flex flex-col gap-2 xl:p-6">
+    <section aria-labelledby="where-title" className="flex flex-col gap-2">
       <SectionHeader
         id="where-title"
         action={
-          <Link href={HOST_PATHS.payoutDetails} className="text-small font-semibold underline">
+          <Link
+            href={HOST_PATHS.payoutDetails}
+            className="text-small font-medium underline-offset-4 hover:underline"
+          >
             Change
           </Link>
         }
@@ -114,9 +87,9 @@ function WhereTile({ enabled }: { enabled: boolean }) {
             label,
             value: null,
           }))
-        ).map((row) => [row.label, row.value ?? <SkeletonLine size="body" width="w-1/2" />])}
+        ).map((row) => [row.label, row.value ?? <SkeletonLine size="small" width="w-1/2" />])}
       />
-    </Tile>
+    </section>
   );
 }
 

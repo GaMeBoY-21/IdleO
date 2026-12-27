@@ -4,18 +4,19 @@ import { Link } from "wouter";
 import { SectionHeader } from "@/components/ui/Headers";
 import { useEarnings, useHosts } from "@/api/hosting";
 import { Page } from "@/components/shell/AppShell";
+import { FRAME } from "@/components/shell/Layout";
 import { buttonClasses } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
 import { Money } from "@/components/ui/Money";
-import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
+import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
+import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/time";
 import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
 import { LaptopHosting, LaptopPitch } from "./laptop/LaptopHosting";
 import { useAfterPaint } from "@/lib/after-first-screen";
-import { MachineRow } from "./MachineRow";
-import { PauseSwitch } from "./PauseSwitch";
+import { MachineCards, MachineCardsSkeleton } from "./MachineRow";
 import { WeekBars, WeekBarsSkeleton } from "./WeekBars";
 import { HOST_PATHS } from "@/sites/host/paths";
 
@@ -35,7 +36,7 @@ const PAGE_OPENED_AT = Date.now();
 
 /**
  * The Hosting tab (designed for the phone first): what you earned this week and each of the last 7 days, on the raised card, your machines with their states, and Add a machine; with none, what hosting is and the one
- * step to start. Payouts aren't built: the line says they start with the paid pilot (ADR 0023).
+ * step to start.
  */
 export function Hosting() {
   useTitle("Hosting");
@@ -55,16 +56,13 @@ export function Hosting() {
     return (
       <>
         {since !== null && (
-          <div className="px-6 pb-4 xl:px-8 2xl:px-10">
+          <div className={cn(FRAME, "pt-4")}>
             <StaleNotice updatedAt={since} />
           </div>
         )}
         {machines?.length === 0 ? (
           <>
-            <LaptopPitch />
-            <div className="px-6 pb-8 xl:px-8 2xl:px-10">
-              <FirstRun hosts={hosts} enabled={painted} />
-            </div>
+            <LaptopPitch title="Hosting" checklist={<FirstRun hosts={hosts} enabled={painted} />} />
           </>
         ) : (
           <LaptopHosting
@@ -105,7 +103,7 @@ export function Hosting() {
                   </p>
                   <Money paise={owner.weekPaise} className="block text-timer" />
                   <p className="text-small text-ink-subtle tabular">
-                    <Money paise={owner.totalPaise} /> in total · payouts start with the paid pilot
+                    <Money paise={owner.totalPaise} /> in total
                   </p>
                 </div>
                 <WeekBars days={owner.days} />
@@ -131,14 +129,7 @@ export function Hosting() {
           <section aria-labelledby="machines-title" className="flex flex-col gap-2">
             <SectionHeader id="machines-title">Your laptops</SectionHeader>
             {machines ? (
-              <ul className="flex flex-col gap-2">
-                {machines.map((host) => (
-                  <li key={host.id} className="flex flex-col gap-1">
-                    <MachineRow host={host} />
-                    <PauseSwitch host={host} className="px-4" />
-                  </li>
-                ))}
-              </ul>
+              <MachineCards hosts={machines} />
             ) : hosts.isError ? (
               <ErrorState
                 error={hosts.error}
@@ -147,10 +138,7 @@ export function Hosting() {
                 retrying={hosts.isFetching}
               />
             ) : (
-              <div role="status" aria-label="Loading your laptops" className="flex flex-col gap-2">
-                <Skeleton tile className="h-18 w-full" />
-                <Skeleton tile className="h-18 w-full" />
-              </div>
+              <MachineCardsSkeleton />
             )}
           </section>
           {machines && <AddLink />}
@@ -163,7 +151,7 @@ export function Hosting() {
 
 export function AddLink() {
   return (
-    <Link href={HOST_PATHS.add} className={buttonClasses("ghost", true, true)}>
+    <Link href={HOST_PATHS.add} className={buttonClasses("primary", true, true)}>
       <Plus aria-hidden="true" className="size-5" strokeWidth={2} />
       Add a laptop
     </Link>

@@ -1,69 +1,62 @@
 import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { PageTitle } from "@/components/ui/Headers";
 import type { Host, OwnerEarnings } from "@/api/hosting";
-import { FIT_FRAME, GRID } from "@/components/shell/Layout";
-import { Tile, TileLink } from "@/components/ui/Tile";
+import { FIT_FRAME } from "@/components/shell/Layout";
+import { AppLink } from "@/components/ui/AppLink";
+import { buttonClasses } from "@/components/ui/Button";
+import { PageHeader, SectionHeader } from "@/components/ui/Headers";
 import { cn } from "@/lib/cn";
-import { DemandTile, EarningsHero, HelpTile, RecentPayoutsTile, ScoreTile } from "./HomeCards";
-import { LaptopTable, LaptopTableSkeleton } from "./LaptopTable";
 import { HOST_PATHS } from "@/sites/host/paths";
+import { EarningsStrip, HelpTile, OutlookStrip } from "./HomeCards";
+import { LaptopTable, LaptopTableSkeleton } from "./LaptopTable";
 
-/** The card: what a machine needs, and that a one-time code links it. */
-export function AddTile({ className }: { className?: string }) {
+const COLUMN = cn(FIT_FRAME, "flex flex-col gap-8");
+
+/** The host site's one main action, at the top of Home and of Laptops. */
+export function AddButton() {
   return (
-    <TileLink href={HOST_PATHS.add} size="lg" className={cn("gap-4 xl:p-6", className)}>
-      <span
-        aria-hidden="true"
-        className="flex size-14 items-center justify-center rounded-control border border-hairline bg-surface-2"
-      >
-        <Plus className="size-6" strokeWidth={2} />
-      </span>
-      <span className="flex flex-col gap-4">
-        <span className="flex flex-col gap-1">
-          <span className="text-section text-ink">Add a laptop</span>
-          <span className="text-small text-ink-muted">
-            A one-time code links your laptop. Takes about 5 minutes.
-          </span>
-        </span>
-        <ul className="flex flex-col gap-1 text-small text-ink-subtle">
-          <li>Windows 10 or 11</li>
-          <li>An NVIDIA RTX graphics card with 8 GB or more</li>
-          <li>Plugged in, with an internet connection that stays on</li>
-        </ul>
-      </span>
-    </TileLink>
+    <AppLink href={HOST_PATHS.add} className={buttonClasses("primary")}>
+      <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+      Add a laptop
+    </AppLink>
   );
 }
 
-/** With no machine yet: what hosting is, in the raised card, and "Add a machine" beside it. */
-export function LaptopPitch() {
+/** With no laptop yet: what hosting is and what a laptop needs, in one frame, under the page's title. */
+export function LaptopPitch({ title, checklist }: { title: string; checklist?: ReactNode }) {
   return (
-    <div className={cn(FIT_FRAME, GRID)}>
-      <Tile
-        tone="raised"
-        size="lg"
-        aria-labelledby="pitch-title"
-        className="flex flex-col justify-between gap-6 md:col-span-6 xl:col-span-8 xl:min-h-96 xl:p-6"
-      >
-        <PageTitle variant="panel-lg" id="pitch-title">
-          Earn from the GPU you aren&apos;t using
-        </PageTitle>
-        <p className="max-w-prose text-body text-ink-subtle">
-          Add a gaming laptop or desktop with an NVIDIA RTX GPU of 8 GB or more. Renters&apos; jobs run in a
-          locked box, never in your files, and you set the price. Pause or take it back whenever you like.
-        </p>
-      </Tile>
-      <AddTile className="md:col-span-6 xl:col-span-4" />
+    <div className={COLUMN}>
+      <PageHeader title={title} action={<AddButton />} />
+      <section aria-labelledby="pitch-title" className="figures">
+        <div className="figure-wide">
+          <h2 id="pitch-title" className="text-section">
+            Earn from the GPU you aren&apos;t using
+          </h2>
+          <p className="max-w-prose text-small text-ink-subtle">
+            Add a gaming laptop or desktop with an NVIDIA RTX GPU of 8 GB or more. Renters&apos; jobs run in a
+            locked box, never in your files, and you set the price. Pause or take it back whenever you like.
+          </p>
+        </div>
+        <div className="figure-wide">
+          <h3 className="text-section">What it needs</h3>
+          <ul className="flex flex-col gap-1 text-small text-ink-subtle">
+            <li>Windows 10 or 11</li>
+            <li>An NVIDIA RTX graphics card with 8 GB or more</li>
+            <li>Plugged in, with an internet connection that stays on</li>
+            <li>About 5 minutes: you approve it in your browser</li>
+          </ul>
+        </div>
+      </section>
+      {checklist}
     </div>
   );
 }
 
 /**
- * The host site's home from 768 px (web/DESIGN.md "Laptop layout", ADR 0058's "full and simple"): the earnings in the
- * raised card (this week, pending, the next payout, 8 weeks of bars) and Add a laptop beside it; each laptop as a tile;
- * then the demand for its GPU, its score and the last payouts; and a new host's checklist beside Help. Every figure is
- * the server's; what isn't the first paint's is asked for once the screen has painted.
+ * The host site's home from 768 px (web/DESIGN.md "Overview"): what it earned in one strip (this week, pending, the next
+ * payout, 8 weeks of bars), the laptops as one table, then the demand for the first one's GPU, its score and the last
+ * payouts in one frame; and a new host's checklist beside Help. Every figure is the server's; what isn't the first paint's
+ * is asked for once the screen has painted.
  */
 export function LaptopHosting({
   machines,
@@ -80,24 +73,23 @@ export function LaptopHosting({
   /** The first run's checklist (FirstRun), drawn beside Help while it has steps left. */
   checklist: ReactNode;
 }) {
-  const first = machines?.[0];
   return (
-    <div className={cn(FIT_FRAME, GRID, "xl:auto-rows-auto")}>
-      <PageTitle hidden>Hosting</PageTitle>
-      <EarningsHero owner={owner} enabled={enabled} restoredAt={restoredAt} />
-      <AddTile className="md:col-span-6 xl:col-span-4" />
-      {machines === undefined ? (
-        <LaptopTableSkeleton className="md:col-span-6 xl:col-span-12" />
-      ) : (
-        machines.length > 0 && (
-          <LaptopTable machines={machines} enabled={enabled} className="md:col-span-6 xl:col-span-12" />
-        )
-      )}
-      <DemandTile host={first} enabled={enabled} />
-      <ScoreTile host={first} />
-      <RecentPayoutsTile enabled={enabled} />
-      <div className="md:col-span-6 xl:col-span-8">{checklist}</div>
-      <HelpTile className="md:col-span-6 xl:col-span-4" />
+    <div className={COLUMN}>
+      <PageHeader title="Hosting" action={<AddButton />} />
+      <EarningsStrip owner={owner} enabled={enabled} restoredAt={restoredAt} />
+      <section aria-labelledby="machines-title" className="flex flex-col gap-2">
+        <SectionHeader id="machines-title">Your laptops</SectionHeader>
+        {machines === undefined ? (
+          <LaptopTableSkeleton />
+        ) : (
+          <LaptopTable machines={machines} enabled={enabled} />
+        )}
+      </section>
+      <OutlookStrip host={machines?.[0]} enabled={enabled} />
+      <div className="grid grid-cols-1 items-start gap-8 xl:cols-book">
+        <div className="empty:hidden">{checklist}</div>
+        <HelpTile />
+      </div>
     </div>
   );
 }

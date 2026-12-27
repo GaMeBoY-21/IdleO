@@ -11,10 +11,11 @@ import {
   type PayoutView,
 } from "@/api/payouts";
 import { Button } from "@/components/ui/Button";
+import { DataCell, DataRow, DataTable, type Column } from "@/components/ui/DataTable";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState, InShape } from "@/components/ui/States";
-import { Tile } from "@/components/ui/Tile";
+import { Select } from "@/components/ui/Inputs";
 import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { blockedWords, nextPayoutDay, payoutStatus } from "@/lib/payouts";
@@ -24,7 +25,7 @@ import { HOST_PATHS } from "@/sites/host/paths";
 import { usePayoutsLater } from "./payouts-later";
 
 /**
- * A host's payouts on Earnings (ADR 0040): what's pending (each session with the day it becomes available), what's
+ * A host's payouts (ADR 0040): what's pending (each session with the day it becomes available), what's
  * available, when the next payout is, the tax deducted this year, every payout and its status, and the year's
  * statement. Every figure is the server's; asked for after the screen's first paint (`enabled`).
  */
@@ -61,32 +62,36 @@ export function Summary({
   const blocked = blockedWords(summary.blockedBy);
   const nextAvailable = summary.pending.find((session) => session.availableAt != null)?.availableAt;
   return (
-    <Tile as="section" aria-labelledby="payouts-title" className="flex flex-col gap-4 xl:p-6">
-      <SectionHeader id="payouts-title">Balance</SectionHeader>
+    <section aria-labelledby="payouts-title" className="flex flex-col gap-2">
+      <h2 id="payouts-title" className="sr-only">
+        Balance
+      </h2>
       <StatGrid>
-        <StatTile label={<>Available</>}>
+        <StatTile large label="Available">
           <Money paise={summary.availablePaise} />
         </StatTile>
-        <StatTile label={<>Pending</>}>
+        <StatTile large label="Pending">
           <Money paise={summary.pendingPaise} />
         </StatTile>
-        <StatTile label={<>Next payout</>}>{later ? "Later" : nextPayoutDay(summary, formatDay)}</StatTile>
+        <StatTile large label="Next payout">
+          {later ? "Later" : nextPayoutDay(summary, formatDay)}
+        </StatTile>
         {region().country === "IN" ? (
-          <StatTile label={<>Tax deducted {summary.financialYear}</>}>
+          <StatTile large label={`Tax deducted ${summary.financialYear}`}>
             <Money paise={summary.yearTdsPaise} />
           </StatTile>
         ) : (
-          <StatTile label={<>Paid so far</>}>
+          <StatTile large label="Paid so far">
             <Money paise={summary.paidPaise} />
           </StatTile>
         )}
       </StatGrid>
-      {/* Four lines kept for what's said here, whichever it is and however it wraps on a phone, so nothing below moves. */}
-      <div className="flex min-h-20 flex-col gap-1 text-small">
+      {/* Room for what's said here, whichever it is and however it wraps on a phone, so nothing below moves. */}
+      <div className="flex min-h-10 flex-col gap-1 text-small">
         {blocked ? (
-          <p className="font-semibold text-ink">
+          <p className="font-medium text-ink">
             {blocked}{" "}
-            <Link href={HOST_PATHS.payoutDetails} className="underline">
+            <Link href={HOST_PATHS.payoutDetails} className="underline underline-offset-4">
               Payout details
             </Link>
           </p>
@@ -114,98 +119,82 @@ export function Summary({
         )}
       </div>
       {summary.pending.length === 0 ? (
-        <p className="min-h-touch content-center text-small text-ink-subtle">Nothing pending.</p>
+        <p className={cn(PENDING, "text-ink-subtle")}>Nothing pending.</p>
       ) : (
-        <details className="text-small">
-          <summary className="min-h-touch cursor-pointer content-center font-semibold">
+        <details className="border-y border-hairline text-small">
+          <summary className={cn(PENDING, "cursor-pointer font-medium")}>
             {summary.pending.length === 1
               ? "1 session pending"
               : `${count(summary.pending.length, "session")} pending`}
             {nextAvailable && <> · the next on {formatDay(nextAvailable)}</>}
           </summary>
-          <ul className="flex flex-col divide-y divide-hairline">
+          <ul className="flex flex-col divide-y divide-hairline border-t border-hairline">
             {summary.pending.map((session) => (
-              <li key={`${session.hostId}${session.sessionId}`} className="flex items-center gap-2 py-2">
-                <span className="min-w-0 flex-1 break-words">
-                  {session.machineName}
-                  <span className="block text-caption text-ink-subtle">
-                    {session.availableAt
-                      ? `Available ${formatDay(session.availableAt)}`
-                      : "Held while a report about it is open"}
-                  </span>
+              <li
+                key={`${session.hostId}${session.sessionId}`}
+                className="flex min-h-9 items-center gap-4 py-1 pointer-coarse:min-h-touch"
+              >
+                <span className="min-w-0 flex-1 break-words">{session.machineName}</span>
+                <span className="text-ink-subtle">
+                  {session.availableAt
+                    ? `Available ${formatDay(session.availableAt)}`
+                    : "Held while a report about it is open"}
                 </span>
-                <Money paise={session.amountPaise} className="font-semibold" />
+                <Money paise={session.amountPaise} className="w-24 text-end font-medium" />
               </li>
             ))}
           </ul>
         </details>
       )}
-    </Tile>
+    </section>
   );
 }
 
+/** The pending sessions' one line, there or not. */
+const PENDING = "min-h-touch content-center text-small";
+
 export function SummarySkeleton() {
-  // The year the loaded tile will name, once, for its label.
+  // The year the loaded strip will name, once, for its label.
   const [year] = useState(() => financialYear(Date.now()));
-  // The loaded tile's own structure, its figures waiting: the same title row, labels and lines, so the same height.
+  // The loaded strip's own structure, its figures waiting: the same labels and lines, so the same height.
   return (
-    <Tile className="flex flex-col gap-4 xl:p-6" role="status" aria-label="Loading your payouts">
-      <div className="flex items-baseline justify-between gap-2">
-        <SectionHeader>Payouts</SectionHeader>
-      </div>
+    <div className="flex flex-col gap-2" role="status" aria-label="Loading your payouts">
       <StatGrid>
         {/* The loaded labels, the year's too, so one that wraps on a phone wraps here as well. */}
         {["Available", "Pending", "Next payout", `Tax deducted ${year}`].map((label) => (
-          <StatTile key={label} label={label}>
-            <SkeletonLine size="card" width="w-2/3" />
+          <StatTile large key={label} label={label}>
+            <SkeletonLine size="title" width="w-24" />
           </StatTile>
         ))}
       </StatGrid>
-      <div className="flex min-h-20 flex-col gap-1 text-small">
-        <SkeletonLine size="small" width="w-2/3" />
+      <div className="flex min-h-10 flex-col gap-1 text-small">
+        <SkeletonLine size="small" width="w-1/2" />
       </div>
       <div className="flex min-h-touch items-center">
-        <SkeletonLine size="small" width="w-1/3" />
+        <SkeletonLine size="small" width="w-1/4" />
       </div>
-    </Tile>
+    </div>
   );
 }
+
+const COLUMNS: readonly Column[] = [
+  { label: "Date", width: "w-28 md:w-1/4" },
+  { label: "Status" },
+  { label: "Amount", numeric: true, width: "w-20 md:w-28" },
+];
 
 /** Every payout, newest first, with its status and, for one that came back, why. */
 export function PayoutHistory({ enabled }: { enabled: boolean }) {
   const history = usePayoutHistory(enabled);
   const payouts = history.data?.pages.flatMap((page) => page.payouts);
   return (
-    <section aria-labelledby="payout-history-title" className="flex flex-col gap-1">
+    <section aria-labelledby="payout-history-title" className="flex min-w-0 flex-col gap-1">
       <SectionHeader id="payout-history-title">Payout history</SectionHeader>
-      {payouts ? (
-        payouts.length === 0 ? (
-          <EmptyState panel title="No payouts yet">
-            Your first payout goes out on a Monday once your earnings are available and your UPI ID is
-            checked.
-          </EmptyState>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <Tile as="div" className="px-4 py-0">
-              <ul className="flex flex-col divide-y divide-hairline">
-                {payouts.map((payout) => (
-                  <PayoutRow key={payout.id} payout={payout} />
-                ))}
-              </ul>
-            </Tile>
-            {history.hasNextPage && (
-              <Button
-                variant="ghost"
-                className="self-center"
-                busy={history.isFetchingNextPage}
-                onClick={() => void history.fetchNextPage()}
-              >
-                Show older
-              </Button>
-            )}
-          </div>
-        )
-      ) : history.isError ? (
+      {payouts?.length === 0 ? (
+        <EmptyState panel title="No payouts yet">
+          Your first payout goes out on a Monday once your earnings are available and your UPI ID is checked.
+        </EmptyState>
+      ) : history.isError && !payouts ? (
         <ErrorState
           error={history.error}
           what="your payouts"
@@ -213,17 +202,33 @@ export function PayoutHistory({ enabled }: { enabled: boolean }) {
           retrying={history.isFetching}
         />
       ) : (
-        <Tile as="div" aria-hidden="true" className="flex flex-col divide-y divide-hairline px-4 py-0">
-          {[0, 1].map((key) => (
-            <div key={key} className="flex min-h-18 items-center gap-2 py-4">
-              <div className="flex flex-1 flex-col gap-1">
-                <SkeletonLine size="card" width="w-1/2" />
-                <SkeletonLine size="small" width="w-1/3" />
-              </div>
-              <SkeletonLine size="card" width="w-1/4" />
-            </div>
-          ))}
-        </Tile>
+        <DataTable fixed caption="Every payout" columns={COLUMNS}>
+          {payouts
+            ? payouts.map((payout) => <PayoutRow key={payout.id} payout={payout} />)
+            : [0, 1].map((key) => (
+                <DataRow key={key} aria-hidden="true">
+                  <DataCell>
+                    <SkeletonLine size="small" width="w-20" />
+                  </DataCell>
+                  <DataCell>
+                    <SkeletonLine size="small" width="w-32" />
+                  </DataCell>
+                  <DataCell>
+                    <SkeletonLine size="small" width="w-20" />
+                  </DataCell>
+                </DataRow>
+              ))}
+        </DataTable>
+      )}
+      {history.hasNextPage && (
+        <Button
+          variant="secondary"
+          className="mt-4 self-center"
+          busy={history.isFetchingNextPage}
+          onClick={() => void history.fetchNextPage()}
+        >
+          Show older
+        </Button>
       )}
     </section>
   );
@@ -232,42 +237,39 @@ export function PayoutHistory({ enabled }: { enabled: boolean }) {
 export function PayoutRow({ payout }: { payout: PayoutView }) {
   const status = payoutStatus(payout.status);
   return (
-    <li className="flex min-h-18 items-center gap-2 py-4" data-state={payout.status}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-button text-ink">
-          {formatDay(payout.createdAt)}
-          {payout.kind === "final" && " · final"}
-        </p>
-        <p
+    <DataRow data-state={payout.status}>
+      <DataCell className="align-top text-ink">
+        {formatDay(payout.createdAt)}
+        {payout.kind === "final" && " · final"}
+      </DataCell>
+      <DataCell className="align-top">
+        <span
           className={cn(
-            "text-small",
             status.tone === "danger"
               ? "text-danger"
               : status.tone === "running"
-                ? "text-live"
+                ? "text-ink"
                 : "text-ink-subtle",
           )}
         >
           {status.label}
-          {payout.processedAt && payout.status === "processed" && ` ${formatDateTime(payout.processedAt)}`}
-        </p>
-        {/* Two lines at most, the whole reason on hover and focus, so a long one never spills out of its card. */}
-        {payout.why && (
-          <p className="line-clamp-2 text-small text-ink-subtle" title={payout.why}>
-            {payout.why}
-          </p>
+        </span>
+        {payout.processedAt && payout.status === "processed" && (
+          <span className="text-ink-subtle"> {formatDateTime(payout.processedAt)}</span>
         )}
+        {/* The whole of it: what went wrong with someone's money is never cut short. */}
+        {payout.why && <span className="block text-caption text-ink-subtle">{payout.why}</span>}
         {payout.tdsPaise > 0 && (
-          <p className="text-caption text-ink-subtle">
+          <span className="block text-caption text-ink-subtle">
             <Money paise={payout.grossPaise} /> less <Money paise={payout.tdsPaise} /> tax (section{" "}
             {payout.tdsSection})
-          </p>
+          </span>
         )}
-      </div>
-      <p className="shrink-0 self-start text-button text-ink tabular">
+      </DataCell>
+      <DataCell numeric className="align-top font-medium text-ink">
         <Money paise={payout.netPaise} />
-      </p>
-    </li>
+      </DataCell>
+    </DataRow>
   );
 }
 
@@ -286,36 +288,29 @@ export function Statement({ years }: { years: string[] | null }) {
     downloadStatement(year, format).catch(() => setFailed(true));
   };
   return (
-    <Tile
-      as="section"
-      aria-labelledby="statement-title"
-      aria-busy={years === null}
-      className="flex flex-col gap-2"
-    >
+    <section aria-labelledby="statement-title" aria-busy={years === null} className="flex flex-col gap-2">
       <SectionHeader id="statement-title">Yearly statement</SectionHeader>
       <p className="text-small text-ink-subtle">
         What you were paid in a financial year (April to March), the tax deducted and the net: for your tax
         return.
       </p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-2 text-small font-medium">
-          Year
-          <select
-            className="min-h-touch rounded-control bg-surface-2 px-4 text-body"
-            value={year}
-            disabled={years === null}
-            title={years === null ? "Waiting for the years you were paid in." : undefined}
-            onChange={(event) => setChosen(event.target.value)}
-          >
-            {(years ?? [year]).map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Year"
+          className="flex-1"
+          value={year}
+          disabled={years === null}
+          title={years === null ? "Waiting for the years you were paid in." : undefined}
+          onChange={(event) => setChosen(event.target.value)}
+        >
+          {(years ?? [year]).map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </Select>
         <Button
-          variant="ghost"
+          variant="secondary"
           disabled={years === null}
           why="Waiting for the years you were paid in."
           data-format="pdf"
@@ -324,7 +319,7 @@ export function Statement({ years }: { years: string[] | null }) {
           PDF
         </Button>
         <Button
-          variant="ghost"
+          variant="secondary"
           disabled={years === null}
           why="Waiting for the years you were paid in."
           data-format="csv"
@@ -333,10 +328,10 @@ export function Statement({ years }: { years: string[] | null }) {
           CSV
         </Button>
       </div>
-      <p role="alert" className="min-h-4.5 text-caption text-danger">
+      <p role="alert" className="text-caption text-danger empty:hidden">
         {failed ? "We couldn't make the statement. Try again." : ""}
       </p>
-    </Tile>
+    </section>
   );
 }
 

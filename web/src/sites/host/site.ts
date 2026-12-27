@@ -33,8 +33,8 @@ export const nav: SiteNav = {
   // A laptop's own screens, adding one and the sessions it ran are under Laptops; payout details under Payouts.
   isCurrent: (pathname, href) =>
     href === HOST_PATHS.laptops
-      ? [HOST_PATHS.laptops, HOST_PATHS.laptop, HOST_PATHS.add, HOST_PATHS.sessions].some((at) =>
-          pathname.startsWith(at),
+      ? [HOST_PATHS.laptops, HOST_PATHS.laptop, HOST_PATHS.add, HOST_PATHS.link, HOST_PATHS.sessions].some(
+          (at) => pathname.startsWith(at),
         )
       : href === HOST_PATHS.payouts
         ? pathname.startsWith(HOST_PATHS.payouts) || pathname.startsWith(HOST_PATHS.payoutDetails)

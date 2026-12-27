@@ -38,7 +38,7 @@ export function PauseControl({ host }: { host: Host }) {
               ? `Paused until ${formatPauseEnd(host.pausedUntil, now)}. A session that's running finishes first.`
               : "Paused until you resume. A session that's running finishes first."}
           </p>
-          <Button large block busy={resume.isPending} onClick={() => resume.mutate()} data-testid="resume">
+          <Button block busy={resume.isPending} onClick={() => resume.mutate()} data-testid="resume">
             Resume
           </Button>
         </>
@@ -46,7 +46,6 @@ export function PauseControl({ host }: { host: Host }) {
         <>
           <RadioGroup
             legend="Pause for"
-            quiet
             options={choices.map(({ id, label }) => ({ value: id, label }))}
             inputProps={(value) => ({
               name: "pause",
@@ -56,9 +55,8 @@ export function PauseControl({ host }: { host: Host }) {
           />
           <div className="flex flex-col gap-2 md:flex-row-reverse">
             <Button
-              large
               block
-              variant="ghost"
+              variant="secondary"
               data-testid="pause"
               busy={pause.isPending}
               onClick={() =>
@@ -70,9 +68,8 @@ export function PauseControl({ host }: { host: Host }) {
               Pause hosting
             </Button>
             <Button
-              large
               block
-              variant="ghost"
+              variant="secondary"
               data-testid="keep"
               onClick={() => {
                 setChoosing(false);
@@ -85,10 +82,10 @@ export function PauseControl({ host }: { host: Host }) {
         </>
       ) : (
         <>
-          <Button large block variant="ghost" onClick={() => setChoosing(true)} data-testid="pause">
+          <Button block variant="secondary" onClick={() => setChoosing(true)} data-testid="pause">
             Pause hosting
           </Button>
-          <p className="text-center text-small text-ink-subtle">
+          <p className="text-small text-ink-subtle">
             The running session finishes first. No new ones start until you resume.
           </p>
         </>

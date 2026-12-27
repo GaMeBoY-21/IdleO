@@ -73,7 +73,7 @@ export function SelfTestPanel({ host }: { host: Host }) {
       data-testid="self-test"
       data-state={body ? (run?.state ?? "never") : undefined}
     >
-      <h2 id={headingId} className="text-small font-semibold text-ink-subtle">
+      <h2 id={headingId} className="text-section">
         Self-test
       </h2>
       {!body ? (
@@ -103,32 +103,32 @@ export function SelfTestPanel({ host }: { host: Host }) {
             ) : null}
           </p>
           {run && (
-            <ol className="flex flex-col gap-2" aria-label="Checks">
+            <ol className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-2" aria-label="Checks">
               {rows.map((row) => (
                 <CheckRow key={row.name} row={row} over={run.state !== "running"} />
               ))}
             </ol>
           )}
           {start.error && <Banner tone="danger">{problemMessage(start.error)}</Banner>}
-          <Button
-            large
-            block
-            variant="ghost"
-            busy={start.isPending}
-            disabled={!body.canRun}
-            aria-describedby={`${host.id}-self-test-why`}
-            onClick={() => start.mutate()}
-            data-testid="run"
-          >
-            Run self-test
-          </Button>
-          <p
-            id={`${host.id}-self-test-why`}
-            data-testid="why"
-            className="min-h-5 text-center text-small text-ink-subtle"
-          >
-            {body.canRun ? `Up to ${body.perDay} a day.` : (body.whyNot?.message ?? "")}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              variant="secondary"
+              busy={start.isPending}
+              disabled={!body.canRun}
+              aria-describedby={`${host.id}-self-test-why`}
+              onClick={() => start.mutate()}
+              data-testid="run"
+            >
+              Run self-test
+            </Button>
+            <p
+              id={`${host.id}-self-test-why`}
+              data-testid="why"
+              className="min-h-5 min-w-0 flex-1 text-small text-ink-subtle"
+            >
+              {body.canRun ? `Up to ${body.perDay} a day.` : (body.whyNot?.message ?? "")}
+            </p>
+          </div>
         </>
       )}
     </Tile>
@@ -188,7 +188,7 @@ function SelfTestSkeleton() {
     <div role="status" aria-label="Loading the self-test" className="flex flex-col gap-2">
       <SkeletonLine size="small" width="w-full" />
       <SkeletonLine size="small" width="w-2/3" />
-      <Skeleton className="h-10 pointer-coarse:h-touch w-full" />
+      <Skeleton className="h-control pointer-coarse:h-touch w-32" />
     </div>
   );
 }

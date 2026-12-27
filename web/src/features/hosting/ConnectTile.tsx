@@ -6,8 +6,7 @@ import { signOut } from "@/auth";
 import { ConfirmWithPasskey } from "@/features/account/ConfirmWithPasskey";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { SectionHeader } from "@/components/ui/Headers";
-import { Tile } from "@/components/ui/Tile";
+import { SettingsSection } from "@/features/account/SettingsSection";
 import { problemMessage } from "@/lib/problems";
 import { HOST_PATHS } from "@/sites/host/paths";
 
@@ -53,13 +52,9 @@ export function ConnectTile({ details }: { details: PayoutDetails }) {
     }
   }, [back, check]);
   return (
-    <Tile as="section" aria-labelledby="connect-title" className="flex flex-col gap-4">
-      <SectionHeader id="connect-title">Where you&apos;re paid</SectionHeader>
+    <SettingsSection id="connect-title" title="Where you're paid" rows={false}>
       {stands && (
-        <p
-          role="status"
-          className={details.account === "ready" ? "text-small text-live" : "text-small text-ink"}
-        >
+        <p role="status" className="text-small text-ink">
           {stands.says}
         </p>
       )}
@@ -112,7 +107,7 @@ export function ConnectTile({ details }: { details: PayoutDetails }) {
         </p>
         <Button
           type="submit"
-          className="self-start"
+          className="self-end"
           busy={start.isPending}
           disabled={!details.payoutsAvailable}
           why="Payouts can't be set up on this server yet."
@@ -145,18 +140,17 @@ export function ConnectTile({ details }: { details: PayoutDetails }) {
           )}
         </div>
       )}
-    </Tile>
+    </SettingsSection>
   );
 }
 
 /** A country nobody we work with can pay hosts in (ADR 0066): plain, and not the person's to fix. */
 export function NoPayouts() {
   return (
-    <Tile as="section" aria-labelledby="no-payouts-title" className="flex flex-col gap-2">
-      <SectionHeader id="no-payouts-title">We can&apos;t pay hosts in your country yet</SectionHeader>
+    <SettingsSection id="no-payouts-title" title="We can't pay hosts in your country yet" rows={false}>
       <p className="text-small text-ink-subtle">
         We can&apos;t pay people there yet, so laptops there can&apos;t be listed.
       </p>
-    </Tile>
+    </SettingsSection>
   );
 }

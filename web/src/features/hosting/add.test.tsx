@@ -39,7 +39,7 @@ describe("Add a laptop's download", () => {
   it("says it's coming, and offers no download, while there's no release", () => {
     Object.assign(mocks.release, { data: null, isPending: false, isError: false });
     render(<AddMachine />);
-    expect(screen.getByRole("button", { name: "Windows app: coming soon" })).toBeDisabled();
+    expect(screen.getByText("Windows app: coming soon")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
   });
 

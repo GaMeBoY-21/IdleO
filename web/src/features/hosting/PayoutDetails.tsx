@@ -1,6 +1,6 @@
+import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { SectionHeader } from "@/components/ui/Headers";
 import { ApiError } from "@/api/errors";
 import {
   useCheckUpi,
@@ -13,17 +13,15 @@ import {
 } from "@/api/payouts";
 import { signOut } from "@/auth";
 import { Page } from "@/components/shell/AppShell";
-import { HostFlow } from "@/components/shell/HostFlow";
+import { SettingsSection } from "@/features/account/SettingsSection";
 import { ConfirmWithPasskey } from "@/features/account/ConfirmWithPasskey";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
-import { Tile } from "@/components/ui/Tile";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { useNow } from "@/lib/clock";
-import { useWide } from "@/lib/media";
 import { UPI_SHAPE } from "@/lib/payouts";
 import { PanTile } from "@/features/pan/PanTile";
 import { region } from "@/lib/region";
@@ -49,7 +47,6 @@ export function PayoutDetails() {
   useTitle("Payout details");
   const details = usePayoutDetails();
   const since = staleSince(details);
-  const wide = useWide();
   const LEDE = lede(region().country === "IN");
   const body = details.data ? (
     <Forms details={details.data} />
@@ -63,19 +60,11 @@ export function PayoutDetails() {
   ) : (
     <FormsSkeleton />
   );
-  if (wide) {
-    return (
-      <HostFlow back={HOST_PATHS.earnings} backLabel="Earnings" title="Payout details" lede={LEDE}>
-        {since !== null && <StaleNotice updatedAt={since} />}
-        {body}
-      </HostFlow>
-    );
-  }
   return (
-    <Page title="Payout details">
-      <p className="text-small text-ink-subtle">{LEDE}</p>
+    <Page title="Payout details" trail={[{ href: HOST_PATHS.payouts, label: "Payouts" }]}>
+      <p className="-mt-4 max-w-prose text-small text-ink-subtle">{LEDE}</p>
       {since !== null && <StaleNotice updatedAt={since} />}
-      {body}
+      <div className="flex min-w-0 flex-col gap-8">{body}</div>
     </Page>
   );
 }
@@ -99,15 +88,18 @@ function Forms({ details }: { details: Details }) {
   );
 }
 
+/** The two sections before they arrive: their names, and a line for what each holds. */
 function FormsSkeleton() {
   return (
-    <div role="status" aria-label="Loading your payout details" className="flex flex-col gap-6">
-      {[0, 1].map((key) => (
-        <Tile key={key} className="flex min-h-64 flex-col gap-4">
-          <SkeletonLine size="card" width="w-1/3" />
-          <div className="skeleton h-control pointer-coarse:h-touch rounded-control" />
-          <div className="skeleton h-control pointer-coarse:h-touch rounded-control" />
-        </Tile>
+    <div role="status" aria-label="Loading your payout details" className="flex flex-col gap-8">
+      {["PAN", "UPI ID"].map((name) => (
+        <div key={name} className="settings-section min-h-28">
+          <SkeletonLine size="section" width="w-24" />
+          <div className="flex flex-col gap-2 xl:pt-4">
+            <SkeletonLine size="card" width="w-1/3" />
+            <SkeletonLine size="small" width="w-1/4" />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -136,8 +128,7 @@ function UpiTile({ details }: { details: Details }) {
     void signOut().then(() => navigate(`/sign-in/?next=${encodeURIComponent(HOST_PATHS.payoutDetails)}`));
   const shapeError = shown && !UPI_SHAPE.test(typed) ? "A UPI ID looks like name@bank." : undefined;
   return (
-    <Tile as="section" aria-labelledby="upi-title" className="flex flex-col gap-4">
-      <SectionHeader id="upi-title">UPI ID</SectionHeader>
+    <SettingsSection id="upi-title" title="UPI ID" description="Where the money lands." rows={false}>
       {details.inUse && <InUse upi={details.inUse} />}
       {details.inReview && (
         <p className="text-small">
@@ -174,10 +165,10 @@ function UpiTile({ details }: { details: Details }) {
           }
           onChange={(event) => setVpa(event.target.value)}
         />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-row-reverse items-center justify-between gap-4">
           <Button
             type="submit"
-            variant="ghost"
+            variant="secondary"
             busy={check.isPending}
             disabled={!panReady}
             why="Your PAN has to be verified first: the UPI ID is checked against the name on it."
@@ -214,7 +205,7 @@ function UpiTile({ details }: { details: Details }) {
           )}
         </div>
       )}
-    </Tile>
+    </SettingsSection>
   );
 }
 
@@ -225,7 +216,10 @@ export function InUse({ upi }: { upi: UpiView }) {
     <div className="flex flex-col gap-1" data-testid="upi-in-use" data-state={held ? "held" : upi.state}>
       <p className="text-card font-semibold break-all">{upi.vpa}</p>
       {upi.registeredName && <p className="text-small text-ink-subtle">Registered to {upi.registeredName}</p>}
-      <p className={upi.state === "active" && !held ? "text-small text-live" : "text-small text-ink"}>
+      <p className="text-small text-ink">
+        {upi.state === "active" && !held && (
+          <Check aria-hidden="true" className="me-1 inline size-4 text-success" strokeWidth={2} />
+        )}
         {held
           ? `Your payout UPI ID was changed. No payout goes to it before ${formatDateTime(upi.holdUntil!)}. Not you? Contact us from Help.`
           : (UPI_STATE[upi.state] ?? upi.state)}
@@ -300,9 +294,8 @@ function GiveUp({ enabled, details }: { enabled: boolean; details: Details }) {
     ) : null;
   }
   return (
-    <Tile as="section" aria-labelledby="give-up-title" className="flex flex-col gap-2">
-      <SectionHeader id="give-up-title">Deleting your account without being paid?</SectionHeader>
-      <p className="text-small text-ink-subtle">
+    <SettingsSection id="give-up-title" title="Deleting your account without being paid?" rows={false}>
+      <p className="max-w-form text-small text-ink-subtle">
         Your laptops have earned <Money paise={unpaid} /> that hasn&apos;t been paid. Say where above and
         it&apos;s paid before the account goes, or give it up in your own words here. Giving it up can&apos;t
         be undone.
@@ -329,6 +322,6 @@ function GiveUp({ enabled, details }: { enabled: boolean; details: Details }) {
           {forfeit.error ? problemMessage(forfeit.error) : ""}
         </p>
       </div>
-    </Tile>
+    </SettingsSection>
   );
 }

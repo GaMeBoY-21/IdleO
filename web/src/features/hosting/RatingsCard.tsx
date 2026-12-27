@@ -28,30 +28,39 @@ export function RatingsCard({ host }: { host: Host }) {
       </h2>
       {rating ? (
         <>
-          <p className="flex items-center gap-2">
-            <Star aria-hidden="true" className="size-5 text-warning" fill="currentColor" strokeWidth={1.75} />
-            <span className="text-card font-semibold tabular">
-              <span className="sr-only">Rated </span>
-              {rating.averageStars.toFixed(1)}
-              <span className="sr-only"> out of 5</span>
-            </span>
-            <span className="text-small text-ink-subtle tabular">from {rating.countAtLeast}+ ratings</span>
-          </p>
-          <Bars
-            // 1 to 5 stars, left to right: the last bar, 5 stars, is the one in the live colour.
-            label="How many gave each number of stars"
-            bars={[...rating.stars]
-              .sort((one, other) => one.stars - other.stars)
-              .map((row) => ({
-                key: String(row.stars),
-                value: row.countAtLeast,
-                label: `${row.stars}★`,
-                spoken:
-                  row.countAtLeast === 0
-                    ? `${row.stars} stars: fewer than 5 ratings`
-                    : `${row.stars} stars: ${row.countAtLeast}+ ratings`,
-              }))}
-          />
+          <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+            <p className="flex items-center gap-2 pb-4">
+              <Star
+                aria-hidden="true"
+                className="size-5 text-warning"
+                fill="currentColor"
+                strokeWidth={1.75}
+              />
+              <span className="text-card font-semibold tabular">
+                <span className="sr-only">Rated </span>
+                {rating.averageStars.toFixed(1)}
+                <span className="sr-only"> out of 5</span>
+              </span>{" "}
+              <span className="text-small text-ink-subtle tabular">from {rating.countAtLeast}+ ratings</span>
+            </p>
+            <div className="w-56">
+              <Bars
+                // 1 to 5 stars, left to right: the last bar, 5 stars, is the one in the live colour.
+                label="How many gave each number of stars"
+                bars={[...rating.stars]
+                  .sort((one, other) => one.stars - other.stars)
+                  .map((row) => ({
+                    key: String(row.stars),
+                    value: row.countAtLeast,
+                    label: `${row.stars}★`,
+                    spoken:
+                      row.countAtLeast === 0
+                        ? `${row.stars} stars: fewer than 5 ratings`
+                        : `${row.stars} stars: ${row.countAtLeast}+ ratings`,
+                  }))}
+              />
+            </div>
+          </div>
           <TagChips tags={rating.tags} />
           <p className="text-caption text-ink-subtle">
             The last 90 days, worked out once a day. You never see who rated or what they wrote.

@@ -186,7 +186,7 @@ test("links a laptop by approval: asked for, approved in one click, pending on H
   // The page the owner would be sent to, on this stack's web app.
   await startAt(page, new URL(approveUrl).pathname);
   // The laptop asking, with its GPU, and beside it the form that approves it.
-  await expect(region(page, "link-title")).toContainText(GPU);
+  await expect(region(page, "asking-title")).toContainText(GPU);
   const asking = region(page, "approve-title");
   await expect(asking.locator('[name="name"]')).toHaveValue(NAME);
   // What they'd earn an hour, and what renters pay.
@@ -352,7 +352,7 @@ test("earns from a session, and the Hosting tab, earnings and sessions it ran ag
   await expect(history).toContainText("+₹0.02");
   await expectAccessible(page);
   await page.goto(`/sessions/?id=${hostId}`);
-  const row = page.getByRole("main").locator("li[data-state]").first();
+  const row = page.getByRole("main").locator("tr[data-state]").first();
   await expect(row).toHaveAttribute("data-state", /^completed$/i);
   await expect(row).toContainText("+₹0.02");
   await expect(page.getByRole("main")).not.toContainText(user);

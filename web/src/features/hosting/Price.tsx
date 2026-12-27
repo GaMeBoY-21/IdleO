@@ -19,9 +19,9 @@ export function Price() {
   return (
     <HostFlow
       back={back}
-      backLabel={host.data?.name ?? "Hosting"}
+      backLabel="Laptop"
       title="Price and limits"
-      lede="What renters pay an hour, and when it pauses to keep your GPU cool."
+      lede={`What renters pay an hour for ${host.data?.name ?? "this laptop"}, and when it pauses to keep the GPU cool.`}
     >
       {id === null ? (
         <EmptyState title="No laptop chosen">Choose one from Laptops.</EmptyState>

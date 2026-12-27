@@ -36,16 +36,24 @@ export function WeekBarsSkeleton() {
 }
 
 const weekOf = dateFormat({ day: "numeric", month: "short" });
+const dayOf = dateFormat({ day: "numeric" });
+const monthOf = dateFormat({ month: "numeric" });
 
 /** The last 8 weeks from Monday as bars (ADR 0058), this week last: each named by its Monday. */
 export function WeeksBars({ weeks }: { weeks: Week[] }) {
   return (
     <Bars
       label="Earned each week, the last 8 weeks"
-      bars={weeks.map((week) => ({
+      bars={weeks.map((week, index) => ({
         key: week.startsAt,
         value: week.earnedPaise,
-        label: weekOf(new Date(week.startsAt)),
+        // The month only where it changes, and on this week.
+        label:
+          index > 0 &&
+          index < weeks.length - 1 &&
+          monthOf(new Date(week.startsAt)) === monthOf(new Date(weeks[index - 1]!.startsAt))
+            ? dayOf(new Date(week.startsAt))
+            : weekOf(new Date(week.startsAt)),
         spoken: `The week from ${weekOf(new Date(week.startsAt))}, ${formatMoney(week.earnedPaise)}`,
       }))}
     />

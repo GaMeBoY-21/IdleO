@@ -5,24 +5,27 @@ import { SectionHeader } from "@/components/ui/Headers";
 import { AppLink } from "@/components/ui/AppLink";
 import { Bars, BarsSkeleton } from "@/components/ui/Bars";
 import { Money } from "@/components/ui/Money";
-import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
-import { Tile } from "@/components/ui/Tile";
+import { SkeletonLine } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { formatMinutes, reliabilityRaisers, reliabilityWord } from "@/lib/hosting";
+import { reliabilityRaisers, reliabilityWord } from "@/lib/hosting";
 import { formatMoney, formatMoneyRange } from "@/lib/money";
-import { nextPayoutDay } from "@/lib/payouts";
+import { nextPayoutDay, payoutStatus } from "@/lib/payouts";
 import { siteLink } from "@/lib/site-links";
 import { formatDay, formatTime } from "@/lib/time";
 import { HELP_VIRTUALIZATION } from "@/site/paths";
 import { HOST_PATHS } from "@/sites/host/paths";
-import { PayoutRow } from "../Payouts";
 import { WeeksBars } from "../WeekBars";
 
+/** A figure's place before it arrives, its own height. */
+export const waiting = <SkeletonLine size="title" width="w-24" />;
+
+const MORE = "text-small font-medium underline-offset-4 hover:underline";
+
 /**
- * The earnings on the host site's home (ADR 0058), the raised card: this week, what's pending, the next payout's day and
+ * The earnings on the host site's home (ADR 0058), one strip: this week, what's pending, the next payout's day and
  * amount, and the last 8 weeks as bars. Every figure is the server's; the payouts' once the screen has painted.
  */
-export function EarningsHero({
+export function EarningsStrip({
   owner,
   enabled,
   restoredAt,
@@ -35,93 +38,95 @@ export function EarningsHero({
   const nextAmount =
     summary && summary.availablePaise >= summary.minimumPaise ? summary.availablePaise : null;
   return (
-    <Tile
-      tone="raised"
-      size="lg"
-      aria-labelledby="week-title"
-      className="grid grid-cols-1 gap-6 md:col-span-6 md:grid-cols-2 xl:col-span-8 xl:min-h-host-panel xl:grid-cols-5 xl:gap-8 xl:py-8"
-    >
-      {/* Its figures at the foot, so nothing that arrives above them moves them. */}
-      <div className="flex flex-col justify-between gap-4 xl:col-span-2">
-        {/* Two lines kept, so the note on figures from an earlier visit coming and going moves nothing. */}
-        <h2 id="week-title" className="min-h-9 text-caption text-ink-subtle">
-          Earned this week, all laptops
-          {restoredAt !== null && (
-            <>
-              {" "}
-              · from <span className="tabular">{formatTime(restoredAt)}</span>, refreshing
-            </>
-          )}
-        </h2>
-        {/* The figure and its line, the same height before they arrive and after. */}
-        <span className="flex min-h-24 flex-col gap-1">
-          {owner ? (
-            <>
-              <Money paise={owner.weekPaise} className="block text-timer-lg" />
-              <span className="truncate text-small text-ink-subtle tabular">
-                <Money paise={owner.totalPaise} /> in total · {formatMinutes(owner.minutesRentedThisWeek)}{" "}
-                rented
-              </span>
-            </>
-          ) : (
-            <Skeleton className="skeleton h-15 w-48" />
-          )}
-        </span>
-        <StatGrid>
-          {/* Small, with room for two lines, so a figure that wraps in the narrow panel moves nothing when it arrives. */}
-          <StatTile label="Pending" size="sm">
-            {summary ? <Money paise={summary.pendingPaise} /> : "…"}
-          </StatTile>
-          <StatTile label="Next payout" size="sm">
-            {summary
-              ? `${nextPayoutDay(summary, formatDay)}${nextAmount !== null ? ` · ${formatMoney(nextAmount)}` : ""}`
-              : "…"}
-          </StatTile>
-        </StatGrid>
-      </div>
-      <div className="flex flex-col justify-end gap-2 xl:col-span-3">
-        {owner ? <WeeksBars weeks={owner.weeks} /> : <BarsSkeleton count={8} />}
-        <AppLink
-          href={HOST_PATHS.earnings}
-          className="self-start text-small text-ink underline underline-offset-4 hover:text-ink-muted"
+    <section aria-labelledby="week-title">
+      <h2 id="week-title" className="sr-only">
+        Earned this week, all laptops
+      </h2>
+      <StatGrid>
+        <StatTile
+          large
+          label="Earned this week"
+          className="basis-1/4"
+          note={
+            // Its line is there from the start, so the total arriving moves nothing.
+            owner ? (
+              <>
+                <Money paise={owner.totalPaise} /> in total
+                {restoredAt !== null && (
+                  <>
+                    {" "}
+                    · from <span className="tabular">{formatTime(restoredAt)}</span>, refreshing
+                  </>
+                )}
+              </>
+            ) : null
+          }
         >
-          Earnings, all laptops →
-        </AppLink>
-      </div>
-    </Tile>
+          {owner ? <Money paise={owner.weekPaise} /> : waiting}
+        </StatTile>
+        <StatTile large label="Pending" note="Waits 7 days">
+          {summary ? <Money paise={summary.pendingPaise} /> : waiting}
+        </StatTile>
+        <StatTile large label="Next payout" note={nextAmount !== null && <Money paise={nextAmount} />}>
+          {summary ? nextPayoutDay(summary, formatDay) : waiting}
+        </StatTile>
+        <StatTile
+          className="figure-wide"
+          label={
+            <span className="flex items-center justify-between gap-4">
+              The last 8 weeks
+              <AppLink href={HOST_PATHS.earnings} className={MORE}>
+                All earnings
+              </AppLink>
+            </span>
+          }
+        >
+          {owner ? <WeeksBars weeks={owner.weeks} /> : <BarsSkeleton count={8} />}
+        </StatTile>
+      </StatGrid>
+    </section>
   );
 }
 
 const hourLabel = (hour: number) =>
   hour === 0 ? "12a" : hour === 12 ? "12p" : hour < 12 ? `${hour}` : `${hour - 12}`;
 
+/** What to expect, in one frame: the demand for the first laptop's GPU, its score, and the last payouts where asked. */
+export function OutlookStrip({
+  host,
+  enabled,
+  payouts = true,
+}: {
+  host: Host | undefined;
+  enabled: boolean;
+  payouts?: boolean;
+}) {
+  return (
+    <div className={cn("figures", payouts && "min-h-host-panel")}>
+      <Demand host={host} enabled={enabled} />
+      <Score host={host} />
+      {payouts && <RecentPayouts enabled={enabled} />}
+    </div>
+  );
+}
+
 /**
  * "Demand for your GPU" (ADR 0058): when renters asked for a GPU this laptop could run, by hour of the owner's day over the last
  * 28 days, from the platform's own bookings and the ones that found no host; and what similar laptops ask, from its
  * price band. With too few bookings it says so rather than draw a pattern from noise.
  */
-export function DemandTile({
-  host,
-  enabled,
-  className = "md:col-span-6 xl:col-span-6 xl:h-host-panel",
-}: {
-  host: Host | undefined;
-  enabled: boolean;
-  /** Its place in the grid: the home's by default. */
-  className?: string;
-}) {
+function Demand({ host, enabled }: { host: Host | undefined; enabled: boolean }) {
   const vram = host?.gpus[0]?.vramMb;
   const demand = useDemand(vram, enabled);
   const band = usePriceBand(host?.id ?? "", enabled && host !== undefined);
   const busiest = demand.data?.hours.reduce((top, hour) => (hour.asked > top.asked ? hour : top));
   return (
-    <Tile as="section" aria-labelledby="demand-title" className={cn("flex flex-col gap-2 xl:p-6", className)}>
+    <section aria-labelledby="demand-title" className="figure-wide">
       <SectionHeader id="demand-title">Demand for your GPU</SectionHeader>
-      {host === undefined ? (
-        <p className="text-small text-ink-subtle">Link a laptop, and when renters want its GPU shows here.</p>
-      ) : demand.data ? (
+      {demand.data ? (
         <>
-          <p className="text-small text-ink-subtle">
+          {/* Two lines kept, so whichever sentence it is, the bars stay put. */}
+          <p className="min-h-10 text-small text-ink-subtle">
             {demand.data.enough && busiest
               ? `In the last ${demand.data.days} days renters asked for a GPU like this ${demand.data.asked} times, most around ${hourLabel(busiest.hour)}${busiest.hour < 12 ? " am" : " pm"}; ${demand.data.unmet} found no host free.`
               : `Too few bookings in the last ${demand.data.days} days to show a pattern yet (${demand.data.asked}).`}
@@ -135,72 +140,61 @@ export function DemandTile({
               spoken: `${hour.hour}:00, ${hour.asked} asked, ${hour.unmet} found no host`,
             }))}
           />
-          <p className="min-h-6 text-small">
+          <p className="min-h-5 text-small text-ink-subtle">
             {band.data && band.data.sampleSize > 0
               ? `Similar laptops ask ${formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)} an hour.`
               : "No similar laptops to compare a price with yet."}
           </p>
         </>
       ) : (
-        <div role="status" aria-label="Loading demand" className="flex flex-col gap-2">
-          <SkeletonLine size="small" width="w-3/4" />
+        <div role="status" aria-label="Loading demand" className="flex flex-col gap-1">
+          <div className="min-h-10">
+            <SkeletonLine size="small" width="w-3/4" />
+          </div>
           <BarsSkeleton count={24} />
           <SkeletonLine size="small" width="w-1/2" />
         </div>
       )}
-    </Tile>
+    </section>
   );
 }
 
 /** The host score, plainly (ADR 0058): the first laptop's word for it, and what would raise it. */
-export function ScoreTile({
-  host,
-  className = "md:col-span-3 xl:col-span-3 xl:h-host-panel",
-}: {
-  host: Host | undefined;
-  /** Its place in the grid: the home's by default. */
-  className?: string;
-}) {
+function Score({ host }: { host: Host | undefined }) {
   return (
-    <Tile as="section" aria-labelledby="score-title" className={cn("flex flex-col gap-2 xl:p-6", className)}>
+    <section aria-labelledby="score-title" className="basis-1/4">
       <SectionHeader id="score-title">Host score</SectionHeader>
       {host ? (
         <>
-          <p className="text-section">{reliabilityWord(host.reliability.label)}</p>
+          <p className="text-title">{reliabilityWord(host.reliability.label)}</p>
           {host.rating && (
             <p className="text-small text-ink-subtle tabular">
               {host.rating.averageStars.toFixed(1)} stars from at least {host.rating.countAtLeast} renters
             </p>
           )}
-          <ul className="flex flex-col gap-1 text-small">
+          <ul className="flex flex-col gap-1 text-small text-ink-subtle">
             {reliabilityRaisers(host.reliability).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
         </>
       ) : (
-        <p className="text-small text-ink-subtle">
-          Each laptop earns its own score from the sessions it runs.
-        </p>
+        <SkeletonLine size="title" width="w-1/2" />
       )}
-    </Tile>
+    </section>
   );
 }
 
-/** The last payouts (ADR 0040), each with its TDS, and the way to all of them. */
-export function RecentPayoutsTile({ enabled }: { enabled: boolean }) {
+/** The last payouts (ADR 0040), and the way to all of them. */
+function RecentPayouts({ enabled }: { enabled: boolean }) {
   const history = usePayoutHistory(enabled);
-  const payouts = history.data?.pages[0]?.payouts.slice(0, 2);
+  const payouts = history.data?.pages[0]?.payouts.slice(0, 3);
   return (
-    <Tile
-      as="section"
-      aria-labelledby="recent-payouts-title"
-      className="flex flex-col gap-1 md:col-span-3 xl:col-span-3 xl:min-h-host-panel xl:p-6"
-    >
+    <section aria-labelledby="recent-payouts-title" className="basis-1/4">
       <SectionHeader
         id="recent-payouts-title"
         action={
-          <AppLink href={HOST_PATHS.payouts} className="text-small font-semibold underline">
+          <AppLink href={HOST_PATHS.payouts} className={MORE}>
             All
           </AppLink>
         }
@@ -211,46 +205,65 @@ export function RecentPayoutsTile({ enabled }: { enabled: boolean }) {
         payouts.length === 0 ? (
           <p className="text-small text-ink-subtle">
             None yet. Earnings are paid every Monday once enough is available.{" "}
-            <AppLink href={HOST_PATHS.payoutDetails} className="font-semibold underline">
+            <AppLink
+              href={HOST_PATHS.payoutDetails}
+              className="font-medium text-ink underline underline-offset-4"
+            >
               Payout details
             </AppLink>
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-hairline">
-            {payouts.map((payout) => (
-              <PayoutRow key={payout.id} payout={payout} />
-            ))}
+          <ul className="flex flex-col divide-y divide-hairline text-small">
+            {payouts.map((payout) => {
+              const status = payoutStatus(payout.status);
+              return (
+                <li key={payout.id} className="flex items-baseline justify-between gap-4 py-2">
+                  <span className="min-w-0">
+                    {formatDay(payout.createdAt)}
+                    <span
+                      className={status.tone === "danger" ? "block text-danger" : "block text-ink-subtle"}
+                    >
+                      {status.label}
+                    </span>
+                  </span>
+                  <span className="font-medium tabular">{formatMoney(payout.netPaise)}</span>
+                </li>
+              );
+            })}
           </ul>
         )
       ) : (
         <div role="status" aria-label="Loading your payouts" className="flex flex-col gap-2 py-2">
-          <SkeletonLine size="card" width="w-3/4" />
+          <SkeletonLine size="small" width="w-3/4" />
           <SkeletonLine size="small" width="w-1/2" />
         </div>
       )}
-    </Tile>
+    </section>
   );
 }
 
 /** Help, small (ADR 0058): the Windows app, what to do when something's wrong, and writing to us. */
-export function HelpTile({ className }: { className?: string }) {
+export function HelpTile() {
   const links = [
     { href: HOST_PATHS.add, label: "Download the Windows app" },
     { href: siteLink(`${HELP_VIRTUALIZATION}other/`), label: "The app says virtualization is off" },
     { href: HOST_PATHS.help, label: "All help" },
   ];
   return (
-    <Tile as="section" aria-labelledby="help-title" className={cn("flex flex-col gap-1 xl:p-6", className)}>
+    <section aria-labelledby="help-title" className="flex flex-col gap-1">
       <SectionHeader id="help-title">Help</SectionHeader>
-      <ul className="flex flex-col divide-y divide-hairline">
+      <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
         {links.map((link) => (
           <li key={link.href}>
-            <AppLink href={link.href} className="flex min-h-touch items-center text-body hover:underline">
+            <AppLink
+              href={link.href}
+              className="flex min-h-10 items-center text-small underline-offset-4 hover:underline pointer-coarse:min-h-touch"
+            >
               {link.label}
             </AppLink>
           </li>
         ))}
       </ul>
-    </Tile>
+    </section>
   );
 }

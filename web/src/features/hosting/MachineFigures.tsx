@@ -1,9 +1,11 @@
+import { useNow } from "@/lib/clock";
+import { formatMinutes } from "@/lib/hosting";
 import { Star } from "lucide-react";
 import { useTelemetry, type Host } from "@/api/hosting";
 import { Money } from "@/components/ui/Money";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
-import { Elapsed, RelativeTime } from "@/components/ui/Time";
+import { RelativeTime } from "@/components/ui/Time";
 import { COMMISSION_PERCENT, reliabilityLowers, reliabilityWord } from "@/lib/hosting";
 import { gpuName, gigabytes } from "@/lib/gpu";
 import { INTERNET_LINE, otherLinuxLine, uploadLine } from "@/lib/machine-privacy";
@@ -20,8 +22,9 @@ export function GpuLine({ host }: { host: Host }) {
   const hour = telemetry.data?.lastHour ?? [];
   const peak = Math.max(0, ...hour.flatMap((point) => point.gpus.map((r) => r.tempC)));
   return (
-    <Tile as="section" aria-label="Your GPU" className="flex min-h-18 flex-col gap-1">
-      <p className="text-section">
+    <Tile as="section" aria-label="Your GPU" className="flex min-h-18 flex-col gap-2">
+      <h2 className="text-small font-medium text-ink-subtle">Graphics</h2>
+      <p className="text-card font-semibold">
         {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "No GPU reported yet"}
       </p>
       {/* Two lines are always kept for the reading, which can wrap on a phone, so it arriving moves nothing. */}
@@ -112,6 +115,7 @@ export function ReliabilityLine({ host }: { host: Host }) {
  */
 export function RightNow({ host }: { host: Host }) {
   const session = host.currentSession;
+  const now = useNow("half-minute");
   return (
     <Tile
       as="section"
@@ -119,13 +123,14 @@ export function RightNow({ host }: { host: Host }) {
       className="flex flex-col gap-2"
       data-state={session ? "running" : "idle"}
     >
-      <h2 id="right-now" className="text-small font-semibold text-ink-subtle">
+      <h2 id="right-now" className="text-small font-medium text-ink-subtle">
         Right now
       </h2>
       {session ? (
         <>
           <p className="text-card font-semibold">
-            {session.runningLabel} · <Elapsed from={session.startedAt} />
+            {session.runningLabel} ·{" "}
+            {formatMinutes(Math.max(0, Math.floor((now - Date.parse(session.startedAt)) / 60_000)))}
           </p>
           <Money paise={session.earnedSoFarPaise} className="block text-title" />
           <p className="text-small text-ink-subtle">earned so far · you keep {100 - COMMISSION_PERCENT}%</p>
@@ -146,7 +151,8 @@ export function RightNow({ host }: { host: Host }) {
  */
 export function PrivacyLine({ host }: { host: Host }) {
   return (
-    <div className="flex flex-col gap-1 text-small text-ink-subtle">
+    <div className="flex flex-col gap-1 p-4 text-small text-ink-subtle">
+      <h2 className="font-medium text-ink">What a job can use</h2>
       <p>{uploadLine(host.uploadCapKbps)}</p>
       <p>{INTERNET_LINE}</p>
       {host.otherLinuxApps ? <p>{otherLinuxLine(host.otherLinuxApps)}</p> : null}

@@ -3,7 +3,6 @@ import { useEarnings, useTelemetry, type Host } from "@/api/hosting";
 import { DataCell, DataRow, DataTable, type Column } from "@/components/ui/DataTable";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { RelativeTime } from "@/components/ui/Time";
-import { Tile } from "@/components/ui/Tile";
 import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { gigabytes, gpuName } from "@/lib/gpu";
@@ -12,14 +11,17 @@ import { formatMoney } from "@/lib/money";
 import { laptopPath } from "@/sites/host/paths";
 import { PauseSwitch } from "../PauseSwitch";
 
+/** The GPU and what it's doing now give way below 1200 px, where the laptop's own screen says them. */
+const WIDE = "hidden xl:table-cell";
 const COLUMNS: readonly Column[] = [
   { label: "Laptop" },
-  { label: "Status", width: "w-56" },
-  { label: "GPU now", width: "w-36", wide: true },
-  { label: "Price an hour", numeric: true, width: "w-32" },
-  { label: "Rating", numeric: true, width: "w-24", wide: true },
-  { label: "Earned in all", numeric: true, width: "w-32", wide: true },
-  { label: "Takes new sessions", width: "w-40", numeric: true },
+  { label: "GPU", width: cn("w-48", WIDE) },
+  { label: "Status", width: "w-1/4" },
+  { label: "GPU now", width: "w-24 roomy" },
+  { label: "Price an hour", numeric: true, width: "w-24" },
+  { label: "Rating", numeric: true, width: "w-16", wide: true },
+  { label: "Earned in all", numeric: true, width: "w-24", wide: true },
+  { label: "Takes new sessions", width: "w-32", numeric: true },
 ];
 
 /**
@@ -29,57 +31,55 @@ const COLUMNS: readonly Column[] = [
 export function LaptopTable({
   machines,
   enabled,
-  className,
 }: {
   machines: Host[];
   /** Whether the earnings may be asked for yet: after the screen's first paint. */
   enabled: boolean;
-  className?: string;
 }) {
   const earnings = useEarnings(false, enabled);
   const earned = new Map(
     earnings.data?.pages[0]?.machines.map((machine) => [machine.hostId, machine.earnedPaise]),
   );
   return (
-    <Tile className={cn("px-6 py-2", className)}>
-      <DataTable caption="Your laptops" columns={COLUMNS}>
-        {machines.map((host) => (
-          <LaptopRow key={host.id} host={host} earned={earned.get(host.id)} />
-        ))}
-      </DataTable>
-    </Tile>
+    <DataTable fixed caption="Your laptops" columns={COLUMNS}>
+      {machines.map((host) => (
+        <LaptopRow key={host.id} host={host} earned={earned.get(host.id)} />
+      ))}
+    </DataTable>
   );
 }
 
 /**
  * The table before the laptops arrive: its headings and two rows of the same height (most hosts have one or two), so
- * the cards under it stay put when they come.
+ * what's under it stays put when they come.
  */
-export function LaptopTableSkeleton({ className }: { className?: string }) {
+export function LaptopTableSkeleton() {
   return (
-    <Tile className={cn("px-6 py-2", className)}>
-      <span role="status" aria-label="Loading your laptops" className="sr-only" />
-      <DataTable caption="Your laptops" columns={COLUMNS}>
+    <div role="status" aria-label="Loading your laptops">
+      <DataTable fixed caption="Your laptops" columns={COLUMNS}>
         {[0, 1].map((row) => (
-          <DataRow key={row} className="h-16" aria-hidden="true">
+          <DataRow key={row} aria-hidden="true">
             <DataCell>
-              <span className="flex flex-col gap-1">
-                <SkeletonLine size="body" width="w-32" />
-                <SkeletonLine size="caption" width="w-40" />
-              </span>
+              <SkeletonLine size="small" width="w-32" />
+            </DataCell>
+            <DataCell className={WIDE}>
+              <SkeletonLine size="small" width="w-32" />
             </DataCell>
             <DataCell>
               <SkeletonLine size="small" width="w-24" />
             </DataCell>
+            <DataCell className="roomy" />
+            <DataCell />
             <DataCell className="hidden md:table-cell" />
-            <DataCell numeric />
-            <DataCell numeric className="hidden md:table-cell" />
-            <DataCell numeric className="hidden md:table-cell" />
-            <DataCell numeric />
+            <DataCell className="hidden md:table-cell" />
+            <DataCell>
+              {/* The switch's height, which is the row's. */}
+              <div className="min-h-control pointer-coarse:min-h-touch" />
+            </DataCell>
           </DataRow>
         ))}
       </DataTable>
-    </Tile>
+    </div>
   );
 }
 
@@ -90,59 +90,61 @@ function LaptopRow({ host, earned }: { host: Host; earned: number | undefined })
   const gpu = host.gpus.find((candidate) => !candidate.gone);
   const reading = telemetry.data?.now?.gpus[0];
   return (
-    <DataRow className="h-16">
+    <DataRow>
       <DataCell>
         <Link
           href={laptopPath(host.id)}
           data-state={state.kind}
-          className="flex flex-col gap-1 hover:underline"
+          className="font-medium break-words text-ink underline-offset-4 hover:underline"
         >
-          <span className="text-body font-medium break-words text-ink">{host.name}</span>
-          <span className="text-caption text-ink-subtle tabular">
-            {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "No GPU reported yet"}
-          </span>
+          {host.name}
         </Link>
       </DataCell>
+      <DataCell className={cn(WIDE, "whitespace-nowrap text-ink-subtle tabular")}>
+        {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "Not reported yet"}
+      </DataCell>
       <DataCell>
-        <span className="flex flex-col gap-1">
-          <span className="flex items-center gap-2 font-medium text-ink">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-2 shrink-0 rounded-full",
-                state.kind === "running"
-                  ? "bg-live motion-safe:animate-pulse"
-                  : state.active
-                    ? "bg-live"
-                    : "bg-control",
-              )}
-            />
-            {state.kind === "paused" ? state.detail : state.label}
-          </span>
-          <span className="text-caption text-ink-subtle">
-            {host.currentSession ? (
-              `Earning ${formatMoney(host.currentSession.earnedSoFarPaise)} so far`
-            ) : host.online && host.onlineSince ? (
-              <>
-                Online for <RelativeTime value={host.onlineSince} />
-              </>
-            ) : host.lastSeenAt ? (
-              <>
-                Last seen <RelativeTime value={host.lastSeenAt} />
-              </>
-            ) : (
-              "Never connected"
+        <span className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              state.kind === "running"
+                ? "bg-live motion-safe:animate-pulse"
+                : state.active
+                  ? "bg-live"
+                  : "bg-control",
             )}
+          />
+          <span className="min-w-0">
+            <span className="text-ink">{state.kind === "paused" ? state.detail : state.label}</span>
+            <span className="text-ink-subtle tabular">
+              {host.currentSession ? (
+                <> · {formatMoney(host.currentSession.earnedSoFarPaise)} so far</>
+              ) : state.kind === "paused" ? null : host.online && host.onlineSince ? (
+                <>
+                  {" "}
+                  · since <RelativeTime value={host.onlineSince} />
+                </>
+              ) : host.lastSeenAt ? (
+                <>
+                  {" "}
+                  · last seen <RelativeTime value={host.lastSeenAt} />
+                </>
+              ) : (
+                " · never connected"
+              )}
+            </span>
           </span>
         </span>
       </DataCell>
-      <DataCell className="hidden text-ink-subtle tabular md:table-cell">
+      <DataCell className="roomy text-ink-subtle tabular">
         {reading ? `${reading.tempC}°C · ${reading.utilPct}%` : "—"}
       </DataCell>
       <DataCell numeric className="text-ink">
         {host.listing ? formatMoney(host.listing.pricePerHour) : "—"}
       </DataCell>
-      <DataCell numeric className="hidden text-ink tabular md:table-cell">
+      <DataCell numeric className="hidden text-ink md:table-cell">
         {/* The rating comes with the laptop, from 5 ratings (ADR 0028); under that, a dash. */}
         {host.rating?.averageStars.toFixed(1) ?? "—"}
       </DataCell>

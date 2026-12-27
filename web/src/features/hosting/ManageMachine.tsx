@@ -4,7 +4,6 @@ import { useLocation } from "wouter";
 import { useRemove, useRename, type Host } from "@/api/hosting";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { Tile } from "@/components/ui/Tile";
 import { Field } from "@/components/ui/Field";
 import { cn } from "@/lib/cn";
 import { problemMessage } from "@/lib/problems";
@@ -37,26 +36,29 @@ export function ManageMachine({ host }: { host: Host }) {
         : undefined;
 
   return (
-    <section aria-label="Rename or remove" className="flex flex-col gap-2">
+    <section aria-label="Rename or remove" className="flex flex-col">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         data-testid="manage"
-        className="tile-motion flex min-h-18 w-full items-center gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-4 text-start"
+        className="tile-motion flex w-full items-center gap-4 bg-surface-1 px-4 py-2 text-start"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-body font-semibold">Rename or remove</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-body font-medium">Rename or remove</span>
           <span className="text-small text-ink-subtle">Removing it stops all new sessions</span>
         </span>
         <ChevronRight
           aria-hidden="true"
-          className={cn("size-5 shrink-0 transition-transform duration-press", open && "rotate-90")}
+          className={cn(
+            "size-4 shrink-0 text-ink-subtle transition-transform duration-press",
+            open && "rotate-90",
+          )}
           strokeWidth={2}
         />
       </button>
       {open && (
-        <Tile as="div" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 border-t border-hairline p-4">
           <form
             className="flex flex-col gap-2"
             onSubmit={(event) => {
@@ -82,21 +84,26 @@ export function ManageMachine({ host }: { host: Host }) {
             {rename.isError && <Banner tone="danger">{problemMessage(rename.error)}</Banner>}
             <Button
               type="submit"
-              variant="ghost"
+              variant="secondary"
               busy={rename.isPending}
               disabled={problem !== undefined || trimmed === host.name}
               why={problem ?? "That's its name already."}
-              className="self-start"
+              className="self-end"
             >
               Save name
             </Button>
           </form>
-          <div className="flex flex-col gap-2 border-t border-hairline pt-4">
-            <Button variant="ghost" block onClick={() => setAsking(true)} data-testid="remove">
+          <div className="flex flex-col items-start border-t border-hairline pt-4">
+            <Button
+              variant="danger"
+              className="btn-start"
+              onClick={() => setAsking(true)}
+              data-testid="remove"
+            >
               Remove this laptop
             </Button>
           </div>
-        </Tile>
+        </div>
       )}
       {asking && (
         <Suspense fallback={null}>

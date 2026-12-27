@@ -10,14 +10,14 @@ import {
   type HostLink,
 } from "@/api/hosting";
 import { ApiError } from "@/api/errors";
-import { FRAME, GRID } from "@/components/shell/Layout";
+import { FIT_FRAME } from "@/components/shell/Layout";
 import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Money } from "@/components/ui/Money";
 import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/States";
-import { Tile, TileLabel } from "@/components/ui/Tile";
+import { Tile } from "@/components/ui/Tile";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/clock";
@@ -47,16 +47,22 @@ export function LinkApproval({ id }: { id: string }) {
 
   const left = <Machine link={link.data} />;
   return (
-    <div className={cn(FRAME, GRID, "items-start pt-2 pb-10 md:pt-4")}>
-      <div className="col-span-6 xl:col-span-5">{left}</div>
-      <div className="col-span-6 xl:col-span-7">
-        {link.data ? (
-          <Answer link={link.data} />
-        ) : link.isError ? (
-          <LinkError error={link.error} retry={() => void link.refetch()} retrying={link.isFetching} />
-        ) : (
-          <AnswerSkeleton />
-        )}
+    <div className={cn(FIT_FRAME, "flex flex-col gap-6")}>
+      <div className="flex flex-col gap-1">
+        <PageTitle id="link-title">Link this laptop to your account?</PageTitle>
+        <p className="text-small text-ink-subtle">Check it&apos;s yours, name it, and approve its price.</p>
+      </div>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <div className="min-w-0">{left}</div>
+        <div className="min-w-0">
+          {link.data ? (
+            <Answer link={link.data} />
+          ) : link.isError ? (
+            <LinkError error={link.error} retry={() => void link.refetch()} retrying={link.isFetching} />
+          ) : (
+            <AnswerSkeleton />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -72,20 +78,16 @@ function Machine({ link }: { link: HostLink | undefined }) {
   const left = link?.state === "pending" ? formatCountdown(link.expiresAt, now) : null;
   return (
     <Tile
-      tone="raised"
-      size="lg"
       as="section"
-      aria-labelledby="link-title"
+      aria-labelledby="asking-title"
       aria-busy={link === undefined}
       className="flex flex-col gap-4"
     >
-      <TileLabel>A laptop is asking to be linked</TileLabel>
-      <PageTitle variant="panel" id="link-title">
-        Link this laptop to your account?
-      </PageTitle>
+      <h2 id="asking-title" className="text-section">
+        The laptop asking
+      </h2>
       <KeyValueList
         layout="split"
-        size="body"
         divided
         items={[
           ["Laptop", shown(link?.machineName)],
@@ -98,14 +100,14 @@ function Machine({ link }: { link: HostLink | undefined }) {
           ["App version", shown(link?.agentVersion)],
         ]}
       />
-      <p className="min-h-10 text-small text-ink-subtle" aria-live="off">
+      <p className="min-h-5 text-small text-ink-subtle" aria-live="off">
         {link === undefined
           ? ""
           : link.state === "pending"
             ? left
-              ? `Expires in ${left}. Only approve it if you started this on your own laptop.`
+              ? `Expires in ${left}.`
               : "This link has just expired."
-            : "Only approve a link you started on your own laptop."}
+            : ""}
       </p>
     </Tile>
   );
@@ -113,12 +115,12 @@ function Machine({ link }: { link: HostLink | undefined }) {
 
 /** A value, or its place held at its size while the link loads. */
 function shown(value: string | undefined) {
-  return value ?? <Skeleton className="skeleton block h-6 w-32" />;
+  return value ?? <Skeleton className="ms-auto block h-5 w-32" />;
 }
 
 function AnswerSkeleton() {
   return (
-    <Tile size="lg" className="flex flex-col gap-4" role="status" aria-label="Loading this link">
+    <Tile className="flex flex-col gap-4" role="status" aria-label="Loading this link">
       <Skeleton className="h-10 pointer-coarse:h-touch" />
       <Skeleton className="h-24" />
       <Skeleton className="h-10 pointer-coarse:h-touch" />
@@ -129,7 +131,7 @@ function AnswerSkeleton() {
 function LinkError({ error, retry, retrying }: { error: unknown; retry: () => void; retrying: boolean }) {
   const gone = error instanceof ApiError && error.status === 404;
   return gone ? (
-    <Tile size="lg" className="flex flex-col gap-2" data-testid="missing">
+    <Tile className="flex flex-col gap-2" data-testid="missing">
       <h2 className="text-section">We can&apos;t find that link</h2>
       <p className="text-body text-ink-subtle">
         It may be for another account, or the address is wrong. Start again from the app on your laptop.
@@ -147,7 +149,7 @@ function Answer({ link }: { link: HostLink }) {
       return <Done link={link} />;
     case "denied":
       return (
-        <Tile size="lg" className="flex flex-col gap-2" data-testid="denied">
+        <Tile className="flex flex-col gap-2" data-testid="denied">
           <h2 className="text-section">Nothing was linked</h2>
           <p className="text-body text-ink-subtle">
             This link was turned down. If that was a mistake, start again from the app on your laptop.
@@ -156,7 +158,7 @@ function Answer({ link }: { link: HostLink }) {
       );
     case "expired":
       return (
-        <Tile size="lg" className="flex flex-col gap-2" data-testid="expired">
+        <Tile className="flex flex-col gap-2" data-testid="expired">
           <h2 className="text-section">This link has expired</h2>
           <p className="text-body text-ink-subtle">
             Links last 10 minutes. Start again from the app on your laptop.
@@ -188,7 +190,7 @@ function Approve({ link }: { link: HostLink }) {
   const ready = nameError === undefined && draft.valid && price !== null;
 
   return (
-    <Tile size="lg" as="section" aria-labelledby="approve-title" className="flex flex-col gap-4">
+    <Tile as="section" aria-labelledby="approve-title" className="flex flex-col gap-4">
       <h2 id="approve-title" className="text-section">
         Name it, check the price, and approve
       </h2>
@@ -219,7 +221,7 @@ function Approve({ link }: { link: HostLink }) {
             approve.reset();
           }}
         />
-        <div className="flex flex-col gap-2 rounded-control bg-surface-2 px-4 py-4">
+        <div className="flex flex-col gap-1 border-y border-hairline py-4">
           <p className="min-h-12 text-body md:min-h-6" role="status" data-testid="earn">
             {earn === null || price === null ? (
               <span className="block w-full">
@@ -256,11 +258,18 @@ function Approve({ link }: { link: HostLink }) {
         )}
         {approve.isError && <Banner tone="danger">{problemMessage(approve.error)}</Banner>}
         {deny.isError && <Banner tone="danger">{problemMessage(deny.error)}</Banner>}
-        <div className="flex flex-col items-center gap-2">
+        <p className="text-small text-ink">Only approve it if you started this on your own laptop.</p>
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:justify-end">
+          <Button
+            variant="secondary"
+            disabled={approve.isPending || deny.isPending}
+            onClick={() => deny.mutate()}
+            data-testid="deny"
+          >
+            This isn&apos;t my laptop
+          </Button>
           <Button
             type="submit"
-            large
-            block
             busy={approve.isPending}
             disabled={!ready || deny.isPending}
             why={
@@ -271,15 +280,6 @@ function Approve({ link }: { link: HostLink }) {
           >
             Approve and start earning
           </Button>
-          <button
-            type="button"
-            className="min-h-touch text-small font-semibold text-ink-subtle underline underline-offset-4 hover:text-ink"
-            disabled={approve.isPending || deny.isPending}
-            onClick={() => deny.mutate()}
-            data-testid="deny"
-          >
-            This isn&apos;t my laptop
-          </button>
         </div>
       </form>
     </Tile>
@@ -289,7 +289,7 @@ function Approve({ link }: { link: HostLink }) {
 /** Approved. While new laptops are checked first, it says so. */
 function Done({ link }: { link: HostLink }) {
   return (
-    <Tile size="lg" as="section" aria-labelledby="linked-title" className="flex flex-col gap-4">
+    <Tile as="section" aria-labelledby="linked-title" className="flex flex-col gap-4">
       <h2 id="linked-title" className="text-title">
         Linked
       </h2>

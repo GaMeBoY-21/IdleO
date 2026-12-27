@@ -26,7 +26,6 @@ export function PauseSwitch({
     <Switch
       label={compact ? "" : "Takes new sessions"}
       aria-label={`${host.name} takes new sessions`}
-      bare={compact}
       checked={!host.paused}
       disabled={busy}
       aria-busy={busy || undefined}

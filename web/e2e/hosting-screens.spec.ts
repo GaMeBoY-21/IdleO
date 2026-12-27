@@ -73,10 +73,10 @@ test.describe("the Hosting tab", () => {
     // The days' bars on a phone, the weeks' on a laptop.
     await expect(week.getByRole("list")).toBeVisible();
     if (onPhone(info)) {
-      await expect(week).toContainText(words("in total · payouts start with the paid pilot"));
+      await expect(week).toContainText(words("in total"));
     } else {
       // The laptop's home (ADR 0058): pending, the next payout, 8 weeks, the demand, the score and the payouts.
-      await expect(week).toContainText(words("in total ·"));
+      await expect(week).toContainText(words("in total"));
       await expect(shownLink(page, "/payouts/")).toBeVisible();
       await expect(region(page, "demand-title")).toContainText(
         words(
@@ -143,11 +143,11 @@ test.describe("the Hosting tab", () => {
       },
     });
     await expect(laptop(page, hosting.hostIdle)).toHaveAttribute("data-state", "idle");
-    await expect(laptop(page, hosting.hostIdle)).toContainText(words("RTX 4080 Laptop · 12 GB"));
     await expect(laptop(page, hosting.hostOffline)).toHaveAttribute("data-state", "offline");
     // On a phone each row says what it can't do yet, in words; on a laptop the table's status says which state.
     const rowOf = (host: { id: string }) =>
       onPhone(info) ? laptop(page, host) : page.locator("tr", { has: laptop(page, host) });
+    await expect(rowOf(hosting.hostIdle)).toContainText(words("RTX 4080 Laptop · 12 GB"));
     await expect(rowOf(hosting.hostUpdate)).toContainText(
       words(onPhone(info) ? "Update the host app to get work" : "Update needed"),
     );
@@ -212,7 +212,7 @@ test.describe("one laptop", () => {
     await expect(page.getByTestId("machine-chip")).toHaveAttribute("data-state", "running");
     // What 23 renters rated it, as a figure and never who (ADR 0028).
     // A screen reader hears "Rated 4.6 out of 5 from 20+ ratings"; the screen shows the star, 4.6 and the count.
-    await expect(page.getByText(words(/4\.6 out of 5 from 20\+ ratings/))).toBeVisible();
+    await expect(page.getByText(words(/4\.6 out of 5 from 20\+ ratings/)).first()).toBeVisible();
     await expect(page.getByText(words("No ratings yet"))).toHaveCount(0);
     // Its card: five rows of stars and the tags tapped most, each rounded down to fives, never one renter's.
     const ratings = region(page, "ratings-title");
@@ -358,8 +358,8 @@ test.describe("one laptop", () => {
 
   test("paused: when it ends, and Resume", async ({ page }, info) => {
     await open(page, at(hosting.hostPaused));
-    // Too few ratings to show an average, in the summary and in the card.
-    await expect(page.getByText(words("No ratings yet"))).toHaveCount(2);
+    // Too few ratings to show an average: in the card, and in a phone's summary.
+    await expect(page.getByText(words("No ratings yet"))).toHaveCount(onPhone(info) ? 2 : 1);
     await expect(region(page, "ratings-title").locator("li")).toHaveCount(0);
     // No speed check has reached the server yet for this one.
     await expect(page.getByText(words(/Jobs use a little of your upload/))).toBeVisible();
@@ -503,7 +503,7 @@ test.describe("price and limits", () => {
     await expect(page.getByText(words(/Other RTX 4080 Laptops charge ₹9\.00–12\.00 an hour/))).toBeVisible();
     await expect(page.locator('input[type="range"]')).toHaveValue("85");
     await expect(page.locator('[name="keepFree"]')).toHaveValue("20");
-    await expect(page.getByText(words("One session at a time, so your laptop stays usable."))).toBeVisible();
+    await expect(page.getByText(words(/One runs at a time, so your laptop stays usable/))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "price");
   });
@@ -564,12 +564,13 @@ test.describe("sessions it ran", () => {
 
   test("what ran, how long, what it earned and how it ended, never who for", async ({ page }, info) => {
     await open(page, at(hosting.hostRunning));
-    const rows = page.getByRole("main").getByRole("listitem");
-    await expect(rows.first()).toContainText(words("Fine-tuning · 18 min"));
+    const rows = page.getByRole("main").locator("tr[data-state]");
+    await expect(rows.first()).toContainText(words("Fine-tuning"));
+    await expect(rows.first()).toContainText(words("18 min"));
     await expect(rows.first()).toHaveAttribute("data-state", "running");
     // What was given back for lost time: money, word for word.
-    await expect(page.locator('li[data-state="lost"]')).toContainText(words("Lost, ₹0.57 given back"));
-    await expect(page.locator('li[data-state="failed"]')).toBeVisible();
+    await expect(page.locator('tr[data-state="lost"]')).toContainText(words("Lost, ₹0.57 given back"));
+    await expect(page.locator('tr[data-state="failed"]')).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "host-sessions");
   });
@@ -605,8 +606,8 @@ test.describe("earnings", () => {
     ).toBeVisible();
     await expect(region(page, "weeks-title").getByRole("list")).toBeVisible();
     await expect(page.getByTestId("totals")).toBeVisible();
-    await expect(page.locator('li[data-kind="lost_minutes_refunded"]').first()).toBeVisible();
-    await expect(page.getByTestId("totals").getByRole("list")).toContainText(
+    await expect(page.locator('tr[data-kind="lost_minutes_refunded"]').first()).toBeVisible();
+    await expect(region(page, "each-title").getByRole("list")).toContainText(
       words(`${hosting.GONE.name} (removed)`),
     );
     await expectAccessible(page);
@@ -615,14 +616,14 @@ test.describe("earnings", () => {
 
   test("a refund to a renter is a line of its own, and a held session says so", async ({ page }, info) => {
     await open(page, "/earnings/", { "/v1/earnings": { json: hosting.withReportRefund() } });
-    const refund = page.locator('li[data-kind="refunded_to_renter"]');
+    const refund = page.locator('tr[data-kind="refunded_to_renter"]');
     await expect(refund).toHaveCount(1);
     // Only the host's part of the refund: the platform's commission was spent first.
     await expect(refund).toContainText(
       words(`Taken back −₹0.${String(trust.REFUND_SPLIT.fromHost).padStart(2, "0")}`),
     );
     await expect(refund).not.toHaveAttribute("data-held");
-    const held = page.locator("li[data-held]");
+    const held = page.locator("tr[data-held]");
     await expect(held.first()).toContainText(words("Held from payout while a report is open"));
     // Never who reported it, or why.
     await expect(page.locator("main")).not.toContainText(words(/Ravi|wrong output/i));
@@ -656,7 +657,7 @@ test.describe("payouts", () => {
   }, info) => {
     await open(page, "/payouts/");
     await expect(region(page, "payouts-title")).toBeVisible();
-    await expect(region(page, "payout-history-title").locator('li[data-state="failed"]')).toBeVisible();
+    await expect(region(page, "payout-history-title").locator('tr[data-state="failed"]')).toBeVisible();
     await expect(region(page, "where-title")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "payouts");
@@ -719,17 +720,19 @@ test.describe("adding a laptop", () => {
   test("is a download and an approval, never a code", async ({ page }, info) => {
     await open(page, "/add/");
     // The three steps, a download and an approval, never a code: the words are the point.
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
+    await expect(page.getByTestId("steps").getByRole("listitem")).toHaveText([
       words(/Download the IdleO app for Windows/),
       words(/Open it: it sets everything up/),
       words(/Approve the link in your browser/),
     ]);
     // No release yet, so there's no download to offer.
-    await expect(page.getByTestId("coming-soon")).toBeDisabled();
+    await expect(page.getByTestId("coming-soon")).toBeVisible();
     await expect(setup(page)).toHaveCount(0);
-    await expect(
-      page.getByText(words("Windows 10 or 11 · NVIDIA RTX graphics with 8 GB or more · 60 GB free")),
-    ).toBeVisible();
+    await expect(region(page, "needs-title").getByRole("definition")).toHaveText([
+      words("Windows 10 or 11"),
+      words("NVIDIA RTX graphics with 8 GB or more"),
+      words("60 GB free"),
+    ]);
     await expect(page.getByText(words("idleo-agent link"))).toBeVisible();
     await expect(page.getByText(words(/enrolment code|one-time code|countdown/i))).toHaveCount(0);
     await expectAccessible(page);
@@ -751,7 +754,7 @@ test.describe("linking a laptop", () => {
 
   test("asks which laptop, with the price already there", async ({ page }, info) => {
     await open(page, at);
-    await expect(region(page, "link-title")).toBeVisible();
+    await expect(region(page, "asking-title")).toBeVisible();
     await expect(page.getByText(hosting.hostLink.machineName, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(words("RTX 4080 Laptop · 12 GB"))).toBeVisible();
     await expect(page.getByText(words(/Expires in 09:/))).toBeVisible();

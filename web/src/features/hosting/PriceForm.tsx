@@ -1,5 +1,5 @@
 import { Minus, Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { KeyValueList } from "@/components/ui/KeyValues";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { usePriceBand, useSaveListing, type Host, type Listing, type PriceBand } from "@/api/hosting";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Money } from "@/components/ui/Money";
 import { SkeletonLine } from "@/components/ui/Skeleton";
-import { Tile } from "@/components/ui/Tile";
 import { gpuName } from "@/lib/gpu";
 import {
   KEEP_FREE_MAX,
@@ -75,7 +74,7 @@ export function useListingDraft(
 
 export type ListingDraft = ReturnType<typeof useListingDraft>;
 
-/** The price, the temperature limit and the disk to keep free, as three tiles. */
+/** The price, the temperature limit and the disk to keep free, as three parts of one frame. */
 export function ListingFields({
   draft,
   band,
@@ -100,52 +99,76 @@ export function ListingFields({
   const { keep, fee } = price === null ? { keep: 0, fee: 0 } : youKeep(price);
   const gstPercent = band.data?.gstPercent ?? 0;
   return (
-    <>
-      <Tile as="section" aria-labelledby="price-title" className="flex flex-col gap-4">
-        <h2 id="price-title" className="text-small font-semibold text-ink-subtle">
-          Your price per hour, charged by the minute
-        </h2>
-        <div className="flex items-center justify-between gap-4">
-          <Button
-            variant="ghost"
-            aria-label={`Lower the price by ${stepLabel}`}
-            data-testid="lower"
-            className="size-14 shrink-0 rounded-full p-0"
-            disabled={price === null || price <= steps.step}
-            onClick={() => price !== null && change({ price: stepPrice(price, -1, steps) })}
-          >
-            <Minus aria-hidden="true" className="size-5" strokeWidth={2} />
-          </Button>
-          <output
-            aria-live="polite"
-            className="block min-w-0 flex-1 text-center text-hero tabular md:text-timer"
-          >
-            {price === null ? (
-              <span role="status" aria-label="Looking up the price" className="mx-auto block w-full">
-                <SkeletonLine size="hero" md="timer" width="w-full" />
-              </span>
+    <div className="stack">
+      <section aria-labelledby="price-title" className="price-parts p-4">
+        <div className="flex flex-col gap-2">
+          <h2 id="price-title" className="text-small font-medium">
+            Your price per hour, charged by the minute
+          </h2>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              aria-label={`Lower the price by ${stepLabel}`}
+              data-testid="lower"
+              className="size-10 shrink-0 p-0 pointer-coarse:size-touch"
+              disabled={price === null || price <= steps.step}
+              onClick={() => price !== null && change({ price: stepPrice(price, -1, steps) })}
+            >
+              <Minus aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+            </Button>
+            <output aria-live="polite" className="block w-40 text-center text-hero tabular">
+              {price === null ? (
+                <span role="status" aria-label="Looking up the price" className="mx-auto block w-full">
+                  <SkeletonLine size="hero" width="w-full" />
+                </span>
+              ) : (
+                <>
+                  <span className="sr-only">Price: </span>
+                  <Money paise={price} />
+                  <span className="sr-only"> an hour</span>
+                </>
+              )}
+            </output>
+            <Button
+              variant="secondary"
+              aria-label={`Raise the price by ${stepLabel}`}
+              data-testid="raise"
+              className="size-10 shrink-0 p-0 pointer-coarse:size-touch"
+              disabled={price === null || price >= steps.max}
+              onClick={() => price !== null && change({ price: stepPrice(price, 1, steps) })}
+            >
+              <Plus aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+            </Button>
+          </div>
+          <p className="min-h-15 text-small md:min-h-10 text-ink-subtle" role="status">
+            {band.data ? (
+              band.data.sampleSize >= 3 ? (
+                <>
+                  Other {gpu ? `${gpuName(gpu.model)}s` : "GPUs like yours"} charge{" "}
+                  <span className="tabular">
+                    {formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)}
+                  </span>{" "}
+                  an hour. A lower price gets picked more often.
+                </>
+              ) : (
+                <>
+                  Hosts with a GPU like yours usually charge{" "}
+                  <span className="tabular">
+                    {formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)}
+                  </span>{" "}
+                  an hour. A lower price gets picked more often.
+                </>
+              )
+            ) : band.isError || draft.noBand ? (
+              "We suggest a price once the host app connects. Lower prices get picked more often."
             ) : (
-              <>
-                <span className="sr-only">Price: </span>
-                <Money paise={price} />
-                <span className="sr-only"> an hour</span>
-              </>
+              "Looking up what others charge…"
             )}
-          </output>
-          <Button
-            variant="ghost"
-            aria-label={`Raise the price by ${stepLabel}`}
-            data-testid="raise"
-            className="size-14 shrink-0 rounded-full p-0"
-            disabled={price === null || price >= steps.max}
-            onClick={() => price !== null && change({ price: stepPrice(price, 1, steps) })}
-          >
-            <Plus aria-hidden="true" className="size-5" strokeWidth={2} />
-          </Button>
+          </p>
         </div>
         <KeyValueList
           layout="split"
-          className="rounded-control bg-surface-2 px-4 py-4"
+          className="self-start border-hairline max-xl:border-t max-xl:pt-4"
           items={[
             [
               <span key="keep" className="font-semibold text-ink">
@@ -170,36 +193,11 @@ export function ListingFields({
             ],
           ]}
         />
-        <p className="min-h-15 text-small text-ink-subtle" role="status">
-          {band.data ? (
-            band.data.sampleSize >= 3 ? (
-              <>
-                Other {gpu ? gpuName(gpu.model) : "GPUs like yours"}s charge{" "}
-                <span className="tabular">
-                  {formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)}
-                </span>{" "}
-                an hour. A lower price gets picked more often.
-              </>
-            ) : (
-              <>
-                Hosts with a GPU like yours usually charge{" "}
-                <span className="tabular">
-                  {formatMoneyRange(band.data.lowPerHour, band.data.highPerHour)}
-                </span>{" "}
-                an hour. A lower price gets picked more often.
-              </>
-            )
-          ) : band.isError || draft.noBand ? (
-            "We suggest a price once the host app connects. Lower prices get picked more often."
-          ) : (
-            "Looking up what others charge…"
-          )}
-        </p>
-      </Tile>
+      </section>
 
-      <Tile as="section" aria-label="Temperature limit" className="flex flex-col gap-2">
+      <section aria-label="Temperature limit" className="flex flex-col gap-2 p-4">
         <div className="flex items-baseline justify-between gap-4">
-          <label htmlFor={`${tempId}-range`} className="text-small font-semibold">
+          <label htmlFor={`${tempId}-range`} className="text-small font-medium">
             Pause above this temperature
           </label>
           <output htmlFor={`${tempId}-range`} className="text-card font-semibold tabular">
@@ -214,7 +212,8 @@ export function ListingFields({
           step={1}
           value={temp}
           onChange={(event) => change({ temp: Number(event.target.value) })}
-          className="h-touch w-full accent-volt"
+          className="slider"
+          style={{ "--at": `${((temp - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * 100}%` } as CSSProperties}
           aria-describedby={`${tempId}-help`}
         />
         <div className="flex justify-between text-caption text-ink-subtle tabular" aria-hidden="true">
@@ -225,9 +224,9 @@ export function ListingFields({
           The session saves a checkpoint and pauses if your GPU gets hotter. Paused minutes aren&apos;t
           charged.
         </p>
-      </Tile>
+      </section>
 
-      <Tile as="section" aria-label="Disk to keep free" className="flex flex-col gap-2">
+      <section aria-label="Disk to keep free" className="price-parts p-4">
         <Field
           label="Keep free on my disk (GB)"
           name="keepFree"
@@ -235,12 +234,11 @@ export function ListingFields({
           value={keepFreeText}
           onChange={(event) => change({ keepFree: event.target.value })}
           error={keepFreeError}
-          hint="A session is only offered if its files fit beside this."
+          hint="A session is only offered if its files fit beside this. One runs at a time, so your laptop stays usable."
           autoComplete="off"
         />
-        <p className="text-small text-ink-subtle">One session at a time, so your laptop stays usable.</p>
-      </Tile>
-    </>
+      </section>
+    </div>
   );
 }
 
@@ -269,7 +267,7 @@ export function PriceForm({
   // nothing moves when they arrive.
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex max-w-form flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (draft.valid && price !== null && keepFree !== null) {
@@ -289,8 +287,7 @@ export function PriceForm({
       <Button
         type="submit"
         data-testid="save"
-        large
-        block
+        className="self-end max-md:w-full"
         busy={save.isPending}
         disabled={price === null || !draft.valid}
         why="Set a price and how much disk to keep free, as each field asks."

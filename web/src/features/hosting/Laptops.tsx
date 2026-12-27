@@ -1,21 +1,17 @@
-import { Link } from "wouter";
 import { useHosts } from "@/api/hosting";
-import { PageTitle } from "@/components/ui/Headers";
+import { PageHeader } from "@/components/ui/Headers";
 import { Page } from "@/components/shell/AppShell";
 import { FIT_FRAME } from "@/components/shell/Layout";
-import { buttonClasses } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 import { useWide } from "@/lib/media";
 import { useTitle } from "@/lib/title";
-import { HOST_PATHS } from "@/sites/host/paths";
 import { AddLink, Pitch } from "./Hosting";
-import { LaptopPitch } from "./laptop/LaptopHosting";
+import { AddButton, LaptopPitch } from "./laptop/LaptopHosting";
 import { LaptopTable, LaptopTableSkeleton } from "./laptop/LaptopTable";
 import { useAfterPaint } from "@/lib/after-first-screen";
-import { DemandTile, ScoreTile } from "./laptop/HomeCards";
-import { MachineRow } from "./MachineRow";
+import { OutlookStrip } from "./laptop/HomeCards";
+import { MachineCards, MachineCardsSkeleton } from "./MachineRow";
 
 /**
  * The host site's Laptops tab (ADR 0058): every laptop with its state, GPU, price and what it's doing, each opening its
@@ -31,7 +27,7 @@ export function Laptops() {
 
   if (machines?.length === 0) {
     return wide ? (
-      <LaptopPitch />
+      <LaptopPitch title="Laptops" />
     ) : (
       <Page title="Laptops">
         <Pitch />
@@ -49,42 +45,18 @@ export function Laptops() {
   if (wide) {
     return (
       <div className={cn(FIT_FRAME, "flex flex-col gap-6")}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <PageTitle>Laptops</PageTitle>
-          <Link href={HOST_PATHS.add} className={buttonClasses("primary", false, true)}>
-            Add a laptop
-          </Link>
-        </div>
+        <PageHeader title="Laptops" action={<AddButton />} />
         {since !== null && <StaleNotice updatedAt={since} />}
         {failed ||
           (machines ? <LaptopTable machines={machines} enabled={painted} /> : <LaptopTableSkeleton />)}
-        {!hosts.isError && machines && machines.length > 0 && (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
-            <DemandTile host={machines[0]} enabled={painted} className="xl:col-span-2 xl:h-host-panel" />
-            <ScoreTile host={machines[0]} className="xl:h-host-panel" />
-          </div>
-        )}
+        {!hosts.isError && machines && <OutlookStrip host={machines[0]} enabled={painted} payouts={false} />}
       </div>
     );
   }
   return (
     <Page title="Laptops">
       {since !== null && <StaleNotice updatedAt={since} />}
-      {failed ||
-        (machines ? (
-          <ul className="flex flex-col gap-2">
-            {machines.map((host) => (
-              <li key={host.id}>
-                <MachineRow host={host} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div role="status" aria-label="Loading your laptops" className="flex flex-col gap-2">
-            <Skeleton tile className="h-18 w-full" />
-            <Skeleton tile className="h-18 w-full" />
-          </div>
-        ))}
+      {failed || (machines ? <MachineCards hosts={machines} /> : <MachineCardsSkeleton />)}
       {machines && <AddLink />}
     </Page>
   );
