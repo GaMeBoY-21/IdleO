@@ -1,3 +1,4 @@
+import { Mail } from "lucide-react";
 import type { ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -96,6 +97,7 @@ export function EmailForm({
               data-testid="code-instead"
               onClick={() => void onInstead(typed())}
             >
+              <Mail aria-hidden="true" className="size-4" strokeWidth={1.75} />
               Email me a code
             </Button>
           )}

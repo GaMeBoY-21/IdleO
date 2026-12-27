@@ -11,10 +11,13 @@ import { siteLink } from "@/lib/site-links";
 export function SignInFrame({
   title,
   lede,
+  mark: done,
   children,
   back = false,
 }: {
   title: string;
+  /** What it came to, over the title: a tick. */
+  mark?: ReactNode;
   /** What the screen asks, or says, in a sentence under the title. */
   lede?: ReactNode;
   children?: ReactNode;
@@ -32,6 +35,7 @@ export function SignInFrame({
         <div>{mark}</div>
       )}
       <header>
+        {done}
         <PageTitle>{title}</PageTitle>
         {lede && <p>{lede}</p>}
       </header>

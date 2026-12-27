@@ -97,8 +97,8 @@ export function CodeForm({
       }}
     >
       <p className="text-small text-ink-subtle">
-        We sent a 6-digit code to <strong className="font-semibold break-all text-ink">{email}</strong>. It
-        works for 10 minutes. Not there? Check your spam folder.
+        We sent a 6-digit code to <strong className="font-semibold wrap-anywhere text-ink">{email}</strong>.
+        It works for 10 minutes. Not there? Check your spam folder.
       </p>
       {error && <Banner tone="danger">{error}</Banner>}
       <Field
@@ -112,7 +112,7 @@ export function CodeForm({
         error={codeError}
         onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
       />
-      <div className={large ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}>
+      <div className={large ? "code-buttons" : "flex flex-wrap gap-2"}>
         <Button
           type="submit"
           large={large}
@@ -123,7 +123,7 @@ export function CodeForm({
           {submit}
         </Button>
         <Button
-          variant="secondary"
+          variant={large ? "ghost" : "secondary"}
           large={large}
           block={large}
           data-testid="send-again"
@@ -131,7 +131,7 @@ export function CodeForm({
           disabled={wait > 0 || busy === "confirm"}
           onClick={() => void again()}
         >
-          {wait > 0 ? `Send a new code in ${wait} s` : "Send a new code"}
+          {wait > 0 ? `New code in ${wait} s` : "Send a new code"}
         </Button>
         {children}
       </div>

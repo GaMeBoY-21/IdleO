@@ -13,20 +13,17 @@ export function Unlock() {
   return (
     <Page title={nav.locked.title}>
       <Tile as="section" aria-labelledby="unlock-title" className="flex max-w-card flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="unlock-title" className="text-section">
-            Enter an invite code for {nav.side}
-          </h2>
-          <p className="max-w-prose text-body text-ink-subtle">{nav.locked.body}</p>
-        </div>
+        <h2 id="unlock-title" className="text-section">
+          {nav.locked.body}
+        </h2>
         {/* The account it answers with has this side, so the screen behind this page draws at once. */}
-        <CodeForm label={`Unlock ${nav.side}`} onDone={() => undefined} />
+        <CodeForm row label={`Unlock ${nav.side}`} onDone={() => undefined} />
         <p className="text-small text-ink-subtle">
-          Don&apos;t have a code? Ask the person who invited you. Meanwhile,{" "}
+          Don&apos;t have a code? Ask the person who invited you. Meanwhile, you can{" "}
           <a href={nav.otherSite.href} className="font-semibold underline">
             {nav.otherSite.label.replace(/^./, (first) => first.toLowerCase())}
-          </a>{" "}
-          on your other side.
+          </a>
+          .
         </p>
       </Tile>
     </Page>

@@ -340,19 +340,26 @@ test.describe("approving a CLI sign-in", () => {
     await capture(page, info, "cli-login-error");
   });
 
-  test("an approval the server refuses is said in words, and can be tried again", async ({ page }, info) => {
+  test("an approval that fails can be tried again; one that came too late has ended", async ({
+    page,
+  }, info) => {
+    let late = false;
     await fakeApi(
       page,
-      login({ "/v1/cli-logins/[^/]+/approve": { status: 400, problem: "cli-login-expired" } }),
+      login({
+        "/v1/cli-logins/[^/]+/approve": () =>
+          late ? { status: 400, problem: "cli-login-expired" } : { status: 503 },
+      }),
     );
     await signIn(page, "asha", `/cli-login/?code=${CODE}`);
     await page.getByTestId("approve").click();
-    await expect(page.getByRole("alert")).toHaveText(
-      words("That sign-in link has expired or was already used. Run idleo login again."),
-    );
-    await expect(page.getByTestId("approve")).toBeVisible();
+    await expect(page.getByRole("alert")).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "cli-login-refused");
+    late = true;
+    await page.getByTestId("approve").click();
+    await expect(page.getByTestId("ended")).toContainText(words("Run idleo login again"));
+    await expect(page.getByTestId("approve")).toHaveCount(0);
   });
 
   test("without a code, says how to get one", async ({ page }) => {

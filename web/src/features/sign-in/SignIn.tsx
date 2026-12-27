@@ -174,7 +174,7 @@ export function SignIn() {
   const byPhone = PHONE && codeFor !== "forgot" && check !== "email" && (
     <Button variant="secondary" large block onClick={() => setPhone(true)}>
       <Smartphone aria-hidden="true" className="size-4" strokeWidth={1.75} />
-      Phone number
+      Text me a code
     </Button>
   );
   const nextPart = next === null ? "" : `next=${encodeURIComponent(next)}`;

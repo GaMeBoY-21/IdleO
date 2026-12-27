@@ -16,14 +16,11 @@ export function NextPayoutChip() {
     ? `${nextPayoutDay(summary, formatDayMonth)}${summary.payablePaise > 0 ? ` · ${formatMoney(summary.payablePaise)}` : ""}`
     : "";
   return (
-    <AppLink
-      href={HOST_PATHS.payouts}
-      className="flex min-h-control items-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink-muted transition-colors duration-press hover:bg-surface-2 hover:text-ink"
-    >
-      <Landmark aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
+    <AppLink href={HOST_PATHS.payouts} className="credit-chip payout-chip">
+      {text && <Landmark aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />}
       {/* On a tablet the bar needs the room: read out, not shown. */}
-      <span className="text-ink-subtle max-xl:sr-only">Next payout</span>
-      <span className="min-w-payout tabular text-ink">{text}</span>
+      <span className={text ? "text-ink-subtle max-xl:sr-only" : "sr-only"}>Next payout</span>
+      <span className="tabular text-ink">{text}</span>
     </AppLink>
   );
 }

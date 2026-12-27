@@ -39,11 +39,10 @@ function Approval() {
   if (approve.isSuccess) {
     return (
       <SignInFrame
-        title="Signed in"
+        mark={<Check aria-hidden="true" className="size-8 text-live" strokeWidth={1.75} />}
+        title="Command line signed in"
         lede={<span data-testid="approved">You can close this tab. The command line has what it needs.</span>}
-      >
-        <Check aria-hidden="true" className="size-8 self-center text-live" strokeWidth={1.75} />
-      </SignInFrame>
+      />
     );
   }
   if (cancelled) {
@@ -52,7 +51,7 @@ function Approval() {
         title="Not signed in"
         lede={
           <span data-testid="not-approved">
-            Nothing was approved. The sign-in expires by itself in a few minutes.
+            Nothing was approved. The request expires by itself in a few minutes.
           </span>
         }
       >
@@ -75,20 +74,35 @@ function Approval() {
       />
     );
   }
-  if (login.isError) {
-    const gone = login.error instanceof ApiError && login.error.status === 404;
+  // Looked up or approved too late: it's over either way, and there's nothing left to approve.
+  const over = (error: unknown) =>
+    error instanceof ApiError && (error.status === 404 || error.type === "/problems/cli-login-expired");
+  if (login.isError || over(approve.error)) {
+    const gone = over(approve.error) || over(login.error);
     return (
       <SignInFrame
         title={gone ? "That sign-in has ended" : "We couldn't check that sign-in"}
         lede={
           <span data-testid={gone ? "ended" : "error"}>
             {gone
-              ? "It has expired, was already approved, or the code is wrong. Run idleo login again for a new one."
+              ? "It has expired, was already approved, or the code is wrong. Run idleo login again for a new one:"
               : problemMessage(login.error)}
           </span>
         }
       >
-        {!gone && (
+        {gone ? (
+          <>
+            <code
+              className="rounded-control border border-hairline bg-surface-1 p-2 text-center"
+              translate="no"
+            >
+              idleo login
+            </code>
+            <Link href="/" className={buttonClasses("secondary", true, true)}>
+              Back to IdleO
+            </Link>
+          </>
+        ) : (
           <Button
             variant="secondary"
             large
@@ -113,7 +127,7 @@ function Approval() {
       <div className="flex flex-col gap-6" aria-busy={device === undefined}>
         <div className="flex flex-col items-center gap-2 rounded-card border border-hairline bg-surface-1 p-4 text-center">
           <p
-            className="text-title tabular"
+            className="font-mono text-title"
             aria-label="The code to compare"
             data-testid="code"
             translate="no"

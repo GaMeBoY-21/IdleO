@@ -12,7 +12,16 @@ import { problemMessage } from "@/lib/problems";
  * server's answer in words. The first code activates an account; a later one unlocks the side it hasn't. The code of an
  * invite's link (ADR 0083) is used by itself, once: refused, it's in the box with the reason; not sent, it's there to try again.
  */
-export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me) => void; label?: string }) {
+export function CodeForm({
+  onDone,
+  label = "Use this code",
+  row = false,
+}: {
+  onDone: (me: Me) => void;
+  label?: string;
+  /** Inside a page of the app: the button at the field's end, on its line. */
+  row?: boolean;
+}) {
   const activate = useActivate();
   const [code, setCode] = useState(() => keptInvite() ?? "");
   const [short, setShort] = useState(false);
@@ -54,7 +63,7 @@ export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me)
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
+      className={row ? "field-row" : "flex flex-col gap-4"}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -78,7 +87,7 @@ export function CodeForm({ onDone, label = "Use this code" }: { onDone: (me: Me)
           }
         }}
       />
-      <Button type="submit" large block data-testid="use-code" busy={activate.isPending}>
+      <Button type="submit" large={!row} block={!row} data-testid="use-code" busy={activate.isPending}>
         {label}
       </Button>
     </form>

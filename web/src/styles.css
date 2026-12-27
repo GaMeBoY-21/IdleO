@@ -36,8 +36,8 @@
       linear-gradient(45deg, transparent 40%, currentColor 40% 58%, transparent 58%),
       linear-gradient(-45deg, transparent 40%, currentColor 40% 58%, transparent 58%);
     background-position:
-      right 14px center,
-      right 9px center;
+      right 17px center,
+      right 12px center;
     background-size: 5px 5px;
     padding-inline-end: 2rem;
     text-overflow: ellipsis;
@@ -248,7 +248,38 @@
 .field-control {
   @apply min-h-control rounded-control border border-control bg-surface-1 px-button text-body text-ink pointer-coarse:min-h-touch pointer-coarse:text-card placeholder:text-ink-tertiary;
   &[aria-invalid="true"] {
+    @apply border-danger;
+    &:focus-visible {
+      outline-color: var(--danger);
+    }
+  }
+}
+/* A tick box, and a round choice's square sister: drawn by us in both themes, its tick the ink of a pressed button. */
+input[type="checkbox"]:not(.switch-track) {
+  @apply grid size-4 shrink-0 cursor-pointer appearance-none place-content-center rounded-tag border border-control bg-surface-1 pointer-coarse:size-5 checked:border-ink checked:bg-ink indeterminate:border-ink indeterminate:bg-ink disabled:cursor-not-allowed disabled:opacity-60;
+  &[aria-invalid="true"] {
     @apply border-danger ring-1 ring-danger;
+  }
+  &:checked::before {
+    @apply block h-2 w-1 border-canvas;
+    content: "";
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  &:indeterminate::before {
+    @apply block w-2 border-canvas;
+    content: "";
+    border-top-width: 2px;
+  }
+}
+/* One short field and its button on a line; what's wrong goes under both. */
+.field-row {
+  @apply flex flex-col gap-4 md:flex-row md:items-start md:gap-2;
+  > .field {
+    @apply min-w-0 flex-1;
+  }
+  > button {
+    @apply md:mt-6.5;
   }
 }
 /* A switch: its label's row, its track and its knob. */
@@ -279,7 +310,13 @@
   }
   /* The code's form says first where it was sent. */
   form > p:first-child {
-    @apply text-center text-balance;
+    @apply mb-2 -mt-6 text-center text-body text-balance;
+  }
+  .code-buttons {
+    @apply grid grid-cols-2 gap-2;
+    > :first-child {
+      @apply col-span-2;
+    }
   }
   /* One height down the column: a field, a choice and a button. */
   .field-control:not(textarea) {
@@ -324,7 +361,15 @@
   @apply inline-flex items-center self-start rounded-tag bg-surface-2 px-2 text-caption font-medium whitespace-nowrap text-ink-muted;
 }
 .credit-chip {
-  @apply flex min-h-control items-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink transition-colors duration-press hover:bg-surface-2;
+  min-width: calc(var(--container-amount) + 2.5rem);
+  @apply flex min-h-control items-center justify-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink transition-colors duration-press hover:bg-surface-2;
+}
+/* The host's next payout: the day and the amount, and from 1200 px what they are. */
+.payout-chip {
+  min-width: calc(var(--container-payout) + 2.5rem);
+  @variant xl {
+    min-width: calc(var(--container-payout) + 8rem);
+  }
 }
 .phone-bar {
   @apply sticky top-0 z-raised border-b border-hairline bg-canvas md:hidden;
@@ -638,7 +683,7 @@ td .btn-text {
 
 @keyframes idleo-appear {
   from {
-    opacity: 0;
+    opacity: 0.4;
     transform: translateY(4px);
   }
   to {
@@ -750,6 +795,34 @@ td .btn-text {
   }
 }
 
+/* A console table's own tools, over the end of its heading: which columns, and how tall its rows are. */
+.admin-table-tools {
+  @apply absolute end-0 top-0 z-popover bg-canvas ps-1;
+  & + div th:last-child {
+    padding-inline-end: 4.25rem;
+  }
+}
+.table-tool {
+  @apply flex size-7 cursor-pointer items-center justify-center rounded-control transition-colors duration-press hover:bg-surface-2 hover:text-ink aria-pressed:text-ink pointer-coarse:size-touch;
+}
+
+/* A console field: its label over it, or beside it when it's a list's one choice ("Show: Open"). */
+.small-field {
+  @apply flex max-w-full min-w-0 flex-col gap-1;
+}
+.list-head > .small-field,
+.list-head > .flex:not([role="search"]) > .small-field {
+  @apply flex-row items-center gap-2;
+}
+
+/* A console list's one toolbar: what it's narrowed by at the start, its tags, views and export at the end. */
+.list-head {
+  @apply flex flex-wrap items-end justify-between gap-x-4 gap-y-2;
+  > :last-child {
+    flex: 1 1 auto;
+  }
+}
+
 /* A row's own actions (features/admin/ui.tsx RowLink) show as a mouse comes over the row, or as the keyboard reaches it;
    on a touch screen they're always there. Still in the page either way, for screen readers and tests. */
 @media (pointer: fine) {
@@ -780,7 +853,7 @@ td .btn-text {
   @apply inline-flex min-h-touch items-center gap-1 rounded-full border border-hairline bg-surface-2 ps-4 pe-2 text-caption text-ink transition-colors duration-press hover:bg-surface-3 md:min-h-control;
 }
 .list-select {
-  @apply min-h-touch max-w-full rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink transition-colors duration-press hover:bg-surface-2 md:min-h-control;
+  @apply min-h-touch max-w-full rounded-control border border-control bg-surface-1 px-2 text-small text-ink transition-colors duration-press hover:bg-surface-2 md:min-h-control;
 }
 .list-fold {
   @apply inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 font-medium text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink md:min-h-control;

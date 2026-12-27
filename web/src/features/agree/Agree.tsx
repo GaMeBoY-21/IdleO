@@ -145,7 +145,7 @@ function AgreeStep() {
               {countries(markets.data?.countries.map((each) => each.country) ?? [country])}
             </Select>
           )}
-          <Tick checked={agreed} onChange={setAgreed} testId="agree-terms">
+          <Tick checked={agreed} missing={missing && !agreed} onChange={setAgreed} testId="agree-terms">
             I agree to the{" "}
             <a className="underline" href={siteLink("/terms/")} target="_blank" rel="noreferrer">
               Terms
@@ -156,7 +156,7 @@ function AgreeStep() {
             </a>
           </Tick>
           {askAge && (
-            <Tick checked={adult} onChange={setAdult} testId="agree-age">
+            <Tick checked={adult} missing={missing && !adult} onChange={setAdult} testId="agree-age">
               I&apos;m {notices?.minimumAge ?? 18} or older
             </Tick>
           )}
@@ -186,11 +186,14 @@ const countries = (codes: string[]) =>
 
 function Tick({
   checked,
+  missing,
   onChange,
   children,
   testId,
 }: {
   checked: boolean;
+  /** Asked for and not ticked: its box is red. */
+  missing: boolean;
   onChange: (checked: boolean) => void;
   children: React.ReactNode;
   testId: string;
@@ -200,7 +203,7 @@ function Tick({
       <input
         type="checkbox"
         data-testid={testId}
-        className="size-4 shrink-0 cursor-pointer accent-volt pointer-coarse:size-5"
+        aria-invalid={missing || undefined}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
