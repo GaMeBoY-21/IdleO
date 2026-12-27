@@ -316,7 +316,7 @@ const creditOf = (invite: AdminInvite) =>
 
 function Credit({ invite }: { invite: AdminInvite }) {
   if (invite.creditPaise == null) {
-    return "none";
+    return <>none</>;
   }
   return (
     <span className="flex flex-wrap items-center gap-2">

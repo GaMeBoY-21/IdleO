@@ -20,6 +20,8 @@ fail() { printf 'start-check: FAIL: %s\n' "$*" >&2; exit 1; }
 api=http://localhost:8080
 sign_in=http://localhost:8099/idleo-local
 
+# The same person signs in on three sites one after the other, so a code may be asked for again at once.
+export IDENTITY_EMAIL_CODES_AGAIN_AFTER=0s
 started=$SECONDS
 ./start.sh --no-browser --link-demo >"$out/start-check.log" 2>&1 &
 start_pid=$!

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import * as data from "../fixtures";
 import { ORIGIN, SETTLE, type Place, type State } from "../places";
@@ -7,7 +8,7 @@ import { audit } from "../ui-audit";
 import { operationOf } from "./contract";
 import { overlaps } from "./layout";
 import { answerCheckout, answerStorage, pressable, Swept } from "./page";
-import { pressEverything } from "./press";
+import { pressEverything, SOMETHING } from "./press";
 import { Given, untranslated } from "./untranslated";
 import { apiIn, EVERY_PLACE, FIRST_STEPS, statesOf, type SweepState } from "./states";
 
@@ -84,6 +85,19 @@ function write(kind: string, line: object): void {
   appendFileSync(`${process.env.SWEEP_DIR}/${kind}-${process.pid}.jsonl`, `${JSON.stringify(line)}\n`);
 }
 
+/** The person the sweep signs in as has the password it types, kept as the local adapter keeps one (src/auth/oidc.ts). */
+async function havePassword(page: Page): Promise<void> {
+  const [email, password] = ["asha@example.com", SOMETHING];
+  const hash = createHash("sha256").update(`${email}\n${password}`).digest("hex");
+  await page.context().addCookies(
+    Object.values(ORIGIN).map((url) => ({
+      name: "idleo-local-passwords",
+      value: encodeURIComponent(JSON.stringify({ [email]: hash })),
+      url,
+    })),
+  );
+}
+
 async function open(page: Page, swept: Swept, place: Place, state: SweepState): Promise<() => Promise<void>> {
   page.setDefaultTimeout(15_000);
   page.setDefaultNavigationTimeout(20_000);
@@ -91,6 +105,7 @@ async function open(page: Page, swept: Swept, place: Place, state: SweepState): 
   await swept.start();
   await answerStorage(page);
   await answerCheckout(page);
+  await havePassword(page);
   const answer = (as: SweepState) =>
     fakeApi(page, pressable(swept, apiIn(place, as)), { delayMs: as === "slow" ? 1500 : 0 });
   const address = `${ORIGIN[place.site]}${place.path}`;

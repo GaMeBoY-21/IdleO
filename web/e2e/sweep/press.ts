@@ -161,6 +161,9 @@ const LIMITS: { field: RegExp; refused: string; says: RegExp; why: RegExp; valid
 ];
 const limitOf = (label: string) => LIMITS.find((limit) => limit.field.test(plain(label)));
 
+/** What goes in a field that asks for nothing in particular, a password's too. */
+export const SOMETHING = "A reason a person would give";
+
 /** Something a person could truly type in this field, by what it's called and what it takes. */
 export async function plausible(field: Locator, nonsense = false): Promise<string> {
   const about = await field.evaluate((element) => {
@@ -226,7 +229,7 @@ export async function plausible(field: Locator, nonsense = false): Promise<strin
   if (about.inputMode === "decimal" || about.inputMode === "numeric" || /₹|amount|price|\$/i.test(label)) {
     return about.value || "100";
   }
-  return "A reason a person would give";
+  return SOMETHING;
 }
 
 /** Fills every field of `scope` that can be, and leaves the rest. */
