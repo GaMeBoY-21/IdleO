@@ -99,8 +99,13 @@ export function Rating({
         />
         {/* In the stars' own row, so it arriving adds no height. */}
         {open && hasRating && !commentOpen && (
-          <Button variant="quiet" onClick={() => setDraft(saved)} data-testid="edit-comment">
-            {saved === "" ? "Add a comment" : "Edit your comment"}
+          <Button
+            variant="quiet"
+            className="px-1 whitespace-nowrap"
+            onClick={() => setDraft(saved)}
+            data-testid="edit-comment"
+          >
+            {saved === "" ? "Add a comment" : "Edit comment"}
           </Button>
         )}
       </div>
@@ -163,7 +168,10 @@ function TagRow({
       aria-label="What stood out"
       aria-hidden={!shown}
       data-testid="rating-tags"
-      className={cn("grid h-16 grid-cols-2 content-start gap-2", !shown && "invisible")}
+      className={cn(
+        "flex min-h-16 flex-wrap content-start gap-2 md:min-h-0",
+        !shown && "invisible md:hidden",
+      )}
     >
       {shown &&
         choices.map((tag) => {
@@ -177,7 +185,7 @@ function TagRow({
               data-tag={tag}
               onClick={() => onToggle(tag)}
               className={cn(
-                "inline-flex h-7 items-center gap-1 justify-self-start rounded-full px-2 text-caption font-medium whitespace-nowrap",
+                "inline-flex h-7 items-center gap-1 rounded-tag px-2 text-caption font-medium whitespace-nowrap",
                 pressed ? "bg-ink text-canvas" : "bg-surface-2 text-ink hover:bg-surface-3",
                 "disabled:cursor-default",
               )}

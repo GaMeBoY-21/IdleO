@@ -1,9 +1,9 @@
+import { SettingsSection } from "@/features/account/SettingsSection";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import type { BillingDetails } from "@/api/wallet";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/States";
-import { Tile } from "@/components/ui/Tile";
 
 /**
  * Billing details (ADR 0039): the state the renter is in (which decides how GST is split on their invoices), and, for
@@ -16,10 +16,12 @@ const DetailsForm = lazy(() =>
 
 export function BillingDetailsTile({ details }: { details: UseQueryResult<BillingDetails> }) {
   return (
-    <Tile as="section" aria-labelledby="billing-details" className="flex flex-col gap-4 px-6 pt-4 pb-6">
-      <h2 id="billing-details" className="text-section">
-        Invoice details
-      </h2>
+    <SettingsSection
+      id="billing-details"
+      title="Invoice details"
+      description="Your state decides how GST is split on what you pay."
+      rows={false}
+    >
       {details.data ? (
         // Drawn once from what was loaded; a save updates the cache, and the form keeps its own words ("Saved.").
         <Suspense fallback={<DetailsSkeleton />}>
@@ -35,7 +37,7 @@ export function BillingDetailsTile({ details }: { details: UseQueryResult<Billin
       ) : (
         <DetailsSkeleton />
       )}
-    </Tile>
+    </SettingsSection>
   );
 }
 
@@ -47,7 +49,6 @@ function DetailsSkeleton() {
         <div key={key} className="flex flex-col gap-2">
           <SkeletonLine size="small" width="w-1/3" />
           <div className="h-control pointer-coarse:h-touch rounded-control bg-surface-2" />
-          <div className="min-h-4.5" />
         </div>
       ))}
       <div className="flex min-h-9 flex-col">

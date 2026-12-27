@@ -1,19 +1,13 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Page } from "@/components/shell/AppShell";
-import { FIT_FRAME } from "@/components/shell/Layout";
 import { cn } from "@/lib/cn";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useWide } from "@/lib/media";
 import type { Crumb } from "@/components/ui/Headers";
 
-// The rail (the person, the sections, the theme) is drawn only from 768 px, so it is a chunk of its own: a phone's
-// first load, and every screen's, doesn't carry it. A laptop asks for it as the screen opens.
-const loadRail = () => import("./AccountRail");
-const AccountRail = lazy(() => loadRail().then((module) => ({ default: module.AccountRail })));
-
 /**
- * The frame of Account and the screens under it (web/DESIGN.md "Laptop layout"): on a phone a titled page, as every
- * list is; from 768 px a settings layout, the sections' list on the left and the screen's rows beside it. What the avatar's menu held on a phone is here on a laptop, where the avatar is a link.
+ * The frame of Account and the screens under it (web/DESIGN.md "Settings"): a titled page. From 768 px the sidebar holds
+ * Account's sections (components/shell/Sidebar.tsx) and the bar over the page says where this is, so the page doesn't say
+ * it twice; on a phone the way up is its breadcrumbs.
  */
 export function AccountFrame({
   title,
@@ -29,31 +23,10 @@ export function AccountFrame({
   className?: string;
 }) {
   const wide = useWide();
-  useEffect(() => {
-    if (wide) {
-      void loadRail();
-    }
-  }, [wide]);
-  if (!wide) {
-    return (
-      <Page title={title} trail={trail}>
-        {children}
-      </Page>
-    );
-  }
   return (
-    <Suspense
-      fallback={
-        // The settings layout's shape: the sections' list beside the page, so nothing moves when the rail arrives.
-        <div className={cn(FIT_FRAME, "grid grid-cols-1 gap-8 xl:cols-rail-sm")}>
-          <Skeleton tile className="h-48" />
-          <Skeleton tile className="h-panel" />
-        </div>
-      }
-    >
-      <AccountRail title={title} trail={trail} className={className}>
-        {children}
-      </AccountRail>
-    </Suspense>
+    <Page title={title} trail={wide ? undefined : trail}>
+      {/* The screen's own layout (a grid, for some) is its content's, never the header's. */}
+      <div className={cn("flex min-w-0 flex-col gap-8", className)}>{children}</div>
+    </Page>
   );
 }

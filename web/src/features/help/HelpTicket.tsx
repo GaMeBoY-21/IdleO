@@ -5,7 +5,6 @@ import { useContact, useReplyTicket, useTicket } from "@/api/support";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Button } from "@/components/ui/Button";
 import { TextArea } from "@/components/ui/Inputs";
-import { Tile } from "@/components/ui/Tile";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { problemMessage } from "@/lib/problems";
@@ -40,7 +39,7 @@ export function HelpTicket() {
       title={ticket ? `Message ${ticketNumber(ticket.number)}` : "Message"}
     >
       {since !== null && <StaleNotice updatedAt={since} />}
-      <Tile as="section" aria-labelledby="thread-title" className="flex flex-col gap-2 md:p-6">
+      <section aria-labelledby="thread-title" className="flex w-full max-w-form flex-col gap-4">
         <SectionHeader id="thread-title">{topic ?? " "}</SectionHeader>
         {thread.data && ticket ? (
           <>
@@ -87,7 +86,7 @@ export function HelpTicket() {
                 }
                 hint="Our email address takes no replies. We email you when we answer."
               />
-              <Button type="submit" data-testid="send-reply" busy={reply.isPending} className="self-start">
+              <Button type="submit" data-testid="send-reply" busy={reply.isPending} className="self-end">
                 Send reply
               </Button>
             </form>
@@ -106,7 +105,7 @@ export function HelpTicket() {
             <SkeletonLine size="body" width="w-5/6" />
           </div>
         )}
-      </Tile>
+      </section>
     </AccountFrame>
   );
 }

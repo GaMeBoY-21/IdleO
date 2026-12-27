@@ -296,15 +296,13 @@ export const spacing = {
   "tile-row-lg": 112,
   /** The log panel's least height on the session screen: about 21 lines. */
   panel: 384,
-  /** The outputs tile on a laptop: the same height loading and loaded, its files scrolling inside it. */
-  outputs: 264,
   /** "Finding your GPU": the ring, and the grey disc around it. */
   "finding-ring": 88,
   finding: 168,
   /** Delete my account's "We must keep": its four lines, wrapped, on a phone and on a laptop (the periods arrive). */
   kept: 200,
   "kept-wide": 136,
-  /** Home on a laptop: a service card at its least, the row of running and credit panels, and the recent sessions' table. */
+  /** Home on a laptop: a service card at its least, and the recent sessions' table. */
   "service-card": 176,
   /** The left sidebar, on every site that has one. */
   sidebar: 240,
@@ -314,14 +312,12 @@ export const spacing = {
    * read and after, so the steps under it never move. */
   "session-row": 640,
   /** The live session's training-loss chart. */
-  loss: 200,
+  loss: 120,
   "credit-row": 216,
-  /** The renter's Home from 768 px: its top row of the credit and this month, one height before their figures arrive and
-   * after, so nothing under them moves (168 px with a card's 24 px padding, 184 px with its 32 px from 1200 px). */
-  "home-panel": 168,
-  "home-panel-xl": 184,
+  /** The renter's Home from 768 px: its strip of figures, one height before they arrive and after. */
+  "home-figures": 120,
   /** The host's home from 1200 px: its row of the demand, the score and the last payouts, the same way. */
-  "host-panel": 320,
+  "host-panel": 232,
   /** The bell's panel on a laptop, at its tallest: about ten messages, then it scrolls. */
   "bell-panel": 480,
   recent: 320,
@@ -350,8 +346,8 @@ export const layout = {
   prose: "68ch",
   /** A page's content: 1280 px inside its 40 px gutters, left-aligned beside the sidebar, never a centred column. */
   content: 1360,
-  /** Every app page's one content width: 1200 px inside its 40 px gutters, centred beside the sidebar. */
-  page: 1280,
+  /** Every app page's one content width: 1360 px inside its 40 px gutters, centred beside the sidebar. */
+  page: 1440,
   /** The website's frame, as drawn: 1280 px with 32 px at the sides. */
   site: 1280,
   /** The laptop's left panel: the question, the choices and the one button. */

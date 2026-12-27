@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { useLocation } from "wouter";
 
 /**
  * Whether the sidebar is collapsed to its icons (web/DESIGN.md "Navigation"): a per-browser convenience, kept in local
@@ -33,11 +34,16 @@ export function toggleSidebar(): void {
 
 /** The sidebar's width follows this: `md:pl-sidebar` when wide, `md:pl-sidebar-icons` when collapsed. */
 export function useSidebarCollapsed(): boolean {
-  return useSyncExternalStore(
+  const [pathname] = useLocation();
+  const icons = useSyncExternalStore(
     subscribe,
     () => collapsed,
     () => false,
   );
+  return icons && !inAccount(pathname);
 }
 
 export const sidebarPush = (isCollapsed: boolean) => (isCollapsed ? "md:pl-sidebar-icons" : "md:pl-sidebar");
+
+/** Whether this page is Account's: there the sidebar holds Account's sections, by name, so it's never only icons. */
+export const inAccount = (pathname: string) => pathname.startsWith("/account");

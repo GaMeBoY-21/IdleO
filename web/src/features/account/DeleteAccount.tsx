@@ -1,12 +1,11 @@
+import { SettingsSection } from "./SettingsSection";
 import { count } from "@/lib/format";
 import { useLocation } from "wouter";
-import { SectionHeader } from "@/components/ui/Headers";
 import { useCancelDeletion, useDeletion, useRequestDeletion, type DeletionStanding } from "@/api/privacy";
 import { signOut } from "@/auth";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Button } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
-import { Tile } from "@/components/ui/Tile";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
@@ -67,16 +66,9 @@ export function DeleteAccount() {
         { label: "Your data", href: "/account/data/" },
       ]}
       title="Delete my account"
-      className="xl:grid xl:grid-cols-5 xl:items-start"
     >
       {since !== null && <StaleNotice updatedAt={since} />}
-      <Tile
-        as="section"
-        aria-labelledby="what-title"
-        className="flex flex-col gap-2 md:p-6 xl:col-span-3 xl:p-6"
-      >
-        <SectionHeader id="what-title">What happens</SectionHeader>
-        <p className="text-card font-semibold">We erase</p>
+      <SettingsSection id="what-title" title="We erase" rows={false}>
         <ul className="flex flex-col gap-1">
           {ERASED.map((line) => (
             <li key={line} className={LINE}>
@@ -85,7 +77,8 @@ export function DeleteAccount() {
             </li>
           ))}
         </ul>
-        <p className="pt-2 text-card font-semibold">We must keep</p>
+      </SettingsSection>
+      <SettingsSection id="kept-title" title="We must keep" rows={false}>
         {/* Kept for as long as the server's periods say, which arrive with the rest: the list's room is kept for it
             from the start, so nothing below moves when it does. */}
         {standing.data ? (
@@ -104,13 +97,8 @@ export function DeleteAccount() {
             ))}
           </div>
         )}
-      </Tile>
-      <Tile
-        as="section"
-        aria-labelledby="delete-title"
-        className="flex flex-col gap-2 md:p-6 xl:col-span-2 xl:p-6"
-      >
-        <SectionHeader id="delete-title">Your account</SectionHeader>
+      </SettingsSection>
+      <SettingsSection id="delete-title" title="Your account" rows={false}>
         {standing.data ? (
           <Deletion standing={standing.data} />
         ) : standing.isError ? (
@@ -127,7 +115,7 @@ export function DeleteAccount() {
             <div className="h-touch" />
           </div>
         )}
-      </Tile>
+      </SettingsSection>
     </AccountFrame>
   );
 }
@@ -150,7 +138,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
   }
   if (request?.state === "scheduled" && request.deleteAfter) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex max-w-prose flex-col items-start gap-2">
         <p className="text-card font-semibold" data-testid="deletion-scheduled">
           Your account will be deleted on {formatDay(request.deleteAfter)}.
         </p>
@@ -162,7 +150,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
         <Waits waits={standing.waits} />
         {!request.legalOrder && (
           <Button
-            variant="ghost"
+            variant="secondary"
             data-testid="keep-account"
             busy={cancel.isPending}
             onClick={() => cancel.mutate()}
@@ -170,7 +158,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
             Don&apos;t delete my account
           </Button>
         )}
-        <p role="alert" className="min-h-4.5 text-caption text-danger">
+        <p role="alert" className="text-small text-danger empty:hidden">
           {error}
         </p>
       </div>
@@ -179,7 +167,11 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
   const waiting = request?.state === "awaiting_confirmation";
   const blocked = standing.blockers.length > 0;
   return (
-    <div className="flex flex-col gap-2" data-testid="deletion" data-state={request?.state ?? "none"}>
+    <div
+      className="flex max-w-prose flex-col items-start gap-2"
+      data-testid="deletion"
+      data-state={request?.state ?? "none"}
+    >
       {waiting ? (
         <p className="text-small">
           Check your email: we sent you a link to confirm. It works for a day. Then we wait{" "}
@@ -223,6 +215,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
       {standing.freshSignIn ? (
         <Button
           variant="danger"
+          className="border border-danger"
           data-testid="delete-account"
           disabled={blocked}
           why="Something above stops it for now: once that's settled, you can delete it."
@@ -237,7 +230,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
             For your safety, sign in again first. It takes a moment.
           </p>
           <Button
-            variant="ghost"
+            variant="secondary"
             data-testid="sign-in-again"
             disabled={blocked}
             why="Something above stops it for now: once that's settled, you can delete it."
@@ -247,7 +240,7 @@ function Deletion({ standing }: { standing: DeletionStanding }) {
           </Button>
         </>
       )}
-      <p role="alert" className="min-h-4.5 text-caption text-danger">
+      <p role="alert" className="text-small text-danger empty:hidden">
         {error}
       </p>
     </div>

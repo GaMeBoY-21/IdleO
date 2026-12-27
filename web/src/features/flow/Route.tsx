@@ -40,7 +40,7 @@ export function Route({
               className={cn("flex shrink-0 flex-col items-center", compact ? "w-4" : "w-5.5")}
             >
               <Marker state={stop.state} compact={compact} />
-              {!last && <span className={cn("flex-1 bg-text", compact ? "min-h-4 w-0.5" : "min-h-10 w-1")} />}
+              {!last && <span className={cn("flex-1 bg-ink", compact ? "min-h-4 w-0.5" : "min-h-10 w-1")} />}
             </div>
             <div className={cn("flex min-w-0 flex-col gap-1", !last && (compact ? "pb-4" : "pb-8"))}>
               {/* Compact, it's a one-glance recap (Book's summary on a phone): one line, so it never changes height. */}
@@ -64,13 +64,13 @@ export function Route({
 
 function Marker({ state, compact }: { state: Stop["state"]; compact: boolean }) {
   if (state === "end") {
-    return <span className={cn("bg-text", compact ? "mt-1 size-3.5" : "size-4.5")} />;
+    return <span className={cn("bg-ink", compact ? "mt-1 size-3.5" : "size-4.5")} />;
   }
   if (state === "done") {
     return (
       <span
         className={cn(
-          "flex items-center justify-center rounded-full bg-text text-canvas",
+          "flex items-center justify-center rounded-full bg-ink text-canvas",
           compact ? "size-4" : "size-5.5",
         )}
       >
@@ -105,7 +105,7 @@ function RouteAcross({ stops }: { stops: Stop[] }) {
                 <Marker state={stop.state} compact={false} />
               )}
               {!last && (
-                <span className={cn("h-1 flex-1", stop.state === "done" ? "bg-text" : "bg-hairline")} />
+                <span className={cn("h-1 flex-1", stop.state === "done" ? "bg-ink" : "bg-hairline")} />
               )}
             </div>
             <div className="flex flex-col gap-1 pe-4">

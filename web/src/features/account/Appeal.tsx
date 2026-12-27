@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/Button";
 import { TextArea } from "@/components/ui/Inputs";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/States";
-import { Tile } from "@/components/ui/Tile";
 import { problemMessage } from "@/lib/problems";
 import { formatDay } from "@/lib/time";
 import { useTitle } from "@/lib/title";
@@ -114,7 +113,7 @@ export function Appeal() {
           The link may be old. Anything decided about your account shows here when you open its link.
         </EmptyState>
       ) : (
-        <Tile as="section" className="flex flex-col gap-4 md:p-6">
+        <section className="flex w-full max-w-form flex-col gap-4">
           <h2 className="text-card font-semibold">{decision.title}</h2>
           {decision.reason && <p className="text-body">Why: {decision.reason}</p>}
           <p className="text-small text-ink-subtle">
@@ -192,12 +191,12 @@ export function Appeal() {
                 </ul>
               )}
               {send.isError && <Banner tone="danger">{problemMessage(send.error)}</Banner>}
-              <Button type="submit" busy={send.isPending} className="self-start">
+              <Button type="submit" busy={send.isPending} className="self-end">
                 Send my appeal
               </Button>
             </form>
           )}
-        </Tile>
+        </section>
       )}
     </AccountFrame>
   );

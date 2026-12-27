@@ -59,7 +59,6 @@ export function StepGpu({
       <RadioGroup
         legend={label}
         hideLegend
-        quiet
         options={choicesGb.map((gb) => ({ value: String(gb), label: `${gb} GB` }))}
         inputProps={() => form.register("gpuGb")}
       />

@@ -4,7 +4,6 @@ import { Page } from "@/components/shell/AppShell";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
-import { Tile } from "@/components/ui/Tile";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
@@ -34,18 +33,18 @@ export function Notifications() {
         you&apos;ve left on.
       </p>
       {since !== null && <StaleNotice updatedAt={since} />}
-      <Tile as="section" aria-labelledby="notifications-title" className="flex flex-col gap-1">
+      <section aria-labelledby="notifications-title" className="flex flex-col gap-2">
         {/* On a phone the buttons have a line of their own: beside the count they were squeezed by its width. */}
-        <div className="flex flex-col items-start gap-1 md:min-h-touch md:flex-row md:items-center md:justify-between md:gap-2">
+        <div className="flex flex-col items-start gap-1 md:flex-row md:items-center md:justify-between md:gap-2">
           <h2 id="notifications-title" className="text-section">
             {unread > 0 ? `${unread} unread` : "All read"}
           </h2>
           <div className="flex items-center gap-2">
-            <Link href="/account/" className={buttonClasses("ghost")}>
+            <Link href="/account/" className={buttonClasses("secondary")}>
               Email settings
             </Link>
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={unread === 0 || items.length === 0}
               why="Everything here is read already."
               busy={markRead.isPending}
@@ -69,7 +68,7 @@ export function Notifications() {
                 one, it will be here, and by email if you&apos;ve left that on in Account.
               </EmptyState>
             ) : (
-              <ul className="flex flex-col divide-y divide-hairline">
+              <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
                 {items.map((item) => (
                   <Row
                     key={item.id}
@@ -81,7 +80,7 @@ export function Notifications() {
             )}
             {inbox.hasNextPage && (
               <Button
-                variant="ghost"
+                variant="secondary"
                 className="self-center"
                 busy={inbox.isFetchingNextPage}
                 onClick={() => void inbox.fetchNextPage()}
@@ -105,7 +104,7 @@ export function Notifications() {
           />
         ) : (
           <div
-            className="flex flex-col divide-y divide-hairline"
+            className="flex flex-col divide-y divide-hairline border-y border-hairline"
             role="status"
             aria-label="Loading your notifications"
           >
@@ -123,7 +122,7 @@ export function Notifications() {
             ))}
           </div>
         )}
-      </Tile>
+      </section>
     </Page>
   );
 }

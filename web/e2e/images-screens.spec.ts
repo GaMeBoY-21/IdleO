@@ -242,7 +242,7 @@ test.describe("Book: Use my own image", () => {
     await imageStep(page).getByTestId("check").click();
     await expect(imageStep(page).locator('[data-state="checking"]')).toContainText(words("3.1 of 8.4 GB"));
     await capture(page, info, "book-own-image-checking");
-    await expect(imageStep(page).locator('[data-state="ready"]')).toBeVisible();
+    await expect(imageStep(page).locator('[data-testid="state-chip"][data-state="ready"]')).toBeVisible();
     await expect(imageStep(page).getByText(warning("root_user"))).toBeVisible();
     await expectAccessible(page);
     await capture(page, info, "book-own-image-ready");

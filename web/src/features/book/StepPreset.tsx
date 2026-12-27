@@ -69,16 +69,20 @@ export function StepPreset({
               aria-pressed={selected}
               onClick={() => choose(option)}
               className={cn(
-                "relative flex min-w-0 flex-col items-start gap-1 rounded-control p-4 text-start transition-colors",
+                "relative flex min-w-0 flex-col items-start rounded-control px-2 py-2 text-start md:px-4 transition-colors",
                 selected
                   ? "bg-surface-4 text-ink ring-1 ring-ink-tertiary"
                   : "bg-surface-2 hover:bg-surface-3",
               )}
             >
               {selected && (
-                <Check aria-hidden="true" className="absolute top-3 end-3 size-4" strokeWidth={3} />
+                <Check
+                  aria-hidden="true"
+                  className="absolute end-2 top-2 size-4 max-md:hidden"
+                  strokeWidth={3}
+                />
               )}
-              <span className="text-body font-semibold break-words">{option.label}</span>
+              <span className="text-body font-medium break-words">{option.label}</span>
               <span className={cn("text-caption", selected ? "text-ink" : "text-ink-subtle")}>
                 {option.minutes == null ? "Varies" : `About ${option.minutes} min`}
               </span>
@@ -86,10 +90,7 @@ export function StepPreset({
                 <SkeletonLine size="small" width="w-12" />
               ) : (
                 <span
-                  className={cn(
-                    "text-small font-semibold",
-                    cost === null && (selected ? "text-ink" : "text-ink-subtle"),
-                  )}
+                  className={cn("text-small", cost === null && (selected ? "text-ink" : "text-ink-subtle"))}
                 >
                   {cost ?? (quote?.kind === "none-free" ? "No GPU free" : "No price yet")}
                 </span>

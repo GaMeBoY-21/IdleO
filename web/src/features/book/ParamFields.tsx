@@ -10,11 +10,11 @@ import { paramFields, type ParamField as Generated, type TemplateParam } from ".
  */
 export function ParamFields({ params }: { params: TemplateParam[] }) {
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {paramFields(params).map((field) => (
         <ParamField key={field.param.name} field={field} />
       ))}
-    </div>
+    </>
   );
 }
 
@@ -43,7 +43,14 @@ export function ParamField({ field, asked = false }: { field: Generated; asked?:
         />
       );
     case "textarea":
-      return <TextArea {...common} maxLength={field.maxLength ?? undefined} {...form.register(name)} />;
+      return (
+        <TextArea
+          {...common}
+          rows={asked ? 2 : 3}
+          maxLength={field.maxLength ?? undefined}
+          {...form.register(name)}
+        />
+      );
     case "number":
       return (
         <Field
@@ -54,7 +61,6 @@ export function ParamField({ field, asked = false }: { field: Generated; asked?:
           step={field.step}
           min={field.min ?? undefined}
           max={field.max ?? undefined}
-          className="max-w-prose"
           {...form.register(name)}
         />
       );

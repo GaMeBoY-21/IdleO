@@ -5,7 +5,7 @@ import { formatMoney } from "@/lib/money";
 
 /**
  * The renter's credit in the top bar (web/DESIGN.md "Navigation"): what they can spend, in tabular figures, a link to
- * Credit. Its width is held for up to ₹9,999.99 before the wallet arrives, so the bar never moves.
+ * Credit. Its width is held for up to ₹9,999.99, so the bar never moves.
  */
 export function CreditChip() {
   const wallet = useWallet();
@@ -15,10 +15,10 @@ export function CreditChip() {
       href="/credit/"
       data-testid="credit-chip"
       aria-label={amount ? `Credit, ${amount}` : "Credit"}
-      className="flex min-h-control items-center gap-2 rounded-full border border-hairline bg-surface-1 px-4 text-small text-ink-muted transition-colors duration-press hover:bg-surface-2 hover:text-ink"
+      className="credit-chip"
     >
       <Wallet aria-hidden="true" className="size-4 text-ink-subtle" strokeWidth={1.75} />
-      <span className="min-w-amount text-end tabular text-ink">{amount ?? ""}</span>
+      <span className="min-w-amount text-center tabular">{amount}</span>
     </AppLink>
   );
 }

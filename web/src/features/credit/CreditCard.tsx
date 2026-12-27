@@ -24,10 +24,8 @@ export function CreditCard({ wallet, add }: { wallet: UseQueryResult<Wallet>; ad
     wallet.data && wallet.isFetching && !wallet.isRefetchError && wallet.dataUpdatedAt < PAGE_OPENED_AT;
   return (
     <Tile
-      tone="raised"
-      size="lg"
       aria-labelledby="credit-title"
-      className={cn("grid grid-cols-1 gap-8", add !== undefined && "md:grid-cols-2 md:gap-12")}
+      className={cn("grid grid-cols-1 gap-8", add !== undefined && "xl:cols-credit xl:gap-8")}
     >
       <h2 id="credit-title" className="sr-only">
         Your credit
@@ -38,7 +36,7 @@ export function CreditCard({ wallet, add }: { wallet: UseQueryResult<Wallet>; ad
           <>
             <div className="flex flex-col gap-1">
               <p className="text-small font-medium text-ink-subtle">Available</p>
-              <p className="text-timer xl:text-timer-lg" data-testid="available">
+              <p className="text-hero" data-testid="available">
                 <Money paise={wallet.data.availablePaise} />
               </p>
               {/* What's on hold, bought and free, on one line: only the parts that aren't zero. */}
@@ -74,7 +72,7 @@ export function CreditCard({ wallet, add }: { wallet: UseQueryResult<Wallet>; ad
           <CreditSkeleton />
         )}
       </div>
-      {add !== undefined && <div className="flex flex-col border-hairline md:border-s md:ps-12">{add}</div>}
+      {add !== undefined && <div className="flex flex-col border-hairline xl:border-s xl:ps-8">{add}</div>}
     </Tile>
   );
 }
@@ -108,10 +106,7 @@ function CreditSkeleton() {
     <div className="flex flex-col gap-4" role="status" aria-label="Loading your credit">
       <div className="flex flex-col gap-1">
         <SkeletonLine size="small" width="w-1/4" />
-        {/* The big figure's line: text-timer, and text-timer-lg from 1200 px, as the figure itself. */}
-        <div aria-hidden="true" className="flex h-14 items-center xl:h-15">
-          <div className="skeleton h-12 w-1/2 rounded-control" />
-        </div>
+        <SkeletonLine size="hero" width="w-1/2" />
         <SkeletonLine size="small" width="w-2/3" />
         <SkeletonLine size="caption" width="w-1/3" />
       </div>

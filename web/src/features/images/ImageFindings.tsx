@@ -2,7 +2,6 @@ import { AlertTriangle } from "lucide-react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { checking, type Image } from "@/api/images";
 import { checkLine, IMAGE_STATES, imageSize, shortDigest } from "@/lib/images";
-import { cn } from "@/lib/cn";
 
 /**
  * What an image's check found, in the server's words (ADR 0042): while it runs, its progress; then ready with what runs
@@ -26,9 +25,9 @@ export function ImageFindings({
   const result = image.result;
   return (
     <div className="flex flex-col gap-2 text-small" data-state={image.state}>
-      <p className={cn("font-medium", image.state === "ready" ? "text-ink" : "text-danger")}>
-        {IMAGE_STATES[image.state]}
-        {image.detail && <span className="font-normal"> · {image.detail}</span>}
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <StatusChip domain="image" state={image.state} label={IMAGE_STATES[image.state]} />
+        {image.detail && <span className="min-w-0 text-ink-muted">{image.detail}</span>}
       </p>
       {result && (
         <p className="text-ink-subtle">

@@ -55,7 +55,7 @@ export function SignInFrame({
             {children}
           </div>
         ) : (
-          <Tile as="div" size="lg" className="flex flex-col gap-4">
+          <Tile as="div" className="flex flex-col gap-4">
             {heading}
             {children}
           </Tile>

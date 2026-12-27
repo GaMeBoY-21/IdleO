@@ -2,7 +2,7 @@ import { formatCount } from "@/lib/region";
 import { ArrowDown, Copy, Download } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { lineTotal, linesBetween, wholeLog, type LogLine, type LogState } from "@/api/logs";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 /** At most this many lines are in the page at once, however long the log (10 MiB is about 150,000 lines). */
 export const LOG_CAP = 2_000;
@@ -11,9 +11,8 @@ const STEP = 1_000;
 /** Every row is one line of the caption size, so moving the window keeps the reader's place exactly. */
 const ROW_PX = 18;
 
-/** A button on the log tile: pressed in with the page's colour. */
-export const logButton =
-  "min-h-touch rounded-control bg-surface-2 px-4 text-small font-semibold text-ink hover:bg-hairline focus-visible:outline-focus";
+/** A button in the log's heading. */
+export const logButton = buttonClasses("ghost");
 
 /**
  * A session's log lines in the log tile (web/DESIGN.md "The session screen"): the newest 2,000 at most, in the
@@ -98,13 +97,13 @@ export function LogPanel({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2">
         <div className="min-w-0 flex-1">{title}</div>
         <p className="text-caption text-ink-subtle" aria-live="polite">
           {copied ? `Copied ${formatCount(shown.length)} lines` : following && live ? "Following live" : ""}
         </p>
         <button type="button" className={logButton} onClick={() => void copy()}>
-          <Copy aria-hidden="true" className="me-2 inline size-4" strokeWidth={1.75} />
+          <Copy aria-hidden="true" className="size-4" strokeWidth={1.75} />
           Copy
         </button>
         <button
@@ -114,7 +113,7 @@ export function LogPanel({
           aria-busy={downloading || undefined}
           onClick={() => void download()}
         >
-          <Download aria-hidden="true" className="me-2 inline size-4" strokeWidth={1.75} />
+          <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
           Download
         </button>
       </div>
@@ -134,7 +133,7 @@ export function LogPanel({
               setAtBottom(bottom);
             }
           }}
-          className="absolute inset-0 overflow-auto rounded-card bg-canvas p-4 font-mono text-caption focus-visible:outline-focus"
+          className="absolute inset-0 overflow-auto rounded-b-card border-t border-hairline bg-canvas px-4 py-2 font-mono text-caption focus-visible:outline-focus"
           data-testid="log-panel"
         >
           {start > 0 && (

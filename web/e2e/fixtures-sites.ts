@@ -51,6 +51,11 @@ export const renterApi = (): Record<string, Answer> => ({
   "/v1/public/contact": { json: support.contact() },
   "/v1/api-keys": { json: data.apiKeys() },
   "/v1/cli-logins": { json: data.pendingCliLogin() },
+  "/v1/messages/unread": { json: { unread: 1 } },
+  "/v1/messages/threads/[^/]+/messages": { json: data.threadLines() },
+  "/v1/messages/threads/[^/]+": { json: { ...data.sessionThread(), presence: "online" } },
+  "/v1/messages/threads": { json: data.threadList() },
+  "/v1/messages/sessions/[^/]+": { json: data.sessionThread() },
   "/v1/images": { json: images.imageList() },
   "/v1/notifications": { json: data.inbox(3) },
   "/v1/support/tickets/[^/]+": { json: support.thread() },
@@ -58,7 +63,13 @@ export const renterApi = (): Record<string, Answer> => ({
 });
 
 /** The host site's: the renter's account and the hosting screens (ADR 0023, ADR 0040). */
-export const hostApi = (): Record<string, Answer> => ({ ...renterApi(), ...hostingApi() });
+export const hostApi = (): Record<string, Answer> => ({
+  ...renterApi(),
+  ...hostingApi(),
+  "/v1/messages/threads/[^/]+": { json: { ...data.sessionThread("host"), presence: "online" } },
+  "/v1/messages/threads": { json: data.threadList("host") },
+  "/v1/messages/sessions/[^/]+": { json: data.sessionThread("host") },
+});
 
 /** The website's live figures (ADR 0029). */
 export const websiteApi = (): Record<string, Answer> => ({

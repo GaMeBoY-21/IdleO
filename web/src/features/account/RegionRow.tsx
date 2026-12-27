@@ -1,3 +1,4 @@
+import { Select } from "@/components/ui/Inputs";
 import { useState } from "react";
 import { languages } from "virtual:words";
 import { useMarkets, useSaveRegion } from "@/api/markets";
@@ -7,9 +8,6 @@ import { Skeleton, SkeletonLine } from "@/components/ui/Skeleton";
 import { countryName } from "@/lib/countries";
 import { problemMessage } from "@/lib/problems";
 import { ROW } from "./NameRow";
-
-const SELECT =
-  "min-h-control pointer-coarse:min-h-touch w-full rounded-control border border-control bg-surface-1 px-button text-body text-ink";
 
 /** Every time zone the browser knows, the one in use among them. */
 const zones = (now: string): string[] => [...new Set([now, ...Intl.supportedValuesOf("timeZone")])].sort();
@@ -25,8 +23,8 @@ export function RegionRow({ region }: { region: Region | undefined }) {
     <KnownRegion region={region} />
   ) : (
     <div className={ROW}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-small font-medium text-ink-subtle">Country and time</p>
+      <div className="setting-text">
+        <p className="setting-label">Country and time</p>
         <SkeletonLine size="body" width="w-2/3" />
       </div>
       <Skeleton className="h-control pointer-coarse:h-touch w-16" />
@@ -53,8 +51,8 @@ function KnownRegion({ region }: { region: Region }) {
   if (!editing) {
     return (
       <div className={ROW}>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-small font-medium text-ink-subtle">Country and time</p>
+        <div className="setting-text">
+          <p className="setting-label">Country and time</p>
           <p className="text-body break-words text-ink">
             {countryName(region.country)}, {region.currency} · {region.timeZone.replaceAll("_", " ")}
           </p>
@@ -90,9 +88,8 @@ function KnownRegion({ region }: { region: Region }) {
         );
       }}
     >
-      <label className="flex flex-col gap-1 text-small font-medium">
-        Country
-        <select className={SELECT} value={country} onChange={(event) => setCountry(event.target.value)}>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Select label="Country" value={country} onChange={(event) => setCountry(event.target.value)}>
           {[...new Set([region.country, ...(markets.data?.countries.map((market) => market.country) ?? [])])]
             .map((code) => ({ code, name: countryName(code) }))
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -101,30 +98,24 @@ function KnownRegion({ region }: { region: Region }) {
                 {name}
               </option>
             ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1 text-small font-medium">
-        Time zone
-        <select className={SELECT} value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
+        </Select>
+        <Select label="Time zone" value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
           {zones(region.timeZone).map((zone) => (
             <option key={zone} value={zone}>
               {zone.replaceAll("_", " ")}
             </option>
           ))}
-        </select>
-      </label>
-      {spoken.length > 1 && (
-        <label className="flex flex-col gap-1 text-small font-medium">
-          Language
-          <select className={SELECT} value={language} onChange={(event) => setLanguage(event.target.value)}>
+        </Select>
+        {spoken.length > 1 && (
+          <Select label="Language" value={language} onChange={(event) => setLanguage(event.target.value)}>
             {spoken.map((code) => (
               <option key={code} value={code}>
                 {languageName(code)}
               </option>
             ))}
-          </select>
-        </label>
-      )}
+          </Select>
+        )}
+      </div>
       <p className="text-small text-ink-subtle">
         Your country decides the currency you pay and are paid in, so it can&apos;t change once your account
         has had money in it.

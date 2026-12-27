@@ -47,8 +47,8 @@ function byTopic(items: NotificationItem[]): { name: string; items: Notification
 
 /**
  * What the person is told about (web/DESIGN.md "Account"): a table by topic (Sessions, Money, Hosts, Account), one
- * switch each for email and for the app. The kinds about money and safety are locked on, which one line above the table
- * says once; each locked row carries the lock and its own reason. A switch moves only when the server has saved it
+ * switch each for email and for the app. The kinds about money and safety are locked on, which the section says
+ * once; each locked row carries the lock and its own reason. A switch moves only when the server has saved it
  * (never optimistically); until then every switch waits, and says so: a locked switch is described by its reason, and a
  * waiting one by the "Saving…" line.
  */
@@ -63,12 +63,6 @@ export function NotificationChoices({ items }: { items: NotificationItem[] }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {items.some((item) => item.locked) && (
-        <p className="flex items-center gap-2 text-small text-ink-subtle">
-          <Lock aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
-          Locked ones are about your money or your safety, so they always stay on.
-        </p>
-      )}
       <DataTable
         caption="Notifications, by topic"
         className={cn(save.isPending && "opacity-60")}
@@ -148,7 +142,7 @@ function SwitchBox({
   onChange: (on: boolean) => void;
 }) {
   return (
-    <span className="flex min-h-touch items-center justify-center">
+    <span className="flex min-h-7 items-center justify-center pointer-coarse:min-h-touch">
       <span className="relative inline-flex items-center">
         <input
           type="checkbox"

@@ -70,7 +70,7 @@ export function FreeGpus({ enabled }: { enabled: boolean }) {
         </h2>
         <span className="flex items-center gap-2 text-small text-ink-subtle">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-live" />
-          Every 30 s
+          Updated every 30 s
         </span>
       </div>
       {availability.data && rows.length === 0 ? (

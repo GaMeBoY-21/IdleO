@@ -43,11 +43,9 @@ export function YourRequestTile({
     ];
   });
   return (
-    <Tile as="section" aria-labelledby="request-title" size="lg" className="flex flex-col gap-2 xl:p-6">
+    <Tile as="section" aria-labelledby="request-title" className="flex flex-col gap-2">
       <SectionHeader id="request-title">Your request</SectionHeader>
       <KeyValueList
-        layout="split"
-        size="body"
         divided
         items={[
           ...[...inputs, ...presets].map((row): [string, React.ReactNode] => [row.label, row.value]),
@@ -55,7 +53,7 @@ export function YourRequestTile({
           ["Held until it runs", <Money key="held" paise={session.reservedPaise} />],
         ]}
       />
-      <p className="text-caption text-ink-subtle">Nothing is charged until it runs.</p>
+      <p className="text-small text-ink-subtle">Nothing is charged until it runs.</p>
     </Tile>
   );
 }

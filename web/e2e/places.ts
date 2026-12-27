@@ -8,6 +8,7 @@ import { SHARED_SCREEN_MODULES } from "../src/sites/screen-modules";
 import * as admin from "./fixtures-admin";
 import { routes as adminApi } from "./fixtures-admin-routes";
 import * as hosting from "./fixtures-hosting";
+import { sessionThread } from "./fixtures";
 import { hostApi, renterApi, RUNNING, websiteApi } from "./fixtures-sites";
 import * as support from "./fixtures-support";
 import { ADMIN_URL, APP_URL, HOST_URL } from "./sites";
@@ -192,6 +193,7 @@ export const PLACES: Place[] = [
     `/admin/payouts/?batch=${admin.BATCH_ID}`,
   ].map((path) => ({ site: "admin" as const, path, screen: `${path.split("?")[0]} a record` })),
   ...pagesOf("app", APP_SCREENS),
+  { site: "app", path: `/messages/?thread=${sessionThread().id}`, screen: "/messages/ open" },
   // The screens every site shares (Account and the rest) are the renter app's to picture; the host site's own are here.
   ...pagesOf("host", HOST_SCREENS).filter((place) => !(place.screen in SHARED_SCREEN_MODULES)),
   ...readdirSync(

@@ -47,8 +47,8 @@ export function UsernameRow({
   if (!editing) {
     return (
       <div className={ROW}>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-small font-medium text-ink-subtle">Username</p>
+        <div className="setting-text">
+          <p className="setting-label">Username</p>
           {username === undefined ? (
             <SkeletonLine size="card" width="w-1/2" />
           ) : (

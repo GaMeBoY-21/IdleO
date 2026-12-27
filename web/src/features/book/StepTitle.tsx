@@ -19,12 +19,12 @@ export function StepTitle({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 id={id} className="text-card font-semibold">
+      <h3 id={id} className="text-body font-medium">
         {number !== null && <span className="tabular">{number}. </span>}
         {children}
         {optional && <span className="font-normal text-ink-subtle"> (optional)</span>}
       </h3>
-      {help && <p className="text-small text-ink-muted">{help}</p>}
+      {help && <p className="text-small text-ink-subtle">{help}</p>}
     </div>
   );
 }

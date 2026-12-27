@@ -88,9 +88,9 @@ export function YourRequest({
     );
   }
   return (
-    <Tile tone="raised" as="div" className="flex flex-col gap-4 p-6" data-testid="your-request">
+    <Tile as="div" className="flex flex-col gap-4" data-testid="your-request">
       <SectionHeader>Your request</SectionHeader>
-      <KeyValueList layout="split" size="body" items={summaryRows(template, values, uploads)} />
+      <KeyValueList layout="split" items={summaryRows(template, values, uploads)} />
       {gpu}
       {button}
     </Tile>

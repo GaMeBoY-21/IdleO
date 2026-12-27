@@ -115,15 +115,15 @@ export function FilePicker({
         onDragLeave={() => setOver(false)}
         onDrop={drop}
         className={cn(
-          "flex flex-col gap-2 rounded-control border-2 bg-surface-2 px-4 py-4",
-          over ? "border-text" : "border-transparent",
+          "flex flex-col gap-2 rounded-control border border-dashed bg-surface-2 px-4 py-2",
+          over ? "border-ink" : "border-hairline-strong",
           !upload && (missing || refused) && "ring-2 ring-danger",
         )}
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.75} />
-          <div className="flex min-w-0 flex-1 basis-menu flex-col gap-1">
-            <p className="text-body font-semibold break-words">
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
+          <div className="flex min-w-0 flex-1 basis-menu flex-col">
+            <p className="text-body font-medium break-words">
               {upload
                 ? breakable(`${upload.name}${upload.folder ? "/" : ""}`)
                 : folder
@@ -143,7 +143,7 @@ export function FilePicker({
                 : `${input.maxSizeBytes == null ? "Any size" : `Up to ${formatBytes(input.maxSizeBytes)}`}, or drop it here. It uploads straight away.`}
             </p>
           </div>
-          <span className="flex shrink-0">
+          <span className="flex shrink-0 flex-wrap gap-2">
             {going ? (
               <Button
                 variant="quiet"
@@ -167,8 +167,7 @@ export function FilePicker({
                 )}
                 {(upload || folder) && (
                   <Button
-                    variant="quiet"
-                    className="px-2"
+                    variant="secondary"
                     onClick={() => open(folder ? "folder" : "file")}
                     aria-describedby={`${id}-line`}
                     aria-label={upload ? `Change ${label}` : undefined}
@@ -177,12 +176,7 @@ export function FilePicker({
                   </Button>
                 )}
                 {!upload && (
-                  <Button
-                    variant="quiet"
-                    className="px-2"
-                    onClick={() => open("file")}
-                    aria-describedby={`${id}-line`}
-                  >
+                  <Button variant="secondary" onClick={() => open("file")} aria-describedby={`${id}-line`}>
                     {folder ? "Choose file" : "Choose"}
                   </Button>
                 )}
@@ -221,14 +215,13 @@ export function FilePicker({
           />
         )}
       </div>
-      <p
-        className="min-h-4.5 text-caption text-danger"
-        role={refused || missing || failed ? "alert" : undefined}
-      >
-        {failed
-          ? `${problemMessage(upload.progress.error)} Trying again carries on from where it stopped.`
-          : (refused ?? (missing ? `Choose ${folder ? "your folder" : "a file"} to upload.` : ""))}
-      </p>
+      {(failed || refused !== null || missing) && (
+        <p className="appear text-small text-danger" role="alert">
+          {failed
+            ? `${problemMessage(upload.progress.error)} Trying again carries on from where it stopped.`
+            : (refused ?? `Choose ${folder ? "your folder" : "a file"} to upload.`)}
+        </p>
+      )}
     </div>
   );
 }

@@ -28,17 +28,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const collapsed = useSidebarCollapsed();
   return (
     <div className={cn("laptop-dense flex min-h-dvh flex-col", sidebarPush(collapsed))}>
-      <a
-        href="#main"
-        className="sr-only z-toast rounded-control border border-hairline-strong bg-surface-2 px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:start-2"
-      >
+      <a href="#main" className="skip-link">
         Skip to content
       </a>
       <Sidebar />
       <TopBar />
-      <header
-        className={cn("sticky top-0 z-raised border-b border-hairline bg-canvas md:hidden", flow && "hidden")}
-      >
+      <header className={cn("phone-bar", flow && "hidden")}>
         <div className="flex h-header items-center justify-between gap-6 px-4">
           <Link href="/" className="flex min-h-touch items-center text-ink" aria-label={`${brand.name} home`}>
             <Wordmark className="text-section" />
@@ -51,26 +46,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Toasts />
-      <nav
-        aria-label="Main"
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-raised border-t border-hairline bg-surface-1 pb-safe md:hidden",
-          flow && "hidden",
-        )}
-      >
+      <nav aria-label="Main" className={cn("tab-bar", flow && "hidden")}>
         <ul className="grid h-14 grid-cols-6">
           {nav.phoneDestinations.map(({ href, label, icon: Icon }) => {
             const current = nav.isCurrent(pathname, href);
             return (
               <li key={href} className="flex">
-                <AppLink
-                  href={href}
-                  aria-current={current ? "page" : undefined}
-                  className={cn(
-                    "relative flex flex-1 flex-col items-center justify-center gap-1",
-                    current ? "text-ink" : "text-ink-subtle",
-                  )}
-                >
+                <AppLink href={href} aria-current={current ? "page" : undefined} className="tab">
                   <Icon aria-hidden="true" className="size-5" strokeWidth={current ? 2 : 1.75} />
                   <span className="text-caption">{label}</span>
                 </AppLink>
@@ -91,29 +73,29 @@ export function ShellSkeleton({ children }: { children?: ReactNode }) {
   const collapsed = useSidebarCollapsed();
   return (
     <div className={cn("flex min-h-dvh flex-col", sidebarPush(collapsed))} aria-busy="true">
-      <div
-        className={cn(
-          "fixed inset-y-0 start-0 hidden border-e border-hairline bg-surface-1 md:block",
-          collapsed ? "w-sidebar-icons" : "w-sidebar",
-        )}
-      />
+      <div className={cn("side-blank", collapsed ? "w-sidebar-icons" : "w-sidebar")} />
       <div className="h-header bg-canvas" />
       <div className="flex w-full flex-1 flex-col">{children}</div>
     </div>
   );
 }
 
-/**
- * A list screen's content (Notifications; Account and the lists use their own frames on a laptop): one column the
- * width of a form, at the start of the page's one content width, with the page margins; its headline big.
- */
-export function Page({ title, trail, children }: { title: string; trail?: Crumb[]; children: ReactNode }) {
+/** A titled page (a list, Account): its title, with its action at the end, over content as wide as the page. */
+export function Page({
+  title,
+  trail,
+  action,
+  children,
+}: {
+  title: string;
+  trail?: Crumb[];
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn(FRAME, "pt-4 pb-8 md:pt-8 md:pb-12")}>
-      <div className="flex w-full max-w-form flex-col gap-6 xl:max-w-none">
-        <PageHeader title={title} trail={trail} />
-        {children}
-      </div>
+    <div className={cn(FRAME, "flex flex-col gap-6 pt-4 pb-8 md:pt-6 md:pb-12")}>
+      <PageHeader title={title} trail={trail} action={action} />
+      {children}
     </div>
   );
 }
@@ -122,11 +104,7 @@ export function Page({ title, trail, children }: { title: string; trail?: Crumb[
 export function FlowHeader({ back, title }: { back: string; title?: string }) {
   return (
     <div className="flex h-header items-center gap-2 px-4 md:hidden">
-      <Link
-        href={back}
-        aria-label="Back"
-        className="flex size-touch shrink-0 items-center justify-center rounded-control border border-hairline bg-surface-1"
-      >
+      <Link href={back} aria-label="Back" className="flow-back">
         <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2} />
       </Link>
       {title && (

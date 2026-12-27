@@ -9,6 +9,7 @@ import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { problemMessage } from "@/lib/problems";
 import { readSignals } from "@/lib/log-signals";
+import { LogColumns } from "./LogColumns";
 import { LossChart } from "./laptop/LossChart";
 import { logButton, LogPanel } from "./LogPanel";
 
@@ -21,7 +22,7 @@ export function Logs({
   id,
   settled,
   laptop,
-  side = null,
+  side,
 }: {
   id: string;
   settled: boolean;
@@ -81,23 +82,35 @@ export function Logs({
       key={log.data ? "log" : "loading"}
       as="section"
       aria-label="Logs"
-      className={cn("flex flex-col gap-4", laptop ? "min-h-session-row px-6 py-6 xl:px-8" : "p-4")}
+      size="flush"
+      className={laptop ? "log-tile" : "flex flex-col"}
     >
-      {laptop && total === 0 && title}
-      {body}
+      {total > 0 ? (
+        body
+      ) : (
+        <div className="flex flex-col gap-2 px-4 py-2">
+          {laptop && title}
+          {body}
+        </div>
+      )}
     </Tile>
   );
   if (laptop) {
     // The chart, when the log carries loss values, above the log, which keeps the rest of the column. While the log is
     // unread there is only the panel; when it arrives, a new panel is drawn (its key changes), so nothing moves.
     return (
-      <div className="grid cols-panels items-stretch gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          {side}
-          {log.data && <LossChart losses={signals.losses} />}
-        </div>
+      <LogColumns
+        side={
+          side === undefined ? undefined : (
+            <>
+              {side}
+              {log.data && <LossChart losses={signals.losses} />}
+            </>
+          )
+        }
+      >
         {panel}
-      </div>
+      </LogColumns>
     );
   }
 

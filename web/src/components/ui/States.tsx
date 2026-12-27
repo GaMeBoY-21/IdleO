@@ -18,18 +18,20 @@ export function EmptyState({
   title: string;
   children?: ReactNode;
   action?: ReactNode;
-  /** A whole page's list with nothing in it: a quiet dashed panel, centred, its line said out loud, not behind "?". */
+  /** A whole list with nothing in it: a row in the list's own frame, its line said out loud, its action at the end. */
   panel?: boolean;
 }) {
   if (panel) {
     return (
       <div
-        className="flex flex-col items-center gap-2 rounded-card border border-dashed border-hairline-strong px-6 py-16 text-center"
+        className="flex flex-wrap items-center justify-between gap-4 border-y border-hairline py-4"
         data-testid="empty"
       >
-        <p className="text-card font-medium">{title}</p>
-        {children && <p className="max-w-prose text-small text-ink-subtle">{children}</p>}
-        {action && <div className="pt-2">{action}</div>}
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body">
+          <span className="font-medium">{title}</span>
+          {children && <span className="text-small text-ink-subtle">{children}</span>}
+        </p>
+        {action}
       </div>
     );
   }
@@ -83,8 +85,11 @@ export function ErrorState({
 }) {
   return (
     <div className="flex flex-col items-start gap-2 py-2" data-testid="error">
-      <p className="max-w-prose text-small">{errorSentence(error, what)}</p>
-      <Button variant="ghost" onClick={onRetry} busy={retrying ?? false}>
+      <p className="flex max-w-prose gap-2 text-small">
+        <AlertTriangle aria-hidden="true" className="mt-px size-4 shrink-0 text-warning" strokeWidth={1.75} />
+        {errorSentence(error, what)}
+      </p>
+      <Button variant="ghost" className="btn-start" onClick={onRetry} busy={retrying ?? false}>
         {!retrying && <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />}
         Try again
       </Button>

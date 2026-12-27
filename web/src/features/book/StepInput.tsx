@@ -57,7 +57,6 @@ export function StepInput({
           legend={`How you'll give ${input.label.toLowerCase()}`}
           options={offered}
           hideLegend
-          quiet
           inputProps={() => form.register(`inputs.${input.name}.how`)}
         />
       )}

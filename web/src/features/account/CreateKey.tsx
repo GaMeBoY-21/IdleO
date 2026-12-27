@@ -1,7 +1,7 @@
+import { SettingsSection } from "./SettingsSection";
 import { useRef, useState } from "react";
 import { ApiError } from "@/api/errors";
 import { useCreateKey, type CreatedApiKey } from "@/api/keys";
-import { Tile } from "@/components/ui/Tile";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -64,7 +64,7 @@ export function CreateKey() {
 
   if (made) {
     return (
-      <Tile as="section" aria-label="Your new key" className="flex flex-col gap-2">
+      <SettingsSection id="new-key-title" title="Your new key" rows={false}>
         <p className="text-card font-semibold">Made &ldquo;{made.name}&rdquo;</p>
         <Banner tone="warning">Copy it now. You won&apos;t see it again.</Banner>
         <p
@@ -73,68 +73,73 @@ export function CreateKey() {
         >
           {made.key}
         </p>
-        <div className="flex flex-col gap-2 md:flex-row">
+        <div className="flex flex-wrap gap-2">
           {/* Its own each time, so a new key never starts out "Copied". */}
-          <CopyButton key={made.key} text={made.key} label="Copy key" block />
-          <Button block onClick={() => setMade(null)} data-testid="done">
+          <CopyButton key={made.key} text={made.key} label="Copy key" />
+          <Button onClick={() => setMade(null)} data-testid="done">
             Done
           </Button>
         </div>
-      </Tile>
+      </SettingsSection>
     );
   }
 
   return (
-    <form
-      noValidate
-      aria-label="Create a key"
-      data-tile=""
-      className="flex flex-col gap-2 rounded-card border border-hairline bg-surface-1 p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
+    <SettingsSection
+      id="create-key-title"
+      title="Create a key"
+      rows={false}
+      description="It lets the command line, scripts and the SDK act as you."
     >
-      <p className="text-card font-semibold">Create a key</p>
-      <Field
-        label="Name"
-        name="name"
-        value={name}
-        maxLength={MAX_NAME + 20}
-        placeholder="CI on my laptop"
-        autoComplete="off"
-        error={problem}
-        onChange={(event) => {
-          setName(event.target.value);
-          create.reset();
+      <form
+        noValidate
+        aria-label="Create a key"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
         }}
-      />
-      <RadioGroup
-        legend="Access"
-        quiet
-        options={[
-          { value: "full", label: "Full access" },
-          { value: "read", label: "Read only" },
-        ]}
-        inputProps={(value) => ({
-          name: "scope",
-          checked: scope === value,
-          onChange: () => setScope(value as "full" | "read"),
-        })}
-      />
-      <p className="text-caption text-ink-subtle">
-        Full access can book, stop and cancel sessions and revoke keys. Read only can only look.
-      </p>
-      {create.isError && <Banner tone="danger">{problemMessage(create.error)}</Banner>}
-      {/* A key needs a fresh sign-in: a passkey here proves one, and the same request goes again. */}
-      {create.error instanceof ApiError && create.error.type === "/problems/fresh-sign-in-required" && (
-        <ConfirmWithPasskey onConfirmed={() => void submit()} />
-      )}
-      <div>
-        <Button type="submit" busy={create.isPending}>
+      >
+        <div className="flex flex-col gap-4 md:flex-row">
+          <Field
+            className="flex-1"
+            label="Name"
+            name="name"
+            value={name}
+            maxLength={MAX_NAME + 20}
+            placeholder="CI on my laptop"
+            autoComplete="off"
+            error={problem}
+            onChange={(event) => {
+              setName(event.target.value);
+              create.reset();
+            }}
+          />
+          <RadioGroup
+            legend="Access"
+            options={[
+              { value: "full", label: "Full access" },
+              { value: "read", label: "Read only" },
+            ]}
+            inputProps={(value) => ({
+              name: "scope",
+              checked: scope === value,
+              onChange: () => setScope(value as "full" | "read"),
+            })}
+          />
+        </div>
+        <p className="text-small text-ink-subtle">
+          Full access can book, stop and cancel sessions and revoke keys. Read only can only look.
+        </p>
+        {create.isError && <Banner tone="danger">{problemMessage(create.error)}</Banner>}
+        {/* A key needs a fresh sign-in: a passkey here proves one, and the same request goes again. */}
+        {create.error instanceof ApiError && create.error.type === "/problems/fresh-sign-in-required" && (
+          <ConfirmWithPasskey onConfirmed={() => void submit()} />
+        )}
+        <Button type="submit" busy={create.isPending} className="self-end">
           Create key
         </Button>
-      </div>
-    </form>
+      </form>
+    </SettingsSection>
   );
 }

@@ -179,7 +179,7 @@ test("a key is made, shown once, works, and is revoked", async ({ page, request 
   // Done: the key is gone from the page, and the list has it by its first characters.
   await page.getByTestId("done").click();
   await expect(shown).toHaveCount(0);
-  const row = region(page, "keys-title").getByRole("listitem").filter({ hasText: KEY });
+  const row = region(page, "keys-title").getByRole("row").filter({ hasText: KEY });
   await expect(row).toContainText(`${key.slice(0, 14)}…`);
 
   // Revoke, after being asked: the key stops working at once.

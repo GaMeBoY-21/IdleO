@@ -44,8 +44,8 @@ export function NameRow({ name }: { name: string }) {
   if (!editing) {
     return (
       <div className={ROW}>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-small font-medium text-ink-subtle">Name</p>
+        <div className="setting-text">
+          <p className="setting-label">Name</p>
           <p className="text-body break-words text-ink" data-testid="name-value">
             {name}
           </p>
@@ -109,4 +109,4 @@ export function NameRow({ name }: { name: string }) {
 }
 
 /** A row of the account's facts: a caption and the value. Edit rows share its height. */
-export const ROW = "flex min-h-16 items-center gap-4 py-4";
+export const ROW = "setting";

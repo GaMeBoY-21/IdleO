@@ -33,7 +33,7 @@ const dashboard = data.apiKeys().keys[1]!;
 const NEW = "CI box";
 const keys = (page: Page) => region(page, "keys-title");
 const create = (page: Page) => page.getByRole("form");
-const keyRow = (page: Page, name: string) => keys(page).getByRole("listitem").filter({ hasText: name });
+const keyRow = (page: Page, name: string) => keys(page).getByRole("row").filter({ hasText: name });
 
 let finish: () => void;
 test.beforeEach(async ({ page }) => {
@@ -46,12 +46,12 @@ test.describe("API keys", () => {
   test("lists each key by its name, first characters and scope, never the key", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/keys/");
-    const items = keys(page).getByRole("listitem");
+    const items = keys(page).locator("tbody").getByRole("row");
     await expect(items).toHaveCount(2);
     await expect(items.first()).toContainText(cli.name);
     await expect(items.first()).toContainText(`${cli.prefix}…`);
     await expect(items.first()).toContainText(words("Full access"));
-    await expect(items.first()).toContainText(words("used 12 min ago"));
+    await expect(items.first()).toContainText(words("12 min ago"));
     await expect(items.nth(1)).toContainText(words("Read only"));
     await expect(items.nth(1)).toContainText(words("never used"));
     await expectAccessible(page);

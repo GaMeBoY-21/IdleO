@@ -155,9 +155,9 @@ export function StepImage({ number }: { number: number | null }) {
               />
             </div>
           )}
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-end gap-2">
             <Button
-              variant="ghost"
+              variant="secondary"
               data-testid="check"
               onClick={onCheck}
               busy={submit.isPending}

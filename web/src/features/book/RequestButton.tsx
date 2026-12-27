@@ -93,7 +93,7 @@ export function RequestButton({
   return (
     <div className="flex flex-col gap-2">
       {error !== null && !settingsRefused(error) && <Banner tone="danger">{problemMessage(error)}</Banner>}
-      <p className="text-center text-caption text-ink-subtle">
+      <p className="text-caption text-ink-subtle">
         The price is an hour&apos;s, charged by the minute while it runs. Hosts are people at home, so
         don&apos;t send secret data. What isn&apos;t allowed is in{" "}
         <a href={siteLink("/terms/")} target="_blank" rel="noreferrer" className="underline">
@@ -130,7 +130,7 @@ export function RequestButton({
       <div
         aria-live="polite"
         className={cn(
-          "text-center tabular",
+          "tabular",
           laptop ? "min-h-5 text-small" : "min-h-4.5 text-caption",
           tooBig ? "text-danger" : "text-ink-subtle",
         )}

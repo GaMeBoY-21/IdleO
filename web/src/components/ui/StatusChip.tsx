@@ -54,10 +54,7 @@ export function StatusChip({
       data-testid={testId}
       data-state={state}
       data-tone={word.tone}
-      className={cn(
-        "inline-flex items-center gap-2 self-start rounded-full bg-surface-2 text-caption font-medium whitespace-nowrap text-ink",
-        size === "md" ? "px-2 py-1" : "px-2",
-      )}
+      className={size === "md" ? "state-chip py-1" : "state-chip"}
     >
       <Mark tone={word.tone} running={state === "RUNNING"} />
       {/* In a span, so a label's own spaces ("Past its target, 2 h ago") aren't trimmed as the chip's flex items. */}
@@ -68,9 +65,5 @@ export function StatusChip({
 
 /** A label that isn't a state ("Pinned", "A law sets this", an admin's tag), always neutral. */
 export function Tag({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center self-start rounded-tag bg-surface-2 px-2 text-caption font-medium whitespace-nowrap text-ink-muted">
-      {children}
-    </span>
-  );
+  return <span className="state-tag">{children}</span>;
 }

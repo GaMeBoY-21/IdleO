@@ -1,20 +1,16 @@
 import { Link } from "wouter";
 import { useUploadPages } from "@/api/queries";
-import { StatGrid, StatTile } from "@/components/ui/KeyValues";
-import { PageTitle, SectionHeader } from "@/components/ui/Headers";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useNow } from "@/lib/clock";
 import { useTitle } from "@/lib/title";
-import { FIT_FRAME } from "@/components/shell/Layout";
-import { Tile } from "@/components/ui/Tile";
-import type { components } from "@/api/schema.gen";
+import { Page } from "@/components/shell/AppShell";
+import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { formatBytes } from "@/lib/bytes";
-import { cn } from "@/lib/cn";
+import { formatCount } from "@/lib/region";
 import { useWide } from "@/lib/media";
-import { formatDay } from "@/lib/time";
 import { FileRow } from "./FileRow";
 
 /**
@@ -33,8 +29,20 @@ export function MyFiles() {
   const body = (
     <>
       {since !== null && <StaleNotice updatedAt={since} />}
-      <p className="text-body text-ink-subtle">
-        Kept to use again. Each is deleted 30 days after its last use.
+      <p className="min-h-15 max-w-prose text-small text-ink-subtle md:min-h-5">
+        Each is deleted 30 days after a session last used it.
+        <span className="md:hidden">
+          {" "}
+          To use one again, choose From My files on Book, or Run again on a finished session.
+        </span>
+        {uploads && uploads.length > 0 && (
+          <span className="text-ink tabular">
+            {" "}
+            {uploads.length === 1 ? "1 upload" : `${formatCount(uploads.length)} uploads`}
+            {pages.hasNextPage ? " so far" : ""},{" "}
+            {formatBytes(uploads.reduce((sum, upload) => sum + upload.sizeBytes, 0))}.
+          </span>
+        )}
       </p>
       {uploads ? (
         uploads.length === 0 ? (
@@ -51,16 +59,14 @@ export function MyFiles() {
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-4">
-            <Tile as="div" className="px-4 py-0">
-              <ul aria-label="Your files" className="flex flex-col divide-y divide-hairline">
-                {uploads.map((upload) => (
-                  <FileRow key={upload.id} upload={upload} now={now} />
-                ))}
-              </ul>
-            </Tile>
+            <DataTable caption="Your files" columns={COLUMNS}>
+              {uploads.map((upload) => (
+                <FileRow key={upload.id} upload={upload} now={now} />
+              ))}
+            </DataTable>
             {pages.hasNextPage && (
               <Button
-                variant="ghost"
+                variant="secondary"
                 className="self-center"
                 busy={pages.isFetchingNextPage}
                 onClick={() => void pages.fetchNextPage()}
@@ -83,83 +89,53 @@ export function MyFiles() {
           retrying={pages.isFetching}
         />
       ) : (
-        <Tile
-          as="div"
-          className="flex flex-col divide-y divide-hairline px-4 py-0"
-          role="status"
-          aria-label="Loading your files"
-        >
-          {[0, 1, 2].map((key) => (
-            <div key={key} className="flex items-center gap-4 py-4">
-              <span aria-hidden="true" className="size-5.5 shrink-0" />
-              <div className="flex flex-1 flex-col gap-1">
-                <SkeletonLine size="card" width="w-1/2" />
-                <SkeletonLine size="small" width="w-2/3" />
-              </div>
-              <SkeletonLine size="body" width="w-14" />
-            </div>
-          ))}
-        </Tile>
+        <div role="status" aria-label="Loading your files">
+          <DataTable caption="Your files" columns={COLUMNS}>
+            {[0, 1, 2].map((key) => (
+              <DataRow key={key}>
+                <DataCell>
+                  <SkeletonLine size="small" width="w-1/2" />
+                  <span className="md:hidden">
+                    <SkeletonLine size="caption" width="w-2/3" />
+                  </span>
+                </DataCell>
+                {[0, 1, 2, 3].map((cell) => (
+                  <DataCell key={cell} className="hidden md:table-cell" />
+                ))}
+                {/* As tall as the row's button. */}
+                <DataCell className="h-10 pointer-coarse:h-12" />
+              </DataRow>
+            ))}
+          </DataTable>
+        </div>
       )}
     </>
   );
   if (!wide) {
     return <AccountFrame title="My files">{body}</AccountFrame>;
   }
-  // From 768 px a tab of its own (ADR 0058): the list beside what's kept, how much, and when the next one goes.
+  // From 768 px a tab of its own (ADR 0058).
   return (
-    <div className={cn(FIT_FRAME, "flex flex-col gap-6")}>
-      <PageTitle>My files</PageTitle>
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
-        <div className="flex flex-col gap-4 xl:col-span-2">{body}</div>
-        <div className="flex flex-col gap-4">
-          <FilesSummary uploads={uploads} />
-          <UseAgain />
-        </div>
-      </div>
-    </div>
+    <Page
+      title="My files"
+      action={
+        uploads?.length === 0 ? undefined : (
+          <Link href="/book/" className={buttonClasses("secondary")}>
+            Book with one of these
+          </Link>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4">{body}</div>
+    </Page>
   );
 }
 
-type Upload = components["schemas"]["UploadResponse"];
-
-/** What's kept, in sum: how many, how big, and which goes next, and when; then how to use one again. */
-function FilesSummary({ uploads }: { uploads: Upload[] | undefined }) {
-  const next = uploads ? [...uploads].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0] : undefined;
-  return (
-    <Tile as="section" aria-labelledby="files-summary-title" className="flex flex-col gap-2 xl:p-6">
-      <SectionHeader id="files-summary-title">Kept for you</SectionHeader>
-      <StatGrid>
-        <StatTile label="Uploads">{uploads ? uploads.length : "…"}</StatTile>
-        <StatTile label="In all">
-          {uploads ? formatBytes(uploads.reduce((sum, upload) => sum + upload.sizeBytes, 0)) : "…"}
-        </StatTile>
-      </StatGrid>
-      <p className="min-h-10 text-small text-ink-subtle">
-        {next
-          ? `${next.name} goes next, on ${formatDay(next.expiresAt)}, unless a session uses it before then.`
-          : "Nothing is due to go."}
-      </p>
-    </Tile>
-  );
-}
-
-/** The three ways a kept file is used again, and the way to start: words that are always true, so drawn at once. */
-function UseAgain() {
-  return (
-    <Tile as="section" aria-labelledby="use-again-title" className="flex flex-col gap-4 xl:p-6">
-      <SectionHeader id="use-again-title">Use them again</SectionHeader>
-      <ol className="flex list-decimal flex-col gap-2 ps-4 text-small text-ink-subtle">
-        <li>On Book, choose From My files for an input: nothing is uploaded again.</li>
-        <li>Run again on a finished session reuses its setup and files.</li>
-        <li>On Home, Book again does the same for your last setup.</li>
-      </ol>
-      <p className="text-small text-ink-subtle">
-        A session using a file keeps it: its 30 days start again from that session.
-      </p>
-      <Link href="/book/" className={buttonClasses("ghost")}>
-        Book with one of these
-      </Link>
-    </Tile>
-  );
-}
+const COLUMNS = [
+  { label: "Name" },
+  { label: "Last used", width: "w-40", wide: true },
+  { label: "Deleted on", width: "w-40", wide: true },
+  { label: "Files", numeric: true, width: "w-24", wide: true },
+  { label: "Size", numeric: true, width: "w-28", wide: true },
+  { label: "Action", hidden: true, width: "w-24" },
+];

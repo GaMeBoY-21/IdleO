@@ -33,10 +33,7 @@ export function Breadcrumbs({
       <ol className="flex items-center gap-x-2 text-small text-ink-subtle">
         {trail.map((crumb) => (
           <li key={crumb.href} className="flex shrink-0 items-center gap-2">
-            <Link
-              href={crumb.href}
-              className="inline-flex min-h-control items-center underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-touch"
-            >
+            <Link href={crumb.href} className="crumb">
               {crumb.label}
             </Link>
             <span aria-hidden="true" className="text-ink-tertiary">
@@ -188,7 +185,7 @@ export function SectionHeader({
           <Hint about={typeof children === "string" ? children : "this section"}>{description}</Hint>
         )}
       </div>
-      {action}
+      {action && <div className="row-end flex shrink-0 items-center gap-2">{action}</div>}
     </div>
   );
 }

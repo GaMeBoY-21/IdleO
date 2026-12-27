@@ -51,7 +51,7 @@ export function Checklist({
   const across = steps.length <= 4 ? ACROSS[steps.length] : undefined;
   const done = steps.filter((step) => step.done === true).length;
   return (
-    <Tile as="section" aria-labelledby={id} size="lg" className="flex flex-col gap-6">
+    <Tile as="section" aria-labelledby={id} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id={id} className="text-section">
@@ -63,7 +63,7 @@ export function Checklist({
           {done} of {steps.length} done
         </span>
       </div>
-      <ol className={cn("grid grid-cols-1 gap-4", across && `${across} md:gap-0`)}>
+      <ol className={cn("grid grid-cols-1 gap-2", across && `${across} md:gap-0`)}>
         {steps.map((step, index) => {
           const isNext = index === next;
           const last = index === steps.length - 1;
@@ -99,9 +99,12 @@ export function Checklist({
                   {step.title}
                   <span className="sr-only">{step.done === true ? ": done" : ": to do"}</span>
                 </p>
-                <p className={cn("text-small", step.done === true ? "text-ink-subtle" : "text-ink-muted")}>
-                  {step.detail}
-                </p>
+                {/* In a column, a step that's done is one line: what's left is what the list is for. */}
+                {(across || step.done !== true) && (
+                  <p className={cn("text-small", step.done === true ? "text-ink-subtle" : "text-ink-muted")}>
+                    {step.detail}
+                  </p>
+                )}
                 {isNext && step.done === false && (
                   <div className="pt-2">
                     {step.control ??

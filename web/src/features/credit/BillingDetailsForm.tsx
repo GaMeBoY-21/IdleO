@@ -49,7 +49,7 @@ export function DetailsForm({ details }: { details: BillingDetails }) {
       className="flex flex-col gap-4"
       noValidate
     >
-      <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Select
           label="Your state"
           value={stateCode}
@@ -86,14 +86,14 @@ export function DetailsForm({ details }: { details: BillingDetails }) {
           onChange={(event) => setBusinessName(event.target.value)}
         />
       </div>
-      {/* The card's foot: what you'll get on the left, Save on the right, as a settings card's foot is. */}
-      <div className="-mx-6 -mb-6 flex flex-wrap items-center justify-between gap-4 rounded-b-card border-t border-hairline bg-surface-2 px-6 py-4">
+      {/* The form's foot: what you'll get at the start, Save at the end. */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-small text-ink-subtle">
           {details.gstPercent > 0
             ? `Prices include GST at ${details.gstPercent}%; your invoice shows it.`
             : "We aren't registered for GST yet, so you get a receipt, not a tax invoice."}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-2">
           <p
             role={other ? "alert" : "status"}
             data-testid="save-state"

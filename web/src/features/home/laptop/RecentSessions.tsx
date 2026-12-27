@@ -6,7 +6,6 @@ import { Money } from "@/components/ui/Money";
 import { buttonClasses } from "@/components/ui/Button";
 import { SectionHeader } from "@/components/ui/Headers";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/clock";
 import { offeredServices, serviceOf } from "@/lib/catalog";
 import { gpuName } from "@/lib/gpu";
@@ -52,8 +51,7 @@ function Running({ from }: { from: string }) {
 
 /**
  * "Recent sessions" (web/DESIGN.md "Home"): a table of the last few, a live one first with its time and cost so far:
- * what each was, its GPU, its state, how long it ran and what it cost, and one action at the row's end, shown on hover
- * or focus (always on a touch screen): "Run again" for a service Home offers, "Open" for the rest. With none, Home
+ * what each was, its GPU, its state, how long it ran and what it cost, and one action at the row's end: "Run again" for a service Home offers, "Open" for the rest. With none, Home
  * leaves it out.
  */
 export function RecentSessions({ sessions, catalog }: { sessions: Session[]; catalog: Catalog }) {
@@ -70,7 +68,7 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
       <SectionHeader
         id="recent-title"
         action={
-          <Link href="/sessions/" className={buttonClasses("secondary")}>
+          <Link href="/sessions/" className={buttonClasses("ghost")}>
             All sessions
           </Link>
         }
@@ -80,12 +78,12 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
       <DataTable
         caption="Recent sessions"
         columns={[
-          { label: "What" },
+          { label: "Service" },
           { label: "GPU", width: "w-40" },
-          { label: "Status", width: "w-32" },
-          { label: "Ran", numeric: true, width: "w-28" },
-          { label: "Cost", numeric: true, width: "w-32" },
-          { label: "Action", hidden: true, width: "w-32" },
+          { label: "State", width: "w-32" },
+          { label: "Time", numeric: true, width: "w-28" },
+          { label: "Charge", numeric: true, width: "w-32" },
+          { label: "Action", hidden: true, width: "w-28" },
         ]}
       >
         {shown.map((session) => {
@@ -95,7 +93,7 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
           const label = sessionLabel(session, catalog);
           const open = `/session/?id=${session.id}`;
           return (
-            <DataRow key={session.id} className="group">
+            <DataRow key={session.id}>
               <DataCell className="max-w-0">
                 <Link href={open} title={label} className="block truncate text-ink hover:underline">
                   {label}
@@ -115,13 +113,7 @@ export function RecentSessions({ sessions, catalog }: { sessions: Session[]; cat
                 {live && <span className="text-ink-subtle"> so far</span>}
               </DataCell>
               <DataCell className="text-end whitespace-nowrap">
-                <Link
-                  href={again ? bookFrom(session) : open}
-                  className={cn(
-                    buttonClasses("secondary"),
-                    "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100",
-                  )}
-                >
+                <Link href={again ? bookFrom(session) : open} className={buttonClasses("ghost")}>
                   {again ? "Run again" : "Open"}
                   <span className="sr-only"> {label}</span>
                 </Link>

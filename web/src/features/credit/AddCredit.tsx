@@ -96,7 +96,7 @@ export function AddCredit({
       <h2 id="add-credit" className="text-section">
         Add credit
       </h2>
-      <div role="group" aria-label="Amount" className="flex flex-wrap gap-2 tabular">
+      <div role="group" aria-label="Amount" className="segments tabular">
         {packs.map((paise) => (
           <button
             key={paise}
@@ -104,7 +104,7 @@ export function AddCredit({
             aria-pressed={pack === paise}
             data-testid={`pack-${paise}`}
             disabled={busy}
-            className={chip(pack === paise)}
+            className="segment"
             onClick={() => choose(paise)}
           >
             {formatShort(paise)}
@@ -114,7 +114,7 @@ export function AddCredit({
           type="button"
           aria-pressed={pack === null}
           disabled={busy}
-          className={chip(pack === null)}
+          className="segment"
           onClick={() => choose(null)}
         >
           Another amount
@@ -147,9 +147,9 @@ export function AddCredit({
       {/* Drawn once the billing details say whether a state is asked for: a button drawn first would be pushed down by
           the question. Until then its own shape holds its place. */}
       {details.isPending ? (
-        <div aria-hidden="true" className="flex flex-col gap-4">
-          <div className="skeleton min-h-10 rounded-control pointer-coarse:min-h-touch" />
-          <div className="min-h-9" />
+        <div aria-hidden="true" className="flex flex-col gap-2 md:flex-row-reverse">
+          <div className="skeleton min-h-control w-full shrink-0 rounded-control md:w-28 pointer-coarse:min-h-touch" />
+          <div className="min-h-9 flex-1" />
         </div>
       ) : (
         <>
@@ -173,40 +173,41 @@ export function AddCredit({
               ))}
             </Select>
           )}
-          <Button
-            block
-            large
-            data-testid="pay"
-            busy={busy}
-            disabled={!available || !stateSet || amountPaise === null}
-            why={
-              !available
-                ? "Payments aren't set up on this server"
-                : amountPaise === null
-                  ? "Choose an amount first"
-                  : stateSet
-                    ? undefined
-                    : details.data
-                      ? "Choose your state first"
-                      : "We need your billing details first, and they haven't loaded"
-            }
-            onClick={() => {
-              if (amountPaise === null) {
-                return;
+          <div className="flex flex-col gap-2 md:flex-row-reverse md:items-start md:justify-between md:gap-6">
+            <Button
+              className="w-full shrink-0 md:w-auto"
+              data-testid="pay"
+              busy={busy}
+              disabled={!available || !stateSet || amountPaise === null}
+              why={
+                !available
+                  ? "Payments aren't set up on this server"
+                  : amountPaise === null
+                    ? "Choose an amount first"
+                    : stateSet
+                      ? undefined
+                      : details.data
+                        ? "Choose your state first"
+                        : "We need your billing details first, and they haven't loaded"
               }
-              if (askState) {
-                saveDetails.mutate(
-                  { stateCode: pickedState, gstin: null, businessName: null },
-                  { onSuccess: () => void start(amountPaise) },
-                );
-              } else {
-                void start(amountPaise);
-              }
-            }}
-          >
-            {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
-          </Button>
-          <PaymentLine payment={payment} available={available} inIndia={inIndia} />
+              onClick={() => {
+                if (amountPaise === null) {
+                  return;
+                }
+                if (askState) {
+                  saveDetails.mutate(
+                    { stateCode: pickedState, gstin: null, businessName: null },
+                    { onSuccess: () => void start(amountPaise) },
+                  );
+                } else {
+                  void start(amountPaise);
+                }
+              }}
+            >
+              {amountPaise === null ? "Pay" : `Pay ${formatMoney(amountPaise)}`}
+            </Button>
+            <PaymentLine payment={payment} available={available} inIndia={inIndia} />
+          </div>
         </>
       )}
     </section>
@@ -221,15 +222,6 @@ export function AddCredit({
       </div>
       <div aria-hidden="true" className="skeleton absolute inset-0 rounded-control" />
     </div>
-  );
-}
-
-function chip(selected: boolean) {
-  return cn(
-    "flex min-h-touch items-center rounded-full px-4 text-small font-semibold transition-colors disabled:opacity-60",
-    selected
-      ? "border border-ink bg-surface-3 text-ink"
-      : "border border-hairline-strong bg-surface-1 text-ink-muted hover:bg-surface-3",
   );
 }
 

@@ -41,12 +41,14 @@ export function Messages() {
   const none = empty && archived.isSuccess && threadsOf(archived.data).length === 0;
   // From a tablet the top bar names the screen; on a laptop the two panes fill the window under it.
   const laptop = useWide();
+  // One error, in the list's place, not an error beside "Choose a conversation".
+  const failed = threads.isError && !threads.data && !open;
   return (
     <div className={cn(FIT_FRAME, "flex min-h-0 flex-1 flex-col", open && "max-md:pb-0")}>
       <PageTitle hidden={open || laptop} tabTitle="Messages" className="mb-4">
         Messages
       </PageTitle>
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:fit-screen-h xl:flex-none xl:cols-rail-lg xl:grid-rows-1">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:gap-0 xl:fit-screen-h xl:flex-none xl:cols-rail-lg xl:grid-rows-1">
         {/* With no conversations at all, a laptop shows one calm panel across the screen, not an empty list beside it. */}
         <div className={cn("min-h-0 flex-col", open ? "hidden xl:flex" : none ? "flex xl:hidden" : "flex")}>
           <ThreadList current={threadId} />
@@ -59,7 +61,10 @@ export function Messages() {
             none && !open && "xl:col-span-full",
           )}
         >
-          {open ? (
+          {failed ? (
+            // The list says what went wrong; the frame stays whole beside it.
+            <div className="flex-1 rounded-e-card border border-hairline bg-surface-1" />
+          ) : open ? (
             <Conversation key={threadId} threadId={threadId} sessionId={sessionId} />
           ) : (
             <NoConversation

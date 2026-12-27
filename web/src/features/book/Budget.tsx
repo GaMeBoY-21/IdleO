@@ -26,11 +26,6 @@ export function Budget({ chips }: { chips: number[] }) {
       setTimeout(() => form.setFocus("budget"), 0);
     }
   };
-  const chip = (selected: boolean) =>
-    cn(
-      "flex min-h-touch items-center rounded-full px-4 text-small font-semibold transition-colors",
-      selected ? "bg-surface-4 text-ink ring-1 ring-ink-tertiary" : "bg-surface-2 hover:bg-surface-3",
-    );
 
   return (
     <Tile as="section" aria-labelledby="budget" className="flex flex-col gap-2">
@@ -38,14 +33,14 @@ export function Budget({ chips }: { chips: number[] }) {
         Budget
       </StepTitle>
       {chips.length > 0 && (
-        <div role="group" aria-labelledby="budget" className="flex flex-wrap gap-2 tabular">
+        <div role="group" aria-labelledby="budget" className="segments tabular">
           {chips.map((paise) => (
             <button
               key={paise}
               type="button"
               value={paise}
               aria-pressed={!other && chosen === paise}
-              className={chip(!other && chosen === paise)}
+              className="segment"
               onClick={() => pick(paise)}
             >
               Stop at {formatShort(paise)}
@@ -55,7 +50,7 @@ export function Budget({ chips }: { chips: number[] }) {
             type="button"
             value="other"
             aria-pressed={other}
-            className={chip(other)}
+            className="segment"
             onClick={() => pick(null)}
           >
             Other amount

@@ -28,7 +28,7 @@ export function AllSessions() {
   return (
     <Frame title="Sessions">
       {since !== null && <StaleNotice updatedAt={since} />}
-      <nav aria-label="Which sessions" className="flex gap-2">
+      <nav aria-label="Which sessions" className="segments">
         {[
           { label: "Active", href: "/sessions/", current: !ended },
           { label: "Ended", href: "/sessions/?show=ended", current: ended },
@@ -37,12 +37,7 @@ export function AllSessions() {
             key={tab.label}
             href={tab.href}
             aria-current={tab.current ? "page" : undefined}
-            className={cn(
-              "flex min-h-touch items-center rounded-full px-4 text-small font-semibold",
-              tab.current
-                ? "border border-hairline-tertiary bg-surface-3 text-ink"
-                : "border border-hairline text-ink-subtle hover:bg-surface-2",
-            )}
+            className="segment"
           >
             {tab.label}
           </Link>
@@ -56,7 +51,7 @@ export function AllSessions() {
               title={ended ? "No ended sessions" : "Nothing running"}
               action={
                 <Link href="/book/" className={buttonClasses("primary", false, true)}>
-                  Request a GPU
+                  Book a GPU
                 </Link>
               }
             >
@@ -69,7 +64,7 @@ export function AllSessions() {
               {wide ? <SessionTable sessions={sessions} /> : <SessionList sessions={sessions} />}
               {pages.hasNextPage && (
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   data-testid="show-more"
                   className="self-center"
                   busy={pages.isFetchingNextPage}

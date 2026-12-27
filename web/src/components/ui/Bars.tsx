@@ -23,7 +23,9 @@ export function Bars({ bars, label, tall = false }: { bars: Bar[]; label: string
       // The gaps narrow as the bars grow many, so any number of them fits their panel.
       className={cn(
         "flex items-end",
-        tall ? "h-chart" : "h-18",
+        // Many fill their panel; a few stay slim, at its end (now), never stretched across it.
+        tall ? "justify-between" : "justify-end",
+        tall ? "h-chart" : "h-16",
         bars.length > 40 ? "gap-px" : bars.length > 20 ? "gap-1" : "gap-2",
       )}
     >
@@ -31,21 +33,27 @@ export function Bars({ bars, label, tall = false }: { bars: Bar[]; label: string
         const percent = barPercent(bar.value, biggest);
         const now = index === bars.length - 1;
         return (
-          <li key={bar.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+          <li
+            key={bar.key}
+            className={cn(
+              "flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1",
+              tall ? "max-w-16" : bars.length < 7 && "max-w-10",
+            )}
+          >
             <span className="sr-only">{bar.spoken}</span>
             <span
               aria-hidden="true"
               className={cn(
-                "w-full rounded-tag",
+                "bar w-full",
                 bar.value > 0 ? (now ? "bg-live" : "bg-hairline-tertiary") : "bg-hairline",
               )}
               style={{ height: percent === 0 ? undefined : `${percent}%`, minHeight: "0.25rem" }}
             />
             <span
               aria-hidden="true"
-              // Within its own column: a longer date ("17 أغسطس") wraps there instead of running into the next.
+              // One line, so every bar stands on the same one: a longer label runs over its neighbours' empty ones.
               className={cn(
-                "max-w-full text-center text-caption leading-tight",
+                "min-h-4 text-center text-caption leading-tight whitespace-nowrap",
                 now ? "font-medium text-ink" : "text-ink-subtle",
               )}
             >
@@ -61,9 +69,9 @@ export function Bars({ bars, label, tall = false }: { bars: Bar[]; label: string
 /** The bars' shape before the figures arrive: the same box. */
 export function BarsSkeleton({ count }: { count: number }) {
   return (
-    <div aria-hidden="true" className="flex h-18 items-end gap-2">
+    <div aria-hidden="true" className="flex h-16 items-end justify-end gap-1">
       {Array.from({ length: count }, (_, key) => (
-        <span key={key} className="skeleton h-full flex-1 rounded-tag" />
+        <span key={key} className="skeleton bar h-full flex-1" />
       ))}
     </div>
   );

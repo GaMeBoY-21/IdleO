@@ -51,7 +51,7 @@ const APP_DOMAINS = {
     scanning: { label: "Being checked", tone: "live" },
     downloading: { label: "Downloading", tone: "live" },
     blocked: { label: "Blocked", tone: "danger" },
-    failed: { label: "Check failed", tone: "danger" },
+    failed: { label: "Check failed", tone: "warning" },
     removed: { label: "Removed", tone: "neutral" },
   },
 } satisfies Record<string, Record<string, StateWord>>;

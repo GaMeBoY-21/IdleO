@@ -1,7 +1,7 @@
 import { say } from "virtual:words";
 import { useId, useState } from "react";
 import { useMessagePreferences, useSaveMessagePreferences, type MessagePreferences } from "@/api/messages";
-import { SettingsCard } from "@/features/account/SettingsCard";
+import { SettingsSection } from "@/features/account/SettingsSection";
 import { Banner } from "@/components/ui/Banner";
 import { SWITCH_KNOB, SWITCH_TRACK } from "@/components/ui/Inputs";
 import { SkeletonLine } from "@/components/ui/Skeleton";
@@ -46,7 +46,7 @@ export default function MessageSettings() {
   };
 
   return (
-    <SettingsCard id="messages-title" title="Messages">
+    <SettingsSection id="messages-title" title="Messages">
       {preferences.isError && !preferences.data ? (
         <div className="py-4">
           <ErrorState
@@ -111,7 +111,7 @@ export default function MessageSettings() {
         checked={sound}
         onChange={(on) => choose("sound", on)}
       />
-    </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -134,7 +134,7 @@ function SwitchRow({
   const id = useId();
   // The whole row is the label, so a thumb has all of it to hit; the switch is still named by the setting alone.
   return (
-    <label className="flex min-h-18 cursor-pointer items-center gap-4 py-2">
+    <label className="flex min-h-14 cursor-pointer items-center gap-4 py-2">
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span id={id} className="text-button text-ink">
           {say(label)}

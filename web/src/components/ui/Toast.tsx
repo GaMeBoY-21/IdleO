@@ -11,22 +11,14 @@ export function Toaster({ className }: { className?: string }) {
   const toasts = useSyncExternalStore(subscribe, shownToasts, shownToasts);
   return (
     // Heard through the frame's own live region (components/shell/Toasts.tsx), which is there before any toast is.
-    <div
-      className={cn(
-        "pointer-events-none fixed inset-x-4 bottom-24 z-toast flex flex-col items-center gap-2 md:bottom-8",
-        className,
-      )}
-    >
+    <div className={cn("toasts", className)}>
       {toasts.map((item) => (
-        <div
-          key={item.id}
-          className="appear pointer-events-auto flex min-h-touch w-full max-w-narrow items-center gap-4 rounded-card border border-hairline-strong bg-surface-3 px-4 py-2 text-small text-ink shadow-menu"
-        >
+        <div key={item.id} className="toast appear">
           <span className="min-w-0 flex-1">{item.message}</span>
           {item.undo && (
             <button
               type="button"
-              className="inline-flex min-h-touch items-center px-2 font-medium text-ink underline underline-offset-4 hover:underline"
+              className="toast-undo"
               onClick={() => {
                 item.undo?.();
                 dismiss(item.id);
@@ -38,7 +30,7 @@ export function Toaster({ className }: { className?: string }) {
           <button
             type="button"
             aria-label="Dismiss"
-            className="inline-flex size-touch shrink-0 items-center justify-center text-ink-subtle hover:text-ink"
+            className="toast-dismiss"
             onClick={() => dismiss(item.id)}
           >
             <svg

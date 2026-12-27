@@ -57,7 +57,7 @@ export function GpuCard({
     // The estimate's line and the price's under it, as they'll load.
     price = (
       <>
-        <SkeletonLine size={laptop ? "card" : "body"} width="w-16" />
+        <SkeletonLine size="body" width="w-16" />
         <SkeletonLine size={laptop ? "small" : "caption"} width="w-24" />
       </>
     );
@@ -74,9 +74,7 @@ export function GpuCard({
           : formatEstimate(range.min * typicalMinutes, range.max * typicalMinutes, 60);
       price = (
         <>
-          <span className={laptop ? "text-card font-semibold" : "text-body font-semibold"}>
-            {estimate ?? perHour}
-          </span>
+          <span className={"text-body font-semibold"}>{estimate ?? perHour}</span>
           <span className="text-ink-subtle">{estimate === null ? "an hour" : `${perHour}/h`}</span>
         </>
       );
@@ -88,19 +86,15 @@ export function GpuCard({
     <div
       data-testid="gpu-card"
       data-state={needed > BIGGEST_MB ? "too-big" : (quote?.kind ?? "unquoted")}
-      className="flex items-center gap-4 rounded-control border border-hairline bg-surface-1 p-4"
+      className="flex items-center gap-4 border-y border-hairline py-4"
     >
-      <span
+      <Cpu
         aria-hidden="true"
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-control border border-hairline",
-          free ? "bg-surface-2 text-ink" : "bg-surface-2 text-ink-subtle",
-        )}
-      >
-        <Cpu className="size-5" strokeWidth={1.75} />
-      </span>
+        className={cn("size-5 shrink-0", free ? "text-live" : "text-ink-subtle")}
+        strokeWidth={1.75}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className={cn("font-semibold", laptop ? "text-card" : "text-body")}>{title}</p>
+        <p className={cn("font-semibold", "text-body")}>{title}</p>
         <div className={cn("text-ink-subtle tabular", laptop ? "text-small" : "text-caption")}>{detail}</div>
       </div>
       {price && (

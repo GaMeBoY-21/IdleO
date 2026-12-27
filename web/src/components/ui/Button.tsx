@@ -17,8 +17,8 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "quiet" | "dange
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-volt text-on-volt hover:bg-volt-hover active:bg-volt-pressed",
   secondary: "border border-hairline-strong bg-surface-1 text-ink hover:bg-surface-2",
-  ghost: "text-ink hover:bg-surface-2",
-  quiet: "text-ink underline-offset-4 hover:underline",
+  ghost: "btn-text text-ink hover:bg-surface-2",
+  quiet: "btn-text text-ink underline-offset-4 hover:underline",
   danger: "text-danger hover:bg-surface-2",
 };
 
@@ -105,11 +105,7 @@ export function Button({
       {/* Beside the button, not in it: its description, never part of its name; shown on hover and on focus. On a touch
           screen, where nothing hovers and a button may be at either edge, it's a bar across the foot of the screen
           instead, so a longer language's reason is never off it. */}
-      <span
-        id={whyId}
-        role="tooltip"
-        className="pointer-events-none absolute end-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:fixed pointer-coarse:start-4 pointer-coarse:end-4 pointer-coarse:bottom-4 pointer-coarse:mb-0 pointer-coarse:w-auto pointer-coarse:max-w-none"
-      >
+      <span id={whyId} role="tooltip" className="button-why">
         {why}
       </span>
     </span>

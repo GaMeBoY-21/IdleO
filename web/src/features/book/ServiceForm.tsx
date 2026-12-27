@@ -289,7 +289,6 @@ export function ServiceForm({
             open={advancedOpen}
             onToggle={() => setAdvanced(!advancedOpen)}
           />
-          {!laptop && yourRequest}
         </>
       ),
     },
@@ -298,7 +297,14 @@ export function ServiceForm({
     <>
       <ServiceHeader name={serviceName} description={template.description} />
       {groups.map((group, index) => (
-        <FlowGroup key={group.id} id={group.id} number={index + 1} title={group.title} done={group.done}>
+        <FlowGroup
+          key={group.id}
+          id={group.id}
+          number={index + 1}
+          title={group.title}
+          done={group.done}
+          foot={!laptop && group.id === "step-budget" && yourRequest}
+        >
           {group.body}
         </FlowGroup>
       ))}

@@ -58,23 +58,21 @@ export function Row({
             item.read ? "bg-transparent" : "bg-live",
           )}
         />
-        {/* A phone: the title over its line. A laptop: one line, as an inbox is, the whole of it on hover. */}
+        {/* A phone: the title over its line. A laptop: beside it, every line starting in one column. */}
         <div
           className="flex min-w-0 flex-1 flex-col gap-1 xl:flex-row xl:items-baseline xl:gap-2"
           title={item.body}
         >
           <p
             className={cn(
-              "shrink-0 truncate text-card xl:max-w-1/2",
-              item.read ? "text-ink-muted" : "font-semibold",
+              "shrink-0 truncate text-body xl:w-1/4",
+              item.read ? "text-ink-muted" : "font-medium",
             )}
           >
             {item.read ? null : <span className="sr-only">Unread: </span>}
             {item.title}
           </p>
-          <p className="line-clamp-2 min-h-10 text-small text-ink-subtle xl:line-clamp-none xl:min-h-0 xl:truncate">
-            {item.body}
-          </p>
+          <p className="line-clamp-2 min-h-10 text-small text-ink-subtle xl:min-h-0">{item.body}</p>
         </div>
         <p className="shrink-0 text-caption text-ink-subtle tabular">
           <RelativeTime value={item.createdAt} />

@@ -7,15 +7,14 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Money } from "@/components/ui/Money";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tag } from "@/components/ui/StatusChip";
-import { Tile } from "@/components/ui/Tile";
 import { AppLink } from "@/components/ui/AppLink";
 import { cn } from "@/lib/cn";
 
 /**
- * Credit on a laptop's Home, the top row's first card (web/DESIGN.md "Home"): what can be spent, as one large number,
+ * Credit on a laptop's Home, the strip's first figure (web/DESIGN.md "Home"): what can be spent, as one large number,
  * then on one muted line what's on hold, bought and free, only the parts that aren't zero, and none when the one part is
- * the number itself; all the server's. "Add credit" opens Credit; while top-ups are paused for the pilot (ADR 0070) the
- * card says "Free credit" instead.
+ * the number itself; all the server's. "Add credit" opens Credit; while top-ups are paused for the pilot (ADR 0070) it
+ * says "Free credit" instead.
  */
 export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
   const data = wallet.data;
@@ -29,7 +28,7 @@ export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
     : [];
   const shown = parts.length === 1 && parts[0]?.paise === data?.availablePaise ? [] : parts;
   return (
-    <Tile as="section" size="lg" aria-labelledby="credit-title" className="flex flex-col gap-4">
+    <section aria-labelledby="credit-title">
       <div className="flex min-h-control items-center justify-between gap-2">
         <h2 id="credit-title" className="text-small font-medium text-ink-subtle">
           Credit
@@ -43,8 +42,8 @@ export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
           </AppLink>
         )}
       </div>
-      <div className="flex flex-col gap-1">
-        <span className="flex min-h-11 items-center text-hero tabular">
+      <div className="flex flex-col">
+        <span className="flex min-h-9 items-center text-hero tabular">
           {data ? (
             <>
               <span className="sr-only">Available: </span>
@@ -53,7 +52,7 @@ export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
           ) : wallet.isError ? (
             <span className="text-small text-ink-subtle">Couldn&apos;t load your credit</span>
           ) : (
-            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-8 w-40" />
           )}
         </span>
         <span className="min-h-5 text-small text-ink-subtle tabular">
@@ -65,6 +64,6 @@ export function CreditPanel({ wallet }: { wallet: UseQueryResult<Wallet> }) {
           ))}
         </span>
       </div>
-    </Tile>
+    </section>
   );
 }

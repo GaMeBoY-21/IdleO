@@ -1,6 +1,6 @@
+import { SettingsSection } from "./SettingsSection";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
-import { SectionHeader } from "@/components/ui/Headers";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import {
   useDownloadExport,
@@ -12,7 +12,6 @@ import {
 } from "@/api/privacy";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Button } from "@/components/ui/Button";
-import { Tile } from "@/components/ui/Tile";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
@@ -33,7 +32,7 @@ export const GROUP_TITLES: Record<string, string> = {
   reports: "Reports and ratings",
 };
 
-const ROW = "flex min-h-24 flex-col gap-1 py-4";
+const ROW = "flex h-11 flex-col justify-center xl:h-9";
 
 /**
  * Account → Your data (ADR 0037): everything we hold about the person, by kind, with how much and since when; the
@@ -48,19 +47,31 @@ export function YourData() {
   const since = staleSince(held, exports);
 
   return (
-    <AccountFrame
-      trail={[{ label: "Account", href: "/account/" }]}
-      title="Your data"
-      className="xl:grid xl:grid-cols-3 xl:items-start"
-    >
+    <AccountFrame trail={[{ label: "Account", href: "/account/" }]} title="Your data">
       {since !== null && <StaleNotice updatedAt={since} />}
-      <Tile
-        as="section"
-        aria-labelledby="held-title"
-        // Last when they're one column: how long it is isn't known until it's in, and nothing under it may move.
-        className="flex flex-col gap-1 max-xl:order-last md:p-6 xl:col-span-2 xl:p-6"
+      <SettingsSection
+        id="download-title"
+        title="Download my data"
+        rows={false}
+        description="One file of everything, emailed when it's ready. Once a day."
       >
-        <SectionHeader id="held-title">What we hold</SectionHeader>
+        <ExportBox exports={exports} />
+      </SettingsSection>
+      <SettingsSection id="delete-title" title="Delete my account">
+        <Link href="/account/delete/" className="setting rounded-control hover:bg-surface-2">
+          <p className="flex-1 text-body">
+            What&apos;s erased, what we must keep, and 7 days to change your mind
+          </p>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
+        </Link>
+      </SettingsSection>
+      {/* As long as what we hold, so it's last and nothing moves as it arrives. */}
+      <SettingsSection
+        id="held-title"
+        title="What we hold"
+        rows={false}
+        description="Everything we keep about you, by kind, with how much and since when."
+      >
         {held.data ? (
           <Groups data={held.data} />
         ) : held.isError ? (
@@ -78,29 +89,12 @@ export function YourData() {
           >
             {Object.keys(GROUP_TITLES).map((group) => (
               <div key={group} className={ROW}>
-                <SkeletonLine size="card" width="w-1/3" />
                 <SkeletonLine size="small" width="w-2/3" />
               </div>
             ))}
           </div>
         )}
-      </Tile>
-      <div className="flex flex-col gap-4 xl:col-span-1">
-        <Tile as="section" aria-labelledby="download-title" className="flex flex-col gap-2 md:p-6">
-          <SectionHeader id="download-title">Download my data</SectionHeader>
-          <p className="max-w-prose text-small text-ink-subtle">
-            One file of everything, emailed when it&apos;s ready. Once a day.
-          </p>
-          <ExportBox exports={exports} />
-        </Tile>
-        <Tile as="section" aria-labelledby="delete-title" className="flex flex-col gap-1 md:p-6">
-          <SectionHeader id="delete-title">Delete my account</SectionHeader>
-          <Link href="/account/delete/" className="flex min-h-touch items-center gap-2 hover:bg-surface-2">
-            <p className="flex-1 text-small text-ink-subtle">7 days to change your mind.</p>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" strokeWidth={1.75} />
-          </Link>
-        </Tile>
-      </div>
+      </SettingsSection>
     </AccountFrame>
   );
 }
@@ -115,9 +109,9 @@ function Groups({ data }: { data: Data }) {
       caption="What we hold about you"
       columns={[
         { label: "What" },
+        { label: "First", width: "w-40", wide: true },
+        { label: "Latest", width: "w-40", wide: true },
         { label: "How many", numeric: true, width: "w-24" },
-        { label: "First", width: "w-32", wide: true },
-        { label: "Latest", width: "w-32", wide: true },
       ]}
     >
       {data.groups.flatMap((group) =>
@@ -135,13 +129,13 @@ function Groups({ data }: { data: Data }) {
                 {item.label.charAt(0).toUpperCase()}
                 {item.label.slice(1)}
               </DataCell>
-              <DataCell numeric>{formatCount(item.count)}</DataCell>
               <DataCell className="hidden text-ink-subtle tabular md:table-cell">
                 {item.earliest ? formatDay(item.earliest) : "—"}
               </DataCell>
               <DataCell className="hidden text-ink-subtle tabular md:table-cell">
                 {item.latest ? formatDay(item.latest) : "—"}
               </DataCell>
+              <DataCell numeric>{formatCount(item.count)}</DataCell>
             </DataRow>
           )),
       )}
@@ -187,17 +181,28 @@ function ExportBox({ exports }: { exports: ReturnType<typeof useExports> }) {
       ? problemMessage(download.error)
       : undefined;
   return (
-    <div className="flex flex-col gap-2">
-      <p className="min-h-10 text-small" aria-live="polite" data-testid="export" data-state={latest?.state}>
-        {status ?? <SkeletonLine size="small" width="w-2/3" />}
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <p
+        className="min-h-12 min-w-0 flex-1 content-center text-body md:min-h-6"
+        aria-live="polite"
+        data-testid="export"
+        data-state={latest?.state}
+      >
+        {status ?? <SkeletonLine size="body" width="w-2/3" />}
       </p>
       <div className="flex flex-wrap gap-2">
         {latest?.state === "ready" ? (
-          <Button data-testid="download-export" busy={download.isPending} onClick={() => save(latest.id)}>
+          <Button
+            className="min-w-32"
+            data-testid="download-export"
+            busy={download.isPending}
+            onClick={() => save(latest.id)}
+          >
             Download
           </Button>
         ) : (
           <Button
+            className="min-w-32"
             data-testid="make-export"
             disabled={!exports.data || latest?.state === "requested"}
             why={
@@ -212,7 +217,7 @@ function ExportBox({ exports }: { exports: ReturnType<typeof useExports> }) {
           </Button>
         )}
       </div>
-      <p role="alert" className="min-h-4.5 text-caption text-danger">
+      <p role="alert" className="w-full text-small text-danger empty:hidden">
         {error}
       </p>
     </div>

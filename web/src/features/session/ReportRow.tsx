@@ -12,7 +12,7 @@ const loadSheet = () => import("./ReportSheet");
 const ReportSheet = lazy(() => loadSheet().then((module) => ({ default: module.ReportSheet })));
 
 const ROW =
-  "tile-motion flex min-h-18 w-full items-center gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-4 text-start";
+  "tile-motion flex min-h-14 w-full items-center gap-4 rounded-card border border-hairline bg-surface-1 px-4 py-2 text-start";
 
 /**
  * "Report a problem" on an ended session, and where the latest report stands (ADR 0028): one row that's always two
@@ -30,14 +30,14 @@ export function ReportRow({ sessionId, enabled }: { sessionId: string; enabled: 
     <>
       {latest && words ? (
         <Link href="/account/reports/" className={ROW}>
-          <Flag aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-body font-semibold">{words.headline}</span>
+          <Flag aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-body font-medium">{words.headline}</span>
             <span className="truncate text-small text-ink-subtle">
               {words.resolved ? words.line : <ReportSent at={latest.createdAt} />}
             </span>
           </span>
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
         </Link>
       ) : (
         <button
@@ -47,9 +47,9 @@ export function ReportRow({ sessionId, enabled }: { sessionId: string; enabled: 
           onClick={() => setAsking(true)}
           data-testid="report"
         >
-          <Flag aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-body font-semibold">Report a problem</span>
+          <Flag aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-body font-medium">Report a problem</span>
             {reports.isPending ? (
               <SkeletonLine size="small" width="w-2/3" />
             ) : (
@@ -60,7 +60,7 @@ export function ReportRow({ sessionId, enabled }: { sessionId: string; enabled: 
               </span>
             )}
           </span>
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
         </button>
       )}
       {/* Outside the row, so the confirmation stays when the row turns into the report's status behind it. */}

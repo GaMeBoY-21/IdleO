@@ -44,7 +44,7 @@ export function ThreadList({ current }: { current: string | null }) {
   return (
     <section
       aria-label="Conversations"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-hairline bg-surface-1"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-hairline bg-surface-1 xl:rounded-e-none xl:border-e-0"
     >
       {/* A stopped stream is said once: by the open conversation, when there is one. */}
       {(stale !== null || (stream.status === "down" && current === null)) && (
@@ -60,7 +60,7 @@ export function ThreadList({ current }: { current: string | null }) {
           placeholder={say("Find by username")}
           data-testid="filter-threads"
           onChange={(event) => setTyped(event.target.value)}
-          className="min-h-control min-w-0 flex-1 rounded-control border border-control bg-canvas px-4 text-body text-ink placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink pointer-coarse:min-h-touch"
+          className="min-h-control min-w-0 flex-1 rounded-control border border-control bg-canvas px-2 text-body text-ink placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink pointer-coarse:min-h-touch"
         />
         <Button
           variant="ghost"
@@ -159,7 +159,7 @@ function ThreadRow({
         data-testid="thread"
         aria-current={current ? "page" : undefined}
         className={cn(
-          "flex min-h-touch flex-col gap-1 px-4 py-4 transition-colors duration-press",
+          "flex min-h-touch flex-col gap-1 px-4 py-2 transition-colors duration-press",
           current ? "bg-surface-3" : "hover:bg-surface-2",
         )}
       >

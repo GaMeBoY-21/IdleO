@@ -1,11 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
-import { SectionHeader } from "@/components/ui/Headers";
+
 import { useDisputePages, type Dispute } from "@/api/trust";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Decisions } from "./Decisions";
 import { Button } from "@/components/ui/Button";
-import { Tile } from "@/components/ui/Tile";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { RelativeTime } from "@/components/ui/Time";
@@ -14,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { reasonTitle, reportWords, REPLY_PROMISE } from "@/lib/reports";
 import { useTitle } from "@/lib/title";
 
-const ROW = "flex min-h-18 items-start gap-2 py-4";
+const ROW = "flex min-h-14 items-start gap-4 py-4";
 
 /**
  * Account → Reports (ADR 0028): every problem the person has reported, newest first, and where each stands: open (we
@@ -36,8 +35,10 @@ export function Reports() {
         A person reads every report. {REPLY_PROMISE} A refund goes straight to your credit.
       </p>
       <Decisions />
-      <Tile as="section" aria-labelledby="reports-title" className="flex flex-col gap-1">
-        <SectionHeader id="reports-title">Your reports</SectionHeader>
+      <section aria-labelledby="reports-title" className="flex flex-col gap-2">
+        <h2 id="reports-title" className="sr-only">
+          Your reports
+        </h2>
         {rows ? (
           <div className="flex flex-col gap-4">
             {rows.length === 0 ? (
@@ -45,7 +46,7 @@ export function Reports() {
                 Report one from a session's screen.
               </EmptyState>
             ) : (
-              <ul className="flex flex-col divide-y divide-hairline">
+              <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
                 {rows.map((dispute) => (
                   <ReportItem key={dispute.id} dispute={dispute} />
                 ))}
@@ -53,7 +54,7 @@ export function Reports() {
             )}
             {reports.hasNextPage && (
               <Button
-                variant="ghost"
+                variant="secondary"
                 className="self-center"
                 busy={reports.isFetchingNextPage}
                 onClick={() => void reports.fetchNextPage()}
@@ -76,7 +77,7 @@ export function Reports() {
           />
         ) : (
           <div
-            className="flex flex-col divide-y divide-hairline"
+            className="flex flex-col divide-y divide-hairline border-y border-hairline"
             role="status"
             aria-label="Loading your reports"
           >
@@ -85,14 +86,13 @@ export function Reports() {
                 <div className="flex flex-1 flex-col gap-1">
                   <SkeletonLine size="card" width="w-1/2" />
                   <SkeletonLine size="small" width="w-2/3" />
-                  <SkeletonLine size="small" width="w-1/3" />
                 </div>
                 <span aria-hidden="true" className="size-5 shrink-0" />
               </div>
             ))}
           </div>
         )}
-      </Tile>
+      </section>
     </AccountFrame>
   );
 }
@@ -103,17 +103,19 @@ function ReportItem({ dispute }: { dispute: Dispute }) {
   return (
     <li>
       <Link href={`/session/?id=${dispute.sessionId}`} className={cn(ROW, "hover:bg-surface-2")}>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-card font-semibold break-words">{reasonTitle(dispute.reason)}</p>
-          <p className="text-small text-ink-subtle first-letter:">
-            <RelativeTime value={dispute.createdAt} prefix="sent" />
-          </p>
-          <p className={cn("text-small font-semibold", words.resolved ? "text-ink" : "text-ink")}>
-            {words.headline}
-          </p>
-          {words.resolved && words.line !== "" && (
-            <p className="text-small break-words text-ink-subtle">{words.line}</p>
-          )}
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-1 md:grid-cols-3 md:gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-body font-medium break-words">{reasonTitle(dispute.reason)}</p>
+            <p className="text-small text-ink-subtle">
+              <RelativeTime value={dispute.createdAt} prefix="sent" />
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 md:col-span-2">
+            <p className="text-small font-medium">{words.headline}</p>
+            {words.resolved && words.line !== "" && (
+              <p className="text-small break-words text-ink-subtle">{words.line}</p>
+            )}
+          </div>
         </div>
         <ChevronRight
           aria-hidden="true"

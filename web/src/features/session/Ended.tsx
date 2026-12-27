@@ -13,7 +13,7 @@ import { bookFrom } from "@/lib/sessions";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { formatDuration } from "@/lib/time";
 import { ActionFoot } from "./Actions";
-import { RailColumns } from "@/components/shell/Layout";
+import { FIT_FRAME } from "@/components/shell/Layout";
 import { LogsLater } from "./LogsLater";
 import { Outputs } from "./Outputs";
 import { Rating } from "./Rating";
@@ -34,8 +34,8 @@ const HEADLINES: Record<string, string> = {
  * A session that has ended. Completed: "Done", the final charge in the raised card and how long it ran, its outputs in the
  * card with "Download outputs" as the one primary action, "How was it?" above them, "Report a problem" and "Run again". Failed,
  * cancelled or never matched: why in plain words, the charge (often nothing), and "Try again", which opens Book filled
- * from it. The charge is "so far" until the API says it's settled. On a laptop the outputs, the rating and the report are
- * beside it.
+ * from it. The charge is "so far" until the API says it's settled. On a laptop that card is a band across the top,
+ * the outputs and the log under it, and the report and the rating beside them.
  */
 export function Ended({
   session,
@@ -78,11 +78,7 @@ export function Ended({
     </Link>
   );
   const foot = !offered ? null : done ? (
-    laptop ? (
-      <Tile as="div">{runAgain}</Tile>
-    ) : (
-      runAgain
-    )
+    runAgain
   ) : (
     <ActionFoot laptop={laptop} note={null}>
       <Link href={bookFrom(session)} className={buttonClasses("primary", true, true)} data-testid="again">
@@ -91,6 +87,20 @@ export function Ended({
     </ActionFoot>
   );
 
+  const facts = (
+    <p className="text-small text-ink-subtle">
+      {templateName}
+      {/* "ran 2 min" is a sentence of its own, apart from the dot before it. */}
+      {ran && " · "}
+      {ran && <span>{ran}</span>}
+      {session.endedAt && (
+        <>
+          {" · "}
+          <RelativeTime value={session.endedAt} prefix="ended" />
+        </>
+      )}
+    </p>
+  );
   const charge = (
     <Tile tone="raised" className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -100,18 +110,7 @@ export function Ended({
           </span>
         )}
         <PageTitle variant="panel">{done ? "Done" : (HEADLINES[session.state] ?? "Ended")}</PageTitle>
-        <p className="text-small text-ink-subtle">
-          {templateName}
-          {/* "ran 2 min" is a sentence of its own, apart from the dot before it. */}
-          {ran && " · "}
-          {ran && <span>{ran}</span>}
-          {session.endedAt && (
-            <>
-              {" · "}
-              <RelativeTime value={session.endedAt} prefix="ended" />
-            </>
-          )}
-        </p>
+        {facts}
       </div>
       {why && !done && (
         <div className="flex max-w-prose flex-col gap-1">
@@ -149,26 +148,55 @@ export function Ended({
       </>
     );
   }
-  // The charge on the left; on the right the rating, the outputs with the one Download, then the report and the
-  // message, and the log, collapsed.
+  // What it was, what it cost and the way to run it again in one band; under it the outputs with the one Download and the
+  // log, and beside them the report, the message and the rating (last, so its tags push nothing).
+  const log = session.startedAt && <LogsLater id={session.id} settled={session.settled} laptop />;
   return (
-    <RailColumns
-      left={
-        <>
-          {banner}
-          {charge}
-          {foot}
-        </>
-      }
-      right={
-        <>
-          {rating}
-          {done && <Outputs id={session.id} />}
-          {feedback && <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:gap-4">{feedback}</div>}
-          {session.startedAt && <LogsLater id={session.id} settled={session.settled} laptop={false} />}
-        </>
-      }
-    />
+    <div className={cn(FIT_FRAME, "flex flex-col gap-4")}>
+      {banner}
+      <Tile className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          {!done && (
+            <span className="self-start">
+              <StatusChip domain="session" state={session.state} />
+            </span>
+          )}
+          <PageTitle>{done ? "Done" : (HEADLINES[session.state] ?? "Ended")}</PageTitle>
+          {facts}
+          {why && !done && (
+            <p className="max-w-prose pt-1 text-body">
+              <span className="font-medium">{why.sentence}</span>{" "}
+              <span className="text-ink-subtle">{why.next}</span>
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+          <Charge session={session} laptop />
+          {offered && (
+            <Link
+              href={bookFrom(session)}
+              className={buttonClasses(done ? "secondary" : "primary")}
+              data-testid="again"
+            >
+              {done ? "Run again" : "Try again"}
+            </Link>
+          )}
+        </div>
+      </Tile>
+      {log ? (
+        <div className="grid grid-cols-1 items-start gap-4 xl:cols-ended">
+          <div className="flex min-w-0 flex-col gap-4">
+            {done ? <Outputs id={session.id}>{log}</Outputs> : log}
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {feedback && <div className="stack">{feedback}</div>}
+            {rating}
+          </div>
+        </div>
+      ) : (
+        feedback
+      )}
+    </div>
   );
 }
 
@@ -179,7 +207,7 @@ function Charge({ session, laptop }: { session: Session; laptop: boolean }) {
       <p className="flex flex-col gap-1">
         <Money
           paise={session.chargedPaise + session.accruedPaise}
-          className={cn("", laptop ? "text-timer-lg" : "text-timer")}
+          className={cn("", laptop ? "text-hero" : "text-timer")}
         />
         <span className="text-small text-ink-subtle">so far · working out the final charge</span>
       </p>
@@ -194,7 +222,7 @@ function Charge({ session, laptop }: { session: Session; laptop: boolean }) {
   }
   return (
     <p className="flex flex-col gap-1" data-testid="charged" data-paise={session.chargedPaise}>
-      <Money paise={session.chargedPaise} className={cn("", laptop ? "text-timer-lg" : "text-timer")} />
+      <Money paise={session.chargedPaise} className={cn("", laptop ? "text-hero" : "text-timer")} />
       <span className="text-small text-ink-subtle">Charged</span>
     </p>
   );

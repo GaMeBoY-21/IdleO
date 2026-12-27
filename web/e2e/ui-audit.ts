@@ -54,6 +54,8 @@ export async function audit(
       // What's read as words: code samples and reference tables (the docs) name codes and numbers on purpose, and what the
       // page marks as never translated (a username, a person's own text) is theirs, not ours.
       const prose = main.cloneNode(true) as HTMLElement;
+      // A copied radio group would take the choice from the one on the page.
+      prose.querySelectorAll("input").forEach((input) => input.removeAttribute("name"));
       prose
         .querySelectorAll('code, pre, kbd, samp, .mk-mono, .docs table, [translate="no"]')
         .forEach((element) => element.remove());

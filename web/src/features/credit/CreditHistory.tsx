@@ -63,7 +63,7 @@ export function CreditHistory() {
   const india = region().country === "IN";
 
   return (
-    <div className={cn(FRAME, "flex flex-col gap-8 pt-4 pb-8 md:pt-8 md:pb-12")}>
+    <div className={cn(FRAME, "flex flex-col gap-8 pt-4 pb-8 md:pt-6 md:pb-12")}>
       <PageHeader
         title="Credit"
         action={
@@ -236,11 +236,11 @@ export function HistoryTable({
     <DataTable
       caption="Credit history, newest first, by month"
       columns={[
-        { label: "Date", width: "w-28" },
+        { label: "Date", width: "w-16 md:w-28" },
         { label: "What" },
         { label: "Session", width: "w-28", wide: true },
-        { label: "Amount", numeric: true, width: "w-32" },
-        { label: "Receipt", width: "w-36", numeric: true },
+        { label: "Amount", numeric: true, width: "w-20 md:w-32" },
+        { label: "Receipt", width: "w-16 md:w-36", numeric: true },
       ]}
     >
       {months.map((month) => (
@@ -359,14 +359,14 @@ function DownloadOne({ document, label }: { document: Invoice; label: string }) 
   return (
     <>
       <Button
-        variant="secondary"
+        variant="quiet"
         busy={state === "busy"}
         data-testid="download-document"
         aria-label={`Download ${document.title.toLowerCase()} ${document.number}`}
         onClick={() => void download()}
       >
         {state !== "busy" && <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />}
-        {label}
+        <span className="max-md:sr-only">{label}</span>
       </Button>
       {state === "failed" && (
         <span role="alert" className="block text-caption text-danger">

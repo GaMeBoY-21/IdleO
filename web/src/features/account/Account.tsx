@@ -17,7 +17,7 @@ import { nav } from "@site/site";
 import { NameRow, ROW } from "./NameRow";
 import { NotificationChoices } from "./NotificationChoices";
 import { RegionRow } from "./RegionRow";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsSection } from "./SettingsSection";
 import { UsernameRow } from "@/features/username/UsernameRow";
 
 // The sheets (Radix) aren't needed until a danger zone button is pressed: loaded with the screen, they would count against
@@ -60,7 +60,7 @@ export function Account() {
   return (
     <AccountFrame title="Profile">
       {since !== null && <StaleNotice updatedAt={since} />}
-      <SettingsCard id="you-title" title="Your details">
+      <SettingsSection id="you-title" title="Your details">
         {me.data || (kept && !me.isError) ? (
           <>
             <NameRow name={known?.displayName ?? known?.emailName ?? "You"} />
@@ -88,7 +88,7 @@ export function Account() {
           >
             {[0, 1, 2].map((key) => (
               <div key={key} className={ROW}>
-                <div className="flex flex-1 flex-col gap-1">
+                <div className="setting-text">
                   <SkeletonLine size="caption" width="w-16" />
                   <SkeletonLine size="card" width="w-1/2" />
                 </div>
@@ -97,7 +97,7 @@ export function Account() {
             ))}
           </div>
         )}
-      </SettingsCard>
+      </SettingsSection>
       {/* On a phone, the other sections are rows here; from 768 px they are the list beside the page. */}
       <nav aria-label="Account" className="flex flex-col divide-y divide-hairline md:hidden">
         {nav.accountSections
@@ -113,7 +113,12 @@ export function Account() {
             </Link>
           ))}
       </nav>
-      <SettingsCard id="notifications-title" title="Notifications">
+      <SettingsSection
+        id="notifications-title"
+        title="Notifications"
+        description="Locked ones are about your money or your safety, so they always stay on."
+        rows={false}
+      >
         {notifications.data ? (
           notifications.data.items.length === 0 ? (
             <div className="py-4">
@@ -142,7 +147,7 @@ export function Account() {
             {/* As many rows as push the danger zone under the fold, as the loaded table does, so it never moves in view. */}
             {Array.from({ length: 12 }, (_, key) => (
               <div key={key} className={ROW}>
-                <div className="flex flex-1 flex-col gap-1">
+                <div className="setting-text">
                   <SkeletonLine size="card" width="w-2/3" />
                 </div>
                 <Skeleton className="h-7 w-12" />
@@ -151,15 +156,15 @@ export function Account() {
             ))}
           </div>
         )}
-      </SettingsCard>
+      </SettingsSection>
       {/* Drawn once the choices above it have their height: added at the page's foot, it never moves anything, and
           nothing moves it. */}
       {(notifications.data || notifications.isError) && (
         <Suspense fallback={null}>
           <MessageSettings />
-          <SettingsCard id="danger-title" title="Danger zone" danger>
+          <SettingsSection id="danger-title" title="Danger zone" danger>
             <div className={ROW}>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 flex-1 flex-col">
                 <p className="text-button text-ink">Sign out everywhere</p>
                 <p className="text-small text-ink-muted">Every browser and phone, this one too.</p>
               </div>
@@ -168,7 +173,7 @@ export function Account() {
               </Button>
             </div>
             <div className={ROW}>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 flex-1 flex-col">
                 <p className="text-button text-ink">Delete account</p>
                 <p className="text-small text-ink-muted">
                   Your profile, files and keys, after a wait you can cancel.
@@ -183,7 +188,7 @@ export function Account() {
                 Sign out
               </Button>
             </div>
-          </SettingsCard>
+          </SettingsSection>
         </Suspense>
       )}
       {asking === "everywhere" && (
@@ -244,7 +249,7 @@ export function Fact({
     // doesn't wait on the action's (CLS 0).
     <div className={action ? STACKED_ROW : ROW}>
       <div className="flex min-w-0 flex-1 flex-col gap-1 self-stretch md:self-auto">
-        <p className="text-small font-medium text-ink-subtle">{label}</p>
+        <p className="setting-label">{label}</p>
         {value === undefined ? (
           <SkeletonLine size="card" width="w-1/2" />
         ) : (

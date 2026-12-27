@@ -15,8 +15,8 @@ import { CheckpointTile } from "./Outputs";
  * A session that has started and not ended (web/DESIGN.md "The session screen"): the raised card with its state, the
  * time and the cost, then tiles for the GPU (use and temperature), the checkpoints, the log and Stop. Moving to
  * another host and saving its outputs keep the same screen, without Stop. On a phone they stack, the logs a row that
- * opens; on a laptop the night band is across the top, the GPU's panel beside the log, and the session's progress under
- * them (approved reference `Session`).
+ * opens; on a laptop it's a workspace: the band and the session's progress across the top, then the GPU's panel
+ * beside the log, each scrolling on its own.
  */
 export function Running({
   session,
@@ -81,9 +81,10 @@ export function Running({
   }
   const { LiveTile, StatsPanel } = laptopTiles();
   return (
-    <div className={cn(FIT_FRAME, "flex flex-col gap-4")}>
+    <div className={cn(FIT_FRAME, "workspace flex flex-col gap-4")}>
       <Banners session={session} />
       <LiveTile session={session} serviceName={serviceName} about={about} status={status} signals={signals} />
+      {progress}
       <LogsLater
         id={session.id}
         settled={session.settled}
@@ -96,7 +97,6 @@ export function Running({
           </>
         }
       />
-      {progress}
     </div>
   );
 }

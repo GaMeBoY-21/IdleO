@@ -19,12 +19,33 @@
   body {
     @apply text-body;
     min-height: 100dvh;
-    /* Numbers line up everywhere. */
-    font-variant-numeric: tabular-nums;
   }
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* The ring is the keyboard's: a menu that puts the focus back after a click shows none (lib/pointer.ts). */
+  [data-pointer] :focus-visible:not(input, textarea, select) {
+    outline-color: transparent;
+  }
+  /* One select everywhere: our own arrow, a step in from the edge, in the ink's quiet colour. */
+  select {
+    appearance: none;
+    background: no-repeat var(--surface-1);
+    background-image:
+      linear-gradient(45deg, transparent 40%, currentColor 40% 58%, transparent 58%),
+      linear-gradient(-45deg, transparent 40%, currentColor 40% 58%, transparent 58%);
+    background-position:
+      right 14px center,
+      right 9px center;
+    background-size: 5px 5px;
+    padding-inline-end: 2rem;
+    text-overflow: ellipsis;
+  }
+  [dir="rtl"] select {
+    background-position:
+      left 9px center,
+      left 14px center;
   }
   ::selection {
     background: var(--surface-4);
@@ -54,12 +75,12 @@
     --text-body--line-height: 1.375rem;
     --text-card: 0.875rem;
     --text-card--line-height: 1.375rem;
-    --text-section: 1rem;
-    --text-section--line-height: 1.5rem;
-    --text-title: 1.5rem;
-    --text-title--line-height: 2rem;
-    --text-hero: 2rem;
-    --text-hero--line-height: 2.5rem;
+    --text-section: 0.9375rem;
+    --text-section--line-height: 1.375rem;
+    --text-title: 1.375rem;
+    --text-title--line-height: 1.75rem;
+    --text-hero: 1.75rem;
+    --text-hero--line-height: 2.25rem;
   }
 }
 
@@ -100,6 +121,22 @@
 @utility cols-rail-lg {
   grid-template-columns: var(--container-rail-lg) minmax(0, 1fr);
 }
+/* A form and what helps beside it (web/DESIGN.md "Forms"): an answer's time, the earlier messages. */
+/* Credit: what there is, and beside it the form that adds more, which needs the room. */
+@utility cols-credit {
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 40rem);
+}
+/* Book: the questions, and the request that adds up beside them. */
+@utility cols-book {
+  grid-template-columns: minmax(0, 1fr) 24rem;
+}
+/* A session that ended: what it made, and beside it what to say about it. */
+@utility cols-ended {
+  grid-template-columns: minmax(0, 1fr) 22rem;
+}
+@utility cols-form {
+  grid-template-columns: minmax(0, 40rem) minmax(16rem, 1fr);
+}
 @utility cols-rail-sm {
   grid-template-columns: var(--container-rail-sm) minmax(0, 1fr);
 }
@@ -112,12 +149,12 @@
 /* At least the height of the window less the padding above and below: a screen that fits does not scroll, one with more
    is taller. */
 @utility fit-screen {
-  min-height: calc(100dvh - var(--spacing-8) - var(--spacing-12));
+  min-height: calc(100dvh - var(--spacing-6) - var(--spacing-12));
 }
 /* Exactly the window's height under the header and between the padding: a screen whose panes scroll inside it
    (Messages). */
 @utility fit-screen-h {
-  height: calc(100dvh - var(--spacing-header) - var(--spacing-8) - var(--spacing-12));
+  height: calc(100dvh - var(--spacing-header) - var(--spacing-6) - var(--spacing-12));
 }
 
 /* A phone's open conversation: the window under the header and above the tab bar. */
@@ -140,11 +177,392 @@
 @utility cols-sessions {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   @variant xl {
-    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
   }
 }
 @utility cols-panels {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr));
+}
+
+/* A field: its label, its control, and what's under it, 6 px apart; between two fields a form keeps 16. */
+.field {
+  @apply flex min-w-0 flex-col gap-1.5;
+}
+
+/* A settings row (web/DESIGN.md "Settings"): its label at the start, what it's set to beside it, its control at the end.
+   A phone puts the label over the value. */
+.setting {
+  @apply flex min-h-14 items-center gap-4;
+  padding-block: 0.625rem;
+  /* A choice of a few beside its label has a line of its own on a phone. */
+  @variant max-md {
+    &:has(> .segments) {
+      @apply flex-col items-start gap-2;
+    }
+  }
+}
+.setting-text {
+  @apply flex min-w-0 flex-1 flex-col gap-1 md:grid md:items-start md:gap-x-6;
+  @variant md {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    > * {
+      grid-column: 2;
+    }
+    > :first-child {
+      grid-column: 1;
+    }
+  }
+}
+.setting-label {
+  @apply text-small font-medium text-ink-subtle;
+}
+/* A page's section beside its name (Settings, and a form's side): the name and what it's about at the start, the rows
+   at the end, a hairline between two sections and no box. */
+.settings-section {
+  @apply grid grid-cols-1 gap-x-10 gap-y-2 border-t border-hairline pt-6;
+  @variant xl {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  &:first-of-type {
+    @apply border-t-0 pt-0;
+  }
+  /* A form in it is as wide as what's typed into it, never the page's whole width. */
+  form {
+    max-width: 40rem;
+  }
+}
+.settings-about {
+  @apply flex flex-col items-start gap-1 xl:sticky xl:top-20 xl:gap-2 xl:self-start;
+  /* Its name is on the first row's line. */
+  @variant xl {
+    padding-top: 1rem;
+  }
+}
+
+/* The shell's own parts: here, not in class lists, so its first script stays small. */
+/* A phone's tab bar, and the bar at its top. */
+.tab-bar {
+  @apply fixed inset-x-0 bottom-0 z-raised border-t border-hairline bg-surface-1 pb-safe md:hidden;
+}
+/* A text box, a choice or a select: one look, red while what's in it is refused (components/ui/Inputs.tsx, Field.tsx). */
+.field-control {
+  @apply min-h-control rounded-control border border-control bg-surface-1 px-button text-body text-ink pointer-coarse:min-h-touch pointer-coarse:text-card placeholder:text-ink-tertiary;
+  &[aria-invalid="true"] {
+    @apply border-danger ring-1 ring-danger;
+  }
+}
+/* A switch: its label's row, its track and its knob. */
+.switch {
+  @apply flex min-h-control cursor-pointer items-center justify-between gap-4 pointer-coarse:min-h-touch;
+}
+.switch-track {
+  @apply h-6 w-11 pointer-coarse:h-7 pointer-coarse:w-12 cursor-pointer appearance-none rounded-full border border-control bg-surface-3 transition-colors duration-press checked:border-ink checked:bg-ink disabled:cursor-not-allowed disabled:opacity-60;
+}
+.switch-knob {
+  @apply pointer-events-none absolute start-1 size-4 rounded-full bg-control transition-transform duration-press peer-checked:translate-x-5 peer-checked:bg-canvas pointer-coarse:size-5;
+}
+/* What a screen in every shell wears, kept here rather than in its script (scripts/first-load.ts). */
+.toasts {
+  @apply pointer-events-none fixed inset-x-4 bottom-24 z-toast flex flex-col items-center gap-2 md:bottom-8;
+}
+.toast {
+  @apply pointer-events-auto flex min-h-touch w-full max-w-narrow items-center gap-4 rounded-card border border-hairline-strong bg-surface-3 px-4 py-2 text-small text-ink shadow-menu;
+}
+.toast-undo {
+  @apply inline-flex min-h-touch items-center px-2 font-medium text-ink underline underline-offset-4;
+}
+.toast-dismiss {
+  @apply inline-flex size-touch shrink-0 items-center justify-center text-ink-subtle hover:text-ink;
+}
+.state-chip {
+  @apply inline-flex items-center gap-2 self-start rounded-full bg-surface-2 px-2 text-caption font-medium whitespace-nowrap text-ink;
+}
+.state-tag {
+  @apply inline-flex items-center self-start rounded-tag bg-surface-2 px-2 text-caption font-medium whitespace-nowrap text-ink-muted;
+}
+.credit-chip {
+  @apply flex min-h-control items-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink transition-colors duration-press hover:bg-surface-2;
+}
+.phone-bar {
+  @apply sticky top-0 z-raised border-b border-hairline bg-canvas md:hidden;
+}
+/* The sidebar's place while sign-in loads. */
+.side-blank {
+  @apply fixed inset-y-0 start-0 hidden border-e border-hairline bg-surface-1 md:block;
+}
+/* A flow's way back, on a phone. */
+.flow-back {
+  @apply flex size-touch shrink-0 items-center justify-center rounded-control border border-hairline bg-surface-1;
+}
+/* The sidebar, from 768 px. */
+.side-bar {
+  @apply fixed inset-y-0 start-0 z-raised hidden flex-col gap-1 border-e border-hairline bg-surface-1 p-2 md:flex;
+}
+/* The bar over the page, from 768 px. */
+.top-bar {
+  @apply sticky top-0 z-raised hidden h-header border-b border-hairline bg-canvas md:block;
+}
+/* The bell. */
+.bell {
+  @apply relative flex size-8 items-center justify-center rounded-control text-ink-subtle hover:bg-surface-2 hover:text-ink pointer-coarse:size-touch;
+}
+/* A step of the way up. */
+.crumb {
+  @apply inline-flex min-h-control items-center underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-touch;
+}
+.tab {
+  @apply relative flex flex-1 flex-col items-center justify-center gap-1 text-ink-subtle aria-[current=page]:text-ink;
+}
+/* Why a button can't be pressed, over it on hover and focus; at the foot of the screen on a touch one. */
+.button-why {
+  @apply pointer-events-none absolute end-0 bottom-full z-popover mb-2 w-max max-w-menu rounded-control border border-hairline-strong bg-surface-2 px-2 py-1 text-caption text-ink opacity-0 shadow-menu transition-opacity duration-press group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:fixed pointer-coarse:start-4 pointer-coarse:end-4 pointer-coarse:bottom-4 pointer-coarse:mb-0 pointer-coarse:w-auto pointer-coarse:max-w-none;
+}
+/* The top bar's controls: Go to, and its shortcut. */
+.bar-chip {
+  @apply flex min-h-control items-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink;
+}
+.bar-key {
+  @apply flex items-center gap-1 rounded-tag border border-hairline bg-surface-2 px-1 font-sans text-caption text-ink-subtle;
+}
+/* How many are unread, on the bell. */
+.bell-count {
+  @apply absolute top-0 end-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-caption font-medium text-canvas tabular;
+}
+/* A person's initial. */
+.avatar {
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface-3 text-caption font-medium text-ink;
+}
+/* "Skip to the page", shown once the keyboard is on it. */
+.skip-link {
+  @apply sr-only z-toast rounded-control border border-hairline-strong bg-surface-2 px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:start-2;
+}
+/* The sidebar's rows: a destination, the way back, the account's menu. */
+.side-item {
+  @apply relative flex min-h-control items-center gap-2 rounded-control px-2 text-button text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink aria-[current=page]:bg-surface-3 aria-[current=page]:text-ink data-[state=open]:bg-surface-3;
+}
+
+/* One frame for what belongs together, a hairline between two, never a box each: a step's questions, a session's links. */
+.stack {
+  @apply flex flex-col divide-y divide-hairline overflow-clip rounded-card border border-hairline bg-surface-1;
+  > * {
+    border-inline-width: 0;
+    border-radius: 0;
+  }
+  > :first-child {
+    border-top-width: 0;
+  }
+  > :last-child {
+    border-bottom-width: 0;
+  }
+}
+/* A text box starts at its rows (5 unless it says) and grows with what's written, to about 16 lines. */
+.textbox {
+  field-sizing: content;
+  min-height: calc(var(--rows, 5) * 1lh + 1rem);
+  max-height: 24rem;
+  resize: none;
+}
+/* A form's short fields, two to a row from 768 px; a text box has a row of its own. */
+.fields {
+  @apply grid grid-cols-1 items-start gap-4 md:grid-cols-2;
+  > :has(textarea) {
+    grid-column: 1 / -1;
+  }
+}
+/* What opens in place: our own mark at the end of its line, turned when it's open. */
+summary:not(.list-none, .list-fold) {
+  @apply relative list-none;
+  padding-inline-end: 1.5rem;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(50% - 0.3rem);
+    inset-inline-end: 0.25rem;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-block-end: 1.5px solid var(--color-ink-subtle);
+    border-inline-end: 1.5px solid var(--color-ink-subtle);
+    transform: rotate(45deg);
+  }
+  [open] > &::after {
+    transform: rotate(-135deg);
+    inset-block-start: calc(50% - 0.1rem);
+  }
+}
+/* A laptop's price: what's set at the start, what it comes to beside it. */
+.price-parts {
+  @apply grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2;
+}
+/* A screen that is a tool (web/DESIGN.md "Workspace"): from 1200 px it's the window's height under the header, and its
+   panels scroll, not the page; in a very short window the page does. */
+.workspace {
+  @variant xl {
+    height: calc(100dvh - var(--spacing-header));
+    min-height: 38rem;
+    padding-bottom: 1.5rem;
+    > .workspace-panels {
+      flex: 1 1 0;
+      min-height: 0;
+      > * {
+        min-height: 0;
+        overflow-y: auto;
+      }
+    }
+  }
+}
+
+/* The log on a laptop: as tall as a good read, or as its workspace gives it. */
+.log-tile {
+  @apply flex min-h-72 flex-col;
+  .workspace & {
+    @variant xl {
+      min-height: 0;
+    }
+  }
+}
+
+/* Figures in one strip (web/DESIGN.md "Figures"): one frame, a hairline between two, never a box each. A line that wraps is
+   filled by what's on it. */
+.figures {
+  @apply flex flex-wrap gap-px overflow-hidden rounded-card border border-hairline bg-hairline;
+  > * {
+    @apply flex flex-col gap-1 bg-surface-1;
+    flex: 1 1 5.5rem;
+    padding: 0.75rem 1rem;
+    border-width: 0;
+    border-radius: 0;
+  }
+  .workspace-panels & > * {
+    padding-inline: 0.75rem;
+  }
+  &.machine-figures > * {
+    flex-basis: 18rem;
+    padding: 1rem;
+  }
+  /* On a phone two to a row, each half of it whatever is in them. */
+  @media (width < 48rem) {
+    > * {
+      flex-basis: 40%;
+      min-width: 0;
+    }
+  }
+  /* One that holds a chart, or a sentence, has the room of three. */
+  > .figure-wide {
+    flex: 3 1 18rem;
+  }
+}
+
+/* A table's column that gives way on a narrower laptop. */
+.roomy {
+  display: none;
+  @media (min-width: 85rem) {
+    display: table-cell;
+  }
+}
+
+/* A slider: a thin track, its filled part (--at) the accent's, and a thumb with an edge of its own. */
+.slider {
+  @apply h-8 w-full cursor-pointer appearance-none bg-transparent pointer-coarse:h-touch;
+  --track: linear-gradient(to right, var(--volt) var(--at), var(--control) var(--at));
+  &:dir(rtl) {
+    --track: linear-gradient(to left, var(--volt) var(--at), var(--control) var(--at));
+  }
+  &::-webkit-slider-runnable-track {
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: -0.4375rem;
+    border: 2px solid var(--ink);
+    border-radius: 9999px;
+    background: var(--canvas);
+  }
+  &::-moz-range-thumb {
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid var(--ink);
+    border-radius: 9999px;
+    background: var(--canvas);
+  }
+}
+
+/* A chart's bar. */
+.bar {
+  border-radius: 2px;
+}
+/* The words of a quiet button at a row's, a heading's or a page's end are on the edge, with what's over and under them. */
+/* …and one on a line of its own starts on it. */
+.btn-start {
+  @apply ps-0 underline-offset-4 hover:bg-transparent hover:underline;
+}
+:is(td:last-child, .row-end) > .btn-text:last-child {
+  @apply pe-0 underline-offset-4 hover:bg-transparent hover:underline;
+}
+/* A button with its reason is in a span of its own: the end it asks for is the span's. */
+span:has(> .self-end) {
+  align-self: flex-end;
+}
+/* A row's action never speaks louder than the row's own name. */
+td .btn-text {
+  @apply font-medium text-ink-muted hover:text-ink;
+}
+
+/* Book's services side by side on a laptop: each a panel of the one frame, its icon over its name. */
+@media (width >= 1200px) {
+  .services-apart {
+    @apply flex-row divide-x divide-y-0;
+    > * {
+      @apply basis-0 items-start gap-4 p-6;
+    }
+    svg {
+      @apply mt-0.5 size-5;
+    }
+    span > span:first-child {
+      @apply text-section;
+    }
+    span > span:last-child {
+      @apply mt-4 text-ink;
+    }
+  }
+}
+
+/* One of a few, joined (web/DESIGN.md "Choices"): a quiet frame, the chosen one a step up the ladder. */
+.segments {
+  @apply inline-flex max-w-full flex-wrap self-start rounded-control border border-hairline bg-surface-1;
+  padding: 2px;
+}
+.segment {
+  @apply relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-tag px-3 text-small font-medium text-ink-subtle transition-colors duration-press hover:text-ink pointer-coarse:min-h-touch;
+  min-height: 1.75rem;
+  white-space: nowrap;
+  &:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+    @apply bg-surface-4 text-ink;
+  }
+  &:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+  }
+  /* A choice's input is its own highlight, under its words: a form that checks it in code repaints it every time. */
+  > input {
+    @apply absolute inset-0 size-full cursor-pointer appearance-none rounded-tag outline-none checked:bg-surface-4;
+    + span {
+      @apply pointer-events-none relative;
+    }
+    &:checked + span {
+      @apply text-ink;
+    }
+  }
 }
 
 /* A card that is a link or a button goes up one step of the ladder on hover (a laptop), in 150 ms. Nothing moves, and

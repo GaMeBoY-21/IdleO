@@ -92,7 +92,7 @@ export function PasswordRow({ me, email, held }: { me: Me; email: string; held: 
   return (
     <div data-way="password" data-has={has || undefined}>
       <div className={ROW}>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="setting-text">
           <p className="text-button text-ink">Password</p>
           <p className="text-small text-ink-muted">{has ? "Set" : "Not set"}</p>
         </div>

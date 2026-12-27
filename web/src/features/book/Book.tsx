@@ -73,6 +73,7 @@ export function Book() {
                 services={offeredServices(catalog)}
                 catalog={catalog}
                 dropping={false}
+                apart
                 prices={prices.data?.classes}
               />
             ) : templates.isError ? (
@@ -83,7 +84,12 @@ export function Book() {
                 retrying={templates.isFetching}
               />
             ) : (
-              <div role="status" aria-label="Loading" data-testid="loading" className="grid cols-cards gap-4">
+              <div
+                role="status"
+                aria-label="Loading"
+                data-testid="loading"
+                className="grid grid-cols-1 gap-4 xl:grid-cols-2"
+              >
                 <Skeleton tile className="h-service-card" />
                 <Skeleton tile className="h-service-card" />
               </div>

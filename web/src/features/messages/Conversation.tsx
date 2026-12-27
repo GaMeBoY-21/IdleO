@@ -49,7 +49,13 @@ export function NoConversation({
   none: boolean;
 }) {
   return (
-    <div className={cn(PANEL, "items-center justify-center gap-2 px-6 text-center")}>
+    <div
+      className={cn(
+        PANEL,
+        "items-center justify-center gap-2 px-6 text-center",
+        !none && "xl:rounded-s-none",
+      )}
+    >
       {finding ? (
         <SkeletonLine size="body" width="w-48" />
       ) : (
@@ -215,7 +221,7 @@ export function Conversation({ threadId, sessionId }: { threadId: string; sessio
 
   if (thread.isPending) {
     return (
-      <section aria-busy="true" aria-label="Conversation" className={PANEL}>
+      <section aria-busy="true" aria-label="Conversation" className={cn(PANEL, "xl:rounded-s-none")}>
         <div className="flex flex-col gap-1 border-b border-hairline px-4 py-2">
           <SkeletonLine size="card" width="w-40" />
           <SkeletonLine size="caption" width="w-24" />
@@ -265,7 +271,7 @@ export function Conversation({ threadId, sessionId }: { threadId: string; sessio
   const failed = keep.error ?? actions.react.error;
 
   return (
-    <section aria-label={`Conversation with ${other}`} className={PANEL}>
+    <section aria-label={`Conversation with ${other}`} className={cn(PANEL, "xl:rounded-s-none")}>
       <ConversationHeader
         thread={conversation}
         typing={typing}

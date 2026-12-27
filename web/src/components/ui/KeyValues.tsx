@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
  *
  * `KeyValueList`: a record's fields, label beside value from 768 px (`columns`, the console's), or label at the start and
  * value at the end of one line (`split`, a request's or a price's breakdown), optionally with a line between rows.
- * `StatGrid` and `StatTile`: a few figures side by side, each a label, its figure in tabular numbers and a line on it, the
+ * `StatGrid` and `StatTile`: a few figures in one strip, each a label, its figure in tabular numbers and a line on it, the
  * same height loading and loaded.
  */
 export type KeyValue = readonly [label: ReactNode, value: ReactNode];
@@ -39,7 +39,7 @@ export function KeyValueList({
           className={cn(
             layout === "columns"
               ? "flex flex-col md:flex-row md:gap-6"
-              : "flex min-h-touch items-center justify-between gap-4",
+              : "flex min-h-6 items-start justify-between gap-4",
             divided && "py-2",
           )}
         >
@@ -49,7 +49,7 @@ export function KeyValueList({
           <dd
             className={cn(
               "min-w-0",
-              layout === "split" ? "flex-1 text-end font-semibold break-words" : "break-words",
+              layout === "split" ? "flex-1 text-end font-medium break-words" : "break-words",
             )}
           >
             {value}
@@ -60,42 +60,35 @@ export function KeyValueList({
   );
 }
 
-/** Figures side by side: two a row, each a `StatTile`. */
+/** Figures side by side in one strip, a hairline between two and one frame round them all; they wrap to fill each line. */
 export function StatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <dl className={cn("grid grid-cols-2 gap-2", className)}>{children}</dl>;
+  return <dl className={cn("figures", className)}>{children}</dl>;
 }
 
 export function StatTile({
   label,
   children,
   note,
-  size = "md",
+  large = false,
   className,
 }: {
   label: ReactNode;
   /** The figure: tabular, never counted up. */
   children: ReactNode;
-  /** One line on it, which holds its place even when empty, so tiles in a row line up. */
+  /** One line on it, which holds its place even when empty, so figures in a row line up. */
   note?: ReactNode;
-  /** `sm` in a narrow panel: the figure in small type, with room kept for it on two lines. */
-  size?: "md" | "sm";
+  /** A page's own strip (an Overview): the figures are what the page is about. */
+  large?: boolean;
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-1 rounded-card px-4",
-        size === "md" ? "min-h-18 justify-center py-4" : "min-h-20 justify-start py-2",
-        "border border-hairline bg-surface-2",
-        className,
-      )}
-    >
-      <dt className={"text-small text-ink-subtle"}>{label}</dt>
-      <dd className="flex flex-col gap-1">
-        <div className={cn("font-semibold tabular", size === "md" ? "text-card" : "text-small")}>
+    <div className={className}>
+      <dt className="text-small text-ink-subtle">{label}</dt>
+      <dd className="flex flex-col">
+        <div className={cn("tabular", large ? "text-title whitespace-nowrap" : "text-card font-semibold")}>
           {children}
         </div>
-        {note !== undefined && <span className={"min-h-9 text-caption text-ink-subtle"}>{note}</span>}
+        {note !== undefined && <span className="min-h-4.5 text-caption text-ink-subtle">{note}</span>}
       </dd>
     </div>
   );

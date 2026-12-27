@@ -1,3 +1,4 @@
+import { gpuName } from "@/lib/gpu";
 import { cn } from "@/lib/cn";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
@@ -63,7 +64,7 @@ export function SessionRow({ session }: { session: Session }) {
 }
 
 /**
- * The laptop's table of sessions (web/DESIGN.md "Tables"): no box around it, a 44 px row for each session as a link,
+ * The laptop's table of sessions (web/DESIGN.md "Tables"): no box around it, a 36 px row (44 on a tablet) for each session as a link,
  * with its columns under a quiet header: what, when it started, how long, its state and what it cost. Each column is as wide
  * as what's in it, in any language and currency, and the service has the rest; below a laptop's width the two times leave it room.
  */
@@ -74,9 +75,10 @@ export function SessionTable({ sessions }: { sessions: Session[] }) {
     <div className="grid cols-sessions gap-x-4 xl:gap-x-8">
       <div
         aria-hidden="true"
-        className={cn(COLUMNS, "border-b border-hairline px-2 py-2 text-caption font-medium text-ink-subtle")}
+        className={cn(COLUMNS, "border-b border-hairline py-2 text-caption font-medium text-ink-subtle")}
       >
         <span>Service</span>
+        <span className="max-xl:hidden">GPU</span>
         <span className="max-xl:hidden">Started</span>
         <span className="max-xl:hidden">Time</span>
         <span>State</span>
@@ -99,18 +101,16 @@ function TableRow({ session }: { session: Session }) {
     <li className={COLUMNS}>
       <Link
         href={`/session/?id=${session.id}`}
-        className={cn(COLUMNS, "min-h-11 px-2 py-2 transition-colors duration-press hover:bg-surface-2")}
+        className={cn(
+          COLUMNS,
+          "min-h-9 py-1 transition-colors pointer-coarse:min-h-touch duration-press hover:bg-surface-2",
+        )}
       >
-        <span className="flex min-w-0 items-center gap-2">
-          {live && (
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 rounded-full bg-live motion-safe:animate-pulse"
-            />
-          )}
-          <span className="truncate text-button text-ink" title={templateName(session.templateId)}>
-            {templateName(session.templateId)}
-          </span>
+        <span className="truncate text-button text-ink" title={templateName(session.templateId)}>
+          {templateName(session.templateId)}
+        </span>
+        <span className="text-small whitespace-nowrap text-ink-muted max-xl:hidden">
+          {session.gpu ? gpuName(session.gpu.model) : "–"}
         </span>
         <span className="text-small whitespace-nowrap text-ink-subtle max-xl:hidden">
           {session.startedAt ? (

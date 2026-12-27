@@ -56,7 +56,7 @@ export function TopBar() {
   const last = crumbs.at(-1);
   const Chip = nav.chip;
   return (
-    <div className="sticky top-0 z-raised hidden h-header border-b border-hairline bg-canvas md:block">
+    <div className="top-bar">
       <div className={cn(FRAME, "flex h-full items-center justify-between gap-4")}>
         {last ? (
           <Breadcrumbs trail={crumbs.slice(0, -1)} current={last.label} label="Where you are" />
@@ -71,13 +71,11 @@ export function TopBar() {
             onPointerEnter={() => void loadPalette()}
             onFocus={() => void loadPalette()}
             aria-keyshortcuts="Meta+K Control+K /"
-            className="flex min-h-control items-center gap-2 rounded-control border border-hairline bg-surface-1 px-2 text-small text-ink-subtle transition-colors duration-press hover:bg-surface-2 hover:text-ink"
+            className="bar-chip"
           >
             <Search aria-hidden="true" className="size-4" strokeWidth={1.75} />
             <span>Go to</span>
-            <kbd className="flex items-center gap-1 rounded-tag border border-hairline bg-surface-2 px-1 font-sans text-caption text-ink-subtle">
-              {mac ? "Cmd" : "Ctrl"} K
-            </kbd>
+            <kbd className="bar-key">{mac ? "Cmd" : "Ctrl"} K</kbd>
           </button>
           <NotificationBell panel />
         </div>

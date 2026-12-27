@@ -1,6 +1,5 @@
-import { buttonClasses } from "@/components/ui/Button";
+import { SectionHeader } from "@/components/ui/Headers";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { Tile } from "@/components/ui/Tile";
 import { siteLink } from "@/lib/site-links";
 
 /** The Python SDK's first session, as the SDK's own reference starts (docs/site/generated/sdk.md). */
@@ -15,28 +14,27 @@ session.wait()`;
  */
 export function DevelopersPanel() {
   return (
-    <Tile size="lg" aria-labelledby="developers-title" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 id="developers-title" className="text-section">
-          From your code
-        </h2>
-        <p className="text-small text-ink-muted">
-          Run the same sessions from Python or a terminal, with an API key.
-        </p>
-      </div>
+    <section aria-labelledby="developers-title" className="flex min-w-0 flex-col gap-2">
+      <SectionHeader
+        id="developers-title"
+        action={<CopyButton text={SDK_SNIPPET} label="Copy" variant="ghost" />}
+      >
+        From your code
+      </SectionHeader>
       {/* Wrapped, never scrolled sideways: nothing in it is out of reach of a keyboard. */}
-      <pre className="rounded-control border border-hairline bg-canvas p-4 font-mono text-caption break-words whitespace-pre-wrap text-ink-muted">
+      <pre className="rounded-card border border-hairline bg-surface-1 p-4 font-mono text-caption break-words whitespace-pre-wrap text-ink-muted">
         <code>{SDK_SNIPPET}</code>
       </pre>
-      <div className="flex flex-wrap items-center gap-2">
-        <CopyButton text={SDK_SNIPPET} label="Copy the snippet" />
-        <a href={siteLink("/docs/sdk/")} className={buttonClasses("secondary")}>
-          The SDK&apos;s docs
+      <p className="text-small text-ink-subtle">
+        The same sessions from Python or a terminal, with an{" "}
+        <a href="/account/keys/" className="text-ink underline underline-offset-4">
+          API key
         </a>
-        <a href="/account/keys/" className={buttonClasses("secondary")}>
-          API keys
+        .{" "}
+        <a href={siteLink("/docs/sdk/")} className="text-ink underline underline-offset-4">
+          Read the SDK&apos;s docs
         </a>
-      </div>
-    </Tile>
+      </p>
+    </section>
   );
 }

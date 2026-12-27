@@ -1,5 +1,5 @@
 import { Check, Download } from "lucide-react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { SectionHeader } from "@/components/ui/Headers";
 import { useOutputs, type Session } from "@/api/queries";
 import { buttonClasses } from "@/components/ui/Button";
@@ -74,7 +74,7 @@ function useFreshOutputs(id: string) {
 }
 
 /**
- * The done screen's one primary action, at the top of the volt outputs tile (so in the page's dark with volt text): "Download outputs", the file itself, when
+ * The done screen's one primary action, in the outputs' heading: "Download outputs", the file itself, when
  * there's one; "Download all", every file in turn, when there are several (each is also a row under it).
  */
 export function DownloadOutputs({ id }: { id: string }) {
@@ -89,74 +89,86 @@ export function DownloadOutputs({ id }: { id: string }) {
       href={only.url}
       download
       onClick={(event) => void open(event, only.path)}
-      className={buttonClasses("secondary", true, true)}
+      className={buttonClasses("primary")}
     >
-      <Download aria-hidden="true" className="size-5" strokeWidth={1.75} />
+      <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
       Download outputs
     </a>
   ) : (
     <button
       type="button"
       onClick={() => void all()}
-      className={buttonClasses("secondary", true, true)}
+      className={buttonClasses("primary")}
       data-testid="download-all"
     >
-      <Download aria-hidden="true" className="size-5" strokeWidth={1.75} />
+      <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
       Download all
     </button>
   );
 }
 
-/** The outputs, as the card: a row each with its size and a download, dividers between them. */
-export function Outputs({ id }: { id: string }) {
+/**
+ * The outputs: a row each with its size and a download. `children` is what comes under them on a laptop, drawn once they're
+ * in, so a long list never pushes it down.
+ */
+export function Outputs({ id, children }: { id: string; children?: ReactNode }) {
   const { outputs, open } = useFreshOutputs(id);
   return (
-    <Tile
-      as="section"
-      aria-labelledby="outputs-title"
-      id="outputs"
-      className="flex flex-col gap-1 xl:h-outputs"
-    >
-      <SectionHeader id="outputs-title">Outputs</SectionHeader>
-      <DownloadOutputs id={id} />
-      {outputs.data ? (
-        outputs.data.files.length === 0 ? (
-          <EmptyState title="No outputs">This session finished without saving any outputs.</EmptyState>
+    <>
+      <Tile as="section" aria-labelledby="outputs-title" id="outputs" className="flex flex-col gap-2">
+        <SectionHeader
+          id="outputs-title"
+          className="pointer-coarse:min-h-touch"
+          action={<DownloadOutputs id={id} />}
+        >
+          Outputs
+        </SectionHeader>
+        {outputs.data ? (
+          outputs.data.files.length === 0 ? (
+            <EmptyState title="No outputs">This session finished without saving any outputs.</EmptyState>
+          ) : (
+            <>
+              <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
+                {outputs.data.files.map((file) => (
+                  <li key={file.path}>
+                    <a
+                      href={file.url}
+                      download
+                      onClick={(event) => void open(event, file.path)}
+                      className="flex min-h-10 items-center gap-4 hover:underline pointer-coarse:min-h-touch"
+                    >
+                      <span className="min-w-0 flex-1 text-body break-all" translate="no">
+                        {file.path}
+                      </span>
+                      <span className="text-small text-ink-subtle tabular">
+                        {formatBytes(file.sizeBytes)}
+                      </span>
+                      <Download
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-ink-subtle"
+                        strokeWidth={1.75}
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-small text-ink-subtle">Outputs are kept for 30 days.</p>
+            </>
+          )
+        ) : outputs.isError ? (
+          <ErrorState
+            error={outputs.error}
+            what="the outputs"
+            onRetry={() => void outputs.refetch()}
+            retrying={outputs.isFetching}
+          />
         ) : (
-          <>
-            <ul className="flex min-h-0 flex-col divide-y divide-ink/15 xl:overflow-y-auto">
-              {outputs.data.files.map((file) => (
-                <li key={file.path}>
-                  <a
-                    href={file.url}
-                    download
-                    onClick={(event) => void open(event, file.path)}
-                    className="flex min-h-14 items-center gap-2 py-2 hover:underline"
-                  >
-                    <span className="min-w-0 flex-1 text-body font-semibold break-all" translate="no">
-                      {file.path}
-                    </span>
-                    <span className="text-small text-ink tabular">{formatBytes(file.sizeBytes)}</span>
-                    <Download aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="text-caption text-ink">Outputs are kept for 30 days.</p>
-          </>
-        )
-      ) : outputs.isError ? (
-        <ErrorState
-          error={outputs.error}
-          what="the outputs"
-          onRetry={() => void outputs.refetch()}
-          retrying={outputs.isFetching}
-        />
-      ) : (
-        <div role="status" aria-label="Loading the outputs">
-          <Skeleton className="h-14 w-full" />
-        </div>
-      )}
-    </Tile>
+          <div role="status" aria-label="Loading the outputs">
+            <Skeleton className="h-10 w-full" />
+          </div>
+        )}
+      </Tile>
+      {(outputs.data || outputs.isError) && children}
+    </>
   );
 }

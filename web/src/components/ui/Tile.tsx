@@ -19,15 +19,15 @@ const surfaces: Record<TileTone, string> = {
 export const tileMuted = "text-ink-subtle";
 
 /**
- * `lg`: the laptop's padding, 24 px and 32 px from 1200 px (web/DESIGN.md "Laptop layout"). `feature`: a big panel with
- * 16 px corners, as the live session's band.
+ * Every card's padding is 16 px. `feature`: a big panel with 16 px corners and a little more, as the live session's band.
+ * `flush`: none, for one whose parts reach its edges (the log).
  */
-export type TileSize = "md" | "lg" | "feature";
+export type TileSize = "md" | "feature" | "flush";
 
 export function tileClasses(tone: TileTone = "panel", size: TileSize = "md") {
   return cn(
-    size === "feature" ? "rounded-panel p-6 shadow-lift xl:px-8 xl:py-8" : "rounded-card",
-    size === "lg" ? "p-6" : size === "md" ? "p-4" : "",
+    size === "feature" ? "rounded-panel p-4 shadow-lift" : "rounded-card",
+    size === "md" && "p-4",
     surfaces[tone],
   );
 }

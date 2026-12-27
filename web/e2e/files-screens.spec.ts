@@ -34,14 +34,10 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => checkConsole());
 
-const list = (page: import("@playwright/test").Page) =>
-  page
-    .getByRole("main")
-    .getByRole("list")
-    .filter({ has: page.getByTestId("delete") });
-/** A file's row, by its place in the list: llama-3-70b first, my-llm-7b third. */
-const row = (page: import("@playwright/test").Page, index: number) =>
-  list(page).getByRole("listitem").nth(index);
+/** The files' rows, in the list's order: llama-3-70b first, my-llm-7b third. */
+const rows = (page: import("@playwright/test").Page) =>
+  page.getByRole("main").getByRole("table").locator("tbody").getByRole("row");
+const row = (page: import("@playwright/test").Page, index: number) => rows(page).nth(index);
 
 test("my files, from its tab or the sidebar", async ({ page }, info) => {
   await fakeApi(page, api());
@@ -49,7 +45,7 @@ test("my files, from its tab or the sidebar", async ({ page }, info) => {
   // Its tab on a phone, the sidebar on a laptop: whichever shows.
   await page.getByRole("navigation").locator('a[href="/files/"]').filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/files\/$/);
-  await expect(list(page).getByRole("listitem")).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(4);
   await expect(row(page, 0)).toContainText(words("llama-3-70b/38 GB · 31 files · uploaded 2 h ago"));
   await expect(row(page, 2)).toContainText(words("my-llm-7b/4.6 GB · 4 files · last used 22 min ago"));
   await expectAccessible(page);
@@ -77,7 +73,7 @@ test("deleting one asks once more, in its row", async ({ page }, info) => {
   await expectAccessible(page);
   await capture(page, info, "files-delete");
   await row(page, 0).getByTestId("confirm").click();
-  await expect(list(page).getByRole("listitem")).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(3);
 });
 
 test("one a running session uses can't be deleted yet", async ({ page }, info) => {
@@ -86,7 +82,7 @@ test("one a running session uses can't be deleted yet", async ({ page }, info) =
   await row(page, 2).getByTestId("delete").click();
   await row(page, 2).getByTestId("confirm").click();
   // Why it can't, and when it can: the words are the point.
-  await expect(row(page, 2).getByRole("alert")).toHaveText(
+  await expect(rows(page).getByRole("alert")).toHaveText(
     words("A session that hasn't ended uses this upload. You can delete it once the session ends."),
   );
   await expectAccessible(page);

@@ -53,13 +53,7 @@ export function StopAction({
   useEffect(() => afterFirstScreen(() => void loadStopDialog()), []);
   const button = (
     <>
-      <Button
-        variant={inside ? "secondary" : "ghost"}
-        large
-        block={!inside}
-        onClick={() => setAsking(true)}
-        data-testid="stop"
-      >
+      <Button variant="secondary" large block={!inside} onClick={() => setAsking(true)} data-testid="stop">
         Stop session
       </Button>
       {asking && (
@@ -109,19 +103,30 @@ export function CancelAction({ session, laptop }: { session: Session; laptop: bo
     mutationFn: () => data(api.POST("/v1/sessions/{id}/cancel", { params: { path: { id: session.id } } })),
     onSuccess: settle,
   });
+  const button = (
+    <Button
+      variant="secondary"
+      large={!laptop}
+      block={!laptop}
+      busy={cancel.isPending}
+      onClick={() => cancel.mutate()}
+      data-testid="cancel-request"
+    >
+      Cancel request
+    </Button>
+  );
+  if (laptop) {
+    return (
+      <>
+        {button}
+        {cancel.isError && <div className="basis-full">{failed(cancel.error)}</div>}
+      </>
+    );
+  }
   return (
     <ActionFoot laptop={laptop} note={null}>
       {cancel.isError && failed(cancel.error)}
-      <Button
-        variant="ghost"
-        large
-        block
-        busy={cancel.isPending}
-        onClick={() => cancel.mutate()}
-        data-testid="cancel-request"
-      >
-        Cancel request
-      </Button>
+      {button}
     </ActionFoot>
   );
 }

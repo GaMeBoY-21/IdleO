@@ -7,13 +7,12 @@ import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, errorSentence, StaleNotice, staleSince } from "@/components/ui/States";
-import { Tile } from "@/components/ui/Tile";
 import { RelativeTime } from "@/components/ui/Time";
 import { ImageFindings } from "@/features/images/ImageFindings";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { useTitle } from "@/lib/title";
 
-const ROW = "flex min-h-24 flex-col gap-2 py-4";
+const ROW = "flex min-h-20 flex-col gap-2 py-4";
 
 /**
  * Account → My images (ADR 0042): every image the person has checked, newest first, with what each check found, and
@@ -46,7 +45,7 @@ export function MyImages() {
           )}
         </Banner>
       )}
-      <Tile as="section" aria-labelledby="images-title" className="flex flex-col gap-1">
+      <section aria-labelledby="images-title" className="flex flex-col gap-2">
         <SectionHeader id="images-title">Your images</SectionHeader>
         {images.data ? (
           images.data.images.length === 0 ? (
@@ -54,7 +53,7 @@ export function MyImages() {
               Add one in Book: Run your code, Use my own image.
             </EmptyState>
           ) : (
-            <ul className="flex flex-col divide-y divide-hairline">
+            <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
               {images.data.images.map((image) => (
                 <ImageItem key={image.id} image={image} />
               ))}
@@ -69,7 +68,7 @@ export function MyImages() {
           />
         ) : (
           <div
-            className="flex flex-col divide-y divide-hairline"
+            className="flex flex-col divide-y divide-hairline border-y border-hairline"
             role="status"
             aria-label="Loading your images"
           >
@@ -82,7 +81,7 @@ export function MyImages() {
             ))}
           </div>
         )}
-      </Tile>
+      </section>
       {id && <Vulnerabilities id={id} />}
     </AccountFrame>
   );
@@ -94,9 +93,9 @@ function ImageItem({ image }: { image: Image }) {
   const [sure, setSure] = useState(false);
   return (
     <li className={ROW}>
-      <div className="flex items-start justify-between gap-2">
+      <div className="row-end flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-card font-semibold break-all">{image.reference}</p>
+          <p className="text-body font-medium break-all">{image.reference}</p>
           <p className="text-small text-ink-subtle first-letter:">
             <RelativeTime
               value={image.checkedAt ?? image.createdAt}
@@ -129,7 +128,7 @@ function ImageItem({ image }: { image: Image }) {
 function Vulnerabilities({ id }: { id: string }) {
   const list = useVulnerabilities(id, true);
   return (
-    <Tile as="section" aria-labelledby="vulnerabilities-title" className="flex flex-col gap-2">
+    <section aria-labelledby="vulnerabilities-title" className="flex flex-col gap-2">
       <SectionHeader id="vulnerabilities-title">Known vulnerabilities</SectionHeader>
       {list.data ? (
         list.data.vulnerabilities.length === 0 ? (
@@ -168,6 +167,6 @@ function Vulnerabilities({ id }: { id: string }) {
           <SkeletonLine size="small" width="w-1/2" />
         </div>
       )}
-    </Tile>
+    </section>
   );
 }

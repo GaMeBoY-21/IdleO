@@ -69,18 +69,14 @@ function BellPanel({ unread }: { unread: number }) {
   );
 }
 
-const BELL =
-  "relative flex size-8 items-center justify-center rounded-control text-ink-subtle hover:bg-surface-2 hover:text-ink pointer-coarse:size-touch";
+const BELL = "bell";
 
 function BellIcon({ unread }: { unread: number }) {
   return (
     <>
       <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />
       {unread > 0 && (
-        <span
-          aria-hidden="true"
-          className="absolute top-0 end-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-caption font-medium text-canvas tabular"
-        >
+        <span aria-hidden="true" className="bell-count">
           {unread > MOST_SHOWN ? `${MOST_SHOWN}+` : unread}
         </span>
       )}

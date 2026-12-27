@@ -36,7 +36,7 @@ export const MenuFace = forwardRef<
       className={cn(
         tab
           ? "flex h-full w-full flex-col items-center justify-center gap-1 text-caption text-ink-subtle"
-          : "flex min-h-control w-full min-w-0 items-center gap-2 rounded-control px-2 text-button text-ink-muted transition-colors duration-press hover:bg-surface-2 hover:text-ink data-[state=open]:bg-surface-3",
+          : "side-item w-full min-w-0",
         "data-[state=open]:text-ink",
         collapsed && "justify-center",
         className,
@@ -46,10 +46,7 @@ export const MenuFace = forwardRef<
       {tab ? (
         <Ellipsis aria-hidden="true" className="size-5" strokeWidth={1.75} />
       ) : (
-        <span
-          aria-hidden="true"
-          className="flex size-6 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface-3 text-caption font-medium text-ink"
-        >
+        <span aria-hidden="true" className="avatar">
           {name.charAt(0).toUpperCase()}
         </span>
       )}

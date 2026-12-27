@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * A table (web/DESIGN.md "Tables"), one way on every site: a caption for screen readers, quiet 12 px headings, a
- * 44 px row with a hairline between rows and a quiet hover, and numbers aligned right in tabular figures, so their
+ * 36 px row (44 on a tablet) with a hairline between rows and a quiet hover, and numbers aligned right in tabular figures, so their
  * digits line up. The console's dense table (features/admin/Table.tsx: columns to show, pin and resize, sorting, saved
  * views, bulk selection and long lists drawn as they scroll) is this one with those features on top: its headings and
  * cells take the classes below.
@@ -29,11 +29,14 @@ export function DataTable({
   columns,
   children,
   className,
+  fixed = false,
 }: {
   caption: string;
   columns: readonly Column[];
   children: ReactNode;
   className?: string;
+  /** Its columns keep their widths whatever arrives in them: for a table that loads with its headings already drawn. */
+  fixed?: boolean;
 }) {
   return (
     // A wide table scrolls sideways in its own box, by keyboard too.
@@ -44,7 +47,7 @@ export function DataTable({
       tabIndex={0}
       className={cn("relative overflow-x-auto", className)}
     >
-      <table className="w-full border-collapse text-small">
+      <table className={cn("w-full border-collapse text-small", fixed && "table-fixed")}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-hairline">
@@ -89,7 +92,7 @@ export function DataCell({
   className?: string;
 }) {
   return (
-    <td className={cn("py-2 pe-4 align-middle last:pe-0", numeric && NUMERIC, className)}>{children}</td>
+    <td className={cn("py-1 pe-4 align-middle last:pe-0", numeric && NUMERIC, className)}>{children}</td>
   );
 }
 

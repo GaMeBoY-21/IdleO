@@ -97,26 +97,26 @@ const screens: {
     name: "a laptop's price",
     path: `/laptop/price/?id=${hosting.ROG.id}`,
     site: HOST_URL,
-    ready: (page) => page.getByText(words("One session at a time, so your laptop stays usable.")),
+    ready: (page) => page.getByText(words(/One runs at a time, so your laptop stays usable/)),
   },
   {
     name: "what a laptop ran",
     path: `/sessions/?id=${hosting.ROG.id}`,
     site: HOST_URL,
-    ready: (page) => page.getByRole("main").locator('li[data-state="running"]'),
+    ready: (page) => page.getByRole("main").locator('tr[data-state="running"]'),
   },
   {
     name: "earnings",
     path: "/earnings/",
     site: HOST_URL,
-    ready: (page) => region(page, "history-title").getByRole("listitem"),
+    ready: (page) => region(page, "history-title").locator("tr[data-kind]"),
   },
   // The payouts' tiles arrive after the paint, each drawn first at its own height (ADR 0040).
   {
     name: "payouts",
     path: "/payouts/",
     site: HOST_URL,
-    ready: (page) => region(page, "payout-history-title").locator('li[data-state="failed"]'),
+    ready: (page) => region(page, "payout-history-title").locator('tr[data-state="failed"]'),
   },
   {
     name: "laptops",

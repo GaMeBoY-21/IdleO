@@ -5,30 +5,21 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { FRAME } from "@/components/shell/Layout";
 import { cn } from "@/lib/cn";
 
-/** The laptop's Home: a column of rows under the page padding (32 px above, 48 px below), 32 px between them. */
-export const HOME = cn(FRAME, "flex flex-col gap-8 pt-4 pb-8 md:pt-8 md:pb-12");
+/** The laptop's Home: a column of rows under the page padding (24 px above, 48 px below), 32 px between them. */
+export const HOME = cn(FRAME, "flex flex-col gap-8 pt-4 pb-8 md:pt-6 md:pb-12");
 
-/**
- * The top row: the credit and this month, two cards of one height (the taller one's), side by side on a laptop; on a
- * tablet one above the other, as this month's figure and its bars don't fit half its width.
- */
-export const TOP_ROW = "grid grid-cols-1 gap-4 xl:grid-cols-2";
-
-/** Home's shape on a laptop before anything is known: the header, then the top row, the services and the table. */
+/** Home's shape on a laptop before anything is known: the header, then the figures, the table and what to start. */
 export function LaptopHomeSkeleton() {
   return (
     <div className={HOME}>
       <HomeHeader />
       <div role="status" aria-label="Loading" data-testid="loading" className="flex flex-col gap-8">
-        <div className={TOP_ROW}>
-          <Skeleton tile className="h-home-panel xl:h-home-panel-xl" />
-          <Skeleton tile className="h-home-panel xl:h-home-panel-xl" />
-        </div>
-        <div className="grid cols-cards gap-4">
-          <Skeleton tile className="h-service-card" />
-          <Skeleton tile className="h-service-card" />
-        </div>
+        <Skeleton tile className="h-home-figures" />
         <Skeleton tile className="h-recent" />
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
+          <Skeleton tile className="h-service-card" />
+          <Skeleton tile className="h-service-card" />
+        </div>
       </div>
     </div>
   );

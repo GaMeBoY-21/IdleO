@@ -6,6 +6,11 @@ import { api } from "@/api/client";
 import { ApiError } from "@/api/errors";
 import { keys, type UploadInfo } from "@/api/queries";
 import { Button } from "@/components/ui/Button";
+import { DataCell, DataRow } from "@/components/ui/DataTable";
+import { RelativeTime } from "@/components/ui/Time";
+import { formatBytes } from "@/lib/bytes";
+import { formatCount } from "@/lib/region";
+import { formatDay } from "@/lib/time";
 import { problemMessage } from "@/lib/problems";
 import { uploadFacts, uploadName } from "@/lib/uploads";
 
@@ -36,43 +41,69 @@ export function FileRow({ upload, now }: { upload: UploadInfo; now: number }) {
   const Icon = upload.fileCount > 1 ? Folder : FileText;
 
   return (
-    <li className="flex flex-col gap-1 py-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.75} />
-        <div className="flex min-w-0 flex-1 basis-menu flex-col gap-1">
-          <p className="text-card font-semibold break-words">{breakable(name)}</p>
-          <p className="text-small text-ink-subtle tabular">{uploadFacts(upload, now)}</p>
-        </div>
-        {confirming ? (
-          <span className="flex shrink-0 items-center gap-1">
-            <Button variant="quiet" onClick={() => setConfirming(false)} data-testid="keep">
-              Keep
-            </Button>
-            <Button
-              variant="danger"
-              busy={remove.isPending}
-              onClick={() => remove.mutate()}
-              data-testid="confirm"
-            >
-              Delete for good
-            </Button>
+    <>
+      <DataRow>
+        <DataCell className="max-w-0">
+          <span className="flex items-center gap-2">
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={1.75} />
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium break-words text-ink">{breakable(name)}</span>
+              <span className="text-caption text-ink-subtle tabular md:hidden">
+                {uploadFacts(upload, now)}
+              </span>
+            </span>
           </span>
-        ) : (
-          <Button
-            variant="quiet"
-            aria-label={`Delete ${name}`}
-            onClick={() => setConfirming(true)}
-            data-testid="delete"
-          >
-            Delete
-          </Button>
-        )}
-      </div>
+        </DataCell>
+        <DataCell className="hidden text-ink-subtle md:table-cell">
+          {upload.status === "pending" ? (
+            "still uploading"
+          ) : upload.lastUsedAt ? (
+            <RelativeTime value={upload.lastUsedAt} />
+          ) : (
+            "not used yet"
+          )}
+        </DataCell>
+        <DataCell className="hidden text-ink-subtle md:table-cell">{formatDay(upload.expiresAt)}</DataCell>
+        <DataCell numeric className="hidden text-ink-muted md:table-cell">
+          {formatCount(upload.fileCount)}
+        </DataCell>
+        <DataCell numeric className="hidden text-ink-muted md:table-cell">
+          {formatBytes(upload.sizeBytes)}
+        </DataCell>
+        <DataCell className="text-end whitespace-nowrap">
+          {confirming ? (
+            <>
+              <Button variant="quiet" onClick={() => setConfirming(false)} data-testid="keep">
+                Keep
+              </Button>
+              <Button
+                variant="danger"
+                busy={remove.isPending}
+                onClick={() => remove.mutate()}
+                data-testid="confirm"
+              >
+                Delete for good
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="quiet"
+              aria-label={`Delete ${name}`}
+              onClick={() => setConfirming(true)}
+              data-testid="delete"
+            >
+              Delete
+            </Button>
+          )}
+        </DataCell>
+      </DataRow>
       {remove.isError && (
-        <p className="text-caption text-danger" role="alert">
-          {problemMessage(remove.error)}
-        </p>
+        <tr>
+          <td colSpan={6} className="py-2 text-small text-danger">
+            <p role="alert">{problemMessage(remove.error)}</p>
+          </td>
+        </tr>
       )}
-    </li>
+    </>
   );
 }

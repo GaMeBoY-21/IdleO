@@ -1038,6 +1038,44 @@ export const sessionThread = (me: "renter" | "host" = "renter"): Schemas["Messag
   activeAt: new Date(NOW.getTime() - 60 * 60_000).toISOString(),
   sessions: [],
 });
+/** GET /v1/messages/threads: two conversations, for the review's pictures of Messages. */
+export const threadList = (me: "renter" | "host" = "renter"): Schemas["MessageThreadList"] => {
+  const lines = threadLines().messages;
+  return {
+    threads: [
+      { ...sessionThread(me), unread: 1, presence: "online", lastMessage: lines[0]! },
+      {
+        ...sessionThread(me),
+        id: "01a11300-0000-7000-8000-0000000c0002",
+        other: { username: "meera", deleted: false },
+        activeAt: new Date(NOW.getTime() - 3 * DAY).toISOString(),
+        lastMessage: { ...lines[2]!, body: "Thanks, that worked." },
+      },
+    ],
+    nextCursor: null,
+  };
+};
+/** GET /v1/messages/threads/{id}/messages: a short conversation, newest first. */
+export const threadLines = (): Schemas["ThreadMessages"] => ({
+  messages: (
+    [
+      [4, false, "It's plugged in now, so it stays on overnight."],
+      [9, true, "Great. The next run is about four hours, starting this evening."],
+      [58, false, "The first one finished well. Did the checkpoints come through?"],
+      [61, true, "Hi, thanks for hosting my run."],
+    ] as const
+  ).map(([minutes, mine, body], index) => ({
+    id: `01a11300-0000-7000-8000-0000000d000${index}`,
+    body,
+    mine,
+    createdAt: new Date(NOW.getTime() - minutes * MINUTE).toISOString(),
+    deleted: false,
+    kind: "text",
+    reactions: [],
+    state: mine ? "seen" : null,
+  })),
+  nextCursor: null,
+});
 /** The session of Ravi's that was reported and part-refunded, and one that ran fine. */
 export const reportedSession = refunded.sessions.find((session) => session.id === id(41))!;
 export const unreportedSession = refunded.sessions.find((session) => session.id === id(42))!;

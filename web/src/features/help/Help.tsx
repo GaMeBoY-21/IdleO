@@ -9,9 +9,8 @@ import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Select, TextArea } from "@/components/ui/Inputs";
-import { Tile } from "@/components/ui/Tile";
 import { SkeletonLine } from "@/components/ui/Skeleton";
-import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
+import { ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { useAfterPaint } from "@/lib/after-first-screen";
 import { problemMessage } from "@/lib/problems";
 import { MAX_MESSAGE, STATUS_WORDS, ticketNumber } from "@/lib/support";
@@ -19,7 +18,7 @@ import { formatDay } from "@/lib/time";
 import { useTitle } from "@/lib/title";
 import { useHelpSubjects } from "@site/help";
 
-const ROW = "flex min-h-18 items-center gap-2 py-4";
+const ROW = "flex min-h-14 items-center gap-2 py-2";
 
 /**
  * Account → Help (ADR 0037): a message to us, about one of the person's sessions or machines if they like, and every
@@ -35,33 +34,29 @@ export function Help() {
     <AccountFrame
       trail={[{ label: "Account", href: "/account/" }]}
       title="Help"
-      className="xl:grid xl:grid-cols-5 xl:items-start"
+      className="xl:cols-form xl:grid xl:items-start xl:gap-x-12"
     >
-      {since !== null && <StaleNotice updatedAt={since} />}
-      <Tile
-        as="section"
-        aria-labelledby="write-title"
-        className="flex flex-col gap-2 md:p-6 xl:col-span-3 xl:p-6"
-      >
+      {since !== null && (
+        <div className="xl:col-span-2">
+          <StaleNotice updatedAt={since} />
+        </div>
+      )}
+      <section aria-labelledby="write-title" className="flex flex-col gap-4">
         <SectionHeader id="write-title">Send us a message</SectionHeader>
-        <p className="max-w-prose text-small text-ink-subtle">
+        <TicketForm painted={painted} />
+      </section>
+      <section aria-labelledby="sent-title" className="flex flex-col gap-2">
+        <SectionHeader id="sent-title">Your messages</SectionHeader>
+        <p className="text-small text-ink-subtle">
           A person reads every message. We email you when we answer, and you can reply here.
         </p>
-        <TicketForm painted={painted} />
-      </Tile>
-      <Tile
-        as="section"
-        aria-labelledby="sent-title"
-        className="flex flex-col gap-1 md:p-6 xl:col-span-2 xl:p-6"
-      >
-        <SectionHeader id="sent-title">Your messages</SectionHeader>
         {tickets.data ? (
           tickets.data.tickets.length === 0 ? (
-            <EmptyState title="No messages yet">
-              What you send us is listed here, with our answers.
-            </EmptyState>
+            <p data-testid="empty" className="border-y border-hairline py-4 text-small">
+              No messages yet
+            </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-hairline">
+            <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
               {tickets.data.tickets.map((ticket) => (
                 <TicketRow key={ticket.id} ticket={ticket} />
               ))}
@@ -76,21 +71,21 @@ export function Help() {
           />
         ) : (
           <div
-            className="flex flex-col divide-y divide-hairline"
+            className="flex flex-col divide-y divide-hairline border-y border-hairline"
             role="status"
             aria-label="Loading your messages"
           >
             {[0, 1].map((key) => (
               <div key={key} className={ROW}>
                 <div className="flex flex-1 flex-col gap-1">
-                  <SkeletonLine size="card" width="w-1/2" />
+                  <SkeletonLine size="body" width="w-1/2" />
                   <SkeletonLine size="small" width="w-2/3" />
                 </div>
               </div>
             ))}
           </div>
         )}
-      </Tile>
+      </section>
     </AccountFrame>
   );
 }
@@ -103,7 +98,7 @@ function TicketRow({ ticket }: { ticket: SupportTicket }) {
     <li>
       <Link href={`/account/help/ticket/?id=${ticket.id}`} className={`${ROW} hover:bg-surface-2`}>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-card font-semibold">
+          <p className="text-body font-medium">
             {ticketNumber(ticket.number)} · {topic}
           </p>
           <p className="text-small text-ink-subtle">
@@ -165,63 +160,63 @@ function TicketForm({ painted }: { painted: boolean }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <Select
-        label="What it's about"
-        data-testid="topic"
-        value={topic}
-        disabled={!contact.data}
-        onChange={(event) => setTopic(event.target.value)}
-        hint={contact.data ? undefined : "Loading what to choose from…"}
-        error={
-          contact.isError
-            ? "We couldn't load what to choose from. Open this page again in a moment."
-            : missing && topic === ""
-              ? "Choose what it's about."
-              : undefined
-        }
-      >
-        <option value="">Choose…</option>
-        {contact.data?.topics.map((option) => (
-          <option key={option.code} value={option.code}>
-            {option.label}
-          </option>
-        ))}
-      </Select>
-      <Select
-        label="Which session or laptop (if any)"
-        value={about}
-        onChange={(event) => setAbout(event.target.value)}
-      >
-        <option value="">None in particular</option>
-        {sessionList.length > 0 && (
-          <optgroup label="Your sessions">
-            {sessionList.map((session) => (
-              <option key={session.id} value={`session:${session.id}`}>
-                {session.label}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {hostList.length > 0 && (
-          <optgroup label="Your laptops">
-            {hostList.map((host) => (
-              <option key={host.id} value={`host:${host.id}`}>
-                {host.label}
-              </option>
-            ))}
-          </optgroup>
-        )}
-      </Select>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Select
+          label="What it's about"
+          data-testid="topic"
+          value={topic}
+          disabled={!contact.data}
+          onChange={(event) => setTopic(event.target.value)}
+          error={
+            contact.isError
+              ? "We couldn't load what to choose from. Open this page again in a moment."
+              : missing && topic === ""
+                ? "Choose what it's about."
+                : undefined
+          }
+        >
+          <option value="">{contact.isPending ? "Loading what to choose from…" : "Choose…"}</option>
+          {contact.data?.topics.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Which session or laptop (if any)"
+          value={about}
+          onChange={(event) => setAbout(event.target.value)}
+        >
+          <option value="">None in particular</option>
+          {sessionList.length > 0 && (
+            <optgroup label="Your sessions">
+              {sessionList.map((session) => (
+                <option key={session.id} value={`session:${session.id}`}>
+                  {session.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {hostList.length > 0 && (
+            <optgroup label="Your laptops">
+              {hostList.map((host) => (
+                <option key={host.id} value={`host:${host.id}`}>
+                  {host.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </Select>
+      </div>
       <TextArea
         label="Your message"
         data-testid="message"
-        rows={6}
         maxLength={MAX_MESSAGE}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
@@ -237,16 +232,22 @@ function TicketForm({ painted }: { painted: boolean }) {
         onChange={(event) => setReplyTo(event.target.value)}
         error={missing && address.trim() === "" ? "Give an email address." : undefined}
       />
-      <p role="status" data-testid="sent" className="min-h-4.5 text-caption">
-        {send.isSuccess
-          ? `Sent as ${ticketNumber(send.data.number)}. We've emailed you to say we have it.`
-          : send.isError
-            ? problemMessage(send.error)
-            : ""}
-      </p>
-      <Button type="submit" data-testid="send" busy={send.isPending} className="self-start">
-        Send
-      </Button>
+      <div className="flex flex-row-reverse items-center justify-between gap-4">
+        <Button type="submit" data-testid="send" busy={send.isPending}>
+          Send
+        </Button>
+        <p
+          role="status"
+          data-testid="sent"
+          className={send.isError ? "text-small text-danger" : "text-small"}
+        >
+          {send.isSuccess
+            ? `Sent as ${ticketNumber(send.data.number)}. We've emailed you to say we have it.`
+            : send.isError
+              ? problemMessage(send.error)
+              : ""}
+        </p>
+      </div>
     </form>
   );
 }

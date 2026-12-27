@@ -37,7 +37,7 @@ import { passkeysAvailable } from "@/lib/webauthn";
 import { UNDELIVERABLE } from "./words";
 import { ROW } from "./NameRow";
 import { PasswordRow } from "./PasswordRow";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsSection } from "./SettingsSection";
 import { ChangeThemElsewhere, EDITS } from "./WaysInParts";
 
 const NAMES: Record<WayIn, string> = { google: "Google", email: "Email", phone: "Phone" };
@@ -153,7 +153,7 @@ export function WaysIn({ me }: { me: Me }) {
 
   return (
     <>
-      <SettingsCard id="ways-title" title="Ways to sign in">
+      <SettingsSection id="ways-title" title="Ways to sign in">
         {notices && (
           <div className="flex flex-col gap-2 py-4">
             {held && (
@@ -205,7 +205,7 @@ export function WaysIn({ me }: { me: Me }) {
               data-has={has || undefined}
               data-now={now.has(way) || undefined}
             >
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="setting-text">
                 <p className="flex items-center gap-2 text-button text-ink">
                   {NAMES[way]}
                   {now.has(way) && <Tag>Signed in now</Tag>}
@@ -282,7 +282,7 @@ export function WaysIn({ me }: { me: Me }) {
             />
           </div>
         )}
-      </SettingsCard>
+      </SettingsSection>
       <Passkeys passkeys={passkeys} />
     </>
   );
@@ -504,8 +504,21 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
   const [name, setName] = useState("");
   const available = passkeysAvailable();
 
+  // At the end of the row that says there are none, or of a row of its own under the ones there are.
+  const addOne = available && (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        add.reset();
+        setAdding(true);
+      }}
+    >
+      Add a passkey
+    </Button>
+  );
+
   return (
-    <SettingsCard
+    <SettingsSection
       id="passkeys-title"
       title={
         <span className="flex items-center gap-1">
@@ -515,19 +528,6 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
             sign you in.
           </Hint>
         </span>
-      }
-      action={
-        available ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              add.reset();
-              setAdding(true);
-            }}
-          >
-            Add a passkey
-          </Button>
-        ) : undefined
       }
     >
       {passkeys.isPending ? (
@@ -545,13 +545,16 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
           />
         </div>
       ) : passkeys.data.passkeys.length === 0 ? (
-        <p className={`${ROW} text-small text-ink-subtle`} data-testid="no-passkeys">
-          {available ? "No passkeys yet." : "No passkeys yet. This browser can't make them."}
-        </p>
+        <div className={ROW}>
+          <p className="text-small text-ink-subtle" data-testid="no-passkeys">
+            {available ? "No passkeys yet." : "No passkeys yet. This browser can't make them."}
+          </p>
+          {addOne}
+        </div>
       ) : (
         passkeys.data.passkeys.map((passkey) => (
           <div key={passkey.id} className={ROW}>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="setting-text">
               <p className="text-button break-all text-ink">{passkey.name}</p>
               <p className="text-small text-ink-muted">Added {formatDay(passkey.createdAt)}</p>
             </div>
@@ -565,6 +568,12 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
             </Button>
           </div>
         ))
+      )}
+      {passkeys.data && passkeys.data.passkeys.length > 0 && addOne && (
+        <div className={ROW}>
+          <p className="text-small text-ink-subtle">On another device too?</p>
+          {addOne}
+        </div>
       )}
       {removing.isError && (
         <div className="py-4">
@@ -610,6 +619,6 @@ function Passkeys({ passkeys }: { passkeys: ReturnType<typeof usePasskeys> }) {
           </div>
         </form>
       </Sheet>
-    </SettingsCard>
+    </SettingsSection>
   );
 }

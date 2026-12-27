@@ -9,7 +9,7 @@ import { useTypicalPrices } from "@/api/home";
 import { FirstRun } from "../FirstRun";
 import { CreditPanel } from "./CreditPanel";
 import { DevelopersPanel } from "./DevelopersPanel";
-import { HOME, HomeHeader, TOP_ROW } from "./LaptopHomeSkeleton";
+import { HOME, HomeHeader } from "./LaptopHomeSkeleton";
 import { RecentSessions } from "./RecentSessions";
 import { ServicesTile } from "./ServicesTile";
 import { UsagePanel } from "./UsagePanel";
@@ -20,8 +20,8 @@ type Catalog = components["schemas"]["TemplateList"];
 /**
  * Home from 768 px (web/DESIGN.md "Home"). Someone who has run nothing yet is welcomed: the three steps to a first job
  * as a progress line, whose next step is the screen's one primary, then the services and their credit; no empty tiles of
- * zeros. Everyone else: the credit and this month side by side, the services, then the recent sessions (a live one
- * first, with its time and cost so far) and the code panel. Which GPUs are online is Book's, not Home's. Everything
+ * zeros. Everyone else: the credit and this month in one strip, the recent sessions (a live one first, with its time and
+ * cost so far), then what to start beside the code that does the same. Which GPUs are online is Book's, not Home's. Everything
  * after the services is asked for once the screen has painted.
  */
 export function LaptopHome({
@@ -64,26 +64,28 @@ export function LaptopHome({
   );
   return (
     <div className={HOME}>
-      {banners && <div className="flex flex-col gap-2">{banners}</div>}
       <HomeHeader newcomer={newcomer} />
+      {banners && <div className="flex flex-col gap-2 empty:hidden">{banners}</div>}
       {newcomer ? (
         <>
           {firstRun}
           {servicesSection}
-          <div className={TOP_ROW}>
+          <div className="figures">
             <CreditPanel wallet={wallet} />
           </div>
         </>
       ) : (
         <>
-          <div className={TOP_ROW}>
+          <div className="figures">
             <CreditPanel wallet={wallet} />
             <UsagePanel enabled={painted} />
           </div>
-          {servicesSection}
           {known && firstRun}
           <RecentSessions sessions={sessions} catalog={catalog} />
-          <DevelopersPanel />
+          <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
+            {servicesSection}
+            <DevelopersPanel />
+          </div>
           {ratingAsk}
         </>
       )}

@@ -58,7 +58,7 @@ test("shows the payout paid, the refund recovered, and the year's statement", as
   // Payouts have their own tab on the host site (ADR 0058); the refund recovered is a line of the earnings.
   await signIn(page, who, "/payouts/");
   const history = region(page, "payout-history-title");
-  await expect(history.locator('li[data-state="processed"]').first()).toBeVisible({ timeout: 15_000 });
+  await expect(history.locator('tr[data-state="processed"]').first()).toBeVisible({ timeout: 15_000 });
   await expectAccessible(page);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -71,7 +71,7 @@ test("shows the payout paid, the refund recovered, and the year's statement", as
   ).toBe("%PDF-");
   await page.goto("/earnings/");
   await expect(
-    region(page, "history-title").locator('li[data-kind="recovered_after_payout"]').first(),
+    region(page, "history-title").locator('tr[data-kind="recovered_after_payout"]').first(),
   ).toBeVisible();
 });
 

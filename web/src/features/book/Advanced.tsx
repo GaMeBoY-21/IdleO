@@ -78,7 +78,7 @@ export function Advanced({
         className="flex w-full items-center gap-4 rounded-control text-start"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-card font-semibold">Advanced</span>
+          <span className="text-body font-medium">Advanced</span>
           <span className="text-small text-ink-subtle">{advancedSummary(template)}</span>
         </span>
         <ChevronDown
@@ -89,7 +89,7 @@ export function Advanced({
       </button>
       {/* Its fields are drawn only once it's opened: the screen's first paint doesn't wait on them, and their
           values are kept in the form meanwhile. */}
-      <div id="advanced" hidden={!open} className="flex flex-col gap-4">
+      <div id="advanced" hidden={!open} className={open ? "fields" : undefined}>
         {open && (
           <>
             {advancedParams(template).length > 0 && <ParamFields params={advancedParams(template)} />}

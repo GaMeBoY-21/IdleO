@@ -11,7 +11,7 @@ import { costSoFar } from "@/lib/sessions";
 import { StopAction } from "../Actions";
 
 /**
- * A running session's night band on a laptop (approved reference `Session`), across the top: its state, and the epoch
+ * A running session's band on a laptop, across the top: its state, and the epoch
  * when the job's log says one, in volt; the service's name; when it started and the live status; and on the
  * right the time with "of about N min", the cost so far in volt with what it stops at, and the Stop button. Under the
  * name, the rate, how it is charged and what is held. Money changes in place and never counts up. Moving to another
@@ -34,21 +34,17 @@ export function LiveTile({
   const label = stateOf("session", session.state).label;
   const price = session.pricePerHour == null ? null : <Money paise={session.pricePerHour} />;
   return (
-    <Tile
-      tone="raised"
-      size="feature"
-      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-6"
-    >
-      <div className="flex min-w-0 flex-col gap-2">
+    <Tile className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+      <div className="flex min-w-0 flex-col gap-1">
         <span
-          className="flex items-center gap-2 text-caption font-semibold text-live"
+          className="flex items-center gap-2 text-small font-semibold text-live"
           data-testid="state-chip"
           data-state={session.state}
         >
           <span
             aria-hidden="true"
             data-pulse={running ? "" : undefined}
-            className={cn("size-2.5 rounded-full bg-live", running && "motion-safe:animate-pulse")}
+            className={cn("size-2 rounded-full bg-live", running && "motion-safe:animate-pulse")}
           />
           {label}
           {running && signals.epoch && (
@@ -58,7 +54,7 @@ export function LiveTile({
             </span>
           )}
         </span>
-        <PageTitle variant="display">{serviceName}</PageTitle>
+        <PageTitle>{serviceName}</PageTitle>
         <p className="min-h-5 text-small text-ink-subtle" aria-live="polite">
           {session.startedAt ? (
             <RelativeTime value={session.startedAt} prefix="Started" />
@@ -67,7 +63,7 @@ export function LiveTile({
           )}
           {status && <> · {status}</>}
         </p>
-        <p className="min-h-4.5 text-caption text-ink-tertiary tabular">
+        <p className="min-h-5 text-small text-ink-subtle tabular">
           {price && <>{price} an hour · </>}charged per started minute
           {session.reservedPaise > 0 && (
             <>
@@ -78,20 +74,20 @@ export function LiveTile({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-caption text-ink-tertiary">Time</span>
+        <div className="flex flex-col">
+          <span className="text-small text-ink-subtle">Time</span>
           <p className="text-hero">
             <span className="sr-only">Running for </span>
             {session.startedAt ? <Elapsed from={session.startedAt} /> : <span className="tabular">0:00</span>}
           </p>
-          <p className="min-h-4.5 text-caption text-ink-tertiary">{about && `of ${about}`}</p>
+          <p className="min-h-5 text-small text-ink-subtle">{about && `of ${about}`}</p>
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-caption text-ink-tertiary">
+        <div className="flex flex-col">
+          <span className="text-small text-ink-subtle">
             Spent<span className="sr-only"> so far</span> · stops at <Money paise={session.maxSpendPaise} />
           </span>
           <Money paise={costSoFar(session)} className="text-hero text-ink" />
-          <span className="min-h-4.5" />
+          <span className="min-h-5" />
         </div>
         {running ? (
           <StopAction session={session} laptop inside />

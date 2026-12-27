@@ -63,18 +63,18 @@ function Ask({ session, catalog }: { session: Session; catalog: Catalog }) {
     <Tile
       as="section"
       aria-labelledby="rating-ask-title"
-      className="flex flex-col gap-1"
+      className="flex flex-wrap items-center gap-x-6 gap-y-1 py-2"
       data-testid="rating-ask"
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="rating-ask-title" className="text-section">
+      <div className="flex min-w-0 flex-col">
+        <h2 id="rating-ask-title" className="text-button">
           {rated ? "Thanks for rating" : "How was it?"}
         </h2>
         <span className="truncate text-small text-ink-subtle">
           {name} · <RelativeTime value={session.endedAt!} prefix="ended" />
         </span>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
         <StarRow
           value={current.stars ?? null}
           disabled={rate.isPending || dismiss.isPending || rated}
@@ -101,7 +101,7 @@ function Ask({ session, catalog }: { session: Session; catalog: Catalog }) {
         )}
       </div>
       {failed !== null && (
-        <p role="alert" className="text-caption text-danger">
+        <p role="alert" className="w-full text-small text-danger">
           {problemMessage(failed)}
         </p>
       )}

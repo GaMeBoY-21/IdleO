@@ -1,10 +1,10 @@
+import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
+import { SettingsSection } from "./SettingsSection";
 import { lazy, Suspense, useState } from "react";
-import { SectionHeader } from "@/components/ui/Headers";
 import { useApiKeys, useRevokeKey, type ApiKey } from "@/api/keys";
 import { AccountFrame } from "@/components/shell/AccountFrame";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { Tile } from "@/components/ui/Tile";
 import { SkeletonLine } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState, StaleNotice, staleSince } from "@/components/ui/States";
 import { RelativeTime } from "@/components/ui/Time";
@@ -19,7 +19,6 @@ const RevokeDialog = lazy(() =>
   import("./RevokeDialog").then((module) => ({ default: module.RevokeDialog })),
 );
 
-const ROW = "flex min-h-18 items-center gap-2 py-4";
 const SCOPES: Record<ApiKey["scope"], string> = { full: "Full access", read: "Read only" };
 
 /**
@@ -40,13 +39,13 @@ export function ApiKeys() {
   return (
     <AccountFrame trail={[{ label: "Account", href: "/account/" }]} title="API keys">
       {since !== null && <StaleNotice updatedAt={since} />}
-      <p className="max-w-prose text-small text-ink-subtle">
-        Keys let the <span className="font-semibold">idleo</span> command line, scripts and the SDK act as
-        you. Treat a key like a password: it works until you revoke it.
-      </p>
       <CreateKey />
-      <Tile as="section" aria-labelledby="keys-title" className="flex flex-col gap-1">
-        <SectionHeader id="keys-title">Your keys</SectionHeader>
+      <SettingsSection
+        id="keys-title"
+        title="Your keys"
+        rows={false}
+        description="Treat a key like a password: it works until you revoke it."
+      >
         {revoke.isError && <Banner tone="danger">{problemMessage(revoke.error)}</Banner>}
         {keys.data ? (
           keys.data.keys.length === 0 ? (
@@ -55,11 +54,11 @@ export function ApiKeys() {
               makes one for that computer.
             </EmptyState>
           ) : (
-            <ul className="flex flex-col divide-y divide-hairline">
+            <DataTable caption="Your API keys" columns={COLUMNS}>
               {keys.data.keys.map((key) => (
                 <KeyRow key={key.id} apiKey={key} onRevoke={() => setRevoking(key)} />
               ))}
-            </ul>
+            </DataTable>
           )
         ) : keys.isError ? (
           <ErrorState
@@ -69,26 +68,24 @@ export function ApiKeys() {
             retrying={keys.isFetching}
           />
         ) : (
-          <div
-            className="flex flex-col divide-y divide-hairline"
-            role="status"
-            aria-label="Loading your API keys"
-          >
-            {[0, 1].map((row) => (
-              <div key={row} className={ROW}>
-                <div className="flex flex-1 flex-col gap-1">
-                  <SkeletonLine size="card" width="w-1/2" />
-                  <SkeletonLine size="small" width="w-2/3" />
-                </div>
-                <div
-                  className="h-control pointer-coarse:h-touch w-20 rounded-control skeleton"
-                  aria-hidden="true"
-                />
-              </div>
-            ))}
+          <div role="status" aria-label="Loading your API keys">
+            <DataTable caption="Your API keys" columns={COLUMNS}>
+              {[0, 1].map((row) => (
+                <DataRow key={row}>
+                  <DataCell>
+                    <SkeletonLine size="small" width="w-32" />
+                  </DataCell>
+                  <DataCell className="hidden md:table-cell" />
+                  <DataCell className="hidden md:table-cell" />
+                  <DataCell className="hidden md:table-cell" />
+                  <DataCell />
+                  <DataCell />
+                </DataRow>
+              ))}
+            </DataTable>
           </div>
         )}
-      </Tile>
+      </SettingsSection>
       {revoking !== null && (
         <Suspense fallback={null}>
           <RevokeDialog
@@ -112,22 +109,40 @@ export function ApiKeys() {
   );
 }
 
+const COLUMNS = [
+  { label: "Name", width: "w-2/5" },
+  { label: "Starts with", wide: true },
+  { label: "Access", wide: true },
+  { label: "Made", wide: true },
+  { label: "Last used" },
+  { label: "Action", hidden: true },
+];
+
 function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKey; onRevoke: () => void }) {
   return (
-    <li className={ROW}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="truncate text-card font-semibold" title={apiKey.name}>
+    <DataRow>
+      <DataCell className="max-w-0">
+        <span className="block truncate font-medium text-ink" title={apiKey.name}>
           {apiKey.name}
-        </p>
-        <p className="text-small text-ink-subtle">
-          <span className="tabular">{apiKey.prefix}…</span> · {SCOPES[apiKey.scope]} · made{" "}
-          <RelativeTime value={apiKey.createdAt} /> ·{" "}
-          {apiKey.lastUsedAt ? <RelativeTime value={apiKey.lastUsedAt} prefix="used" /> : "never used"}
-        </p>
-      </div>
-      <Button variant="ghost" aria-label={`Revoke ${apiKey.name}`} onClick={onRevoke}>
-        Revoke
-      </Button>
-    </li>
+        </span>
+      </DataCell>
+      <DataCell className="hidden font-mono text-caption text-ink-subtle md:table-cell">
+        {apiKey.prefix}…
+      </DataCell>
+      <DataCell className="hidden whitespace-nowrap text-ink-muted md:table-cell">
+        {SCOPES[apiKey.scope]}
+      </DataCell>
+      <DataCell className="hidden whitespace-nowrap text-ink-subtle md:table-cell">
+        <RelativeTime value={apiKey.createdAt} />
+      </DataCell>
+      <DataCell className="whitespace-nowrap text-ink-subtle">
+        {apiKey.lastUsedAt ? <RelativeTime value={apiKey.lastUsedAt} /> : "never used"}
+      </DataCell>
+      <DataCell className="text-end">
+        <Button variant="ghost" aria-label={`Revoke ${apiKey.name}`} onClick={onRevoke}>
+          Revoke
+        </Button>
+      </DataCell>
+    </DataRow>
   );
 }

@@ -159,7 +159,7 @@ describe("rating a session", () => {
     expect(screen.getByRole("group", { name: "You gave 3 out of 5 stars" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rate 3 of 5" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/You can change it until/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit your comment" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit comment" })).toBeInTheDocument();
   });
 
   it("asks nothing while ratings are paused", () => {
