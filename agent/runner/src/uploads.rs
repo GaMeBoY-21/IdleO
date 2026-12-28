@@ -370,6 +370,62 @@ mod tests {
         );
     }
 
+    /// A checkpoint of several files that takes longer than one grant's 15 minutes (ADR 0090): the grant is replaced while
+    /// its first file goes up, the first key runs out, and the rest and the marker go up with the second.
+    #[tokio::test]
+    async fn a_checkpoint_longer_than_its_grant_is_saved_whole_with_the_refreshed_one() {
+        use agent_proto::v1::{StorageGrant, StoragePermission};
+        use jobcore::lease_clock::{FakeLeaseClock, LeaseClock};
+        use jobcore::storage::{Grant, S3Store, http_client};
+        use std::time::Duration;
+
+        let jobcore::fakes3::FakeS3 { endpoint, state, .. } = jobcore::fakes3::FakeS3::start().await;
+        let clock = Arc::new(FakeLeaseClock::default());
+        let grant = |token: &str| StorageGrant {
+            endpoint: endpoint.clone(),
+            bucket: "idleo-test".to_owned(),
+            access_key_id: "TESTACCESSKEY".to_owned(),
+            secret_access_key: "test-secret".to_owned(),
+            session_token: token.to_owned(),
+            prefixes: vec![ATTEMPT.to_owned()],
+            permission: StoragePermission::ReadWrite.into(),
+            expires_in: Some(prost_types::Duration { seconds: 900, nanos: 0 }),
+        };
+        let first = Grant::from_message(&grant("first-token"), clock.now()).unwrap();
+        let store = Arc::new(
+            S3Store::new(first, http_client().unwrap(), Arc::clone(&clock) as Arc<dyn LeaseClock>)
+                .unwrap()
+                .tuned(1000, Duration::from_millis(5)),
+        );
+        {
+            let (store, clock, fresh) = (Arc::clone(&store), Arc::clone(&clock), grant("second-token"));
+            state.lock().unwrap().when_part.insert(
+                2,
+                Box::new(move || {
+                    clock.advance(Duration::from_mins(8));
+                    store.replace(Grant::from_message(&fresh, clock.now()).unwrap()).unwrap();
+                    clock.advance(Duration::from_mins(8));
+                }),
+            );
+        }
+        let work = tempfile::tempdir().unwrap();
+        write(work.path(), "checkpoints/1/model.bin", &[3; 2500]);
+        write(work.path(), "checkpoints/1/optimizer.bin", &[5; 10]);
+        write(work.path(), "checkpoints/1/_DONE", b"");
+        let mut checkpoints = Checkpoints::default();
+
+        checkpoints.sweep(store.as_ref(), work.path(), ATTEMPT, |_| {}).await.unwrap();
+
+        assert_eq!(checkpoints.latest(), 1);
+        let state = state.lock().unwrap();
+        let folder = format!("{ATTEMPT}checkpoints/00000001/");
+        assert_eq!(state.objects[&format!("{folder}model.bin")], [3; 2500]);
+        assert_eq!(state.objects[&format!("{folder}optimizer.bin")], [5; 10]);
+        assert!(state.objects.contains_key(&format!("{folder}{COMPLETE}")), "the marker went up");
+        assert_eq!(state.tokens.first().map(String::as_str), Some("first-token"));
+        assert_eq!(state.tokens.last().map(String::as_str), Some("second-token"));
+    }
+
     #[tokio::test]
     async fn a_checkpoint_without_its_done_file_isnt_touched_and_one_is_never_uploaded_twice() {
         let work = tempfile::tempdir().unwrap();

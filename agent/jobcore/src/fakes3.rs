@@ -26,6 +26,10 @@ pub struct State {
     pub completed_with: Option<String>,
     /// Whether an upload was aborted.
     pub aborted: bool,
+    /// The session token every request that wrote something was signed with, in order.
+    pub tokens: Vec<String>,
+    /// Part number -> what happens, once, as soon as that part has arrived and before it's answered.
+    pub when_part: BTreeMap<u16, Box<dyn FnOnce() + Send>>,
     upload_key: Option<String>,
 }
 
@@ -113,6 +117,9 @@ async fn handle(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
     let param = |name: &str| query.split('&').find_map(|pair| pair.strip_prefix(&format!("{name}=")).map(decode));
     let (status, extra, content) = {
         let mut state = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let ("POST" | "PUT", Some(token)) = (method.as_str(), param("X-Amz-Security-Token")) {
+            state.tokens.push(token);
+        }
         match method.as_str() {
             "POST" if query.contains("uploads") => {
                 state.started += 1;
@@ -127,6 +134,9 @@ async fn handle(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
             "PUT" if param("partNumber").is_some() => {
                 let number: u16 = param("partNumber").and_then(|n| n.parse().ok()).unwrap_or(0);
                 state.part_requests.push(number);
+                if let Some(happens) = state.when_part.remove(&number) {
+                    happens();
+                }
                 match state.refuse.get_mut(&number) {
                     Some(left) if *left > 0 => {
                         *left -= 1;

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-06
+- **Changed by:** ADR 0090 (grants last 15 minutes, not 1 hour)
 
 Sources:
 - proto/gpu/agent/v1/session.proto; proto/README.md ("Storage layout", "Delivery and acks", "The lease clock")

@@ -52,7 +52,7 @@ class R2GrantIssuerTests {
                 "auto",
                 "fixture-parent-key",
                 "fixture-parent-secret",
-                Duration.ofHours(1),
+                Duration.ofMinutes(15),
                 Duration.ofSeconds(5),
                 Duration.ofMinutes(15),
                 new StorageProperties.R2(
@@ -80,7 +80,7 @@ class R2GrantIssuerTests {
                 .withHeader("Authorization", equalTo("Bearer fixture-api-token"))
                 .withRequestBody(equalToJson("""
                         {"bucket": "idleo-fixture", "parentAccessKeyId": "fixture-parent-key",
-                         "permission": "object-read-write", "ttlSeconds": 3600,
+                         "permission": "object-read-write", "ttlSeconds": 900,
                          "prefixes": ["sessions/s1/attempt-2/"]}
                         """)));
         assertThat(grant.accessKeyId()).isEqualTo("fixture-access-key-id");
@@ -102,7 +102,7 @@ class R2GrantIssuerTests {
 
         cloudflare.verify(postRequestedFor(urlEqualTo(PATH)).withRequestBody(equalToJson("""
                 {"bucket": "idleo-fixture", "parentAccessKeyId": "fixture-parent-key",
-                 "permission": "object-read-only", "ttlSeconds": 3600,
+                 "permission": "object-read-only", "ttlSeconds": 900,
                  "prefixes": ["sessions/s1/input/", "sessions/s1/attempt-1/checkpoints/00000003/"]}
                 """)));
     }

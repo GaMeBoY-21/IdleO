@@ -63,7 +63,7 @@ Pending uploads are aborted after a day and ready ones deleted 30 days after the
 
 The prod profile always uses `r2` and refuses to start with `minio` (`ProductionSettingsGuard`).
 
-Grants last 1 hour (`sessions.storage.grant-ttl`), and download links 15 minutes (`sessions.storage.download-link-ttl`).
+Grants last 15 minutes (`sessions.storage.grant-ttl`, ADR 0090), refreshed after half that while the attempt runs and never once it has ended, and download links 15 minutes (`sessions.storage.download-link-ttl`).
 
 ## Checking it works
 
@@ -83,7 +83,7 @@ Common causes of a minting error:
 3. Redeploy.
 4. Delete the old one.
 
-Grants already issued keep working until they expire, at most an hour; running jobs get fresh ones through `RefreshCredentials` (ADR 0017), minted from the new key. Upload part links already handed out stop working with the old key, so a renter mid-upload asks for fresh ones (`POST /v1/uploads/{id}/part-urls`).
+Grants already issued keep working until they expire, at most 15 minutes; running jobs get fresh ones through `RefreshCredentials` (ADR 0017), minted from the new key. Upload part links already handed out stop working with the old key, so a renter mid-upload asks for fresh ones (`POST /v1/uploads/{id}/part-urls`).
 
 ## Locally
 

@@ -822,6 +822,51 @@ mod tests {
         assert!(!state.aborted);
     }
 
+    /// Grants last 15 minutes and are refreshed after half of that (ADR 0090), so an upload longer than one grant starts
+    /// under one key and ends under another. Here part 2 arrives at minute 8, a fresh grant with it, and part 3 is sent
+    /// at minute 16, when the first grant is over.
+    #[tokio::test]
+    async fn an_upload_longer_than_its_grant_goes_on_with_the_refreshed_one() {
+        let crate::fakes3::FakeS3 { endpoint, state, .. } = crate::fakes3::FakeS3::start().await;
+        let clock = Arc::new(FakeLeaseClock::default());
+        let quarter_hour = |token: &str| StorageGrant {
+            endpoint: endpoint.clone(),
+            session_token: token.to_owned(),
+            expires_in: Some(prost_types::Duration { seconds: 900, nanos: 0 }),
+            ..message(StoragePermission::ReadWrite, &[ATTEMPT])
+        };
+        let first = Grant::from_message(&quarter_hour("first-token"), clock.now()).unwrap();
+        let store = Arc::new(
+            S3Store::new(first, http_client().unwrap(), Arc::clone(&clock) as Arc<dyn LeaseClock>)
+                .unwrap()
+                .tuned(1_000_000, Duration::from_millis(5)),
+        );
+        {
+            let (store, clock) = (Arc::clone(&store), Arc::clone(&clock));
+            let refreshed = quarter_hour("second-token");
+            state.lock().unwrap().when_part.insert(
+                2,
+                Box::new(move || {
+                    clock.advance(Duration::from_mins(8));
+                    store.replace(Grant::from_message(&refreshed, clock.now()).unwrap()).unwrap();
+                    clock.advance(Duration::from_mins(8));
+                }),
+            );
+        }
+        let (_folder, path, bytes) = file_of(3_500_000);
+
+        let uploaded =
+            store.put_file(&format!("{ATTEMPT}outputs/model.bin"), std::fs::File::open(&path).unwrap()).await.unwrap();
+
+        assert_eq!(uploaded.sha256, sha256_of(&bytes));
+        let state = state.lock().unwrap();
+        assert_eq!(state.started, 1, "one upload, never started again");
+        assert_eq!(state.objects[&format!("{ATTEMPT}outputs/model.bin")], bytes);
+        // The start and parts 1 and 2 with the first key; parts 3 and 4 and the end with the second.
+        let expected = ["first-token", "first-token", "first-token", "second-token", "second-token", "second-token"];
+        assert_eq!(state.tokens, expected);
+    }
+
     #[tokio::test]
     async fn a_file_that_is_a_whole_number_of_parts_has_no_empty_last_part() {
         let crate::fakes3::FakeS3 { endpoint, state, .. } = crate::fakes3::FakeS3::start().await;
