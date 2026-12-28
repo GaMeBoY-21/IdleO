@@ -140,7 +140,7 @@ Everything sent to an agent goes through agentgateway.agent_commands; Valkey pub
 
 ## Sessions (ADR 0016)
 
-Sessions (ADR 0016): sessions depends on agentgateway and implements its ports SessionCredentials (fresh storage grants at each StartSession delivery; no credential is ever stored or logged), SessionStatuses and SessionReconciliation. Object storage is sessions.storage: MinIO (STS) locally and in tests, Cloudflare R2's temporary credentials in prod. A checkpoint or the outputs count only once the control plane finds their _COMPLETE marker in storage. A host counts as lost only sessions.leases.transit-allowance after lease_expires_at, so two attempts never run at once.
+Sessions (ADR 0016): sessions depends on agentgateway and implements its ports SessionCredentials (fresh storage grants at each StartSession delivery; no credential is ever stored or logged), SessionStatuses and SessionReconciliation. Object storage is sessions.storage: MinIO (STS) locally and in tests, Cloudflare R2's temporary credentials in prod. A checkpoint or the outputs count only once the control plane finds their _COMPLETE marker in storage. Checkpoints are a contract (ADR 0095, docs/site/writing-a-job.md): a job with none starts again only if its template (`restartable`) or its renter says so, the one before is used when one is damaged, a try that fails at its start gets one retry, and a change to the folder, variables or signal is a new version of the contract. A host counts as lost only sessions.leases.transit-allowance after lease_expires_at, so two attempts never run at once.
 
 ## Host certificates
 

@@ -174,8 +174,8 @@ An attempt can't write its input or another attempt's folder. That's fencing enf
 - Old checkpoints are cleaned up by the control plane, 7 days after the session ends.
 
 **Resume**
-- The control plane picks the checkpoint to resume from: the newest folder that has `_COMPLETE`.
-- It checks the marker exists, then names the checkpoint in `StartSession.resume_from` (prefix and seq).
+- The control plane picks the checkpoint to resume from: the newest folder that has `_COMPLETE`, has every file it lists at its size, and hasn't been set aside as damaged or as one a later try failed on (ADR 0095).
+- It names the checkpoint in `StartSession.resume_from` (prefix and seq). The runner checks each file's SHA-256 as it downloads: `resume_checkpoint_damaged` if what storage holds isn't what was saved, `resume_checkpoint_missing` if it couldn't get it.
 - `SessionStatus.latest_checkpoint_seq` reports the agent's newest completed checkpoint. The control plane checks the marker before trusting it.
 
 **Outputs**

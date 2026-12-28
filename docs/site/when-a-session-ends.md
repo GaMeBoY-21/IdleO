@@ -27,14 +27,15 @@ You're charged for the minutes your job ran, never for the wait before it. A min
 - **If it fails, runs out of time or is stopped,** we save what's in that folder, the smallest files first, for as long as there is time: up to 5 minutes after a failure, and about a minute after a stop. Files may be missing, or cut off where your job stopped writing. The log says what was saved. The minutes this takes are charged like any other.
 - **Nothing is saved from the outputs folder** when the laptop is lost, when you stop a session at once (`--no-checkpoint`), or when we stop it.
 - **Logs** and outputs are kept for 30 days after the session ends.
-- **Checkpoints** are for the same session to carry on after losing its laptop. A new session, **Run again** included, starts from the beginning. If you chose to stop when the laptop is lost, you can download the last checkpoint for 7 days.
+- **Checkpoints** are for the same session to carry on after losing its laptop. A new session, **Run again** included, starts from the beginning. If you chose never to run it twice, you can download the last checkpoint for 7 days.
 
 ## When the laptop is lost
 
-Unless you chose to stop, the session moves to a similar GPU at the same price or less.
+Unless you chose never to run it twice, the session moves to a similar GPU at the same price or less.
 
 - **With a checkpoint,** it carries on from there. You pay up to the checkpoint, then from it.
-- **Without one,** it starts again. The first try costs nothing, and you pay for the new one from its start.
+- **Without one,** it starts again only if starting again does no harm: a service that says so, or your own code where you chose **Start again**. The first try costs nothing, and you pay for the new one from its start.
+- **Otherwise** it ends, and you pay nothing for that laptop.
 
 It ends if no similar GPU is free within 10 minutes, or once it has lost 3 laptops. Fine-tune saves checkpoints by itself. Your own code or image has to: see [Writing a job](/docs/writing-a-job/).
 

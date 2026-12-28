@@ -13,7 +13,7 @@ A job is your code, running on someone else's GPU, inside a container. **We prov
 
 ## What your code runs in
 
-- Python 3.12 with PyTorch (built for CUDA 12.8), transformers, peft, trl, accelerate, datasets, bitsandbytes, safetensors, numpy, pandas, scikit-learn and the other common libraries. If your folder has a `requirements.txt`, it is installed before your command runs, so add what you need there. Packages come from PyPI over HTTPS.
+- Python 3.12 with PyTorch (built for CUDA 12.8), transformers, peft, trl, accelerate, datasets, bitsandbytes, safetensors, numpy, pandas, scikit-learn and the other common libraries, and `idleo`'s checkpoint helper (see "Checkpoints"). If your folder has a `requirements.txt`, it is installed before your command runs, so add what you need there. Packages come from PyPI over HTTPS.
 - You are a normal user, not root. The system is read-only. The one place you can write, other than a 1 GiB `/tmp`, is `/work`, a scratch disk of the size the service shows. Everything in it is deleted when the session ends.
 - There is no compiler and no `sudo`. Debuggers (`gdb`, `strace`), `perf`, containers inside your job and `io_uring` don't work either: the sandbox refuses the system calls they need, with "operation not permitted".
 - The network is **HTTPS (port 443) and HTTP (port 80) to the sites on your job's list, and nothing else**. You can't reach the host's home network, the host's computer, or other renters. Nothing can connect in to you. There is no IPv6. See "What your job can reach" below.
@@ -52,60 +52,102 @@ Everything comes as environment variables and folders, so your code reads them l
 | Where to save progress | `SESSION_CHECKPOINT_DIR` (`/work/checkpoints`). See below. |
 | The progress to carry on from, if this is a later attempt | `SESSION_RESUME_DIR`, unset on a first attempt. |
 | How often to save | `SESSION_CHECKPOINT_INTERVAL`, in seconds. |
+| Being asked to save now | A file appears at `SESSION_SAVE_NOW_FILE`. See below. |
 
 Your logs are what your code prints, standard output and standard error. They show live and stay for 30 days. A line that is only a progress bar is fine.
 
 ## Checkpoints, stopping and moving
 
-Your session can stop for reasons you didn't choose: you press Stop, the host's owner comes back to their laptop, the laptop goes offline, or your budget runs out. What happens next depends on which:
+A checkpoint is what your job needs to carry on: you save it, and if the laptop is lost, another one starts from it. This section is version 1 of that agreement between your code and {{product}}.
 
-- **The laptop was lost** (its owner came back, or it went offline): the same session moves to another GPU, unless you chose to stop. If your job saved a checkpoint, it starts there with it, and you don't pay for minutes after it. **If it saved none, it starts again from the beginning**, and the first try costs nothing.
-- **You pressed Stop, or your credit or budget ran out:** the session ends. What's in its outputs folder is saved, as far as there's time. It isn't started again, and a new session starts from the beginning.
+### Three kinds of job
 
-This works only for jobs that save checkpoints. Fine-tune does it by itself. Your own code, and your own image, have to do it as below.
+You see which yours is before you rent and on the session's page.
 
-To use that:
+| Kind | What it means | If the laptop is lost |
+| --- | --- | --- |
+| **Resumable** | It has saved a complete checkpoint, or it is a service that always does (Fine-tune). | It carries on from the newest one, on a similar GPU. |
+| **Restartable** | It has none, and you said starting again does no harm (**Start again**, `--restartable`, `restartable=True`). | It starts from the beginning on another GPU. The first try costs nothing. |
+| **Not repeatable** | You chose **Never run twice** (`--if-lost stop`, `if_lost="stop"`), for a job that writes somewhere outside. | It ends. It is never started again. |
 
-1. Every few minutes (and at least every `SESSION_CHECKPOINT_INTERVAL` seconds), write a folder `SESSION_CHECKPOINT_DIR/<n>/` with whatever you need to carry on, with `n` going up (1, 2, 3 …). When it is complete, create an empty file `_DONE` inside it. A checkpoint without `_DONE` is ignored, so a crash halfway through writing one never counts.
-2. At the start, if `SESSION_RESUME_DIR` is set, load from it instead of starting again. It holds the newest complete checkpoint of the last attempt, as you wrote it.
-3. When you are asked to stop, your code gets **SIGTERM** and a short time (about a minute) to finish. Save a last checkpoint, put anything you want to keep in the outputs folder, and exit with 0. A job that ignores it is stopped hard after that time, and loses what it hadn't saved.
+For your own code or image the answer is **Carry on** unless you change it: it carries on from a checkpoint, and if it has saved none, it ends rather than running twice. You don't pay for that laptop.
 
-A checkpoint counts only once it has been copied to our storage. The folders are kept for 7 days after the session. You can download the last one only if the laptop was lost and you had chosen to stop. A checkpoint can be as large as you need, within the scratch disk, but a very large one takes time to copy, so keep the interval sensible.
+What happens between two checkpoints is lost and done again. Nothing is frozen and moved: your program starts afresh and loads what it saved.
 
-[Fine-tune your model](/docs/services/) does all of this for you: it saves on its schedule and on SIGTERM, and resumes by itself.
+### The folder and the markers
 
-A small example that does all three (a counting loop that saves every few steps and carries on from where it was):
+1. Write a folder `SESSION_CHECKPOINT_DIR/<n>/` with whatever you need to carry on, `n` going up (1, 2, 3 …). Ordinary files only: links are skipped, and your log says so.
+2. When it is complete, create an empty file `_DONE` inside it. A checkpoint without `_DONE` is ignored, so a crash halfway through writing one never counts.
+3. We copy it to our storage with a SHA-256 for every file, and mark it `_COMPLETE` last. Only then does it count. Don't use the names `_DONE` and `_COMPLETE` for your own files.
+4. On a later try, `SESSION_RESUME_DIR` holds the newest complete checkpoint, as you wrote it. Load from it instead of starting again. It is not set on a first try.
+
+### When to save
+
+- **Every `SESSION_CHECKPOINT_INTERVAL` seconds,** or more often.
+- **When the file `SESSION_SAVE_NOW_FILE` appears.** We put it there when we haven't heard from the laptop's app for a while and the job may soon be stopped. It goes away if all is well again. Don't stop, only save.
+- **On SIGTERM.** You pressed Stop, the owner wants the laptop back, it is too hot, your credit ran out, or Windows is about to restart or sleep. Save, put what you want to keep in the outputs folder, and exit with 0. You have about a minute, then the job is stopped hard. A restart or a closed lid may not wait that long, so don't count on the last save.
+
+A laptop can also vanish with no warning at all. The interval is what protects you then.
+
+### The helper
+
+The job image has a small helper that does all of this, and works the same outside {{product}}:
 
 ```python
-import json, os, signal, time
-from pathlib import Path
+from idleo import checkpoint
 
-out = Path(os.environ["SESSION_OUTPUT_DIR"])
-checkpoints = Path(os.environ["SESSION_CHECKPOINT_DIR"])
-resume = os.environ.get("SESSION_RESUME_DIR")
-step = json.loads((Path(resume) / "state.json").read_text())["step"] if resume else 0
-stop = False
-signal.signal(signal.SIGTERM, lambda *_: globals().update(stop=True))
-
-def save(n):
-    folder = checkpoints / str(n)
-    folder.mkdir(parents=True)
-    (folder / "state.json").write_text(json.dumps({"step": step}))
-    (folder / "_DONE").write_text("")   # last: now it counts
-
-saved = 0
-while step < 100:
-    step += 1
-    time.sleep(1)
-    print(f"step {step}", flush=True)
-    if step % 10 == 0 or stop:
-        saved += 1
-        save(saved)
-    if stop:
-        raise SystemExit(0)
-out.mkdir(parents=True, exist_ok=True)
-(out / "result.json").write_text(json.dumps({"steps": step}))
+start = checkpoint.latest()           # None on a first run
+step = load(start) if start else 0
+for step in range(step, STEPS):
+    train()
+    if checkpoint.every():            # on the interval, when asked, and on SIGTERM
+        write(work, step + 1)         # your own files, into a folder of your own
+        checkpoint.save(work, step=step + 1)
+    if checkpoint.should_stop():      # you have just saved: leave
+        break
 ```
+
+`load`, `train`, `write` and `work` are yours. Call `checkpoint.every()` or `should_stop()` once inside your loop: from then on SIGTERM asks your job to stop instead of killing it.
+
+For PyTorch, `idleo.torch_checkpoint` saves and restores the model, optimizer, scheduler, gradient scaler, the random states and your place in the data:
+
+```python
+from idleo import checkpoint, torch_checkpoint
+
+data = torch_checkpoint.Sampler(len(dataset), seed=1)
+loader = DataLoader(dataset, batch_size=32, sampler=data)
+step = torch_checkpoint.restore(model, optimizer, scheduler, data=data)   # 0 on a first run
+while data.epoch < EPOCHS:
+    for batch in loader:
+        train(batch)
+        step += 1
+        data.advance(len(batch))
+        if checkpoint.every():
+            torch_checkpoint.save(model, optimizer, scheduler, data=data, step=step)
+        if checkpoint.should_stop():
+            raise SystemExit(0)
+    data.next_epoch()
+```
+
+It is for one process on one GPU. Complete examples for plain PyTorch, the Hugging Face Trainer and Lightning are in our repository, in `sdk/python/examples`. Each is interrupted and resumed in our own checks and compared with a run that never was. [Fine-tune your model](/docs/services/) does all of this for you.
+
+### Size, and how long it's kept
+
+A checkpoint can be as large as your scratch disk allows. A large one takes time to copy, and until it is copied it doesn't count, so keep it to what you need. We keep every complete checkpoint until 7 days after the session ends. You can download the last one only if the laptop was lost and you had chosen **Never run twice**.
+
+### Moving to another laptop
+
+The next GPU costs the same or less and has at least the GPU memory you asked for, or more if your job used more; a driver that runs your CUDA; and disk for your inputs and the checkpoint. It runs the same image as the first try. If none is free within 10 minutes the session ends, and says why. It also ends after losing 3 laptops.
+
+The session's page shows, for each checkpoint, its size, the GPU, driver and image it was saved on, and what the helper noted (step, CUDA, framework versions).
+
+### What we check, and what we don't promise
+
+- We carry on only from a checkpoint that is complete in storage, with every file there at its size, and the laptop checks each file's SHA-256 before your job starts. A damaged one is dropped, the one before it is used, and your log says so.
+- If a job carrying on fails within 10 minutes, before saving anything new, we try once more from the checkpoint before. Then we stop and tell you.
+- **We don't check that your checkpoint holds what your code needs.** Test it: stop your job, run it again from the folder.
+- **We don't promise the same result** as a run that was never interrupted. Random states and GPU models differ.
+- **Work outside the job is not undone.** If your job sent or wrote something between two checkpoints, it may send it again.
 
 ## How a job ends
 
@@ -146,7 +188,7 @@ What it runs on, and how:
 - **The image you checked, exactly.** We resolve your tag to a digest when we check it, and every session runs that digest. Pushing to the tag again changes nothing until you check it again.
 - **A host whose driver runs your CUDA.** We read the CUDA version your image needs (`NVIDIA_REQUIRE_CUDA`, else `CUDA_VERSION`) and only offer your session to GPUs whose driver supports it. An image that names no CUDA version runs anywhere.
 - **The same sandbox as every job:** user 10001 (not root, whatever your `USER` says), a read-only root file system with a writable `/tmp` and `/work`, no capabilities, and only the sites on its list. Write to `/work` (and your outputs to `$SESSION_OUTPUT_DIR`), not into your image's own folders. Everything under "What your code is given" and "Checkpoints" above holds: `SESSION_*` variables, your files in `/work/input/files/`, checkpoints and outputs.
-- **Checkpoints are up to your image.** If it doesn't save them, a session that loses its laptop starts again from the beginning. You don't pay for the first try, and you pay for the new one from its start.
+- **Checkpoints are up to your image.** The helper is three files you can copy into it (`sdk/python/idleo/__init__.py`, `checkpoint.py`, `torch_checkpoint.py`), or follow the folder rules above. If it saves none, a session that loses its laptop ends, unless you chose **Start again**.
 - **Downloaded at the start, never charged.** The session shows "Downloading your image · 3.1 of 8.4 GB" first. The download isn't charged and doesn't count against your maximum time. If it doesn't finish within 20 minutes the session ends, uncharged. Bring models and data as inputs rather than baking them in: a smaller image starts sooner.
 - **Deleted from the host afterwards.** Your image may hold your code, so it's removed from the host's laptop when the session ends. A run again downloads it again.
 

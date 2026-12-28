@@ -33,7 +33,7 @@ The GPU you picked stays in view with its price, an estimate, the hold we'll set
 
 Looking holds nothing, so someone else may rent it first, or its owner may change the price. We then say so and show you others. We never put another GPU in its place without asking you, and your files and answers stay as you left them.
 
-You also choose what happens if its laptop goes offline while your job runs: move to a similar GPU at the same price or less, or stop there. A job that saves checkpoints carries on from its last one; one that doesn't starts again.
+You also choose what happens if its laptop goes offline while your job runs. A job that saves checkpoints carries on from its last one, on a similar GPU at the same price or less. For your own code that has saved none, **Start again** runs it from the beginning on another; otherwise it ends. **Never run twice** ends it in any case.
 
 ## 5. Follow it, then download
 

@@ -27,13 +27,13 @@ The most a session may cost you, shown before you rent. When it is reached, the 
 
 ## What if the host's laptop goes offline?
 
-Unless you chose otherwise when you rented it, the session moves to a similar GPU at the same price or less. Whether it carries on or starts again depends on your job:
+Unless you chose never to run it twice, the session moves to a similar GPU at the same price or less. What it does there depends on your job:
 
 - **Fine-tune your model** saves checkpoints and carries on from the last one by itself.
-- **Your own code** carries on only if it saves checkpoints and loads the last one when it starts. [Writing a job](/docs/writing-a-job/) shows how.
-- **Your own image, or code that saves none**, starts again from the beginning.
+- **Your own code or image** carries on only if it saves checkpoints and loads the last one when it starts. [Writing a job](/docs/writing-a-job/) shows how.
+- **A job that has saved none** starts again from the beginning only if you chose **Start again** (or it is a service that says doing so is harmless). Otherwise it ends.
 
-You pay for minutes up to the last checkpoint. Minutes after it aren't charged, and any already charged are given back. A job that saved no checkpoint pays nothing for that laptop, then pays for the new run from its start. If you chose to stop instead, it ends there, and you can download the last checkpoint for 7 days if it saved one.
+You pay for minutes up to the last checkpoint. Minutes after it aren't charged, and any already charged are given back. A job that saved no checkpoint pays nothing for that laptop, then, if it starts again, pays for the new run from its start. If you chose never to run it twice, it ends there, and you can download the last checkpoint for 7 days if it saved one.
 
 [When a session ends](/docs/when-a-session-ends/) has every other case.
 
