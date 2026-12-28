@@ -7,10 +7,13 @@ import com.idleo.controlplane.sessions.SessionEnded;
 import com.idleo.controlplane.sessions.SessionMilestones;
 import com.idleo.controlplane.sessions.SessionStarted;
 import com.idleo.controlplane.sessions.SessionUpdates;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -54,6 +57,7 @@ class MeteringJobs {
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final MeterRegistry meters;
     private final Duration window;
     private final Duration reviewAfter;
     private final Duration turnEvery;
@@ -70,6 +74,7 @@ class MeteringJobs {
             JdbcClient jdbc,
             PlatformTransactionManager transactionManager,
             Clock clock,
+            MeterRegistry meters,
             @Value("${metering.settlement-window}") Duration window,
             @Value("${metering.review-after}") Duration reviewAfter,
             @Value("${metering.turn-every}") Duration turnEvery) {
@@ -85,6 +90,7 @@ class MeteringJobs {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.meters = meters;
         this.window = window;
         this.reviewAfter = reviewAfter;
     }
@@ -167,11 +173,27 @@ class MeteringJobs {
                     .param("due", Timestamp.from(now().minus(turnEvery)))
                     .query(UUID.class)
                     .list();
-            for (var sessionId : due) {
-                transactions.executeWithoutResult(tx -> meter(sessionId));
-            }
+            turns(due);
         } catch (RuntimeException e) {
             log.warn("The metering tick failed; it runs again shortly", e);
+        }
+    }
+
+    /**
+     * Each due session's turn, in its own transaction, and timed. One that fails is tried again next tick and holds up no
+     * other: it would be first in line every time.
+     */
+    void turns(List<UUID> due) {
+        for (var sessionId : due) {
+            var sample = Timer.start(meters);
+            var outcome = "ok";
+            try {
+                transactions.executeWithoutResult(tx -> meter(sessionId));
+            } catch (RuntimeException e) {
+                outcome = "failed";
+                log.warn("Session {} couldn't be metered; its turn comes again shortly", sessionId, e);
+            }
+            sample.stop(meters.timer("metering.turns", "outcome", outcome));
         }
     }
 

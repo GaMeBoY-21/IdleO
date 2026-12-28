@@ -98,6 +98,22 @@ tests:
             exp_annotations:
               summary: '2 settlement items have been open for more than 3 days.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#settlement-items-stale
+  # One failed turn that didn't come back is nothing; one failing on every turn pages after 15 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'metering_turns_seconds_count{job="control-plane", instance="a", outcome="failed"}'
+        values: '0 1x29 2+1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: MeteringTurnsFailing
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: MeteringTurnsFailing
+        exp_alerts:
+          - exp_labels: {env: production, severity: page}
+            exp_annotations:
+              summary: 'Sessions have been failing to be metered for 15 minutes.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#metering-turns-failing
   # The daily job stopped: 3 months ahead, then 2 (fine), then 1 for over an hour pages. An instance that can't read
   # the count (NaN) changes nothing.
   - interval: 1m

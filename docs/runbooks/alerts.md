@@ -449,6 +449,14 @@ Then Loki, `{service_name="control-plane"} |= "Invocation of listener"` with the
 
 **Do:** if nobody expected it, ask the Owner. Tell the CA that a month they had is open again, and send the corrected pack once it's closed again (docs/runbooks/reopening-a-period.md).
 
+## Metering turns failing
+
+**Means:** for 15 minutes, a session's metering turn has kept failing (`metering.turns{outcome="failed"}`). Its minutes aren't decided or charged and its host isn't paid; if it's running, it isn't stopped when its credit runs out (its lease still ends by what's reserved). Other sessions are metered as usual.
+
+**Check first:** Loki, `{service_name="control-plane"} |= "couldn't be metered"`: each line names the session and carries the error. The console's session page shows its state; `select * from metering.metered_sessions where session_id = '<id>'` shows where its settling stopped.
+
+**Do:** fix the cause the error names; the next turn carries on from where it stopped, and nothing is charged twice (each settlement has its own transaction id). If the session's own figures are wrong, don't edit the ledger: correct the money with an approved adjustment (docs/runbooks/month-close.md, "A correction").
+
 ## Settlement items stale
 
 **Means:** items of Razorpay's or Stripe's settlements (ADR 0055, ADR 0066) have disagreed with the ledger for more than 3 days without anyone resolving them: a payment or refund we have no record of (`missing_ours`), a payment of ours no settlement carried (`missing_theirs`), a different amount (`amount`), or a fee above the rate we expect (`unexpected_fee`).

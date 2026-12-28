@@ -16,10 +16,12 @@ import com.idleo.controlplane.billing.internal.TestCredit;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import com.idleo.controlplane.sessions.SessionControl;
 import com.idleo.controlplane.sessions.SessionMilestones;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -221,6 +223,7 @@ class SettlementTests {
                 jdbc,
                 transactionManager,
                 clock,
+                new SimpleMeterRegistry(),
                 Duration.ofMinutes(15),
                 Duration.ofMinutes(5),
                 Duration.ZERO);
@@ -313,6 +316,45 @@ class SettlementTests {
                 .isEqualTo(Duration.ofSeconds(15));
         assertThat(MeteringJobs.turn(Duration.ofSeconds(15), Duration.ofSeconds(10)))
                 .isEqualTo(Duration.ofMillis(1250));
+    }
+
+    @Test
+    void aSessionThatCantBeMeteredDoesntHoldUpTheOthers() {
+        var poison = UUID.randomUUID();
+        var next = UUID.randomUUID();
+        var seen = new ArrayList<UUID>();
+        var meters = new SimpleMeterRegistry();
+        var jobs =
+                new MeteringJobs(
+                        sessions,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        sessionId -> {},
+                        NO_MILESTONES,
+                        jdbc,
+                        transactionManager,
+                        clock,
+                        meters,
+                        Duration.ofMinutes(15),
+                        Duration.ofMinutes(5),
+                        Duration.ZERO) {
+                    @Override
+                    void meter(UUID sessionId) {
+                        seen.add(sessionId);
+                        if (sessionId.equals(poison)) {
+                            throw new IllegalStateException("this one's figures don't add up");
+                        }
+                    }
+                };
+
+        jobs.turns(List.of(poison, next));
+
+        assertThat(seen).containsExactly(poison, next);
+        assertThat(meters.timer("metering.turns", "outcome", "failed").count()).isOne();
+        assertThat(meters.timer("metering.turns", "outcome", "ok").count()).isOne();
     }
 
     private long settledPaise(Fixture fixture) {

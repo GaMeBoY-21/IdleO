@@ -42,6 +42,17 @@ groups:
         annotations:
           summary: A closed month was reopened in the ledger.
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#period-reopened
+      - alert: MeteringTurnsFailing
+        # A session's metering turn keeps failing: its minutes aren't decided or charged, its host isn't paid, and it
+        # isn't stopped when its credit runs out. A passing failure is over by the next turn.
+        expr: sum(increase(metering_turns_seconds_count{job="control-plane", outcome="failed"}[5m])) > 0
+        for: 15m
+        labels:
+          severity: page
+          env: production
+        annotations:
+          summary: 'Sessions have been failing to be metered for 15 minutes.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#metering-turns-failing
       - alert: SettlementItemsStale
         # Items of Razorpay's and Stripe's settlements that don't match the ledger, open for more than 3 days: money that reached the
         # bank, or didn't, without anyone saying why. Every instance reads the same count, so the largest is the count.
