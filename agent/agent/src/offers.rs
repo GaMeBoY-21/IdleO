@@ -19,6 +19,8 @@ pub struct OfferFacts {
     pub max_concurrent_sessions: i32,
     /// The owner is at the machine.
     pub owner_active: bool,
+    /// Windows or the NVIDIA driver is missing security fixes (ADR 0088).
+    pub out_of_date: bool,
     /// The hottest GPU's latest reading, if any reading has been taken.
     pub hottest_gpu_c: Option<i32>,
     /// The policy's temperature cap.
@@ -47,6 +49,9 @@ pub fn decide(facts: &OfferFacts) -> Result<(), OfferDeclineReason> {
     }
     if facts.self_test_running {
         return Err(OfferDeclineReason::SelfTestRunning);
+    }
+    if facts.out_of_date {
+        return Err(OfferDeclineReason::OutOfDate);
     }
     if facts.running_sessions >= facts.max_concurrent_sessions {
         return Err(OfferDeclineReason::AtCapacity);
@@ -78,6 +83,7 @@ mod tests {
         running_sessions: 0,
         max_concurrent_sessions: 1,
         owner_active: false,
+        out_of_date: false,
         hottest_gpu_c: Some(60),
         gpu_temp_cap_c: 85,
         largest_gpu_vram_mb: 12_282,
@@ -101,6 +107,7 @@ mod tests {
             (OfferFacts { self_test_running: true, ..FITS }, OfferDeclineReason::SelfTestRunning),
             (OfferFacts { running_sessions: 1, ..FITS }, OfferDeclineReason::AtCapacity),
             (OfferFacts { owner_active: true, ..FITS }, OfferDeclineReason::OwnerActive),
+            (OfferFacts { out_of_date: true, ..FITS }, OfferDeclineReason::OutOfDate),
             (OfferFacts { hottest_gpu_c: Some(85), ..FITS }, OfferDeclineReason::TooHot),
             (OfferFacts { vram_needed_mb: 16_384, ..FITS }, OfferDeclineReason::InsufficientResources),
             (OfferFacts { memory_needed_mb: 8_193, ..FITS }, OfferDeclineReason::InsufficientResources),

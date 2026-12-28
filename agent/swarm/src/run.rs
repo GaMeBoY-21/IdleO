@@ -10,8 +10,8 @@ use agent_proto::v1::agent_gateway_service_client::AgentGatewayServiceClient;
 use agent_proto::v1::open_stream_request::Body;
 use agent_proto::v1::open_stream_response::Body as ServerBody;
 use agent_proto::v1::{
-    Ack, GpuInfo, GpuTelemetry, Heartbeat, Hello, OfferReply, OpenStreamRequest, OperatingSystem, RunningSession,
-    SessionState, SessionStatus, StartSession, UsageReport,
+    Ack, GpuInfo, GpuTelemetry, Heartbeat, Hello, OfferReply, OpenStreamRequest, OperatingSystem, OutOfDate,
+    RunningSession, SessionState, SessionStatus, StartSession, UsageReport,
 };
 use idleo_agent::backoff::{Backoff, full_jitter};
 use idleo_agent::tls::{Dialer, Target, client_config};
@@ -276,6 +276,7 @@ async fn answer_to(
             ServerBody::HostStatus(_)
             | ServerBody::UpdateAgent(_)
             | ServerBody::UpdateBlocklist(_)
+            | ServerBody::UpdateHostMinimums(_)
             | ServerBody::RefreshCredentials(_)
             | ServerBody::RunSelfTest(_),
         ) => out.send(ack(), false).await,
@@ -348,6 +349,7 @@ fn hello(host: &Host, jobs: &HashMap<String, Job>) -> Hello {
         free_disk_mb: Some(400_000),
         blocklist_version: String::new(),
         machine: None,
+        host_minimums_version: String::new(),
     }
 }
 
@@ -365,5 +367,6 @@ fn heartbeat(host: &Host, jobs: &HashMap<String, Job>) -> Heartbeat {
         sessions: running(jobs),
         free_disk_mb: Some(400_000),
         cached_images: Vec::new(),
+        out_of_date: OutOfDate::Unspecified.into(),
     }
 }

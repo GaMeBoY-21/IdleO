@@ -173,6 +173,14 @@ Three alerts share this section.
 
 **Do:** stop the rollout at once: publish the manifest again with `--rollout 0` for that version (`scripts/release/publish.sh --manifest-only`, ADR 0034). Hosts that rolled back stay on the old version and are never offered that one again. Fix, then release a new version.
 
+## Host minimums out of date
+
+**Means:** the list of the oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088) is more than 45 days old: its version is a date, and a Windows security release comes every month. Laptops aren't stopped by this; they may be hosting without fixes we haven't asked for yet.
+
+**Check first:** the vendors' own advisories since that date: docs/runbooks/host-minimums.md names the pages.
+
+**Do:** docs/runbooks/host-minimums.md. If nothing newer matters, raise the version to today and publish it: the date says somebody looked.
+
 ## No backup
 
 **Means:** ./start.sh's development stack (WAL-G, ADR 0036): no full backup there has finished in 26 hours, its WAL archiving is more than 10 minutes behind, or the control plane can't read its backup bucket. `scripts/ops/alert-drill.sh` proves the alert. The cluster's database (staging and production) has its own alerts, below: there the control plane watches no bucket (`backups.held-by` is `cloudnative-pg`), so this one never fires there.

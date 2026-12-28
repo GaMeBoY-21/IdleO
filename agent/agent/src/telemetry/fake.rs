@@ -72,6 +72,18 @@ impl FakeGpus {
     }
 }
 
+#[cfg(test)]
+impl FakeGpus {
+    /// The same cards on `driver`.
+    #[must_use]
+    pub fn with_driver(mut self, driver: &str) -> Self {
+        for gpu in &mut self.gpus {
+            driver.clone_into(&mut gpu.driver_version);
+        }
+        self
+    }
+}
+
 impl GpuSource for FakeGpus {
     fn gpus(&self) -> Result<Vec<GpuInfo>, GpuError> {
         Ok(self.gpus.clone())

@@ -69,7 +69,7 @@ No generated code is committed. Each side generates its own when it's built, wit
 | `AbuseSignal` | agent → control plane | Yes | Kept on disk until acked | Recorded by the trust module, then acked (ADR 0038) |
 | `StopSession` | control plane → agent | Yes | | Acted on once for each `command_id` (ADR 0016) |
 | `RefreshCredentials` | control plane → agent | Yes | | Replaces a running attempt's grants before they expire |
-| `UpdateAgent`, `UpdateBlocklist`, `RunSelfTest`, `HostStatus` | control plane → agent | Yes | | ADR 0034, ADR 0038, ADR 0061 |
+| `UpdateAgent`, `UpdateBlocklist`, `UpdateHostMinimums`, `RunSelfTest`, `HostStatus` | control plane → agent | Yes | | ADR 0034, ADR 0038, ADR 0088, ADR 0061 |
 | `SetPause`, `SelfTestReport`, `SelfTestProgress` | agent → control plane | Yes | Kept on disk until acked | Recorded by the hosts module, then acked (ADR 0034) |
 | `UpdateResult`, `Leave` | agent → control plane | Yes | An update's state file reports it again; an uninstall waits for its answer | Recorded by the hosts module, then acked (ADR 0034) |
 | `SpeedTestRequest`, `SpeedTestGrant` | both | No | Asked again by the next self-test | ADR 0034 |

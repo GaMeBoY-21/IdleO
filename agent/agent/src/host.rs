@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use agent_proto::v1::open_stream_request::Body as AgentBody;
-use agent_proto::v1::{HostState, HostStatus, OpenStreamRequest};
+use agent_proto::v1::{HostState, HostStatus, OpenStreamRequest, OutOfDate};
 use idleo_release::channel::{
     self, AutoPause, Earnings, LinkState, Live, Prefetch, Problem, RecentJob, Status, UpdatePhase,
 };
@@ -142,8 +142,8 @@ struct Inner {
     awake: bool,
     /// Since when the GPU has been over the host's limit.
     hot_since: Option<OffsetDateTime>,
-    /// The NVIDIA driver is new enough for the job runner.
-    driver_ok: bool,
+    /// What of the laptop is too old for a job (ADR 0088), as the last look found.
+    out_of_date: OutOfDate,
     /// The free space on the laptop's disk, in MB, when it could be read.
     disk_free_mb: Option<i32>,
     /// The Linux space has used the disk the host allowed it.
@@ -236,7 +236,7 @@ impl Host {
             clock_wrong: false,
             awake: false,
             hot_since: None,
-            driver_ok: true,
+            out_of_date: OutOfDate::Unspecified,
             disk_free_mb: None,
             disk_full: false,
             disk_used_percent: None,
@@ -540,11 +540,17 @@ impl Host {
         self.publish(&inner);
     }
 
-    /// Whether the NVIDIA driver is new enough for the job runner: the window tells the host when it isn't.
-    pub fn set_driver_ok(&self, ok: bool) {
+    /// What of the laptop is too old for a job (ADR 0088): the window tells the host, and no offer is taken meanwhile.
+    pub fn set_out_of_date(&self, what: OutOfDate) {
         let mut inner = self.lock();
-        inner.driver_ok = ok;
+        inner.out_of_date = what;
         self.publish(&inner);
+    }
+
+    /// What of the laptop is too old for a job, as the last look found ([`crate::minimums`]).
+    #[must_use]
+    pub fn out_of_date(&self) -> OutOfDate {
+        self.lock().out_of_date
     }
 
     /// The laptop's free disk, and whether the Linux space has used all the disk the host allowed it.
@@ -871,10 +877,12 @@ fn valid_date(date: &str) -> bool {
         && bytes.iter().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { *b == b'-' } else { b.is_ascii_digit() })
 }
 
-/// The problem the host should hear about, if there is one: the driver, the disk, the clock, the heat or a long time offline.
+/// The problem the host should hear about, if there is one: Windows, the driver, the disk, the clock, the heat or a long time offline.
 fn problem(inner: &Inner, wall: OffsetDateTime) -> Option<Problem> {
-    if !inner.driver_ok {
-        return Some(Problem::DriverTooOld);
+    match inner.out_of_date {
+        OutOfDate::Unspecified => {}
+        OutOfDate::Windows => return Some(Problem::WindowsTooOld),
+        OutOfDate::NvidiaDriver => return Some(Problem::DriverTooOld),
     }
     if inner.disk_free_mb.is_some_and(|free| free < DISK_NEARLY_FULL_MB) {
         return Some(Problem::DiskNearlyFull);
@@ -1264,9 +1272,11 @@ mod tests {
         assert_eq!(host.status().problem, None);
         host.set_disk(Some(5_000), false);
         assert_eq!(host.status().problem, Some(Problem::DiskNearlyFull));
-        host.set_driver_ok(false);
-        assert_eq!(host.status().problem, Some(Problem::DriverTooOld), "the driver comes first");
-        host.set_driver_ok(true);
+        host.set_out_of_date(OutOfDate::NvidiaDriver);
+        assert_eq!(host.status().problem, Some(Problem::DriverTooOld), "what is out of date comes first");
+        host.set_out_of_date(OutOfDate::Windows);
+        assert_eq!(host.status().problem, Some(Problem::WindowsTooOld));
+        host.set_out_of_date(OutOfDate::Unspecified);
         host.set_disk(Some(50_000), false);
         assert_eq!(host.status().problem, None);
     }

@@ -14,7 +14,7 @@ use agent_proto::v1::open_stream_request::Body as AgentBody;
 use agent_proto::v1::open_stream_response::Body as ServerBody;
 use agent_proto::v1::{
     Ack, GpuTelemetry, Heartbeat, Hello, Offer, OfferDeclineReason, OfferReply, OpenStreamRequest, OpenStreamResponse,
-    RenewCertificateRequest, SelfTestProgress, Welcome,
+    OutOfDate, RenewCertificateRequest, SelfTestProgress, Welcome,
 };
 use rustls::RootCertStore;
 use time::OffsetDateTime;
@@ -130,6 +130,8 @@ pub struct RunOptions {
     pub care: Option<crate::care::Care>,
     /// Intervals and limits.
     pub timing: Timing,
+    /// The minimums this laptop's Windows and driver are held to (ADR 0088); `None` on a machine that isn't a real Windows host.
+    pub minimums: Option<Arc<crate::minimums::Guard>>,
     /// Receives an [`Event`] at each step, for tests and diagnostics.
     pub events: Option<mpsc::UnboundedSender<Event>>,
 }
@@ -442,8 +444,16 @@ impl Manager {
         let (outbound, requests) = mpsc::channel(16);
         let takes_job_secrets = self.options.runner.as_ref().is_some_and(|runner| runner.takes_secrets());
         let machine = system::machine(&self.options.data_dir, &self.options.host.settings().limits, takes_job_secrets);
-        let hello =
-            hello(gpus, self.sessions.lock().running(), self.options.disk.free_mb(), self.blocklist.version(), machine);
+        let hello = Hello {
+            host_minimums_version: self.options.minimums.as_ref().map(|held| held.version()).unwrap_or_default(),
+            ..hello(
+                gpus,
+                self.sessions.lock().running(),
+                self.options.disk.free_mb(),
+                self.blocklist.version(),
+                machine,
+            )
+        };
         tracing::debug!(?hello, "sending Hello");
         // Hello goes in before the call starts: the control plane answers nothing until it has it.
         if outbound.send(envelope(AgentBody::Hello(hello))).await.is_err() {
@@ -520,6 +530,7 @@ impl Manager {
                         sessions: self.sessions.lock().running(),
                         free_disk_mb: self.options.disk.free_mb(),
                         cached_images: self.options.host.cached_images(),
+                        out_of_date: self.options.host.out_of_date().into(),
                     };
                     // A send fails only once the stream has ended; the next read says why.
                     let _ = outbound.send(envelope(AgentBody::Heartbeat(heartbeat))).await;
@@ -574,6 +585,7 @@ impl Manager {
                             running_sessions,
                             max_concurrent_sessions: policy.max_concurrent_sessions,
                             owner_active,
+                            out_of_date: self.options.host.out_of_date() != OutOfDate::Unspecified,
                             hottest_gpu_c: self.readings.hottest_latest_c(),
                             gpu_temp_cap_c: temp_cap_c,
                             largest_gpu_vram_mb,
@@ -656,6 +668,19 @@ impl Manager {
                             }
                             Ok(None) => tracing::debug!(version = %update.version, "the abuse blocklist is already held"),
                             Err(why) => tracing::warn!(version = %update.version, %why, "an abuse blocklist was refused"),
+                        }
+                    }
+                    Ok(Some(OpenStreamResponse { message_id, body: Some(ServerBody::UpdateHostMinimums(update)) })) => {
+                        let _ = outbound.send(ack_for(&message_id)).await;
+                        if let Some(minimums) = &self.options.minimums {
+                            match minimums.offer(&update) {
+                                Ok(true) => {
+                                    tracing::info!(version = %update.version, "newer minimums for Windows and the driver were verified and kept");
+                                    minimums.look_now();
+                                }
+                                Ok(false) => tracing::debug!(version = %update.version, "the minimums in force are as new"),
+                                Err(why) => tracing::warn!(version = %update.version, %why, "a list of minimums was refused"),
+                            }
                         }
                     }
                     Ok(Some(OpenStreamResponse { message_id, body: Some(ServerBody::RunSelfTest(run)) })) => {
@@ -902,6 +927,7 @@ fn hello(
         free_disk_mb,
         blocklist_version,
         machine: Some(machine),
+        host_minimums_version: String::new(),
     }
 }
 
@@ -972,6 +998,7 @@ fn log_unhandled(message: &OpenStreamResponse) {
         Some(ServerBody::SpeedTestGrant(_)) => "SpeedTestGrant",
         Some(ServerBody::RunSelfTest(_)) => "RunSelfTest",
         Some(ServerBody::UpdateBlocklist(_)) => "UpdateBlocklist",
+        Some(ServerBody::UpdateHostMinimums(_)) => "UpdateHostMinimums",
         None => "empty",
     };
     tracing::debug!(kind, message_id = %message.message_id, "message not handled by this agent version; ignored");

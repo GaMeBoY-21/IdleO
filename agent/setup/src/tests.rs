@@ -8,6 +8,7 @@ use idleo_release::apps::Apps;
 use idleo_release::channel::LinkState;
 use idleo_release::install::{self, Machine, RUNONCE_KEY, RUNONCE_VALUE, UNINSTALL_KEY};
 use idleo_release::manifest::{Artifact, Distro, Manifest};
+use idleo_release::minimums::{Minimums, WindowsVersion};
 use idleo_release::paths;
 use idleo_release::wsl::Wsl;
 use idleo_release::wsl::fake::FakeWsl;
@@ -88,8 +89,14 @@ fn release(tamper: bool, wrong_file: bool) -> (Latest, Vec<(String, Vec<u8>)>) {
     if wrong_file {
         served_zip[12] ^= 0xff;
     }
-    let latest =
-        Latest { manifest: bytes, signature, app_url: "app".into(), distro_url: "distro".into(), server_time: None };
+    let latest = Latest {
+        manifest: bytes,
+        signature,
+        app_url: "app".into(),
+        distro_url: "distro".into(),
+        minimums: None,
+        server_time: None,
+    };
     (latest, vec![("app".into(), served_zip), ("distro".into(), tarball)])
 }
 
@@ -266,7 +273,7 @@ async fn an_old_driver_is_checked_again_every_ten_seconds_and_setup_carries_on_b
     let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
     assert_eq!(ending, Ending::Done { pending: true });
     assert_eq!(fixes(&screens), [Problem::DriverTooOld]);
-    assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { rechecking: true, text, .. } if text == "Update it (about 2 minutes) and we'll carry on by ourselves.")));
+    assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { rechecking: true, text, .. } if text.contains("missing security fixes") && text.contains("about 2 minutes"))));
     assert_eq!(system.opened.borrow()[0], "https://www.nvidia.com/en-us/software/nvidia-app/");
     assert!(measured(&system).contains(&"checks fixed".to_owned()));
 }
@@ -292,11 +299,40 @@ async fn each_other_fix_screen_has_its_text_and_button() {
     full.free_bytes = 37_000_000_000;
     let (_, screens) = run(&full, &[FromPage::SetUp, FromPage::ConfirmClose], false).await;
     assert!(screens.iter().any(|s| matches!(s, ToPage::Fix { problem: Problem::NotEnoughDisk, text, .. } if text.contains("needs 60 GB free") && text.contains("there are 37") && text.contains("Free up 23 GB"))));
+}
 
-    let mut old_windows = laptop();
-    old_windows.windows_build = 19_044;
-    let (_, screens) = run(&old_windows, &[FromPage::SetUp, FromPage::ConfirmClose], false).await;
-    assert_eq!(fixes(&screens), [Problem::WindowsTooOld]);
+#[tokio::test(start_paused = true)]
+async fn a_windows_missing_its_fixes_waits_for_windows_update_and_a_signed_list_can_ask_for_newer_ones() {
+    let current = Minimums::built_in().a_current_windows();
+    let behind = WindowsVersion { revision: current.revision - 1, ..current.clone() };
+    let system = laptop();
+    *system.windows.borrow_mut() = VecDeque::from([behind.clone(), behind, current.clone()]);
+    let (ending, screens) = run(&system, &[FromPage::SetUp, FromPage::Fix], false).await;
+    assert_eq!((ending, fixes(&screens)), (Ending::Done { pending: true }, vec![Problem::WindowsTooOld]));
+    assert_eq!(system.opened.borrow()[0], "ms-settings:windowsupdate");
+
+    for build in [19_044, 22_631] {
+        let old = laptop();
+        *old.windows.borrow_mut() = VecDeque::from([WindowsVersion { build, revision: 99_999, ..current.clone() }]);
+        let (_, screens) = run(&old, &[FromPage::SetUp, FromPage::ConfirmClose], false).await;
+        assert_eq!(fixes(&screens), [Problem::WindowsTooOld], "{build} gets no fixes");
+    }
+
+    let list = format!(
+        r#"{{"version":"2099-01-01","windows":[{{"build":{},"revision":{},"home":"2099-01-01","business":"2099-01-01","sources":["https://example.org"]}}],"drivers":[]}}"#,
+        current.build,
+        current.revision + 1
+    )
+    .into_bytes();
+    let signed = key().sign(&list).to_bytes().to_vec();
+    let forged = SigningKey::from_bytes(&[9; 32]).sign(&list).to_bytes().to_vec();
+    for (signature, expected) in [(signed, vec![Problem::WindowsTooOld]), (forged, vec![])] {
+        let mut system = laptop();
+        system.latest.as_mut().unwrap().minimums = Some((list.clone(), signature));
+        let (_, screens) = run(&system, &[FromPage::SetUp, FromPage::ConfirmClose], false).await;
+        let windows: Vec<_> = fixes(&screens).into_iter().filter(|p| *p == Problem::WindowsTooOld).collect();
+        assert_eq!(windows, expected);
+    }
 }
 
 #[tokio::test(start_paused = true)]

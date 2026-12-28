@@ -116,6 +116,19 @@ pub fn windows_build() -> io::Result<u32> {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "CurrentBuildNumber isn't a number"))
 }
 
+/// Which Windows this is: its build, its revision (`UBR`, which every update raises), its edition (`Core` is Home), and whether
+/// it is a client Windows rather than a server.
+///
+/// # Errors
+/// If a registry value can't be read.
+pub fn windows_version() -> io::Result<(u32, u32, String, bool)> {
+    const VERSION: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    let revision = machine_dword(VERSION, "UBR")?;
+    let edition = machine_string(VERSION, "EditionID")?;
+    let client = machine_string(VERSION, "InstallationType")? == "Client";
+    Ok((windows_build()?, revision, edition, client))
+}
+
 /// Who made this computer, as its firmware says (for example `ASUSTeK COMPUTER INC.`): the setup app picks the
 /// "Show me how" page for turning virtualization on by it.
 ///
@@ -421,6 +434,8 @@ mod tests {
     #[test]
     fn the_build_number_and_the_maker_read() {
         assert!(windows_build().unwrap() >= 10_000);
+        let (build, revision, edition, _) = windows_version().unwrap();
+        assert!(build == windows_build().unwrap() && revision > 0 && !edition.is_empty());
         system_manufacturer().unwrap();
     }
 

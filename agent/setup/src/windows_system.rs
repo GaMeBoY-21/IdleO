@@ -11,6 +11,7 @@ use idleo_release::channel::{LinkState, Message};
 use idleo_release::download::DownloadError;
 use idleo_release::install::{Machine, SystemMachine};
 use idleo_release::manifest::Artifact;
+use idleo_release::minimums::WindowsVersion;
 use idleo_release::paths::Layout;
 use idleo_release::registry::Registry;
 use idleo_release::wsl::{Runner, SystemRunner};
@@ -65,9 +66,13 @@ impl Machine for WindowsSystem {
 }
 
 #[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct LatestResponse {
     manifest: String,
     signature: String,
+    /// The minimums for Windows and the driver, from a control plane that has some (ADR 0088).
+    minimums: Option<String>,
+    minimums_signature: Option<String>,
     urls: Urls,
 }
 
@@ -78,8 +83,9 @@ struct Urls {
 }
 
 impl System for WindowsSystem {
-    fn windows_build(&self) -> Result<u32, String> {
-        agent_windows::windows_build().map_err(|e| e.to_string())
+    fn windows_version(&self) -> Result<WindowsVersion, String> {
+        let (build, revision, edition, client) = agent_windows::windows_version().map_err(|e| e.to_string())?;
+        Ok(WindowsVersion { build, revision, edition, client })
     }
 
     fn gpus(&self) -> Result<Vec<Gpu>, String> {
@@ -237,8 +243,14 @@ impl System for WindowsSystem {
             .and_then(|value| value.to_str().ok())
             .and_then(idleo_release::clock::parse_http_date);
         let body: LatestResponse = response.json().await.map_err(|e| e.to_string())?;
-        let signature = base64::engine::general_purpose::STANDARD.decode(body.signature).map_err(|e| e.to_string())?;
+        let decode = |text: String| base64::engine::general_purpose::STANDARD.decode(text).map_err(|e| e.to_string());
+        let signature = decode(body.signature)?;
+        let minimums = match body.minimums.zip(body.minimums_signature) {
+            Some((list, signature)) => Some((list.into_bytes(), decode(signature)?)),
+            None => None,
+        };
         Ok(Latest {
+            minimums,
             manifest: body.manifest.into_bytes(),
             signature,
             app_url: body.urls.app,

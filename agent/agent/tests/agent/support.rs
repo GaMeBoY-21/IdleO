@@ -435,6 +435,7 @@ impl TestServer {
             updater: None,
             self_test: None,
             requested_self_test: None,
+            minimums: None,
             lease_clock: Arc::new(SystemLeaseClock),
             runner: Some(Arc::new(TestRunner::default())),
             timing,

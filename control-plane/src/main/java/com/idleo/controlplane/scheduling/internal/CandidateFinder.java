@@ -113,6 +113,7 @@ class CandidateFinder {
                 && !candidate.paused()
                 && !agent.updateRequired()
                 && !agent.ownerActive()
+                && !agent.outOfDate()
                 && agent.gpuTempsC().stream().allMatch(temp -> temp < candidate.gpuTempCapC())
                 && Objects.requireNonNullElse(freeDiskMb(host), -1) >= 0
                 && !busy(view, host);

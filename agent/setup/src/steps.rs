@@ -1,8 +1,8 @@
 //! The setup steps (ADR 0033), in order, each idempotent, with progress saved to `IdleO\setup\state.json` so a re-run
 //! or the restart WSL may need picks up where it stopped.
 //!
-//! 1. `checks`: the release (its signature checked), Windows 10 22H2 or later, an NVIDIA card that may host, a driver
-//!    at or above `drivers::min_nvidia_driver()`, virtualization on, 40 GB free plus the 20 GB a host keeps, and plugged in
+//! 1. `checks`: the release (its signature checked), a Windows and an NVIDIA driver with their security fixes
+//!    (`idleo_release::minimums`, ADR 0088), an NVIDIA card that may host, virtualization on, 40 GB free plus the 20 GB a host keeps, and plugged in
 //!    (a warning only). Each problem gets its one screen and one button; most check again every 10 seconds and carry
 //!    on by themselves.
 //! 2. `wsl`: WSL ready, updated (it and its Linux kernel have a minimum), or turned on, with the one restart it may need; and
@@ -31,6 +31,7 @@ use idleo_release::clock;
 use idleo_release::download::DownloadError;
 use idleo_release::install::{self, RUN_KEY, RUN_VALUE, RUNONCE_KEY, RUNONCE_VALUE};
 use idleo_release::manifest::{self, Manifest};
+use idleo_release::minimums::{Minimums, WindowsVersion};
 use idleo_release::paths;
 use idleo_release::registry::Value;
 use idleo_release::wsl::{self, MIN_WSL_VERSION, Wsl, WslState};
@@ -698,14 +699,10 @@ impl<S: System> Engine<'_, S> {
             let facts = Facts { other_account: user, ..self.facts() };
             return self.final_screen_saying(Problem::AnotherAccount, &facts).await;
         }
-        let minimum = self.latest.as_ref().map_or(19_045, |(_, manifest)| manifest.min_windows_build);
-        let build = self.system.windows_build().unwrap_or(0);
-        self.windows_build = Some(build);
-        if build < minimum {
-            self.fail(reasons::windows_build(build), format!("Windows build {build}; this needs {minimum} or later"));
-            let system = self.system;
-            self.fix(Problem::WindowsTooOld, move || system.windows_build().unwrap_or(0) >= minimum).await?;
-        }
+        // Windows and the driver must have the security fixes a renter's job must not run without (ADR 0088): the app's own list,
+        // raised by the newest signed one IdleO has.
+        let minimums = self.minimums();
+        self.windows_is_current(minimums.clone()).await?;
         // NVML answers with no cards, or not at all, when there is no NVIDIA card or no NVIDIA driver: the person is sent to
         // NVIDIA's driver page, and setup carries on by itself when a card shows. A card that can't host is final.
         let seen = self.system.gpus();
@@ -742,16 +739,18 @@ impl<S: System> Engine<'_, S> {
             all = self.system.gpus().unwrap_or_default();
         }
         self.gpus = counting(&all);
-        if !self.gpus.iter().any(|gpu| idleo_release::drivers::is_supported(&gpu.driver)) {
+        let driver_current = move |gpus: &[Gpu]| {
+            !gpus.is_empty() && gpus.iter().all(|gpu| minimums.driver(&gpu.driver, &gpu.name).is_current())
+        };
+        if !driver_current(&self.gpus) {
             let driver = self.gpus.first().map(|gpu| gpu.driver.clone()).unwrap_or_default();
-            self.fail(reasons::driver_too_old(&driver), format!("NVIDIA driver {driver}; this needs a newer one"));
+            self.fail(
+                reasons::driver_too_old(&driver),
+                format!("NVIDIA driver {driver} is missing security fixes; this needs a newer one"),
+            );
             let system = self.system;
-            self.fix(Problem::DriverTooOld, move || {
-                counting(&system.gpus().unwrap_or_default())
-                    .iter()
-                    .any(|gpu| idleo_release::drivers::is_supported(&gpu.driver))
-            })
-            .await?;
+            self.fix(Problem::DriverTooOld, move || driver_current(&counting(&system.gpus().unwrap_or_default())))
+                .await?;
             self.gpus = counting(&self.system.gpus().unwrap_or_default());
         }
         if !self.system.virtualization_enabled() {
@@ -781,6 +780,46 @@ impl<S: System> Engine<'_, S> {
             self.fix(Problem::OnBattery, move || !system.on_battery()).await?;
         }
         Ok(())
+    }
+
+    /// Windows is new enough for this release and has its security fixes; if not, setup waits for Windows Update.
+    async fn windows_is_current(&mut self, minimums: Minimums) -> Result<(), Stop> {
+        let oldest_build = self.latest.as_ref().map_or(19_045, |(_, manifest)| manifest.min_windows_build);
+        let version = minimums.version().to_owned();
+        let current = move |found: &Result<WindowsVersion, String>| {
+            found.as_ref().is_ok_and(|windows| {
+                windows.build >= oldest_build
+                    && minimums.windows(windows, time::OffsetDateTime::now_utc().date()).is_current()
+            })
+        };
+        let system = self.system;
+        let windows = system.windows_version();
+        let build = windows.as_ref().map_or(0, |windows| windows.build);
+        self.windows_build = Some(build);
+        if current(&windows) {
+            return Ok(());
+        }
+        let found = windows.map_or_else(|e| format!("couldn't be read ({e})"), |windows| windows.to_string());
+        self.fail(
+            reasons::windows_build(build),
+            format!("Windows {found} doesn't have the security fixes this needs (minimums of {version})"),
+        );
+        self.fix(Problem::WindowsTooOld, move || current(&system.windows_version())).await
+    }
+
+    /// The minimums Windows and the driver are held to (ADR 0088). A signed list that doesn't verify changes nothing: the app's
+    /// own stands.
+    fn minimums(&self) -> Minimums {
+        let own = Minimums::built_in();
+        let signed = self.latest.as_ref().and_then(|(latest, _)| latest.minimums.as_ref()).zip(self.key);
+        let Some(((list, signature), key)) = signed else { return own.clone() };
+        match Minimums::verify(list, signature, &key) {
+            Ok(newer) => own.raised_by(&newer),
+            Err(e) => {
+                self.log.line(&format!("IdleO's minimums for Windows and the driver weren't used: {e}"));
+                own.clone()
+            }
+        }
     }
 
     /// The latest release, its manifest checked against the release key. IdleO unreachable: retried by itself, then a screen.

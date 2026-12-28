@@ -12,17 +12,21 @@ import com.idleo.controlplane.hosts.AgentReleases;
 import com.idleo.controlplane.hosts.BlocklistCached;
 import com.idleo.controlplane.hosts.Blocklists;
 import com.idleo.controlplane.hosts.HostAgentRequests;
+import com.idleo.controlplane.hosts.HostMinimums;
+import com.idleo.controlplane.hosts.HostMinimumsCached;
 import com.idleo.controlplane.hosts.HostStandingChanged;
 import com.idleo.controlplane.hosts.HostWork;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.AgentGateway.UpdateAgent;
 import gpu.agent.v1.AgentGateway.UpdateBlocklist;
+import gpu.agent.v1.AgentGateway.UpdateHostMinimums;
 import gpu.agent.v1.Host.HostState;
 import gpu.agent.v1.Host.HostStatus;
 import gpu.agent.v1.Host.PayoutSent;
 import gpu.agent.v1.Host.RecentJob;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,6 +46,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       billing's own figure, from the ledger.
  *   <li>{@code UpdateAgent}, once per connection after Welcome and whenever this instance caches a newer release
  *       ({@link AgentReleaseCached}), only when the hosts module says the host should have it.
+ *   <li>{@code UpdateBlocklist} (ADR 0038) and {@code UpdateHostMinimums} (ADR 0088), on the same terms: only when the agent
+ *       holds an older list.
  * </ul>
  */
 @Component
@@ -51,6 +57,7 @@ class HostStatusSender {
     static final String HOST_STATUS = "host_status";
     static final String UPDATE_AGENT = "update_agent";
     static final String UPDATE_BLOCKLIST = "update_blocklist";
+    static final String UPDATE_HOST_MINIMUMS = "update_host_minimums";
     /** How many finished jobs the IdleO window's Earnings tab lists. */
     static final int RECENT_JOBS = 5;
 
@@ -59,6 +66,7 @@ class HostStatusSender {
     private final HostWork work;
     private final AgentReleases releases;
     private final Blocklists blocklists;
+    private final HostMinimums minimums;
     private final AgentCommands commands;
     private final ConnectedAgents connected;
     private final TransactionTemplate transactions;
@@ -71,6 +79,7 @@ class HostStatusSender {
             HostWork work,
             AgentReleases releases,
             Blocklists blocklists,
+            HostMinimums minimums,
             AgentCommands commands,
             ConnectedAgents connected,
             PlatformTransactionManager transactionManager,
@@ -83,20 +92,22 @@ class HostStatusSender {
         this.work = work;
         this.releases = releases;
         this.blocklists = blocklists;
+        this.minimums = minimums;
         this.commands = commands;
         this.connected = connected;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
     /** Right after Welcome, before anything queued is delivered: where the host stands, and any update for it. */
-    void welcomed(UUID hostId, String agentVersion, String blocklistVersion) {
+    void welcomed(UUID hostId, String agentVersion, AgentStream.HeldLists held) {
         transactions.executeWithoutResult(status -> {
             queueStatus(hostId);
             boolean updating = queueUpdate(hostId, agentVersion);
             if (!updating && tooOld(agentVersion)) {
                 events.publishEvent(new HostUpdateNeeded(hostId, minimumAgentVersion));
             }
-            queueBlocklist(hostId, blocklistVersion);
+            queueBlocklist(hostId, held.blocklist());
+            queueMinimums(hostId, held.minimums());
         });
     }
 
@@ -146,19 +157,25 @@ class HostStatusSender {
     /** A newer abuse blocklist on this instance (ADR 0038): sent to the agents whose streams it holds and whose runner has an older one. */
     @EventListener
     void on(BlocklistCached event) {
+        toConnected("abuse blocklist " + event.version(), (hostId, held) -> queueBlocklist(hostId, held.blocklist()));
+    }
+
+    /** Newer minimums on this instance (ADR 0088): sent to the agents whose streams it holds and who hold older ones. */
+    @EventListener
+    void on(HostMinimumsCached event) {
+        toConnected("host minimums " + event.version(), (hostId, held) -> queueMinimums(hostId, held.minimums()));
+    }
+
+    private void toConnected(String what, BiConsumer<UUID, AgentStream.HeldLists> queue) {
         for (var hostId : connected.hostIds()) {
             var stream = connected.get(hostId);
             if (stream == null) {
                 continue;
             }
             try {
-                transactions.executeWithoutResult(status -> queueBlocklist(hostId, stream.blocklistVersion()));
+                transactions.executeWithoutResult(status -> queue.accept(hostId, stream.heldLists()));
             } catch (RuntimeException e) {
-                log.warn(
-                        "Couldn't send abuse blocklist {} to host {}; its next connection will",
-                        event.version(),
-                        hostId,
-                        e);
+                log.warn("Couldn't send {} to host {}; its next connection will", what, hostId, e);
             }
         }
     }
@@ -181,6 +198,24 @@ class HostStatusSender {
                         .setUpdateBlocklist(UpdateBlocklist.newBuilder()
                                 .setVersion(update.version())
                                 .setBlocklist(ByteString.copyFrom(update.blocklist()))
+                                .setSignature(ByteString.copyFrom(update.signature()))));
+    }
+
+    /** The minimums the host doesn't hold itself to yet, on {@link #queueBlocklist}'s terms. */
+    private void queueMinimums(UUID hostId, String held) {
+        var newer = minimums.newerMinimums(held);
+        if (newer.isEmpty()) {
+            commands.withdrawFor(hostId, UPDATE_HOST_MINIMUMS);
+            return;
+        }
+        var update = newer.get();
+        commands.replace(
+                hostId,
+                UPDATE_HOST_MINIMUMS,
+                OpenStreamResponse.newBuilder()
+                        .setUpdateHostMinimums(UpdateHostMinimums.newBuilder()
+                                .setVersion(update.version())
+                                .setMinimums(ByteString.copyFrom(update.minimums()))
                                 .setSignature(ByteString.copyFrom(update.signature()))));
     }
 

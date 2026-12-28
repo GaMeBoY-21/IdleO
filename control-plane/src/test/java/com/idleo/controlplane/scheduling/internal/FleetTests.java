@@ -30,6 +30,7 @@ class FleetTests {
 
     private final List<SchedulableHosts.Candidate> listed = new ArrayList<>();
     private final Set<UUID> busy = new HashSet<>();
+    private final Set<UUID> outOfDate = new HashSet<>();
     private int wholeReads;
 
     private final CandidateFinder finder = new CandidateFinder(
@@ -64,7 +65,7 @@ class FleetTests {
                         }
                     },
                     hostIds -> new AgentPresence.Lookup(
-                            hostIds.stream().collect(Collectors.toMap(id -> id, FleetTests::idle)), true),
+                            hostIds.stream().collect(Collectors.toMap(id -> id, this::idle)), true),
                     (SessionBookings) Proxy.newProxyInstance(
                             getClass().getClassLoader(),
                             new Class<?>[] {SessionBookings.class},
@@ -82,9 +83,17 @@ class FleetTests {
                             Map.of())),
             user -> Set.of());
 
-    private static AgentPresence.LiveAgent idle(UUID hostId) {
+    private AgentPresence.LiveAgent idle(UUID hostId) {
         return new AgentPresence.LiveAgent(
-                hostId, Instant.EPOCH, false, false, 100_000, List.of(50), List.of(), List.of());
+                hostId,
+                Instant.EPOCH,
+                false,
+                false,
+                outOfDate.contains(hostId),
+                100_000,
+                List.of(50),
+                List.of(),
+                List.of());
     }
 
     private SchedulableHosts.Candidate host(int price) {
@@ -197,6 +206,22 @@ class FleetTests {
 
         assertThat(finder.stillFree(booking(20), List.of(candidate(booked), candidate(dearer), candidate(still))))
                 .containsExactly(candidate(still));
+    }
+
+    @Test
+    void aLaptopMissingSecurityFixesIsOnlineAndGetsNoJob() {
+        var current = host(10);
+        var old = host(10);
+        outOfDate.add(old.hostId());
+
+        assertThat(finder.look())
+                .allMatch(CandidateFinder.Looked::online)
+                .filteredOn(CandidateFinder.Looked::free)
+                .extracting(CandidateFinder.Looked::candidate)
+                .containsExactly(current);
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
+                .containsExactly(current);
+        assertThat(finder.stillFree(booking(20), List.of(candidate(old)))).isEmpty();
     }
 
     @Test

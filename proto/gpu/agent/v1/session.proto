@@ -330,6 +330,9 @@ enum OfferDeclineReason {
   // A self-test the owner or an admin asked for is running; the agent takes
   // no session until it is done, and the scheduler moves on to another host.
   OFFER_DECLINE_REASON_SELF_TEST_RUNNING = 7;
+  // The machine's Windows or NVIDIA driver is older than the least one with
+  // the security fixes (ADR 0088); it takes no session until it is updated.
+  OFFER_DECLINE_REASON_OUT_OF_DATE = 8;
 }
 
 // Agent to control plane: the answer to an Offer. Acked.

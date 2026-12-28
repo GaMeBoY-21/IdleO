@@ -26,32 +26,11 @@ while (($# > 0)); do
   esac
   shift
 done
-# shellcheck source=scripts/lib/toolchains.sh
-. "$root/scripts/lib/toolchains.sh"
-if $dev; then
-  "$root/scripts/release/dev-key.sh"
-  key="$root/private/release-dev/release.key"
-  public="$root/private/release-dev/release.pub"
-  export IDLEO_RELEASE_S3_ENDPOINT="${IDLEO_RELEASE_S3_ENDPOINT:-http://localhost:${LOCAL_STORAGE_PORT:-9100}}"
-  export IDLEO_RELEASE_S3_ACCESS_KEY_ID="${IDLEO_RELEASE_S3_ACCESS_KEY_ID:-local-storage-root}"
-  export IDLEO_RELEASE_S3_SECRET_ACCESS_KEY="${IDLEO_RELEASE_S3_SECRET_ACCESS_KEY:-local-only-not-a-secret}"
-  region=us-east-1
-  create=(--create-bucket)
-else
-  key="${IDLEO_RELEASE_KEY:?set IDLEO_RELEASE_KEY to the path of the private release key}"
-  public="$root/agent/release-keys/release.pub"
-  : "${IDLEO_RELEASE_S3_ENDPOINT:?set IDLEO_RELEASE_S3_ENDPOINT}"
-  region=auto
-  create=()
-fi
-bucket="${IDLEO_RELEASE_S3_BUCKET:-releases}"
+# shellcheck source=scripts/lib/release-feed.sh
+. "$root/scripts/lib/release-feed.sh"
+release_feed "$dev"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-(cd agent && cargo build --release --locked --quiet -p release --bin idleo-release)
-tool="$root/agent/target/release/idleo-release"
 "$tool" blocklist --base "$root/agent/distro/blocklist.json" ${additions[@]+"${additions[@]}"} --out "$work/blocklist.json"
-"$tool" sign --key "$key" "$work/blocklist.json"
-"$tool" verify-blocklist --public "$public" "$work/blocklist.json"
-"$tool" upload --endpoint "$IDLEO_RELEASE_S3_ENDPOINT" --bucket "$bucket" --region "$region" ${create[@]+"${create[@]}"} \
-  "$work/blocklist.json=stable/blocklist.json" "$work/blocklist.json.sig=stable/blocklist.json.sig"
+publish_list "$work/blocklist.json" verify-blocklist
 echo "blocklist: published stable/blocklist.json to $IDLEO_RELEASE_S3_ENDPOINT"

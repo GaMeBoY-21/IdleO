@@ -22365,6 +22365,14 @@ components:
       properties:
         manifest:
           type: string
+        minimums:
+          type:
+          - string
+          - "null"
+        minimumsSignature:
+          type:
+          - string
+          - "null"
         setupSizeBytes:
           type: integer
           format: int64

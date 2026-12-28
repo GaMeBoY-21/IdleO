@@ -164,6 +164,8 @@ export const WORDS: Record<string, string> = {
   distro_registered: "IdleO's Linux installed",
   lockdown_config: "Lockdown settings",
   gpu_visible: "GPU visible",
+  windows_current: "Windows up to date",
+  gpu_driver_current: "NVIDIA driver up to date",
   container_runtime: "Containers start",
   scratch_encryption: "Disk encryption",
   gpu_in_container: "GPU in a container",

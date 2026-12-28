@@ -10,6 +10,7 @@ use idleo_release::channel::LinkState;
 use idleo_release::download::DownloadError;
 use idleo_release::install::Machine;
 use idleo_release::manifest::Artifact;
+use idleo_release::minimums::WindowsVersion;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -40,6 +41,8 @@ pub struct Latest {
     pub app_url: String,
     /// The distro tarball's link.
     pub distro_url: String,
+    /// The newest minimums for Windows and the driver with their signature (ADR 0088), when IdleO has published some.
+    pub minimums: Option<(Vec<u8>, Vec<u8>)>,
     /// The time IdleO's answer was sent (its `Date`), to tell a clock that is badly wrong.
     pub server_time: Option<time::OffsetDateTime>,
 }
@@ -93,11 +96,11 @@ pub struct FactsRequest {
 /// The machine, as setup sees it.
 #[allow(async_fn_in_trait)] // Used through generics only; the futures never cross threads.
 pub trait System: Machine {
-    /// The Windows build, for example 26100.
+    /// Which Windows this is: its build and revision, and what edition.
     ///
     /// # Errors
     /// If it can't be read.
-    fn windows_build(&self) -> Result<u32, String>;
+    fn windows_version(&self) -> Result<WindowsVersion, String>;
 
     /// The NVIDIA GPUs, through NVML; empty if there are none.
     ///
@@ -247,6 +250,7 @@ pub mod fake {
     use idleo_release::install::Machine;
     use idleo_release::install::fake::FakeMachine;
     use idleo_release::manifest::Artifact;
+    use idleo_release::minimums::{Minimums, WindowsVersion};
     use idleo_release::paths::Layout;
     use idleo_release::registry::Registry;
     use idleo_release::wsl::Runner;
@@ -306,8 +310,8 @@ pub mod fake {
     pub struct FakeSystem {
         /// The disk, registry and `wsl.exe`.
         pub machine: FakeMachine,
-        /// The Windows build.
-        pub windows_build: u32,
+        /// Which Windows it runs; each check reads the front, and the last one stays.
+        pub windows: Shared<VecDeque<WindowsVersion>>,
         /// The GPUs; each check reads the front, and the last one stays.
         pub gpus: Shared<VecDeque<Vec<Gpu>>>,
         /// Firmware virtualization.
@@ -394,7 +398,7 @@ pub mod fake {
         Gpu {
             name: name.to_owned(),
             vram_mb,
-            driver: "572.16".to_owned(),
+            driver: Minimums::built_in().a_current_driver(),
             compute_capability: compute_capability.to_owned(),
         }
     }
@@ -411,7 +415,7 @@ pub mod fake {
         pub fn new(latest: Latest, files: Vec<(String, Vec<u8>)>) -> Self {
             Self {
                 machine: FakeMachine::new(),
-                windows_build: 26_100,
+                windows: Shared::new(VecDeque::from([Minimums::built_in().a_current_windows()])),
                 gpus: Shared::new(VecDeque::from([vec![rtx()]])),
                 virtualization: true,
                 nvidia_card: true,
@@ -484,8 +488,13 @@ pub mod fake {
     // The fake answers at once; the trait is async for the real machine.
     #[allow(clippy::unused_async_trait_impl)]
     impl System for FakeSystem {
-        fn windows_build(&self) -> Result<u32, String> {
-            Ok(self.windows_build)
+        fn windows_version(&self) -> Result<WindowsVersion, String> {
+            let mut windows = self.windows.borrow_mut();
+            let front = windows.front().cloned().ok_or("no Windows")?;
+            if windows.len() > 1 {
+                windows.pop_front();
+            }
+            Ok(front)
         }
 
         fn gpus(&self) -> Result<Vec<Gpu>, String> {

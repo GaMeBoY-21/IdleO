@@ -13,7 +13,7 @@ Give the friend the parts marked **Friend**. Nothing there needs a terminal exce
 1. Production is up and closed to everyone but invited people (docs/runbooks/going-online.md), and `scripts/nightly-status.sh` is green.
 2. Publish the Windows app **from main**, never from an older checkout: `git switch main && git pull`, then
    `IDLEO_RELEASE_KEY=<the key> scripts/go-online/release-app.sh --version 0.1.0 --rollout 100` and the workflow it names. Every fix the laptop needs is already in main.
-3. Publish the abuse blocklist: `IDLEO_RELEASE_KEY=<the key> scripts/go-online/blocklist.sh` (docs/runbooks/abuse.md).
+3. Publish the abuse blocklist: `IDLEO_RELEASE_KEY=<the key> scripts/go-online/blocklist.sh` (docs/runbooks/abuse.md), and the oldest Windows and drivers a laptop may host on, the same way: `scripts/go-online/host-minimums.sh` (docs/runbooks/host-minimums.md).
 4. Publish the jobs renters run, if **Run your code** and **Fine-tune a model** aren't on the renter app's Home yet: going-online.md, "Launch day, in order", step 5. Step 4 below runs both.
 5. Put the hostile job where production can check it, as any renter's image is:
    `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, and make that package public.
@@ -55,6 +55,8 @@ Every one of these has to say passed. The words in brackets are what each proves
 | `distro_registered` | our Linux space is there, as WSL 2 | setup again → **Repair** |
 | `lockdown_config` | its settings are exactly ours | setup again → **Repair** |
 | `other_linux_apps` | how many other Linux apps there are (never a failure; the owner is told of them) | |
+| `windows_current` | Windows' build, at or above `agent/distro/host-minimums.json`'s for its release | Windows Update, restart, again |
+| `gpu_driver_current` | the driver's version, at or above its branch's minimum | NVIDIA's app, update, restart, again |
 | `kernel_current` | a Linux kernel of 6.18.54.1 or newer | `wsl --update` in a terminal, then again |
 | `gpu_visible` | the GPU's name | a laptop in Eco or Integrated graphics mode: switch it to Hybrid or Standard in the maker's app, restart, again |
 | `container_runtime`, `runner` | the job runner answers, its rules are loaded, nothing is left from finished sessions | **Send diagnostics**; stop |

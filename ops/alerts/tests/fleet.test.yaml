@@ -26,3 +26,19 @@ tests:
             exp_annotations:
               summary: 'Agent 1.5.0 was rolled back on 15% of the hosts that tried it.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#releases
+  # 44 days old: quiet. It passes 45 days at 24 h, and fires an hour later.
+  - interval: 1m
+    input_series:
+      - series: 'hosts_minimums_age_seconds{job="control-plane", instance="cp-1"}'
+        values: '3801600+60x1600'
+    alert_rule_test:
+      - eval_time: 12h
+        alertname: HostMinimumsStale
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: HostMinimumsStale
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: 'The oldest Windows and NVIDIA drivers a laptop may host on were last looked at 45d 2h 0m 0s ago.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#host-minimums-out-of-date

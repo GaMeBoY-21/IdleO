@@ -1,0 +1,79 @@
+{
+  "version": "2026-12-28",
+  "why": [
+    "The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088). A job holds /dev/dxg, which leads straight to Windows'",
+    "graphics kernel and NVIDIA's driver, so a hole there passes the container, WSL and any Windows account at once. Read by",
+    "idleo_release::minimums for setup, the self-test and the running agent; a newer list reaches hosts signed, like the blocklist",
+    "(scripts/release/host-minimums.sh, docs/runbooks/host-minimums.md). Every entry names the vendor's own advisory. A Windows",
+    "release or a driver branch that isn't here can't host: a higher number somewhere else isn't proof of a fix."
+  ],
+  "windows_note": [
+    "`revision` is the UBR, the part of the build after the dot. `home` and `business` are the last day Microsoft sends that release",
+    "security updates, for Home and Pro, and for Enterprise and Education. Neither advisory names WSL; both say guest VM to host, and",
+    "WSL 2 is a guest VM with the shared GPU, so it counts as affected. Windows Server has builds of its own and isn't here.",
+    "Enterprise hotpatch builds (.10185) also carry the December fix but are below `revision`: such a laptop hosts after its next",
+    "ordinary update."
+  ],
+  "windows": [
+    {
+      "release": "Windows 11 26H2", "build": 26300, "revision": 10248, "home": "2028-10-10", "business": "2029-10-09",
+      "fixes": ["CVE-2026-145330"],
+      "sources": ["https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145330", "https://support.microsoft.com/help/5135566", "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information"]
+    },
+    {
+      "release": "Windows 11 26H1", "build": 28000, "revision": 3779, "home": "2028-03-14", "business": "2029-03-13",
+      "fixes": ["CVE-2026-145330", "CVE-2026-50382"],
+      "sources": ["https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145330", "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-50382", "https://support.microsoft.com/help/5135564", "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information"]
+    },
+    {
+      "release": "Windows 11 25H2", "build": 26200, "revision": 10248, "home": "2027-10-12", "business": "2028-10-10",
+      "fixes": ["CVE-2026-145330", "CVE-2026-50382"],
+      "sources": ["https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145330", "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-50382", "https://support.microsoft.com/help/5135566", "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information"]
+    },
+    {
+      "release": "Windows 11 24H2", "build": 26100, "revision": 10248, "home": "2026-10-13", "business": "2027-10-12",
+      "fixes": ["CVE-2026-145330", "CVE-2026-50382"],
+      "sources": ["https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145330", "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-50382", "https://support.microsoft.com/help/5135566", "https://learn.microsoft.com/en-us/lifecycle/products/windows-11-home-and-pro"]
+    },
+    {
+      "release": "Windows 10 22H2", "build": 19045, "revision": 7940, "home": "2027-10-12", "business": "2027-10-12",
+      "note": "Only a laptop enrolled in Extended Security Updates is sent this build, so having it is the proof of being enrolled.",
+      "fixes": ["CVE-2026-145330", "CVE-2026-50382"],
+      "sources": ["https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145330", "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-50382", "https://support.microsoft.com/help/5134642", "https://support.microsoft.com/en-us/windows/deployment/updates-lifecycle/windows-10-support-has-ended-on-october-14-2025"]
+    }
+  ],
+  "drivers_note": [
+    "A branch is the drivers from `from` up to, not including, `below`. `geforce` and `workstation` (RTX PRO, RTX A, Quadro) are the",
+    "least fixed version NVIDIA gives each on Windows; a missing one means NVIDIA names no fix there, so that card can't host on that",
+    "branch. The bulletin says laptop makers' own 610.60, 596.71 and 582.67 have the fixes too, but its table asks for more, and the",
+    "table is what counts here. NVIDIA's December 2026 bulletin (5950) is Linux only."
+  ],
+  "drivers": [
+    {
+      "branch": "R580", "from": "580.00", "below": "590.00", "geforce": "582.78", "workstation": "582.78",
+      "fixes": ["NVIDIA bulletin 5861"],
+      "sources": ["https://nvidia.custhelp.com/app/answers/detail/a_id/5861"]
+    },
+    {
+      "branch": "R595", "from": "595.00", "below": "600.00", "workstation": "596.86",
+      "fixes": ["NVIDIA bulletin 5861"],
+      "sources": ["https://nvidia.custhelp.com/app/answers/detail/a_id/5861"]
+    },
+    {
+      "branch": "R610", "from": "610.00", "below": "615.00", "geforce": "610.88", "workstation": "610.88",
+      "fixes": ["NVIDIA bulletin 5861"],
+      "sources": ["https://nvidia.custhelp.com/app/answers/detail/a_id/5861"]
+    },
+    {
+      "branch": "R615", "from": "615.00", "below": "620.00", "geforce": "616.56", "workstation": "616.92",
+      "fixes": ["NVIDIA bulletin 5861"],
+      "sources": ["https://nvidia.custhelp.com/app/answers/detail/a_id/5861"]
+    },
+    {
+      "branch": "R620", "from": "620.00", "below": "625.00", "geforce": "621.47", "workstation": "621.47",
+      "note": "Newer than the bulletin, which has no row for it and says to move to the latest branch release. 621.47 is that release (2026-12-01).",
+      "fixes": ["NVIDIA bulletin 5861"],
+      "sources": ["https://nvidia.custhelp.com/app/answers/detail/a_id/5861", "https://www.nvidia.com/en-us/drivers/details/288950/"]
+    }
+  ]
+}

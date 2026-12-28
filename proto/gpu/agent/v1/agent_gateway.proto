@@ -43,7 +43,8 @@ message OpenStreamRequest {
     // One minute of usage. Acked.
     UsageReport usage_report = 14;
     // Acknowledges a StartSession, StopSession, UpdateAgent,
-    // RefreshCredentials, HostStatus, RunSelfTest or UpdateBlocklist.
+    // RefreshCredentials, HostStatus, RunSelfTest, UpdateBlocklist or
+    // UpdateHostMinimums.
     Ack ack = 15;
     // The agent's self-test results. Acked.
     SelfTestReport self_test_report = 16;
@@ -100,6 +101,9 @@ message OpenStreamResponse {
     RunSelfTest run_self_test = 20;
     // A newer abuse blocklist, signed with the release key. Acked.
     UpdateBlocklist update_blocklist = 21;
+    // A newer list of the oldest Windows and NVIDIA drivers a host may have,
+    // signed with the release key. Acked.
+    UpdateHostMinimums update_host_minimums = 22;
   }
 }
 
@@ -130,6 +134,11 @@ message Hello {
   // The machine's processor, memory and disk. Absent from agents older than
   // this field.
   optional MachineInfo machine = 8;
+  // The version of the list of minimums (Windows and NVIDIA drivers) the agent
+  // holds itself to, so the control plane sends a newer one only. Empty when
+  // the agent checks none (a development machine), and from agents older than
+  // this field, which are sent nothing.
+  string host_minimums_version = 9;
 }
 
 // Rules the control plane sets for this agent.
@@ -232,6 +241,26 @@ message UpdateBlocklist {
   // Empty is invalid; the receiver rejects the message.
   bytes blocklist = 2;
   // The Ed25519 signature over `blocklist`.
+  // Empty is invalid; the receiver rejects the message.
+  bytes signature = 3;
+}
+
+// Control plane to agent: a newer list of the oldest Windows builds and NVIDIA
+// drivers a host may run jobs on (ADR 0088), as its own signed file in the
+// release feed, so a minimum can be raised within a day without a new app.
+// Acked when received. Sent once per connection when the agent's Hello names an
+// older one, and to connected agents when the control plane reads a newer one
+// from the feed. The agent uses it only if the signature verifies against the
+// release key built into it and its version is newer than the one it holds, and
+// never lets it lower a minimum the app was built with.
+message UpdateHostMinimums {
+  // The list's version: a date, or the time it was issued. Mirrors the file's.
+  // Empty is invalid; the receiver rejects the message.
+  string version = 1;
+  // The list, JSON, exactly as signed.
+  // Empty is invalid; the receiver rejects the message.
+  bytes minimums = 2;
+  // The Ed25519 signature over `minimums`.
   // Empty is invalid; the receiver rejects the message.
   bytes signature = 3;
 }

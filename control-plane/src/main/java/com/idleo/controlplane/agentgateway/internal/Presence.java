@@ -156,6 +156,7 @@ class Presence implements HostPresence, AgentPresence {
             String agentVersion,
             boolean updateRequired,
             boolean ownerActive,
+            boolean outOfDate,
             int netUpKbps,
             @Nullable Integer freeDiskMb,
             String gpusJson,
@@ -173,6 +174,7 @@ class Presence implements HostPresence, AgentPresence {
                     Map.entry("agent_version", agentVersion),
                     Map.entry("update_required", Boolean.toString(updateRequired)),
                     Map.entry("owner_active", Boolean.toString(ownerActive)),
+                    Map.entry("out_of_date", Boolean.toString(outOfDate)),
                     Map.entry("net_up_kbps", Integer.toString(netUpKbps)),
                     Map.entry("gpus", gpusJson),
                     Map.entry("heartbeat_at", heartbeatAt.toString()));
@@ -253,6 +255,7 @@ class Presence implements HostPresence, AgentPresence {
                 Instant.parse(text(fields, "connected_at")),
                 Boolean.parseBoolean(text(fields, "update_required")),
                 Boolean.parseBoolean(text(fields, "owner_active")),
+                Boolean.parseBoolean(text(fields, "out_of_date")),
                 freeDisk.isEmpty() ? null : Integer.valueOf(freeDisk),
                 List.copyOf(temps),
                 List.copyOf(readings),

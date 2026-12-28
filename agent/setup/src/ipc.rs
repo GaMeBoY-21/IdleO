@@ -179,7 +179,7 @@ impl Problem {
         let (title, text) = match self {
             Self::WindowsTooOld => (
                 "Windows needs an update".to_owned(),
-                "IdleO needs Windows 10 version 22H2, or Windows 11. Update Windows and we'll carry on by ourselves.".to_owned(),
+                "It's missing security fixes that keep renters' jobs apart from your laptop: update to a supported Windows 11, or Windows 10 22H2 with extended security updates, and we'll carry on by ourselves.".to_owned(),
             ),
             Self::WindowsSMode => (
                 "Windows is in S mode".to_owned(),
@@ -222,7 +222,7 @@ impl Problem {
             ),
             Self::DriverTooOld => (
                 "Your graphics driver is too old".to_owned(),
-                "Update it (about 2 minutes) and we'll carry on by ourselves.".to_owned(),
+                "It's missing security fixes that keep renters' jobs apart from your laptop: install NVIDIA's latest (about 2 minutes) and we'll carry on by ourselves.".to_owned(),
             ),
             Self::VirtualizationOff => (
                 "Virtualization is off".to_owned(),

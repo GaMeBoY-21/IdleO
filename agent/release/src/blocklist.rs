@@ -92,13 +92,25 @@ pub fn verify_with_baked_key(bytes: &[u8], signature: &[u8]) -> Result<String, B
 /// # Errors
 /// See [`BlocklistError`].
 pub fn verify(bytes: &[u8], signature: &[u8], key: &[u8; 32]) -> Result<String, BlocklistError> {
+    verify_signed(bytes, signature, key)?;
+    // The same key signs the other lists (`minimums`): one of those isn't a blocklist, however well it verifies.
+    let named = serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|list| list["names"].is_array());
+    let version = version_of(bytes)?;
+    if named { Ok(version) } else { Err(BlocklistError::Invalid("it lists no programs".to_owned())) }
+}
+
+/// Whether `signature` over a list's `bytes` is the release key's.
+///
+/// # Errors
+/// See [`BlocklistError`].
+pub fn verify_signed(bytes: &[u8], signature: &[u8], key: &[u8; 32]) -> Result<(), BlocklistError> {
     let key = VerifyingKey::from_bytes(key).map_err(|_| BlocklistError::BadSignature)?;
     let signature = Signature::from_slice(signature).map_err(|_| BlocklistError::BadSignature)?;
     key.verify(bytes, &signature).map_err(|_| BlocklistError::BadSignature)?;
     if bytes.len() > MAX_BYTES {
         return Err(BlocklistError::Invalid(format!("more than {MAX_BYTES} bytes")));
     }
-    version_of(bytes)
+    Ok(())
 }
 
 /// The list to publish: `base` (the distribution's list) with its `version` replaced by `version` and the `additions` (a JSON

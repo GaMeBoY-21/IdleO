@@ -6,8 +6,10 @@ import com.idleo.controlplane.hosts.HostPresence;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.MultiGauge;
 import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.TimeGauge;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -32,6 +35,8 @@ import org.springframework.stereotype.Component;
  *   <li>{@code agents.updates}: update results as they're reported, by {@code version} and {@code outcome};
  *       {@code agents.update.results}: every host's latest result for each version, from the database, which the
  *       releases alert reads (rolled back over 10% of the results for a version).
+ *   <li>{@code hosts.minimums.age}: seconds since the minimums for Windows and the NVIDIA driver were issued (ADR 0088);
+ *       nothing while no release is published.
  * </ul>
  */
 @Component
@@ -47,13 +52,23 @@ class HostMetrics {
     private final MultiGauge hosts;
     private final MultiGauge updateResults;
 
-    HostMetrics(MeterRegistry registry, JdbcClient jdbc, HostPresence presence, Clock clock) {
+    HostMetrics(MeterRegistry registry, JdbcClient jdbc, HostPresence presence, Clock clock, AgentReleaseFeed feed) {
         this.registry = registry;
         this.jdbc = jdbc;
         this.presence = presence;
         this.clock = clock;
         this.hosts = MultiGauge.builder("hosts")
                 .description("Hosts now, by state and whether their agent is connected")
+                .register(registry);
+        TimeGauge.builder(
+                        "hosts.minimums.age",
+                        feed,
+                        TimeUnit.SECONDS,
+                        held -> held.minimumsIssuedAt()
+                                .map(issued -> (double) Duration.between(issued, Instant.now(clock))
+                                        .toSeconds())
+                                .orElse(Double.NaN))
+                .description("How long ago the oldest Windows and drivers a laptop may host on were last looked at")
                 .register(registry);
         this.updateResults = MultiGauge.builder("agents.update.results")
                 .description("Each host's latest result for each agent version, by version and outcome")

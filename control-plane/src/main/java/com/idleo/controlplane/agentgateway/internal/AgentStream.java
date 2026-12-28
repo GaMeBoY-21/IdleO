@@ -14,6 +14,7 @@ import gpu.agent.v1.AgentGateway.Welcome;
 import gpu.agent.v1.Session.RunningSession;
 import gpu.agent.v1.Session.UsageReport;
 import gpu.agent.v1.Telemetry.Heartbeat;
+import gpu.agent.v1.Telemetry.OutOfDate;
 import io.grpc.Status;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
@@ -56,7 +57,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
     private @Nullable ScheduledFuture<?> helloTimer;
     private Set<String> gpuUuids = Set.of();
     private String agentVersion = "";
-    private String blocklistVersion = "";
+    private HeldLists heldLists = HeldLists.NONE;
     private boolean updateRequired;
     private @Nullable Instant lastSeenRecordedAt;
     private @Nullable Instant lastHeardAt;
@@ -85,9 +86,19 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         return agentVersion;
     }
 
-    /** The abuse blocklist version its runner said it uses in Hello (ADR 0038); empty until then, or if it has none. */
-    synchronized String blocklistVersion() {
-        return blocklistVersion;
+    /**
+     * The versions of the signed lists the agent said it holds in its Hello, each empty until then or if it has none.
+     *
+     * @param blocklist the abuse blocklist its runner uses (ADR 0038)
+     * @param minimums the minimums for Windows and the driver it holds itself to (ADR 0088)
+     */
+    record HeldLists(String blocklist, String minimums) {
+
+        static final HeldLists NONE = new HeldLists("", "");
+    }
+
+    synchronized HeldLists heldLists() {
+        return heldLists;
     }
 
     synchronized void start() {
@@ -161,7 +172,9 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                             request.getHello().hasFreeDiskMb()
                                     ? request.getHello().getFreeDiskMb()
                                     : null,
-                            request.getHello().getBlocklistVersion());
+                            new HeldLists(
+                                    request.getHello().getBlocklistVersion(),
+                                    request.getHello().getHostMinimumsVersion()));
                 } finally {
                     services.queue().leave();
                 }
@@ -173,7 +186,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             AgentMessages.ValidHello hello,
             java.util.List<RunningSession> running,
             @org.jspecify.annotations.Nullable Integer freeDiskMb,
-            String heldBlocklist) {
+            HeldLists held) {
         services.reports().recordHello(hostId, hello.hello());
         var properties = services.properties();
         // The owner's listing sets the temperature cap (ADR 0015); config is the default until they list.
@@ -190,7 +203,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             }
             gpuUuids = hello.gpuUuids();
             agentVersion = hello.hello().agentVersion();
-            blocklistVersion = heldBlocklist;
+            heldLists = held;
             updateRequired = hello.version().compareTo(services.minimumAgentVersion()) < 0;
             lastSeenRecordedAt = Instant.now(services.clock());
             lastHeardAt = lastSeenRecordedAt;
@@ -210,7 +223,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             replaced.close(Status.ABORTED.withDescription("Replaced by a newer connection."), "replaced");
         }
         try {
-            services.presence().register(snapshot(false, 0, freeDiskMb, List.of(), List.of()));
+            services.presence().register(snapshot(false, false, 0, freeDiskMb, List.of(), List.of()));
         } catch (RuntimeException valkeyDown) {
             log.warn("Could not record presence for host {}: {}", hostId, valkeyDown.toString());
         }
@@ -237,7 +250,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         }
         // Where the host stands, for its tray, and any update it should have (ADR 0034), queued before delivery.
         try {
-            services.hostStatus().welcomed(hostId, hello.hello().agentVersion(), heldBlocklist);
+            services.hostStatus().welcomed(hostId, hello.hello().agentVersion(), held);
         } catch (RuntimeException e) {
             log.warn("Couldn't queue host {}'s status after Welcome; the next change will", hostId, e);
         }
@@ -588,6 +601,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             if (!services.presence()
                     .refresh(snapshot(
                             heartbeat.getOwnerActive(),
+                            heartbeat.getOutOfDate() != OutOfDate.OUT_OF_DATE_UNSPECIFIED,
                             heartbeat.getNetUpKbps(),
                             heartbeat.hasFreeDiskMb() ? heartbeat.getFreeDiskMb() : null,
                             readings,
@@ -753,6 +767,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
 
     private synchronized Presence.Snapshot snapshot(
             boolean ownerActive,
+            boolean outOfDate,
             int netUpKbps,
             @org.jspecify.annotations.Nullable Integer freeDiskMb,
             List<Map<String, Object>> readings,
@@ -765,6 +780,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 agentVersion,
                 updateRequired,
                 ownerActive,
+                outOfDate,
                 netUpKbps,
                 freeDiskMb,
                 services.json().writeValueAsString(readings),

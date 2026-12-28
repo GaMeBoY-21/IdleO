@@ -212,6 +212,7 @@ mod tests {
             runner: None,
             cuda_image: None,
             min_upload_kbps: 5_000,
+            minimums: None,
             quiet: None,
             wsl: Arc::new(script),
             distro_version: Some("0.1.0".to_owned()),

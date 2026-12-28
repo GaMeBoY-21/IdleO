@@ -50,7 +50,8 @@ pub fn min_driver_for_cuda(major: u32) -> Option<&'static str> {
     PARSED.majors.iter().find(|entry| entry.cuda == major).map(|entry| entry.windows_min_driver.as_str())
 }
 
-/// The oldest NVIDIA Windows driver we accept: what our job image's CUDA needs (527.41, CUDA 12).
+/// The oldest NVIDIA Windows driver our job image's CUDA runs on (527.41, CUDA 12). The oldest one a laptop may host on is newer,
+/// for its security fixes: [`crate::minimums`].
 ///
 /// # Panics
 /// Never: the committed table names the job image's CUDA major (a test holds it).
@@ -58,12 +59,6 @@ pub fn min_driver_for_cuda(major: u32) -> Option<&'static str> {
 pub fn min_nvidia_driver() -> &'static str {
     let major = cuda_major(&PARSED.job_image_cuda).expect("job_image_cuda is a CUDA version");
     min_driver_for_cuda(major).expect("the table names the job image's CUDA major")
-}
-
-/// Whether `driver` (for example `572.16`) is at least [`min_nvidia_driver`]. Unreadable versions fail.
-#[must_use]
-pub fn is_supported(driver: &str) -> bool {
-    at_least(driver, min_nvidia_driver())
 }
 
 /// Whether `driver` runs an application built with CUDA `cuda` (for example `12.4` or `13.0.1`). A major the table doesn't
@@ -98,17 +93,6 @@ mod tests {
     #[test]
     fn the_job_images_floor_is_cuda_12s() {
         assert_eq!(min_nvidia_driver(), "527.41");
-    }
-
-    #[test]
-    fn compares_major_then_minor() {
-        assert!(is_supported("572.16"));
-        assert!(is_supported("527.41"));
-        assert!(is_supported("536.25"));
-        assert!(!is_supported("527.40"));
-        assert!(!is_supported("522.06"));
-        assert!(is_supported("600"));
-        assert!(!is_supported("unknown"));
     }
 
     #[test]

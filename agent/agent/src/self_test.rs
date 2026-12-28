@@ -27,16 +27,19 @@
 //!    and a link-local address are unreachable, and a public HTTPS address is reachable (when the laptop is online). This
 //!    is the real check that a renter's job can't reach the owner's home network.
 //!    `gpu_scrub` (ADR 0081): the GPU's memory can be cleared, as it is between sessions; without that no job runs.
-//! 9. `disk`: free space where the distribution's disk lives.
-//! 10. `storage_speed`: 32 MB up to our storage and back, only in the running agent once linked.
+//! 9. `windows_current`, `gpu_driver_current` (ADR 0088): Windows and the NVIDIA driver have the security fixes they must have
+//!    ([`crate::minimums`]); without them no job runs.
+//! 10. `disk`: free space where the distribution's disk lives.
+//! 11. `storage_speed`: 32 MB up to our storage and back, only in the running agent once linked.
 //!
-//! 11. `gpu_speed`: how fast the GPU calculates, measured for over a minute with the laptop plugged in and nobody using it
+//! 12. `gpu_speed`: how fast the GPU calculates, measured for over a minute with the laptop plugged in and nobody using it
 //!     ([`crate::gpu_speed`]), only in the running agent. Never a failure: what wasn't measured says why.
 //!
 //! Beside the checks, a development build's setup can ask for environment facts (`--facts`, [`crate::facts`]); they never
 //! change whether the test passed.
 //!
-//! `--quick` skips the slow ones (`gpu_in_container`, `lockdown`, `network_lockdown`, `gpu_scrub`, `storage_speed`, `gpu_speed`). On Linux and macOS, and with fake
+//! `--quick` skips the slow ones (`gpu_in_container`, `lockdown`, `network_lockdown`, `gpu_scrub`, `storage_speed`, `gpu_speed`), and
+//! `windows_current` and `gpu_driver_current`: it is an update's trial, and an old driver is no reason to undo a new app. On Linux and macOS, and with fake
 //! GPUs, every check is skipped and the test passes, so the local stack is unchanged.
 
 use std::future::Future;
@@ -257,6 +260,8 @@ pub struct Environment {
     pub cuda_image: Option<CudaImage>,
     /// The least upload, in kbit/s, a job may use whatever the line measures (`min_upload_kbps` in `agent.toml`).
     pub min_upload_kbps: u32,
+    /// The minimums Windows and the driver are held to; `None` only where every check is skipped.
+    pub minimums: Option<Arc<crate::minimums::Guard>>,
     /// Whether the laptop is quiet enough to measure its GPU's speed; `None` where it's never measured (setup's own self-test).
     pub quiet: Option<Arc<dyn crate::gpu_speed::Quiet>>,
 }
@@ -438,6 +443,20 @@ pub async fn run_with(
         }));
         checks.push(answered("network_lockdown"));
         checks.push(answered("gpu_scrub"));
+        if let Some(minimums) = &environment.minimums {
+            let started = Instant::now();
+            let found = minimums.look();
+            for (name, (standing, detail)) in
+                [("windows_current", &found.windows), ("gpu_driver_current", &found.driver)]
+            {
+                checks.push(Check {
+                    name: name.to_owned(),
+                    passed: standing.is_current(),
+                    detail: cut(detail),
+                    took_ms: millis(started),
+                });
+            }
+        }
     }
     checks.push(timed("disk", || match (environment.free_bytes)(&environment.disk_dir) {
         Ok(bytes) => {
@@ -494,7 +513,14 @@ fn names(quick: bool, speed: bool) -> Vec<&'static str> {
         "kernel_current",
     ];
     if !quick {
-        names.extend(["gpu_in_container", "lockdown", "network_lockdown", "gpu_scrub"]);
+        names.extend([
+            "gpu_in_container",
+            "lockdown",
+            "network_lockdown",
+            "gpu_scrub",
+            "windows_current",
+            "gpu_driver_current",
+        ]);
     }
     names.push("disk");
     if !quick && speed {
@@ -677,8 +703,20 @@ mod tests {
             runner: Some(Arc::new(runner)),
             cuda_image: None,
             min_upload_kbps: 5_000,
+            minimums: Some(minimums(0)),
             quiet: None,
         }
+    }
+
+    /// A laptop whose Windows is `behind` updates behind its minimum, with a current driver.
+    fn minimums(behind: u32) -> Arc<crate::minimums::Guard> {
+        use idleo_release::minimums::{Minimums, WindowsVersion};
+        let current = Minimums::built_in().a_current_windows();
+        let windows = WindowsVersion { revision: current.revision - behind, ..current };
+        let model = FakeModel { name: GPU.to_owned(), vram_mb: 12_282 };
+        let gpus = FakeGpus::new(1, &model).with_driver(&Minimums::built_in().a_current_driver());
+        let nowhere = std::path::Path::new("/nowhere");
+        Arc::new(crate::minimums::Guard::open(nowhere, Box::new(move || Ok(windows.clone())), Arc::new(gpus)))
     }
 
     fn healthy() -> FakeWsl {
@@ -722,6 +760,8 @@ mod tests {
                 "lockdown",
                 "network_lockdown",
                 "gpu_scrub",
+                "windows_current",
+                "gpu_driver_current",
                 "disk",
                 "storage_speed",
                 "gpu_speed"
@@ -729,12 +769,24 @@ mod tests {
         );
         assert!(report.passed, "{report:?}");
         assert_eq!(report.distro_version, "0.1.0");
-        assert_eq!(report.to_message().checks.len(), 15);
+        assert_eq!(report.to_message().checks.len(), 17);
         let in_container = report.checks.iter().find(|c| c.name == "gpu_in_container").unwrap();
         assert!(
             in_container.detail.contains("CUDA calculation skipped: the job image isn't downloaded yet"),
             "{in_container:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_windows_missing_its_fixes_fails_the_test_but_never_an_updates_trial() {
+        let fake = healthy();
+        let old = Environment { minimums: Some(minimums(1)), ..environment(&fake, 120) };
+        let report = run(&old, false, None).await;
+        let failed: Vec<_> = report.checks.iter().filter(|check| !check.passed).collect();
+        assert_eq!(failed.len(), 1, "{failed:?}");
+        assert_eq!(failed[0].name, "windows_current");
+        assert!(failed[0].detail.contains("missing security fixes"), "{failed:?}");
+        assert!(run(&old, true, None).await.passed, "an update's trial goes on");
     }
 
     #[tokio::test]

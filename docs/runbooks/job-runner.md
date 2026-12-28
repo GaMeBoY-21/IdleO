@@ -7,7 +7,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 
 | What | Where |
 | --- | --- |
-| The host's self-test, with the runner's checks (`runner`, `scratch_encryption`, `kernel_current`, `gpu_in_container`, `gpu_scrub`, `cuda_matmul`, `network_lockdown`) | Admin console, Hosts, the host; or `scripts/install-report.sh` for a laptop on the local stack |
+| The host's self-test, with the runner's checks (`runner`, `scratch_encryption`, `windows_current`, `gpu_driver_current`, `kernel_current`, `gpu_in_container`, `gpu_scrub`, `cuda_matmul`, `network_lockdown`) | Admin console, Hosts, the host; or `scripts/install-report.sh` for a laptop on the local stack |
 | The ending a session had | The session's page in the admin console; its code is one of `api/endings.json` |
 | The runner's own log, one line for each step of an attempt, with how long each took (`timings`) | In the distribution: `journalctl -u idleo-runner` (a laptop: `wsl -d IdleO-<version> -u root -- journalctl -u idleo-runner`; the local stack: `scripts/dev-distro.sh exec -- journalctl -u idleo-runner`) |
 | The sandbox's rules as loaded | `idleo-runner rules` inside the distribution; its table comment carries the hash of `agent/distro/sandbox.nft` |
@@ -57,6 +57,8 @@ What a job may ask of the laptop's kernel, and what's left on its GPU (ADR 0081)
 - **`kernel_current` failed:** WSL's kernel is older than `agent/distro/wsl-kernel.json` allows. The owner opens PowerShell,
   runs `wsl --update`, then `wsl --shutdown`, and runs the self-test again. If it still fails, they have a custom `kernel=`
   line in `%USERPROFILE%\.wslconfig`: they remove it. If `wsl --update` finds nothing, Windows Update has it.
+- **`windows_current` or `gpu_driver_current` failed:** Windows or the NVIDIA driver is missing security fixes, so the laptop
+  gets no new jobs; its window says which, with a button (docs/runbooks/host-minimums.md).
 - **A renter's program says "operation not permitted"** where it works elsewhere: it makes a call the profile refuses
   (`agent/distro/seccomp.json` lists them). Debuggers, `strace`, `perf` and programs that insist on `io_uring` do. Inside the
   distribution, `journalctl -k | grep -i seccomp` doesn't show them, since a refusal isn't logged: run the program under

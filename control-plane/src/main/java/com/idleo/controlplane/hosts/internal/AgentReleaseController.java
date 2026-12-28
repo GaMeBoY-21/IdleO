@@ -8,6 +8,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,13 +44,24 @@ class AgentReleaseController {
      * @param setupSizeBytes the setup program's size, for the Download button
      * @param manifest the manifest exactly as signed, UTF-8 JSON; verify {@code signature} over its bytes
      * @param signature the Ed25519 signature over {@code manifest}, base64
+     * @param minimums the oldest Windows and NVIDIA drivers a laptop may host on, exactly as signed, UTF-8 JSON (ADR 0088);
+     *     absent while none has been published, and the setup app uses its own
+     * @param minimumsSignature the Ed25519 signature over {@code minimums}, base64
      */
-    record LatestRelease(String version, long setupSizeBytes, String manifest, String signature, ReleaseUrls urls) {}
+    record LatestRelease(
+            String version,
+            long setupSizeBytes,
+            String manifest,
+            String signature,
+            @Nullable String minimums,
+            @Nullable String minimumsSignature,
+            ReleaseUrls urls) {}
 
     @GetMapping
     ResponseEntity<LatestRelease> latest() {
         var manifest = feed.latest().orElseThrow(AgentReleaseController::none);
         var links = feed.links(manifest);
+        var minimums = feed.minimums().orElse(null);
         return ResponseEntity.ok()
                 .cacheControl(ONE_MINUTE)
                 .body(new LatestRelease(
@@ -57,6 +69,8 @@ class AgentReleaseController {
                         manifest.setup().size(),
                         new String(manifest.bytes(), StandardCharsets.UTF_8),
                         Base64.getEncoder().encodeToString(manifest.signature()),
+                        minimums == null ? null : new String(minimums.bytes(), StandardCharsets.UTF_8),
+                        minimums == null ? null : Base64.getEncoder().encodeToString(minimums.signature()),
                         new ReleaseUrls(links.app(), links.distro(), links.setup())));
     }
 

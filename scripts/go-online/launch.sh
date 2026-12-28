@@ -372,6 +372,7 @@ Production is online. What's left is yours (docs/runbooks/going-online.md, "By h
   [ ] The uptime check: UptimeRobot on https://api.$name, https://$name and https://app.$name
   [ ] Grafana's dashboards: import ops/grafana/dashboards/*.json
   [ ] The Windows app: publish its first release to https://releases.$name, then the blocklist (scripts/go-online/blocklist.sh)
+      and the oldest Windows and drivers a laptop may host on (scripts/go-online/host-minimums.sh)
 LIST
   if $closed; then
     cat <<LIST

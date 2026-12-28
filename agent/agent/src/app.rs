@@ -201,6 +201,18 @@ pub fn main(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     })
 }
 
+/// What holds this laptop's Windows and driver to the minimums (ADR 0088); none with invented GPUs, or anywhere but Windows.
+#[cfg(windows)]
+fn minimums_guard(config: &Config, gpus: &Arc<dyn GpuSource>, fake: bool) -> Option<Arc<crate::minimums::Guard>> {
+    let windows = crate::minimums::this_windows();
+    (!fake).then(|| Arc::new(crate::minimums::Guard::open(&config.data_dir, windows, Arc::clone(gpus))))
+}
+
+#[cfg(not(windows))]
+fn minimums_guard(_: &Config, _: &Arc<dyn GpuSource>, _: bool) -> Option<Arc<crate::minimums::Guard>> {
+    None
+}
+
 /// What the self-test looks at on this machine. `skip` says why every check is skipped (Linux, macOS, fake GPUs).
 fn environment(
     config: &Config,
@@ -208,6 +220,7 @@ fn environment(
     distro: Option<String>,
     fake: bool,
     runner: Option<Arc<dyn crate::self_test::RunnerChecks>>,
+    minimums: Option<Arc<crate::minimums::Guard>>,
 ) -> Environment {
     let layout = Layout::for_user();
     let skip = if fake {
@@ -229,6 +242,7 @@ fn environment(
         runner,
         cuda_image: None,
         min_upload_kbps: config.min_upload_kbps,
+        minimums,
         quiet: None,
     }
 }
@@ -278,7 +292,8 @@ async fn self_test_command(config: &Config, options: SelfTestOptions) -> ExitCod
             .and_then(|version| ContainerRunner::wsl(&idleo_release::manifest::distro_name(&version)).ok())
             .map(|runner| Arc::new(runner) as Arc<dyn crate::self_test::RunnerChecks>)
     };
-    let environment = environment(config, gpus, distro, fake, runner);
+    let minimums = minimums_guard(config, &gpus, fake);
+    let environment = environment(config, gpus, distro, fake, runner, minimums);
     let mut report = self_test::run(&environment, quick, None).await;
     if facts {
         // Facts, not checks: they never change whether the test passed.
@@ -561,12 +576,12 @@ async fn run_command(
     } else {
         real_disk
     };
-    // A driver older than the job runner needs is the host's to fix: the window says so.
-    if !fake
-        && cfg!(windows)
-        && let Ok(list) = gpus.gpus()
-    {
-        host.set_driver_ok(list.iter().any(|gpu| idleo_release::drivers::is_supported(&gpu.driver_version)));
+    // Windows and the driver must have the security fixes a job must not run without (ADR 0088): looked at now, daily, and when
+    // the control plane sends newer minimums. While one is missing no offer is taken and the window says what to update.
+    let minimums = minimums_guard(&config, &gpus, fake);
+    if let Some(minimums) = &minimums {
+        host.set_out_of_date(minimums.look().out_of_date());
+        tokio::spawn(crate::minimums::watch(Arc::clone(minimums), Arc::clone(&host)));
     }
     // Quit IdleO, chosen in the tray: the agent shuts down as for a stop request, and exits with its own code.
     let quitting = host.quit_requests();
@@ -604,7 +619,8 @@ async fn run_command(
         Err(e) => return fail(exit::FAILURE, &e),
     };
     let checks_runner = containers.clone().map(|runner| runner as Arc<dyn crate::self_test::RunnerChecks>);
-    let mut self_test_environment = environment(&config, Arc::clone(&gpus), None, fake, checks_runner);
+    let mut self_test_environment =
+        environment(&config, Arc::clone(&gpus), None, fake, checks_runner, minimums.clone());
     self_test_environment.quiet = Some(Arc::clone(&host) as Arc<dyn crate::gpu_speed::Quiet>);
     // The CUDA calculation runs in the job image the control plane named, once it's on this machine.
     let cuda_host = Arc::clone(&host);
@@ -699,6 +715,7 @@ async fn run_command(
         lease_clock,
         runner,
         care,
+        minimums,
         timing: Timing { welcome_timeout: config.welcome_timeout, ..Timing::default() },
         events: None,
     };

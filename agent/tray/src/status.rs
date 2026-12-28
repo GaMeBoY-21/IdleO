@@ -143,9 +143,14 @@ pub fn state(status: Option<&Status>, crashing: bool) -> TrayState {
 #[must_use]
 pub fn problem_words(problem: Problem) -> (&'static str, &'static str) {
     match problem {
-        Problem::DriverTooOld => {
-            ("Update your NVIDIA driver", "IdleO needs a newer graphics driver to run renters' jobs.")
-        }
+        Problem::WindowsTooOld => (
+            "Update Windows",
+            "It's missing security fixes that keep renters' jobs apart from this laptop, so it gets no new jobs until you update.",
+        ),
+        Problem::DriverTooOld => (
+            "Update your NVIDIA driver",
+            "It's missing security fixes that keep renters' jobs apart from this laptop, so it gets no new jobs until you update.",
+        ),
         Problem::DiskNearlyFull => ("Your disk is nearly full", "Free up some space so IdleO can keep working."),
         Problem::ClockWrong => (
             "This laptop's clock is wrong",
@@ -546,6 +551,7 @@ pub(crate) mod tests {
     #[test]
     fn every_problem_has_words_and_a_fix_and_outranks_the_rest() {
         for problem in [
+            Problem::WindowsTooOld,
             Problem::DriverTooOld,
             Problem::DiskNearlyFull,
             Problem::ClockWrong,

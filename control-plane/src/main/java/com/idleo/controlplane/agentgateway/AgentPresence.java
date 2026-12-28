@@ -26,6 +26,7 @@ public interface AgentPresence {
     /**
      * One live agent.
      *
+     * @param outOfDate its Windows or NVIDIA driver is missing security fixes, so it takes no new session (ADR 0088)
      * @param freeDiskMb free space where sessions' files go (ADR 0022); null before the first heartbeat, or when the
      *     agent couldn't read it
      * @param gpuTempsC the latest temperature of each GPU, empty before the first heartbeat
@@ -39,6 +40,7 @@ public interface AgentPresence {
             Instant connectedAt,
             boolean updateRequired,
             boolean ownerActive,
+            boolean outOfDate,
             @Nullable Integer freeDiskMb,
             List<Integer> gpuTempsC,
             List<GpuReading> gpus,

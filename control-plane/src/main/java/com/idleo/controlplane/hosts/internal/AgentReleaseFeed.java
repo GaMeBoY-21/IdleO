@@ -5,15 +5,19 @@ import com.idleo.controlplane.hosts.AgentReleaseCached;
 import com.idleo.controlplane.hosts.AgentReleases;
 import com.idleo.controlplane.hosts.BlocklistCached;
 import com.idleo.controlplane.hosts.Blocklists;
+import com.idleo.controlplane.hosts.HostMinimums;
+import com.idleo.controlplane.hosts.HostMinimumsCached;
 import java.nio.charset.StandardCharsets;
 import java.security.PublicKey;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +52,7 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
  */
 @Service
 @EnableConfigurationProperties(AgentReleaseProperties.class)
-class AgentReleaseFeed implements AgentReleases, Blocklists, DisposableBean {
+class AgentReleaseFeed implements AgentReleases, Blocklists, HostMinimums, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(AgentReleaseFeed.class);
     static final String MANIFEST_KEY = ReleaseManifest.CHANNEL + "/latest.json";
@@ -66,6 +70,7 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, DisposableBean {
     private final @Nullable S3Presigner presigner;
     private final AtomicReference<@Nullable ReleaseManifest> latest = new AtomicReference<>();
     private final AtomicReference<@Nullable BlocklistFile> blocklist = new AtomicReference<>();
+    private final AtomicReference<@Nullable HostMinimumsFile> minimums = new AtomicReference<>();
     private final AgentRollouts rollouts;
     /** The share offered at the last refresh, so a widening or a pause on another instance is offered here too. */
     private volatile int lastOffered = -1;
@@ -114,7 +119,9 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, DisposableBean {
         if (s3 == null || publicKey == null) {
             return;
         }
-        refreshBlocklist();
+        refreshList("abuse blocklist", BlocklistFile.KEY, BlocklistFile.SIGNATURE_KEY, this::acceptBlocklist);
+        refreshList(
+                "list of host minimums", HostMinimumsFile.KEY, HostMinimumsFile.SIGNATURE_KEY, this::acceptMinimums);
         byte[] manifest;
         byte[] signature;
         try {
@@ -149,22 +156,21 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, DisposableBean {
         lastOffered = offered;
     }
 
-    /** The abuse blocklist's own file, read like the manifest and cached on the same terms. */
-    private void refreshBlocklist() {
+    /** A signed list of its own beside the manifest, read like it and cached on the same terms. */
+    private void refreshList(String what, String key, String signatureKey, BiConsumer<byte[], byte[]> accept) {
         byte[] file;
         byte[] signature;
         try {
-            file = read(BlocklistFile.KEY);
-            signature = Base64.getDecoder()
-                    .decode(new String(read(BlocklistFile.SIGNATURE_KEY), StandardCharsets.US_ASCII).strip());
+            file = read(key);
+            signature = Base64.getDecoder().decode(new String(read(signatureKey), StandardCharsets.US_ASCII).strip());
         } catch (NoSuchKeyException none) {
-            log.debug("No abuse blocklist published yet ({} is missing)", BlocklistFile.KEY);
+            log.debug("No {} published yet ({} is missing)", what, key);
             return;
         } catch (SdkException | IllegalArgumentException e) {
-            log.warn("Couldn't read the abuse blocklist; keeping the last good one: {}", e.getMessage());
+            log.warn("Couldn't read the {}; keeping the last good one: {}", what, e.getMessage());
             return;
         }
-        acceptBlocklist(file, signature);
+        accept.accept(file, signature);
     }
 
     /**
@@ -215,6 +221,50 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, DisposableBean {
     public Optional<Blocklists.Programs> programs() {
         return Optional.ofNullable(blocklist.get())
                 .map(file -> new Blocklists.Programs(file.version(), file.programs()));
+    }
+
+    /** Verifies and caches a list of minimums read from the bucket, on the blocklist's terms ({@link #acceptBlocklist}). */
+    void acceptMinimums(byte[] file, byte[] signature) {
+        HostMinimumsFile verified;
+        try {
+            verified = HostMinimumsFile.verify(file, signature, Objects.requireNonNull(publicKey));
+        } catch (ReleaseManifest.Rejected e) {
+            log.error("Ignored a list of host minimums that failed verification: {}", e.getMessage());
+            return;
+        }
+        var previous = minimums.get();
+        if (previous != null && verified.version().compareTo(previous.version()) < 0) {
+            log.error(
+                    "Ignored host minimums {}: they're older than the cached {} (a replayed file?)",
+                    verified.version(),
+                    previous.version());
+            return;
+        }
+        minimums.set(verified);
+        if (previous == null || !Arrays.equals(previous.bytes(), verified.bytes())) {
+            log.info("Cached host minimums {}", verified.version());
+            events.publishEvent(new HostMinimumsCached(verified.version()));
+        }
+    }
+
+    @Override
+    public Optional<HostMinimums.Published> newerMinimums(String held) {
+        return Optional.ofNullable(minimums.get())
+                .filter(file -> BlocklistFile.isVersion(held) && file.version().compareTo(held) > 0)
+                .map(file -> new HostMinimums.Published(file.version(), file.bytes(), file.signature()));
+    }
+
+    /** The newest signed minimums, which setup verifies again. */
+    Optional<HostMinimumsFile> minimums() {
+        return Optional.ofNullable(minimums.get());
+    }
+
+    /**
+     * When the minimums new laptops are held to were issued: the signed list's date, or, with none published, the latest
+     * release's, whose app carries its own list. Empty with no release, when no laptop hosts.
+     */
+    Optional<Instant> minimumsIssuedAt() {
+        return minimums().map(HostMinimumsFile::issuedAt).or(() -> latest().map(ReleaseManifest::releasedAt));
     }
 
     /** Verifies and caches a manifest read from the bucket. */

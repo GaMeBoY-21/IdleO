@@ -99,4 +99,20 @@ message Heartbeat {
   // agent lists the ones it has downloaded for this version of its Linux
   // distribution; empty when none, and from agents older than this field.
   repeated string cached_images = 6;
+  // What of the machine is older than the least version with the security
+  // fixes (ADR 0088): it takes no new session until its owner updates it, and
+  // a running one finishes. UNSPECIFIED when nothing is, on a development
+  // machine, and from agents older than this field.
+  OutOfDate out_of_date = 7;
+}
+
+// What an owner must update before the machine takes a session.
+enum OutOfDate {
+  // Nothing.
+  OUT_OF_DATE_UNSPECIFIED = 0;
+  // Windows is older than its release's least build, or gets no more fixes.
+  OUT_OF_DATE_WINDOWS = 1;
+  // The NVIDIA driver is older than its branch's least version, or its branch
+  // gets no more fixes.
+  OUT_OF_DATE_NVIDIA_DRIVER = 2;
 }

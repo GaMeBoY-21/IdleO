@@ -37,6 +37,7 @@ use idleo_release::diagnostics;
 use idleo_release::download::{self, DownloadError};
 use idleo_release::install::{self, Machine};
 use idleo_release::manifest::{Artifact, Distro, Manifest};
+use idleo_release::minimums::{Minimums, WindowsVersion};
 use idleo_release::paths::{self, Layout};
 use idleo_release::registry::Registry;
 use idleo_release::update_state::{Outcome, UpdateState};
@@ -94,15 +95,16 @@ impl Machine for Laptop {
 }
 
 impl System for Laptop {
-    fn windows_build(&self) -> Result<u32, String> {
-        self.real.windows_build()
+    fn windows_version(&self) -> Result<WindowsVersion, String> {
+        // GitHub's machine is a Windows Server, which can't host; what it really runs was printed.
+        Ok(Minimums::built_in().a_current_windows())
     }
 
     fn gpus(&self) -> Result<Vec<Gpu>, String> {
         Ok(vec![Gpu {
             name: "NVIDIA GeForce RTX 4080 Laptop GPU".into(),
             vram_mb: 12_282,
-            driver: "616.02".into(),
+            driver: Minimums::built_in().a_current_driver(),
             compute_capability: "8.9".into(),
         }])
     }
@@ -333,6 +335,7 @@ fn release(files: &Files, base: &str, key: &SigningKey, version: &str, distro: &
         manifest,
         app_url: format!("{base}/app-{version}"),
         distro_url: format!("{base}/distro-{distro}"),
+        minimums: None,
         server_time: None,
     }
 }
@@ -504,7 +507,7 @@ async fn installed_updated_rolled_back_and_gone() {
     laptop.wsl.0.add_foreign("Ubuntu");
     println!(
         "LIFE this machine: Windows build {:?}, NVIDIA card {}, virtualization {}, free disk {:?}, restart pending {}, metered {}, proxy {}, OneDrive {:?}, maker {}",
-        laptop.real.windows_build(),
+        laptop.real.windows_version(),
         laptop.real.nvidia_card(),
         laptop.real.virtualization_enabled(),
         laptop.real.free_disk_bytes(),

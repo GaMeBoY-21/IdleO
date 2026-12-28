@@ -7,6 +7,8 @@
 //! - `verify --public <path> <manifest>`: checks a manifest and its `.sig`, as the app will.
 //! - `blocklist …`: writes the abuse blocklist for the feed (ADR 0038): the distribution's list, a version that is now, and
 //!   the builds admins confirmed as abuse. It is signed with `sign` like a manifest, and checked with `verify-blocklist`.
+//! - `verify-minimums --public <path> <file>`: checks the signed minimums for Windows and the driver (ADR 0088), as the agent
+//!   and setup will.
 //! - `verify-distro --public <path> --tarball <path> <manifest>`: checks the sealed Linux image's manifest and its `.sig`, and
 //!   that the tarball is the one it names. It is signed with `sign`.
 //! - `upload …`: puts files in the release bucket (S3: MinIO locally, R2 in production), keys from the environment.
@@ -20,10 +22,11 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use clap::{Parser, Subcommand};
 use ed25519_dalek::{Signer, SigningKey};
-use idleo_release::blocklist;
+use idleo_release::blocklist::{self, BlocklistError};
 use idleo_release::distro;
 use idleo_release::download::{hex, sha256_file};
 use idleo_release::manifest::{self, Artifact, CHANNEL, Distro, Manifest};
+use idleo_release::minimums::Minimums;
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use time::OffsetDateTime;
 
@@ -112,6 +115,14 @@ enum Command {
         /// The blocklist.
         blocklist: PathBuf,
     },
+    /// Check the minimums for Windows and the NVIDIA driver and their `.sig` against a public key, as the agent will.
+    VerifyMinimums {
+        /// The public key file.
+        #[arg(long)]
+        public: PathBuf,
+        /// The list.
+        minimums: PathBuf,
+    },
     /// Check the sealed Linux image's manifest and its `.sig` against a public key, and that the tarball is the one it names.
     VerifyDistro {
         /// The public key file.
@@ -161,7 +172,10 @@ fn main() -> ExitCode {
             Command::Blocklist { base, additions, version, out } => {
                 write_blocklist(&base, additions.as_deref(), version.as_deref(), &out)
             }
-            Command::VerifyBlocklist { public, blocklist } => verify_blocklist(&public, &blocklist),
+            Command::VerifyBlocklist { public, blocklist } => verify_list(&public, &blocklist, blocklist::verify),
+            Command::VerifyMinimums { public, minimums } => verify_list(&public, &minimums, |bytes, signature, key| {
+                Minimums::verify(bytes, signature, key).map(|list| list.version().to_owned())
+            }),
             Command::VerifyDistro { public, tarball, manifest } => verify_distro(&public, &tarball, &manifest).await,
             Command::Upload { endpoint, bucket, region, create_bucket, files } => {
                 upload(&endpoint, &bucket, &region, create_bucket, &files).await
@@ -330,18 +344,23 @@ fn write_blocklist(base: &Path, additions: Option<&Path>, version: Option<&str>,
     Ok(())
 }
 
-fn verify_blocklist(public: &Path, blocklist_path: &Path) -> Result<(), String> {
+/// Checks a signed list as the agent will with `verify`, which answers its version.
+fn verify_list(
+    public: &Path,
+    list: &Path,
+    verify: impl Fn(&[u8], &[u8], &[u8; 32]) -> Result<String, BlocklistError>,
+) -> Result<(), String> {
     let key = STANDARD
         .decode(std::fs::read_to_string(public).map_err(|e| format!("{}: {e}", public.display()))?.trim())
         .map_err(|_| "the public key isn't base64".to_owned())?;
     let key: [u8; 32] = key.try_into().map_err(|_| "the public key isn't 32 bytes".to_owned())?;
-    let bytes = std::fs::read(blocklist_path).map_err(|e| format!("{}: {e}", blocklist_path.display()))?;
+    let bytes = std::fs::read(list).map_err(|e| format!("{}: {e}", list.display()))?;
     let signature = manifest::decode_signature(
-        &std::fs::read_to_string(sig_path(blocklist_path)).map_err(|e| format!("the signature: {e}"))?,
+        &std::fs::read_to_string(sig_path(list)).map_err(|e| format!("the signature: {e}"))?,
     )
     .map_err(|e| e.to_string())?;
-    let version = blocklist::verify(&bytes, &signature, &key).map_err(|e| e.to_string())?;
-    println!("{} {version} verifies.", blocklist_path.display());
+    let version = verify(&bytes, &signature, &key).map_err(|e| e.to_string())?;
+    println!("{} {version} verifies.", list.display());
     Ok(())
 }
 

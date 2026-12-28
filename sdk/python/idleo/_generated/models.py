@@ -2808,6 +2808,8 @@ class LatestRelease(BaseModel):
         populate_by_name=True,
     )
     manifest: str
+    minimums: str | None = None
+    minimums_signature: Annotated[str | None, Field(alias="minimumsSignature")] = None
     setup_size_bytes: Annotated[int, Field(alias="setupSizeBytes")]
     signature: str
     urls: ReleaseUrls
