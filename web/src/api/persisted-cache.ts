@@ -127,9 +127,11 @@ export function refreshRestored(client: QueryClient): void {
     return;
   }
   unrefreshed = false;
-  void client.invalidateQueries({
-    predicate: (query) => isKept(query.queryKey) && query.state.dataUpdatedAt < restoredAt,
-  });
+  // One already being fetched was asked for after the restore: its answer is new, so it isn't cancelled and asked again.
+  void client.invalidateQueries(
+    { predicate: (query) => isKept(query.queryKey) && query.state.dataUpdatedAt < restoredAt },
+    { cancelRefetch: false },
+  );
 }
 
 /** Signing out forgets the figures, in memory and in the browser. */
