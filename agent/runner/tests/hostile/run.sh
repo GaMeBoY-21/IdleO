@@ -40,9 +40,9 @@ if ! curl -fsS http://127.0.0.1:5000/v2/ >/dev/null 2>&1; then
 fi
 # The distribution reaches our registry at its address on Docker's bridge, which they share. Not through
 # host.docker.internal, as compose's registry on a Mac is: on Linux that name is the bridge's gateway, and a port published
-# on 127.0.0.1 refuses there.
+# on 127.0.0.1 refuses there. One that has stopped has no address, and isn't what answers on port 5000: compose's is.
 distro_args=()
-address="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' idleo-dev-registry 2>/dev/null || true)"
+address="$(docker inspect -f '{{if .State.Running}}{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}{{end}}' idleo-dev-registry 2>/dev/null || true)"
 [[ -n "$address" ]] && distro_args=(--registry "$address:5000")
 
 $fresh && "$root/scripts/dev-distro.sh" down >/dev/null

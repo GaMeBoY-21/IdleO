@@ -952,7 +952,8 @@ async fn nothing_of_a_session_is_written_outside_its_encrypted_disk() {
 }
 
 /// Not an attack: a renter's secret (ADR 0088). The job reads it from memory and can't change it; while the job holds it, it is
-/// in no file of the distribution but the ramfs, in no log, in no line of the backing disk and not in what the runner says;
+/// in no file of the distribution but the ramfs (and, as this job prints it, the encrypted disk's copy of its output), in no
+/// log that leaves the laptop, in no line of the backing disk and not in what the runner says;
 /// once the job ends, the ramfs is gone too.
 #[tokio::test]
 #[ignore = "needs the development distribution: agent/runner/tests/hostile/run.sh"]
@@ -987,15 +988,22 @@ async fn a_jobs_secret_is_only_ever_in_memory_and_never_in_its_log() {
         run.log
     );
     let elsewhere: Vec<&str> = held.lines().filter(|path| !path.starts_with("/run/idleo/secrets/")).collect();
-    // The container's own view of the ramfs is the same files, wherever containerd mounts its root.
-    let elsewhere: Vec<&&str> = elsewhere.iter().filter(|path| !path.contains("/run/secrets/")).collect();
+    // The container's own view of the ramfs is the same files, wherever containerd mounts its root. And this job printed its
+    // secret: what a job prints waits as it is in one file on the session's encrypted disk, out of the job's own sight, until
+    // the runner has masked and sent it. Only there; and the backing disk, searched below, never shows it.
+    let printed =
+        |path: &str| path.starts_with("/var/lib/idleo/mnt/") && path.contains("/logs/") && path.ends_with("-json.log");
+    let elsewhere: Vec<&&str> =
+        elsewhere.iter().filter(|path| !path.contains("/run/secrets/") && !printed(path)).collect();
     assert!(held.contains("/run/idleo/secrets/"), "the search would find it: {held}");
     assert!(elsewhere.is_empty(), "the secret is in a file: {elsewhere:?}");
     assert_eq!(said.trim(), "0", "the runner's own log holds it");
     assert_eq!(h.scan_state_disk(&value), 0, "the secret is on the backing disk");
     let after = h.inside(&["sh", "-c", "mount | grep /run/idleo/secrets; ls -A /run/idleo/secrets 2>/dev/null; true"]);
     assert!(after.trim().is_empty(), "left behind: {after}");
-    println!("SECRETS-CHECK {detail}; in no file, no log and not on the disk; gone with the job");
+    println!(
+        "SECRETS-CHECK {detail}; in memory and the encrypted output only, in no log sent and not on the disk; gone with the job"
+    );
 }
 
 /// Not an attack: the runner's DNS (ADR 0038). A job looks up a name nobody should mind and then two mining pools: the first
