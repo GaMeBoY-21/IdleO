@@ -1625,6 +1625,54 @@ mod tests {
         assert_eq!(abuse_due(7200), 0, "and gone once acked");
     }
 
+    fn indexes(shared: &Shared) -> Vec<i32> {
+        usage(shared).iter().filter_map(|report| report.minute_index).collect()
+    }
+
+    /// The agent is killed 30 seconds into a minute and comes back while the job runs on in its runner.
+    #[tokio::test]
+    async fn an_agent_killed_mid_minute_reports_no_minute_twice_and_loses_only_what_ended_while_it_was_gone() {
+        for (gone, reported_after, lost) in [(20, vec![2, 3], None), (50, vec![3], Some(2))] {
+            let mut before = setup();
+            let session = Uuid::now_v7();
+            running(&mut before, session, 0).await;
+            before.clock.advance(Duration::from_secs(60));
+            before.shared.lock().check_deadlines();
+            before.clock.advance(Duration::from_secs(50));
+            renew_now(&before, session);
+            before.clock.advance(Duration::from_secs(40));
+            before.shared.lock().check_deadlines();
+            assert_eq!(indexes(&before.shared), [0, 1], "minute 2 is half over");
+            let ran = Duration::from_secs(150 + gone);
+
+            // Killed, and started again in the same folder: the runner tells it how long the job has run.
+            let Setup { shared, work, .. } = before;
+            drop(shared);
+            let mut after = setup_in(work);
+            after.clock.advance(Duration::from_secs(1000)); // Its own clock says nothing of the old one's.
+            assert_eq!(indexes(&after.shared), [0, 1], "neither was acked, so both are sent again, once");
+            after.shared.lock().adopt(vec![crate::runner::Adopted {
+                session_id: session,
+                attempt: 1,
+                state: SessionState::Running,
+                latest_checkpoint_seq: 0,
+                latest_log_seq: 0,
+                running_for: ran,
+                lease_remaining: Duration::from_secs(230).saturating_sub(ran),
+                runtime_remaining: Duration::from_secs(3600),
+                minute_index_base: 0,
+                gpus: vec![GPU.to_owned()],
+                watching: Box::new(|_, _, _| Box::pin(std::future::pending())),
+            }]);
+            renew_now(&after, session);
+            after.clock.advance(Duration::from_secs(240).saturating_sub(ran));
+            after.shared.lock().check_deadlines();
+            settle(&mut after).await;
+
+            assert_eq!(indexes(&after.shared), reported_after, "gone {gone} s: minute {lost:?} has one witness");
+        }
+    }
+
     #[tokio::test]
     async fn after_the_lease_lapses_nothing_more_is_reported() {
         let mut setup = setup();

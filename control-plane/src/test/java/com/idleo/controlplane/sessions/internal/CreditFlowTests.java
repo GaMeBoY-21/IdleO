@@ -382,6 +382,44 @@ class CreditFlowTests {
         assertThat(stop.getAttempt()).isEqualTo(1);
     }
 
+    /** The renter stops the job and the laptop goes on with it: when the work, the lease and the charge each end. */
+    @Test
+    void aHostThatGoesOnWorkingAfterAStopIsPaidNothingPastTheLeaseItAlreadyHad() throws Exception {
+        var running = running(50_000, 10_000);
+        runMinute(running, 0);
+        var coveredUntil = "select max(covered_until) from sessions.lease_coverage where session_id = ?";
+        var atTheStop = jdbc.queryForObject(coveredUntil, java.sql.Timestamp.class, running.id());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                                "/v1/sessions/" + running.id() + "/stop")
+                        .header("Authorization", running.booked().renter().bearer()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                        .isOk());
+        renew(running);
+        assertThat(jdbc.queryForObject(coveredUntil, java.sql.Timestamp.class, running.id()))
+                .as("the lease is never renewed after a stop")
+                .isEqualTo(atTheStop);
+
+        // It never says it stopped, and reports every minute as if nothing had happened.
+        for (int index = 1; index <= 2; index++) {
+            clock.advance(Duration.ofSeconds(60));
+            minute(running.booked(), index, 60);
+            decided(running.id(), index);
+        }
+        for (int index = 3; index <= 6; index++) {
+            clock.advance(Duration.ofSeconds(60));
+            minute(running.booked(), index, 60);
+        }
+
+        var ended = bookings.awaitState(running.booked().renter(), running.id(), "COMPLETED");
+        assertThat(ended.get("events").findValuesAsString("reason")).last().isEqualTo("stopped");
+        clock.advance(Duration.ofMinutes(6));
+        bookings.awaitHoldReleased(running.id());
+        assertThat(50_000 - balance(running.booked().renter().id()))
+                .as("minute 0, and the two whole minutes left of the lease it had when it was stopped")
+                .isEqualTo(2L * 3);
+    }
+
     @Test
     void aLeaseIsNotRenewedWhenTheHoldCantCoverIt() throws Exception {
         var booked = bookings.bookAndAccept();

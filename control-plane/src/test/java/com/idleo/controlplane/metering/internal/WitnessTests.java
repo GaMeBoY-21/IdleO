@@ -254,4 +254,65 @@ class WitnessTests {
                         .count())
                 .isGreaterThanOrEqualTo(1);
     }
+
+    /** What a changed agent gains by reporting minutes that haven't happened: nothing the lease doesn't also cover. */
+    @Test
+    void minutesForgedAheadOfOurClockAreDroppedAndTheRestCountOnlyInsideTheLease() {
+        var id = session(null);
+        sessions.lease(id, 1, runningAt.minusSeconds(3), runningAt.plus(Duration.ofMinutes(5)));
+        for (int index = 0; index < 600; index++) {
+            report(id, 1, index, 60);
+        }
+
+        assertThat(minutes(id).keySet())
+                .as("ten minutes in, and the one that's running")
+                .allMatch(index -> index <= 11);
+        decide(id, runningAt.plus(Duration.ofMinutes(10)));
+
+        assertThat(minutes(id).entrySet().stream()
+                        .filter(minute -> minute.getValue().equals("agent,lease"))
+                        .map(Map.Entry::getKey))
+                .containsExactly(0, 1, 2, 3, 4);
+    }
+
+    @Test
+    void aReportTwiceLateOrOutOfOrderCountsOnceAndChangesNothing() {
+        var id = session(null);
+        sessions.lease(id, 1, runningAt.minusSeconds(3), runningAt.plus(Duration.ofMinutes(12)));
+        report(id, 1, 2, 60);
+        report(id, 1, 0, 60);
+        decide(id, runningAt.plus(Duration.ofMinutes(3)));
+        report(id, 1, 1, 60);
+        report(id, 1, 0, 7);
+        report(id, 1, 2, 1);
+        decide(id, runningAt.plus(Duration.ofMinutes(3)));
+
+        assertThat(minutes(id)).isEqualTo(Map.of(0, "agent,lease", 1, "agent,lease", 2, "agent,lease"));
+        assertThat(jdbcTemplate.queryForList(
+                        "select gpu_seconds from metering.usage_minutes where session_id = ?", Integer.class, id))
+                .as("the first report of a minute is the one kept")
+                .containsOnly(60);
+    }
+
+    @Test
+    void aReportAfterTheSessionClosedGoesToAPersonAndIsNeverAMinute() {
+        var id = session(runningAt.plusSeconds(150));
+        report(id, 1, 0, 60);
+        jdbcTemplate.update(
+                "update metering.metered_sessions set ended_at = ?, closed_at = ? where session_id = ?",
+                TestTime.sqlNow(),
+                TestTime.sqlNow(),
+                id);
+
+        report(id, 1, 1, 60);
+        report(id, 1, 1, 60);
+        report(id, 1, 0, 60);
+
+        assertThat(minutes(id)).isEqualTo(Map.of(0, "agent,?"));
+        assertThat(jdbcTemplate.queryForList(
+                        "select reason from metering.review_minutes where session_id = ? and minute_index = 1",
+                        String.class,
+                        id))
+                .containsExactly("late_report");
+    }
 }
