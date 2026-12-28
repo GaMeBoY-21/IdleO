@@ -50,7 +50,8 @@ Everything you do with a session works from all three: listing the GPUs, a quote
 Some things are only in the browser, on purpose, because an API key that leaked must not be able to do them, or because they need a person at a screen:
 
 - **Adding credit, refunds, invoices and billing details:** payments go through the payment company's own page.
-- **Making an API key and approving a new device.**
+- **Making an API key and approving a new device.** Give each key only what it needs, an end date and, if it rents GPUs, a monthly limit.
+- **Saving a secret for a job.** A key can choose one by its name, never read it.
 - **Your account:** the Terms, what we notify you about, signing out everywhere, downloading your data, deleting your account, and appealing a decision.
 - **Messages to support.**
 - **Hosting:** linking a laptop, its price, payouts and your PAN. These are on the host site.

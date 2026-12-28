@@ -19,6 +19,15 @@ A job is your code, running on someone else's GPU, inside a container. **We prov
 - The network is **HTTPS (port 443) and HTTP (port 80) to the sites on your job's list, and nothing else**. You can't reach the host's home network, the host's computer, or other renters. Nothing can connect in to you. There is no IPv6. See "What your job can reach" below.
 - One GPU, and the memory you chose. On a laptop, Windows and its screen use part of that memory, which you notice most on a 4 or 6 GB card. A GTX 16 card (they have 4 or 6 GB) can give NaNs in half precision (fp16): use full precision there, or ask for 8 GB. Memory, CPU and process counts have limits; going over memory ends the session with "out of memory".
 
+## Giving your job a token
+
+A private or gated model needs a token. Save it under **Account**, **Secrets**, with a name such as `HF_TOKEN`. Then choose it under **Advanced** when you rent a GPU; from the command line, `--secret HF_TOKEN`; from the SDK, `secrets=["HF_TOKEN"]`.
+
+- **The laptop's owner could read it while your job runs.** The laptop is theirs, and nothing we do changes that. Use a token that can only read, only what this job needs, and revoke it afterwards. Hugging Face's [fine-grained tokens](https://huggingface.co/docs/hub/security-tokens) are made for this. Never use a password or a cloud admin key.
+- **Your job reads it from a file,** `/run/secrets/HF_TOKEN`, which is only in memory and gone when the session ends. Turn on "Also as the variable" (`--secret-variable HF_TOKEN`, or `secrets={"HF_TOKEN": "variable"}`) for libraries that look for a variable, as Hugging Face's do. With your own image, that needs a command of your own; an image that runs its own start command gets the file only.
+- **We never show it again,** and we hide it in your job's log if your job prints it as it is. We can't hide it once your job has changed it, or written it into its outputs or checkpoints.
+- **A token in a parameter or a command is refused** before you rent, because those are kept and shown with the session.
+
 ## What your job can reach
 
 Your job reaches a site only by its name, and only if the name is on its list. A name that isn't on it doesn't exist for your job ("Name or service not known"), and an address it never looked up can't be reached at all, so `curl https://1.2.3.4` and DNS over HTTPS fail too. Each lookup that's refused is a line in your session's log.
@@ -36,7 +45,8 @@ Everything comes as environment variables and folders, so your code reads them l
 
 | You get | Where |
 | --- | --- |
-| A parameter you set in the form | `SESSION_PARAM_<NAME>` (upper case): `SESSION_PARAM_COMMAND`, `SESSION_PARAM_EPOCHS`. Always a string. Never put secrets in a parameter. |
+| A parameter you set in the form | `SESSION_PARAM_<NAME>` (upper case): `SESSION_PARAM_COMMAND`, `SESSION_PARAM_EPOCHS`. Always a string. Never put secrets in a parameter: it is kept, and shown with the session. |
+| A secret you chose | The file `/run/secrets/<NAME>`, and the variable `<NAME>` if you asked for one. See "Giving your job a token" below. |
 | An input folder or file (upload or link) | The folder `SESSION_INPUT_<NAME>_DIR` (upper case name), read-only, with the paths you uploaded kept. For a service with a `code` input, it is `SESSION_INPUT_CODE_DIR`; the Run-your-code service copies it to `/work/code` and runs your command there. |
 | Where to put what you want back | `SESSION_OUTPUT_DIR` (`/work/outputs`). When your code finishes with exit code 0, everything in it is uploaded and listed under the session's outputs. If it fails or is stopped, what's in it by then is uploaded, as far as there's time. |
 | Where to save progress | `SESSION_CHECKPOINT_DIR` (`/work/checkpoints`). See below. |

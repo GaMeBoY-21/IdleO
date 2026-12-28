@@ -190,6 +190,11 @@ An attempt can't write its input or another attempt's folder. That's fencing enf
 - A link input is never in `StartSession`: it's only `SESSION_INPUT_{NAME}_URL` in `SessionSpec.env`, and the job fetches it inside its sandbox, where private networks are blocked. The agent runs outside the sandbox and could reach the host's home network, so it never fetches a renter's link.
 - `StartSession.input` (field 10), the one file of a session from before inputs had names, is deprecated and no longer sent.
 
+**Secrets** (ADR 0088)
+- `Credentials.secrets` in `StartSession` carries the values the job gets, put there as the message is sent: the outbox and the offer have none. They're never logged, never written to a disk and never sent back.
+- `StartSession.secret_count` says how many there should be. An agent that finds fewer refuses the start, so a job never runs without a secret its renter chose.
+- `MachineInfo.takes_job_secrets` says the agent and its runner know how to give them to a job. Without it a session with secrets isn't offered.
+
 **Logs** (ADR 0019)
 - The agent uploads the job's output in chunks through `attempt_grant`, every 5 seconds or every 64 KiB, at most 10 MiB per attempt, and never lets a log upload block, slow or fail the job.
 - `RunningSession.latest_log_seq` (in heartbeats) and `SessionStatus.latest_log_seq` report the highest chunk uploaded. The control plane keeps it per attempt, only ever raises it, and reads only the chunks it names, so it never lists storage. The last chunk is flushed before the terminal status is sent.

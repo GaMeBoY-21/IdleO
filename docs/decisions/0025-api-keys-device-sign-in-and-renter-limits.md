@@ -1,6 +1,6 @@
 # 0025. API keys beside ID tokens, the CLI's device sign-in, and the renter limits
 
-- **Status:** Accepted
+- **Status:** Accepted (ADR 0088 adds scopes, an end date and a monthly limit)
 - **Date:** 2026-10-12
 
 Sources:

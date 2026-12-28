@@ -47,6 +47,34 @@ class CudaMatchingTests {
         hosts.clear();
     }
 
+    /** An app from before secrets would start the job without them (ADR 0088): it's offered every other job, never that one. */
+    @Test
+    void aJobWithSecretsIsNeverOfferedToAnAppThatCantGiveThem() throws Exception {
+        var older = TestHosts.ready(mvc, grpcPort, jdbc, 2);
+        var newer = TestHosts.ready(mvc, grpcPort, jdbc, 2);
+        hosts.add(older);
+        hosts.add(newer);
+        for (var host : List.of(older, newer)) {
+            jdbc.update(
+                    "insert into hosts.machines (host_id, takes_secrets, reported_at) values (?, ?, now())"
+                            + " on conflict (host_id) do update set takes_secrets = excluded.takes_secrets",
+                    host.id(),
+                    host == newer);
+        }
+
+        assertThat(free(new GpuNeeds(1024, 0, 0, null, true), older, newer)).containsExactly(newer.id());
+        assertThat(free(new GpuNeeds(1024, 0, 0, null), older, newer))
+                .containsExactlyInAnyOrder(older.id(), newer.id());
+    }
+
+    private List<java.util.UUID> free(GpuNeeds needs, ConnectedHost... among) {
+        var ids = java.util.Arrays.stream(among).map(ConnectedHost::id).toList();
+        return finder.free(ANYONE, TestRates.inr(10), needs, TestRates.india()).stream()
+                .map(SchedulableHosts.Candidate::hostId)
+                .filter(ids::contains)
+                .toList();
+    }
+
     @Test
     void anImageNeedingANewerCudaThanAHostsDriverIsNeverOfferedToIt() throws Exception {
         var older = TestHosts.ready(mvc, grpcPort, jdbc, 2);

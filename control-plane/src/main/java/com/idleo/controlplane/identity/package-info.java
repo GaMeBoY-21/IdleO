@@ -30,9 +30,9 @@
  *
  * <p>API keys (ADR 0025) are the second credential, for the CLI, the SDK and scripts. A bearer value starting {@code
  * idleo_} is checked as a key, anything else as an ID token, in one place ({@code IdentitySecurityConfiguration}). A
- * key is shown once and stored as a SHA-256 hash; {@code read} keys make GET requests only; and no key may create a
- * key, approve a CLI sign-in, add, remove or price a machine, issue its enrolment code, or change notification
- * choices ({@code browser-sign-in-required}). The CLI gets its key by device sign-in, shaped like RFC 8628.
+ * key is shown once and stored as a SHA-256 hash. It calls only what its scopes allow (ADR 0088, {@link
+ * com.idleo.controlplane.identity.KeyScope}), and never what is {@link
+ * com.idleo.controlplane.identity.BrowserSignInOnly} ({@code browser-sign-in-required}). The CLI gets its key by device sign-in, shaped like RFC 8628.
  *
  * <ul>
  *   <li>{@code GET /v1/api-keys}, {@code POST /v1/api-keys} (Idempotency-Key; a repeat is 409 {@code
