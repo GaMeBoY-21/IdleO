@@ -15,7 +15,7 @@ import { formatDuration } from "@/lib/time";
 import { ActionFoot } from "./Actions";
 import { FIT_FRAME } from "@/components/shell/Layout";
 import { LogsLater } from "./LogsLater";
-import { Outputs } from "./Outputs";
+import { Outputs, type OutputsOf } from "./Outputs";
 import { Rating } from "./Rating";
 import { ReportRow } from "./ReportRow";
 import { MessageRow } from "@/features/messages/MessageRow";
@@ -33,8 +33,8 @@ const HEADLINES: Record<string, string> = {
 /**
  * A session that has ended. Completed: "Done", the final charge in the raised card and how long it ran, its outputs in the
  * card with "Download outputs" as the one primary action, "How was it?" above them, "Report a problem" and "Run again". Failed,
- * cancelled or never matched: why in plain words, the charge (often nothing), and "Try again", which opens the GPUs, renting filled
- * from it. The charge is "so far" until the API says it's settled. On a laptop that card is a band across the top,
+ * cancelled or never matched: why in plain words, the charge (often nothing), what was saved of its outputs if it ran, and "Try
+ * again", which opens the GPUs, renting filled from it. The charge is "so far" until the API says it's settled. On a laptop that card is a band across the top,
  * the outputs and the log under it, and the report and the rating beside them.
  */
 export function Ended({
@@ -51,6 +51,14 @@ export function Ended({
 }) {
   const done = session.state === "COMPLETED";
   const last = session.events.at(-1)?.reason;
+  // What it has to download: all of a finished job's outputs, and what was saved of one that ran and failed or was stopped.
+  const outputsOf: OutputsOf | null = done
+    ? last === "stopped"
+      ? "stopped"
+      : "finished"
+    : session.state === "FAILED" && session.startedAt != null
+      ? "failed"
+      : null;
   const stoppedFor = session.events.find((event) => event.state === "FINISHING")?.reason;
   const why = done
     ? stoppedFor === "credit_exhausted" || stoppedFor === "max_spend_reached"
@@ -143,8 +151,9 @@ export function Ended({
         {rating}
         {feedback}
         {session.startedAt && <LogsLater id={session.id} settled={session.settled} laptop={false} />}
+        {outputsOf === "failed" && <Outputs id={session.id} of="failed" />}
         {foot}
-        {done && <Outputs id={session.id} />}
+        {done && outputsOf && <Outputs id={session.id} of={outputsOf} />}
       </>
     );
   }
@@ -186,7 +195,13 @@ export function Ended({
       {log ? (
         <div className="grid grid-cols-1 items-start gap-4 xl:cols-ended">
           <div className="flex min-w-0 flex-col gap-4">
-            {done ? <Outputs id={session.id}>{log}</Outputs> : log}
+            {outputsOf ? (
+              <Outputs id={session.id} of={outputsOf}>
+                {log}
+              </Outputs>
+            ) : (
+              log
+            )}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             {feedback && <div className="stack">{feedback}</div>}

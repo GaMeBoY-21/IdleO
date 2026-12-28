@@ -23,7 +23,9 @@ You're charged for the minutes your job ran, never for the wait before it. A min
 
 ## What you keep
 
-- **Outputs** are saved only when your job finishes by itself, with exit code 0. A job that failed or was stopped leaves its log, and no outputs.
+- **Outputs** are everything your job wrote to its outputs folder. When it finishes by itself, with exit code 0, all of it is saved.
+- **If it fails, runs out of time or is stopped,** we save what's in that folder, the smallest files first, for as long as there is time: up to 5 minutes after a failure, and about a minute after a stop. Files may be missing, or cut off where your job stopped writing. The log says what was saved. The minutes this takes are charged like any other.
+- **Nothing is saved from the outputs folder** when the laptop is lost, when you stop a session at once (`--no-checkpoint`), or when we stop it.
 - **Logs** and outputs are kept for 30 days after the session ends.
 - **Checkpoints** are for the same session to carry on after losing its laptop. A new session, **Run again** included, starts from the beginning. If you chose to stop when the laptop is lost, you can download the last checkpoint for 7 days.
 

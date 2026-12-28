@@ -371,7 +371,7 @@ async fn book(
 }
 
 async fn finish(ctx: &Context, session: &SessionResponse) -> Result<()> {
-    let outputs: Option<Outputs> = if session.state == "COMPLETED" {
+    let outputs: Option<Outputs> = if matches!(session.state.as_str(), "COMPLETED" | "FAILED") {
         ctx.client.get(&format!("/v1/sessions/{}/outputs", session.id), &[]).await.ok()
     } else {
         None
@@ -395,7 +395,7 @@ fn summary(session: &SessionResponse, outputs: Option<&Outputs>) -> String {
     }
     if let Some(outputs) = outputs {
         if outputs.files.is_empty() {
-            lines.push("It made no output files.".to_owned());
+            lines.push("No output files were saved.".to_owned());
         } else {
             let rows: Vec<Vec<String>> = outputs
                 .files

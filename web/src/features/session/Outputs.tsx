@@ -41,7 +41,7 @@ export function CheckpointTile({ session }: { session: Session }) {
 /** How long a download link lasts (ADR 0016), less a minute in hand. */
 const LINK_LIFE_MS = 14 * 60_000;
 
-/** A completed session's outputs, a link renewed first when it's older than its life. */
+/** An ended session's outputs, a link renewed first when it's older than its life. */
 function useFreshOutputs(id: string) {
   const outputs = useOutputs(id, true);
   const open = async (event: MouseEvent<HTMLAnchorElement>, path: string) => {
@@ -74,10 +74,17 @@ function useFreshOutputs(id: string) {
 }
 
 /**
+ * How a session's outputs are shown: its job finished, so they're all there; or it was stopped or failed, so they're what
+ * there was time to save (ADR 0091), and beside a primary "Try again" their download is a quieter one.
+ */
+export type OutputsOf = "finished" | "stopped" | "failed";
+
+/**
  * The done screen's one primary action, in the outputs' heading: "Download outputs", the file itself, when
  * there's one; "Download all", every file in turn, when there are several (each is also a row under it).
  */
-export function DownloadOutputs({ id }: { id: string }) {
+export function DownloadOutputs({ id, of }: { id: string; of: OutputsOf }) {
+  const look = buttonClasses(of === "failed" ? "secondary" : "primary");
   const { outputs, open, all } = useFreshOutputs(id);
   const files = outputs.data?.files ?? [];
   const only = files.length === 1 ? files[0] : undefined;
@@ -85,22 +92,12 @@ export function DownloadOutputs({ id }: { id: string }) {
     return null;
   }
   return only ? (
-    <a
-      href={only.url}
-      download
-      onClick={(event) => void open(event, only.path)}
-      className={buttonClasses("primary")}
-    >
+    <a href={only.url} download onClick={(event) => void open(event, only.path)} className={look}>
       <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
       Download outputs
     </a>
   ) : (
-    <button
-      type="button"
-      onClick={() => void all()}
-      className={buttonClasses("primary")}
-      data-testid="download-all"
-    >
+    <button type="button" onClick={() => void all()} className={look} data-testid="download-all">
       <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
       Download all
     </button>
@@ -111,7 +108,7 @@ export function DownloadOutputs({ id }: { id: string }) {
  * The outputs: a row each with its size and a download. `children` is what comes under them on a laptop, drawn once they're
  * in, so a long list never pushes it down.
  */
-export function Outputs({ id, children }: { id: string; children?: ReactNode }) {
+export function Outputs({ id, of, children }: { id: string; of: OutputsOf; children?: ReactNode }) {
   const { outputs, open } = useFreshOutputs(id);
   return (
     <>
@@ -119,13 +116,19 @@ export function Outputs({ id, children }: { id: string; children?: ReactNode }) 
         <SectionHeader
           id="outputs-title"
           className="pointer-coarse:min-h-touch"
-          action={<DownloadOutputs id={id} />}
+          action={<DownloadOutputs id={id} of={of} />}
         >
-          Outputs
+          {outputs.data?.checkpoint ? "Last checkpoint" : "Outputs"}
         </SectionHeader>
         {outputs.data ? (
           outputs.data.files.length === 0 ? (
-            <EmptyState title="No outputs">This session finished without saving any outputs.</EmptyState>
+            <EmptyState title={outputs.data.checkpoint ? "No checkpoint" : "No outputs"}>
+              {outputs.data.checkpoint
+                ? "This session hadn't saved a checkpoint."
+                : of === "finished"
+                  ? "This session finished without saving any outputs."
+                  : "Nothing was saved from this session's outputs folder."}
+            </EmptyState>
           ) : (
             <>
               <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
@@ -152,7 +155,15 @@ export function Outputs({ id, children }: { id: string; children?: ReactNode }) 
                   </li>
                 ))}
               </ul>
-              <p className="text-small text-ink-subtle">Outputs are kept for 30 days.</p>
+              {outputs.data.checkpoint ? (
+                <p className="text-small text-ink-subtle">Checkpoints are kept for 7 days.</p>
+              ) : (
+                <p className="text-small text-ink-subtle">
+                  {of !== "finished" &&
+                    "This is what there was time to save when it ended, so files may be missing or unfinished. "}
+                  Outputs are kept for 30 days.
+                </p>
+              )}
             </>
           )
         ) : outputs.isError ? (

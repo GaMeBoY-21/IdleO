@@ -206,7 +206,7 @@ idleo stop <ID> [OPTIONS]
 | Argument | What it does |
 | --- | --- |
 | `<ID>` | The session's id. |
-| `--no-checkpoint` | Stop at once, without the minute a job is given to finish what it's doing. |
+| `--no-checkpoint` | Stop at once, without the minute a job is given to finish what it's doing, and without saving its outputs. |
 
 ## `idleo cancel`
 

@@ -1,4 +1,4 @@
-//! `outputs`: a completed session's files, and downloading them; a file that was part-way carries on from where it
+//! `outputs`: an ended session's files, and downloading them; a file that was part-way carries on from where it
 //! stopped, through a range request, so a dropped connection never means starting a model over.
 
 use std::path::{Component, Path, PathBuf};

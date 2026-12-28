@@ -30,6 +30,9 @@ class OutputsExpiryTests {
     @Autowired
     OutputsExpiry expiry;
 
+    @Autowired
+    SessionStorage storage;
+
     private UUID session(UUID renter, String state, Duration endedAgo) {
         var id = UUID.randomUUID();
         var ended = Timestamp.from(clock.instant().minus(endedAgo));
@@ -58,6 +61,12 @@ class OutputsExpiryTests {
         var only = session(one, "COMPLETED", Duration.ofDays(28));
         var none = TestUsers.signUp(mvc).id();
         session(none, "FAILED", Duration.ofDays(28));
+        var nothingSaved = session(none, "FAILED", Duration.ofDays(28));
+        jdbc.update("update sessions.sessions set started_at = created_at where id = ?", nothingSaved);
+        var failed = TestUsers.signUp(mvc).id();
+        var saved = session(failed, "FAILED", Duration.ofDays(28));
+        jdbc.update("update sessions.sessions set started_at = created_at where id = ?", saved);
+        storage.write(StorageLayout.outputsPrefix(saved, 1) + "so-far.csv", new byte[] {1});
         session(none, "COMPLETED", Duration.ofDays(26));
         session(none, "COMPLETED", Duration.ofDays(31));
 
@@ -74,6 +83,9 @@ class OutputsExpiryTests {
         assertThat(single).hasSize(1);
         assertThat(single.getFirst()).containsEntry("link", "/session/?id=" + only + "#outputs");
         assertThat(Notices.of(jdbc, none, "outputs-expiring")).isEmpty();
+        assertThat(Notices.await(jdbc, failed, "outputs-expiring", 1))
+                .as("a failed job's outputs, where some were saved")
+                .hasSize(1);
         assertThat(jdbc.queryForObject(
                         "select outputs_notice_at is null from sessions.sessions where id = ?", Boolean.class, later))
                 .as("not due yet")

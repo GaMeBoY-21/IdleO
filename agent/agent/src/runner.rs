@@ -25,6 +25,15 @@ use uuid::Uuid;
 use crate::logs::{LogEvent, LogWriter};
 use crate::storage::ObjectStore;
 
+/// A stop, as the supervisor asks a runner for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StopAsk {
+    /// How long the job has to save its progress and exit.
+    pub grace: Duration,
+    /// Whether what's in its outputs folder is saved after that (ADR 0091): the session ends here, not elsewhere.
+    pub save_outputs: bool,
+}
+
 /// One attempt to run.
 pub struct Job {
     /// The session.
@@ -43,9 +52,9 @@ pub struct Job {
     pub resume_from: Option<CheckpointRef>,
     /// Whether the attempt may still act.
     pub fence: Fence,
-    /// Becomes the grace period when the control plane asks for a checkpoint and a stop: the runner writes one last
-    /// checkpoint, reports [`Report::Stopped`] and returns, within that grace, which the supervisor enforces too.
-    pub stop_requested: watch::Receiver<Option<Duration>>,
+    /// Set when the attempt is to save and stop: the runner writes one last checkpoint, saves the outputs if it's asked to,
+    /// reports [`Report::Stopped`] and returns, in the time the supervisor enforces too.
+    pub stop_requested: watch::Receiver<Option<StopAsk>>,
     /// The attempt's scratch folder on this machine, wiped when the attempt ends.
     pub folder: PathBuf,
     /// Each uploaded input's staged folder, `{folder}/input/{slot}/`, by slot. A link input is only in `spec.env` as
@@ -166,7 +175,7 @@ pub trait SessionRunner: Send + Sync {
 pub type Watching = Box<
     dyn FnOnce(
             mpsc::UnboundedSender<Report>,
-            watch::Receiver<Option<Duration>>,
+            watch::Receiver<Option<StopAsk>>,
             Fence,
         ) -> Pin<Box<dyn Future<Output = ()> + Send>>
         + Send,

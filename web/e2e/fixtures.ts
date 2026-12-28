@@ -1467,7 +1467,7 @@ export const inbox = (unread = 3): Schemas["InboxPage"] => {
       4,
       "low-credit",
       "Your credit is running low",
-      `Fine-tune a model has under 10 minutes of credit left. When it runs out the session is stopped, and outputs are only saved when a job finishes by itself.`,
+      `Fine-tune a model has under 10 minutes of credit left. When it runs out the session is stopped, and what's in its outputs folder is saved if there's time.`,
       `/session/?id=${running.id}`,
       4 * MINUTE,
     ),

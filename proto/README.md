@@ -181,6 +181,7 @@ An attempt can't write its input or another attempt's folder. That's fencing enf
 **Outputs**
 - A job's outputs are complete only when `outputs/_COMPLETE` exists.
 - The agent reports `SESSION_STATE_SUCCEEDED` only after writing it.
+- A job that failed, or was stopped with `checkpoint_first`, has what there was time to upload under `outputs/`, and never the marker (ADR 0091): its files can be downloaded, and are never taken for a finished job's.
 
 **Inputs** (ADR 0019, ADR 0022)
 - A template names its inputs (`model`, `data`); renters bring their own model, data and code, and we never supply a model.

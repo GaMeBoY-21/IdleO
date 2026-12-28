@@ -7,7 +7,8 @@
 //! written last. On resume it reads the `resume_from` checkpoint through the read grant and carries
 //! on from the time it records. At the end it writes `outputs/result.json`, naming the attempt and
 //! the checkpoint it resumed from, then `outputs/_COMPLETE`, and succeeds with exit code 0. Asked to stop,
-//! it writes one more checkpoint with the time so far and stops.
+//! it writes one more checkpoint with the time so far, saves `outputs/result.json` with no marker if the session ends there
+//! (ADR 0091; a simulated service has made nothing yet), and stops.
 //!
 //! It proves what the job saw (ADR 0019, ADR 0022): `result.json` has every staged input file's path, size and
 //! SHA-256, by input, each link input, every `SESSION_PARAM_*` variable from the spec, and, when there's a
@@ -211,6 +212,9 @@ async fn run(job: &Job, reports: &mpsc::UnboundedSender<Report>) -> Result<(), S
                 }
                 Err(ended) => return Err(ended),
             }
+            if kind.is_none() && stop_requested.borrow().is_some_and(|asked| asked.save_outputs) {
+                save_unfinished(job, reports, result(job, &seen, elapsed, seq + 1)).await?;
+            }
             return Err(Stop::Requested);
         }
         if elapsed >= next_checkpoint && elapsed < duration {
@@ -243,6 +247,19 @@ async fn run(job: &Job, reports: &mpsc::UnboundedSender<Report>) -> Result<(), S
     upload(job, &format!("{outputs}_COMPLETE"), manifest(&files)).await?;
     tracing::info!(session_id = %job.session_id, attempt = job.attempt, "the job finished and its outputs are uploaded");
     job.logs.line(format!("finished after {} ms; outputs uploaded", millis(elapsed)));
+    Ok(())
+}
+
+/// Saves `result.json` as it stands when the job was stopped, with no marker: it didn't finish.
+async fn save_unfinished(job: &Job, reports: &mpsc::UnboundedSender<Report>, result: Vec<u8>) -> Result<(), Stop> {
+    let _ = reports.send(Report::State(SessionState::Uploading));
+    match upload(job, &format!("{}outputs/result.json", job.attempt_prefix), result).await {
+        Ok(()) => job.logs.line("saved what was in the outputs folder (1 file)"),
+        Err(Stop::Failed { message, .. }) => {
+            tracing::warn!(session_id = %job.session_id, %message, "the outputs so far failed to upload; stopping anyway");
+        }
+        Err(ended) => return Err(ended),
+    }
     Ok(())
 }
 
@@ -500,7 +517,7 @@ mod tests {
 
     use super::*;
     use crate::logs::LogWriter;
-    use crate::runner::Fence;
+    use crate::runner::{Fence, StopAsk};
     use crate::storage::testing::MemoryStore;
 
     fn store(objects: &Arc<Mutex<BTreeMap<String, Vec<u8>>>>, prefix: &str, writable: bool) -> Arc<dyn ObjectStore> {
@@ -643,20 +660,22 @@ mod tests {
         let (reports, mut received) = mpsc::unbounded_channel();
         let running = tokio::spawn(DevRunner.run(job, reports));
         tokio::time::sleep(Duration::from_secs(7)).await;
-        stop.send(Some(Duration::from_secs(60))).unwrap();
+        stop.send(Some(StopAsk { grace: Duration::from_secs(60), save_outputs: true })).unwrap();
         running.await.unwrap();
 
         let mut all = Vec::new();
         while let Ok(report) = received.try_recv() {
             all.push(report);
         }
-        assert_eq!(all[all.len() - 3..], [Report::Checkpoint(1), Report::Checkpoint(2), Report::Stopped]);
+        let uploading = Report::State(SessionState::Uploading);
+        assert_eq!(all[all.len() - 4..], [Report::Checkpoint(1), Report::Checkpoint(2), uploading, Report::Stopped]);
         let objects = objects.lock().unwrap();
         let folder = format!("sessions/{session}/attempt-1/checkpoints/00000002/");
         assert!(objects.contains_key(&format!("{folder}_COMPLETE")));
         let state: State = serde_json::from_slice(&objects[&format!("{folder}state.json")]).unwrap();
         assert_eq!(state.elapsed_ms, 7_000, "the time actually run, not a whole interval");
-        assert!(!objects.keys().any(|key| key.contains("outputs/")));
+        let outputs: Vec<_> = objects.keys().filter(|key| key.contains("/outputs/")).collect();
+        assert_eq!(outputs, [&format!("sessions/{session}/attempt-1/outputs/result.json")], "saved, with no marker");
     }
 
     #[tokio::test(start_paused = true)]

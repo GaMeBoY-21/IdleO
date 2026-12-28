@@ -23,7 +23,7 @@ export function StopDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Stop this session?"
-      description="Charging ends when it stops. Outputs are only saved when a job finishes by itself, so what it has made so far is lost."
+      description="Charging ends when it stops. The job gets about a minute to finish up. Then what's in its outputs folder is saved, if there's time, and some of it may be unfinished."
       keep="Keep it running"
       confirm="Stop the session"
       onConfirm={onStop}

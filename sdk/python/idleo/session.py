@@ -118,7 +118,8 @@ class Session:
 
     @property
     def outputs(self) -> Outputs:
-        """What a completed session made: `outputs.list()` and `outputs.download(folder)`."""
+        """What an ended session made: `outputs.list()` and `outputs.download(folder)`. One that failed or was stopped
+        has what there was time to save."""
         return Outputs(self, self._transport)
 
     # Reading
@@ -223,7 +224,8 @@ class Session:
 
     def stop(self, checkpoint_first: bool = True) -> Session:
         """Stops a running session, giving the job about a minute to finish what it's doing unless told not to; you're
-        charged only for the minutes it ran. Outputs are only saved when a job finishes by itself."""
+        charged only for the minutes it ran. What's in its outputs folder is then saved, if there's time;
+        not when it's told not to wait."""
         body = StopRequest(checkpoint_first=checkpoint_first)
         self.data = self._transport.post(f"/v1/sessions/{self.id}/stop", SessionResponse, body)
         return self

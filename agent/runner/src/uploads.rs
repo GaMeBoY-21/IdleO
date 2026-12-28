@@ -4,7 +4,8 @@
 //! **Checkpoints.** A job writes a folder `checkpoints/<n>/` (n counts up) and, when it's complete, an empty `_DONE` file
 //! in it. [`Checkpoints::sweep`] uploads each finished folder to `{attempt}/checkpoints/{n:08}/` with the real `_COMPLETE`
 //! manifest (every file, its size and SHA-256) written last, reports it, and deletes older local checkpoints, keeping the
-//! last. **Outputs.** [`upload_outputs`] uploads everything in `outputs/` and then `outputs/_COMPLETE`.
+//! last. **Outputs.** [`upload_outputs`] uploads everything in `outputs/` and then `outputs/_COMPLETE`. A job that was stopped
+//! or failed has [`save_unfinished`] instead, which never writes the marker: what it had made isn't a finished job's.
 //!
 //! The folders are the job's, so everything is read through [`Tree`], which never follows a symlink; a link, a device or
 //! anything but a regular file in them is skipped and said so in a line for the renter's log. Files go up by
@@ -55,6 +56,31 @@ pub struct Uploaded {
     pub skipped: Vec<String>,
 }
 
+/// What's under a folder to upload.
+#[derive(Default)]
+struct Found {
+    /// Its regular files, each as its path in the tree and its path inside the folder.
+    files: Vec<(String, String)>,
+    /// The entries left out because they aren't, by their path inside the folder.
+    skipped: Vec<String>,
+}
+
+/// What's under `folder` to upload. The marker's name and the checkpoint's `_DONE` are in neither list.
+fn files_in(tree: &Tree, folder: &str) -> std::io::Result<Found> {
+    let Found { mut files, mut skipped } = Found::default();
+    for entry in tree.walk(folder)? {
+        let inside = entry.rel.strip_prefix(&format!("{folder}/")).unwrap_or(&entry.rel).to_owned();
+        match entry.kind {
+            Kind::Dir => {}
+            Kind::Other => skipped.push(inside),
+            Kind::File if inside == DONE || inside == COMPLETE => {}
+            Kind::File if !staging::valid_path(&inside) => skipped.push(inside),
+            Kind::File => files.push((entry.rel, inside)),
+        }
+    }
+    Ok(Found { files, skipped })
+}
+
 /// Uploads every regular file under `folder` (a path inside `tree`) to `{dest}{path inside folder}`, then `{dest}_COMPLETE`.
 /// The marker's name and the checkpoint's `_DONE` are never uploaded as files.
 ///
@@ -67,21 +93,12 @@ pub async fn upload_folder(
     dest: &str,
 ) -> Result<Uploaded, UploadError> {
     let local = |e: std::io::Error| UploadError::Local(format!("reading {folder} failed: {e}"));
+    let Found { files: found, skipped } = files_in(tree, folder).map_err(local)?;
     let mut files = Vec::new();
-    let mut skipped = Vec::new();
-    for entry in tree.walk(folder).map_err(local)? {
-        let inside = entry.rel.strip_prefix(&format!("{folder}/")).unwrap_or(&entry.rel).to_owned();
-        match entry.kind {
-            Kind::Dir => {}
-            Kind::Other => skipped.push(inside),
-            Kind::File if inside == DONE || inside == COMPLETE => {}
-            Kind::File if !staging::valid_path(&inside) => skipped.push(inside),
-            Kind::File => {
-                let file = tree.open_file(&entry.rel).map_err(local)?;
-                let uploaded = store.put_file(&format!("{dest}{inside}"), file).await?;
-                files.push(ManifestFile { path: inside, size: uploaded.size, sha256: Some(uploaded.sha256) });
-            }
-        }
+    for (rel, inside) in found {
+        let file = tree.open_file(&rel).map_err(local)?;
+        let uploaded = store.put_file(&format!("{dest}{inside}"), file).await?;
+        files.push(ManifestFile { path: inside, size: uploaded.size, sha256: Some(uploaded.sha256) });
     }
     let manifest = Manifest { files };
     store.put(&format!("{dest}{COMPLETE}"), manifest.to_bytes()).await?;
@@ -105,6 +122,71 @@ pub async fn upload_outputs(
         return Ok(Uploaded { manifest, skipped: Vec::new() });
     }
     upload_folder(store, &tree, "outputs", &format!("{attempt_prefix}outputs/")).await
+}
+
+/// What saving an unfinished job's outputs has done so far: true at any moment, since it may be cut short.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Unfinished {
+    /// Files saved, whole.
+    pub saved: usize,
+    /// Files not saved yet, or that couldn't be read, by path.
+    pub left: Vec<String>,
+}
+
+impl Unfinished {
+    /// The line for the renter's log; `why` is what cut it short, if something did.
+    #[must_use]
+    pub fn line(&self, why: &str) -> String {
+        const NAMED: usize = 10;
+        if self.saved == 0 && self.left.is_empty() {
+            return "there was nothing in the outputs folder to save".to_owned();
+        }
+        if self.left.is_empty() {
+            let files = if self.saved == 1 { "file" } else { "files" };
+            return format!("saved what was in the outputs folder ({} {files})", self.saved);
+        }
+        let more = self.left.len().saturating_sub(NAMED);
+        format!(
+            "saved {} of the {} files in the outputs folder{why}; not saved: {}{}",
+            self.saved,
+            self.saved + self.left.len(),
+            self.left.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", "),
+            if more > 0 { format!(" and {more} more") } else { String::new() }
+        )
+    }
+}
+
+/// Saves what a job that was stopped or failed had in `outputs/` (ADR 0091), the smallest files first, so that the most of
+/// them are saved if time runs out. Never writes `outputs/_COMPLETE`: the marker means the job finished. The caller may drop
+/// this at any moment; `done` then says what was saved.
+///
+/// # Errors
+/// If storage fails, which ends it: the files after it would fail too.
+pub async fn save_unfinished(
+    store: &dyn ObjectStore,
+    work: &Path,
+    attempt_prefix: &str,
+    done: &mut Unfinished,
+) -> Result<(), UploadError> {
+    let Ok(tree) = Tree::open(work) else { return Ok(()) };
+    let Ok(found) = files_in(&tree, "outputs") else { return Ok(()) };
+    let mut files: Vec<(u64, String, String)> = found
+        .files
+        .into_iter()
+        .map(|(rel, inside)| {
+            let size = tree.open_file(&rel).and_then(|file| file.metadata()).map_or(u64::MAX, |found| found.len());
+            (size, rel, inside)
+        })
+        .collect();
+    files.sort_unstable();
+    done.left = files.iter().map(|(_, _, inside)| inside.clone()).collect();
+    for (_, rel, inside) in files {
+        let Ok(file) = tree.open_file(&rel) else { continue };
+        store.put_file(&format!("{attempt_prefix}outputs/{inside}"), file).await?;
+        done.saved += 1;
+        done.left.retain(|path| *path != inside);
+    }
+    Ok(())
 }
 
 /// The checkpoints a job has finished and the runner has uploaded.

@@ -36,14 +36,14 @@ class _LinkExpired(Exception):
 
 
 class Outputs:
-    """`session.outputs`: what a completed session made."""
+    """`session.outputs`: what an ended session made."""
 
     def __init__(self, session: Session, transport: Transport) -> None:
         self._session = session
         self._transport = transport
 
     def list(self) -> builtins.list[Output]:
-        """The files, each with its size and a short-lived download link. Raises OutputsNotReady until it's complete."""
+        """The files, each with its size and a short-lived download link. Raises OutputsNotReady until it has ended."""
         return self._fetch().files
 
     def _fetch(self) -> OutputsResponse:

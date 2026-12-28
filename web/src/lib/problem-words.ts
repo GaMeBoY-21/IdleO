@@ -98,7 +98,7 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "account-under-review": "We're checking something about your account. This carries on once we have.",
   "session-not-cancellable": "This session has already started, so it can't be cancelled. Stop it instead.",
   "session-not-running": "This session isn't running any more, so there's nothing to stop.",
-  "outputs-not-ready": "The outputs aren't ready yet. You can download them once the session completes.",
+  "outputs-not-ready": "The outputs aren't ready yet. You can download them once the session ends.",
   "input-not-accepted":
     "This template doesn't take that kind of input. Choose the other kind, or leave it out.",
   "input-required":

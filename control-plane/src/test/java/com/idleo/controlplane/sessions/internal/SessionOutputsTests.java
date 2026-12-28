@@ -123,4 +123,32 @@ class SessionOutputsTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/v1/sessions/" + booked.sessionId() + "/outputs")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void aFailedSessionsRenterDownloadsWhatWasSavedOfItsOutputs() throws Exception {
+        var booked = bookings.bookAndAccept();
+        var envelope = booked.host().awaitStart(TestBookings.WAIT);
+        booked.host().ack(envelope);
+        report(booked, SessionStatus.newBuilder().setAttempt(1).setState(SessionState.SESSION_STATE_RUNNING));
+        try (var s3 = TestS3.as(envelope.getStartSession().getCredentials().getAttemptGrant())) {
+            TestS3.put(s3, "sessions/" + booked.sessionId() + "/attempt-1/outputs/so-far.csv", "1,2");
+        }
+        report(
+                booked,
+                SessionStatus.newBuilder()
+                        .setAttempt(1)
+                        .setState(SessionState.SESSION_STATE_FAILED)
+                        .setExitCode(1));
+        bookings.awaitState(booked.renter(), booked.sessionId(), "FAILED");
+
+        mvc.perform(get("/v1/sessions/" + booked.sessionId() + "/outputs")
+                        .header("Authorization", booked.renter().bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checkpoint").value(false))
+                .andExpect(jsonPath("$.files.length()").value(1))
+                .andExpect(jsonPath("$.files[0].path").value("so-far.csv"));
+        mvc.perform(get("/v1/sessions/" + booked.sessionId() + "/outputs")
+                        .header("Authorization", TestUsers.signUp(mvc).bearer()))
+                .andExpect(status().isNotFound());
+    }
 }

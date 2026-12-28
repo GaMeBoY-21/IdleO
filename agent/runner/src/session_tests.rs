@@ -179,12 +179,21 @@ async fn a_stop_gives_the_job_its_grace_uploads_what_it_saved_and_ends_stopped()
     let container = rig.machine.container().await;
     let work = rig.machine.scratch_of(&format!("{SESSION}-1")).join("work");
 
-    rig.registry.stop(SESSION, 1, 30).unwrap();
+    rig.registry.stop(SESSION, 1, 30, true).unwrap();
     std::fs::create_dir_all(work.join("checkpoints/1")).unwrap();
     std::fs::write(work.join("checkpoints/1/state.json"), b"{\"step\":7}").unwrap();
     std::fs::write(work.join("checkpoints/1/_DONE"), b"").unwrap();
+    std::fs::create_dir_all(work.join("outputs")).unwrap();
+    std::fs::write(work.join("outputs/adapter.bin"), [7; 10]).unwrap();
 
     assert_eq!(rig.ended(1).await, Ended::Stopped);
+    let outputs = rig.storage.under(&format!("{}outputs/", prefix(1)));
+    assert_eq!(
+        outputs.keys().collect::<Vec<_>>(),
+        [&format!("{}outputs/adapter.bin", prefix(1))],
+        "saved, with no marker"
+    );
+    assert!(rig.log_text(1).contains("saved what was in the outputs folder (1 file)"), "{}", rig.log_text(1));
     assert_eq!(container.signals(), ["TERM"], "asked nicely, and it left in time");
     let folder = format!("{}checkpoints/00000001/", prefix(1));
     assert_eq!(rig.storage.get(&format!("{folder}state.json")).unwrap(), b"{\"step\":7}");
@@ -201,7 +210,7 @@ async fn a_stop_while_the_container_is_starting_still_removes_it() {
     *rig.machine.start_takes.lock().unwrap() = Duration::from_millis(500);
     rig.registry.start(start(1)).unwrap();
     let container = rig.machine.container().await;
-    rig.registry.stop(SESSION, 1, 0).unwrap();
+    rig.registry.stop(SESSION, 1, 0, false).unwrap();
 
     assert_eq!(rig.ended(1).await, Ended::Stopped);
     assert!(container.removed.load(Ordering::SeqCst), "nothing is left running unwatched");
@@ -213,7 +222,7 @@ async fn a_job_that_ignores_sigterm_is_killed_when_its_grace_runs_out_and_a_grac
     *rig.machine.on_term.lock().unwrap() = OnTerm::Ignore;
     rig.registry.start(start(1)).unwrap();
     let slow = rig.machine.container().await;
-    rig.registry.stop(SESSION, 1, 1).unwrap();
+    rig.registry.stop(SESSION, 1, 1, false).unwrap();
     assert_eq!(rig.ended(1).await, Ended::Stopped);
     assert_eq!(slow.signals(), ["TERM", "KILL"]);
 
@@ -227,7 +236,7 @@ async fn a_job_that_ignores_sigterm_is_killed_when_its_grace_runs_out_and_a_grac
         tokio::time::sleep(TICK).await;
     }
     let quick = Arc::clone(&rig.machine.containers.lock().unwrap()[1]);
-    rig.registry.stop(SESSION, 2, 0).unwrap();
+    rig.registry.stop(SESSION, 2, 0, false).unwrap();
     assert_eq!(rig.ended(2).await, Ended::Stopped);
     assert_eq!(quick.signals(), ["KILL"], "no grace, no SIGTERM");
 }
@@ -244,6 +253,11 @@ async fn how_a_job_failed_is_told_apart_by_the_kernel_and_the_disk() {
         rig.registry.start(start(1)).unwrap();
         let container = rig.machine.container().await;
         container.oom.store(oom, Ordering::SeqCst);
+        let outputs = rig.machine.scratch_of(&format!("{SESSION}-1")).join("work/outputs");
+        std::fs::create_dir_all(&outputs).unwrap();
+        std::fs::write(outputs.join("so-far.csv"), b"1,2").unwrap();
+        // A job can't pass for one that finished by writing the marker itself.
+        std::fs::write(outputs.join("_COMPLETE"), b"{}").unwrap();
         container.finish(expected_exit);
 
         let ended = rig.ended(1).await;
@@ -254,7 +268,12 @@ async fn how_a_job_failed_is_told_apart_by_the_kernel_and_the_disk() {
             "{name}: {ended:?}"
         );
         assert!(container.removed.load(Ordering::SeqCst), "{name}: cleaned up");
-        assert!(rig.storage.keys().iter().all(|k| !k.contains("outputs/")), "{name}: a failed job uploads no outputs");
+        let outputs = rig.storage.under(&format!("{}outputs/", prefix(1)));
+        assert_eq!(
+            outputs.keys().collect::<Vec<_>>(),
+            [&format!("{}outputs/so-far.csv", prefix(1))],
+            "{name}: no marker"
+        );
     }
 }
 
@@ -656,7 +675,7 @@ async fn the_ended_attempt_is_held_until_the_agent_forgets_it_and_a_repeated_sta
     );
     rig.registry.forget(SESSION, 1).unwrap();
     assert_eq!(rig.registry.list().len(), 0);
-    assert!(rig.registry.stop(SESSION, 1, 5).is_err());
+    assert!(rig.registry.stop(SESSION, 1, 5, false).is_err());
 }
 
 #[tokio::test]

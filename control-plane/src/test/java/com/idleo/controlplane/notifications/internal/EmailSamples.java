@@ -50,7 +50,8 @@ class EmailSamples {
                 new Message(
                         "Stopped: your credit ran out",
                         "Fine-tune a model: your credit ran out, so it was stopped. It cost ₹9.60."
-                                + " Once you have more credit, run it again; it starts from the beginning.",
+                                + " Download what it had saved, if anything. Once you have more credit, run it again; it"
+                                + " starts from the beginning.",
                         "/session/?id=" + ID));
         samples.put(
                 NotificationKind.GPU_FREE,
@@ -64,7 +65,7 @@ class EmailSamples {
                 new Message(
                         "Your credit is running low",
                         "Fine-tune a model has under 10 minutes of credit left. When it runs out the session is stopped,"
-                                + " and outputs are only saved when a job finishes by itself.",
+                                + " and what's in its outputs folder is saved if there's time.",
                         "/session/?id=" + ID));
         samples.put(
                 NotificationKind.NO_HOST_FREE,

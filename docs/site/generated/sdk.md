@@ -228,7 +228,8 @@ until the session is settled and its log complete (a notebook also shows its sta
 ### `session.stop(checkpoint_first: bool = True) -> Session`
 
 Stops a running session, giving the job about a minute to finish what it's doing unless told not to; you're
-charged only for the minutes it ran. Outputs are only saved when a job finishes by itself.
+charged only for the minutes it ran. What's in its outputs folder is then saved, if there's time;
+not when it's told not to wait.
 
 ### `session.cancel() -> Session`
 
@@ -236,7 +237,8 @@ Cancels a session that hasn't started; nothing is charged.
 
 ### `session.outputs`
 
-What a completed session made: `outputs.list()` and `outputs.download(folder)`.
+What an ended session made: `outputs.list()` and `outputs.download(folder)`. One that failed or was stopped
+has what there was time to save.
 
 ### `session.rate(stars: int, comment: str | None = None, tags: list[str] | None = None) -> SessionRating`
 
@@ -256,11 +258,11 @@ We look into it and may give credit back.
 
 ## `Outputs`
 
-`session.outputs`: what a completed session made.
+`session.outputs`: what an ended session made.
 
 ### `session.outputs.list() -> list[Output]`
 
-The files, each with its size and a short-lived download link. Raises OutputsNotReady until it's complete.
+The files, each with its size and a short-lived download link. Raises OutputsNotReady until it has ended.
 
 ### `session.outputs.download(directory: str | Path, *, on_progress: Callable[[str, int, int], None] | None = None) -> list[Path]`
 

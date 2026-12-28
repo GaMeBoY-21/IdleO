@@ -45,10 +45,11 @@ use crate::lease_clock::LeaseClock;
 use crate::logs::{self, LogEvent, LogWriter};
 use crate::new_message_id;
 use crate::outbox::Outbox;
-use crate::runner::{Adopted, Fence, Job, Report, SessionRunner};
+use crate::runner::{Adopted, Fence, Job, Report, SessionRunner, StopAsk};
 use crate::staging;
 use crate::storage::{Grant, ObjectStore, S3Store};
 use crate::telemetry::GpuUsage;
+use jobcore::protocol::SAVE_OUTPUTS_FOR;
 
 /// What the supervisor learns from a runner task.
 #[derive(Debug)]
@@ -117,9 +118,9 @@ struct Attempt {
     /// Whole minutes already reported.
     minutes_reported: i32,
     /// Tells the runner to checkpoint and stop.
-    stop_signal: Option<watch::Sender<Option<Duration>>>,
-    /// A checkpoint-first stop under way: when its grace ends on the lease clock, and why it was asked.
-    stopping: Option<(Duration, String)>,
+    stop_signal: Option<watch::Sender<Option<StopAsk>>>,
+    /// A checkpoint-first stop under way.
+    stopping: Option<Stopping>,
     /// The job's storage, attempt and read, whose grants `RefreshCredentials` replaces.
     stores: Option<(Arc<S3Store>, Option<Arc<S3Store>>)>,
     /// The highest log chunk uploaded.
@@ -134,6 +135,17 @@ struct Attempt {
     folder: Option<PathBuf>,
     /// What the runner has said the job did since the last usage report (ADR 0038); `None` for a runner that says nothing.
     behaviour: Option<Behaviour>,
+}
+
+/// A checkpoint-first stop under way.
+#[derive(Debug, Clone)]
+struct Stopping {
+    /// When its grace ends, on the lease clock.
+    grace_end: Duration,
+    /// Why it was asked.
+    reason: String,
+    /// Whether the job's outputs are saved after it has stopped, which may go on past the grace, inside the lease.
+    save_outputs: bool,
 }
 
 /// What a job did, summed over the minutes the runner reported since the last usage report.
@@ -219,15 +231,18 @@ struct Queued {
 /// What the given GPUs did since the last call for them, as means (ADR 0038): utilisation and memory in percent, `PCIe` in KB/s.
 pub type Utilisation = Arc<dyn Fn(&[String]) -> GpuUsage + Send + Sync>;
 
-/// A live attempt's deadlines, read before acting on them: its session, lease end, runtime cap, and the
-/// grace end and reason of a stop under way.
-type LiveAttempt = (Uuid, Duration, Duration, Option<(Duration, String)>);
+/// A live attempt's deadlines, read before acting on them: its session, lease end, runtime cap, whether its job is over and
+/// being uploaded, and the stop under way.
+type LiveAttempt = (Uuid, Duration, Duration, bool, Option<Stopping>);
 
 /// One minute on the lease clock.
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// Why an attempt stopped when its owner took the machine back, on its STOPPED status.
 pub const OWNER_RETURNED: &str = "owner_returned";
+/// How much sooner than the supervisor's own deadline a runner is to kill a job, so that it's the runner that ends the job and
+/// can say it's saving the outputs before the supervisor would end the attempt.
+const KILL_MARGIN: Duration = Duration::from_secs(10);
 /// How long a job has to save its progress when the owner comes back or the app is uninstalled.
 pub const OWNER_STOP_GRACE: Duration = Duration::from_secs(120);
 
@@ -535,7 +550,8 @@ impl Supervisor {
 
     /// A `StopSession`: acked; a repeated `command_id` is acked and acted on once. With `checkpoint_first`,
     /// the runner is asked to write a last checkpoint and stop, and the attempt ends when it has, or when
-    /// the grace period runs out, whichever is first; without, it ends at once.
+    /// the grace period runs out, whichever is first; without, it ends at once. A job that's over by then has the rest of
+    /// its lease, which isn't renewed any more, for its outputs to be saved (ADR 0091).
     pub fn stop(&mut self, message_id: &str, stop: &StopSession) -> Option<OpenStreamRequest> {
         self.check_deadlines();
         let (Ok(session_id), false) = (Uuid::parse_str(&stop.session_id), stop.command_id.is_empty()) else {
@@ -555,11 +571,12 @@ impl Supervisor {
                 StopReason::Unspecified => "stopped",
             };
             if let Some(grace) = positive(stop.grace_period).filter(|_| stop.checkpoint_first) {
-                let deadline = self.clock.now() + grace;
+                let grace_end = self.clock.now() + grace;
                 if let Some(attempt) = self.attempts.get_mut(&session_id) {
-                    attempt.stopping = Some((deadline, reason.to_owned()));
+                    attempt.stopping = Some(Stopping { grace_end, reason: reason.to_owned(), save_outputs: true });
                     if let Some(signal) = &attempt.stop_signal {
-                        let _ = signal.send(Some(grace));
+                        let grace = grace.saturating_sub(KILL_MARGIN.min(grace / 2));
+                        let _ = signal.send(Some(StopAsk { grace, save_outputs: true }));
                     }
                 }
                 tracing::info!(%session_id, attempt = stop.attempt, reason, ?grace, "stopping an attempt after a checkpoint");
@@ -578,15 +595,16 @@ impl Supervisor {
     /// minutes after it. Returns how many attempts it began stopping; one already stopping is left as it is.
     pub fn owner_stop(&mut self, grace: Duration) -> usize {
         self.check_deadlines();
-        let deadline = self.clock.now() + grace;
+        let grace_end = self.clock.now() + grace;
         let mut stopping = 0;
         for (session_id, attempt) in &mut self.attempts {
             if !attempt.is_live() || attempt.stopping.is_some() {
                 continue;
             }
-            attempt.stopping = Some((deadline, OWNER_RETURNED.to_owned()));
+            // Its outputs aren't saved: the session goes on elsewhere, and the owner wants the machine and its connection.
+            attempt.stopping = Some(Stopping { grace_end, reason: OWNER_RETURNED.to_owned(), save_outputs: false });
             if let Some(signal) = &attempt.stop_signal {
-                let _ = signal.send(Some(grace));
+                let _ = signal.send(Some(StopAsk { grace, save_outputs: false }));
             }
             tracing::info!(%session_id, attempt = attempt.number, ?grace, "the owner is back: stopping after a checkpoint");
             stopping += 1;
@@ -739,9 +757,14 @@ impl Supervisor {
             .attempts
             .iter()
             .filter(|(_, attempt)| attempt.is_live())
-            .map(|(session_id, attempt)| (*session_id, attempt.deadline, attempt.runtime_cap, attempt.stopping.clone()))
+            .map(|(session_id, attempt)| {
+                let uploading = attempt.state == SessionState::Uploading;
+                (*session_id, attempt.deadline, attempt.runtime_cap, uploading, attempt.stopping.clone())
+            })
             .collect();
-        for (session_id, deadline, runtime_cap, stopping) in live {
+        for (session_id, deadline, runtime_cap, uploading, stopping) in live {
+            // The runner enforces the time limit and saves what the job made; this is for one that doesn't.
+            let runtime_cap = runtime_cap + if uploading { SAVE_OUTPUTS_FOR + KILL_MARGIN } else { KILL_MARGIN };
             if now >= deadline {
                 // Only the minutes that ended inside the lease; nothing after it, ever.
                 self.report_minutes(session_id, deadline);
@@ -755,9 +778,10 @@ impl Supervisor {
                     Some(("max_runtime_exceeded", "ran past max_runtime")),
                     None,
                 );
-            } else if let Some((grace_end, reason)) = stopping.filter(|(grace_end, _)| now >= *grace_end) {
+            } else if let Some(Stopping { reason, .. }) =
+                stopping.filter(|stop| now >= stop.grace_end && !(uploading && stop.save_outputs))
+            {
                 tracing::warn!(%session_id, "no checkpoint within the grace period; stopping anyway");
-                let _ = grace_end;
                 self.end(session_id, SessionState::Stopped, Some((&reason, stop_message(&reason))), None);
             } else {
                 self.report_minutes(session_id, now);
@@ -919,8 +943,7 @@ impl Supervisor {
             }
             Reported::Report(Report::Succeeded) => self.end(tagged.session_id, SessionState::Succeeded, None, Some(0)),
             Reported::Report(Report::Stopped) => {
-                let reason =
-                    attempt.stopping.as_ref().map_or_else(|| "stopped".to_owned(), |(_, reason)| reason.clone());
+                let reason = attempt.stopping.as_ref().map_or_else(|| "stopped".to_owned(), |stop| stop.reason.clone());
                 self.end(tagged.session_id, SessionState::Stopped, Some((&reason, stop_message(&reason))), None);
             }
             Reported::Report(Report::Failed { code, message, exit_code }) => {
@@ -1115,7 +1138,7 @@ mod tests {
     #[derive(Default)]
     struct FakeRunner {
         started: Mutex<Vec<(Fence, mpsc::UnboundedSender<Report>)>>,
-        stops: Mutex<Vec<watch::Receiver<Option<Duration>>>>,
+        stops: Mutex<Vec<watch::Receiver<Option<StopAsk>>>>,
     }
 
     impl SessionRunner for FakeRunner {
@@ -1746,6 +1769,34 @@ mod tests {
 
         assert!(!fence.is_up());
         assert_eq!(statuses(&setup.shared).pop().unwrap().state(), SessionState::Stopped);
+    }
+
+    /// The minutes it may take are the renter's, so they end with the lease, which isn't renewed after a stop.
+    #[tokio::test]
+    async fn a_stopped_jobs_outputs_are_saved_past_the_grace_but_never_past_the_lease() {
+        let mut setup = setup();
+        let session = Uuid::now_v7();
+        let mut message = start(session, 1, "c1");
+        message.lease_ttl = Some(seconds(100));
+        setup.shared.lock().start("m1", message, Duration::ZERO);
+        let (fence, reports) = setup.runner.started.lock().unwrap()[0].clone();
+        reports.send(Report::State(SessionState::Running)).unwrap();
+        settle(&mut setup).await;
+        setup.shared.lock().stop("m2", &stop_after_checkpoint(session, "s1"));
+        let asked = *setup.runner.stops.lock().unwrap()[0].borrow();
+        assert_eq!(asked, Some(StopAsk { grace: Duration::from_secs(50), save_outputs: true }));
+        reports.send(Report::State(SessionState::Uploading)).unwrap();
+        settle(&mut setup).await;
+
+        setup.clock.advance(Duration::from_secs(99));
+        setup.shared.lock().check_deadlines();
+        assert!(fence.is_up(), "past its grace, still saving");
+        setup.clock.advance(Duration::from_secs(1));
+        setup.shared.lock().check_deadlines();
+        settle(&mut setup).await;
+
+        assert!(!fence.is_up());
+        assert_eq!(statuses(&setup.shared).pop().unwrap().state(), SessionState::LeaseExpired);
     }
 
     #[tokio::test]

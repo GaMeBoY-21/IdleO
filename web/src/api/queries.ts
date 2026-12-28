@@ -230,11 +230,11 @@ export function useSession(id: string | null, poll = false) {
   });
 }
 
-/** A completed session's outputs; their links last 15 minutes, so they're refetched before that. */
-export function useOutputs(id: string, completed: boolean) {
+/** An ended session's outputs; their links last 15 minutes, so they're refetched before that. */
+export function useOutputs(id: string, ended: boolean) {
   return useQuery({
     queryKey: keys.outputs(id),
-    enabled: completed,
+    enabled: ended,
     queryFn: () => data(api.GET("/v1/sessions/{id}/outputs", { params: { path: { id } } })),
     staleTime: 10 * 60_000,
     refetchInterval: 10 * 60_000,

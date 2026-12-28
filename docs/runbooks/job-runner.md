@@ -22,7 +22,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 | `abuse_stopped` | The runner stopped the job for running a listed build or looking up a mining pool a second time | An admin's decision, not a fault: docs/runbooks/abuse.md. |
 | `invalid_input` | An input or a resume checkpoint couldn't be staged or used | The renter's, and the job's own words say how. If every input of every renter fails, look at storage. |
 | `out_of_memory`, `scratch_full`, `timed_out` | A limit the template set was reached | Not a fault; the renter chooses more memory, less disk use or more time. If a template's limits are wrong, change the catalog. |
-| `outputs_upload_failed` | The job finished but its outputs couldn't be saved | Storage or the laptop's connection. The renter is not charged for it as a fault of theirs. |
+| `outputs_upload_failed` | The job finished by itself but its outputs couldn't be saved (one that failed or was stopped keeps its own ending, and its log says what was and wasn't saved, ADR 0091) | Storage or the laptop's connection. The renter is not charged for it as a fault of theirs. |
 | `runner_failed`, `bad_request`, `unsupported_version` | The runner or the agent broke the protocol | A bug or a half-finished update. The agent and the runner are compatible within a protocol version; `hello` says each one's. Update the laptop. |
 | `lease_expired` | The agent stopped renewing: the runner stopped the job on its own clock | The laptop went offline or asleep. Not a fault; the session resumes from its last checkpoint elsewhere. |
 

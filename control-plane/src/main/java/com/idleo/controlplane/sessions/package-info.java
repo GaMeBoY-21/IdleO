@@ -39,8 +39,8 @@
  *       closing once settled.
  *   <li>{@code GET /v1/sessions/{id}/logs}: the job's output in chunks, by attempt and seq.
  *   <li>{@code POST /v1/sessions/{id}/cancel}, {@code POST /v1/sessions/{id}/stop}: as before (ADRs 0015, 0017).
- *   <li>{@code GET /v1/sessions/{id}/outputs}: a COMPLETED session's output files, each with a pre-signed
- *       download link valid for 15 minutes (ADR 0016).
+ *   <li>{@code GET /v1/sessions/{id}/outputs}: a COMPLETED or FAILED session's output files, each with a pre-signed
+ *       download link valid for 15 minutes (ADR 0016); one that failed or was stopped has what could be saved (ADR 0091).
  * </ul>
  *
  * <p>The admin console (ADR 0027): {@code GET /admin/v1/sessions} (by id, renter, host, state and when booked) and

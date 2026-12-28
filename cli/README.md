@@ -144,7 +144,7 @@ $ idleo status 01a12ffa-824c-7565-8c16-74ed14ef1c3d
 $ idleo logs 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # the whole log so far
 $ idleo logs 01a12ffa-824c-7565-8c16-74ed14ef1c3d -f       # and carry on until it ends
 $ idleo watch 01a12ffa-824c-7565-8c16-74ed14ef1c3d         # state changes, no logs
-$ idleo stop 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # gives the job about a minute; --no-checkpoint to stop at once
+$ idleo stop 01a12ffa-824c-7565-8c16-74ed14ef1c3d          # gives the job about a minute, then saves its outputs; --no-checkpoint to stop at once
 $ idleo rate 01a12ffa-824c-7565-8c16-74ed14ef1c3d 5        # once it has ended; --comment for a few words, --tag fast for a quick tag
 $ idleo report 01a12ffa-824c-7565-8c16-74ed14ef1c3d --reason slow --details "half the usual speed"
 $ idleo reports                                           # what we did about each
@@ -161,6 +161,8 @@ $ idleo cancel 01a12ffa-824c-7565-8c16-74ed14ef1c3d        # one that hasn't sta
 $ idleo outputs 01a12ffa-824c-7565-8c16-74ed14ef1c3d
 $ idleo outputs 01a12ffa-824c-7565-8c16-74ed14ef1c3d --download ./out
 ```
+
+A session that failed or was stopped has what there was time to save.
 
 A download that was part-way carries on from where it stopped (a `.idleo-part` file becomes the file once it's whole), and a file that's already whole isn't fetched again.
 

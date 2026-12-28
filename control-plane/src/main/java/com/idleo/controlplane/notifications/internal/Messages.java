@@ -87,7 +87,7 @@ class Messages {
         return new Message(
                 "Your credit is running low",
                 service(session) + " has under 10 minutes of credit left. When it runs out the session is stopped,"
-                        + " and outputs are only saved when a job finishes by itself.",
+                        + " and what's in its outputs folder is saved if there's time.",
                 sessionLink(session.sessionId()));
     }
 

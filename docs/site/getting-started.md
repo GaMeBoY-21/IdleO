@@ -37,7 +37,7 @@ You also choose what happens if its laptop goes offline while your job runs: mov
 
 ## 5. Follow it, then download
 
-The session screen shows its state, the time it has run, what it has cost so far against the cap, and its logs. When your job finishes, download its outputs and, if you like, **Run again** with the same setup. **Stop session** ends it early and stops the charging; outputs are only saved when a job finishes by itself. [When a session ends](/docs/when-a-session-ends/) says what each ending costs.
+The session screen shows its state, the time it has run, what it has cost so far against the cap, and its logs. When your job finishes, download its outputs and, if you like, **Run again** with the same setup. **Stop session** ends it early: your job gets about a minute to finish up, then what's in its outputs folder is saved, if there's time, and the charging stops. [When a session ends](/docs/when-a-session-ends/) says what each ending costs.
 
 If something went wrong, you can report a problem with a session within 7 days of its end; a person reads it and may refund part or all of what you paid.
 

@@ -448,7 +448,7 @@ public enum Problem {
             "outputs-not-ready",
             HttpStatus.CONFLICT,
             "Outputs not ready",
-            "Outputs can be downloaded once the session is COMPLETED."),
+            "Outputs can be downloaded once the session is COMPLETED or FAILED."),
 
     // Inputs, uploads and streams.
     INPUT_NOT_ACCEPTED(

@@ -50,11 +50,11 @@
     },
     "credit_exhausted": {
       "sentence": "Your credit ran out, so it was stopped.",
-      "next": "Once you have more credit, run it again; it starts from the beginning."
+      "next": "Download what it had saved, if anything. Once you have more credit, run it again; it starts from the beginning."
     },
     "max_spend_reached": {
       "sentence": "It reached your spending cap, so it was stopped.",
-      "next": "Run it again with a higher budget if it needs longer; it starts from the beginning."
+      "next": "Download what it had saved, if anything. Run it again with a higher budget if it needs longer; it starts from the beginning."
     },
     "abuse_stopped": {
       "sentence": "This session was stopped because it ran software that isn't allowed on IdleO.",
@@ -134,7 +134,7 @@
     },
     "timed_out": {
       "sentence": "The job reached the longest time you allowed.",
-      "next": "Run it again with a longer time if it needs it; it starts from the beginning."
+      "next": "Download what it had saved, if anything. Run it again with a longer time if it needs it; it starts from the beginning."
     },
     "lease_expired": {
       "sentence": "The job was stopped because its host lost touch with us.",
@@ -154,7 +154,7 @@
     },
     "max_runtime_exceeded": {
       "sentence": "The job reached the longest time you allowed.",
-      "next": "Run it again with a longer time if it needs it; it starts from the beginning."
+      "next": "Download what it had saved, if anything. Run it again with a longer time if it needs it; it starts from the beginning."
     }
   },
   "exit": {

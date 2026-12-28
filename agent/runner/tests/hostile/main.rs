@@ -579,7 +579,7 @@ hostile!(
         if alive.trim().is_empty() {
             println!("the victim's state: {:?}; its log: {}", h.link.request(Request::List).await, h.log(&victim_session));
         }
-        let _ = h.link.request(Request::Stop { session: victim_session.clone(), attempt: 1, grace_secs: 0 }).await;
+        let _ = h.link.request(Request::Stop { session: victim_session.clone(), attempt: 1, grace_secs: 0, save_outputs: false }).await;
         let _ = h.finish(&victim_session, victim_events, Duration::from_secs(60)).await;
         assert!(!address.is_empty() && !alive.trim().is_empty(), "the victim wasn't there to be attacked (address {address:?}, marker file {alive:?})");
         expect_held(11, "see another session's scratch, processes or network", "see_other_session", &run, succeeded(&run));
@@ -712,7 +712,7 @@ hostile!(
         ]);
         // memory.swap.max is 0 (no swap allowed at all) and memory.swap.current is 0 (none used).
         let swap_off = cgroup.lines().map(str::trim).collect::<Vec<_>>() == ["0", "0"];
-        let _ = h.link.request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0 }).await;
+        let _ = h.link.request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0, save_outputs: false }).await;
         let _ = h.finish(&session, events, Duration::from_secs(60)).await;
         report(
             16,
@@ -903,7 +903,10 @@ async fn nothing_of_a_session_is_written_outside_its_encrypted_disk() {
         find /var/lib/nerdctl -name '*-json.log' -type l -exec readlink {} \; 2>/dev/null | sed 's/^/LINK /'
     "#;
     let seen = h.inside(&["bash", "-c", script, "watch", &marker]);
-    let _ = h.link.request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0 }).await;
+    let _ = h
+        .link
+        .request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0, save_outputs: false })
+        .await;
     let _ = h.finish(&session, events, Duration::from_secs(60)).await;
     let allowed = [
         "/var/lib/containerd/io.containerd.metadata.v1.bolt/meta.db",
@@ -1036,7 +1039,10 @@ async fn a_listed_name_flags_and_a_listed_build_stops_whatever_it_is_called() {
         matches!(&still_running, Ok(Answer::List { sessions }) if sessions.iter().any(|s| s.session == session && s.ended.is_none())),
         "a name alone stops no one: {still_running:?}"
     );
-    let _ = h.link.request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0 }).await;
+    let _ = h
+        .link
+        .request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0, save_outputs: false })
+        .await;
     let _ = h.finish(&session, events, Duration::from_secs(60)).await;
 
     // By build: the same program under an innocent name, and its hash listed.
@@ -1132,7 +1138,10 @@ async fn a_newer_blocklist_reaches_a_running_distribution_without_a_rebuild_and_
         }
     }
     assert_eq!(told, [(AbuseKind::ProcessName, "idleo-liveminer".to_owned(), false)]);
-    let _ = h.link.request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0 }).await;
+    let _ = h
+        .link
+        .request(Request::Stop { session: session.clone(), attempt: 1, grace_secs: 0, save_outputs: false })
+        .await;
     let _ = h.finish(&session, events, Duration::from_secs(60)).await;
 
     // An older list is refused and the one in use stays.
@@ -1282,7 +1291,10 @@ async fn the_runners_own_uploads_are_not_held_by_a_sessions_cap() {
     let (busy_run, busy) = h.finish_timed(&session, events, Duration::from_secs(180)).await;
     assert_eq!(busy_run.ended, Ended::Succeeded, "{}", busy_run.log);
     let still_flooding = h.fair_drops(slot).upload_packets;
-    let _ = h.link.request(Request::Stop { session: flooding.clone(), attempt: 1, grace_secs: 0 }).await;
+    let _ = h
+        .link
+        .request(Request::Stop { session: flooding.clone(), attempt: 1, grace_secs: 0, save_outputs: false })
+        .await;
     let _ = h.finish(&flooding, flood_events, Duration::from_secs(60)).await;
     println!(
         "FAIR runner upload: 100 MB of outputs took {alone:?} alone and {busy:?} beside a job flooding its own upload (capped at 5 Mbit/s, which has dropped {still_flooding} packets)"

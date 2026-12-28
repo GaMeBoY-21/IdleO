@@ -128,6 +128,10 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+/// The longest an attempt that failed or ran out of time may spend saving what's in its outputs folder (ADR 0091): the renter
+/// pays for those minutes, so a full disk of leftovers can't cost them hours. One that was stopped has only its lease.
+pub const SAVE_OUTPUTS_FOR: std::time::Duration = std::time::Duration::from_mins(5);
+
 /// What the agent asks of the runner.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -146,6 +150,10 @@ pub enum Request {
         attempt: i32,
         /// How long the job has to save progress; 0 kills it at once.
         grace_secs: u32,
+        /// Whether what's in its outputs folder is saved once it has stopped: the session ends here. Not when it goes on
+        /// elsewhere (its owner came back), nor for a stop at once. An agent from before this never asks.
+        #[serde(default)]
+        save_outputs: bool,
     },
     /// The lease was renewed: the attempt may run `ttl_secs` more from now. With nobody to renew it, the runner stops it.
     Lease {
@@ -796,7 +804,10 @@ mod tests {
             Frame::request(1, Request::Hello),
             Frame::request(2, Request::List),
             Frame::request(3, Request::Start(Box::new(start()))),
-            Frame::request(4, Request::Stop { session: "s".to_owned(), attempt: 1, grace_secs: 120 }),
+            Frame::request(
+                4,
+                Request::Stop { session: "s".to_owned(), attempt: 1, grace_secs: 120, save_outputs: true },
+            ),
             Frame::request(5, Request::Lease { session: "s".to_owned(), attempt: 1, ttl_secs: 120 }),
             Frame::request(6, Request::Pull { image: "r/i@sha256:1".to_owned() }),
             Frame::request(9, Request::CancelPulls),
@@ -902,7 +913,7 @@ mod tests {
         let line = r#"{"v":1,"request":{"id":4,"req":{"type":"stop","session":"s","attempt":1,"grace_secs":5,"reason":"new"}}}"#;
         assert!(matches!(
             Frame::decode(line).unwrap().body,
-            Body::Request { req: Request::Stop { grace_secs: 5, .. }, .. }
+            Body::Request { req: Request::Stop { grace_secs: 5, save_outputs: false, .. }, .. }
         ));
     }
 }

@@ -38,7 +38,7 @@ Everything comes as environment variables and folders, so your code reads them l
 | --- | --- |
 | A parameter you set in the form | `SESSION_PARAM_<NAME>` (upper case): `SESSION_PARAM_COMMAND`, `SESSION_PARAM_EPOCHS`. Always a string. Never put secrets in a parameter. |
 | An input folder or file (upload or link) | The folder `SESSION_INPUT_<NAME>_DIR` (upper case name), read-only, with the paths you uploaded kept. For a service with a `code` input, it is `SESSION_INPUT_CODE_DIR`; the Run-your-code service copies it to `/work/code` and runs your command there. |
-| Where to put what you want back | `SESSION_OUTPUT_DIR` (`/work/outputs`). When your code finishes with exit code 0, everything in it is uploaded and listed under the session's outputs. If it fails or is stopped, nothing in it is. |
+| Where to put what you want back | `SESSION_OUTPUT_DIR` (`/work/outputs`). When your code finishes with exit code 0, everything in it is uploaded and listed under the session's outputs. If it fails or is stopped, what's in it by then is uploaded, as far as there's time. |
 | Where to save progress | `SESSION_CHECKPOINT_DIR` (`/work/checkpoints`). See below. |
 | The progress to carry on from, if this is a later attempt | `SESSION_RESUME_DIR`, unset on a first attempt. |
 | How often to save | `SESSION_CHECKPOINT_INTERVAL`, in seconds. |
@@ -50,7 +50,7 @@ Your logs are what your code prints, standard output and standard error. They sh
 Your session can stop for reasons you didn't choose: you press Stop, the host's owner comes back to their laptop, the laptop goes offline, or your budget runs out. What happens next depends on which:
 
 - **The laptop was lost** (its owner came back, or it went offline): the same session moves to another GPU, unless you chose to stop. If your job saved a checkpoint, it starts there with it, and you don't pay for minutes after it. **If it saved none, it starts again from the beginning**, and the first try costs nothing.
-- **You pressed Stop, or your credit or budget ran out:** the session ends. It isn't started again, and a new session starts from the beginning.
+- **You pressed Stop, or your credit or budget ran out:** the session ends. What's in its outputs folder is saved, as far as there's time. It isn't started again, and a new session starts from the beginning.
 
 This works only for jobs that save checkpoints. Fine-tune does it by itself. Your own code, and your own image, have to do it as below.
 
@@ -58,7 +58,7 @@ To use that:
 
 1. Every few minutes (and at least every `SESSION_CHECKPOINT_INTERVAL` seconds), write a folder `SESSION_CHECKPOINT_DIR/<n>/` with whatever you need to carry on, with `n` going up (1, 2, 3 …). When it is complete, create an empty file `_DONE` inside it. A checkpoint without `_DONE` is ignored, so a crash halfway through writing one never counts.
 2. At the start, if `SESSION_RESUME_DIR` is set, load from it instead of starting again. It holds the newest complete checkpoint of the last attempt, as you wrote it.
-3. When you are asked to stop, your code gets **SIGTERM** and a short time (about a minute) to finish. Save a last checkpoint and exit with 0. A job that ignores it is stopped hard after that time, and loses what it hadn't saved.
+3. When you are asked to stop, your code gets **SIGTERM** and a short time (about a minute) to finish. Save a last checkpoint, put anything you want to keep in the outputs folder, and exit with 0. A job that ignores it is stopped hard after that time, and loses what it hadn't saved.
 
 A checkpoint counts only once it has been copied to our storage. The folders are kept for 7 days after the session. You can download the last one only if the laptop was lost and you had chosen to stop. A checkpoint can be as large as you need, within the scratch disk, but a very large one takes time to copy, so keep the interval sensible.
 
@@ -101,12 +101,14 @@ out.mkdir(parents=True, exist_ok=True)
 
 | Your code | The session |
 | --- | --- |
-| Exits 0 | Completed. Your outputs are uploaded. |
-| Exits with an error, or crashes | Ends with "The job stopped with an error", and the last lines of your log. Its outputs aren't uploaded. |
+| Exits 0 | Completed. All your outputs are uploaded. |
+| Exits with an error, or crashes | Ends with "The job stopped with an error", and the last lines of your log. |
 | Exits with 2 after writing `/work/idleo-failure.json` = `{"code":"invalid_input","message":"…"}` | Ends with your message, in one plain line, instead of a bare exit code. Use it when what you were given is wrong ("the data file has no `text` field"). It is the only code your file can set. |
 | Uses more memory than you chose | Ends with "Ran out of memory". Ask for a larger GPU class, or less memory per step. |
 | Fills the scratch disk | Ends with "Ran out of disk space in /work". |
 | Runs past its maximum time | Ends with "Reached the longest time you allowed". |
+
+In every row but the first, what's in the outputs folder when your code ends is uploaded too, the smallest files first, for up to 5 minutes. Those minutes are charged. So write results as you go, not only at the end, and write a big file under another name outside the folder first, then move it in: a file your code was still writing is uploaded cut off.
 
 You're charged for the minutes your job ran, in every row here, up to the spending cap you set. A minute counts when both the app on the laptop and our server saw it; that's how time is agreed, not proof of what the GPU worked out. [When a session ends](/docs/when-a-session-ends/) lists what each ending costs and what comes back.
 

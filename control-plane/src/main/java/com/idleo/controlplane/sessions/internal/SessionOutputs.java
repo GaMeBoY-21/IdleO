@@ -8,9 +8,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * A completed session's outputs for its renter (ADR 0016): the files the successful attempt wrote under
+ * An ended session's outputs for its renter (ADR 0016): the files its last attempt wrote under
  * {@code outputs/}, each with a short-lived pre-signed download link. Pre-signed links are right here: each
- * is a single-object download for the renter, unlike the agent's scoped uploads.
+ * is a single-object download for the renter, unlike the agent's scoped uploads. A job that failed or was stopped has what
+ * its laptop could save of them (ADR 0091), which may be nothing.
  */
 @Component
 class SessionOutputs {
@@ -43,16 +44,16 @@ class SessionOutputs {
     record Outputs(UUID sessionId, int attempt, Instant linksExpireAt, List<Output> files, boolean checkpoint) {}
 
     /**
-     * The outputs of the renter's session; 404 if it isn't theirs, 409 unless it's COMPLETED. One that lost its laptop and was
-     * to stop gives what it had saved instead, while its checkpoints are kept (7 days).
+     * The outputs of the renter's session; 404 if it isn't theirs, 409 unless it's COMPLETED or FAILED. One that lost its
+     * laptop and was to stop gives what it had saved instead, while its checkpoints are kept (7 days).
      */
     Outputs of(UUID renterId, UUID sessionId) {
         var session = sessions.owned(renterId, sessionId);
         boolean stoppedWithItsLaptop = HostLosses.LOST_AND_STOPPED.equals(session.errorCode());
-        if (session.state() != SessionState.COMPLETED && !stoppedWithItsLaptop) {
+        if (session.state() != SessionState.COMPLETED && session.state() != SessionState.FAILED) {
             throw ApiProblem.of(
                     Problem.OUTPUTS_NOT_READY,
-                    "Outputs can be downloaded once the session is COMPLETED; it's " + session.state() + ".");
+                    "Outputs can be downloaded once the session is COMPLETED or FAILED; it's " + session.state() + ".");
         }
         var prefix = stoppedWithItsLaptop
                 ? checkpoints

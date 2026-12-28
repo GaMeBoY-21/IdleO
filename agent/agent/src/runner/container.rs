@@ -29,7 +29,7 @@ use jobcore::protocol::{
 use tokio::sync::{broadcast, mpsc, watch};
 use uuid::Uuid;
 
-use super::{Adopted, Fence, Job, Report, SessionRunner, Watching};
+use super::{Adopted, Fence, Job, Report, SessionRunner, StopAsk, Watching};
 
 /// The runner's own path in the distribution.
 pub const RUNNER_PATH: &str = "/usr/local/bin/idleo-runner";
@@ -507,7 +507,12 @@ struct StopOnDrop {
 impl Drop for StopOnDrop {
     fn drop(&mut self) {
         if !self.over {
-            self.link.notify(Request::Stop { session: self.session.clone(), attempt: self.attempt, grace_secs: 0 });
+            self.link.notify(Request::Stop {
+                session: self.session.clone(),
+                attempt: self.attempt,
+                grace_secs: 0,
+                save_outputs: false,
+            });
         }
     }
 }
@@ -520,7 +525,7 @@ async fn follow(
     session: String,
     attempt: i32,
     reports: mpsc::UnboundedSender<Report>,
-    mut stop_requested: watch::Receiver<Option<Duration>>,
+    mut stop_requested: watch::Receiver<Option<StopAsk>>,
     fence: Fence,
 ) {
     let mut guard = StopOnDrop { link: link.clone(), session: session.clone(), attempt, over: false };
@@ -548,10 +553,10 @@ async fn follow(
             changed = stop_requested.changed(), if !stopping => {
                 let asked = if changed.is_ok() { *stop_requested.borrow() } else { None };
                 {
-                    if let Some(grace) = asked {
+                    if let Some(StopAsk { grace, save_outputs }) = asked {
                         stopping = true;
                         let grace_secs = u32::try_from(grace.as_secs()).unwrap_or(u32::MAX);
-                        let request = Request::Stop { session: session.clone(), attempt, grace_secs };
+                        let request = Request::Stop { session: session.clone(), attempt, grace_secs, save_outputs };
                         if let Err(failure) = link.request(request).await {
                             tracing::warn!(%failure, "the runner couldn't be asked to stop; the supervisor's deadline will end the attempt");
                         }
@@ -845,7 +850,7 @@ mod tests {
         }
     }
 
-    fn job() -> (Job, watch::Sender<Option<Duration>>, Fence) {
+    fn job() -> (Job, watch::Sender<Option<StopAsk>>, Fence) {
         let (stop, stop_requested) = watch::channel(None);
         let fence = Fence::new();
         let job = Job {
@@ -1078,10 +1083,10 @@ mod tests {
         let running = tokio::spawn(runner.run(job, reports));
         runner_side.wait_for("the start", |seen| seen.iter().any(|r| matches!(r, Request::Start(_)))).await;
 
-        stop.send(Some(Duration::from_secs(120))).unwrap();
+        stop.send(Some(StopAsk { grace: Duration::from_secs(120), save_outputs: true })).unwrap();
         runner_side
             .wait_for("the stop", |seen| {
-                seen.iter().any(|r| matches!(r, Request::Stop { grace_secs: 120, attempt: 1, .. }))
+                seen.iter().any(|r| matches!(r, Request::Stop { grace_secs: 120, attempt: 1, save_outputs: true, .. }))
             })
             .await;
         runner_side.event(Event::Exited { ended: Ended::Stopped });

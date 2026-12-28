@@ -23,7 +23,7 @@ When you rent a GPU we set aside up to 30 minutes of its price from your credit.
 
 ## What is the spending cap?
 
-The most a session may cost you, shown before you rent. When it is reached, the session is stopped. Outputs are only saved when a job finishes by itself, so leave some room. A session never takes your credit below zero.
+The most a session may cost you, shown before you rent. When it is reached, the session is stopped. What's in its outputs folder is saved if there's time, but the job isn't finished, so leave some room. A session never takes your credit below zero.
 
 ## What if the host's laptop goes offline?
 

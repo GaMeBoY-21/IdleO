@@ -3,12 +3,13 @@
 //! An attempt goes: check the sandbox's rules, pull the image if it isn't there, make the scratch disk, stage the inputs
 //! and the checkpoint to resume from into it, start the container, and then watch it: a log pump turns its output into
 //! the renter's live log, a sweeper uploads each checkpoint the job finishes, and a loop enforces the stop, the lease and
-//! `max_runtime`. When the job exits its outputs go up, the logs are flushed, the container and the scratch disk are
+//! `max_runtime`. When the job exits its outputs go up (what there is of them, if it failed), the logs are flushed, the container and the scratch disk are
 //! deleted whatever happened, and only then is the end reported, so an `Exited` event always comes after everything the
 //! attempt will ever upload.
 //!
 //! **Stopping.** SIGTERM, then the job has the grace the agent gave (0 kills it at once) to save a checkpoint and exit;
-//! the sweeper uploads what it finishes meanwhile; then SIGKILL, a last sweep of what's finished, and `Stopped`.
+//! the sweeper uploads what it finishes meanwhile; then SIGKILL, a last sweep of what's finished, and `Stopped`. When the
+//! session ends with the stop, what's in the job's outputs folder is saved first, while the lease lasts (ADR 0091).
 //! **The lease.** The agent renews it every 30 s ([`Registry::lease`]); with nobody renewing, the attempt is killed when
 //! it lapses, even if the agent is gone, and ends `lease_expired`. **`max_runtime`** is enforced here too.
 //!
@@ -25,8 +26,8 @@ use agent_proto::v1::InputRef;
 use jobcore::lease_clock::LeaseClock;
 use jobcore::logs::{self, LogEvent, LogWriter};
 use jobcore::protocol::{
-    AgentNotes, Answer, Check, Ended, Event, Failure, Frame, HelloAnswer, Outcome, Phase, Refresh, SessionInfo, Start,
-    code,
+    AgentNotes, Answer, Check, Ended, Event, Failure, Frame, HelloAnswer, Outcome, Phase, Refresh, SAVE_OUTPUTS_FOR,
+    SessionInfo, Start, code,
 };
 use jobcore::staging;
 use jobcore::storage::ObjectStore;
@@ -44,6 +45,8 @@ pub const TICK: Duration = Duration::from_secs(1);
 const MAX_LINE: usize = 16 * 1024;
 /// How long the log pump has to drain a job's last output once it has exited.
 const DRAIN: Duration = Duration::from_secs(3);
+/// How long before the lease ends an attempt stops saving, so that its log and its end are still told in time.
+const LEASE_MARGIN: Duration = Duration::from_secs(10);
 /// Below this much free space on the scratch disk, a job that failed is said to have filled it.
 const FULL_BELOW: u64 = 1024 * 1024;
 
@@ -66,7 +69,7 @@ pub struct Entry {
     session: String,
     attempt: i32,
     state: Mutex<State>,
-    stop: watch::Sender<Option<u32>>,
+    stop: watch::Sender<Option<Asked>>,
     refresh: Mutex<Option<Refresher>>,
 }
 
@@ -125,10 +128,18 @@ impl Emitter {
     }
 }
 
+/// A stop as the agent asked for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Asked {
+    grace_secs: u32,
+    /// Whether what's in the outputs folder is saved: the session ends with this stop.
+    save_outputs: bool,
+}
+
 /// Why an attempt was interrupted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Interrupt {
-    Stop(u32),
+    Stop(Asked),
     LeaseLapsed,
     TimedOut,
     /// The runner stopped the job for software no renter may run here (ADR 0038).
@@ -139,7 +150,7 @@ enum Interrupt {
 struct Watch {
     entry: Arc<Entry>,
     clock: Arc<dyn LeaseClock>,
-    stop: watch::Receiver<Option<u32>>,
+    stop: watch::Receiver<Option<Asked>>,
     tick: Duration,
 }
 
@@ -175,6 +186,21 @@ impl Watch {
         loop {
             if let Some(lapse @ (Interrupt::LeaseLapsed | Interrupt::TimedOut)) = self.check() {
                 return lapse;
+            }
+            tokio::time::sleep(self.tick).await;
+        }
+    }
+
+    /// Returns when an attempt whose job is over must stop saving: [`SAVE_OUTPUTS_FOR`] from now, just before its lease ends,
+    /// or once it's told to stop without saving (its owner is back), so that how it ended is told before the agent gives up
+    /// on it and the session starts again elsewhere.
+    async fn saving_ends(&self) {
+        let until = self.clock.now() + SAVE_OUTPUTS_FOR;
+        loop {
+            let now = self.clock.now();
+            let told_to_stop = self.stop.borrow().is_some_and(|asked| !asked.save_outputs);
+            if told_to_stop || now >= until || now + LEASE_MARGIN >= self.entry.state().lease_deadline {
+                return;
             }
             tokio::time::sleep(self.tick).await;
         }
@@ -341,17 +367,17 @@ impl Registry {
         Ok(())
     }
 
-    /// Asks an attempt to stop: SIGTERM, then `grace_secs` to save and exit, then SIGKILL. A repeated stop keeps the first's
-    /// grace.
+    /// Asks an attempt to stop: SIGTERM, then `grace_secs` to save and exit, then SIGKILL; then, with `save_outputs`, what's in
+    /// its outputs folder is saved while the lease lasts. A repeated stop keeps the first's.
     ///
     /// # Errors
     /// If there's no such attempt.
-    pub fn stop(&self, session: &str, attempt: i32, grace_secs: u32) -> Result<(), Failure> {
+    pub fn stop(&self, session: &str, attempt: i32, grace_secs: u32, save_outputs: bool) -> Result<(), Failure> {
         let entry = self.entry(session, attempt)?;
         entry.stop.send_if_modified(|stop| {
             let first = stop.is_none();
             if first {
-                *stop = Some(grace_secs);
+                *stop = Some(Asked { grace_secs, save_outputs });
             }
             first
         });
@@ -463,7 +489,9 @@ impl Registry {
             Request::Hello => Outcome::Ok(Answer::Hello(self.hello().await)),
             Request::List => Outcome::Ok(Answer::List { sessions: self.list() }),
             Request::Start(start) => done(self.start(*start)),
-            Request::Stop { session, attempt, grace_secs } => done(self.stop(&session, attempt, grace_secs)),
+            Request::Stop { session, attempt, grace_secs, save_outputs } => {
+                done(self.stop(&session, attempt, grace_secs, save_outputs))
+            }
             Request::Lease { session, attempt, ttl_secs } => done(self.lease(&session, attempt, ttl_secs)),
             Request::Refresh(refresh) => done(self.refresh(&refresh)),
             Request::Pull { image } => done(self.pull(&image).await),
@@ -848,7 +876,7 @@ impl Registry {
                     }
                 } => {
                     match interrupt {
-                        Interrupt::Stop(grace) => {
+                        Interrupt::Stop(Asked { grace_secs: grace, .. }) => {
                             cause = Some(interrupt);
                             log.line("the job was asked to stop: saving its progress");
                             if grace == 0 {
@@ -875,6 +903,11 @@ impl Registry {
                 }
             }
         };
+        let saves = saves_outputs(cause);
+        if saves {
+            // Said at once: from here the agent's deadlines leave the job, which is over, for the saving, which has its own.
+            emitter.phase(Phase::Uploading);
+        }
         let oom = container.oom_killed().await;
         if container.looked_elsewhere() {
             log.line(
@@ -886,9 +919,13 @@ impl Registry {
             let _ = tokio::time::timeout(DRAIN, pump).await;
         }
         let _ = sweeping.send(true);
+        if saves && !(cause.is_none() && exited.code == 0) {
+            // The session ends here, so its outputs come before a checkpoint still going up, which starts over after them.
+            sweeper.abort();
+        }
         let _ = sweeper.await;
 
-        self.conclude(emitter, start, attempt_store, scratch, log, &checkpoints, cause, exited.code, oom).await
+        self.conclude(emitter, watch, start, attempt_store, scratch, log, &checkpoints, cause, exited.code, oom).await
     }
 
     /// Tells the control plane what the judge made of a signal (an `Event::Abuse`), and says whether the session is to be
@@ -913,12 +950,35 @@ impl Registry {
         stopped
     }
 
-    /// Decides how a job that has exited and been removed ended: what it finished is uploaded (the job is dead, so nothing
-    /// changes under the upload), then, with no stop, lapse or time limit to blame, its exit code and the kernel's say.
+    /// Uploads the checkpoints a job that's over had finished: it's dead, so they can no longer change under the upload.
+    async fn last_checkpoints(
+        emitter: &Emitter,
+        start: &Start,
+        attempt_store: &Arc<dyn ObjectStore>,
+        scratch: &Scratch,
+        log: &LogWriter,
+        checkpoints: &tokio::sync::Mutex<Checkpoints>,
+    ) {
+        let mut checkpoints = checkpoints.lock().await;
+        let emitter = emitter.clone();
+        match checkpoints
+            .sweep(attempt_store.as_ref(), &scratch.work, &start.attempt_prefix, move |seq| emitter.checkpoint(seq))
+            .await
+        {
+            Ok(lines) => lines.iter().for_each(|line| log.line(line)),
+            Err(why) => log.line(format!("a checkpoint couldn't be saved: {why}")),
+        }
+    }
+
+    /// Decides how a job that has exited and been removed ended, and uploads what it left (the job is dead, so nothing
+    /// changes under the upload): all of it from one that finished, and from one that failed, ran out of time or was stopped
+    /// for good, what there is time for (ADR 0091). With no stop, lapse or time limit to blame, its exit code and the kernel
+    /// say how it ended.
     #[allow(clippy::too_many_arguments)] // The facts of one ended job, gathered by `watch_job`.
     async fn conclude(
         &self,
         emitter: &Emitter,
+        watch: &Watch,
         start: &Start,
         attempt_store: &Arc<dyn ObjectStore>,
         scratch: &Scratch,
@@ -929,28 +989,12 @@ impl Registry {
         oom: bool,
     ) -> Ended {
         // Nothing is saved from a lapsed lease or a session stopped for software no renter may run here.
-        let lapsed = matches!(cause, Some(Interrupt::LeaseLapsed | Interrupt::Abuse));
-        if !lapsed {
-            // The job is dead, so what it finished can no longer change under the upload.
-            let mut checkpoints = checkpoints.lock().await;
-            let emitter = emitter.clone();
-            match checkpoints
-                .sweep(attempt_store.as_ref(), &scratch.work, &start.attempt_prefix, move |seq| emitter.checkpoint(seq))
-                .await
-            {
-                Ok(lines) => lines.iter().for_each(|line| log.line(line)),
-                Err(why) => log.line(format!("a checkpoint couldn't be saved: {why}")),
-            }
+        if let Some(lapsed @ (Interrupt::LeaseLapsed | Interrupt::Abuse)) = cause {
+            return interrupted(lapsed);
         }
-        match cause {
-            Some(Interrupt::LeaseLapsed) => return interrupted(Interrupt::LeaseLapsed),
-            Some(Interrupt::Abuse) => return interrupted(Interrupt::Abuse),
-            Some(Interrupt::TimedOut) => return interrupted(Interrupt::TimedOut),
-            Some(Interrupt::Stop(_)) => return Ended::Stopped,
-            None => {}
-        }
-        if exit_code == 0 {
-            emitter.phase(Phase::Uploading);
+        let last_checkpoints = Self::last_checkpoints(emitter, start, attempt_store, scratch, log, checkpoints);
+        if cause.is_none() && exit_code == 0 {
+            last_checkpoints.await;
             return match uploads::upload_outputs(attempt_store.as_ref(), &scratch.work, &start.attempt_prefix).await {
                 Ok(uploaded) => {
                     for path in &uploaded.skipped {
@@ -962,6 +1006,37 @@ impl Registry {
                 Err(why) => failed(code::OUTPUTS_UPLOAD_FAILED, why.to_string()),
             };
         }
+        if !saves_outputs(cause) {
+            // The session goes on elsewhere from its last checkpoint, or was to stop at once.
+            last_checkpoints.await;
+            return cause.map_or(Ended::Stopped, interrupted);
+        }
+        let ended = match cause {
+            Some(interrupt) => interrupted(interrupt),
+            None => self.why_failed(scratch, exit_code, oom),
+        };
+        let mut unfinished = uploads::Unfinished::default();
+        let mut told = false;
+        let saving = async {
+            let result =
+                uploads::save_unfinished(attempt_store.as_ref(), &scratch.work, &start.attempt_prefix, &mut unfinished)
+                    .await;
+            log.line(unfinished.line(if result.is_err() { " before storage failed" } else { "" }));
+            told = true;
+            last_checkpoints.await;
+        };
+        tokio::select! {
+            () = saving => {}
+            () = watch.saving_ends() => {}
+        }
+        if !told {
+            log.line(unfinished.line(" before time ran out"));
+        }
+        ended
+    }
+
+    /// How a job that ended by itself, and not with 0, failed: the kernel's say, its own about its input, its disk, its code.
+    fn why_failed(&self, scratch: &Scratch, exit_code: i32, oom: bool) -> Ended {
         if oom {
             return Ended::Failed {
                 code: code::OUT_OF_MEMORY.to_owned(),
@@ -984,6 +1059,16 @@ impl Registry {
             message: format!("the job exited with code {exit_code}"),
             exit_code: Some(exit_code),
         }
+    }
+}
+
+/// Whether what's in a job's outputs folder is saved, by what interrupted it: not when its lease lapsed or it ran software no
+/// renter may run here, and after a stop only if the agent asked.
+fn saves_outputs(cause: Option<Interrupt>) -> bool {
+    match cause {
+        None | Some(Interrupt::TimedOut) => true,
+        Some(Interrupt::Stop(asked)) => asked.save_outputs,
+        Some(Interrupt::LeaseLapsed | Interrupt::Abuse) => false,
     }
 }
 

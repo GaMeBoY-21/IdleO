@@ -54,6 +54,14 @@ class SessionStorage {
                 .map(object -> object.lastModified());
     }
 
+    /** Whether anything is under {@code prefix}. */
+    boolean anyUnder(String prefix) {
+        return !s3.listObjectsV2(request ->
+                        request.bucket(properties.bucket()).prefix(prefix).maxKeys(1))
+                .contents()
+                .isEmpty();
+    }
+
     List<StoredObject> list(String prefix) {
         var objects = new ArrayList<StoredObject>();
         for (var page : s3.listObjectsV2Paginator(
