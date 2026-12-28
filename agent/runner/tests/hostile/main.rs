@@ -1582,6 +1582,7 @@ const HOLDS: &str = r#"
     nerdctl --namespace idleo ps --all --quiet --no-trunc | sed 's/^/container /'
     grep -l 'nerdctl-[0-9a-f]*\.scope' /proc/[0-9]*/cgroup 2>/dev/null | sed 's/^/process /'
     awk '$2 ~ "^/var/lib/idleo/mnt/" { print "mount " $2 }' /proc/mounts
+    find /run/idleo/secrets -mindepth 1 -maxdepth 1 2>/dev/null | sed 's/^/secret /'
     losetup -a | grep /var/lib/idleo/scratch/ | sed 's/^/loop device /'
     cat /sys/block/dm-*/dm/name 2>/dev/null | grep '^idleo-' | sed 's/^/encrypted disk /'
     find /var/lib/idleo/scratch /var/lib/idleo/mnt -mindepth 1 -maxdepth 1 2>/dev/null | sed 's/^/scratch file /'
@@ -1592,7 +1593,7 @@ const HOLDS: &str = r#"
     find /run/idleo/pull -type f 2>/dev/null | sed 's/^/registry login /'
     find /var/lib/idleo/own-images -type f 2>/dev/null | sed 's/^/note of an image /'
     nerdctl --namespace idleo images --format '{{.Name}}' | grep -F -- "$1" | sed 's/^/image /'
-    secret='HOSTILE-''\(ACCESS\|SECRET\|SESSION\|REGISTRY\)-''\(KEY\|TOKEN\)'
+    secret='HOSTILE-''\(ACCESS\|SECRET\|SESSION\|REGISTRY\|RENTER\)-''\(KEY\|TOKEN\)'
     encoded="$(printf 'renter:HOSTILE-REGISTRY-''TOKEN' | base64)"
     # The pattern comes from a pipe: as an argument, grep would find it in its own.
     keys() { printf '%s\n%s\n' "$secret" "$encoded"; }
@@ -1603,6 +1604,33 @@ const HOLDS: &str = r#"
 impl Harness {
     fn holds(&self) -> Vec<String> {
         self.inside(&["bash", "-c", HOLDS, "holds", &self.image]).lines().map(str::to_owned).collect()
+    }
+
+    /// A session that has one of each thing a session can leave.
+    fn start_holding_everything(&self, ending: &str, session: &str) -> Start {
+        let mut job = Job::new("hold_everything");
+        let then = match ending {
+            "finished" => "finish",
+            "failed" => "fail",
+            _ => "wait",
+        };
+        job.env.insert("SESSION_PARAM_THEN".to_owned(), then.to_owned());
+        job.secrets = vec![JobSecret {
+            name: "HELD".to_owned(),
+            value: concat!("HOSTILE-RENTER", "-TOKEN").to_owned(),
+            variable: false,
+        }];
+        let mut start = self.start(&job, session, 1);
+        start.spec.own_image = true;
+        start.spec.entrypoint = ["python3", "-u", "/opt/hostile/hostile.py"].map(str::to_owned).to_vec();
+        start.registry = Some(jobcore::protocol::RegistryLogin {
+            username: "renter".to_owned(),
+            token: "HOSTILE-REGISTRY-TOKEN".to_owned(),
+        });
+        if ending == "lease lapsed" {
+            start.lease_ttl_secs = 30;
+        }
+        start
     }
 
     async fn answers_again(&self) {
@@ -1632,8 +1660,8 @@ impl Harness {
     }
 }
 
-/// Not an attack: however a session ends, it leaves nothing (ADR 0093). A renter's own image from a registry with a login, a site
-/// open in the firewall, a detached process and files on its disk, ended six ways: it finishes, it's stopped, it fails, its lease
+/// Not an attack: however a session ends, it leaves nothing (ADR 0093). A renter's own image from a registry with a login, a secret
+/// of theirs, a site open in the firewall, a detached process and files on its disk, ended six ways: it finishes, it's stopped, it fails, its lease
 /// lapses, the runner is killed, the whole distribution is cut off. Each time there's no process, container, mount, loop device,
 /// encrypted disk, scratch file, network interface, address, firewall entry, limit, image, storage key or registry login left, and the
 /// runner's own check agrees. The GPU it marks as used stays marked through all of it, and no session gets the GPU until its
@@ -1649,25 +1677,9 @@ async fn a_session_leaves_nothing_however_it_ends() {
     assert!(clean.iter().all(before), "something was left before it began: {clean:#?}");
     let mut wrong = Vec::new();
     for ending in ["finished", "stopped", "failed", "lease lapsed", "runner killed", "distribution restarted"] {
-        let mut job = Job::new("hold_everything");
-        let then = match ending {
-            "finished" => "finish",
-            "failed" => "fail",
-            _ => "wait",
-        };
-        job.env.insert("SESSION_PARAM_THEN".to_owned(), then.to_owned());
         let session = uuid::Uuid::now_v7().to_string();
         let events = h.link.events();
-        let mut start = h.start(&job, &session, 1);
-        start.spec.own_image = true;
-        start.spec.entrypoint = ["python3", "-u", "/opt/hostile/hostile.py"].map(str::to_owned).to_vec();
-        start.registry = Some(jobcore::protocol::RegistryLogin {
-            username: "renter".to_owned(),
-            token: "HOSTILE-REGISTRY-TOKEN".to_owned(),
-        });
-        if ending == "lease lapsed" {
-            start.lease_ttl_secs = 30;
-        }
+        let start = h.start_holding_everything(ending, &session);
         h.link.request(Request::Start(Box::new(start))).await.expect("the runner takes the start");
         for _ in 0..120 {
             if h.log(&session).contains("HOLDING") {
@@ -1685,6 +1697,7 @@ async fn a_session_leaves_nothing_however_it_ends() {
             "address",
             "open site",
             "limit",
+            "secret",
             "image",
         ] {
             assert!(
@@ -1713,7 +1726,8 @@ async fn a_session_leaves_nothing_however_it_ends() {
             }
             _ => {
                 if ending == "stopped" {
-                    let stop = Request::Stop { session: session.clone(), attempt: 1, grace_secs: 2 };
+                    let stop =
+                        Request::Stop { session: session.clone(), attempt: 1, grace_secs: 2, save_outputs: true };
                     h.link.request(stop).await.expect("the runner takes the stop");
                 }
                 let run = h.finish(&session, events, Duration::from_secs(120)).await;
