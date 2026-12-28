@@ -100,7 +100,7 @@ templates:
     service: fine-tune
     name: Fine-tune your model
     description: Bring your model and your examples; you get back a LoRA adapter for your model, trained with QLoRA.
-    image: ghcr.io/gameboy-21/idleo-pytorch@sha256:ea4c3c067ee0594fd1e18adc9973107ee3e39d0d354f68c4b297bece6dc26272
+    image: ghcr.io/gameboy-21/idleo-pytorch@sha256:bbc10fa6e95e787251bc9d4c02fcdac4750d3067b14c52665e72555b57d14d9d
     args: ["/opt/idleo/finetune.py"]
     # 8 GB on purpose (ADR 0085): its batches were never measured on less, and it uses half precision, which
     # the GTX 16 cards (6 GB at most) get wrong.
@@ -179,7 +179,7 @@ templates:
     service: run-code
     name: Run your Python project
     description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.
-    image: ghcr.io/gameboy-21/idleo-pytorch@sha256:ea4c3c067ee0594fd1e18adc9973107ee3e39d0d354f68c4b297bece6dc26272
+    image: ghcr.io/gameboy-21/idleo-pytorch@sha256:bbc10fa6e95e787251bc9d4c02fcdac4750d3067b14c52665e72555b57d14d9d
     args: ["/opt/idleo/run.sh"]
     min_vram_mb: 4000
     typical_runtime: 30m
