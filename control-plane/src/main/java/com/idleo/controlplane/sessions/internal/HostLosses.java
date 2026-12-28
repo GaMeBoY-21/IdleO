@@ -41,6 +41,8 @@ class HostLosses implements SessionReconciliation {
     private static final Logger log = LoggerFactory.getLogger(HostLosses.class);
     private static final int BATCH = 50;
     static final String DAMAGED = "resume_checkpoint_damaged";
+
+    private static final String NOT_DOWNLOADED = "resume_checkpoint_missing";
     /** A job that couldn't carry on from what it saved, twice, or had nothing older to carry on from. */
     static final String RESUME_FAILED = "resume_failed";
     /** A job that saved nothing and may not start again, when its laptop is lost. */
@@ -52,7 +54,7 @@ class HostLosses implements SessionReconciliation {
 
     /** Failures of a job carrying on that may be its checkpoint's doing; {@link #DAMAGED} certainly is. */
     private static final List<String> RESUME_FAILURES =
-            List.of("job_failed", "out_of_memory", "oom_killed", "resume_checkpoint_missing", DAMAGED);
+            List.of("job_failed", "out_of_memory", "oom_killed", NOT_DOWNLOADED, DAMAGED);
 
     /** How long after it started running a failure still counts as one at its start. */
     private static final Duration AT_ITS_START = Duration.ofMinutes(10);
@@ -171,7 +173,8 @@ class HostLosses implements SessionReconciliation {
      * A job that failed at its start on the checkpoint it was carrying on from tries once from the one before it, and
      * one whose checkpoint was damaged carries on from the one before it, whenever there is one (ADR 0095). The failed
      * try's minutes are given back, as a lost attempt's are. Never a loop: one retry a session, a damaged checkpoint
-     * is set aside for good, and the limit on lost attempts holds.
+     * is set aside for good, and the limit on lost attempts holds. A checkpoint the laptop couldn't download is whole as
+     * far as anyone knows, so it isn't set aside: the one retry takes it again.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     ResumeFailure resumeFailed(UUID sessionId, String code) {
@@ -212,7 +215,9 @@ class HostLosses implements SessionReconciliation {
                 .param("reason", RESUME_FAILED)
                 .query(Boolean.class)
                 .single();
-        checkpoints.setAside(sessionId, resumed.attempt(), resumed.seq(), damaged ? "damaged" : RESUME_FAILED);
+        if (!NOT_DOWNLOADED.equals(code)) {
+            checkpoints.setAside(sessionId, resumed.attempt(), resumed.seq(), damaged ? "damaged" : RESUME_FAILED);
+        }
         if ((!damaged && retried)
                 || session.attempt() >= maxLostAttempts
                 || (!session.choice().mayStartAgain() && !checkpoints.any(sessionId, session.attempt() - 1))) {
