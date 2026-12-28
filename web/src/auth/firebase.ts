@@ -8,6 +8,7 @@ import {
   signOut,
 } from "firebase/auth";
 import { config } from "@/config";
+import { savedIdToken } from "./firebase-saved";
 import {
   AuthError,
   type AuthAdapter,
@@ -24,7 +25,7 @@ import {
  * import the Firebase SDK.
  *
  * The SDK keeps the session where it keeps it (IndexedDB) and refreshes ID tokens itself; our code never stores a
- * token. The popup and email code loads only when someone signs in, so the signed-in screens don't carry it.
+ * token, and reads the saved one only while the SDK is still starting (firebase-saved.ts). The popup and email code loads only when someone signs in, so the signed-in screens don't carry it.
  */
 
 /**
@@ -113,6 +114,14 @@ export function createFirebaseAdapter(): AuthAdapter {
         : Promise.reject(new AuthError("unknown"));
     },
     async getIdToken(forceRefresh) {
+      // While the SDK is still finding out who's here, the token it saved will do (firebase-saved.ts). A forced refresh
+      // is the SDK's own, after the API refused what was sent.
+      if (!forceRefresh && !auth.currentUser) {
+        const saved = await savedIdToken(config.firebase.apiKey);
+        if (saved) {
+          return saved;
+        }
+      }
       // The saved sign-in is read from IndexedDB after the page starts; until then there's no current user even for
       // someone signed in, and a request made meanwhile would sign them out as expired.
       await auth.authStateReady();
