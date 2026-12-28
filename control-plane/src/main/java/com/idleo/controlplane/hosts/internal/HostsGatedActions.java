@@ -24,6 +24,23 @@ class HostsGatedActions {
                         UUID.fromString(run.params().get("id").asString()), run.reason(), run.actor()));
     }
 
+    /** Marking a version of the app (ADR 0094), or taking the mark off: reviewed, and it never waits out a cooling-off. */
+    @Bean
+    Approvals.GatedAction markVersion(AgentVersionMarks marks) {
+        return Approvals.action(
+                AdminAgentVersionsController.MARK,
+                AdminPermission.VERSIONS_MARK,
+                Approvals.Cooling.NONE,
+                params -> AgentVersionMarks.words(
+                        params.get("id").asString(), params.get("mark").asString()),
+                run -> marks.mark(
+                        run.params().get("id").asString(),
+                        AgentVersionMarks.Mark.of(run.params().get("mark").asString()),
+                        run.params().get("hostMessage").asString(),
+                        run.reason(),
+                        run.actor()));
+    }
+
     /** Widening a rollout (ADR 0056): like running a kill switch again, it never waits out a cooling-off. */
     @Bean
     Approvals.GatedAction widenRollout(AgentRollouts rollouts) {

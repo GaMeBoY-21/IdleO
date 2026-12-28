@@ -293,12 +293,13 @@ class Messages {
                 sessions == 1 ? sessionLink(sessionId) + "#outputs" : "/sessions/");
     }
 
-    /** A machine whose app is too old to take work and has no update coming to it. */
-    Message updateNeeded(String machineName, UUID hostId) {
+    /** A machine that takes no new work because of its app's version (ADR 0094), and {@code why}. */
+    Message updateNeeded(String machineName, UUID hostId, @Nullable String why) {
         return new Message(
                         machineName + " needs an update",
-                        "Its IdleO app is too old to take new work, and it couldn't update itself. Download IdleO again and"
-                                + " run it on that laptop; it stays linked to your account.",
+                        (why == null ? "Its IdleO app is too old to take new work." : why)
+                                + " If it doesn't update itself, download IdleO again and run it on that laptop; it stays"
+                                + " linked to your account.",
                         "/laptop/?id=" + hostId)
                 .onHostSite();
     }

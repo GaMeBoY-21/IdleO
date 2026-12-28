@@ -104,6 +104,7 @@ class ConsoleListsTests {
             Map.entry("/admin/v1/markets/{country}", "one country, with what it needs to open"),
             Map.entry("/admin/v1/fleet/summary", "counts, at most twenty of each kind"),
             Map.entry("/admin/v1/rollouts", "the last twenty releases"),
+            Map.entry("/admin/v1/agent-versions", "the newest fifty versions of the app"),
             Map.entry("/admin/v1/hosts/{id}", "one record"),
             Map.entry("/admin/v1/hosts/{id}/history", "a record's fixed-window chart"),
             Map.entry("/admin/v1/hosts/{id}/presence", "a record's 90 days kept, at most 500 changes"),

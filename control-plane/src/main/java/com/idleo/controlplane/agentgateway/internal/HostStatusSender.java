@@ -2,13 +2,14 @@ package com.idleo.controlplane.agentgateway.internal;
 
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
-import com.idleo.controlplane.SemanticVersion;
 import com.idleo.controlplane.agentgateway.AgentCommands;
 import com.idleo.controlplane.agentgateway.HostUpdateNeeded;
 import com.idleo.controlplane.billing.HostEarnings;
 import com.idleo.controlplane.billing.HostEarningsChanged;
 import com.idleo.controlplane.hosts.AgentReleaseCached;
 import com.idleo.controlplane.hosts.AgentReleases;
+import com.idleo.controlplane.hosts.AgentVersions;
+import com.idleo.controlplane.hosts.AgentVersionsChanged;
 import com.idleo.controlplane.hosts.BlocklistCached;
 import com.idleo.controlplane.hosts.Blocklists;
 import com.idleo.controlplane.hosts.HostAgentRequests;
@@ -25,6 +26,7 @@ import gpu.agent.v1.Host.HostStatus;
 import gpu.agent.v1.Host.PayoutSent;
 import gpu.agent.v1.Host.RecentJob;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.slf4j.Logger;
@@ -34,6 +36,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -71,7 +75,7 @@ class HostStatusSender {
     private final ConnectedAgents connected;
     private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
-    private final String minimumAgentVersion;
+    private final AgentVersions versions;
 
     HostStatusSender(
             HostAgentRequests hosts,
@@ -84,9 +88,9 @@ class HostStatusSender {
             ConnectedAgents connected,
             PlatformTransactionManager transactionManager,
             ApplicationEventPublisher events,
-            AgentGatewayProperties properties) {
+            AgentVersions versions) {
         this.events = events;
-        this.minimumAgentVersion = properties.minimumAgentVersion();
+        this.versions = versions;
         this.hosts = hosts;
         this.earnings = earnings;
         this.work = work;
@@ -102,20 +106,47 @@ class HostStatusSender {
     void welcomed(UUID hostId, String agentVersion, AgentStream.HeldLists held) {
         transactions.executeWithoutResult(status -> {
             queueStatus(hostId);
-            boolean updating = queueUpdate(hostId, agentVersion);
-            if (!updating && tooOld(agentVersion)) {
-                events.publishEvent(new HostUpdateNeeded(hostId, minimumAgentVersion));
-            }
+            tell(hostId, agentVersion, queueUpdate(hostId, agentVersion));
             queueBlocklist(hostId, held.blocklist());
             queueMinimums(hostId, held.minimums());
         });
     }
 
-    private boolean tooOld(String agentVersion) {
-        var oldest = SemanticVersion.parse(minimumAgentVersion).orElseThrow();
-        return SemanticVersion.parse(agentVersion)
-                .map(version -> version.compareTo(oldest) < 0)
-                .orElse(false);
+    /** Tells the owner when the host takes no jobs: always for a blocked version, else when no update is coming. */
+    private void tell(UUID hostId, String agentVersion, boolean updating) {
+        var standing = versions.of(agentVersion);
+        if (standing.state() == AgentVersions.State.BLOCKED || !standing.state().takesJobs() && !updating) {
+            events.publishEvent(new HostUpdateNeeded(
+                    hostId, agentVersion, standing.state().name().toLowerCase(Locale.ROOT), standing.notice()));
+        }
+    }
+
+    /** A version was marked or unmarked (ADR 0094): the laptops connected here hear where they stand now. */
+    @EventListener
+    void on(AgentVersionsChanged event) {
+        // Once it is committed, so what's read is what was marked.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                for (var hostId : connected.hostIds()) {
+                    var stream = connected.get(hostId);
+                    if (stream == null) {
+                        continue;
+                    }
+                    try {
+                        transactions.executeWithoutResult(status -> {
+                            queueStatus(hostId);
+                            boolean updating = queueUpdate(hostId, stream.agentVersion());
+                            if (stream.agentVersion().equals(event.version())) {
+                                tell(hostId, stream.agentVersion(), updating);
+                            }
+                        });
+                    } catch (RuntimeException e) {
+                        log.warn("Couldn't tell host {} where version {} stands", hostId, event.version(), e);
+                    }
+                }
+            }
+        });
     }
 
     /** The host rolled a version back: an update it hasn't received yet isn't sent any more. */
@@ -261,6 +292,7 @@ class HostStatusSender {
             message.setPausedUntil(
                     Timestamp.newBuilder().setSeconds(until.getEpochSecond()).setNanos(until.getNano()));
         }
+        versions.ofHost(hostId).map(AgentVersions.Standing::notice).ifPresent(message::setUpdateNotice);
         commands.replace(hostId, HOST_STATUS, OpenStreamResponse.newBuilder().setHostStatus(message));
     }
 

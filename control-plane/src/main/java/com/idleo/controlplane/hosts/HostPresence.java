@@ -26,10 +26,9 @@ public interface HostPresence {
      * A live agent's stream, for its owner's view of the machine.
      *
      * @param since when the stream opened
-     * @param updateRequired the agent is older than the oldest release the control plane supports
      * @param mirroredNetwork its WSL is on mirrored networking, so it takes no new session until its owner changes it back
      */
-    record Connection(Instant since, boolean updateRequired, boolean mirroredNetwork) {}
+    record Connection(Instant since, boolean mirroredNetwork) {}
 
     /** The live streams among {@code hostIds}; a host with none isn't in the map. Empty when presence can't be read. */
     Map<UUID, Connection> connections(Collection<UUID> hostIds);

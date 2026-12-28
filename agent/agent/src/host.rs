@@ -111,6 +111,9 @@ pub enum Leaving {
     Done,
 }
 
+/// The most of the control plane's update notice the window shows.
+const NOTICE_CHARS: usize = 400;
+
 #[allow(clippy::struct_excessive_bools)] // Facts about the machine, each its own, not mode flags.
 struct Inner {
     availability: Availability,
@@ -156,6 +159,7 @@ struct Inner {
     updated_to: Option<String>,
     /// The owner's other Linux apps, as the last self-test found them.
     other_linux: Vec<String>,
+    update_notice: Option<String>,
     update: UpdatePhase,
     outbox: Vec<Pending>,
     leaving: Leaving,
@@ -245,6 +249,7 @@ impl Host {
             disk_used_percent: None,
             updated_to: None,
             other_linux: OtherLinux::load(&data_dir).names,
+            update_notice: None,
             update: UpdatePhase::Idle,
             outbox: Vec::new(),
             leaving: Leaving::No,
@@ -431,6 +436,7 @@ impl Host {
             version: crate::AGENT_VERSION.to_owned(),
             updated_to: inner.updated_to.clone(),
             other_linux: inner.other_linux.clone(),
+            update_notice: inner.update_notice.clone(),
         }
     }
 
@@ -631,6 +637,9 @@ impl Host {
         inner.earned_today = Some(status.earned_today_paise);
         inner.earning_now = status.earning_now_paise;
         inner.currency.clone_from(&status.currency);
+        // Shown as it is, so only as much of it as a sentence or two needs.
+        inner.update_notice =
+            status.update_notice.as_deref().map(|notice| notice.chars().take(NOTICE_CHARS).collect::<String>());
         let now = OffsetDateTime::now_utc();
         inner.server_seen_at = Some(now);
         let earnings = Earnings {

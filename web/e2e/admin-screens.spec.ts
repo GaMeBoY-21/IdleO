@@ -1092,6 +1092,10 @@ test.describe("the console", () => {
         asked.push(request.postDataJSON());
         return { json: admin.approvals.requests[0], status: 202 };
       },
+      "/admin/v1/agent-versions/0.3.9/mark": (_call, request) => {
+        asked.push(request.postDataJSON());
+        return { json: admin.approvals.requests[0], status: 202 };
+      },
     });
     const rollouts = adminTable(page, "rollouts");
     await expect(rollouts).toContainText(words("paused by itself"));
@@ -1112,6 +1116,23 @@ test.describe("the console", () => {
       { reason: "crashes on the new driver" },
       { reason: "the reconnect bug is fixed", percent: 25 },
     ]);
+    // Each sheet stays open to say another admin has to approve.
+    await widen.getByTestId("done").click();
+    await expect(widen).toHaveCount(0);
+    const versions = adminTable(page, "versions");
+    await versions.getByRole("row").filter({ hasText: "0.3.9" }).getByTestId("block").click();
+    const block = page.getByRole("dialog");
+    await block.locator('[name="hostMessage"]').fill("It loses a job when the laptop sleeps.");
+    await block.locator('[name="reason"]').fill("sessions are lost on sleep");
+    await block.getByTestId("confirm").click();
+    await expect.poll(() => asked.length).toBe(3);
+    expect(asked[2]).toEqual({
+      mark: "blocked",
+      hostMessage: "It loses a job when the laptop sleeps.",
+      reason: "sessions are lost on sleep",
+    });
+    await block.getByTestId("done").click();
+    await expect(block).toHaveCount(0);
     await expectAccessible(page);
     await capture(page, info, "admin-fleet");
   });

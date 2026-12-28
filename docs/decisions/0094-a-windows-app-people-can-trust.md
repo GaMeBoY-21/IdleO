@@ -47,13 +47,33 @@ Each real release has a record in the repository, `docs/site/releases/<version>/
 
 What it doesn't prove: the website and GitHub are both ours, so someone who held the repository and the release key could write all three. The hashes catch a swapped or damaged download, not a publisher gone bad.
 
+### Which versions get jobs
+
+One judge, `hosts.AgentVersions`, puts every version in one of four states, asked at each heartbeat, lease renewal and update offer; the console's Fleet page shows them.
+
+| State | When | What it does |
+|---|---|---|
+| current | the newest release that reached every laptop (100%), or newer | gets jobs |
+| supported | the two releases before it (architecture rule 8) | gets jobs, updates when idle |
+| must update | older than those, older than `agentgateway.minimum-agent-version`, or marked | no new job; a running one finishes |
+| blocked | marked | no jobs; a running one's lease isn't renewed, so it goes on elsewhere; it connects only to update |
+
+- Until three releases have reached every laptop, only the oldest supported version and the marks refuse anything.
+- A mark (`hosts.agent_versions`) is an admin's: permission `versions.mark`, a second factor, another admin's approval, a reason in the audit log, and words in plain language for the version's hosts. They read them in the tray (`HostStatus.update_notice`), on the host site and in one notification.
+- A laptop that takes no jobs is offered the newest release without waiting for the 5/25/50/100 steps, within the share the release was signed for, and never while its rollout is paused. A blocked release is offered to nobody.
+- An update that rolls back to a blocked version changes nothing: it gets no jobs and, having rolled that release back, is told to download the app again.
+
+The judge reads the marks and the releases at most every 10 seconds, so another instance of the control plane follows within that.
+
 ## Alternatives considered
 
 - **A cache of its own for each source tree, for releases too.** It would still carry one build's output into the next, and cargo decides what to rebuild from file times. Ninety seconds buys certainty.
 
 - **osslsigncode for signing too.** It signs with a PKCS#11 token, but not with the cloud services, most of which give no PKCS#11 library on a Mac.
 - **Committing the publisher's name.** For an individual it is personal data.
+- **A minimum version alone**, raised for a bad release. It can't block one version while older ones work, and needs a deploy.
 
 ## Consequences
 
 - A change to the runner or the protocol needs the image built again before a release, which `own-code.sh image` enforces (raising `agent/distro/VERSION`, as it already must).
+- A bad release is stopped by pausing its rollout (no more laptops get it) and, if it mustn't run, blocking it.

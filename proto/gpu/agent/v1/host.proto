@@ -196,6 +196,10 @@ message HostStatus {
   // minor units of it, whatever the field is called. Empty from a control
   // plane that doesn't say, which means INR.
   string currency = 10;
+  // Why the host gets no new jobs while its app must update or is blocked, in
+  // plain words, for the tray and the IdleO window (ADR 0094). Absent while it
+  // gets them, and from a control plane that doesn't say.
+  optional string update_notice = 11;
 }
 
 // One finished job, as the IdleO window's Earnings tab lists it.

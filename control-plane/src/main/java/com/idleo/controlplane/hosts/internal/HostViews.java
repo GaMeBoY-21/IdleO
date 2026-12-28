@@ -2,6 +2,7 @@ package com.idleo.controlplane.hosts.internal;
 
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.hosts.AgentVersions;
 import com.idleo.controlplane.hosts.HostListings;
 import com.idleo.controlplane.hosts.HostPresence;
 import com.idleo.controlplane.hosts.HostRatings;
@@ -36,8 +37,8 @@ class HostViews {
      * says nothing: the page says it's checking, never that the laptop is offline); {@code
      * lastSeenAt} is when the agent was last seen, to the minute. {@code paused} is true from the owner's pause until
      * it ends or they resume; {@code pausedUntil} is empty for a pause with no end. {@code agentVersion} is what
-     * the agent last reported; {@code updateRequired} says it's older than the oldest release we support, and {@code
-     * onlineSince} when its current stream opened, empty while it's offline. {@code currentSession} is what it's
+     * the agent last reported; {@code updateRequired} says it gets no new job until its app has updated, and {@code
+     * updateNotice} why, in plain words (ADR 0094); {@code onlineSince} when its current stream opened, empty while it's offline. {@code currentSession} is what it's
      * running now and what it has earned from that so far, never for whom; empty when it's idle. {@code rating} is
      * its renters' average over the last 90 days, empty until 5 of them have rated it (ADR 0028). {@code
      * updateWaiting} says a newer release of the Windows app is offered to it, which it installs once it's idle (ADR
@@ -58,6 +59,7 @@ class HostViews {
             @Nullable Instant pausedUntil,
             @Nullable String agentVersion,
             boolean updateRequired,
+            @Nullable String updateNotice,
             boolean updateWaiting,
             @Nullable Instant onlineSince,
             HostWork.@Nullable CurrentSession currentSession,
@@ -78,6 +80,7 @@ class HostViews {
     private final HostRatings ratings;
     private final AgentReleaseFeed releases;
     private final HostScoreService scores;
+    private final AgentVersions versions;
     private final Clock clock;
 
     HostViews(
@@ -88,7 +91,9 @@ class HostViews {
             HostRatings ratings,
             AgentReleaseFeed releases,
             HostScoreService scores,
+            AgentVersions versions,
             Clock clock) {
+        this.versions = versions;
         this.scores = scores;
         this.hosts = hosts;
         this.listings = listings;
@@ -128,6 +133,9 @@ class HostViews {
                 .map(host -> {
                     boolean paused = host.paused(now);
                     var connection = connections.get(host.id());
+                    var notice = host.removed() || host.agentVersion() == null
+                            ? null
+                            : versions.of(host.agentVersion()).notice();
                     return new HostResponse(
                             host.id(),
                             host.name(),
@@ -138,7 +146,8 @@ class HostViews {
                             paused,
                             paused ? host.pausedUntil() : null,
                             host.agentVersion(),
-                            connection != null && connection.updateRequired(),
+                            notice != null,
+                            notice,
                             !host.removed()
                                     && releases.eligible(host.id(), host.agentVersion())
                                             .isPresent(),

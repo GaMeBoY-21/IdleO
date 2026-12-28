@@ -58,7 +58,6 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
     private Set<String> gpuUuids = Set.of();
     private String agentVersion = "";
     private HeldLists heldLists = HeldLists.NONE;
-    private boolean updateRequired;
     private @Nullable Instant lastSeenRecordedAt;
     private @Nullable Instant lastHeardAt;
     private @Nullable Instant lastPointAt;
@@ -204,7 +203,6 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             gpuUuids = hello.gpuUuids();
             agentVersion = hello.hello().agentVersion();
             heldLists = held;
-            updateRequired = hello.version().compareTo(services.minimumAgentVersion()) < 0;
             lastSeenRecordedAt = Instant.now(services.clock());
             lastHeardAt = lastSeenRecordedAt;
             state = State.OPEN;
@@ -780,7 +778,9 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 services.instanceId().value(),
                 connectedAt,
                 agentVersion,
-                updateRequired,
+                // Asked every time, so a version marked or a release that reached everyone counts at the next
+                // heartbeat.
+                !services.versions().of(agentVersion).state().takesJobs(),
                 ownerActive,
                 outOfDate,
                 mirroredNetwork,

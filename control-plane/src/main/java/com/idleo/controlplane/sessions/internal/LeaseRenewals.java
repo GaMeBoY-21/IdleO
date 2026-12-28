@@ -3,6 +3,7 @@ package com.idleo.controlplane.sessions.internal;
 import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.agentgateway.AgentStreams;
 import com.idleo.controlplane.billing.CreditReservations;
+import com.idleo.controlplane.hosts.AgentVersions;
 import com.idleo.controlplane.sessions.MeteredSessions;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.Session.LeaseRenew;
@@ -40,6 +41,7 @@ class LeaseRenewals {
     private final LeaseBook leaseBook;
     private final TransactionTemplate transactions;
     private final CreditReservations reservations;
+    private final AgentVersions versions;
     private final Counter renewed;
     private final Counter notRenewed;
 
@@ -51,7 +53,9 @@ class LeaseRenewals {
             LeaseBook leaseBook,
             PlatformTransactionManager transactionManager,
             CreditReservations reservations,
+            AgentVersions versions,
             MeterRegistry meters) {
+        this.versions = versions;
         this.jdbc = jdbc;
         this.streams = streams;
         this.store = store;
@@ -115,7 +119,12 @@ class LeaseRenewals {
                                     ? null
                                     : rs.getTimestamp("running_at").toInstant()))
                     .list();
+            // A blocked version of the app runs nothing: its leases lapse, and the job goes on elsewhere (ADR 0094).
+            var blocked = versions.blockedAmong(held.stream().map(Lease::hostId).toList());
             for (var lease : held) {
+                if (blocked.contains(lease.hostId())) {
+                    continue;
+                }
                 // One moment for the check and the record: the lease the credit covered is the one recorded.
                 var sentAt = store.now();
                 if (!holdCovers(lease, sentAt)) {

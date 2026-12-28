@@ -240,7 +240,8 @@ export function machineState(host: Host, now: number): MachineState {
     return {
       kind: "update",
       label: "Update needed",
-      detail: "Update the host app to get work",
+      // Why, in the control plane's words (ADR 0094).
+      detail: host.updateNotice ?? "Update the host app to get work",
       active: false,
     };
   }

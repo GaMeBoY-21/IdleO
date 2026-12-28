@@ -42,6 +42,7 @@ export const EVERY_PERMISSION = [
   "fleet.read",
   "rollouts.pause",
   "rollouts.widen",
+  "versions.mark",
   "broadcasts.send",
   "hosts.activate",
   "hosts.certificates.revoke",
@@ -1999,6 +2000,25 @@ export const flags = {
       changedAt: null,
       version: 1,
       held: null,
+    },
+  ],
+};
+
+/** Where each version of the Windows app stands (ADR 0094): the newest rolling out, and one an admin blocked. */
+export const agentVersions = {
+  items: [
+    { id: "0.4.0", state: "current", mark: "none", laptops: 3, version: 0 },
+    { id: "0.3.9", state: "supported", mark: "none", laptops: 8, version: 0 },
+    {
+      id: "0.3.8",
+      state: "blocked",
+      mark: "blocked",
+      hostMessage: "This version loses a job when the laptop sleeps.",
+      reason: "sessions are lost on sleep",
+      changedBy: "01980000-0000-7000-8000-00000000a001",
+      changedAt: "2026-11-09T08:00:00Z",
+      laptops: 1,
+      version: 1,
     },
   ],
 };

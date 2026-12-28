@@ -30,7 +30,8 @@ export function WhatEachNeeds({ machines }: { machines: Host[] | undefined }) {
           {(machines ?? []).map((host) => {
             const state = machineState(host, now);
             const need = host.updateRequired
-              ? "Its app is older than we support: it updates by itself when the laptop is on and idle."
+              ? (host.updateNotice ??
+                "Its app is older than we support: it updates by itself when the laptop is on and idle.")
               : !host.online
                 ? "Offline: check the laptop is on, plugged in and the IdleO app is running."
                 : host.mirroredNetwork

@@ -226,6 +226,7 @@ fn ready() -> Status {
         version: "0.2.0".into(),
         updated_to: None,
         other_linux: vec!["Ubuntu".to_owned()],
+        update_notice: None,
     }
 }
 

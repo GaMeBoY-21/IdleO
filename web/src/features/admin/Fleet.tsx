@@ -28,6 +28,15 @@ import {
 
 type Rollout = components["schemas"]["AdminRollout"];
 type Count = components["schemas"]["AdminFleetCount"];
+type Version = components["schemas"]["AdminAgentVersion"];
+type Mark = "blocked" | "must_update" | "none";
+
+const STANDS: Record<string, string> = {
+  current: "Current",
+  supported: "Supported",
+  must_update: "Must update",
+  blocked: "Blocked",
+};
 
 const COLUMNS = [
   "Host",
@@ -55,6 +64,7 @@ export function Fleet() {
   return (
     <AdminPage title="Fleet">
       <Rollouts />
+      <Versions />
       <Summary />
       <ListScope.Provider value="fleet">
         <Hosts />
@@ -206,6 +216,135 @@ function Rollouts() {
             );
           }
           await client.invalidateQueries({ queryKey: [ADMIN] });
+        }}
+      />
+    </Section>
+  );
+}
+
+/** Where each version of the Windows app stands (ADR 0094), and the admin's marks on them. */
+function Versions() {
+  const [acting, setActing] = useState<{ version: Version; mark: Mark } | null>(null);
+  const [message, setMessage] = useState("");
+  const versions = useQuery({
+    queryKey: [ADMIN, "agent-versions"],
+    queryFn: () => adminData(adminApi.GET("/admin/v1/agent-versions")),
+    refetchInterval: 30_000,
+  });
+  const name = acting?.version.id ?? "";
+  const act = (version: Version, mark: Mark) => {
+    setMessage("");
+    setActing({ version, mark });
+  };
+  const words = {
+    blocked: {
+      title: `Block ${name}?`,
+      confirm: "Ask to block",
+      change:
+        "Laptops on it get no jobs, a job running on one stops and goes on elsewhere, and they connect only to update.",
+    },
+    must_update: {
+      title: `Require an update from ${name}?`,
+      confirm: "Ask to require",
+      change: "Laptops on it finish a running job and get no new one until they have updated.",
+    },
+    none: {
+      title: `Take the mark off ${name}?`,
+      confirm: "Ask to unmark",
+      change: "The releases decide again where it stands.",
+    },
+  }[acting?.mark ?? "none"];
+  return (
+    <Section title="Versions of the Windows app">
+      <QueryView
+        query={versions}
+        what="the versions"
+        isEmpty={(list) => list.items.length === 0}
+        empty={<Empty title="No version yet">Releases, and the versions laptops run, show here.</Empty>}
+      >
+        {(list) => (
+          <Table caption="Versions" name="versions" columns={["Version", "Stands", "Laptops", "Why", ""]}>
+            {list.items.map((item) => (
+              <Row key={item.id}>
+                <Cell className="tabular font-semibold">{item.id}</Cell>
+                <Cell>
+                  <Tag>{STANDS[item.state] ?? item.state}</Tag>
+                </Cell>
+                <Cell className="tabular">{item.laptops}</Cell>
+                <Cell className="text-small">
+                  {item.mark !== "none" && (
+                    <>
+                      {item.hostMessage}
+                      <span className="block text-caption text-ink-subtle">{item.reason}</span>
+                    </>
+                  )}
+                </Cell>
+                <Cell>
+                  <div className="flex flex-wrap gap-2">
+                    {item.mark !== "must_update" && item.mark !== "blocked" && (
+                      <ActionButton
+                        data-testid="require-update"
+                        permission="versions.mark"
+                        variant="secondary"
+                        onClick={() => act(item, "must_update")}
+                      >
+                        Require update
+                      </ActionButton>
+                    )}
+                    {item.mark !== "blocked" && (
+                      <ActionButton
+                        data-testid="block"
+                        permission="versions.mark"
+                        variant="secondary"
+                        onClick={() => act(item, "blocked")}
+                      >
+                        Block
+                      </ActionButton>
+                    )}
+                    {item.mark !== "none" && (
+                      <ActionButton
+                        data-testid="unmark"
+                        permission="versions.mark"
+                        variant="secondary"
+                        onClick={() => act(item, "none")}
+                      >
+                        Unmark
+                      </ActionButton>
+                    )}
+                  </div>
+                </Cell>
+              </Row>
+            ))}
+          </Table>
+        )}
+      </QueryView>
+      <ActionSheet
+        open={acting !== null}
+        onOpenChange={(open) => !open && setActing(null)}
+        record={acting?.version}
+        destructive={acting?.mark === "blocked"}
+        title={words.title}
+        change={`${words.change} Another admin approves; with no one else to, it runs at once.`}
+        extra={
+          acting && acting.mark !== "none" ? (
+            <SmallField
+              label="What its hosts are told"
+              name="hostMessage"
+              value={message}
+              onChange={setMessage}
+              width="w-full"
+              required
+            />
+          ) : null
+        }
+        confirm={words.confirm}
+        onConfirm={async (reason) => {
+          await adminData(
+            adminApi.POST("/admin/v1/agent-versions/{id}/mark", {
+              params: { path: { id: acting!.version.id } },
+              body: { mark: acting!.mark, hostMessage: message.trim(), reason },
+            }),
+          );
         }}
       />
     </Section>

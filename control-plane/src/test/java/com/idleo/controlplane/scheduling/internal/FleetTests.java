@@ -32,6 +32,7 @@ class FleetTests {
     private final Set<UUID> busy = new HashSet<>();
     private final Set<UUID> outOfDate = new HashSet<>();
     private final Set<UUID> mirrored = new HashSet<>();
+    private final Set<UUID> mustUpdate = new HashSet<>();
     private int wholeReads;
 
     private final CandidateFinder finder = new CandidateFinder(
@@ -88,7 +89,8 @@ class FleetTests {
         return new AgentPresence.LiveAgent(
                 hostId,
                 Instant.EPOCH,
-                false,
+                // Its app must update or is blocked (ADR 0094), which AgentVersions says at each heartbeat.
+                mustUpdate.contains(hostId),
                 false,
                 outOfDate.contains(hostId),
                 mirrored.contains(hostId),
@@ -227,6 +229,17 @@ class FleetTests {
                 .containsExactly(current);
         assertThat(finder.stillFree(booking(20), List.of(candidate(old), candidate(changed))))
                 .isEmpty();
+    }
+
+    @Test
+    void aLaptopWhoseAppMustUpdateOrIsBlockedGetsNoJob() {
+        var current = host(10);
+        var held = host(10);
+        mustUpdate.add(held.hostId());
+
+        assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
+                .containsExactly(current);
+        assertThat(finder.stillFree(booking(20), List.of(candidate(held)))).isEmpty();
     }
 
     @Test

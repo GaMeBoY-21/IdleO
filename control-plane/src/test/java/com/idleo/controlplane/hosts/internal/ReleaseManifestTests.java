@@ -117,6 +117,7 @@ class ReleaseManifestTests {
                         Duration.ofHours(1)),
                 null,
                 events,
+                null,
                 null);
         try {
             accept(feed, manifest("0.3.0", 10));

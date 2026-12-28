@@ -55,6 +55,7 @@ export const WORDS: Record<string, string> = {
   max_spend_reached: "Spend limit reached",
   linked_accounts: "Linked accounts",
   mining_pattern: "Mining pattern",
+  must_update: "Must update",
   rents_one_host: "Rent mostly to each other",
   test_wrong: "Test job: wrong answer",
   test_slow: "Test job: too slow",

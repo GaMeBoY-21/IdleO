@@ -133,10 +133,14 @@ pub fn state(status: Option<&Status>, crashing: bool) -> TrayState {
     if !status.server_reachable {
         return TrayState::Offline;
     }
-    if status.state != State::Available {
+    if status.update == UpdatePhase::Ready && status.state == State::Available {
+        return TrayState::UpdateReady;
+    }
+    // No new jobs until the app has updated reads as paused: it sorts itself out.
+    if status.state != State::Available || status.update_notice.is_some() {
         return TrayState::Paused;
     }
-    if status.update == UpdatePhase::Ready { TrayState::UpdateReady } else { TrayState::Ready }
+    TrayState::Ready
 }
 
 /// What a problem is, and what to do about it: the big words and the one sentence under them.
@@ -217,6 +221,9 @@ pub fn headline(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset,
         }
         State::Available => {}
     }
+    if status.update_notice.is_some() {
+        return "No new jobs until IdleO updates".to_owned();
+    }
     if !status.runner_installed {
         return "Linked · getting the job runner ready".to_owned();
     }
@@ -251,6 +258,9 @@ pub fn detail(status: Option<&Status>, now: OffsetDateTime, offset: UtcOffset, c
     }
     if !status.server_reachable {
         return last_updated(status, now);
+    }
+    if let Some(notice) = status.update_notice.as_ref().filter(|_| status.state == State::Available) {
+        return Some(notice.clone());
     }
     match (status.state, status.reason) {
         (State::AutoPaused, Some(Reason::KeyboardMouse) | None) => {
@@ -444,6 +454,7 @@ pub(crate) mod tests {
             version: "0.2.0".to_owned(),
             updated_to: None,
             other_linux: Vec::new(),
+            update_notice: None,
         }
     }
 

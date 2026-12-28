@@ -129,6 +129,8 @@ public enum AdminPermission {
     ROLLOUTS_PAUSE("rollouts.pause", false),
     /** Widening one, or starting it again: a factor, and another admin's approval when there is one. */
     ROLLOUTS_WIDEN("rollouts.widen", true),
+    /** Marking a version of the app as must update or blocked, or taking the mark off: a factor, and another admin. */
+    VERSIONS_MARK("versions.mark", true),
     /** A notice to renters, hosts, a tag or an agent-version range, at a time, in the app and by email. */
     BROADCASTS_SEND("broadcasts.send", false),
 

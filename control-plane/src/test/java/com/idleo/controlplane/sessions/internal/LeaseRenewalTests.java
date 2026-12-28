@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.idleo.controlplane.ControlPlaneTest;
+import com.idleo.controlplane.MutableClock;
+import com.idleo.controlplane.TestAdmins;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -32,6 +35,9 @@ class LeaseRenewalTests {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    MutableClock clock;
 
     @LocalGrpcServerPort
     int grpcPort;
@@ -128,5 +134,40 @@ class LeaseRenewalTests {
         assertThat(booked.host().stream()
                         .receives(message -> renewalFor(message, booked.sessionId()), Duration.ofSeconds(2)))
                 .isFalse();
+    }
+
+    /** A blocked version of the app runs nothing (ADR 0094): the lease lapses and the job goes on elsewhere. */
+    @Test
+    void aHostOnABlockedVersionGetsNoRenewals() throws Exception {
+        var booked = bookings.bookAndAccept();
+        booked.host().ack(booked.host().awaitStart(WAIT));
+        booked.host().stream().await(message -> renewalFor(message, booked.sessionId()), WAIT);
+        // A version of its own, so no other test's laptop is on it.
+        var release = "7.7.2";
+        jdbc.update(
+                "update hosts.hosts set agent_version = ? where id = ?",
+                release,
+                booked.host().id());
+        var admin = TestAdmins.signIn(mvc, jdbc, clock);
+        TestAdmins.signIn(mvc, jdbc, clock);
+        try {
+            var asked = mvc.perform(admin.as(post("/admin/v1/agent-versions/" + release + "/mark"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"mark\":\"blocked\",\"hostMessage\":\"It can't run jobs safely.\","
+                                    + "\"reason\":\"its sandbox has a hole\"}"))
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            TestAdmins.approve(mvc, jdbc, clock, asked);
+            // A renewal already on its way may still arrive; after that, none.
+            Thread.sleep(1_000);
+            booked.host().stream().clear();
+
+            assertThat(booked.host().stream()
+                            .receives(message -> renewalFor(message, booked.sessionId()), Duration.ofSeconds(2)))
+                    .isFalse();
+        } finally {
+            jdbc.update("update hosts.agent_versions set mark = 'none' where release = ?", release);
+        }
     }
 }

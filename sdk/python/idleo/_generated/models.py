@@ -3126,6 +3126,7 @@ class HostResponse(BaseModel):
     rating: Rating | None = None
     reliability: ReliabilityModel
     status: str
+    update_notice: Annotated[str | None, Field(alias="updateNotice")] = None
     update_required: Annotated[bool, Field(alias="updateRequired")]
     update_waiting: Annotated[bool, Field(alias="updateWaiting")]
     upload_cap_kbps: Annotated[int | None, Field(alias="uploadCapKbps")] = None

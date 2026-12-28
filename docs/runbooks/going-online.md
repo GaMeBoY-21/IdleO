@@ -368,6 +368,8 @@ The app finds production through its signed release feed, `https://releases.<dom
 
 `release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. A version is published once. The workflow checks the feed against the pushed record, attests the files on GitHub and makes the GitHub release from that record, so the two can't differ (ADR 0094). After raising a rollout (`--manifest-only`), commit the record's new manifest too. Later releases roll out as rolling-out-an-agent-release.md says. The abuse blocklist goes to the same feed: `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` (abuse.md), and so do the oldest Windows and drivers a laptop may host on: `scripts/go-online/host-minimums.sh` (host-minimums.md).
 
+If a published version turns out bad: pause its rollout (console, Fleet), so no more laptops get it. If laptops that have it mustn't run jobs, block it under "Versions of the Windows app" with a reason and the words its hosts will read; another admin approves. Publish a fixed version; laptops that take no jobs get it without waiting for the rollout steps.
+
 ### Buying the certificate (before opening hosting)
 
 Without a code-signing certificate Windows says "Windows protected your PC" and names an unknown publisher. Invited pilot hosts may get past that, after checking the file's hash (the download page and the host guide say how); **hosting isn't opened to anyone until the programs are signed**.

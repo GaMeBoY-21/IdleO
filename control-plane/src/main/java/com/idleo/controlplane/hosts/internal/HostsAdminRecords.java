@@ -20,6 +20,20 @@ class HostsAdminRecords implements AdminRecords {
     @Override
     public Map<String, Function<Map<String, String>, OptionalLong>> versions() {
         return Map.of(
+                "agent_version",
+                // Every version is a record, at 0 until it's first marked.
+                variables -> {
+                    var release = variables.getOrDefault("id", "");
+                    if (com.idleo.controlplane.SemanticVersion.parse(release).isEmpty()) {
+                        return java.util.OptionalLong.empty();
+                    }
+                    return java.util.OptionalLong.of(
+                            jdbc.sql("select version from hosts.agent_versions where release = :release")
+                                    .param("release", release)
+                                    .query(Long.class)
+                                    .optional()
+                                    .orElse(0L));
+                },
                 "host",
                 AdminRecords.byId(jdbc, "id", "select version from hosts.hosts where id = :id"),
                 "rollout",

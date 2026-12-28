@@ -346,8 +346,8 @@ class NotificationListeners {
                 .ifPresent(ownerId -> notifier.tell(
                         ownerId,
                         NotificationKind.AGENT_UPDATE_NEEDED,
-                        "agent-update:" + event.hostId() + ":" + event.minimumVersion(),
-                        messages.updateNeeded(nameOf(ownerId, event.hostId()), event.hostId())));
+                        "agent-update:" + event.hostId() + ":" + event.version() + ":" + event.state(),
+                        messages.updateNeeded(nameOf(ownerId, event.hostId()), event.hostId(), event.message())));
     }
 
     /** An event's amount, in the account's currency (ADR 0066): what everything of theirs is in. */

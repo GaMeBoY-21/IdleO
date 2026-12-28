@@ -265,6 +265,9 @@ pub struct Status {
     /// The owner's other Linux apps, which share Windows' Linux layer with ours (ADR 0081).
     #[serde(default)]
     pub other_linux: Vec<String>,
+    /// Why IdleO gives this laptop no new jobs while its app must update or is blocked, in IdleO's words (ADR 0094).
+    #[serde(default)]
+    pub update_notice: Option<String>,
 }
 
 impl Status {
@@ -657,6 +660,7 @@ mod tests {
             version: "0.1.0".to_owned(),
             updated_to: None,
             other_linux: Vec::new(),
+            update_notice: None,
         }
     }
 

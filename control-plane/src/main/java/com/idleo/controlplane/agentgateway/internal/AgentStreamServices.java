@@ -1,7 +1,6 @@
 package com.idleo.controlplane.agentgateway.internal;
 
 import com.idleo.controlplane.IdGenerator;
-import com.idleo.controlplane.SemanticVersion;
 import com.idleo.controlplane.agentgateway.ImagesToPrefetch;
 import com.idleo.controlplane.agentgateway.OfferReplies;
 import com.idleo.controlplane.agentgateway.SessionCredentials;
@@ -11,6 +10,7 @@ import com.idleo.controlplane.agentgateway.SessionReconciliation;
 import com.idleo.controlplane.agentgateway.SessionSignals;
 import com.idleo.controlplane.agentgateway.SessionStatuses;
 import com.idleo.controlplane.agentgateway.UsageReports;
+import com.idleo.controlplane.hosts.AgentVersions;
 import com.idleo.controlplane.hosts.HostAgentReports;
 import com.idleo.controlplane.hosts.HostAgentRequests;
 import com.idleo.controlplane.hosts.HostListings;
@@ -48,7 +48,7 @@ class AgentStreamServices implements DisposableBean {
     private final ConnectQueue queue;
     private final AgentGatewayMetrics metrics;
     private final AgentGatewayProperties properties;
-    private final SemanticVersion minimumAgentVersion;
+    private final AgentVersions versions;
     private final IdGenerator ids;
     private final InstanceId instanceId;
     private final JsonMapper json;
@@ -81,6 +81,7 @@ class AgentStreamServices implements DisposableBean {
             ConnectQueue queue,
             AgentGatewayMetrics metrics,
             AgentGatewayProperties properties,
+            AgentVersions versions,
             IdGenerator ids,
             InstanceId instanceId,
             JsonMapper json,
@@ -106,8 +107,7 @@ class AgentStreamServices implements DisposableBean {
         this.queue = queue;
         this.metrics = metrics;
         this.properties = properties;
-        this.minimumAgentVersion = SemanticVersion.parse(properties.minimumAgentVersion())
-                .orElseThrow(() -> new IllegalStateException("agentgateway.minimum-agent-version is not semver"));
+        this.versions = versions;
         this.ids = ids;
         this.instanceId = instanceId;
         this.json = json;
@@ -209,8 +209,8 @@ class AgentStreamServices implements DisposableBean {
         return properties;
     }
 
-    SemanticVersion minimumAgentVersion() {
-        return minimumAgentVersion;
+    AgentVersions versions() {
+        return versions;
     }
 
     IdGenerator ids() {

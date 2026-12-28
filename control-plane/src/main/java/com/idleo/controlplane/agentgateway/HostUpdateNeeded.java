@@ -1,11 +1,18 @@
 package com.idleo.controlplane.agentgateway;
 
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
- * A host connected with an agent older than the oldest release we support, and no update is on its way to it (it rolled
- * the release back, or it isn't in the rollout), so it takes no work until its owner installs the app again (ADR 0026).
+ * A host takes no new jobs because of its app's version (ADR 0094): it connected with one that must update or is blocked
+ * and no update is on its way, or its version was blocked.
  *
- * @param minimumVersion the oldest supported release, so an owner is told once for each
+ * @param version the version it runs, so an owner is told once for each
+ * @param state must_update or blocked
+ * @param message why, in plain words
  */
-public record HostUpdateNeeded(UUID hostId, String minimumVersion) {}
+public record HostUpdateNeeded(
+        UUID hostId,
+        @Nullable String version,
+        @Nullable String state,
+        @Nullable String message) {}

@@ -3,6 +3,7 @@ package com.idleo.controlplane.hosts.internal;
 import com.idleo.controlplane.SemanticVersion;
 import com.idleo.controlplane.hosts.AgentReleaseCached;
 import com.idleo.controlplane.hosts.AgentReleases;
+import com.idleo.controlplane.hosts.AgentVersions;
 import com.idleo.controlplane.hosts.BlocklistCached;
 import com.idleo.controlplane.hosts.Blocklists;
 import com.idleo.controlplane.hosts.HostMinimums;
@@ -72,6 +73,7 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, HostMinimums, Dispo
     private final AtomicReference<@Nullable BlocklistFile> blocklist = new AtomicReference<>();
     private final AtomicReference<@Nullable HostMinimumsFile> minimums = new AtomicReference<>();
     private final AgentRollouts rollouts;
+    private final AgentVersions versions;
     /** The share offered at the last refresh, so a widening or a pause on another instance is offered here too. */
     private volatile int lastOffered = -1;
 
@@ -79,7 +81,9 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, HostMinimums, Dispo
             AgentReleaseProperties properties,
             JdbcClient jdbc,
             ApplicationEventPublisher events,
-            AgentRollouts rollouts) {
+            AgentRollouts rollouts,
+            AgentVersions versions) {
+        this.versions = versions;
         this.properties = properties;
         this.jdbc = jdbc;
         this.events = events;
@@ -326,7 +330,16 @@ class AgentReleaseFeed implements AgentReleases, Blocklists, HostMinimums, Dispo
         if (running.isEmpty() || manifest.semver().compareTo(running.get()) <= 0) {
             return Optional.empty();
         }
+        // A blocked release is offered to nobody. A host that takes no jobs until it updates doesn't wait for the
+        // staged
+        // steps: it gets it within what was signed, never while the rollout is paused (ADR 0094).
+        if (versions.of(manifest.version()).state() == AgentVersions.State.BLOCKED) {
+            return Optional.empty();
+        }
         int offered = rollouts.offered(manifest.version(), manifest.rolloutPercent());
+        if (offered > 0 && !versions.of(agentVersion).state().takesJobs()) {
+            offered = manifest.rolloutPercent();
+        }
         if (ReleaseManifest.bucket(hostId, manifest.version()) >= offered || rolledBack(hostId, manifest.version())) {
             return Optional.empty();
         }

@@ -250,6 +250,8 @@ A kill switch is a value of the kernel's `Flag`, with its title (what the consol
 
 ## The fleet, rollouts and broadcasts (ADR 0056)
 
+Which versions of the Windows app get jobs is `hosts.AgentVersions` and nothing else (ADR 0094: current, supported, must update, blocked); no other code compares versions to decide it. Blocking or unblocking one is the gated action `agent_version.mark` (`versions.mark`).
+
 Who is offered an agent release is `AgentRollouts`: a cached release starts at 5%, a host is offered it while `ReleaseManifest.bucket` is below the share (never above the signed manifest's), pausing is immediate and widening is `rollout.widen` through `Approvals` with `Cooling.NONE`; the agent's own signature checks never change. The automatic pause compares the release's hosts with the rest through `HostSessionResults` and `HostConnections` (the agent gateway's presence history), on `hosts.rollouts.*`. The fleet is the `fleet` list on the list engine. A broadcast is `Broadcasts` in support: an approved request, sent once by its row's own claim, to an audience each module answers (`UserDirectory.activeUsers`, `HostOwners.ownersRunning`, `AdminTagged`), through notifications' `AccountEmails.announce` (in the app always, by email when asked).
 
 ## Ratings and reports (ADR 0028)

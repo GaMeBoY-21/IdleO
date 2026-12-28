@@ -142,8 +142,8 @@ class Presence implements HostPresence, AgentPresence {
         var lookup = lookup(hostIds);
         var connections = new java.util.HashMap<UUID, Connection>();
         lookup.agents()
-                .forEach((hostId, agent) -> connections.put(
-                        hostId, new Connection(agent.connectedAt(), agent.updateRequired(), agent.mirroredNetwork())));
+                .forEach((hostId, agent) ->
+                        connections.put(hostId, new Connection(agent.connectedAt(), agent.mirroredNetwork())));
         return new Seen(connections, lookup.known());
     }
 
