@@ -11,11 +11,11 @@
 #   IDLEO_SIGN_WITH       token | cloud; unset: the programs are left unsigned, loudly
 #   IDLEO_SIGN_PUBLISHER  the name on the certificate, as Windows shows it
 #   IDLEO_SIGN_ALIAS      which certificate, when there is more than one
-#   token: IDLEO_SIGN_PKCS11   the token's PKCS#11 library; IDLEO_SIGN_SLOT its slot [0]
-#          IDLEO_SIGN_PIN_FILE a file holding the PIN; without it the PIN is asked at the terminal
-#   cloud: IDLEO_SIGN_SERVICE  the service, as jsign names it: CERTUMCLOUD, ESIGNER, DIGICERTONE, ...
-#          IDLEO_SIGN_SECRET_FILE   what jsign takes as --storepass for that service
-#          IDLEO_SIGN_KEYPASS_FILE  what it takes as --keypass, when the service wants one (ESIGNER)
+#   with a USB stick: IDLEO_SIGN_PKCS11 the library that drives it (PKCS#11), IDLEO_SIGN_SLOT which slot [0]
+#     IDLEO_SIGN_PIN_FILE a file holding the PIN; without it the PIN is asked at the terminal
+#   in the cloud: IDLEO_SIGN_SERVICE the service, as jsign names it: CERTUMCLOUD, ESIGNER, DIGICERTONE, ...
+#     IDLEO_SIGN_SECRET_FILE   what jsign takes as --storepass for that service
+#     IDLEO_SIGN_KEYPASS_FILE  what it takes as --keypass, when the service wants one (ESIGNER)
 #   optional: IDLEO_SIGN_CERTFILE  the certificate's chain, when the token or service doesn't hold it
 #             IDLEO_SIGN_TSA       the timestamp server [the service's own]
 #             IDLEO_SIGN_ROOTS     the roots --check trusts [this machine's], for an authority they don't hold

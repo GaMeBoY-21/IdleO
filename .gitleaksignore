@@ -7,3 +7,8 @@
 # tofu.sh check's made-up Cloudflare token, the word "placeholder" repeated to a token's length, read by
 # cloudflare-api-key as one. The line was rewritten as forty zeros in the next commit, which the rule doesn't match.
 f5a247793313fd497158579eb6103ed90c508780:scripts/go-online/tofu.sh:cloudflare-api-key:24
+#
+# Two words in prose read as keys: "token's PKCS#11 library; IDLEO_SIGN_SLOT" and a placeholder path after
+# IDLEO_SIGN_SECRET_FILE. No value was ever there; both lines were reworded in the next commit.
+4707a1b6aa895671349170d17ea2afef5d6cb77e:scripts/release/sign-windows.sh:generic-api-key:14
+4707a1b6aa895671349170d17ea2afef5d6cb77e:docs/runbooks/going-online.md:generic-api-key:396

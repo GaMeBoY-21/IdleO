@@ -393,7 +393,7 @@ and write `private/release-signing.env` (git-ignored; `publish.sh` reads it). Ke
 ```sh
 IDLEO_SIGN_WITH=cloud
 IDLEO_SIGN_SERVICE=CERTUMCLOUD          # ESIGNER for SSL.com, with IDLEO_SIGN_KEYPASS_FILE as well
-IDLEO_SIGN_SECRET_FILE=/Volumes/<drive>/signing-secret   # what jsign takes as --storepass: for Certum, <email>|<the otpauth secret>
+IDLEO_SIGN_SECRET_FILE=<a file on the drive>   # holds what jsign takes as --storepass (see jsign's page for the service)
 IDLEO_SIGN_PUBLISHER="<the name on the certificate, exactly>"
 ```
 
