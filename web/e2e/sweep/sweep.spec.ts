@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import * as data from "../fixtures";
 import { ORIGIN, SETTLE, type Place, type State } from "../places";
+import { loadServices } from "../../scripts/site/catalog";
 import { API, fakeApi, signIn } from "../support";
 import { audit } from "../ui-audit";
 import { operationOf } from "./contract";
@@ -18,6 +19,9 @@ import { apiIn, EVERY_PLACE, FIRST_STEPS, statesOf, type SweepState } from "./st
  * covered and what it found are lines of JSON in SWEEP_DIR, which e2e/sweep/run.ts adds up.
  */
 test.skip(!process.env.SWEEP_DIR, "only through e2e/sweep/run.ts (SWEEP_DIR)");
+
+const TEMPLATES = new URL("../../../templates/", import.meta.url).pathname;
+const SERVICES = loadServices(`${TEMPLATES}catalog.yaml`, `${TEMPLATES}development.yaml`);
 
 /** The states a page is pressed in: where its controls differ. In the others it's looked at. */
 const PRESSED: SweepState[] = [
@@ -202,6 +206,8 @@ for (const { place, state } of cases) {
     });
     const given = new Given();
     if (state === "pseudo" || state === "rtl") {
+      // The website is built with the catalog the API answers with, so its names are given there too.
+      given.add(SERVICES);
       // Every answer read before the page is, so what the API said is never taken for words of ours.
       const reading = new Set<Promise<void>>();
       page.on("response", (response) => {

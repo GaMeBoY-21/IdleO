@@ -177,11 +177,12 @@
 @utility cols-steps {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr));
 }
-/* A table of sessions: what it ran has the room that's left, and every other column is as wide as what's in it. */
+/* A table of sessions: what it ran has the room that's left, and every other column is as wide as what's in it, a GPU's name
+   to a point. */
 @utility cols-sessions {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   @variant xl {
-    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(16rem) auto auto auto auto auto;
   }
 }
 @utility cols-panels {
@@ -204,6 +205,10 @@
       @apply flex-col items-start gap-2;
     }
   }
+}
+/* One that may wrap does so before its words have no room. */
+.setting.flex-wrap > .setting-text {
+  @apply md:basis-80;
 }
 .setting-text {
   @apply flex min-w-0 flex-1 flex-col gap-1 md:grid md:items-start md:gap-x-6;
@@ -636,9 +641,9 @@ td .btn-text {
   padding: 2px;
 }
 .segment {
-  @apply relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-tag px-3 text-small font-medium text-ink-subtle transition-colors duration-press hover:text-ink pointer-coarse:min-h-touch;
   min-height: 1.75rem;
   white-space: nowrap;
+  @apply relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-tag px-3 text-small font-medium text-ink-subtle transition-colors duration-press hover:text-ink pointer-coarse:min-h-touch;
   &:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
     @apply bg-surface-4 text-ink;
   }
@@ -971,6 +976,7 @@ td .btn-text {
   }
   td {
     max-width: 20rem;
+    overflow-wrap: break-word;
   }
   /* On a laptop a table a little too wide wraps its words, never slides under its own buttons. */
   @media (min-width: 75rem) {
@@ -978,6 +984,12 @@ td .btn-text {
     :is(time, button, .tabular, .state-chip, .text-end) {
       white-space: nowrap;
     }
+  }
+  /* A state is on one line, unless what it says is a sentence longer than its column may be. */
+  .state-chip {
+    width: max-content;
+    max-width: 18rem;
+    white-space: normal;
   }
   /* A row's actions are one kind of small button, whatever the page calls them. */
   .cell-actions button {
@@ -987,9 +999,9 @@ td .btn-text {
   td:not(.cell-actions) > .btn-text:first-child {
     @apply ps-0;
   }
-  /* On a phone they scroll with the row: held at the edge they'd cover the link beside them. */
+  /* On a narrower screen they scroll with the row: held at the edge they'd cover the link beside them. */
   .cell-actions {
-    @apply text-end md:sticky md:end-0;
+    @apply text-end xl:sticky xl:end-0;
     background: inherit;
     > div,
     > span {
@@ -997,6 +1009,14 @@ td .btn-text {
     }
     > div {
       @apply gap-1.5;
+    }
+  }
+  /* A button for each of several choices takes the lines it needs. */
+  td > .cell-many {
+    flex-wrap: wrap;
+    button {
+      overflow-wrap: anywhere;
+      white-space: normal;
     }
   }
 }

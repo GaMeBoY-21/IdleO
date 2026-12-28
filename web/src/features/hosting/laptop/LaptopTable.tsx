@@ -11,7 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { laptopPath } from "@/sites/host/paths";
 import { PauseSwitch } from "../PauseSwitch";
 
-/** The GPU and what it's doing now give way below 1200 px, where the laptop's own screen says them. */
+/** The GPU, its rating and its earnings give way below 1200 px, where the laptop's own screen says them. */
 const WIDE = "hidden xl:table-cell";
 const COLUMNS: readonly Column[] = [
   { label: "Laptop" },
@@ -19,8 +19,8 @@ const COLUMNS: readonly Column[] = [
   { label: "Status", width: "w-1/4" },
   { label: "GPU now", width: "w-24 roomy" },
   { label: "Price an hour", numeric: true, width: "w-24" },
-  { label: "Rating", numeric: true, width: "w-16", wide: true },
-  { label: "Earned in all", numeric: true, width: "w-24", wide: true },
+  { label: "Rating", numeric: true, width: cn("w-16", WIDE) },
+  { label: "Earned in all", numeric: true, width: cn("w-24", WIDE) },
   { label: "Takes new sessions", width: "w-32", numeric: true },
 ];
 
@@ -70,8 +70,8 @@ export function LaptopTableSkeleton() {
             </DataCell>
             <DataCell className="roomy" />
             <DataCell />
-            <DataCell className="hidden md:table-cell" />
-            <DataCell className="hidden md:table-cell" />
+            <DataCell className={WIDE} />
+            <DataCell className={WIDE} />
             <DataCell>
               {/* The switch's height, which is the row's. */}
               <div className="min-h-control pointer-coarse:min-h-touch" />
@@ -95,13 +95,16 @@ function LaptopRow({ host, earned }: { host: Host; earned: number | undefined })
         <Link
           href={laptopPath(host.id)}
           data-state={state.kind}
-          className="font-medium break-words text-ink underline-offset-4 hover:underline"
+          className="block truncate font-medium text-ink underline-offset-4 hover:underline"
+          title={host.name}
         >
           {host.name}
         </Link>
       </DataCell>
-      <DataCell className={cn(WIDE, "whitespace-nowrap text-ink-subtle tabular")}>
-        {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "Not reported yet"}
+      <DataCell className={cn(WIDE, "text-ink-subtle tabular")}>
+        <span className="block truncate" title={gpu ? gpuName(gpu.model) : undefined}>
+          {gpu ? `${gpuName(gpu.model)} · ${gigabytes(gpu.vramMb)}` : "Not reported yet"}
+        </span>
       </DataCell>
       <DataCell>
         <span className="flex items-center gap-2">
@@ -144,11 +147,11 @@ function LaptopRow({ host, earned }: { host: Host; earned: number | undefined })
       <DataCell numeric className="text-ink">
         {host.listing ? formatMoney(host.listing.pricePerHour) : "—"}
       </DataCell>
-      <DataCell numeric className="hidden text-ink md:table-cell">
+      <DataCell numeric className={cn(WIDE, "text-ink")}>
         {/* The rating comes with the laptop, from 5 ratings (ADR 0028); under that, a dash. */}
         {host.rating?.averageStars.toFixed(1) ?? "—"}
       </DataCell>
-      <DataCell numeric className="hidden text-ink md:table-cell">
+      <DataCell numeric className={cn(WIDE, "text-ink")}>
         {/* A new figure, not "—" rewritten: a right-aligned line that grows would move its start. */}
         {earned === undefined ? <span key="none">—</span> : <span key="earned">{formatMoney(earned)}</span>}
       </DataCell>

@@ -172,6 +172,8 @@ function TicketForm({ painted }: { painted: boolean }) {
           data-testid="topic"
           value={topic}
           disabled={!contact.data}
+          aria-busy={contact.isPending || undefined}
+          title={contact.isPending ? "Loading what to choose from…" : undefined}
           onChange={(event) => setTopic(event.target.value)}
           error={
             contact.isError

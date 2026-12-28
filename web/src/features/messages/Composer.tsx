@@ -330,7 +330,13 @@ export function Composer({
           }}
           className="min-h-control min-w-0 flex-1 resize-none rounded-control border border-control bg-canvas px-4 py-2 text-body text-ink placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink pointer-coarse:min-h-touch"
         />
-        <Button type="submit" variant="primary" disabled={!ready} data-testid="send">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!ready}
+          why={text.trim() === "" ? "Write something first." : "Make it shorter first."}
+          data-testid="send"
+        >
           {editing ? "Save" : "Send"}
         </Button>
       </div>

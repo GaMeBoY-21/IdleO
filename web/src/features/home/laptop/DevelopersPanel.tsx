@@ -5,7 +5,9 @@ import { siteLink } from "@/lib/site-links";
 /** The Python SDK's first session, as the SDK's own reference starts (docs/site/generated/sdk.md). */
 export const SDK_SNIPPET = `from idleo import Client
 
-session = Client().sessions.run("cuda-smoke-test", max_spend_paise=500)
+session = Client().sessions.run(
+    "cuda-smoke-test", max_spend_paise=500
+)
 session.wait()`;
 
 /**

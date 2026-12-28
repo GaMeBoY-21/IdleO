@@ -54,7 +54,10 @@ describe("the composer's states", () => {
 
   it("keeps Send off until there's something to send", () => {
     draw();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    // Off, saying why (aria-disabled, so a keyboard reaches the reason).
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(send).toHaveAccessibleDescription("Write something first.");
   });
 
   it("attaches the session it was opened from, which can be taken off", () => {

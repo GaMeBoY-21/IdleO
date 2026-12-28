@@ -92,13 +92,14 @@ export function HostSessions() {
   );
 }
 
-const WIDE = "hidden md:table-cell";
+/** Below 1200 px a row says these under what ran, where the columns would have no room. */
+const WIDE = "hidden xl:table-cell";
 const COLUMNS: readonly Column[] = [
   { label: "What" },
-  { label: "Started", width: "w-32", wide: true },
-  { label: "Ran for", width: "w-24", wide: true },
-  { label: "How it ended", width: "w-1/5", wide: true },
-  { label: "Internet", width: "w-1/5", wide: true },
+  { label: "Started", width: cn("w-32", WIDE) },
+  { label: "Ran for", width: cn("w-24", WIDE) },
+  { label: "How it ended", width: cn("w-1/5", WIDE) },
+  { label: "Internet", width: cn("w-1/5", WIDE) },
   { label: "Earned", width: "w-20 md:w-24", numeric: true },
   { label: "Message", width: "w-16 md:w-20", numeric: true },
 ];
@@ -112,7 +113,7 @@ function SessionRow({ session }: { session: HostSession }) {
     <DataRow data-state={session.outcome}>
       <DataCell>
         <span className="font-medium break-words text-ink">{session.runningLabel}</span>
-        <span className="block text-caption text-ink-subtle md:hidden">
+        <span className="block text-caption text-ink-subtle xl:hidden">
           {formatMinutes(session.minutes)} · <RelativeTime value={session.startedAt} /> · {ended} · {internet}
         </span>
       </DataCell>

@@ -331,7 +331,7 @@ function Panels({ figures }: { figures: ControlRoom }) {
           >
             {figures.health.map((check) => (
               <li key={check.name} className="flex items-start gap-2 text-small">
-                <span className="flex min-h-7 w-20 shrink-0 items-center">
+                <span className="flex min-h-7 min-w-20 shrink-0 items-center">
                   <StatusChip size="sm" domain="health" state={check.ok ? "ok" : "look"} />
                 </span>
                 <span className="min-w-0 wrap-anywhere">

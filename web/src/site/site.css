@@ -629,7 +629,8 @@
     }
     .site-table tr {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      /* The name as wide as it is, to a point; the rest is its price's, whose box stays put whatever arrives in it. */
+      grid-template-columns: fit-content(60%) minmax(min-content, 1fr);
       gap: theme(--spacing-1) theme(--spacing-4);
       border-bottom: 1px solid var(--hairline);
       padding-block: theme(--spacing-4);
@@ -638,6 +639,12 @@
       display: block;
       border: 0;
       padding: 0;
+    }
+    .site-table:not(.price-table) tbody th {
+      white-space: normal;
+    }
+    .price-table th:first-child {
+      width: auto;
     }
     .site-table td:not(.text-end) {
       grid-column: 1 / -1;

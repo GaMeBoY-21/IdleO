@@ -206,7 +206,7 @@ export function WaysIn({ me }: { me: Me }) {
               data-now={now.has(way) || undefined}
             >
               <div className="setting-text">
-                <p className="flex items-center gap-2 text-button text-ink">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-button text-ink">
                   {NAMES[way]}
                   {now.has(way) && <Tag>Signed in now</Tag>}
                 </p>

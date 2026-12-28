@@ -99,7 +99,7 @@ export function typicalRows(typical: Record<number, HourlyRange>): ClassRow[] {
 /** A worked example's cost in words: "₹12.00–21.00, typical", or nothing for a class the rows don't have. */
 export function exampleCost(example: WorkedExample, rows: ClassRow[]): string {
   const priced = priceExample(example, rows);
-  return priced ? formatRange({ min: priced.lowPaise, max: priced.highPaise }, ", typical") : "";
+  return priced ? `${formatMoneyRange(priced.lowPaise, priced.highPaise)}, typical` : "";
 }
 
 /** A class's typical price in words, from the price table, or nothing for a class it doesn't have. */

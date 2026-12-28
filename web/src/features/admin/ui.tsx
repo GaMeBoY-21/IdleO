@@ -355,13 +355,13 @@ function CopyId({ value }: { value: string }) {
 /** An id, shortened to its last 8 characters for reading, whole in its title and for screen readers, copied in one click. */
 export function Id({ value, page, label }: { value: string; page?: string; label?: string }) {
   const shown = (
-    <span className="tabular" title={value}>
+    <span className={label ? undefined : "tabular"} title={value}>
       <span aria-hidden={label ? undefined : true}>{label ?? `…${value.slice(-8)}`}</span>
       {!label && <span className="sr-only">{value}</span>}
     </span>
   );
   return (
-    <span className="inline-flex items-center whitespace-nowrap">
+    <span className={cn("inline-flex items-center", !label && "whitespace-nowrap")}>
       {page ? <RecordLink href={recordHref(page, value)}>{shown}</RecordLink> : shown}
       <CopyId value={value} />
     </span>

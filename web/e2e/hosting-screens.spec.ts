@@ -281,14 +281,14 @@ test.describe("one laptop", () => {
     await capture(page, info, "machine-self-test");
 
     await panel.getByTestId("run").click();
-    await expect(panel.getByRole("list").getByRole("listitem")).toHaveCount(11);
+    await expect(panel.getByRole("list").getByRole("listitem")).toHaveCount(12);
     await expect(panel.getByTestId("run")).toBeDisabled();
     await expect(panel).toHaveAttribute("data-state", "running");
     await expectAccessible(page);
     await capture(page, info, "machine-self-test-running");
     await expect(panel).toHaveAttribute("data-state", "passed", { timeout: 15_000 });
     await expect(panel.getByTestId("run")).toBeEnabled();
-    await expect(panel.locator('li[data-state="passed"]')).toHaveCount(11);
+    await expect(panel.locator('li[data-state="passed"]')).toHaveCount(12);
     await expectAccessible(page);
     await capture(page, info, "machine-self-test-passed");
   });
@@ -731,7 +731,7 @@ test.describe("adding a laptop", () => {
     await expect(region(page, "needs-title").getByRole("definition")).toHaveText([
       words("Windows 10 or 11"),
       words("NVIDIA GTX 16, RTX 20 or newer, with 4 GB or more"),
-      words("60 GB free"),
+      words("At least 60 GB free"),
     ]);
     await expect(page.getByTestId("smaller-cards")).toContainText(
       words("₹2.40–4.20 for 4 GB, ₹3.60–6.60 for 6 GB"),

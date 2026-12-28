@@ -4,17 +4,22 @@ import { column } from "../ui";
 export interface ReadingLink {
   href: string;
   label: string;
+  /** A maker's own name, the same in every language. */
+  name?: boolean;
 }
 
 export interface Section {
   id: string;
   text: string;
+  /** A heading of the text's own, which is in English (docs/site/). */
+  own?: boolean;
 }
 
 /** The second-level headings of a page that arrived as HTML (the docs, the legal texts), for "On this page". */
 export function sectionsOf(html: string): Section[] {
   return [...html.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g)].map(([, id, text]) => ({
     id: id!,
+    own: true,
     text: text!
       .replace(/<[^>]*>/g, "")
       .replace(/&#39;/g, "'")
@@ -37,6 +42,7 @@ const item =
 export function Reading({
   label,
   groups,
+  own = false,
   path,
   title,
   note,
@@ -48,6 +54,8 @@ export function Reading({
   label: string;
   /** The siblings, under a name each when there's more than one group. */
   groups: { title: string; links: ReadingLink[] }[];
+  /** The siblings are named as the docs name them, in English (docs/site/). */
+  own?: boolean;
   path: string;
   title: string;
   /** One small line under the title: a legal text's version. */
@@ -58,14 +66,19 @@ export function Reading({
 }) {
   return (
     <div className={`${column} read`}>
-      <nav aria-label={label} className="read-list">
+      <nav aria-label={label} className="read-list" data-docs={own || undefined}>
         {groups.map((group) => (
           <div key={group.title}>
             <p className="read-group">{group.title}</p>
             <ul>
               {group.links.map((link) => (
                 <li key={link.href}>
-                  <a href={link.href} aria-current={link.href === path ? "page" : undefined} className={item}>
+                  <a
+                    href={link.href}
+                    translate={link.name ? "no" : undefined}
+                    aria-current={link.href === path ? "page" : undefined}
+                    className={item}
+                  >
                     {link.label}
                   </a>
                 </li>
@@ -85,7 +98,7 @@ export function Reading({
           <p className="read-group">On this page</p>
           <ul>
             {sections.map((section) => (
-              <li key={section.id}>
+              <li key={section.id} data-docs={section.own || undefined}>
                 <a href={`#${section.id}`} className="read-toc-link">
                   {section.text}
                 </a>

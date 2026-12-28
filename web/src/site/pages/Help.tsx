@@ -24,6 +24,7 @@ export function Help({ maker }: { maker: MakerHelp }) {
           links: MAKERS.map((one) => ({
             href: `${HELP_VIRTUALIZATION}${one.slug}/`,
             label: one.slug === "other" ? "Another make" : one.name,
+            name: one.slug !== "other",
           })),
         },
       ]}

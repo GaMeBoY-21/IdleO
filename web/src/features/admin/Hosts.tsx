@@ -190,7 +190,7 @@ function SelfTestRun({ status }: { status: AdminSelfTestStatus | null }) {
       >
         {run.checks.map((check) => (
           <Row key={check.name}>
-            <Cell className="tabular">{word(check.name)}</Cell>
+            <Cell>{word(check.name)}</Cell>
             <Cell>{check.passed ? "passed" : "failed"}</Cell>
             <Cell>{check.detail}</Cell>
             <Cell className="tabular">{check.tookMs} ms</Cell>
@@ -213,7 +213,7 @@ const gigabytes = (mb: number | null | undefined) =>
 /** What a full self-test measured (ADR 0087): billions of 32-bit calculations a second, and whether renters see it. */
 function GpuSpeed({ speed }: { speed: AdminHost["gpus"][number]["speed"] }) {
   if (speed == null) {
-    return "Not measured yet";
+    return <>Not measured yet</>;
   }
   const states: Record<string, string> = {
     held: `held, not shown: ${speed.why ?? "unlikely for this GPU"}`,
@@ -445,7 +445,7 @@ function HostRecord({ id }: { id: string }) {
                 >
                   {found.selfTest.checks.map((check) => (
                     <Row key={check.name}>
-                      <Cell className="tabular">{word(check.name)}</Cell>
+                      <Cell>{word(check.name)}</Cell>
                       <Cell>{check.passed ? "passed" : "failed"}</Cell>
                       <Cell>{check.detail}</Cell>
                       <Cell className="tabular">{check.tookMs} ms</Cell>

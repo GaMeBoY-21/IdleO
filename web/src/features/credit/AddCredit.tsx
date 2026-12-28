@@ -145,11 +145,14 @@ export function AddCredit({
         </p>
       )}
       {/* Drawn once the billing details say whether a state is asked for: a button drawn first would be pushed down by
-          the question. Until then its own shape holds its place. */}
+          the question. Until then its own shape holds its place, beside what paying is. */}
       {details.isPending ? (
-        <div aria-hidden="true" className="flex flex-col gap-2 md:flex-row-reverse">
-          <div className="skeleton min-h-control w-full shrink-0 rounded-control md:w-28 pointer-coarse:min-h-touch" />
-          <div className="min-h-9 flex-1" />
+        <div className="flex flex-col gap-2 md:flex-row-reverse md:items-start md:justify-between md:gap-6">
+          <div
+            aria-hidden="true"
+            className="skeleton min-h-control w-full shrink-0 rounded-control md:w-28 pointer-coarse:min-h-touch"
+          />
+          <PaymentLine payment={payment} available={available} inIndia={inIndia} />
         </div>
       ) : (
         <>

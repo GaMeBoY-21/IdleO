@@ -1,8 +1,14 @@
 import type { Page } from "@playwright/test";
 
-/** Text drawn over other text: two pieces of it in the page's own flow that share more than a few pixels each way. */
+/**
+ * Text drawn over other text: two pieces of it in the page's own flow that share more than a few pixels each way. What the
+ * browser leaves undrawn until it's near the window (`content-visibility`) is drawn for the look: until then its text has no place.
+ */
 export async function overlaps(page: Page): Promise<string[]> {
   return page.evaluate(() => {
+    const drawn = new CSSStyleSheet();
+    drawn.replaceSync("* { content-visibility: visible !important; }");
+    document.adoptedStyleSheets.push(drawn);
     type Piece = { element: Element; text: string; box: DOMRect };
     /** Fixed and sticky bars, dialogs and tooltips cover the page on purpose, as does anything on its way in or out. */
     const apart = (element: Element): boolean => {
@@ -50,9 +56,9 @@ export async function overlaps(page: Page): Promise<string[]> {
       range.selectNodeContents(node);
       // A line's box is its font's, which for a large tight headline is taller than the line it takes.
       const tall = Number.parseFloat(getComputedStyle(element).lineHeight) || Infinity;
-      for (const drawn of range.getClientRects()) {
-        const spare = Math.max(0, (drawn.height - tall) / 2);
-        const line = new DOMRect(drawn.x, drawn.y + spare, drawn.width, drawn.height - spare * 2);
+      for (const rect of range.getClientRects()) {
+        const spare = Math.max(0, (rect.height - tall) / 2);
+        const line = new DOMRect(rect.x, rect.y + spare, rect.width, rect.height - spare * 2);
         const box = shown(element, line);
         if (box.width > 4 && box.height > 4) {
           pieces.push({ element, text, box });
@@ -76,6 +82,7 @@ export async function overlaps(page: Page): Promise<string[]> {
         }
       }
     });
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== drawn);
     return [...found].slice(0, 10);
   });
 }

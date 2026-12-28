@@ -402,7 +402,7 @@ function Reconciliation() {
                         label={PAYOUT_MISMATCH_WORDS[item.kind] ?? item.kind}
                       />
                     </Cell>
-                    <Cell className="tabular">{item.subject}</Cell>
+                    <Cell>{item.subject}</Cell>
                     <Cell>{item.userId ? <Id value={item.userId} page="user" /> : "—"}</Cell>
                     <Cell>
                       {item.ourPaise != null ? <Money paise={item.ourPaise} currency={item.currency} /> : "—"}{" "}

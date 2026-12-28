@@ -1,3 +1,4 @@
+import { say } from "virtual:words";
 import { Fragment } from "react";
 import { brand } from "@/brand/brand";
 import { GPU_CLASSES } from "../gpus";
@@ -10,17 +11,19 @@ const COLUMNS = [
   ["Also fits", "also"],
 ] as const;
 
-/** "4-bit" kept on one line. */
+/** "4-bit" kept on one line, in the reader's language: said here, before it's in pieces. */
 const unbroken = (text: string) =>
-  text.split(/(4-bit)/).map((piece, index) =>
-    piece === "4-bit" ? (
-      <span key={index} className="whitespace-nowrap">
-        {piece}
-      </span>
-    ) : (
-      piece
-    ),
-  );
+  say(text)
+    .split(/(4-bit)/)
+    .map((piece, index) =>
+      piece === "4-bit" ? (
+        <span key={index} className="whitespace-nowrap">
+          {piece}
+        </span>
+      ) : (
+        piece
+      ),
+    );
 
 /**
  * What each GPU memory class can run (ADR 0029), as one table to compare the sizes in: nothing in it is measured on our
@@ -62,7 +65,7 @@ export function Gpus({ apiUrl, links }: { apiUrl: string | null; links: EntryLin
                   {gpu.cards.map((card, index) => (
                     <Fragment key={card}>
                       {index > 0 && ", "}
-                      <span className="whitespace-nowrap">{card}</span>
+                      <span className="xl:whitespace-nowrap">{card}</span>
                     </Fragment>
                   ))}
                 </td>

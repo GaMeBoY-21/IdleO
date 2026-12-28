@@ -136,7 +136,7 @@ export function AddMachine() {
             items={[
               ["System", "Windows 10 or 11"],
               ["Graphics", "NVIDIA GTX 16, RTX 20 or newer, with 4 GB or more"],
-              ["Disk", "60 GB free"],
+              ["Disk", "At least 60 GB free"],
             ]}
           />
           <SmallerCards />

@@ -109,7 +109,10 @@ function TableRow({ session }: { session: Session }) {
         <span className="truncate text-button text-ink" title={templateName(session.templateId)}>
           {templateName(session.templateId)}
         </span>
-        <span className="text-small whitespace-nowrap text-ink-muted max-xl:hidden">
+        <span
+          className="truncate text-small text-ink-muted max-xl:hidden"
+          title={session.gpu ? gpuName(session.gpu.model) : undefined}
+        >
           {session.gpu ? gpuName(session.gpu.model) : "–"}
         </span>
         <span className="text-small whitespace-nowrap text-ink-subtle max-xl:hidden">

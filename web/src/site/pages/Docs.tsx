@@ -32,6 +32,7 @@ export function Docs({ page, pages }: { page: DocPage; pages: DocPage[] }) {
   return (
     <Reading
       label="Docs"
+      own
       path={page.path}
       title={page.title}
       groups={groups.map((group) => ({

@@ -1,23 +1,35 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { persistQueryClient, type PersistedClient } from "@tanstack/query-persist-client-core";
-import { hashKey, type QueryClient } from "@tanstack/react-query";
+import { hashKey, type Query, type QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
 import { KEPT_ME_KEY, keptMe } from "./kept-me";
 import type { components } from "./schema.gen";
+import { STATUS_KEY, type ServiceStatus } from "./status";
 
 /**
  * What the renter saw last time, shown at once when they come back, then refreshed (web/DESIGN.md principles 3
  * and 5). Only these are kept: the home's (what the frame draws of the user, the wallet, the session list and the template names) and an
  * owner's (their machines, each machine, their earnings; ADR 0023), so the Hosting tab's figure and a machine's
  * name don't wait on the network for their first paint, which a cold start would otherwise make a second slower
- * than the budget. A machine's telemetry, price band and sessions are never kept. The
+ * than the budget. The service's status is kept too, for whether credit can be added, but only while nothing is paused: a
+ * pause that's over is never shown again. A machine's telemetry, price band and sessions are never kept. The
  * cache is kept in this browser's IndexedDB for the signed-in user only: it's restored for the person it was kept for
  * (keptUser) while sign-in, which comes after the paint, is still loading, and goes as soon as sign-in says that's someone
  * else or no one. A different user's cache is thrown away, it's dropped after a day, and signing out removes it.
  * Restored figures always show when they're from until fresh ones arrive, and they're never taken as fresh: however
  * recent, they're refetched once the screen has shown them (refreshRestored), so the network never holds it back.
  */
-const KEPT = new Set(["me", KEPT_ME_KEY[0], "wallet", "sessions", "templates", "hosts", "host", "earnings"]);
+const KEPT = new Set([
+  "me",
+  KEPT_ME_KEY[0],
+  STATUS_KEY[0],
+  "wallet",
+  "sessions",
+  "templates",
+  "hosts",
+  "host",
+  "earnings",
+]);
 
 /**
  * A kept query: one of KEPT's, but not what hangs off a machine (its telemetry, price band and sessions) or off the account
@@ -28,6 +40,12 @@ const isKept = (key: readonly unknown[]) =>
   (key[0] !== "host" || key.length === 2) &&
   (key[0] !== "me" || key.length === 1);
 const MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** Whether a query says something is paused or in maintenance. */
+const isPause = ({ queryKey, state }: Query) => {
+  const status = state.data as ServiceStatus;
+  return queryKey[0] === STATUS_KEY[0] && (status.maintenance || status.paused.length > 0);
+};
 
 /** The account never goes into the browser whole: only what a first paint draws of it, under a key of its own (kept-me.ts). */
 function withKeptMe(client: PersistedClient): PersistedClient {
@@ -88,7 +106,8 @@ export async function restoreFor(client: QueryClient, uid: string): Promise<void
     buster: uid,
     maxAge: MAX_AGE_MS,
     dehydrateOptions: {
-      shouldDehydrateQuery: (query) => query.state.status === "success" && isKept(query.queryKey),
+      shouldDehydrateQuery: (query) =>
+        query.state.status === "success" && isKept(query.queryKey) && !isPause(query),
     },
   });
   active = { uid, stop };

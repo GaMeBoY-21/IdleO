@@ -289,6 +289,7 @@ const SELF_TEST_NAMES = [
   "network_lockdown",
   "disk",
   "storage_speed",
+  "gpu_speed",
 ] as const;
 
 const selfTestCheck = (name: string, passed = true) => ({

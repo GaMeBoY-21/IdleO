@@ -263,7 +263,7 @@ function Admins() {
                   </Cell>
                   <Cell>{admin.locked ? "Locked" : admin.enrolled ? "Yes" : "Not set up yet"}</Cell>
                   <Cell>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="cell-many flex gap-2">
                       {admin.roles.map((role) => (
                         <Button
                           data-testid="remove"
@@ -277,7 +277,7 @@ function Admins() {
                     </div>
                   </Cell>
                   <Cell>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="cell-many flex">
                       {found.roles
                         .filter((role) => !admin.roles.includes(role.id))
                         .map((role) => (

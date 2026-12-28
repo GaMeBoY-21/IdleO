@@ -1,3 +1,4 @@
+import { cn } from "@/lib/cn";
 import { DataCell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { SettingsSection } from "./SettingsSection";
 import { lazy, Suspense, useState } from "react";
@@ -54,7 +55,7 @@ export function ApiKeys() {
               makes one for that computer.
             </EmptyState>
           ) : (
-            <DataTable caption="Your API keys" columns={COLUMNS}>
+            <DataTable fixed caption="Your API keys" columns={COLUMNS}>
               {keys.data.keys.map((key) => (
                 <KeyRow key={key.id} apiKey={key} onRevoke={() => setRevoking(key)} />
               ))}
@@ -69,15 +70,15 @@ export function ApiKeys() {
           />
         ) : (
           <div role="status" aria-label="Loading your API keys">
-            <DataTable caption="Your API keys" columns={COLUMNS}>
+            <DataTable fixed caption="Your API keys" columns={COLUMNS}>
               {[0, 1].map((row) => (
                 <DataRow key={row}>
                   <DataCell>
                     <SkeletonLine size="small" width="w-32" />
                   </DataCell>
                   <DataCell className="hidden md:table-cell" />
-                  <DataCell className="hidden md:table-cell" />
-                  <DataCell className="hidden md:table-cell" />
+                  <DataCell className={WIDE} />
+                  <DataCell className={WIDE} />
                   <DataCell />
                   <DataCell />
                 </DataRow>
@@ -109,19 +110,21 @@ export function ApiKeys() {
   );
 }
 
+/** What a key may do and when it was made have no room below 1200 px, beside the sidebar. */
+const WIDE = "hidden xl:table-cell";
 const COLUMNS = [
-  { label: "Name", width: "w-2/5" },
-  { label: "Starts with", wide: true },
-  { label: "Access", wide: true },
-  { label: "Made", wide: true },
-  { label: "Last used" },
-  { label: "Action", hidden: true },
+  { label: "Name" },
+  { label: "Starts with", width: "w-40", wide: true },
+  { label: "Access", width: cn("w-28", WIDE) },
+  { label: "Made", width: cn("w-28", WIDE) },
+  { label: "Last used", width: "w-28" },
+  { label: "Action", width: "w-24", hidden: true },
 ];
 
 function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKey; onRevoke: () => void }) {
   return (
     <DataRow>
-      <DataCell className="max-w-0">
+      <DataCell>
         <span className="block truncate font-medium text-ink" title={apiKey.name}>
           {apiKey.name}
         </span>
@@ -129,10 +132,8 @@ function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKey; onRevoke: () => void }) 
       <DataCell className="hidden font-mono text-caption text-ink-subtle md:table-cell">
         {apiKey.prefix}…
       </DataCell>
-      <DataCell className="hidden whitespace-nowrap text-ink-muted md:table-cell">
-        {SCOPES[apiKey.scope]}
-      </DataCell>
-      <DataCell className="hidden whitespace-nowrap text-ink-subtle md:table-cell">
+      <DataCell className={cn(WIDE, "whitespace-nowrap text-ink-muted")}>{SCOPES[apiKey.scope]}</DataCell>
+      <DataCell className={cn(WIDE, "whitespace-nowrap text-ink-subtle")}>
         <RelativeTime value={apiKey.createdAt} />
       </DataCell>
       <DataCell className="whitespace-nowrap text-ink-subtle">
