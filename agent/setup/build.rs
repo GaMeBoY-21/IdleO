@@ -4,7 +4,7 @@
 //! The addresses come from the environment at build time: `IDLEO_SETUP_API_URL`, `IDLEO_SETUP_HOST_URL`,
 //! `IDLEO_SETUP_SITE_URL`, `IDLEO_SETUP_CONTROL_PLANE` (`host:port`) and `IDLEO_SETUP_CA_ROOT` (a PEM file); and, for a
 //! development build only, `IDLEO_SETUP_REGISTRY` (`host:port`), where the development image registry is (ADR 0035).
-//! `IDLEO_SIGN_CERT`, when set, says the programs are signed in the same run (scripts/release/sign-windows.sh).
+//! `IDLEO_SIGN_WITH`, when set, says the programs are signed in the same run (scripts/release/sign-windows.sh).
 //! `./start.sh --lan` sets them to the Mac's LAN address and the development CA. Without them a development build
 //! points at this machine's local stack; a release build (`prod-keys`) refuses to build without every one.
 
@@ -56,9 +56,9 @@ fn main() {
         println!("cargo:rerun-if-changed={}", Path::new(&path).display());
     }
     // Whether the programs are signed with the code-signing certificate: scripts/release/sign-windows.sh signs them in the
-    // same run when IDLEO_SIGN_CERT is set, so its presence here is the build's own answer.
-    println!("cargo:rerun-if-env-changed=IDLEO_SIGN_CERT");
-    let code_signed = std::env::var("IDLEO_SIGN_CERT").is_ok_and(|path| !path.trim().is_empty());
+    // same run when IDLEO_SIGN_WITH is set, so its presence here is the build's own answer.
+    println!("cargo:rerun-if-env-changed=IDLEO_SIGN_WITH");
+    let code_signed = std::env::var("IDLEO_SIGN_WITH").is_ok_and(|with| !with.trim().is_empty());
     let out = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("setup_config.rs");
     std::fs::write(
         out,

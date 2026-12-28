@@ -33,6 +33,12 @@ if [[ "$part" == build || "$part" == all ]]; then
     if [[ "$(uname -s)" != MINGW* && "$(uname -s)" != MSYS* ]]; then
       ../scripts/release/source-fingerprint-test.sh
       ../scripts/release/own-code-test.sh
+      # Signing with a software token and a test certificate, in a container (ADR 0094).
+      if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
+        ../scripts/release/sign-windows-test.sh
+      else
+        echo "agent checks: SKIPPED the signing trial: Docker isn't running"
+      fi
     fi
     ../scripts/release/sbom-test.sh
     python3 runner/tests/hostile/table_test.py

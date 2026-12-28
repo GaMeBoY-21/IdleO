@@ -20,9 +20,22 @@ BuildKit's cache mounts are shared by every build on a machine, and `--no-cache`
 
 A clean runner build takes 97 seconds on the development Mac, under emulation.
 
+### Signing, once there's a certificate
+
+The old script wanted a private key in a file, which no authority sells any more (since June 2023 a code-signing key lives in certified hardware or a signing service).
+
+- One command, `sign-windows.sh`, signs with jsign, and one setting says where the key is: `IDLEO_SIGN_WITH=token` (a PKCS#11 USB token) or `cloud` (the service's name). No PIN or password is ever an argument or committed.
+- Every program we ship is signed and RFC 3161 timestamped: setup, the launcher (whose copy is the uninstaller), the agent, the host agent, the tray, and any DLL, found by content, not name.
+- A second tool, osslsigncode, checks each file before anything is published: signed, unchanged, trusted, timestamped, by `IDLEO_SIGN_PUBLISHER`. Publishing fails otherwise, also for a new rollout share.
+- The whole route runs against a software token and a test certificate in a container (`sign-windows-test.sh`); only the real certificate, its authority and a real signing service are missing.
+- Which certificate to buy is compared in docs/runbooks/going-online.md: Certum's cloud certificate, as an individual now.
+
 ## Alternatives considered
 
 - **A cache of its own for each source tree, for releases too.** It would still carry one build's output into the next, and cargo decides what to rebuild from file times. Ninety seconds buys certainty.
+
+- **osslsigncode for signing too.** It signs with a PKCS#11 token, but not with the cloud services, most of which give no PKCS#11 library on a Mac.
+- **Committing the publisher's name.** For an individual it is personal data.
 
 ## Consequences
 

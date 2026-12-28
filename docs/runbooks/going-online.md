@@ -361,7 +361,47 @@ gh workflow run release.yml -f version=0.1.0
 
 `release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. The workflow then attests the files on GitHub. Later releases roll out as rolling-out-an-agent-release.md says. The abuse blocklist goes to the same feed: `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` (abuse.md), and so do the oldest Windows and drivers a laptop may host on: `scripts/go-online/host-minimums.sh` (host-minimums.md).
 
-Until we have a code-signing certificate (`IDLEO_SIGN_CERT`, `IDLEO_SIGN_KEY`), Windows says "Windows protected your PC" and names an unknown publisher. We accept that for invited pilot hosts only; the host guide, the host site's Add a laptop page and setup's first screen say so, with the way past it. Setup's words go by themselves in a build signed with the certificate. The page's (`web/src/features/hosting/AddMachine.tsx`) and the guide's (`docs/site/host-guide.md`) are taken out in the change that adds the certificate.
+### Buying the certificate (before opening hosting)
+
+Without a code-signing certificate Windows says "Windows protected your PC" and names an unknown publisher. Invited pilot hosts may get past that, after checking the file's hash (the download page and the host guide say how); **hosting isn't opened to anyone until the programs are signed**.
+
+What one person in India can buy, from the sellers' own pages on 29 December 2026 (prices before tax and card charges; 1 EUR ≈ ₹100, 1 USD ≈ ₹92.5; no certificate may last more than 460 days):
+
+| Seller | Before a company (an individual) | After (a company) | Price a year | Key | Papers and time | Name Windows shows |
+|---|---|---|---|---|---|---|
+| [Certum, Standard in the Cloud](https://shop.certum.eu/standard-code-signing-in-the-cloud.html) | yes | yes | from €209, about ₹20,900 | cloud (SimplySign), 5,000 signatures a month, signs from a Mac | ID (an online check or photos) and a utility bill; for a company its registration; [time not stated](https://support.certum.eu/en/code-signing-required-documents/) | the person, or the company |
+| [SSL.com IV](https://www.ssl.com/products/software-integrity/code-signing/iv/) / OV | yes (IV) | yes (OV) | $129 and eSigner $180, about ₹28,600; a YubiKey instead is $379 once, about ₹35,000 | cloud (eSigner) or a shipped YubiKey | government ID, 3 to 5 days; for a company its registration | the person, or the company |
+| Sectigo OV | no | yes | from $536, about ₹49,600 (on five years) | a shipped token | company papers | the company |
+| DigiCert | no | yes | from $696, about ₹64,400 | cloud or token | company papers | the company |
+| GlobalSign | no | yes | not printed | a shipped token | company papers | the company |
+| [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) | no: individuals only in the US and Canada | no: India isn't listed | | | | |
+
+SignPath's free signing is for open-source projects only, and so is Certum's cheaper "Open Source" certificate. An EV certificate no longer skips SmartScreen's warning ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)), so it isn't worth its price here.
+
+**Buy Certum's Standard Code Signing in the Cloud.** It is the cheapest, it signs from the Mac with nothing to ship through customs, and the same seller takes a company later. Before paying, ask Certum in writing whether they validate an individual living in India: neither seller's page says either way. If not, buy SSL.com IV with eSigner.
+
+Two things to know before buying as an individual: Windows will show your own legal name to every host, and moving to a company later changes the publisher, so SmartScreen's trust starts again.
+
+Then, once, on the Mac that publishes:
+
+```sh
+brew install jsign osslsigncode
+```
+
+and write `private/release-signing.env` (git-ignored; `publish.sh` reads it). Keep the secret on the USB drive with the release key, never in the repository or a chat:
+
+```sh
+IDLEO_SIGN_WITH=cloud
+IDLEO_SIGN_SERVICE=CERTUMCLOUD          # ESIGNER for SSL.com, with IDLEO_SIGN_KEYPASS_FILE as well
+IDLEO_SIGN_SECRET_FILE=/Volumes/<drive>/signing-secret   # what jsign takes as --storepass: for Certum, <email>|<the otpauth secret>
+IDLEO_SIGN_PUBLISHER="<the name on the certificate, exactly>"
+```
+
+With a USB token instead: `IDLEO_SIGN_WITH=token` and `IDLEO_SIGN_PKCS11=<the token maker's PKCS#11 library>`; the PIN is asked at the terminal. Every setting is described in `scripts/release/sign-windows.sh`, and `scripts/release/sign-windows-test.sh` tries the whole of it with a software token and a test certificate.
+
+From then on every program in the app and the setup program are signed and timestamped, and publishing fails if one isn't. Setup's words about Windows' warning go by themselves in a signed build; the page's (`web/src/features/hosting/AddMachine.tsx`) and the guide's (`docs/site/host-guide.md`) are changed in the change that adds the certificate. **The first signed releases still warn** until SmartScreen has seen enough downloads of them: keep the page's words saying so until it stops.
+
+Changing the publisher (a person to a company): installed apps take only programs signed by the publisher of the one running. First publish a release signed with the old certificate and built with `IDLEO_SIGN_NEXT_PUBLISHER="<the new name>"`; once laptops run it, sign with the new one.
 
 ## Changing the server
 

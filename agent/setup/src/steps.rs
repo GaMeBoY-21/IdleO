@@ -122,7 +122,7 @@ pub struct Config {
     /// A development build's image registry, `host:port` (ADR 0035): written into the distribution so its runner can pull
     /// the development catalog's images over plain HTTP. Always `None` in a release build.
     pub registry: Option<String>,
-    /// The build was signed with the code-signing certificate (`IDLEO_SIGN_CERT` was set when it was built). Until it is,
+    /// The build was signed with the code-signing certificate (`IDLEO_SIGN_WITH` was set when it was built). Until it is,
     /// the first screen says what Windows' `SmartScreen` showed and why.
     pub code_signed: bool,
 }

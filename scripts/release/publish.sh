@@ -10,7 +10,9 @@
 #                                                                   is raised, or stopped (--rollout 0)
 #
 # 1. builds the Windows programs with this version (scripts/build-windows.sh; --release-keys unless --dev);
-# 2. Authenticode-signs them (scripts/release/sign-windows.sh), before anything is hashed;
+# 2. Authenticode-signs them (scripts/release/sign-windows.sh), before anything is hashed, and once a certificate is set
+#    (IDLEO_SIGN_WITH; private/release-signing.env is read if it is there) refuses to publish a program in the zip, or the
+#    setup program, that isn't signed by IDLEO_SIGN_PUBLISHER and timestamped, also when only the manifest is new;
 # 3. zips the app, takes the distro tarball from dist/distro/ (scripts/build-distro.sh makes and signs it), and refuses one
 #    whose signature isn't from this release's key: a changed file, or a development image in a real release;
 # 4. a real release also writes a CycloneDX software bill of materials for the app and for the Linux image
@@ -83,6 +85,13 @@ else
   region=auto
   create=()
   build_flags=(--release-keys)
+  # How this machine signs for Windows (sign-windows.sh): kept in a file, so a release can't forget the certificate.
+  if [[ -f "$root/private/release-signing.env" ]]; then
+    set -a
+    # shellcheck source=/dev/null
+    . "$root/private/release-signing.env"
+    set +a
+  fi
   $manifest_only || "$root/scripts/release/own-code.sh" checkout
 fi
 bucket="${IDLEO_RELEASE_S3_BUCKET:-releases}"
@@ -118,6 +127,8 @@ if ! $manifest_only; then
   cp "$root/dist/windows/IdleO-Setup.exe" "$setup"
 fi
 [[ -s "$zip" && -s "$setup" ]] || { echo "publish: no built files for $version in dist/release/; publish it without --manifest-only first" >&2; exit 1; }
+# What ships is what is checked: every program inside the zip, and the setup program.
+[[ -z "${IDLEO_SIGN_WITH:-}" ]] || "$root/scripts/release/sign-windows.sh" --check "$zip" "$setup"
 # The bills of materials: of the crates the Windows programs are built from, and of the Linux image's packages and its
 # runner. A development release doesn't need them; a real one is not published without.
 if ! $dev && ! $manifest_only; then
