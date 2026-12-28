@@ -144,6 +144,8 @@ struct Inner {
     hot_since: Option<OffsetDateTime>,
     /// What of the laptop is too old for a job (ADR 0092), as the last look found.
     out_of_date: OutOfDate,
+    /// WSL is on mirrored networking, as the last look found.
+    mirrored_network: bool,
     /// The free space on the laptop's disk, in MB, when it could be read.
     disk_free_mb: Option<i32>,
     /// The Linux space has used the disk the host allowed it.
@@ -237,6 +239,7 @@ impl Host {
             awake: false,
             hot_since: None,
             out_of_date: OutOfDate::Unspecified,
+            mirrored_network: false,
             disk_free_mb: None,
             disk_full: false,
             disk_used_percent: None,
@@ -551,6 +554,19 @@ impl Host {
     #[must_use]
     pub fn out_of_date(&self) -> OutOfDate {
         self.lock().out_of_date
+    }
+
+    /// Whether WSL is on mirrored networking: the window tells the host, and no offer is taken meanwhile.
+    pub fn set_mirrored_network(&self, mirrored: bool) {
+        let mut inner = self.lock();
+        inner.mirrored_network = mirrored;
+        self.publish(&inner);
+    }
+
+    /// Whether WSL is on mirrored networking, as the last look found ([`crate::networking`]).
+    #[must_use]
+    pub fn mirrored_network(&self) -> bool {
+        self.lock().mirrored_network
     }
 
     /// The laptop's free disk, and whether the Linux space has used all the disk the host allowed it.
@@ -877,12 +893,15 @@ fn valid_date(date: &str) -> bool {
         && bytes.iter().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { *b == b'-' } else { b.is_ascii_digit() })
 }
 
-/// The problem the host should hear about, if there is one: Windows, the driver, the disk, the clock, the heat or a long time offline.
+/// The problem the host should hear about, if there is one: Windows, the driver, WSL's network, the disk, the clock, the heat or a long time offline.
 fn problem(inner: &Inner, wall: OffsetDateTime) -> Option<Problem> {
     match inner.out_of_date {
         OutOfDate::Unspecified => {}
         OutOfDate::Windows => return Some(Problem::WindowsTooOld),
         OutOfDate::NvidiaDriver => return Some(Problem::DriverTooOld),
+    }
+    if inner.mirrored_network {
+        return Some(Problem::MirroredNetwork);
     }
     if inner.disk_free_mb.is_some_and(|free| free < DISK_NEARLY_FULL_MB) {
         return Some(Problem::DiskNearlyFull);
@@ -1272,11 +1291,18 @@ mod tests {
         assert_eq!(host.status().problem, None);
         host.set_disk(Some(5_000), false);
         assert_eq!(host.status().problem, Some(Problem::DiskNearlyFull));
+        host.set_mirrored_network(true);
+        assert_eq!(
+            host.status().problem,
+            Some(Problem::MirroredNetwork),
+            "what stops jobs comes before a disk filling up"
+        );
         host.set_out_of_date(OutOfDate::NvidiaDriver);
         assert_eq!(host.status().problem, Some(Problem::DriverTooOld), "what is out of date comes first");
         host.set_out_of_date(OutOfDate::Windows);
         assert_eq!(host.status().problem, Some(Problem::WindowsTooOld));
         host.set_out_of_date(OutOfDate::Unspecified);
+        host.set_mirrored_network(false);
         host.set_disk(Some(50_000), false);
         assert_eq!(host.status().problem, None);
     }

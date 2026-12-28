@@ -142,8 +142,8 @@ class Presence implements HostPresence, AgentPresence {
         var lookup = lookup(hostIds);
         var connections = new java.util.HashMap<UUID, Connection>();
         lookup.agents()
-                .forEach((hostId, agent) ->
-                        connections.put(hostId, new Connection(agent.connectedAt(), agent.updateRequired())));
+                .forEach((hostId, agent) -> connections.put(
+                        hostId, new Connection(agent.connectedAt(), agent.updateRequired(), agent.mirroredNetwork())));
         return new Seen(connections, lookup.known());
     }
 
@@ -157,6 +157,7 @@ class Presence implements HostPresence, AgentPresence {
             boolean updateRequired,
             boolean ownerActive,
             boolean outOfDate,
+            boolean mirroredNetwork,
             int netUpKbps,
             @Nullable Integer freeDiskMb,
             String gpusJson,
@@ -175,6 +176,7 @@ class Presence implements HostPresence, AgentPresence {
                     Map.entry("update_required", Boolean.toString(updateRequired)),
                     Map.entry("owner_active", Boolean.toString(ownerActive)),
                     Map.entry("out_of_date", Boolean.toString(outOfDate)),
+                    Map.entry("mirrored_network", Boolean.toString(mirroredNetwork)),
                     Map.entry("net_up_kbps", Integer.toString(netUpKbps)),
                     Map.entry("gpus", gpusJson),
                     Map.entry("heartbeat_at", heartbeatAt.toString()));
@@ -256,6 +258,7 @@ class Presence implements HostPresence, AgentPresence {
                 Boolean.parseBoolean(text(fields, "update_required")),
                 Boolean.parseBoolean(text(fields, "owner_active")),
                 Boolean.parseBoolean(text(fields, "out_of_date")),
+                Boolean.parseBoolean(text(fields, "mirrored_network")),
                 freeDisk.isEmpty() ? null : Integer.valueOf(freeDisk),
                 List.copyOf(temps),
                 List.copyOf(readings),

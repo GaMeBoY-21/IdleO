@@ -26,6 +26,7 @@ const host = (overrides: Partial<Host> = {}): Host => ({
   updateRequired: false,
   updateWaiting: false,
   newJobsStopped: false,
+  mirroredNetwork: false,
   createdAt: "2026-10-01T10:00:00Z",
   gpus: [{ model: "NVIDIA GeForce RTX 4080 Laptop GPU", vramMb: 12282, gone: false }],
   reliability: { label: "new", lowers: [] },
@@ -213,6 +214,23 @@ describe("a laptop's state", () => {
       kind: "update",
       label: "Update needed",
     });
+  });
+
+  it("says what to change while WSL is on mirrored networking, and a running job still comes first", () => {
+    expect(machineState(host({ mirroredNetwork: true }), MORNING)).toMatchObject({
+      kind: "update",
+      label: "Fix needed",
+      detail: expect.stringContaining("mirrored networking") as string,
+      active: false,
+    });
+    const currentSession = {
+      serviceName: "Fine-tune",
+      runningLabel: "Fine-tuning",
+      startedAt: "2026-10-07T04:00:00Z",
+      earnedSoFarPaise: 5,
+      sessionId: "01a11300-0000-7000-8000-0000000000b1",
+    };
+    expect(machineState(host({ mirroredNetwork: true, currentSession }), MORNING).kind).toBe("running");
   });
 
   it("waits for our checks until an operator activates it, and shows a suspension", () => {

@@ -8,6 +8,7 @@
 //! - Per-monitor DPI awareness: sharp on a laptop's high-DPI screen.
 #![forbid(unsafe_code)]
 
+pub mod mirrored_network;
 pub mod shared_layer;
 pub mod words;
 

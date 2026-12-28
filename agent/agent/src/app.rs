@@ -213,6 +213,13 @@ fn minimums_guard(_: &Config, _: &Arc<dyn GpuSource>, _: bool) -> Option<Arc<cra
     None
 }
 
+/// What sees that WSL isn't on mirrored networking; none with invented GPUs, or anywhere but Windows.
+fn network_guard(fake: bool) -> Option<Arc<crate::networking::Guard>> {
+    let profile = std::env::var_os("USERPROFILE").filter(|_| cfg!(windows) && !fake)?;
+    let distro = Updater::current_distro(&Layout::for_user()).map(|v| idleo_release::manifest::distro_name(&v));
+    Some(Arc::new(crate::networking::Guard::new(PathBuf::from(profile), Arc::new(SystemRunner), distro)))
+}
+
 /// What the self-test looks at on this machine. `skip` says why every check is skipped (Linux, macOS, fake GPUs).
 fn environment(
     config: &Config,
@@ -582,6 +589,12 @@ async fn run_command(
     if let Some(minimums) = &minimums {
         host.set_out_of_date(minimums.look().out_of_date());
         tokio::spawn(crate::minimums::watch(Arc::clone(minimums), Arc::clone(&host)));
+    }
+    // The sandbox's network rules were built for WSL's usual network, and an owner can switch it to mirrored after setup: looked
+    // at now and every minute. While it's mirrored no offer is taken and the window says how to change it back.
+    if let Some(network) = network_guard(fake) {
+        host.set_mirrored_network(network.configured().mirrored);
+        tokio::spawn(crate::networking::watch(network, Arc::clone(&host)));
     }
     // Quit IdleO, chosen in the tray: the agent shuts down as for a stop request, and exits with its own code.
     let quitting = host.quit_requests();

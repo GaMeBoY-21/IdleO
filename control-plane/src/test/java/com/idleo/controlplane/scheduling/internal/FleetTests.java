@@ -31,6 +31,7 @@ class FleetTests {
     private final List<SchedulableHosts.Candidate> listed = new ArrayList<>();
     private final Set<UUID> busy = new HashSet<>();
     private final Set<UUID> outOfDate = new HashSet<>();
+    private final Set<UUID> mirrored = new HashSet<>();
     private int wholeReads;
 
     private final CandidateFinder finder = new CandidateFinder(
@@ -90,6 +91,7 @@ class FleetTests {
                 false,
                 false,
                 outOfDate.contains(hostId),
+                mirrored.contains(hostId),
                 100_000,
                 List.of(50),
                 List.of(),
@@ -209,10 +211,12 @@ class FleetTests {
     }
 
     @Test
-    void aLaptopMissingSecurityFixesIsOnlineAndGetsNoJob() {
+    void aLaptopMissingSecurityFixesOrOnMirroredNetworkingIsOnlineAndGetsNoJob() {
         var current = host(10);
         var old = host(10);
         outOfDate.add(old.hostId());
+        var changed = host(10);
+        mirrored.add(changed.hostId());
 
         assertThat(finder.look())
                 .allMatch(CandidateFinder.Looked::online)
@@ -221,7 +225,8 @@ class FleetTests {
                 .containsExactly(current);
         assertThat(finder.free(ANYONE, TestRates.inr(20), new GpuNeeds(8000, 0, 0, null), TestRates.india()))
                 .containsExactly(current);
-        assertThat(finder.stillFree(booking(20), List.of(candidate(old)))).isEmpty();
+        assertThat(finder.stillFree(booking(20), List.of(candidate(old), candidate(changed))))
+                .isEmpty();
     }
 
     @Test

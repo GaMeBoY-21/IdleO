@@ -221,6 +221,7 @@ Set Windows to dark, then light, and the display to 100%, 150% and 200% (Setting
 | **Send diagnostics** on any failure screen | A scrubbed zip in Downloads, and "Show in folder". |
 | Turn off a hybrid laptop's NVIDIA GPU (Eco or Integrated mode) | A screen that names the Eco or Integrated mode, and it carries on by itself once the GPU is back. |
 | `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig` | A screen that names the line to change, before anything is installed. |
+| The same line added on a laptop that hosts already, then `wsl --shutdown` | Within a minute or two the window says "WSL shares Windows' network" and the host site "Fix needed", and no new job comes. Take the line out: it still says so until WSL restarts, then hosting carries on by itself. In the log, `WSL runs nat networking` shows that `wslinfo` answers in our distribution. |
 | Set the clock two days ahead | "Your laptop's clock is wrong", with **Open Date & time settings**; it carries on by itself once it's right. With IdleO installed, the window says the same. |
 | Sign in to a second Windows account and run setup there | It says the other account already hosts on this laptop, and stops. |
 

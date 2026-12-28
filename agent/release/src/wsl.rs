@@ -324,6 +324,19 @@ fn versions(text: &str) -> impl Iterator<Item = String> + '_ {
     })
 }
 
+/// The owner's `.wslconfig` in `profile`, their user folder; `None` when there isn't one. Notepad and PowerShell can save it as
+/// UTF-16 or with a byte order mark, and neither may hide a setting.
+///
+/// # Errors
+/// If there is one and it can't be read.
+pub fn read_wslconfig(profile: &Path) -> io::Result<Option<String>> {
+    match std::fs::read(profile.join(".wslconfig")) {
+        Ok(bytes) => Ok(Some(text(&bytes).trim_start_matches('\u{feff}').to_owned())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// The networking mode `.wslconfig`'s `[wsl2]` section sets (`networkingMode=`), lower-case, if it sets one. WSL reads only
 /// that section's key, case-insensitively; a `#` or `;` starts a comment.
 #[must_use]
@@ -344,11 +357,14 @@ pub fn networking_mode(wslconfig: &str) -> Option<String> {
     mode
 }
 
+/// The networking mode the sandbox wasn't built for, as `.wslconfig` and `wslinfo --networking-mode` both name it.
+pub const MIRRORED: &str = "mirrored";
+
 /// Whether `.wslconfig` puts WSL on mirrored networking, where Linux shares Windows' own network addresses. The sandbox
-/// (ADR 0035) was built and proven on WSL's usual network (NAT), so setup asks for that.
+/// (ADR 0035) was built and proven on WSL's usual network (NAT), so setup asks for that, and the agent takes no job without it.
 #[must_use]
 pub fn is_mirrored(wslconfig: &str) -> bool {
-    networking_mode(wslconfig).as_deref() == Some("mirrored")
+    networking_mode(wslconfig).as_deref() == Some(MIRRORED)
 }
 
 /// Whether turning WSL on failed because the person said no to Windows' prompt for an administrator (or nobody gave one's
@@ -527,6 +543,22 @@ mod tests {
             Some("nat"),
             "the last one wins"
         );
+    }
+
+    #[test]
+    fn wslconfig_is_read_however_windows_saved_it() {
+        let profile = tempfile::tempdir().unwrap();
+        assert_eq!(read_wslconfig(profile.path()).unwrap(), None, "there is none");
+        let mirrored = "[wsl2]\r\nnetworkingMode=mirrored\r\n";
+        let utf16: Vec<u8> =
+            "\u{feff}".chars().chain(mirrored.chars()).flat_map(|c| (c as u16).to_le_bytes()).collect();
+        for saved in [mirrored.as_bytes().to_vec(), format!("\u{feff}{mirrored}").into_bytes(), utf16] {
+            std::fs::write(profile.path().join(".wslconfig"), &saved).unwrap();
+            assert!(is_mirrored(&read_wslconfig(profile.path()).unwrap().unwrap()), "{saved:?}");
+        }
+        std::fs::remove_file(profile.path().join(".wslconfig")).unwrap();
+        std::fs::create_dir(profile.path().join(".wslconfig")).unwrap();
+        assert!(read_wslconfig(profile.path()).is_err(), "there and unreadable is never none");
     }
 
     #[test]

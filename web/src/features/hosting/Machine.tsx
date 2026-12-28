@@ -8,6 +8,7 @@ import { RelativeTime } from "@/components/ui/Time";
 import { ApiError } from "@/api/errors";
 import { useNow } from "@/lib/clock";
 import { appLine, machineState } from "@/lib/hosting";
+import { MIRRORED_FIX } from "@/lib/machine-privacy";
 import { formatTime } from "@/lib/time";
 import { useTitle } from "@/lib/title";
 import { useWide } from "@/lib/media";
@@ -92,6 +93,8 @@ export function Machine() {
     <>
       Updated <span className="tabular">{formatTime(host.dataUpdatedAt)}</span> · refreshing
     </>
+  ) : machine.mirroredNetwork ? (
+    MIRRORED_FIX
   ) : machine.online && machine.onlineSince ? (
     <>
       Online since <RelativeTime value={machine.onlineSince} /> · {appLine(machine)}

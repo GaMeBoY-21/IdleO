@@ -44,7 +44,8 @@ class HostViews {
      * 0034). {@code uploadCapKbps} is the most a job may upload at once on it, in kbit/s: half of the upload its agent
      * measured, never under its floor (ADR 0038); empty until the first speed check. {@code otherLinuxApps} is how many other
      * Linux apps its owner has on it, which share Windows' Linux layer with ours (ADR 0081). {@code newJobsStopped} says it gets
-     * no new job, and its unpaid earnings wait, while we look at something it did (ADR 0093).
+     * no new job, and its unpaid earnings wait, while we look at something it did (ADR 0093). {@code mirroredNetwork} says its
+     * WSL is on mirrored networking, so it gets no new job until its owner changes that back; false while it's offline.
      */
     record HostResponse(
             UUID id,
@@ -67,6 +68,7 @@ class HostViews {
             @Nullable Integer otherLinuxApps,
             Reliability reliability,
             boolean newJobsStopped,
+            boolean mirroredNetwork,
             Instant createdAt) {}
 
     private final HostService hosts;
@@ -153,6 +155,7 @@ class HostViews {
                                     .otherLinuxApps(),
                             reliability(scored.get(host.id())),
                             stopped.contains(host.id()),
+                            connection != null && connection.mirroredNetwork(),
                             host.createdAt());
                 })
                 .toList();

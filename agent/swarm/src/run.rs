@@ -368,5 +368,6 @@ fn heartbeat(host: &Host, jobs: &HashMap<String, Job>) -> Heartbeat {
         free_disk_mb: Some(400_000),
         cached_images: Vec::new(),
         out_of_date: OutOfDate::Unspecified.into(),
+        mirrored_network: false,
     }
 }

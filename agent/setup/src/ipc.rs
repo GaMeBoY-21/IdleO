@@ -241,8 +241,8 @@ impl Problem {
                 "Turning on Windows' Linux layer needs an administrator's yes, once. If this account isn't an administrator, someone who is types their password in the box Windows shows.".to_owned(),
             ),
             Self::MirroredNetwork => (
-                "WSL shares Windows' network".to_owned(),
-                "WSL is set to mirrored networking, which IdleO's Linux space wasn't built for. Remove networkingMode=mirrored from .wslconfig in your user folder, restart, and we'll carry on by ourselves.".to_owned(),
+                idleo_brand::mirrored_network::TITLE.to_owned(),
+                idleo_brand::mirrored_network::FIX.to_owned(),
             ),
             Self::AnotherAccount => {
                 let who = if facts.other_account.is_empty() { "another account" } else { facts.other_account.as_str() };

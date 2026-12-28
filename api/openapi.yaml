@@ -21813,6 +21813,8 @@ components:
           oneOf:
           - $ref: "#/components/schemas/Listing"
           - type: "null"
+        mirroredNetwork:
+          type: boolean
         name:
           type: string
         newJobsStopped:
@@ -21863,6 +21865,7 @@ components:
       - createdAt
       - gpus
       - id
+      - mirroredNetwork
       - name
       - newJobsStopped
       - online

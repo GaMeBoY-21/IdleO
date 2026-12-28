@@ -27,6 +27,7 @@ public interface AgentPresence {
      * One live agent.
      *
      * @param outOfDate its Windows or NVIDIA driver is missing security fixes, so it takes no new session (ADR 0092)
+     * @param mirroredNetwork its WSL is on mirrored networking, which the sandbox wasn't built for, so it takes no new session
      * @param freeDiskMb free space where sessions' files go (ADR 0022); null before the first heartbeat, or when the
      *     agent couldn't read it
      * @param gpuTempsC the latest temperature of each GPU, empty before the first heartbeat
@@ -41,6 +42,7 @@ public interface AgentPresence {
             boolean updateRequired,
             boolean ownerActive,
             boolean outOfDate,
+            boolean mirroredNetwork,
             @Nullable Integer freeDiskMb,
             List<Integer> gpuTempsC,
             List<GpuReading> gpus,

@@ -333,6 +333,9 @@ enum OfferDeclineReason {
   // The machine's Windows or NVIDIA driver is older than the least one with
   // the security fixes (ADR 0092); it takes no session until it is updated.
   OFFER_DECLINE_REASON_OUT_OF_DATE = 8;
+  // WSL is on mirrored networking, which the sandbox's network rules weren't
+  // built for; it takes no session until its owner changes it back.
+  OFFER_DECLINE_REASON_MIRRORED_NETWORK = 9;
 }
 
 // Agent to control plane: the answer to an Offer. Acked.

@@ -28,3 +28,7 @@ export function otherLinuxLine(apps: number): string {
     ? "1 other Linux app shares Windows' Linux layer with IdleO. Keep no personal files in it."
     : `${apps} other Linux apps share Windows' Linux layer with IdleO. Keep no personal files in them.`;
 }
+
+/** What an owner does when WSL is on mirrored networking, which the sandbox wasn't built for: the host app's own words. */
+export const MIRRORED_FIX =
+  "WSL is set to mirrored networking, which IdleO's Linux space wasn't built for. Remove networkingMode=mirrored from .wslconfig in your user folder, restart, and we'll carry on by ourselves.";

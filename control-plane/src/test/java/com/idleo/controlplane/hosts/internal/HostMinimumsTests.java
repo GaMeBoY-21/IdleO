@@ -1,6 +1,8 @@
 package com.idleo.controlplane.hosts.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.TestAgent;
@@ -19,7 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * The minimums for Windows and the NVIDIA driver (ADR 0092): the signed list reaches the agents that hold an older one and no
- * other, a list that doesn't verify is never sent, and a laptop that says it is out of date is known to be.
+ * other, a list that doesn't verify is never sent, and a laptop that says it is out of date, or that its WSL is on mirrored
+ * networking, is known to be.
  */
 @ControlPlaneTest
 class HostMinimumsTests {
@@ -85,6 +88,29 @@ class HostMinimumsTests {
             older.close();
             none.close();
             current.close();
+        }
+    }
+
+    @Test
+    void aLaptopOnMirroredNetworkingIsKnownToBeAndItsOwnerIsTold() throws Exception {
+        var agent = TestAgent.enrol(mvc, grpcPort);
+        var stream = connect(agent, OLDER);
+        try {
+            for (var mirrored : List.of(true, false)) {
+                var heartbeat = TestAgent.heartbeat(TestAgent.GPU_A, 50, 0);
+                stream.send(heartbeat.toBuilder()
+                        .setHeartbeat(heartbeat.getHeartbeat().toBuilder().setMirroredNetwork(mirrored))
+                        .build());
+                Awaitility.await().atMost(WAIT).untilAsserted(() -> {
+                    var live = presence.live(List.of(agent.hostId)).get(agent.hostId);
+                    assertThat(live.mirroredNetwork()).isEqualTo(mirrored);
+                    assertThat(live.outOfDate()).isFalse();
+                    mvc.perform(get("/v1/hosts/" + agent.hostId).header("Authorization", agent.bearer))
+                            .andExpect(jsonPath("$.mirroredNetwork").value(mirrored));
+                });
+            }
+        } finally {
+            stream.close();
         }
     }
 

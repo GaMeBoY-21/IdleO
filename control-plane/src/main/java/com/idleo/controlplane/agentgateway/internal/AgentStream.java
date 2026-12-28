@@ -223,7 +223,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             replaced.close(Status.ABORTED.withDescription("Replaced by a newer connection."), "replaced");
         }
         try {
-            services.presence().register(snapshot(false, false, 0, freeDiskMb, List.of(), List.of()));
+            services.presence().register(snapshot(false, false, false, 0, freeDiskMb, List.of(), List.of()));
         } catch (RuntimeException valkeyDown) {
             log.warn("Could not record presence for host {}: {}", hostId, valkeyDown.toString());
         }
@@ -602,6 +602,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                     .refresh(snapshot(
                             heartbeat.getOwnerActive(),
                             heartbeat.getOutOfDate() != OutOfDate.OUT_OF_DATE_UNSPECIFIED,
+                            heartbeat.getMirroredNetwork(),
                             heartbeat.getNetUpKbps(),
                             heartbeat.hasFreeDiskMb() ? heartbeat.getFreeDiskMb() : null,
                             readings,
@@ -768,6 +769,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
     private synchronized Presence.Snapshot snapshot(
             boolean ownerActive,
             boolean outOfDate,
+            boolean mirroredNetwork,
             int netUpKbps,
             @org.jspecify.annotations.Nullable Integer freeDiskMb,
             List<Map<String, Object>> readings,
@@ -781,6 +783,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
                 updateRequired,
                 ownerActive,
                 outOfDate,
+                mirroredNetwork,
                 netUpKbps,
                 freeDiskMb,
                 services.json().writeValueAsString(readings),

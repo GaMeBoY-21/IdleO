@@ -3114,6 +3114,7 @@ class HostResponse(BaseModel):
     id: UUID
     last_seen_at: Annotated[AwareDatetime | None, Field(alias="lastSeenAt")] = None
     listing: Listing | None = None
+    mirrored_network: Annotated[bool, Field(alias="mirroredNetwork")]
     name: str
     new_jobs_stopped: Annotated[bool, Field(alias="newJobsStopped")]
     online: bool

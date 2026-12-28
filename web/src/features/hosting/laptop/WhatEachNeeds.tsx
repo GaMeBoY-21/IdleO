@@ -4,6 +4,7 @@ import type { Host } from "@/api/hosting";
 import { SectionHeader } from "@/components/ui/Headers";
 import { useNow } from "@/lib/clock";
 import { machineState } from "@/lib/hosting";
+import { MIRRORED_FIX } from "@/lib/machine-privacy";
 import { laptopPath } from "@/sites/host/paths";
 
 const NOTHING = "Nothing to do.";
@@ -32,9 +33,11 @@ export function WhatEachNeeds({ machines }: { machines: Host[] | undefined }) {
               ? "Its app is older than we support: it updates by itself when the laptop is on and idle."
               : !host.online
                 ? "Offline: check the laptop is on, plugged in and the IdleO app is running."
-                : host.status !== "active"
-                  ? "Waiting for its checks: run its self-test from its page."
-                  : NOTHING;
+                : host.mirroredNetwork
+                  ? MIRRORED_FIX
+                  : host.status !== "active"
+                    ? "Waiting for its checks: run its self-test from its page."
+                    : NOTHING;
             return (
               <DataRow key={host.id}>
                 <DataCell>

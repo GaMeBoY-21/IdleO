@@ -78,7 +78,7 @@ pub fn laptop(runner: &Arc<dyn Runner>, layout: &Layout) -> Vec<(String, String)
         })
         .collect();
     if let Some(text) = std::env::var_os("USERPROFILE")
-        .and_then(|profile| fs::read_to_string(PathBuf::from(profile).join(".wslconfig")).ok())
+        .and_then(|profile| crate::wsl::read_wslconfig(Path::new(&profile)).ok().flatten())
     {
         notes.push(("wslconfig.txt".to_owned(), text));
     }

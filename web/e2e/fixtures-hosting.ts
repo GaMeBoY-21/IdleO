@@ -188,6 +188,7 @@ const base = (machine: { id: string; name: string; price: number }): Host => ({
   updateRequired: false,
   updateWaiting: false,
   newJobsStopped: false,
+  mirroredNetwork: false,
   currentSession: null,
   gpus: [gpu("NVIDIA GeForce RTX 4080 Laptop GPU", 12282)],
   listing: listing(machine.price),

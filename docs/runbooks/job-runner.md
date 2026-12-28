@@ -60,6 +60,10 @@ What a job may ask of the laptop's kernel, and what's left on its GPU (ADR 0081)
   line in `%USERPROFILE%\.wslconfig`: they remove it. If `wsl --update` finds nothing, Windows Update has it.
 - **`windows_current` or `gpu_driver_current` failed:** Windows or the NVIDIA driver is missing security fixes, so the laptop
   gets no new jobs; its window says which, with a button (docs/runbooks/host-minimums.md).
+- **The window says "WSL shares Windows' network"** (the host site: "Fix needed"): the owner turned on WSL's mirrored networking
+  after setup, so the laptop gets no new jobs. They take `networkingMode=mirrored` out of `%USERPROFILE%\.wslconfig` and restart;
+  until WSL restarts it still runs mirrored, and the window goes on saying so. The agent's log says which of the two it found.
+  With no such line, the file couldn't be read and WSL didn't answer: the log says that too.
 - **A renter's program says "operation not permitted"** where it works elsewhere: it makes a call the profile refuses
   (`agent/distro/seccomp.json` lists them). Debuggers, `strace`, `perf` and programs that insist on `io_uring` do. Inside the
   distribution, `journalctl -k | grep -i seccomp` doesn't show them, since a refusal isn't logged: run the program under

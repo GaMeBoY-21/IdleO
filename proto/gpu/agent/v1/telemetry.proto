@@ -104,6 +104,12 @@ message Heartbeat {
   // a running one finishes. UNSPECIFIED when nothing is, on a development
   // machine, and from agents older than this field.
   OutOfDate out_of_date = 7;
+  // WSL is on mirrored networking, or set to be from its next start: the
+  // sandbox's network rules were built for its usual network, so the machine
+  // takes no new session until its owner changes it back, and a running one
+  // finishes. False on a development machine, and from agents older than this
+  // field.
+  bool mirrored_network = 8;
 }
 
 // What an owner must update before the machine takes a session.

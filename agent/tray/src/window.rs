@@ -191,7 +191,7 @@ fn problem_view(problem: Problem) -> ProblemView {
         Problem::DiskNearlyFull => (Some("storage"), Some("Open Storage settings")),
         Problem::ClockWrong => (Some("clock"), Some("Open Date & time settings")),
         Problem::Crashing => (Some("diagnostics"), Some("Send diagnostics")),
-        Problem::TooHot | Problem::OfflineTooLong => (None, None),
+        Problem::MirroredNetwork | Problem::TooHot | Problem::OfflineTooLong => (None, None),
     };
     ProblemView { title: title.to_owned(), fix: fix.to_owned(), action, button }
 }
@@ -481,6 +481,7 @@ mod tests {
         assert_eq!(button(Problem::DiskNearlyFull), (Some("storage"), Some("Open Storage settings")));
         assert_eq!(button(Problem::ClockWrong), (Some("clock"), Some("Open Date & time settings")));
         assert_eq!(button(Problem::TooHot), (None, None));
+        assert_eq!(button(Problem::MirroredNetwork), (None, None), "the words are the fix");
         assert_eq!(button(Problem::Crashing), (Some("diagnostics"), Some("Send diagnostics")));
         let crashing = view(None, at(), ist(), true, None);
         assert_eq!(crashing.problem.unwrap().action, Some("diagnostics"));

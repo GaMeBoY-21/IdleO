@@ -21,6 +21,8 @@ pub struct OfferFacts {
     pub owner_active: bool,
     /// Windows or the NVIDIA driver is missing security fixes (ADR 0092).
     pub out_of_date: bool,
+    /// WSL is on mirrored networking, which the sandbox wasn't built for ([`crate::networking`]).
+    pub mirrored_network: bool,
     /// The hottest GPU's latest reading, if any reading has been taken.
     pub hottest_gpu_c: Option<i32>,
     /// The policy's temperature cap.
@@ -53,6 +55,9 @@ pub fn decide(facts: &OfferFacts) -> Result<(), OfferDeclineReason> {
     if facts.out_of_date {
         return Err(OfferDeclineReason::OutOfDate);
     }
+    if facts.mirrored_network {
+        return Err(OfferDeclineReason::MirroredNetwork);
+    }
     if facts.running_sessions >= facts.max_concurrent_sessions {
         return Err(OfferDeclineReason::AtCapacity);
     }
@@ -84,6 +89,7 @@ mod tests {
         max_concurrent_sessions: 1,
         owner_active: false,
         out_of_date: false,
+        mirrored_network: false,
         hottest_gpu_c: Some(60),
         gpu_temp_cap_c: 85,
         largest_gpu_vram_mb: 12_282,
@@ -108,6 +114,7 @@ mod tests {
             (OfferFacts { running_sessions: 1, ..FITS }, OfferDeclineReason::AtCapacity),
             (OfferFacts { owner_active: true, ..FITS }, OfferDeclineReason::OwnerActive),
             (OfferFacts { out_of_date: true, ..FITS }, OfferDeclineReason::OutOfDate),
+            (OfferFacts { mirrored_network: true, ..FITS }, OfferDeclineReason::MirroredNetwork),
             (OfferFacts { hottest_gpu_c: Some(85), ..FITS }, OfferDeclineReason::TooHot),
             (OfferFacts { vram_needed_mb: 16_384, ..FITS }, OfferDeclineReason::InsufficientResources),
             (OfferFacts { memory_needed_mb: 8_193, ..FITS }, OfferDeclineReason::InsufficientResources),

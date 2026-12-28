@@ -14,7 +14,7 @@ use idleo_release::manifest::Artifact;
 use idleo_release::minimums::WindowsVersion;
 use idleo_release::paths::Layout;
 use idleo_release::registry::Registry;
-use idleo_release::wsl::{Runner, SystemRunner};
+use idleo_release::wsl::{self, Runner, SystemRunner};
 use uuid::Uuid;
 
 use crate::scrub::Identity;
@@ -154,7 +154,7 @@ impl System for WindowsSystem {
 
     fn wslconfig(&self) -> Option<String> {
         let profile = std::env::var_os("USERPROFILE")?;
-        std::fs::read_to_string(std::path::Path::new(&profile).join(".wslconfig")).ok()
+        wsl::read_wslconfig(Path::new(&profile)).ok().flatten()
     }
 
     fn free_disk_bytes(&self) -> Result<u64, String> {

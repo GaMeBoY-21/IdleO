@@ -212,8 +212,8 @@ export interface MachineState {
 /**
  * A machine's state in words (web/DESIGN.md "Overview"). One state at a time: a session that's running comes first
  * (a paused machine finishes it), then a pause, then an agent that must update, then a status we can't read just now
- * (never shown as offline: the laptop is likely fine), then offline, then a machine that hasn't been activated, a
- * suspended one, and at last idle.
+ * (never shown as offline: the laptop is likely fine), then offline, then one whose owner must change WSL's network back,
+ * then a machine that hasn't been activated, a suspended one, and at last idle.
  */
 export function machineState(host: Host, now: number): MachineState {
   const gpu = host.gpus.find((candidate) => !candidate.gone);
@@ -263,6 +263,14 @@ export function machineState(host: Host, now: number): MachineState {
       kind: "offline",
       label: "Offline",
       detail: gpu ? `Offline · ${gpuLine(gpu)}` : "Offline · waiting for the host app",
+      active: false,
+    };
+  }
+  if (host.mirroredNetwork) {
+    return {
+      kind: "update",
+      label: "Fix needed",
+      detail: "No new jobs: turn off WSL's mirrored networking",
       active: false,
     };
   }

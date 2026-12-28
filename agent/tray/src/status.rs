@@ -151,6 +151,7 @@ pub fn problem_words(problem: Problem) -> (&'static str, &'static str) {
             "Update your NVIDIA driver",
             "It's missing security fixes that keep renters' jobs apart from this laptop, so it gets no new jobs until you update.",
         ),
+        Problem::MirroredNetwork => (idleo_brand::mirrored_network::TITLE, idleo_brand::mirrored_network::FIX),
         Problem::DiskNearlyFull => ("Your disk is nearly full", "Free up some space so IdleO can keep working."),
         Problem::ClockWrong => (
             "This laptop's clock is wrong",
@@ -553,6 +554,7 @@ pub(crate) mod tests {
         for problem in [
             Problem::WindowsTooOld,
             Problem::DriverTooOld,
+            Problem::MirroredNetwork,
             Problem::DiskNearlyFull,
             Problem::ClockWrong,
             Problem::TooHot,

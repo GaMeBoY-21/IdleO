@@ -359,6 +359,8 @@ pub enum Problem {
     WindowsTooOld,
     /// The NVIDIA driver is missing such fixes, or is older than the job runner needs.
     DriverTooOld,
+    /// WSL is on mirrored networking, which the sandbox wasn't built for.
+    MirroredNetwork,
     /// The laptop's disk is nearly full.
     DiskNearlyFull,
     /// The laptop's clock is wrong, so no secure connection can be made.

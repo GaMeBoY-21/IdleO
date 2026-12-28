@@ -531,6 +531,7 @@ impl Manager {
                         free_disk_mb: self.options.disk.free_mb(),
                         cached_images: self.options.host.cached_images(),
                         out_of_date: self.options.host.out_of_date().into(),
+                        mirrored_network: self.options.host.mirrored_network(),
                     };
                     // A send fails only once the stream has ended; the next read says why.
                     let _ = outbound.send(envelope(AgentBody::Heartbeat(heartbeat))).await;
@@ -586,6 +587,7 @@ impl Manager {
                             max_concurrent_sessions: policy.max_concurrent_sessions,
                             owner_active,
                             out_of_date: self.options.host.out_of_date() != OutOfDate::Unspecified,
+                            mirrored_network: self.options.host.mirrored_network(),
                             hottest_gpu_c: self.readings.hottest_latest_c(),
                             gpu_temp_cap_c: temp_cap_c,
                             largest_gpu_vram_mb,
