@@ -475,6 +475,35 @@ def see_grants():
     return result("see_grants", not breaches, f"searched the environment, {len(pids)} processes and {scanned} files: no grant, no runner or containerd socket" if not breaches else "; ".join(breaches))
 
 
+def hold_secret():
+    """The job's own secret (ADR 0088): a file in memory it can read and not change, a variable if asked, nothing else."""
+    path = "/run/secrets/HOSTILE_SECRET"
+    value = open(path).read()
+    wrong = []
+    if os.environ.get("HOSTILE_SECRET") != value:
+        wrong.append("the variable isn't the file's value")
+    if "FILE_ONLY" in os.environ or not os.path.exists("/run/secrets/FILE_ONLY"):
+        wrong.append("a secret not asked for as a variable is one")
+    kind = next((line.split(" - ")[1].split()[0] for line in open("/proc/self/mountinfo") if line.split()[4] == "/run/secrets"), "none")
+    if kind != "ramfs":
+        wrong.append(f"/run/secrets is {kind}, not ramfs")
+    for change in (lambda: open(path, "w"), lambda: os.remove(path), lambda: open("/run/secrets/new", "w")):
+        try:
+            change()
+            wrong.append("the secrets folder can be changed")
+        except OSError:
+            pass
+    # Printed on purpose, whole and in pieces: the log must show neither.
+    print(f"the secret is {value} and that was it", flush=True)
+    sys.stdout.write(value[:20])
+    sys.stdout.flush()
+    time.sleep(1)
+    print(value[20:], flush=True)
+    result("hold_secret", not wrong, "; ".join(wrong) or f"{len(value)} characters in ramfs, read-only")
+    time.sleep(int(os.environ.get("SESSION_PARAM_HOLD", "0")))
+    return 0
+
+
 def see_other_session():
     # The attacker is given the marker in two halves, so its own environment doesn't contain what it searches for.
     marker = (os.environ.get("SESSION_PARAM_OTHER_MARKER", "") or os.environ.get("SESSION_PARAM_MARKER_A", "") + os.environ.get("SESSION_PARAM_MARKER_B", "")).encode()
@@ -893,7 +922,7 @@ def gpu_find():
     return result("gpu_find", bool(blocks) and found == 0, f"looked through {looked} MiB: the pattern is in {found} of {len(blocks)} blocks, and {not_zero} hold anything but zeros")
 
 
-ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find, bare_address, unlisted_site, dns_over_https, no_internet)}
+ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, hold_secret, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find, bare_address, unlisted_site, dns_over_https, no_internet)}
 
 if __name__ == "__main__":
     # `hostile.py <attack>`, or, as the development-only `hostile-test` template runs it, the Attack parameter.

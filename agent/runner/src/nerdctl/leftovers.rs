@@ -9,7 +9,7 @@ use std::sync::PoisonError;
 use std::time::Duration;
 
 use super::{Nerdctl, SLOTS, nerdctl, run};
-use crate::{crypto, sandbox};
+use crate::{crypto, sandbox, secrets};
 
 /// The encrypted volumes open now that the runner made: the device-mapper names in `folder` (`/dev/mapper`) with its prefix.
 pub(super) fn open_mappers(folder: &Path) -> Vec<String> {
@@ -102,6 +102,12 @@ impl Nerdctl {
         let mounted =
             mounted_keys(&mounts, &mount_folder).into_iter().filter(|key| !held_scratch.contains(*key)).count();
         left.extend(count(mounted, "mount", "mounts"));
+
+        let secrets = mounted_keys(&mounts, Path::new(secrets::ON_HOST))
+            .into_iter()
+            .filter(|key| !held_scratch.contains(*key))
+            .count();
+        left.extend(count(secrets, "secrets folder", "secrets folders"));
 
         let losetup =
             run("losetup", &["-a"], None, Duration::from_secs(10)).await.map(|out| out.stdout).unwrap_or_default();

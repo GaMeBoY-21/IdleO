@@ -440,7 +440,8 @@ impl Manager {
         };
         let largest_gpu_vram_mb = gpus.iter().map(|gpu| gpu.vram_mb).max().unwrap_or(0);
         let (outbound, requests) = mpsc::channel(16);
-        let machine = system::machine(&self.options.data_dir, &self.options.host.settings().limits);
+        let takes_job_secrets = self.options.runner.as_ref().is_some_and(|runner| runner.takes_secrets());
+        let machine = system::machine(&self.options.data_dir, &self.options.host.settings().limits, takes_job_secrets);
         let hello =
             hello(gpus, self.sessions.lock().running(), self.options.disk.free_mb(), self.blocklist.version(), machine);
         tracing::debug!(?hello, "sending Hello");

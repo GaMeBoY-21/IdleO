@@ -596,6 +596,7 @@ mod tests {
                     scratch_free_bytes: 50_000_000_000,
                     development: false,
                     blocklist_version: "2026-10-22".to_owned(),
+                    takes_secrets: true,
                 }),
                 checks: vec![
                     check("sandbox_rules", CheckStatus::Passed, "loaded"),

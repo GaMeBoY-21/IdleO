@@ -36,6 +36,7 @@ use tokio::sync::{broadcast, watch};
 use crate::abuse;
 use crate::container::{self, Plan};
 use crate::machine::{Container, Machine, Progress, Scratch, StartError, Stream};
+use crate::secrets::{self, Mask};
 use crate::storage::{Opened, Refresher, Storage};
 use crate::uploads::{self, Checkpoints};
 
@@ -308,6 +309,7 @@ impl Registry {
     /// # Errors
     /// If the request can't be acted on at all.
     pub fn start(self: &Arc<Self>, start: Start) -> Result<(), Failure> {
+        secrets::check(&start.secrets).map_err(|why| Failure::new(code::BAD_REQUEST, why))?;
         if start.attempt <= 0
             || start.session.is_empty()
             || start.spec.max_runtime_secs == 0
@@ -728,6 +730,7 @@ impl Registry {
             slots,
             development: self.machine.hello().await.development,
             entrypoint: None,
+            secrets: start.secrets.clone(),
         };
         timings.resume = mark.elapsed();
         let mark = std::time::Instant::now();
@@ -769,11 +772,12 @@ impl Registry {
         let session = start.session.clone();
         // How many lines the job has printed, which the minute's behaviour says (ADR 0038): a count, never a word of them.
         let printed = Arc::new(AtomicU64::new(0));
+        let mask = Mask::new(&start.secrets);
         let pump = container.take_output().map(|mut output| {
             let log = log.clone();
             let printed = Arc::clone(&printed);
             tokio::spawn(async move {
-                let mut lines = Lines::counting(printed);
+                let mut lines = Lines::counting(printed, mask);
                 let mut first = true;
                 while let Some((stream, bytes)) = output.recv().await {
                     if std::mem::take(&mut first) {
@@ -998,6 +1002,7 @@ impl Registry {
             return match uploads::upload_outputs(attempt_store.as_ref(), &scratch.work, &start.attempt_prefix).await {
                 Ok(uploaded) => {
                     for path in &uploaded.skipped {
+                        let path = Mask::new(&start.secrets).hide_text(path);
                         log.line(format!("outputs/{path} isn't a regular file, so it isn't uploaded"));
                     }
                     log.line(format!("outputs uploaded ({} files)", uploaded.manifest.files.len()));
@@ -1013,15 +1018,17 @@ impl Registry {
         }
         let ended = match cause {
             Some(interrupt) => interrupted(interrupt),
-            None => self.why_failed(scratch, exit_code, oom),
+            None => self.why_failed(start, scratch, exit_code, oom),
         };
+        // Its line names files, and a job can put a secret in a name.
+        let mask = Mask::new(&start.secrets);
         let mut unfinished = uploads::Unfinished::default();
         let mut told = false;
         let saving = async {
             let result =
                 uploads::save_unfinished(attempt_store.as_ref(), &scratch.work, &start.attempt_prefix, &mut unfinished)
                     .await;
-            log.line(unfinished.line(if result.is_err() { " before storage failed" } else { "" }));
+            log.line(mask.hide_text(&unfinished.line(if result.is_err() { " before storage failed" } else { "" })));
             told = true;
             last_checkpoints.await;
         };
@@ -1030,13 +1037,13 @@ impl Registry {
             () = watch.saving_ends() => {}
         }
         if !told {
-            log.line(unfinished.line(" before time ran out"));
+            log.line(mask.hide_text(&unfinished.line(" before time ran out")));
         }
         ended
     }
 
     /// How a job that ended by itself, and not with 0, failed: the kernel's say, its own about its input, its disk, its code.
-    fn why_failed(&self, scratch: &Scratch, exit_code: i32, oom: bool) -> Ended {
+    fn why_failed(&self, start: &Start, scratch: &Scratch, exit_code: i32, oom: bool) -> Ended {
         if oom {
             return Ended::Failed {
                 code: code::OUT_OF_MEMORY.to_owned(),
@@ -1045,6 +1052,7 @@ impl Registry {
             };
         }
         if let Some(message) = invalid_input_said(&scratch.work) {
+            let message = Mask::new(&start.secrets).hide_text(&message);
             return Ended::Failed { code: code::INVALID_INPUT.to_owned(), message, exit_code: Some(exit_code) };
         }
         if self.machine.scratch_free(scratch) < FULL_BELOW {
@@ -1152,11 +1160,13 @@ struct Lines {
     stderr: Vec<u8>,
     /// How many lines have been written, for the minute's behaviour.
     printed: Arc<AtomicU64>,
+    /// The renter's secrets' values, hidden before a line is written (ADR 0088).
+    mask: Mask,
 }
 
 impl Lines {
-    fn counting(printed: Arc<AtomicU64>) -> Self {
-        Self { stdout: Vec::new(), stderr: Vec::new(), printed }
+    fn counting(printed: Arc<AtomicU64>, mask: Mask) -> Self {
+        Self { stdout: Vec::new(), stderr: Vec::new(), printed, mask }
     }
 
     fn push(&mut self, stream: Stream, bytes: &[u8], log: &LogWriter) {
@@ -1165,13 +1175,16 @@ impl Lines {
             Stream::Stderr => &mut self.stderr,
         };
         pending.extend_from_slice(bytes);
-        while let Some(end) =
-            pending.iter().position(|b| *b == b'\n').or_else(|| (pending.len() >= MAX_LINE).then_some(MAX_LINE - 1))
+        while let Some(end) = pending
+            .iter()
+            .position(|b| *b == b'\n')
+            .map(|newline| newline + 1)
+            .or_else(|| (pending.len() >= MAX_LINE).then(|| self.mask.cut(pending, MAX_LINE)))
         {
-            let rest = pending.split_off(end + 1);
+            let rest = pending.split_off(end);
             let line = std::mem::replace(pending, rest);
             self.printed.fetch_add(1, Ordering::Relaxed);
-            log.write(line_with_newline(line));
+            log.write(line_with_newline(self.mask.hide(line)));
         }
     }
 
@@ -1179,7 +1192,7 @@ impl Lines {
         for pending in [&mut self.stdout, &mut self.stderr] {
             if !pending.is_empty() {
                 self.printed.fetch_add(1, Ordering::Relaxed);
-                log.write(line_with_newline(std::mem::take(pending)));
+                log.write(line_with_newline(self.mask.hide(std::mem::take(pending))));
             }
         }
     }

@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use jobcore::manifest::Manifest;
 use jobcore::protocol::{
-    AbuseKind, AgentNotes, Answer, Body, Ended, Event, Frame, GrantWire, Grants, InputFile, Outcome, Phase, ResumeFrom,
-    Spec, Start, code,
+    AbuseKind, AgentNotes, Answer, Body, Ended, Event, Frame, GrantWire, Grants, InputFile, JobSecret, Outcome, Phase,
+    ResumeFrom, Spec, Start, code,
 };
 use tokio::sync::broadcast;
 
@@ -72,6 +72,7 @@ fn start(attempt: i32) -> Start {
         lease_ttl_secs: 60,
         agent: AgentNotes { minute_index_base: 0, gpus: vec!["GPU-1".to_owned()] },
         registry: None,
+        secrets: Vec::new(),
         upload_cap_kbps: 0,
     }
 }
@@ -169,6 +170,54 @@ async fn a_job_that_exits_zero_uploads_its_outputs_flushes_its_logs_and_leaves_n
     let flushed = events.iter().position(|e| matches!(e, Event::Logs { flushed: true, .. })).unwrap();
     assert!(flushed < exited, "the end comes after the logs are flushed: {events:?}");
     assert_eq!(rig.registry.list()[0].latest_log_seq, 1);
+}
+
+#[tokio::test]
+async fn a_jobs_secret_reaches_its_container_and_never_its_log_an_event_or_the_runners_word_on_how_it_ended() {
+    let mut rig = rig();
+    let mut with_secret = start(1);
+    with_secret.secrets =
+        vec![JobSecret { name: "HF_TOKEN".to_owned(), value: "hf_madeupvalue".to_owned(), variable: true }];
+    rig.registry.start(with_secret).unwrap();
+    let container = rig.machine.container().await;
+    assert_eq!(container.plan.secrets[0].value, "hf_madeupvalue");
+
+    // Split across two chunks, on both streams, and across the longest line kept whole.
+    container.say(Stream::Stdout, "token hf_made").await;
+    container.say(Stream::Stdout, "upvalue ok\n").await;
+    let long_line = format!("{}hf_madeupvalue tail\n", "x".repeat(16 * 1024 - 5));
+    container.say(Stream::Stdout, &long_line).await;
+    container.say(Stream::Stderr, "again hf_madeupvalue\n").await;
+    let work = rig.machine.scratch_of(&format!("{SESSION}-1")).join("work");
+    std::fs::write(
+        work.join("idleo-failure.json"),
+        br#"{"code":"invalid_input","message":"401 for hf_madeupvalue: no such model"}"#,
+    )
+    .unwrap();
+    container.finish(1);
+
+    let ended = rig.ended(1).await;
+    assert!(
+        matches!(&ended, Ended::Failed { message, .. } if message == "401 for [secret hidden]: no such model"),
+        "{ended:?}"
+    );
+    let log = rig.log_text(1);
+    assert!(log.contains("token [secret hidden] ok\n") && log.contains("again [secret hidden]\n"), "{log}");
+    assert!(log.contains("[secret hidden] tail\n"), "never cut in two");
+    assert!(!log.contains("hf_made") && !log.contains("upvalue"));
+    assert!(!format!("{:?}", rig.events()).contains("madeup"));
+    assert!(rig.storage.keys().iter().all(|key| !rig.storage.get(key).unwrap().windows(6).any(|w| w == b"madeup")));
+}
+
+#[tokio::test]
+async fn a_start_whose_secrets_cant_be_files_and_variables_is_refused_without_repeating_them() {
+    let rig = rig();
+    let mut bad = start(1);
+    bad.secrets = vec![JobSecret { name: "../HF".to_owned(), value: "hf_madeupvalue".to_owned(), variable: false }];
+    let refused = rig.registry.start(bad).unwrap_err();
+    assert_eq!(refused.code, code::BAD_REQUEST);
+    assert!(!refused.message.contains("HF") && !refused.message.contains("hf_"), "{refused}");
+    assert_eq!(rig.registry.list().len(), 0);
 }
 
 #[tokio::test]

@@ -287,6 +287,7 @@ impl Nerdctl {
             resume: None,
             logs: scratch.logs(),
             upload_cap_kbps: 0,
+            secrets: Vec::new(),
             slots: Vec::new(),
             development: Self::development(),
             entrypoint: Some(entrypoint.to_owned()),

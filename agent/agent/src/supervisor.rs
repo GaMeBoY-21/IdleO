@@ -435,6 +435,12 @@ impl Supervisor {
             return Err("gpu_uuids must name this host's GPUs".to_owned());
         }
         let credentials = start.credentials.ok_or("the credentials are missing")?;
+        if usize::try_from(start.secret_count) != Ok(credentials.secrets.len()) {
+            return Err("the job's secrets didn't all come".to_owned());
+        }
+        if !credentials.secrets.is_empty() && !runner.takes_secrets() {
+            return Err("the job needs secrets, which this agent's runner doesn't give".to_owned());
+        }
         let attempt_prefix = format!("sessions/{session_id}/attempt-{}/", start.attempt);
         let attempt_grant =
             Grant::from_message(credentials.attempt_grant.as_ref().ok_or("no attempt grant")?, received_at)?;
@@ -1127,7 +1133,7 @@ mod tests {
     use std::future::Future;
     use std::pin::Pin;
 
-    use agent_proto::v1::{Credentials, SessionSpec, StorageGrant, StoragePermission};
+    use agent_proto::v1::{Credentials, JobSecret, SessionSpec, StorageGrant, StoragePermission};
 
     use super::*;
     use crate::lease_clock::FakeLeaseClock;
@@ -1227,6 +1233,7 @@ mod tests {
             resume_from: None,
             input: None,
             inputs: Vec::new(),
+            secret_count: 0,
         }
     }
 
@@ -1867,6 +1874,28 @@ mod tests {
         let sent = statuses(&setup.shared);
         assert_eq!(sent[0].state(), SessionState::Failed);
         assert_eq!(sent[0].error.as_ref().unwrap().code, "invalid_start_session");
+    }
+
+    /// A job never runs without the secrets it was booked with (ADR 0088): too few of them, or a runner that gives none, is a
+    /// refusal, which says nothing of what came.
+    #[tokio::test]
+    async fn a_start_whose_secrets_cant_be_given_is_refused_without_repeating_them() {
+        let secret = JobSecret { name: "HF_TOKEN".to_owned(), value: "hf_never-said".to_owned(), variable: false };
+        for (count, came) in [(1, vec![]), (0, vec![secret.clone()]), (1, vec![secret])] {
+            let setup = setup();
+            let session = Uuid::now_v7();
+            let mut message = start(session, 1, "c1");
+            message.secret_count = count;
+            message.credentials.as_mut().unwrap().secrets = came;
+
+            setup.shared.lock().start("m1", message, Duration::ZERO);
+
+            let sent = statuses(&setup.shared);
+            assert_eq!(sent[0].state(), SessionState::Failed);
+            let error = sent[0].error.as_ref().unwrap();
+            assert_eq!(error.code, "invalid_start_session");
+            assert!(!error.message.contains("HF_TOKEN") && !error.message.contains("never-said"), "{error:?}");
+        }
     }
 
     #[tokio::test]

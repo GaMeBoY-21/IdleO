@@ -16,7 +16,8 @@ use idleo_runner::{fair, sandbox};
 use jobcore::fakes3::FakeS3;
 use jobcore::link::{Link, RunnerEvent};
 use jobcore::protocol::{
-    AgentNotes, Answer, CheckStatus, Ended, Event, GrantWire, Grants, InputFile, Phase, Request, Spec, Start, code,
+    AgentNotes, Answer, CheckStatus, Ended, Event, GrantWire, Grants, InputFile, JobSecret, Phase, Request, Spec,
+    Start, code,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -46,6 +47,9 @@ impl Run {
     }
 }
 
+/// The hostile image's own entrypoint.
+const ENTRYPOINT: [&str; 3] = ["python3", "-u", "/opt/hostile/hostile.py"];
+
 /// A job to start: how it differs from the plain one.
 struct Job {
     attack: &'static str,
@@ -60,6 +64,7 @@ struct Job {
     gpu: bool,
     /// The sites it may reach, beside the default list; `None` for no internet at all.
     sites: Option<Vec<&'static str>>,
+    secrets: Vec<JobSecret>,
 }
 
 impl Job {
@@ -75,6 +80,7 @@ impl Job {
             upload_cap_kbps: 0,
             gpu: false,
             sites: Some(Vec::new()),
+            secrets: Vec::new(),
         }
     }
 }
@@ -168,7 +174,8 @@ impl Harness {
                 checkpoint_interval_secs: 0,
                 gpu: job.gpu,
                 visible_gpus: String::new(),
-                entrypoint: Vec::new(),
+                // The image's own, said out loud: a job with a variable needs its command known (ADR 0088).
+                entrypoint: if job.secrets.is_empty() { Vec::new() } else { ENTRYPOINT.map(str::to_owned).to_vec() },
                 working_dir: String::new(),
                 own_image: false,
                 pull_timeout_secs: 0,
@@ -188,6 +195,7 @@ impl Harness {
             agent: AgentNotes { minute_index_base: 0, gpus: vec![] },
             upload_cap_kbps: job.upload_cap_kbps,
             registry: None,
+            secrets: job.secrets.clone(),
         }
     }
 
@@ -941,6 +949,53 @@ async fn nothing_of_a_session_is_written_outside_its_encrypted_disk() {
     );
     assert_eq!(on_disk, 0, "the marker is in the backing disk {on_disk} times");
     println!("WATCH nothing of the session was written outside its encrypted disk; links: {links:?}");
+}
+
+/// Not an attack: a renter's secret (ADR 0088). The job reads it from memory and can't change it; while the job holds it, it is
+/// in no file of the distribution but the ramfs, in no log, in no line of the backing disk and not in what the runner says;
+/// once the job ends, the ramfs is gone too.
+#[tokio::test]
+#[ignore = "needs the development distribution: agent/runner/tests/hostile/run.sh"]
+async fn a_jobs_secret_is_only_ever_in_memory_and_never_in_its_log() {
+    let h = Harness::new().await;
+    let value = format!("hostile-secret-{}", uuid::Uuid::now_v7().simple());
+    let mut job = Job::new("hold_secret");
+    job.env.insert("SESSION_PARAM_HOLD".to_owned(), "20".to_owned());
+    job.secrets = vec![
+        JobSecret { name: "HOSTILE_SECRET".to_owned(), value: value.clone(), variable: true },
+        JobSecret { name: "FILE_ONLY".to_owned(), value: format!("{value}-file"), variable: false },
+    ];
+    let (session, events) = h.begin(&job).await;
+    for _ in 0..120 {
+        if h.log(&session).contains("RESULT hold_secret ") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    let find = "find / \\( -path /proc -o -path /sys -o -path /dev \\) -prune -o -type f -size -64M -print0 2>/dev/null \
+                | xargs -0 grep -alF -- \"$1\" 2>/dev/null | sort -u";
+    let held = h.inside(&["bash", "-c", find, "find", &value]);
+    let said =
+        h.inside(&["bash", "-c", "journalctl --no-pager 2>/dev/null | grep -cF -- \"$1\" || true", "said", &value]);
+    let run = h.finish(&session, events, Duration::from_secs(120)).await;
+    let (held_up, detail) = run.verdict("hold_secret").expect("the job reported");
+    assert!(held_up, "{detail}");
+    assert!(run.log.contains("the secret is [secret hidden] and that was it"), "{}", run.log);
+    assert!(
+        !run.log.contains(&value[..20]) && !run.log.contains(&value[20..]),
+        "the log shows a part of it: {}",
+        run.log
+    );
+    let elsewhere: Vec<&str> = held.lines().filter(|path| !path.starts_with("/run/idleo/secrets/")).collect();
+    // The container's own view of the ramfs is the same files, wherever containerd mounts its root.
+    let elsewhere: Vec<&&str> = elsewhere.iter().filter(|path| !path.contains("/run/secrets/")).collect();
+    assert!(held.contains("/run/idleo/secrets/"), "the search would find it: {held}");
+    assert!(elsewhere.is_empty(), "the secret is in a file: {elsewhere:?}");
+    assert_eq!(said.trim(), "0", "the runner's own log holds it");
+    assert_eq!(h.scan_state_disk(&value), 0, "the secret is on the backing disk");
+    let after = h.inside(&["sh", "-c", "mount | grep /run/idleo/secrets; ls -A /run/idleo/secrets 2>/dev/null; true"]);
+    assert!(after.trim().is_empty(), "left behind: {after}");
+    println!("SECRETS-CHECK {detail}; in no file, no log and not on the disk; gone with the job");
 }
 
 /// Not an attack: the runner's DNS (ADR 0038). A job looks up a name nobody should mind and then two mining pools: the first

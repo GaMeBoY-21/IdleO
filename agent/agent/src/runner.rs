@@ -149,6 +149,12 @@ pub trait SessionRunner: Send + Sync {
         false
     }
 
+    /// Whether it gives a job the renter's secrets (ADR 0088). The control plane sends a job that needs one only to an agent
+    /// that says so in its Hello.
+    fn takes_secrets(&self) -> bool {
+        false
+    }
+
     /// An offer was accepted: get ready for its `StartSession`, which comes in a moment (the container runner starts a
     /// stopped distribution, so the job's first line isn't waiting on a cold start).
     fn warm(&self) {}

@@ -380,6 +380,25 @@ impl fmt::Debug for RegistryLogin {
     }
 }
 
+/// A renter's secret for one job (ADR 0088): in the agent's and the runner's memory only, given to the job as a file in
+/// memory, never in an argument, a log or a file that outlives the job.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobSecret {
+    /// Its file's name in `/run/secrets`, and its variable's.
+    pub name: String,
+    /// The secret itself.
+    pub value: String,
+    /// Whether the job also gets it as an environment variable.
+    #[serde(default)]
+    pub variable: bool,
+}
+
+impl fmt::Debug for JobSecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("JobSecret").finish_non_exhaustive()
+    }
+}
+
 /// An attempt to run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Start {
@@ -410,6 +429,10 @@ pub struct Start {
     /// The login a renter's own private image is pulled with (ADR 0042); none for a public one and for our images.
     #[serde(default)]
     pub registry: Option<RegistryLogin>,
+    /// The renter's secrets for the job. A runner that doesn't say it takes them ([`HelloAnswer::takes_secrets`]) is never
+    /// sent any.
+    #[serde(default)]
+    pub secrets: Vec<JobSecret>,
 }
 
 /// What the agent keeps in the runner, to pick an attempt up again after it restarts.
@@ -477,6 +500,7 @@ pub const SPEED_METHOD: u32 = 1;
 
 /// Who the runner is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)] // Facts of their own about one distribution, not a state.
 pub struct HelloAnswer {
     /// The runner's own version.
     pub runner_version: String,
@@ -493,6 +517,9 @@ pub struct HelloAnswer {
     /// The version of the abuse blocklist in use, so the agent hands over a newer one only (empty from an older runner).
     #[serde(default)]
     pub blocklist_version: String,
+    /// Whether it gives a job its secrets ([`Start::secrets`]); an older runner would start the job without them.
+    #[serde(default)]
+    pub takes_secrets: bool,
 }
 
 /// One check of a self-check.
@@ -795,6 +822,11 @@ mod tests {
             agent: AgentNotes { minute_index_base: 3, gpus: vec!["GPU-1".to_owned()] },
             upload_cap_kbps: 12_500,
             registry: Some(RegistryLogin { username: "renter".to_owned(), token: "ghp_token-never-logged".to_owned() }),
+            secrets: vec![JobSecret {
+                name: "HF_TOKEN".to_owned(),
+                value: "hf_never-logged".to_owned(),
+                variable: true,
+            }],
         }
     }
 

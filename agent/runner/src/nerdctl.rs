@@ -21,8 +21,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use jobcore::protocol::RegistryLogin;
 use jobcore::protocol::{Check, HelloAnswer};
+use jobcore::protocol::{JobSecret, RegistryLogin};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::{mpsc, watch};
@@ -37,6 +37,7 @@ use crate::hardening;
 use crate::internet::{self, Door, Sites};
 use crate::machine::{Container, Exit, Fut, Machine, Output, Progress, Scratch, StartError, Stream, Traffic};
 use crate::sandbox;
+use crate::secrets;
 
 mod gpu_memory;
 mod leftovers;
@@ -889,11 +890,60 @@ impl Nerdctl {
         let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
         let prefix = self.paths.state.join("mnt");
         for line in mounts.lines() {
-            if let Some(point) =
-                line.split_whitespace().nth(1).map(str::to_owned).filter(|p| Path::new(p).starts_with(&prefix))
-            {
+            if let Some(point) = line.split_whitespace().nth(1).map(str::to_owned).filter(|p| {
+                Path::new(p).starts_with(&prefix)
+                    || (Path::new(p).starts_with(secrets::ON_HOST) && Path::new(p) != Path::new(secrets::ON_HOST))
+            }) {
                 let _ = run("umount", &["-l", &point], None, COMMAND_TIMEOUT).await;
             }
+        }
+        let _ = std::fs::remove_dir_all(secrets::ON_HOST);
+    }
+
+    /// Mounts the attempt's `ramfs` and puts its secrets there (ADR 0088). `ramfs`, not `tmpfs`: the kernel never writes its
+    /// pages to swap, which on a laptop is a file on the owner's disk.
+    async fn place_secrets(key: &str, given: &[JobSecret]) -> Result<(), String> {
+        if given.is_empty() {
+            return Ok(());
+        }
+        let folder = secrets::folder(key);
+        std::fs::create_dir_all(&folder).map_err(|e| format!("the job's secrets folder couldn't be made: {e}"))?;
+        set_mode(Path::new(secrets::ON_HOST), 0o700)?;
+        let point = folder.to_string_lossy().into_owned();
+        let options = ["-t", "ramfs", "-o", "nosuid,nodev,noexec,mode=0700", "ramfs", &point];
+        let out = run("mount", &options, None, COMMAND_TIMEOUT).await?;
+        let placed = if out.ok {
+            secrets::write(&folder, given)
+        } else {
+            Err(out.why("making room in memory for the job's secrets"))
+        };
+        if placed.is_err() {
+            Self::forget_secrets(key).await;
+        }
+        placed
+    }
+
+    /// Unmounts the attempt's secrets, which frees the memory they were in. Safe to call again.
+    async fn forget_secrets(key: &str) {
+        let folder = secrets::folder(key);
+        if !folder.exists() {
+            return;
+        }
+        let point = folder.to_string_lossy().into_owned();
+        for file in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let _ = std::fs::remove_file(file.path());
+        }
+        for attempt in 0..5 {
+            match run("umount", &[&point], None, COMMAND_TIMEOUT).await {
+                Ok(out) if out.ok || out.stderr.contains("not mounted") => break,
+                _ if attempt == 4 => {
+                    let _ = run("umount", &["-l", &point], None, COMMAND_TIMEOUT).await;
+                }
+                _ => tokio::time::sleep(Duration::from_millis(300)).await,
+            }
+        }
+        if let Err(e) = std::fs::remove_dir(&folder) {
+            tracing::warn!(error = %e, "a job's secrets folder couldn't be deleted");
         }
     }
 }
@@ -912,6 +962,7 @@ impl Machine for Nerdctl {
                 scratch_free_bytes: Self::free_bytes(&self.paths.state),
                 development: Self::development(),
                 blocklist_version: self.blocklist.get().version().to_owned(),
+                takes_secrets: true,
             }
         })
     }
@@ -1101,7 +1152,10 @@ impl Machine for Nerdctl {
                     return Err(StartError::SandboxNotReady(format!("the session's DNS can't start: {why}")));
                 }
             };
-            let started = self.launch(&plan, &args).await;
+            let started = match Self::place_secrets(&plan.key(), &plan.secrets).await {
+                Ok(()) => self.launch(&plan, &args).await,
+                Err(why) => Err(why),
+            };
             match started {
                 Ok(running) => {
                     let gpu = plan.spec.gpu.then(|| GpuHeld::new(&self.gpu_held));
@@ -1117,9 +1171,11 @@ impl Machine for Nerdctl {
                         exits: Arc::clone(&self.exits),
                         held: Arc::clone(&self.held_containers),
                         gpu: Mutex::new(gpu),
+                        secrets: (!plan.secrets.is_empty()).then(|| plan.key()),
                     }) as Arc<dyn Container>)
                 }
                 Err(why) => {
+                    Self::forget_secrets(&plan.key()).await;
                     self.release_slot(slot);
                     Self::clear_network(slot).await;
                     Err(StartError::Failed(why))
@@ -1282,6 +1338,8 @@ struct NerdctlContainer {
     held: Arc<Mutex<HashSet<String>>>,
     /// Let go when the container is removed.
     gpu: Mutex<Option<GpuHeld>>,
+    /// What names its folder of secrets, when it has any.
+    secrets: Option<String>,
 }
 
 /// One container's hold on the GPU, counted while it lives.
@@ -1482,6 +1540,9 @@ impl Container for NerdctlContainer {
                 return;
             }
             let _ = nerdctl(&["rm", "--force", &self.running.id]).await;
+            if let Some(key) = &self.secrets {
+                Nerdctl::forget_secrets(key).await;
+            }
             *self.gpu.lock().unwrap_or_else(PoisonError::into_inner) = None;
             // The verdict was read before this; what was kept for it isn't needed any more.
             self.held.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.running.id);

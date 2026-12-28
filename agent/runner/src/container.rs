@@ -8,13 +8,16 @@
 //! all capabilities dropped, `no-new-privileges` and our own seccomp profile (ADR 0081); limits on memory (with no swap beyond
 //! it), CPUs and processes; its own PID, IPC and network namespaces; its own bridge network, with DNS only to the public
 //! resolvers the sandbox's rules allow; no IPv6; the GPU only when there is one. Its environment is the spec's
-//! `SESSION_PARAM_*` and `SESSION_INPUT_*`, plus the variables of the job contract, and never a grant or a token.
+//! `SESSION_PARAM_*` and `SESSION_INPUT_*`, plus the variables of the job contract, and never a grant or a token. A renter's
+//! secrets are files at `/run/secrets`, read-only and from memory (ADR 0088); no argument here ever holds one's value.
 
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
-use jobcore::protocol::Spec;
+use jobcore::protocol::{JobSecret, Spec};
+
+use crate::secrets;
 
 /// The user and group a job runs as.
 pub const JOB_USER: &str = "10001:10001";
@@ -66,6 +69,16 @@ pub struct Plan {
     /// An entrypoint in place of the image's, for the self-test's throwaway containers only; never set for a job, whose own
     /// is the spec's.
     pub entrypoint: Option<String>,
+    /// The renter's secrets for the job (ADR 0088): mounted read-only at `/run/secrets` from memory, and in no argument here.
+    pub secrets: Vec<JobSecret>,
+}
+
+impl Plan {
+    /// What names the attempt's folders, `<session>-<attempt>`, as its scratch disk's.
+    #[must_use]
+    pub fn key(&self) -> String {
+        format!("{}-{}", self.session, self.attempt)
+    }
 }
 
 /// Why a spec can't be run.
@@ -156,6 +169,7 @@ pub fn create_arguments_trusted(plan: &Plan) -> Result<Vec<String>, Refused> {
 
 fn create_arguments_unchecked(plan: &Plan) -> Result<Vec<String>, Refused> {
     let spec = &plan.spec;
+    secrets::check(&plan.secrets).map_err(Refused)?;
     if spec.memory_mb == 0 || spec.cpu_millicores == 0 || spec.pids_limit == 0 || spec.scratch_mb == 0 {
         return Err(Refused("a resource limit in the spec is zero".to_owned()));
     }
@@ -190,6 +204,10 @@ fn create_arguments_unchecked(plan: &Plan) -> Result<Vec<String>, Refused> {
     if let Some(resume) = &plan.resume {
         add(&["--mount", &format!("type=bind,src={},dst={WORK}/resume,ro", resume.display())]);
     }
+    if !plan.secrets.is_empty() {
+        let folder = secrets::folder(&plan.key());
+        add(&["--mount", &format!("type=bind,src={},dst={},ro", folder.display(), secrets::IN_CONTAINER)]);
+    }
     add(&["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--security-opt", SECCOMP]);
     add(&["--memory", &format!("{}m", spec.memory_mb), "--memory-swap", &format!("{}m", spec.memory_mb)]);
     add(&["--cpus", &format!("{:.3}", f64::from(spec.cpu_millicores) / 1000.0)]);
@@ -206,11 +224,22 @@ fn create_arguments_unchecked(plan: &Plan) -> Result<Vec<String>, Refused> {
     let workdir = if spec.working_dir.is_empty() { WORK } else { spec.working_dir.as_str() };
     args.extend(["--workdir".to_owned(), workdir.to_owned()]);
     // The self-test's own entrypoint, or the spec's: a renter's own image run with a command they typed (ADR 0042).
-    let (entrypoint, entrypoint_args) = match (&plan.entrypoint, spec.entrypoint.split_first()) {
-        (Some(own), _) => (Some(own.clone()), &[][..]),
-        (None, Some((first, rest))) => (Some(first.clone()), rest),
-        (None, None) => (None, &[][..]),
+    let (mut entrypoint, mut command) = match (&plan.entrypoint, spec.entrypoint.split_first()) {
+        (Some(own), _) => (Some(own.clone()), Vec::new()),
+        (None, Some((first, rest))) => (Some(first.clone()), rest.to_vec()),
+        (None, None) => (None, Vec::new()),
     };
+    command.extend(spec.args.iter().cloned());
+    if plan.secrets.iter().any(|secret| secret.variable) {
+        // The image's own entrypoint isn't known here, so a variable could only replace it: a renter's own image takes one
+        // with a command they typed, and our own images have no entrypoint.
+        if entrypoint.is_none() && (spec.own_image || command.is_empty()) {
+            return Err(Refused("a secret can only be a variable of a job with a command".to_owned()));
+        }
+        let mut wrapped = secrets::with_variables(&plan.secrets, entrypoint.into_iter().chain(command).collect());
+        entrypoint = Some(wrapped.remove(0));
+        command = wrapped;
+    }
     if let Some(entrypoint) = entrypoint {
         args.extend(["--entrypoint".to_owned(), entrypoint]);
     }
@@ -218,8 +247,7 @@ fn create_arguments_unchecked(plan: &Plan) -> Result<Vec<String>, Refused> {
         args.extend(["--env".to_owned(), format!("{name}={value}")]);
     }
     args.push(spec.image.clone());
-    args.extend(entrypoint_args.iter().cloned());
-    args.extend(spec.args.iter().cloned());
+    args.extend(command);
     Ok(args)
 }
 
@@ -268,6 +296,7 @@ mod tests {
             slots: vec!["code".to_owned()],
             development: false,
             entrypoint: None,
+            secrets: Vec::new(),
         }
     }
 
@@ -363,6 +392,33 @@ mod tests {
         assert_eq!(environment(&resumed)["SESSION_RESUME_DIR"], "/work/resume");
         let printed = create_arguments(&plan()).unwrap().join(" ");
         assert!(!printed.contains("hunter2") && !printed.to_lowercase().contains("token"), "{printed}");
+    }
+
+    #[test]
+    fn a_secret_is_a_read_only_file_from_memory_and_its_value_is_in_no_argument() {
+        let secret = |variable| JobSecret { name: "HF_TOKEN".to_owned(), value: "hf_madeupvalue".to_owned(), variable };
+        let mut p = plan();
+        p.secrets = vec![secret(false)];
+        let args = create_arguments(&p).unwrap();
+        assert!(has(&args, &["--mount", "type=bind,src=/run/idleo/secrets/s-1,dst=/run/secrets,ro"]), "{args:?}");
+        assert_eq!(args.last().unwrap(), "/opt/idleo/run.sh", "the job's command is untouched");
+        assert!(!args.contains(&"--entrypoint".to_owned()));
+
+        p.secrets = vec![secret(true)];
+        let args = create_arguments(&p).unwrap();
+        assert!(has(&args, &["--entrypoint", "/bin/sh"]), "{args:?}");
+        assert!(has(&args, &["idleo", "HF_TOKEN", "--", "/opt/idleo/run.sh"]), "{args:?}");
+        assert!(!format!("{args:?} {p:?}").contains("madeup"), "no argument and no debug print holds the value");
+
+        // A renter's own image: with a command they typed, and refused with its own entrypoint, which isn't known here.
+        p.spec.own_image = true;
+        assert!(create_arguments(&p).is_err());
+        p.spec.entrypoint = vec!["/bin/sh".to_owned(), "-c".to_owned()];
+        p.spec.args = vec!["python train.py".to_owned()];
+        let args = create_arguments(&p).unwrap();
+        assert!(has(&args, &["--", "/bin/sh", "-c", "python train.py"]), "{args:?}");
+        p.secrets = vec![JobSecret { name: "../x".to_owned(), ..secret(false) }];
+        assert!(create_arguments(&p).is_err(), "a name that isn't one is refused here too");
     }
 
     #[test]

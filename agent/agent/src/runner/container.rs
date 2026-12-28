@@ -23,8 +23,8 @@ use agent_proto::v1::{Credentials, SessionState};
 use jobcore::link::{Link, RunnerEvent};
 use jobcore::logs::LogEvent;
 use jobcore::protocol::{
-    AgentNotes, Answer, Check, Ended, Event, Failure, GrantWire, Grants, HelloAnswer, InputFile, Phase, RegistryLogin,
-    Request, ResumeFrom, SessionInfo, Spec, Start, code,
+    AgentNotes, Answer, Check, Ended, Event, Failure, GrantWire, Grants, HelloAnswer, InputFile, JobSecret, Phase,
+    RegistryLogin, Request, ResumeFrom, SessionInfo, Spec, Start, code,
 };
 use tokio::sync::{broadcast, mpsc, watch};
 use uuid::Uuid;
@@ -273,6 +273,15 @@ impl ContainerRunner {
                 username: credentials.registry_username.clone(),
                 token: credentials.registry_token.clone(),
             }),
+            secrets: credentials
+                .secrets
+                .iter()
+                .map(|secret| JobSecret {
+                    name: secret.name.clone(),
+                    value: secret.value.clone(),
+                    variable: secret.variable,
+                })
+                .collect(),
         })
     }
 }
@@ -615,6 +624,12 @@ impl SessionRunner for ContainerRunner {
                     return;
                 }
             };
+            // A distribution not updated yet would ignore the secrets and run the job without them: it's asked first.
+            if !start.secrets.is_empty() && !this.hello().await.is_ok_and(|hello| hello.takes_secrets) {
+                let message = "the job runner can't give a job its secrets".to_owned();
+                let _ = reports.send(Report::Failed { code: code::RUNNER_FAILED.to_owned(), message, exit_code: None });
+                return;
+            }
             let (session, attempt) = (job.session_id.to_string(), job.attempt);
             // Listening before the start: no event of the attempt can be missed. And if this future is dropped while the
             // start is in flight, the attempt is stopped as well.
@@ -633,6 +648,10 @@ impl SessionRunner for ContainerRunner {
     }
 
     fn owns_logs(&self) -> bool {
+        true
+    }
+
+    fn takes_secrets(&self) -> bool {
         true
     }
 
@@ -752,6 +771,8 @@ mod tests {
         refuse_start: Arc<Mutex<Option<Failure>>>,
         /// The abuse blocklist version the scripted runner says it is using.
         blocklist_version: Arc<Mutex<String>>,
+        /// Whether the scripted runner says it gives a job its secrets.
+        takes_secrets: Arc<std::sync::atomic::AtomicBool>,
     }
 
     impl Scripted {
@@ -764,6 +785,8 @@ mod tests {
             let speech = Arc::new(tokio::sync::Mutex::new(Some(speech)));
             let (seen, listed, refusing) = (Arc::clone(&requests), Arc::clone(&sessions), Arc::clone(&refuse_start));
             let using = Arc::clone(&blocklist_version);
+            let takes_secrets = Arc::new(std::sync::atomic::AtomicBool::new(true));
+            let taking = Arc::clone(&takes_secrets);
             let link = Link::new(Arc::new(move || {
                 let (agent_read, mut runner_write) = duplex(1 << 20);
                 let (runner_read, agent_write) = duplex(1 << 20);
@@ -786,6 +809,7 @@ mod tests {
                 });
                 let (seen, listed, refusing) = (Arc::clone(&seen), Arc::clone(&listed), Arc::clone(&refusing));
                 let using = Arc::clone(&using);
+                let takes = Arc::clone(&taking);
                 tokio::spawn(async move {
                     let mut lines = BufReader::new(runner_read).lines();
                     while let Ok(Some(line)) = lines.next_line().await {
@@ -803,6 +827,7 @@ mod tests {
                                 scratch_free_bytes: 0,
                                 development: true,
                                 blocklist_version: using.lock().unwrap().clone(),
+                                takes_secrets: takes.load(std::sync::atomic::Ordering::SeqCst),
                             })),
                             Request::Start(_) => match refusing.lock().unwrap().clone() {
                                 Some(failure) => Outcome::Err(failure),
@@ -815,7 +840,10 @@ mod tests {
                 });
                 Ok(Connection { reader: Box::pin(agent_read), writer: Box::pin(agent_write), keep: Box::new(()) })
             }));
-            (Self { requests, sessions, say, refuse_start, blocklist_version }, ContainerRunner::new(link, true))
+            (
+                Self { requests, sessions, say, refuse_start, blocklist_version, takes_secrets },
+                ContainerRunner::new(link, true),
+            )
         }
 
         fn event(&self, event: Event) {
@@ -953,6 +981,38 @@ mod tests {
         runner_side.event(Event::Exited { ended: Ended::Succeeded });
         drain(received, |report| *report == Report::Succeeded).await;
         running.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_jobs_secrets_go_to_a_runner_that_takes_them_and_an_older_one_never_starts_the_job_without_them() {
+        for takes in [true, false] {
+            let (runner_side, runner) = Scripted::runner();
+            runner_side.takes_secrets.store(takes, std::sync::atomic::Ordering::SeqCst);
+            let (mut job, _stop, _fence) = job();
+            job.credentials.as_mut().unwrap().secrets = vec![agent_proto::v1::JobSecret {
+                name: "HF_TOKEN".to_owned(),
+                value: "hf_never-logged".to_owned(),
+                variable: true,
+            }];
+            let (reports, received) = mpsc::unbounded_channel();
+            let running = tokio::spawn(runner.run(job, reports));
+            if takes {
+                runner_side.wait_for("the start", |seen| seen.iter().any(|r| matches!(r, Request::Start(_)))).await;
+                let requests = runner_side.requests();
+                let start =
+                    requests.iter().find_map(|r| if let Request::Start(s) = r { Some(s) } else { None }).unwrap();
+                assert_eq!(start.secrets.len(), 1);
+                assert_eq!(start.secrets[0].value, "hf_never-logged");
+                assert!(!format!("{requests:?}").contains("never-logged"));
+                runner_side.event(Event::Exited { ended: Ended::Succeeded });
+                drain(received, |report| *report == Report::Succeeded).await;
+            } else {
+                let told = drain(received, |report| matches!(report, Report::Failed { .. })).await;
+                assert!(matches!(&told[0], Report::Failed { code, .. } if code == code::RUNNER_FAILED), "{told:?}");
+                assert!(!runner_side.requests().iter().any(|r| matches!(r, Request::Start(_))));
+            }
+            running.await.unwrap();
+        }
     }
 
     #[tokio::test]

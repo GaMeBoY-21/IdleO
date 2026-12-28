@@ -21,9 +21,9 @@ pub fn os() -> OperatingSystem {
 }
 
 /// What the machine is made of, as `Hello` reports it: its processor, its memory, the disk that holds `data_dir`, and how much
-/// memory its owner lets a job use. What can't be read is left empty, which the control plane shows as "Not reported".
+/// memory its owner lets a job use; and whether its runner gives a job the renter's secrets (ADR 0088). What can't be read is left empty, which the control plane shows as "Not reported".
 #[must_use]
-pub fn machine(data_dir: &Path, limits: &Limits) -> MachineInfo {
+pub fn machine(data_dir: &Path, limits: &Limits, takes_job_secrets: bool) -> MachineInfo {
     let fits = |mb: u64| u32::try_from(mb).unwrap_or(u32::MAX);
     let memory = total_memory_mb();
     let (cpu_name, cpu_cores) = processor().unwrap_or_default();
@@ -33,6 +33,7 @@ pub fn machine(data_dir: &Path, limits: &Limits) -> MachineInfo {
         memory_mb: memory.map_or(0, fits),
         disk_mb: crate::disk::size_bytes(data_dir).map_or(0, |bytes| fits(bytes / (1024 * 1024))),
         job_memory_mb: memory.map_or(0, |total| fits(limits.memory_to_offer_mb(total))),
+        takes_job_secrets,
     }
 }
 

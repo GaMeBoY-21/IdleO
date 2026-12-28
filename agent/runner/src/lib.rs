@@ -23,6 +23,7 @@ pub mod machine;
 pub mod nerdctl;
 pub mod safefs;
 pub mod sandbox;
+pub mod secrets;
 pub mod server;
 pub mod session;
 pub mod storage;

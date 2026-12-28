@@ -271,6 +271,7 @@ impl Machine for FakeMachine {
                 scratch_free_bytes: self.scratch_free.load(Ordering::SeqCst),
                 development: self.development.load(Ordering::SeqCst),
                 blocklist_version: self.abuse_blocklist().version().to_owned(),
+                takes_secrets: true,
             }
         })
     }
