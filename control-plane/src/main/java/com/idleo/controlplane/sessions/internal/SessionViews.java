@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The one view of a session for its renter (ADR 0019): {@code GET /v1/sessions/{id}}, each row of the list, and
@@ -41,6 +42,7 @@ class SessionViews {
     private final AgentPresence presence;
 
     private final ExchangeRates rates;
+    private final JsonMapper json;
 
     SessionViews(
             SessionStore store,
@@ -50,7 +52,9 @@ class SessionViews {
             JdbcClient jdbc,
             TemplateCatalog catalog,
             AgentPresence presence,
-            ExchangeRates rates) {
+            ExchangeRates rates,
+            JsonMapper json) {
+        this.json = json;
         this.rates = rates;
         this.store = store;
         this.reservations = reservations;
@@ -79,8 +83,28 @@ class SessionViews {
     record SessionInputView(
             @Nullable UUID uploadId, @Nullable String url) {}
 
-    /** A complete checkpoint: its marker is in storage, written at {@code completedAt} on storage's clock. */
-    record SessionCheckpoint(int attempt, int seq, Instant completedAt) {}
+    /**
+     * A complete checkpoint: its marker is in storage, written at {@code completedAt} on storage's clock (ADR 0095).
+     *
+     * @param sizeBytes what storage holds of it
+     * @param gpuModel the GPU it was saved on, with its memory, driver and the image the job ran
+     * @param step, cudaVersion, frameworks, contract what the job itself said, by the file its helper writes: its word
+     * @param setAside we don't carry on from it: it was damaged, or a job failed at its start on it
+     */
+    record SessionCheckpoint(
+            int attempt,
+            int seq,
+            Instant completedAt,
+            @Nullable Long sizeBytes,
+            @Nullable Long step,
+            @Nullable String gpuModel,
+            @Nullable Integer gpuVramMb,
+            @Nullable String driverVersion,
+            @Nullable String cudaVersion,
+            @Nullable String image,
+            Map<String, String> frameworks,
+            @Nullable Integer contract,
+            boolean setAside) {}
 
     /**
      * A renter's session.
@@ -107,6 +131,9 @@ class SessionViews {
      * @param internet what its job reaches (ADR 0081), as booked, for Run again to book the same
      * @param picked the GPU its renter picked; null when they left that to us
      * @param ifLost what happens if its laptop goes offline: its job moves to another, or stops
+     * @param jobKind what losing its laptop would do now (ADR 0095): {@code resumable} carries on from a checkpoint,
+     *     {@code restartable} starts again from the beginning, {@code not_repeatable} is never run again, and
+     *     {@code ends_if_lost} ends unless it saves a checkpoint first
      * @param secrets the renter's secrets its job gets, by name (ADR 0088)
      */
     record SessionResponse(
@@ -153,6 +180,10 @@ class SessionViews {
             @Nullable PickedGpu picked,
 
             @Schema(allowableValues = {"move", "stop"}) String ifLost,
+
+            @Schema(allowableValues = {"resumable", "restartable", "not_repeatable", "ends_if_lost"})
+            String jobKind,
+
             List<CreateSessionRequest.SecretUse> secrets) {}
 
     /** The GPU its renter picked (ADR 0087), as it was when they did: never the laptop's own id. */
@@ -264,7 +295,21 @@ class SessionViews {
                         ? null
                         : new PickedGpu(session.choice().gpu(), session.choice().vramMb()),
                 session.choice().stopsIfLost() ? SessionStore.Choice.STOP : SessionStore.Choice.MOVE,
+                jobKind(session, parts.checkpoints().getOrDefault(session.id(), List.of())),
                 session.secrets());
+    }
+
+    private String jobKind(SessionStore.Session session, List<SessionCheckpoint> saved) {
+        if (session.choice().stopsIfLost()) {
+            return "not_repeatable";
+        }
+        if (saved.stream().anyMatch(checkpoint -> !checkpoint.setAside())
+                || catalog.find(session.templateId())
+                        .map(Template::alwaysCheckpoints)
+                        .orElse(false)) {
+            return "resumable";
+        }
+        return session.choice().mayStartAgain() ? "restartable" : "ends_if_lost";
     }
 
     private @Nullable ImageDownload download(SessionStore.Session session) {
@@ -371,7 +416,9 @@ class SessionViews {
     private Map<UUID, List<SessionCheckpoint>> checkpoints(List<UUID> sessionIds) {
         var checkpoints = new HashMap<UUID, List<SessionCheckpoint>>();
         jdbc.sql("""
-                        select session_id, attempt, step, completed_at from sessions.checkpoints
+                        select session_id, attempt, step, completed_at, size_bytes, job_step, gpu_model, gpu_vram_mb,
+                               driver_version, cuda_version, image, frameworks, contract, set_aside_at
+                        from sessions.checkpoints
                         where session_id in (:sessionIds) order by completed_at, attempt, step
                         """).param("sessionIds", sessionIds).query(rs -> {
             checkpoints
@@ -379,8 +426,29 @@ class SessionViews {
                     .add(new SessionCheckpoint(
                             rs.getInt("attempt"),
                             rs.getInt("step"),
-                            rs.getTimestamp("completed_at").toInstant()));
+                            rs.getTimestamp("completed_at").toInstant(),
+                            rs.getObject("size_bytes", Long.class),
+                            rs.getObject("job_step", Long.class),
+                            rs.getString("gpu_model"),
+                            rs.getObject("gpu_vram_mb", Integer.class),
+                            rs.getString("driver_version"),
+                            rs.getString("cuda_version"),
+                            rs.getString("image"),
+                            frameworks(rs.getString("frameworks")),
+                            rs.getObject("contract", Integer.class),
+                            rs.getTimestamp("set_aside_at") != null));
         });
         return checkpoints;
+    }
+
+    private Map<String, String> frameworks(@Nullable String stored) {
+        if (stored == null) {
+            return Map.of();
+        }
+        var frameworks = new java.util.TreeMap<String, String>();
+        for (var named : json.readTree(stored).properties()) {
+            frameworks.put(named.getKey(), named.getValue().asString(""));
+        }
+        return frameworks;
     }
 }

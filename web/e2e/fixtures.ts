@@ -315,6 +315,7 @@ export const templateList: Template[] = [
     ...BUDGET,
     vramFromInput: { input: "model", baseMb: 2_048, perGbMb: 700 },
     youGet: "adapter_model.safetensors and its training log",
+    jobKind: "resumable",
   },
   {
     id: "run-python",
@@ -708,6 +709,12 @@ function build(spec: Spec): Built {
         attempt: spec.moved && seq * every > ran / 2 ? 2 : 1,
         seq,
         completedAt: new Date(started + seq * every).toISOString(),
+        sizeBytes: 310_000_000,
+        step: seq * 200,
+        gpuModel: (spec.gpu ?? GPU_4080).model,
+        gpuVramMb: (spec.gpu ?? GPU_4080).vramMb,
+        frameworks: { torch: "2.11.0" },
+        setAside: false,
       });
     }
   }
@@ -717,6 +724,7 @@ function build(spec: Spec): Built {
       id: id(spec.n),
       state: spec.state,
       ifLost: "move",
+      jobKind: template.jobKind ?? "ends_if_lost",
       // What the renter picked (ADR 0087).
       picked: spec.gpu ?? GPU_4080,
       attempt: spec.moved ? 2 : 1,

@@ -42,7 +42,9 @@ import org.jspecify.annotations.Nullable;
  * @param gpuPricePerHour the price an hour the renter saw for it, in minor units of their currency: booking needs it with
  *     {@code gpu} and is refused with gpu-price-changed when it isn't the price now
  * @param ifLost if the laptop goes offline while the job runs: {@code move} it to one with as much GPU memory at the same
- *     price or less (the default), or {@code stop} and keep what it saved
+ *     price or less (the default), or {@code stop} and keep what it saved, never to be run a second time
+ * @param restartable whether the job may start again from the beginning on another laptop when it has saved no
+ *     checkpoint (ADR 0095). Left out: yes for a service whose code is ours, no for the renter's own code or image
  * @param secrets the renter's own secrets the job gets, by name (ADR 0088), at most 10; left out, none
  */
 public record CreateSessionRequest(
@@ -79,7 +81,48 @@ public record CreateSessionRequest(
         @Nullable @Schema(allowableValues = {"move", "stop"}) @Matches("move|stop")
         String ifLost,
 
-        @Nullable List<@Valid SecretUse> secrets) {
+        @Nullable List<@Valid SecretUse> secrets,
+        @Nullable Boolean restartable) {
+
+    /** Everything from before a renter said whether the job may start again. */
+    public CreateSessionRequest(
+            String templateId,
+            @Nullable Integer maxPricePaisePerMin,
+            Long maxSpendPaise,
+            @Nullable Integer vramNeededMb,
+            @Nullable Integer maxRuntimeSeconds,
+            @Nullable Map<String, Object> params,
+            @Nullable Map<String, String> presets,
+            @Nullable Map<String, SessionInput> inputs,
+            @Nullable UUID imageId,
+            @Nullable Long maxPricePerHour,
+            @Nullable String hostsIn,
+            @Nullable UUID fxQuoteId,
+            @Nullable Internet internet,
+            @Nullable UUID gpu,
+            @Nullable Long gpuPricePerHour,
+            @Nullable String ifLost,
+            @Nullable List<SecretUse> secrets) {
+        this(
+                templateId,
+                maxPricePaisePerMin,
+                maxSpendPaise,
+                vramNeededMb,
+                maxRuntimeSeconds,
+                params,
+                presets,
+                inputs,
+                imageId,
+                maxPricePerHour,
+                hostsIn,
+                fxQuoteId,
+                internet,
+                gpu,
+                gpuPricePerHour,
+                ifLost,
+                secrets,
+                null);
+    }
 
     /** Everything from before a renter picked the GPU. */
     public CreateSessionRequest(

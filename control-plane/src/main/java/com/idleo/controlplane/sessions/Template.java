@@ -52,7 +52,64 @@ public record Template(
         @Nullable VramFromInput vramFromInput,
         @Nullable String youGet,
         boolean ownImage,
-        List<String> internet) {
+        List<String> internet,
+        boolean restartable,
+        boolean alwaysCheckpoints) {
+
+    /** A template whose code we know nothing about: not said to be safe to start again, or to save as it goes. */
+    public Template(
+            String id,
+            String service,
+            String name,
+            String description,
+            @Nullable String image,
+            List<String> args,
+            int minVramMb,
+            Duration defaultMaxRuntime,
+            Duration maxRuntimeCap,
+            @Nullable Duration typicalRuntime,
+            int memoryMb,
+            int cpuMillicores,
+            int pidsLimit,
+            int scratchMb,
+            Duration checkpointInterval,
+            List<Param> params,
+            List<Input> inputs,
+            List<Question> questions,
+            List<Long> budgetChips,
+            @Nullable Long defaultBudget,
+            @Nullable VramFromInput vramFromInput,
+            @Nullable String youGet,
+            boolean ownImage,
+            List<String> internet) {
+        this(
+                id,
+                service,
+                name,
+                description,
+                image,
+                args,
+                minVramMb,
+                defaultMaxRuntime,
+                maxRuntimeCap,
+                typicalRuntime,
+                memoryMb,
+                cpuMillicores,
+                pidsLimit,
+                scratchMb,
+                checkpointInterval,
+                params,
+                inputs,
+                questions,
+                budgetChips,
+                defaultBudget,
+                vramFromInput,
+                youGet,
+                ownImage,
+                internet,
+                false,
+                false);
+    }
 
     /** A template that downloads from nowhere itself. */
     public Template(

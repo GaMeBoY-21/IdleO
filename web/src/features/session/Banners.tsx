@@ -16,7 +16,9 @@ export function Banners({ session }: { session: Session }) {
     );
   }
   if (session.attempt > 1) {
-    const resumed = session.checkpoints.filter((checkpoint) => checkpoint.attempt < session.attempt).at(-1);
+    const resumed = session.checkpoints
+      .filter((checkpoint) => !checkpoint.setAside && checkpoint.attempt < session.attempt)
+      .at(-1);
     banners.push(
       <Banner key="moved" tone="info">
         {resumed

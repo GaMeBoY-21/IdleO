@@ -46,6 +46,8 @@ templates:
     pids_limit: 512
     scratch_mb: 40960
     checkpoint_interval: 20s # dev: 5m in production
+    restartable: true
+    always_checkpoints: true
     inputs:
       - name: model
         label: Your model
@@ -212,6 +214,7 @@ templates:
     pids_limit: 64
     scratch_mb: 64
     checkpoint_interval: 1h
+    restartable: true
     inputs:
       - name: data
         label: A file to read

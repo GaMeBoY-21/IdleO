@@ -21,6 +21,11 @@ public interface HostGpus {
                 reportedBy(List.of(hostId)).getOrDefault(hostId, Map.of()).get(gpuUuid));
     }
 
+    /** That GPU's NVIDIA driver, as its agent last reported it; empty if unknown. */
+    default Optional<String> driverVersion(UUID hostId, String gpuUuid) {
+        return Optional.empty();
+    }
+
     /** Every GPU these hosts' agents have reported, by host and then the GPU's uuid. */
     Map<UUID, Map<String, Gpu>> reportedBy(Collection<UUID> hostIds);
 

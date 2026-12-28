@@ -3,6 +3,7 @@ import { Tile } from "@/components/ui/Tile";
 import { StatGrid, StatTile } from "@/components/ui/KeyValues";
 import { RelativeTime } from "@/components/ui/Time";
 import { gigabytes, gpuName } from "@/lib/gpu";
+import { CheckpointFacts, lastCheckpoint } from "../Checkpoints";
 import type { LogSignals } from "@/lib/log-signals";
 
 /**
@@ -14,7 +15,7 @@ import type { LogSignals } from "@/lib/log-signals";
 export function StatsPanel({ session, signals }: { session: Session; signals: LogSignals }) {
   const gpu = session.gpu;
   const saved = session.checkpoints.length;
-  const last = session.checkpoints.at(-1);
+  const last = lastCheckpoint(session);
   return (
     <Tile as="section" aria-label="The GPU" className="flex shrink-0 flex-col gap-4">
       {gpu && (
@@ -40,6 +41,7 @@ export function StatsPanel({ session, signals }: { session: Session; signals: Lo
           Last checkpoint saved <RelativeTime value={last.completedAt} />
         </p>
       )}
+      <CheckpointFacts session={session} />
       {gpu && (
         <p className="sr-only">
           {gpu.utilPct == null || gpu.tempC == null

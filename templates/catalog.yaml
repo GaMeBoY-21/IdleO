@@ -27,6 +27,9 @@
 #   typical_runtime        optional: about how long it usually takes, for the booking screen
 #   memory_mb, cpu_millicores, pids_limit, scratch_mb   container limits
 #   checkpoint_interval    how often the job checkpoints
+#   restartable            optional: the job may start again from the beginning when its laptop is lost with nothing
+#                          saved (ADR 0095). Only for code that is ours and writes nothing outside; default false
+#   always_checkpoints     optional: the service saves checkpoints and carries on from them itself; default false
 #   inputs                 optional: what the renter brings (ADR 0022). We provide the GPU; renters bring
 #                          their own model, data and code, and no template ever supplies a model.
 #     - name               ^[a-z][a-z0-9_]{0,31}$, unique in the template
@@ -110,6 +113,8 @@ templates:
     pids_limit: 512
     scratch_mb: 40960
     checkpoint_interval: 5m
+    restartable: true
+    always_checkpoints: true
     inputs:
       - name: model
         label: Your model
@@ -234,6 +239,7 @@ templates:
     pids_limit: 256
     scratch_mb: 1024
     checkpoint_interval: 5m
+    restartable: true
     typical_runtime: 30s
   # The renter's own container image (ADR 0042), for renters with a verified PAN: the booking names an image whose check
   # on our server is complete (POST /v1/images), pinned by digest; it's pulled at the start (never charged) and deleted

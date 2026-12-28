@@ -50,6 +50,8 @@ templates:
     pids_limit: 512
     scratch_mb: 4096
     checkpoint_interval: 5s
+    restartable: true
+    always_checkpoints: true
     inputs:
       - name: model
         label: Your model
@@ -210,6 +212,7 @@ templates:
     pids_limit: 256
     scratch_mb: 1024
     checkpoint_interval: 5s
+    restartable: true
   # Metering in the end-to-end test (ADR 0017): two and a half minutes, charged
   # as three; and a long run, for a stop mid-run and the spending cap.
   - id: charged-run
@@ -227,6 +230,7 @@ templates:
     pids_limit: 256
     scratch_mb: 1024
     checkpoint_interval: 5s
+    restartable: true
   - id: long-run
     service: developer-tests
     name: Long run, 10 minutes
@@ -242,6 +246,7 @@ templates:
     pids_limit: 256
     scratch_mb: 1024
     checkpoint_interval: 5s
+    restartable: true
   # The booking contract in the end-to-end test (ADR 0019): parameters and an
   # input reach the job. The development runner writes each staged input file's
   # SHA-256, every SESSION_PARAM_* it saw, and the greeting repeated, into
@@ -261,6 +266,7 @@ templates:
     pids_limit: 256
     scratch_mb: 1024
     checkpoint_interval: 5s
+    restartable: true
     params:
       - name: greeting
         label: Greeting
@@ -305,3 +311,4 @@ templates:
     pids_limit: 256
     scratch_mb: 1024
     checkpoint_interval: 5s
+    restartable: true

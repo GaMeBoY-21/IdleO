@@ -24,6 +24,18 @@
       "sentence": "The laptop went offline, and you chose to stop rather than move to another. Minutes lost with it weren't charged.",
       "next": "Download what it had saved, if anything, then rent another GPU and run it again."
     },
+    "host_lost_unsaved": {
+      "sentence": "The laptop went offline before your job saved anything, and it wasn't to be started again from the beginning. You weren't charged for it on that laptop.",
+      "next": "Run it again when you're ready. A job that saves checkpoints carries on instead."
+    },
+    "resume_failed": {
+      "sentence": "It couldn't carry on from what it had saved, so we stopped rather than keep trying.",
+      "next": "Check its log and that your code loads its checkpoint, then run it again from the beginning."
+    },
+    "resume_checkpoint_damaged": {
+      "sentence": "Its saved checkpoint was damaged and couldn't be carried on from.",
+      "next": "This was a problem on our side, not yours. Run it again; if it keeps happening, tell us."
+    },
     "picked_gpu_gone": {
       "sentence": "The laptop you picked didn't take the job, so nothing ran.",
       "next": "Rent another GPU: we never put one in its place without asking you."
@@ -41,7 +53,7 @@
       "next": "Try again in a while, or raise the most an hour if you set one."
     },
     "no_host_for_rematch": {
-      "sentence": "Its host dropped and no other host was free to carry on. Lost minutes weren't charged.",
+      "sentence": "Its host dropped, and no other GPU that could carry it on came free: one needs at least as much GPU memory, a driver new enough for it and room for what it had saved. Lost minutes weren't charged.",
       "next": "Run it again in a while; a new session starts from the beginning."
     },
     "insufficient_credit": {

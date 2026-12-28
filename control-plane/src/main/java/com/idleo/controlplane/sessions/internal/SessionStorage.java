@@ -1,5 +1,7 @@
 package com.idleo.controlplane.sessions.internal;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URL;
 import java.time.Duration;
 import java.time.Instant;
@@ -9,6 +11,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -60,6 +63,23 @@ class SessionStorage {
                         request.bucket(properties.bucket()).prefix(prefix).maxKeys(1))
                 .contents()
                 .isEmpty();
+    }
+
+    /** {@code key}'s bytes, if it's there and no longer than {@code atMost}: for the small files a checkpoint carries. */
+    Optional<byte[]> read(String key, int atMost) {
+        try (var body =
+                s3.getObject(request -> request.bucket(properties.bucket()).key(key))) {
+            var bytes = body.readNBytes(atMost + 1);
+            if (bytes.length > atMost) {
+                body.abort();
+                return Optional.empty();
+            }
+            return Optional.of(bytes);
+        } catch (NoSuchKeyException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     List<StoredObject> list(String prefix) {

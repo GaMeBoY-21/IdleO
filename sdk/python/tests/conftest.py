@@ -114,6 +114,7 @@ def session(state: str = "REQUESTED", settled: bool = False, **over: Any) -> dic
         "internet": {"mode": "packages", "sites": []},
         "secrets": [],
         "ifLost": "move",
+        "jobKind": "resumable",
         "maxRuntimeSeconds": 300,
         "maxSpendPaise": 1000,
         "vramNeededMb": 6144,

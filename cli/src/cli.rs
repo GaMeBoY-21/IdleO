@@ -192,10 +192,14 @@ pub struct BookingArgs {
     /// The price an hour you saw for `--gpu`. If it has changed, nothing is booked and you're told the new one.
     #[arg(long, value_name = "AMOUNT", requires = "gpu")]
     pub gpu_price: Option<String>,
-    /// If the laptop goes offline: `move`, the default, carries on on a similar one at the same price or less; `stop` ends
-    /// there and keeps what was saved.
+    /// If the laptop goes offline: `move`, the default, carries the job on from its last checkpoint on a similar one at
+    /// the same price or less; `stop` ends there and keeps what was saved, for a job that must never run twice.
     #[arg(long, value_enum, value_name = "WHAT")]
     pub if_lost: Option<IfLost>,
+    /// The job does no harm run twice: if the laptop goes offline before it saved a checkpoint, start it again from the
+    /// beginning on another. Without this, such a job ends there.
+    #[arg(long)]
+    pub restartable: bool,
     /// GPU memory, like 12GB, when the template asks.
     #[arg(long, value_name = "SIZE")]
     pub gpu_memory: Option<String>,

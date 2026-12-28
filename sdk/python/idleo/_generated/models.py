@@ -1981,7 +1981,17 @@ class SessionCheckpoint(BaseModel):
     )
     attempt: int
     completed_at: Annotated[AwareDatetime, Field(alias="completedAt")]
+    contract: int | None = None
+    cuda_version: Annotated[str | None, Field(alias="cudaVersion")] = None
+    driver_version: Annotated[str | None, Field(alias="driverVersion")] = None
+    frameworks: dict[str, str]
+    gpu_model: Annotated[str | None, Field(alias="gpuModel")] = None
+    gpu_vram_mb: Annotated[int | None, Field(alias="gpuVramMb")] = None
+    image: str | None = None
     seq: int
+    set_aside: Annotated[bool, Field(alias="setAside")]
+    size_bytes: Annotated[int | None, Field(alias="sizeBytes")] = None
+    step: int | None = None
 
 
 class SessionGpu(BaseModel):
@@ -2043,6 +2053,13 @@ class SessionRating(BaseModel):
     tags: list[str]
 
 
+class JobKind(Enum):
+    resumable = "resumable"
+    restartable = "restartable"
+    not_repeatable = "not_repeatable"
+    ends_if_lost = "ends_if_lost"
+
+
 class SessionResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2067,6 +2084,7 @@ class SessionResponse(BaseModel):
     image_id: Annotated[UUID | None, Field(alias="imageId")] = None
     inputs: dict[str, SessionInputView]
     internet: Internet
+    job_kind: Annotated[JobKind, Field(alias="jobKind")]
     low_credit: Annotated[bool, Field(alias="lowCredit")]
     max_price_paise_per_min: Annotated[int, Field(alias="maxPricePaisePerMin")]
     max_price_per_hour: Annotated[int, Field(alias="maxPricePerHour")]
@@ -2303,6 +2321,11 @@ class TemplateQuestion(BaseModel):
     name: str | None = None
     options: list[PresetOption]
     param: str | None = None
+
+
+class JobKind1(Enum):
+    resumable = "resumable"
+    restartable = "restartable"
 
 
 class Kind2(Enum):
@@ -2687,6 +2710,7 @@ class CreateSessionRequest(BaseModel):
         Field(description="The template's parameters by name: strings, numbers and booleans. Never put secrets here."),
     ] = None
     presets: dict[str, Any] | None = None
+    restartable: bool | None = None
     secrets: list[SecretUse] | None = None
     template_id: Annotated[str, Field(alias="templateId", min_length=1)]
     vram_needed_mb: Annotated[int | None, Field(alias="vramNeededMb", ge=1)] = None
@@ -3037,6 +3061,7 @@ class TemplateResponse(BaseModel):
     image: str | None = None
     inputs: list[TemplateInput]
     internet_needs: Annotated[list[str], Field(alias="internetNeeds")]
+    job_kind: Annotated[JobKind1 | None, Field(alias="jobKind")] = None
     max_runtime_cap_seconds: Annotated[int, Field(alias="maxRuntimeCapSeconds")]
     min_vram_mb: Annotated[int, Field(alias="minVramMb")]
     name: str

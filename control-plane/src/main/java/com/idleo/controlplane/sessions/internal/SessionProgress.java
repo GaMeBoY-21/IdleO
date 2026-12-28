@@ -129,7 +129,16 @@ class SessionProgress implements SessionStatuses {
                     finished(session);
                 }
             }
-            case SESSION_STATE_FAILED -> failed(session, errorCode(status));
+            case SESSION_STATE_FAILED -> {
+                var code = errorCode(status);
+                switch (losses.resumeFailed(sessionId, code)) {
+                    case NOT_ONE -> failed(session, code);
+                    case GIVES_UP -> failed(session, HostLosses.RESUME_FAILED);
+                    case TRIES_AGAIN -> {
+                        // It's waiting for a laptop again.
+                    }
+                }
+            }
             // The agent fenced the attempt itself, or its owner took the machine back: the host is lost.
             case SESSION_STATE_LEASE_EXPIRED -> losses.lost(sessionId, "lease_expired_on_host");
             case SESSION_STATE_STOPPED ->

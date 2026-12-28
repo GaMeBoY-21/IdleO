@@ -200,7 +200,7 @@ export function StepImage({ number }: { number: number | null }) {
       <StepTitle
         id={ID}
         number={number}
-        help="Checked for software that isn't allowed before it reaches a laptop, then run in the same sandbox as every job. If it doesn't save checkpoints, it starts again when it has to move."
+        help="Checked for software that isn't allowed before it reaches a laptop, then run in the same sandbox as every job. What it does if its laptop goes offline, you say below."
       >
         Your image
       </StepTitle>

@@ -64,7 +64,9 @@ class TemplateCatalog {
             "default_budget",
             "vram_from_input",
             "you_get",
-            "own_image");
+            "own_image",
+            "restartable",
+            "always_checkpoints");
     private static final Set<String> SERVICE_FIELDS =
             Set.of("id", "name", "tagline", "running_label", "icon", "hidden");
 
@@ -225,7 +227,9 @@ class TemplateCatalog {
                 CatalogInputs.vramFromInput(fields, inputs, where),
                 optionalText(fields, "you_get", where),
                 ownImage,
-                internet(fields, where));
+                internet(fields, where),
+                flag(fields, "restartable", where),
+                flag(fields, "always_checkpoints", where));
     }
 
     /** The groups of the default internet list the template's job downloads from, each one the list has. */

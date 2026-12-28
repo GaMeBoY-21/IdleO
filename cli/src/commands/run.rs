@@ -140,6 +140,12 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
     if let Some(chosen) = args.if_lost {
         asked = format!("{asked}|if_lost={chosen:?}");
     }
+    if args.restartable {
+        if args.if_lost == Some(crate::cli::IfLost::Stop) {
+            return Err(CliError::usage("--restartable starts the job again and --if-lost stop never does: say one"));
+        }
+        asked = format!("{asked}|restartable");
+    }
 
     let secrets = secrets(args)?;
     for secret in &secrets {
@@ -191,6 +197,7 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
             crate::cli::IfLost::Move => crate::api::CreateSessionRequestIfLost::Move,
             crate::cli::IfLost::Stop => crate::api::CreateSessionRequestIfLost::Stop,
         }),
+        restartable: args.restartable.then_some(true),
     };
     Ok(Prepared { request, asked, uploaded })
 }

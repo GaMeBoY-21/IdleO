@@ -20703,6 +20703,10 @@ components:
           - "null"
           additionalProperties:
             type: string
+        restartable:
+          type:
+          - boolean
+          - "null"
         secrets:
           type:
           - array
@@ -25156,13 +25160,57 @@ components:
         completedAt:
           type: string
           format: date-time
+        contract:
+          type:
+          - integer
+          - "null"
+          format: int32
+        cudaVersion:
+          type:
+          - string
+          - "null"
+        driverVersion:
+          type:
+          - string
+          - "null"
+        frameworks:
+          type: object
+          additionalProperties:
+            type: string
+        gpuModel:
+          type:
+          - string
+          - "null"
+        gpuVramMb:
+          type:
+          - integer
+          - "null"
+          format: int32
+        image:
+          type:
+          - string
+          - "null"
         seq:
           type: integer
           format: int32
+        setAside:
+          type: boolean
+        sizeBytes:
+          type:
+          - integer
+          - "null"
+          format: int64
+        step:
+          type:
+          - integer
+          - "null"
+          format: int64
       required:
       - attempt
       - completedAt
+      - frameworks
       - seq
+      - setAside
     SessionChip:
       type: object
       properties:
@@ -25409,6 +25457,13 @@ components:
             $ref: "#/components/schemas/SessionInputView"
         internet:
           $ref: "#/components/schemas/Internet"
+        jobKind:
+          type: string
+          enum:
+          - resumable
+          - restartable
+          - not_repeatable
+          - ends_if_lost
         lowCredit:
           type: boolean
         maxPricePaisePerMin:
@@ -25480,6 +25535,7 @@ components:
       - image
       - inputs
       - internet
+      - jobKind
       - lowCredit
       - maxPricePaisePerMin
       - maxPricePerHour
@@ -26051,6 +26107,13 @@ components:
           type: array
           items:
             type: string
+        jobKind:
+          type:
+          - string
+          - "null"
+          enum:
+          - resumable
+          - restartable
         maxRuntimeCapSeconds:
           type: integer
           format: int64

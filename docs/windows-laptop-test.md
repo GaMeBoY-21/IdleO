@@ -107,9 +107,20 @@ An N/A is not a pass, and any other N/A is worth asking about. The rows nothing 
 | **Run your code**: upload `agent/images/pytorch/tests/project/`, Command `SESSION_PARAM_STEPS=120 SESSION_PARAM_PAUSE=1 python main.py`, GPU memory 8 GB | "Runs on" your laptop. `step 1/120`, a checkpoint every 5 steps, outputs to download, charged by the minute it ran. **Write down** the seconds from Booked to the first log line. | It failed: the session's ending says why in words; keep its id. |
 | While it runs, the friend touches the mouse | Within 2 seconds the tray goes grey. The job saves its progress and stops: "owner returned". | The job carries on: **Send diagnostics**; stop. |
 | While another run is going, with the charger in, leave the laptop past its usual sleep time | It stays awake until the job ends, and sleeps as usual after. (`powercfg /requests` in an administrator's terminal lists `idleo-hostd.exe` while the job runs.) | It slept: write down Settings → System → Power, and send diagnostics. |
-| Run it once more and close the lid | The laptop sleeps. Within 2 minutes the session ends by itself and nothing after the lid closed is charged. Open the lid: "Ready for renters" within seconds. | Charged past the sleep, or offline for more than a minute after: keep the session's id, send diagnostics. |
+| Run it once more and close the lid | The laptop sleeps. The job is asked to save first (Windows gives about 2 seconds, so it may not finish); within 2 minutes the session ends by itself and nothing after the lid closed is charged. Open the lid: "Ready for renters" within seconds. | Charged past the sleep, or offline for more than a minute after: keep the session's id, send diagnostics. |
 | **Fine-tune a model**: a small model folder (a few hundred MB) and a JSONL of examples | The model loads on the GPU, the loss falls, and "You get" has `adapter_model.safetensors`. | As above. |
 | Run your code, Command `python -c "import urllib.request as u; print(u.urlopen('https://pypi.org/simple/pip/').status)"`, then the same with `https://example.com` | 200, then a name that doesn't exist: a job reaches only the sites on its list. The session's page says which. | Both open, or neither: stop; it is row 27 failing. |
+
+## With a second laptop: a job carries on (ADR 0095)
+
+Only two real laptops show this. Link both, on the same GPU class. **Run your code**: upload `sdk/python/examples/`, Command `STEP_SECONDS=1 python checkpoint_pytorch.py`. `tests/resume.py` proves the losses match on a CPU; a GPU's arithmetic isn't exact, so here **write down** how far the losses differ from a run left alone.
+
+| Do | You should see | If it differs |
+| --- | --- | --- |
+| After the second checkpoint, the friend touches the first laptop's mouse | The job saves and stops; the other laptop carries it on: its log says `carrying on from step N`, and the session's page lists the checkpoint with the first laptop's GPU, driver and memory. | It started from step 1: keep the session's id. |
+| Again, and hold the first laptop's power button until it's off | Within 3 minutes the second laptop carries it on from the newest saved checkpoint. Nothing after that checkpoint is charged. | Charged past it, or it began again: keep the session's id. |
+| Again, and **Restart** Windows from the Start menu | Whether the job saved before Windows closed it: **write down** yes or no, and the seconds until the second laptop started. Windows gives about 5 seconds, so no is possible; the job then carries on from the checkpoint before. | The restart hangs on IdleO, or the job never moves: send diagnostics. |
+| Turn the first laptop's Wi-Fi off for 80 seconds, then on | The job's log says it was asked to save a checkpoint; it carries on on the same laptop, one attempt. | It moved or ended: **write down** how long the Wi-Fi was off. |
 
 ## 5. Pause, update, roll back
 

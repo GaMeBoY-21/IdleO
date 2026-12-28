@@ -183,14 +183,20 @@ class SessionStore {
             @Nullable UUID hostId,
             @Nullable String gpu,
             @Nullable Integer vramMb,
-            @Nullable String ifLost) {
+            @Nullable String ifLost,
+            @Nullable Boolean restartable) {
 
         static final String MOVE = "move";
         static final String STOP = "stop";
-        static final Choice NONE = new Choice(null, null, null, null);
+        static final Choice NONE = new Choice(null, null, null, null, null);
 
         boolean stopsIfLost() {
             return STOP.equals(ifLost);
+        }
+
+        /** Whether it may start again from the beginning; a session booked before it was asked may. */
+        boolean mayStartAgain() {
+            return !stopsIfLost() && !Boolean.FALSE.equals(restartable);
         }
     }
 
@@ -280,12 +286,12 @@ class SessionStore {
                              max_spend_paise, max_runtime_seconds, idempotency_key, request_hash, state_changed_at,
                              version, created_at, params, presets, image_id, fx_quote_id, hosts_in, renter_country,
                              internet, internet_sites, picked_host_id, picked_gpu, picked_vram_mb, if_lost,
-                             secrets)
+                             secrets, restartable)
                         values (:id, :renterId, null, :type, :state, 1, :templateId, :image, :vram,
                                 :maxPerMinute, :maxPerHour, :currency, null, :maxSpend, :maxRuntime, :key, :hash, :now,
                                 0, :now, cast(:params as jsonb), cast(:presets as jsonb), :imageId, :quoteId, :hostsIn,
                                 :renterCountry, :internet, string_to_array(:internetSites, ' '),
-                                :pickedHost, :pickedGpu, :pickedVram, :ifLost, cast(:secrets as jsonb))
+                                :pickedHost, :pickedGpu, :pickedVram, :ifLost, cast(:secrets as jsonb), :restartable)
                         on conflict (renter_id, idempotency_key) do nothing
                         """)
                 .param("id", session.id())
@@ -315,6 +321,7 @@ class SessionStore {
                 .param("pickedGpu", session.choice().gpu())
                 .param("pickedVram", session.choice().vramMb())
                 .param("ifLost", session.choice().ifLost())
+                .param("restartable", session.choice().restartable())
                 // The names, and whether each is a variable too: a value is only ever in sessions.secrets, sealed.
                 .param("secrets", session.secrets().isEmpty() ? null : PARAMS.writeValueAsString(session.secrets()))
                 .update();
@@ -637,7 +644,8 @@ class SessionStore {
                         rs.getObject("picked_host_id", UUID.class),
                         rs.getString("picked_gpu"),
                         rs.getObject("picked_vram_mb", Integer.class),
-                        rs.getString("if_lost")),
+                        rs.getString("if_lost"),
+                        rs.getObject("restartable", Boolean.class)),
                 secrets(rs.getString("secrets")));
     }
 

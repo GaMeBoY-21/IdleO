@@ -98,6 +98,16 @@ class HostService implements HostOwners, HostGpus {
         return gpus;
     }
 
+    @Override
+    public Optional<String> driverVersion(UUID hostId, String gpuUuid) {
+        return jdbc.sql("select driver_version from hosts.host_gpus where host_id = :hostId and gpu_uuid = :uuid"
+                        + " and driver_version is not null")
+                .param("hostId", hostId)
+                .param("uuid", gpuUuid)
+                .query(String.class)
+                .optional();
+    }
+
     /** The owner's host, removed or not: the ledger still points at a removed one. */
     @Override
     public Optional<Gpu> largest(UUID hostId) {

@@ -164,6 +164,7 @@ class Sessions:
         gpu: GpuArg | None = None,
         gpu_price_per_hour: int | None = None,
         if_lost: str | None = None,
+        restartable: bool | None = None,
         secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> Session:
         """Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
@@ -180,8 +181,10 @@ class Sessions:
         `gpu` is the GPU to rent, from `client.gpus()`: that laptop at that price, or GpuGone or GpuPriceChanged is
         raised; never another in its place. By its id alone, give the price you saw too, as `gpu_price_per_hour`, in
         paise. Left out, we pick the best one free. `if_lost` is what happens if the laptop goes offline: `"move"`,
-        the default, carries on on a similar one at the same price or less; `"stop"` ends there and keeps what was
-        saved.
+        the default, carries the job on from its last checkpoint (see `idleo.checkpoint`) on a similar one at the same
+        price or less; `"stop"` ends there and keeps what was saved, for a job that must never run twice.
+        `restartable=True` says the job does no harm run twice: if the laptop goes offline before it saved a checkpoint,
+        it starts again from the beginning on another, instead of ending.
         `secrets` names the saved secrets the job gets (save them in the web app: Account, Secrets), each as the file
         `/run/secrets/<name>`: `["HF_TOKEN"]`; `{"HF_TOKEN": "variable"}` also sets the variable of that name. The
         laptop's owner could read them while the job runs, so use a token that can only read, and revoke it afterwards.
@@ -200,6 +203,7 @@ class Sessions:
         request, asked = self._request(
             found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image, internet, picked, secrets
         )
+        asked += _restartable(request, restartable, if_lost)
         return self._book(request, asked, kept)
 
     def create(
@@ -218,6 +222,7 @@ class Sessions:
         gpu: GpuArg | None = None,
         gpu_price_per_hour: int | None = None,
         if_lost: str | None = None,
+        restartable: bool | None = None,
         secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> Session:
         """Books a session without uploading anything: each input is an https:// link or the id of an upload made
@@ -232,6 +237,7 @@ class Sessions:
         request, asked = self._request(
             found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image, internet, picked, secrets
         )
+        asked += _restartable(request, restartable, if_lost)
         return self._book(request, asked, [])
 
     def quote(
@@ -250,6 +256,7 @@ class Sessions:
         gpu: GpuArg | None = None,
         gpu_price_per_hour: int | None = None,
         if_lost: str | None = None,
+        restartable: bool | None = None,
         secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> QuoteResponse:
         """What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
@@ -277,6 +284,7 @@ class Sessions:
             picked,
             secrets,
         )
+        _restartable(request, restartable, if_lost)
         return self._transport.post("/v1/session-quotes", QuoteResponse, request)
 
     def get(self, session_id: str | uuid.UUID) -> Session:
@@ -420,6 +428,16 @@ class _Picked:
             return _Picked(gpu if isinstance(gpu, uuid.UUID) else uuid.UUID(str(gpu)), price_per_hour, lost)
         except ValueError:
             raise UsageError(f"{gpu!r} isn't a GPU's id; see client.gpus()") from None
+
+
+def _restartable(request: CreateSessionRequest, restartable: bool | None, if_lost: str | None) -> str:
+    """Puts `restartable` on the request when it's said, and returns what it adds to what was asked for."""
+    if restartable is None:
+        return ""
+    if restartable and if_lost == "stop":
+        raise UsageError("restartable=True starts the job again and if_lost='stop' never does: say one")
+    request.restartable = restartable
+    return f"|restartable={restartable}"
 
 
 def _secrets(secrets: Iterable[str] | Mapping[str, str]) -> builtins.list[SecretUse]:

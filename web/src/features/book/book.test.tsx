@@ -44,7 +44,7 @@ describe("the request", () => {
     expect(request).toMatchObject({ gpu: gpu.id, gpuPricePerHour: 1_080, ifLost: "move" });
     // The server takes one or the other, never a ceiling beside a picked GPU.
     expect(request).not.toHaveProperty("maxPricePerHour");
-    expect(toRequest(fineTune, { ...values, moveIfLost: false }, nothing, gpu).ifLost).toBe("stop");
+    expect(toRequest(fineTune, { ...values, ifLost: "never" }, nothing, gpu).ifLost).toBe("stop");
   });
 
   it("starts at the preset's default, its parameters set, and the template's default budget chip", () => {

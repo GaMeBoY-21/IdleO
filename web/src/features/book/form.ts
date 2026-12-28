@@ -22,8 +22,11 @@ export interface BookValues {
   /** Each preset question's chosen option. */
   presets: Record<string, string>;
   params: ParamFormValues;
-  /** If the laptop goes away: move to a similar GPU at the same price or less, or stop with what's saved (ADR 0087). */
-  moveIfLost: boolean;
+  /**
+   * If the laptop goes away (ADR 0087, ADR 0095): carry on from the last checkpoint on a similar GPU at the same price or
+   * less; the same, and start again if there's none; or never run it again.
+   */
+  ifLost: "carry" | "again" | "never";
   /** Advanced: where its host may be, and so where the renter's data goes (ADR 0066). */
   hostsIn: "anywhere" | "my-country" | "eu";
   /** Advanced: what the job reaches on the internet (ADR 0081): the package and model sites, or only its links' sites. */
@@ -68,7 +71,7 @@ export function defaultValues(template: Template): BookValues {
     ),
     presets,
     params: { ...paramDefaults(template.params), ...asFormValues(presetSets(template, presets)) },
-    moveIfLost: true,
+    ifLost: "carry",
     hostsIn: "anywhere",
     internet: "packages",
     sites: "",
@@ -107,7 +110,7 @@ export function valuesFrom(template: Template, session: Session): BookValues {
     ),
     presets: { ...values.presets, ...session.presets },
     params: paramValuesFrom(template.params, session.params),
-    moveIfLost: session.ifLost !== "stop",
+    ifLost: session.ifLost === "stop" ? "never" : session.jobKind === "restartable" ? "again" : "carry",
     hostsIn: session.hostsIn,
     internet: session.internet.mode === "none" ? "none" : "packages",
     sites: (session.internet.sites ?? []).join("\n"),
@@ -155,7 +158,7 @@ export function bookSchema(template: Template) {
       inputs: z.record(z.string(), input),
       presets: z.record(z.string(), z.string()),
       params: paramsSchema(template.params),
-      moveIfLost: z.boolean(),
+      ifLost: z.enum(["carry", "again", "never"]),
       hostsIn: z.enum(["anywhere", "my-country", "eu"]),
       internet: z.enum(["packages", "none"]),
       sites: z
@@ -245,7 +248,9 @@ export function toRequest(
     vramNeededMb: vramToAsk(template, values, uploads),
     gpu: gpu.id,
     gpuPricePerHour: gpu.pricePerHour,
-    ifLost: values.moveIfLost ? "move" : "stop",
+    ifLost: values.ifLost === "never" ? "stop" : "move",
+    // Only code we know nothing about is the renter's to say: a service's own job says for itself.
+    ...(!template.jobKind && values.ifLost !== "never" ? { restartable: values.ifLost === "again" } : {}),
     ...(values.hostsIn === "anywhere" ? {} : { hostsIn: values.hostsIn }),
     ...internetOf(values),
     ...(values.secrets.length > 0 ? { secrets: values.secrets } : {}),

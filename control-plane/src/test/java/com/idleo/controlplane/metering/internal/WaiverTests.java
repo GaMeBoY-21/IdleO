@@ -170,6 +170,129 @@ class WaiverTests {
                 sessionId);
     }
 
+    /**
+     * Attempt 1 ran from minute 0 and was lost at {@code lostAt}; attempt 2 was accepted and ran from the next minute
+     * of the session, on {@code other}, at the same price.
+     */
+    private void moved(Fixture fixture, UUID other, Duration lostAt) {
+        var second = startedAt.plus(Duration.ofMinutes(lostAt.toMinutes() + 1));
+        sessions.put(
+                new MeteredSessions.Session(
+                        fixture.sessionId(), fixture.renterId(), Paise.of(100_000), startedAt, 2, other, true),
+                new MeteredSessions.Attempt(
+                        1,
+                        HOST,
+                        TestRates.inr(2),
+                        TestRates.inr(2),
+                        null,
+                        0,
+                        startedAt,
+                        startedAt,
+                        startedAt.plus(lostAt)),
+                new MeteredSessions.Attempt(
+                        2,
+                        other,
+                        TestRates.inr(2),
+                        TestRates.inr(2),
+                        null,
+                        (int) lostAt.toMinutes() + 1,
+                        second,
+                        second,
+                        null));
+    }
+
+    private int charged(Fixture fixture) {
+        return (int) ((10_000 - balance(fixture.renterId())) / 2);
+    }
+
+    @Test
+    void aMinuteIsNeverChargedTwiceAcrossTwoAttempts() throws Exception {
+        var fixture = session();
+        minutes(fixture.sessionId(), 0, 10);
+        assertThat(settle(fixture, null)).isEqualTo(Paise.of(20));
+        // Saved four minutes in, lost at ten: attempt 2 runs minutes 4 to 9 of the work again, as minutes 11 to 16.
+        moved(fixture, UUID.randomUUID(), Duration.ofMinutes(10));
+        waive(fixture, startedAt.plus(Duration.ofMinutes(4)));
+        minutes(fixture.sessionId(), 11, 6, 2);
+
+        settle(fixture, null);
+        settle(fixture, null);
+
+        assertThat(charged(fixture))
+                .as("the work's ten minutes once each: four from the first laptop, six from the second")
+                .isEqualTo(10);
+        assertThat(settlements.chargedNet(metered(fixture))).isEqualTo(Paise.of(20));
+    }
+
+    @Test
+    void aRestartFromZeroChargesOnlyTheNewTry() throws Exception {
+        var fixture = session();
+        minutes(fixture.sessionId(), 0, 8);
+        assertThat(settle(fixture, null)).isEqualTo(Paise.of(16));
+        moved(fixture, UUID.randomUUID(), Duration.ofMinutes(8));
+        waive(fixture, null);
+        minutes(fixture.sessionId(), 9, 12, 2);
+
+        settle(fixture, null);
+
+        assertThat(charged(fixture)).as("the first try costs nothing").isEqualTo(12);
+    }
+
+    @Test
+    void aMoveInTheMiddleOfASettlementWindowPaysEachLaptopForItsOwnMinutes() throws Exception {
+        var fixture = session();
+        var other = UUID.randomUUID();
+        // The first window is minutes 0 to 14. Six were settled, then the laptop was lost at minute 9, saved at 7.
+        minutes(fixture.sessionId(), 0, 9);
+        assertThat(settle(fixture, startedAt.plus(Duration.ofMinutes(6)))).isEqualTo(Paise.of(12));
+        moved(fixture, other, Duration.ofMinutes(9));
+        waive(fixture, startedAt.plus(Duration.ofMinutes(7)));
+        minutes(fixture.sessionId(), 10, 5, 2);
+
+        settle(fixture, startedAt.plus(Duration.ofMinutes(15)));
+
+        assertThat(charged(fixture)).isEqualTo(7 + 5);
+        assertThat(jdbcTemplate.queryForList(
+                        "select host_id, sum(minutes) as minutes from metering.settlement_parts where txn_id in"
+                                + " (select settlement_txn from metering.usage_minutes where session_id = ?)"
+                                + " group by host_id",
+                        fixture.sessionId()))
+                .extracting(row -> row.get("host_id") + ":" + row.get("minutes"))
+                .containsExactlyInAnyOrder(HOST + ":7", other + ":5");
+    }
+
+    @Test
+    void aCheckpointFinishedSecondsBeforeTheLaptopDiedKeepsAllButThatMinute() throws Exception {
+        var fixture = session();
+        minutes(fixture.sessionId(), 0, 10);
+        moved(fixture, UUID.randomUUID(), Duration.ofMinutes(10));
+
+        waive(fixture, startedAt.plus(Duration.ofMinutes(10).minusSeconds(5)));
+        settle(fixture, null);
+
+        assertThat(waived(fixture.sessionId())).isEqualTo(1);
+        assertThat(charged(fixture)).isEqualTo(9);
+    }
+
+    @Test
+    void aMovedJobIsNeverChargedPastItsCapAcrossBothLaptops() throws Exception {
+        var fixture = session();
+        jdbcTemplate.update(
+                "update metering.metered_sessions set max_spend_paise = 20 where session_id = ?", fixture.sessionId());
+        minutes(fixture.sessionId(), 0, 7);
+        settle(fixture, null);
+        moved(fixture, UUID.randomUUID(), Duration.ofMinutes(7));
+        waive(fixture, startedAt.plus(Duration.ofMinutes(6)));
+        minutes(fixture.sessionId(), 8, 12, 2);
+
+        settle(fixture, null);
+
+        assertThat(charged(fixture))
+                .as("ten minutes at 2 paise is the whole cap")
+                .isEqualTo(10);
+        assertThat(settlements.chargedNet(metered(fixture))).isEqualTo(Paise.of(20));
+    }
+
     @Test
     void aRefundReversesAPartInItsOwnProportions() {
         var part = new SessionCharges.HostShare(HOST, Paise.of(20), Paise.of(16));

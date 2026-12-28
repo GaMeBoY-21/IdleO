@@ -228,7 +228,12 @@ class SessionService {
                             picked == null ? null : picked.hostId(),
                             picked == null ? null : picked.model(),
                             picked == null ? null : picked.vramMb(),
-                            request.ifLost()),
+                            request.ifLost(),
+                            // Unsaid, only a service whose code we know starts again from nothing (ADR 0095).
+                            !SessionStore.Choice.STOP.equals(request.ifLost())
+                                    && (request.restartable() == null
+                                            ? checked.template().restartable()
+                                            : request.restartable())),
                     checked.secrets());
             secrets.hold(renterId, checked.secrets());
             if (!store.insert(session)) {
@@ -387,6 +392,7 @@ class SessionService {
                 // Only a booking that picked its GPU, or chose what happens without it, says so.
                 + (request.gpu() == null ? "" : "|gpu=" + request.gpu() + "@" + request.gpuPricePerHour())
                 + (request.ifLost() == null ? "" : "|lost=" + request.ifLost())
+                + (request.restartable() == null ? "" : "|restartable=" + request.restartable())
                 + (checked.secrets().isEmpty() ? "" : "|secrets=" + checked.secrets());
         try {
             return HexFormat.of()

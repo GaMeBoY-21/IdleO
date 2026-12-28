@@ -111,7 +111,8 @@ idleo quote <TEMPLATE> [OPTIONS]
 | `--max-price <AMOUNT>` | The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out. |
 | `--gpu <GPU_ID>` | The GPU to rent, by its id from `gpus`: that laptop or none, never another in its place. Left out, we pick the best one free. |
 | `--gpu-price <AMOUNT>` | The price an hour you saw for `--gpu`. If it has changed, nothing is booked and you're told the new one. |
-| `--if-lost <WHAT>` | If the laptop goes offline: `move`, the default, carries on on a similar one at the same price or less; `stop` ends there and keeps what was saved. |
+| `--if-lost <WHAT>` | If the laptop goes offline: `move`, the default, carries the job on from its last checkpoint on a similar one at the same price or less; `stop` ends there and keeps what was saved, for a job that must never run twice. |
+| `--restartable` | The job does no harm run twice: if the laptop goes offline before it saved a checkpoint, start it again from the beginning on another. Without this, such a job ends there. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
@@ -138,7 +139,8 @@ idleo run <TEMPLATE> [OPTIONS]
 | `--max-price <AMOUNT>` | The highest price you'll pay, an hour, in your currency; the best GPU that fits is used if left out. |
 | `--gpu <GPU_ID>` | The GPU to rent, by its id from `gpus`: that laptop or none, never another in its place. Left out, we pick the best one free. |
 | `--gpu-price <AMOUNT>` | The price an hour you saw for `--gpu`. If it has changed, nothing is booked and you're told the new one. |
-| `--if-lost <WHAT>` | If the laptop goes offline: `move`, the default, carries on on a similar one at the same price or less; `stop` ends there and keeps what was saved. |
+| `--if-lost <WHAT>` | If the laptop goes offline: `move`, the default, carries the job on from its last checkpoint on a similar one at the same price or less; `stop` ends there and keeps what was saved, for a job that must never run twice. |
+| `--restartable` | The job does no harm run twice: if the laptop goes offline before it saved a checkpoint, start it again from the beginning on another. Without this, such a job ends there. |
 | `--gpu-memory <SIZE>` | GPU memory, like 12GB, when the template asks. |
 | `--max-runtime <DURATION>` | The longest it may run, like 90m or 2h. |
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |

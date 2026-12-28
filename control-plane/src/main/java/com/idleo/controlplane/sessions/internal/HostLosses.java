@@ -6,6 +6,7 @@ import gpu.agent.v1.Session.RunningSession;
 import gpu.agent.v1.Session.StopReason;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -39,9 +40,24 @@ class HostLosses implements SessionReconciliation {
 
     private static final Logger log = LoggerFactory.getLogger(HostLosses.class);
     private static final int BATCH = 50;
+    static final String DAMAGED = "resume_checkpoint_damaged";
+    /** A job that couldn't carry on from what it saved, twice, or had nothing older to carry on from. */
+    static final String RESUME_FAILED = "resume_failed";
+    /** A job that saved nothing and may not start again, when its laptop is lost. */
+    static final String LOST_UNSAVED = "host_lost_unsaved";
+    /** Lost attempts that say nothing against the laptop (ADR 0095). */
+    static final List<String> NOT_THE_HOSTS = List.of(RESUME_FAILED, "checkpoint_damaged");
     /** Why a session ends when its laptop is lost and its renter chose to stop. */
     static final String LOST_AND_STOPPED = "host_lost_stopped";
 
+    /** Failures of a job carrying on that may be its checkpoint's doing; {@link #DAMAGED} certainly is. */
+    private static final List<String> RESUME_FAILURES =
+            List.of("job_failed", "out_of_memory", "oom_killed", "resume_checkpoint_missing", DAMAGED);
+
+    /** How long after it started running a failure still counts as one at its start. */
+    private static final Duration AT_ITS_START = Duration.ofMinutes(10);
+
+    private final Checkpoints checkpoints;
     private final SessionStore store;
     private final SessionStops stops;
     private final SessionHolds holds;
@@ -53,6 +69,7 @@ class HostLosses implements SessionReconciliation {
     private final int maxLostAttempts;
 
     HostLosses(
+            Checkpoints checkpoints,
             SessionStore store,
             SessionStops stops,
             SessionHolds holds,
@@ -62,6 +79,7 @@ class HostLosses implements SessionReconciliation {
             LeaseProperties leases,
             MeterRegistry meters,
             @Value("${sessions.max-lost-attempts}") int maxLostAttempts) {
+        this.checkpoints = checkpoints;
         this.store = store;
         this.stops = stops;
         this.holds = holds;
@@ -108,38 +126,27 @@ class HostLosses implements SessionReconciliation {
                         != SessionStore.Outcome.APPLIED) {
             return false;
         }
-        store.endAttempt(sessionId, session.attempt());
-        jdbc.sql("update sessions.attempts set lost_reason = :reason where session_id = :id and attempt = :attempt")
-                .param("reason", reason)
-                .param("id", sessionId)
-                .param("attempt", session.attempt())
-                .update();
-        meters.counter("sessions.hosts.lost", "reason", reason).increment();
+        lostAttempt(session, reason);
         if (session.choice().stopsIfLost()) {
             // Its renter chose to stop rather than move to another laptop (ADR 0087): what it saved stays theirs.
-            store.transition(sessionId, SessionEvent.LOST_REPEATEDLY, LOST_AND_STOPPED, null, SessionStore.KEEP);
-            jdbc.sql("update sessions.sessions set error_code = :code where id = :id")
-                    .param("code", LOST_AND_STOPPED)
-                    .param("id", sessionId)
-                    .update();
-            holds.releaseUnlessMetered(sessionId);
+            end(session, LOST_AND_STOPPED);
             log.info("Session {} lost host {} ({}): stopped, as its renter chose", sessionId, session.hostId(), reason);
             return true;
         }
+        if (session.startedAt() != null
+                && !session.choice().mayStartAgain()
+                && !checkpoints.any(sessionId, session.attempt())) {
+            // Nothing to carry on from, and it may not run from the beginning a second time (ADR 0095).
+            end(session, LOST_UNSAVED);
+            log.info("Session {} lost host {} ({}) with nothing saved: ended", sessionId, session.hostId(), reason);
+            return true;
+        }
         if (session.attempt() >= maxLostAttempts) {
-            store.transition(sessionId, SessionEvent.LOST_REPEATEDLY, "host_lost_repeatedly", null, SessionStore.KEEP);
-            jdbc.sql("update sessions.sessions set error_code = 'host_lost_repeatedly' where id = :id")
-                    .param("id", sessionId)
-                    .update();
-            holds.releaseUnlessMetered(sessionId);
+            end(session, "host_lost_repeatedly");
             log.warn("Session {} lost its host on attempt {} ({}): failed", sessionId, session.attempt(), reason);
             return true;
         }
-        store.transition(sessionId, SessionEvent.REMATCH, "rematch", null, SessionStore.CLEAR);
-        jdbc.sql("update sessions.sessions set attempt = attempt + 1, lease_expires_at = null where id = :id")
-                .param("id", sessionId)
-                .update();
-        events.publishEvent(new SessionRequested(sessionId));
+        rematch(session);
         log.info(
                 "Session {} lost host {} on attempt {} ({}); matching attempt {}",
                 sessionId,
@@ -148,6 +155,111 @@ class HostLosses implements SessionReconciliation {
                 reason,
                 session.attempt() + 1);
         return true;
+    }
+
+    /** What became of a failure of an attempt that was carrying on. */
+    enum ResumeFailure {
+        /** Not one: the job failed as any job does. */
+        NOT_ONE,
+        /** It tries again from the checkpoint before, on whatever laptop takes it. */
+        TRIES_AGAIN,
+        /** It doesn't: the session fails with {@link #RESUME_FAILED}. */
+        GIVES_UP
+    }
+
+    /**
+     * A job that failed at its start on the checkpoint it was carrying on from tries once from the one before it, and
+     * one whose checkpoint was damaged carries on from the one before it, whenever there is one (ADR 0095). The failed
+     * try's minutes are given back, as a lost attempt's are. Never a loop: one retry a session, a damaged checkpoint
+     * is set aside for good, and the limit on lost attempts holds.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    ResumeFailure resumeFailed(UUID sessionId, String code) {
+        if (!RESUME_FAILURES.contains(code)) {
+            return ResumeFailure.NOT_ONE;
+        }
+        var session = store.lock(sessionId).orElse(null);
+        if (session == null
+                || (session.state() != SessionState.PROVISIONING && session.state() != SessionState.RUNNING)) {
+            return ResumeFailure.NOT_ONE;
+        }
+        record Resumed(Integer attempt, Integer seq, Instant runningAt) {}
+        var resumed = jdbc.sql("""
+                        select resume_from_attempt, resume_from_seq, running_at from sessions.attempts
+                        where session_id = :id and attempt = :attempt and resume_from_seq is not null
+                        """)
+                .param("id", sessionId)
+                .param("attempt", session.attempt())
+                .query((rs, n) -> new Resumed(
+                        rs.getInt("resume_from_attempt"),
+                        rs.getInt("resume_from_seq"),
+                        rs.getTimestamp("running_at") == null
+                                ? null
+                                : rs.getTimestamp("running_at").toInstant()))
+                .optional()
+                .orElse(null);
+        boolean damaged = DAMAGED.equals(code);
+        if (resumed == null
+                || (resumed.runningAt() != null
+                        && resumed.runningAt().plus(AT_ITS_START).isBefore(store.now()))
+                || checkpoints.newest(sessionId, session.attempt()).isPresent()) {
+            return ResumeFailure.NOT_ONE;
+        }
+        boolean retried = jdbc.sql("""
+                        select exists (select 1 from sessions.attempts where session_id = :id and lost_reason = :reason)
+                        """)
+                .param("id", sessionId)
+                .param("reason", RESUME_FAILED)
+                .query(Boolean.class)
+                .single();
+        checkpoints.setAside(sessionId, resumed.attempt(), resumed.seq(), damaged ? "damaged" : RESUME_FAILED);
+        if ((!damaged && retried)
+                || session.attempt() >= maxLostAttempts
+                || (!session.choice().mayStartAgain() && !checkpoints.any(sessionId, session.attempt() - 1))) {
+            return ResumeFailure.GIVES_UP;
+        }
+        var reason = damaged ? "checkpoint_damaged" : RESUME_FAILED;
+        if (store.transition(sessionId, SessionEvent.LEASE_LAPSED, reason, null, SessionStore.KEEP)
+                != SessionStore.Outcome.APPLIED) {
+            return ResumeFailure.NOT_ONE;
+        }
+        lostAttempt(session, reason);
+        rematch(session);
+        log.info(
+                "Session {} attempt {} couldn't carry on from checkpoint {} ({}); matching attempt {}",
+                sessionId,
+                session.attempt(),
+                resumed.seq(),
+                code,
+                session.attempt() + 1);
+        return ResumeFailure.TRIES_AGAIN;
+    }
+
+    private void lostAttempt(SessionStore.Session session, String reason) {
+        store.endAttempt(session.id(), session.attempt());
+        jdbc.sql("update sessions.attempts set lost_reason = :reason where session_id = :id and attempt = :attempt")
+                .param("reason", reason)
+                .param("id", session.id())
+                .param("attempt", session.attempt())
+                .update();
+        meters.counter("sessions.hosts.lost", "reason", reason).increment();
+    }
+
+    private void end(SessionStore.Session session, String code) {
+        store.transition(session.id(), SessionEvent.LOST_REPEATEDLY, code, null, SessionStore.KEEP);
+        jdbc.sql("update sessions.sessions set error_code = :code where id = :id")
+                .param("code", code)
+                .param("id", session.id())
+                .update();
+        holds.releaseUnlessMetered(session.id());
+    }
+
+    private void rematch(SessionStore.Session session) {
+        store.transition(session.id(), SessionEvent.REMATCH, "rematch", null, SessionStore.CLEAR);
+        jdbc.sql("update sessions.sessions set attempt = attempt + 1, lease_expires_at = null where id = :id")
+                .param("id", session.id())
+                .update();
+        events.publishEvent(new SessionRequested(session.id()));
     }
 
     @Override

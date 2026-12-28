@@ -101,7 +101,11 @@ describe("the live session", () => {
   });
 
   it("says a checkpoint newer than the clock's last tick was saved just now", () => {
-    const fresh = { attempt: 1, seq: 5, completedAt: new Date(Date.now() + 20_000).toISOString() };
+    const fresh = {
+      ...data.running.checkpoints.at(-1)!,
+      seq: 5,
+      completedAt: new Date(Date.now() + 20_000).toISOString(),
+    };
     const { container } = render(
       <CheckpointTile session={session({ checkpoints: [...data.running.checkpoints, fresh] })} />,
     );

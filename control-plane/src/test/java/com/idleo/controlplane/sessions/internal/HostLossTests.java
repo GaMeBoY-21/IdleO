@@ -13,6 +13,7 @@ import com.idleo.controlplane.TestAgent;
 import com.idleo.controlplane.TestHosts.ConnectedHost;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.Session.RunningSession;
+import gpu.agent.v1.Session.SessionError;
 import gpu.agent.v1.Session.SessionState;
 import gpu.agent.v1.Session.SessionStatus;
 import gpu.agent.v1.Session.StartSession;
@@ -153,9 +154,112 @@ class HostLossTests {
         try (var s3 = TestS3.as(start.getCredentials().getAttemptGrant())) {
             TestS3.put(s3, key + "state.json", "{\"step\": " + seq + "}");
             if (complete) {
-                TestS3.put(s3, key + "_COMPLETE", "{\"files\": [{\"path\": \"state.json\", \"size\": 13}]}");
+                TestS3.put(s3, key + "_COMPLETE", "{\"files\": [{\"path\": \"state.json\", \"size\": 11}]}");
             }
         }
+    }
+
+    /** A failure of the attempt's job, as its agent reports one. */
+    private static void fail(ConnectedHost host, UUID sessionId, int attempt, String code) throws InterruptedException {
+        report(
+                host.stream(),
+                sessionId,
+                SessionStatus.newBuilder()
+                        .setAttempt(attempt)
+                        .setState(SessionState.SESSION_STATE_FAILED)
+                        .setError(SessionError.newBuilder().setCode(code).setMessage("it failed")));
+    }
+
+    /** A session that saved checkpoints 1 and 2, lost its laptop and is carrying on from 2 on another. */
+    private record Carrying(TestBookings.Booked booked, ConnectedHost second, StartSession start) {}
+
+    private Carrying carryingOn() throws Exception {
+        var booked = bookings.bookAndAccept();
+        var first = run(booked);
+        writeCheckpoint(first, 1, true);
+        writeCheckpoint(first, 2, true);
+        var second = bookings.host();
+        booked.host().disconnect();
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
+        second.reply(bookings.awaitOffer(second).getOfferId(), true, TestBookings.ACCEPT);
+        var start = run(second, booked.sessionId());
+        assertThat(start.getResumeFrom().getSeq()).isEqualTo(2);
+        return new Carrying(booked, second, start);
+    }
+
+    private String state(UUID sessionId) {
+        return jdbc.queryForObject(
+                "select state || ':' || coalesce(error_code, '') from sessions.sessions where id = ?",
+                String.class,
+                sessionId);
+    }
+
+    @Test
+    void aJobThatFailsAtItsStartTriesOnceFromTheCheckpointBeforeAndThenStops() throws Exception {
+        var carrying = carryingOn();
+        var third = bookings.host();
+
+        fail(carrying.second(), carrying.booked().sessionId(), 2, "job_failed");
+        third.reply(bookings.awaitOffer(third).getOfferId(), true, TestBookings.ACCEPT);
+        var retry = run(third, carrying.booked().sessionId());
+
+        assertThat(retry.getAttempt()).isEqualTo(3);
+        assertThat(retry.getResumeFrom().getSeq()).as("the one before").isEqualTo(1);
+        assertThat(retry.getSpec().getImage())
+                .as("the same image")
+                .isEqualTo(carrying.start().getSpec().getImage());
+
+        fail(third, carrying.booked().sessionId(), 3, "job_failed");
+
+        assertThat(state(carrying.booked().sessionId())).isEqualTo("FAILED:resume_failed");
+        assertThat(jdbc.queryForList(
+                        "select step from sessions.checkpoints where session_id = ? and set_aside_at is not null"
+                                + " order by step",
+                        Integer.class,
+                        carrying.booked().sessionId()))
+                .containsExactly(1, 2);
+    }
+
+    @Test
+    void aCheckpointDamagedInStorageFallsBackToTheOneBefore() throws Exception {
+        var booked = bookings.bookAndAccept();
+        var first = run(booked);
+        writeCheckpoint(first, 1, true);
+        // Its marker lists a file storage holds at another size: never carried on from.
+        writeCheckpoint(first, 2, true);
+        try (var s3 = TestS3.as(first.getCredentials().getAttemptGrant())) {
+            TestS3.put(
+                    s3, "sessions/%s/attempt-1/checkpoints/00000002/state.json".formatted(first.getSessionId()), "cut");
+        }
+        var second = bookings.host();
+        booked.host().disconnect();
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
+        second.reply(bookings.awaitOffer(second).getOfferId(), true, TestBookings.ACCEPT);
+
+        var start = run(second, booked.sessionId());
+
+        assertThat(start.getResumeFrom().getSeq()).isEqualTo(1);
+    }
+
+    @Test
+    void aJobThatSavedNothingAndMayNotStartAgainEndsWithItsLaptop() throws Exception {
+        var booked = bookings.bookAndAccept();
+        run(booked);
+        jdbc.update("update sessions.sessions set restartable = false where id = ?", booked.sessionId());
+
+        booked.host().disconnect();
+        leaseEndsAt(booked.sessionId(), clock.instant().minusSeconds(5));
+
+        await(() -> state(booked.sessionId()).equals("FAILED:host_lost_unsaved"));
+        assertThat(activeHolds(booked.sessionId())).isZero();
+    }
+
+    private static void await(java.util.function.BooleanSupplier done) throws InterruptedException {
+        var deadline = System.nanoTime() + WAIT.toNanos();
+        while (!done.getAsBoolean() && System.nanoTime() < deadline) {
+            Thread.sleep(50);
+        }
+        assertThat(done.getAsBoolean()).isTrue();
     }
 
     private List<String> transitions(UUID sessionId) {

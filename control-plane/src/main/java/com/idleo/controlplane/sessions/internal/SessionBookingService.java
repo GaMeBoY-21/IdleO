@@ -32,6 +32,7 @@ class SessionBookingService implements SessionBookings {
 
     private final SessionStore store;
     private final SessionJobs jobs;
+    private final Checkpoints checkpoints;
     private final SessionStarts starts;
     private final SessionHolds holds;
     private final JdbcClient jdbc;
@@ -40,6 +41,7 @@ class SessionBookingService implements SessionBookings {
     SessionBookingService(
             SessionStore store,
             SessionJobs jobs,
+            Checkpoints checkpoints,
             SessionStarts starts,
             SessionHolds holds,
             JdbcClient jdbc,
@@ -47,6 +49,7 @@ class SessionBookingService implements SessionBookings {
         this.rates = rates;
         this.store = store;
         this.jobs = jobs;
+        this.checkpoints = checkpoints;
         this.starts = starts;
         this.holds = holds;
         this.jdbc = jdbc;
@@ -75,7 +78,10 @@ class SessionBookingService implements SessionBookings {
                                 terms(session),
                                 jobs.image(session)
                                         .map(CheckedImages.Image::cudaNeeded)
-                                        .orElse(null),
+                                        // A job that moves needs a driver for the CUDA it was built for (ADR 0095).
+                                        .orElseGet(() -> session.attempt() == 1
+                                                ? null
+                                                : checkpoints.held(session.id()).cudaVersion()),
                                 !session.secrets().isEmpty())));
     }
 
@@ -88,12 +94,19 @@ class SessionBookingService implements SessionBookings {
         return new RenterTerms(quote, session.hostsIn(), session.renterCountry());
     }
 
-    /** A job moved from the laptop its renter picked goes only to one with as much GPU memory (ADR 0087). */
-    private static int vramNeededMb(SessionStore.Session session) {
+    /**
+     * What the laptop's GPU must have: what was asked; on a move, at least the class of the card it picked, and the
+     * class that holds the most its job said it used (ADR 0095).
+     */
+    private int vramNeededMb(SessionStore.Session session) {
+        if (session.attempt() == 1) {
+            return session.vramNeededMb();
+        }
         var picked = session.choice().vramMb();
-        return session.attempt() == 1 || picked == null
-                ? session.vramNeededMb()
-                : Math.max(session.vramNeededMb(), GpuClasses.classOf(picked));
+        int needed =
+                picked == null ? session.vramNeededMb() : Math.max(session.vramNeededMb(), GpuClasses.classOf(picked));
+        int used = checkpoints.held(session.id()).memoryUsedMb();
+        return used > needed ? GpuClasses.roundUp(used) : needed;
     }
 
     @Override
@@ -105,12 +118,16 @@ class SessionBookingService implements SessionBookings {
 
     private int diskNeededMb(SessionStore.Session session) {
         var template = jobs.template(session).orElseThrow();
+        // A job that moves brings its checkpoint with it.
+        long checkpoint =
+                session.attempt() == 1 ? 0 : checkpoints.held(session.id()).sizeBytes();
         return SessionDisk.neededMb(
                 template,
                 jobs.uploads(session).stream()
                                 .mapToLong(named -> named.upload().sizeBytes())
                                 .sum()
-                        + jobs.imageBytes(session));
+                        + jobs.imageBytes(session)
+                        + checkpoint);
     }
 
     @Override

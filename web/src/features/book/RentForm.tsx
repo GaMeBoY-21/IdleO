@@ -350,7 +350,7 @@ export function RentForm({
       body: (
         <>
           <Budget chips={template.budgetChips} />
-          <IfLost />
+          <IfLost template={template} />
           <Advanced template={template} open={advancedOpen} onToggle={() => setAdvanced(!advancedOpen)} />
         </>
       ),

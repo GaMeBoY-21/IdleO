@@ -83,6 +83,8 @@ class TemplateController {
      * @param internetNeeds the sites its job downloads from, by name ("Hugging Face"): all on the default list, and
      *     unreachable when a booking chooses no internet (ADR 0081)
      * @param ownImage it runs the renter's own image (ADR 0042): a booking names one by {@code imageId}, checked first
+     * @param jobKind what its job does when its laptop is lost (ADR 0095): it saves checkpoints as it goes, or starting
+     *     it again does no harm; null when the code is the renter's, who then says
      */
     record TemplateResponse(
             String id,
@@ -103,7 +105,10 @@ class TemplateController {
             @Nullable String youGet,
             boolean ownImage,
             String currency,
-            List<String> internetNeeds) {
+            List<String> internetNeeds,
+
+            @Schema(allowableValues = {"resumable", "restartable"}) @Nullable
+            String jobKind) {
 
         static TemplateResponse of(Template template, Currency currency, RoundAmounts amounts) {
             return new TemplateResponse(
@@ -138,7 +143,8 @@ class TemplateController {
                     template.internet().stream()
                             .flatMap(group -> InternetSites.group(group).stream())
                             .map(InternetSites.Group::name)
-                            .toList());
+                            .toList(),
+                    template.alwaysCheckpoints() ? "resumable" : template.restartable() ? "restartable" : null);
         }
     }
 

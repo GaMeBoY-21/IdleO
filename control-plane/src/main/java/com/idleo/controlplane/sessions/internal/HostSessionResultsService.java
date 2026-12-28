@@ -49,11 +49,12 @@ class HostSessionResultsService implements HostSessionResults {
                 });
         jdbc.sql("""
                         select host_id, ended_at as at from sessions.attempts
-                        where host_id in (:hostIds) and lost_reason is not null and lost_reason <> :ownerReturned
+                        where host_id in (:hostIds) and lost_reason is not null and lost_reason <> :ownerReturned and lost_reason not in (:notTheHosts)
                           and ended_at >= :since
                         """)
                 .param("hostIds", hostIds)
                 .param("ownerReturned", SessionProgress.OWNER_RETURNED)
+                .param("notTheHosts", HostLosses.NOT_THE_HOSTS)
                 .param("since", Timestamp.from(since))
                 .query(rs -> {
                     results.add(new Result(

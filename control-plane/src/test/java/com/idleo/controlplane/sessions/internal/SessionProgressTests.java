@@ -111,7 +111,7 @@ class SessionProgressTests {
         try (var s3 = TestS3.as(started.start().getCredentials().getAttemptGrant())) {
             TestS3.put(s3, folder + "state.json", "{\"step\": " + seq + "}");
             if (complete) {
-                TestS3.put(s3, folder + "_COMPLETE", "{\"files\": [{\"path\": \"state.json\", \"size\": 13}]}");
+                TestS3.put(s3, folder + "_COMPLETE", "{\"files\": [{\"path\": \"state.json\", \"size\": 11}]}");
             }
         }
     }

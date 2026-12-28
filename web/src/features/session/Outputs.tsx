@@ -2,6 +2,7 @@ import { Check, Download } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { SectionHeader } from "@/components/ui/Headers";
 import { useOutputs, type Session } from "@/api/queries";
+import { CheckpointFacts, lastCheckpoint } from "./Checkpoints";
 import { buttonClasses } from "@/components/ui/Button";
 import { Tile, TileLabel } from "@/components/ui/Tile";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/cn";
  * the time after it.
  */
 export function CheckpointTile({ session }: { session: Session }) {
-  const last = session.checkpoints.at(-1);
+  const last = lastCheckpoint(session);
   return (
     <Tile className="flex flex-col gap-1">
       <TileLabel>Checkpoints</TileLabel>
@@ -34,6 +35,7 @@ export function CheckpointTile({ session }: { session: Session }) {
           <span className="min-w-0 flex-1 text-ink-subtle">No checkpoint saved yet</span>
         )}
       </p>
+      <CheckpointFacts session={session} />
     </Tile>
   );
 }
