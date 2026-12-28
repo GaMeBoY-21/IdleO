@@ -14,6 +14,7 @@ const SECTIONS = [
   { id: "what-we-promise", text: "What we promise" },
   { id: "the-rules", text: "The rules" },
   { id: "whats-covered", text: "What's covered" },
+  { id: "the-sandbox", text: "What the sandbox does" },
 ];
 
 /**
@@ -87,6 +88,19 @@ export function Security({ legal }: { legal: LegalPage[] }) {
             we say so
           </a>
           . A job that gets out of its sandbox is covered.
+        </p>
+
+        <h2 id="the-sandbox">What the sandbox does</h2>
+        <p>
+          A renter&apos;s job runs on a host&apos;s laptop in a container, inside a Linux space of its own. It
+          keeps the job away from the laptop&apos;s folders, the home network, other renters&apos; jobs and
+          every site that isn&apos;t on the job&apos;s list. It doesn&apos;t keep the laptop&apos;s owner away
+          from the job.
+        </p>
+        <p>
+          No sandbox is perfect, and we don&apos;t promise this one is. The job shares the graphics card with
+          Windows, so a flaw in Windows, its Linux layer, the NVIDIA driver or our own rules could let one
+          out. We attack it ourselves whenever we change it.
         </p>
         <p>
           The same, for tools:{" "}

@@ -60,7 +60,7 @@ export function Landing({ context }: { context: SiteContext }) {
           head={<SectionHead id="pick" title="Pick a GPU" />}
         />
       </section>
-      <Sandbox id="sealed" title="Sealed in, layer by layer" note={BEFORE_YOU_SEND} />
+      <Sandbox id="sealed" title="What keeps a job in, layer by layer" note={BEFORE_YOU_SEND} />
       <Estimate
         id="estimate"
         apiUrl={context.apiUrl}

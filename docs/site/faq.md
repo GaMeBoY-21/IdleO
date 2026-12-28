@@ -15,7 +15,7 @@ You pay for each minute your session runs, at the price of the GPU you picked. S
 
 ## How are the minutes counted?
 
-By two counts that must agree. The {{product}} app on the laptop reports each minute your job ran, and our own server keeps a record of when the laptop held your job. A minute is charged only when both saw it. That is the agreed way of counting time; it isn't proof of what the GPU worked out, so check your results as you would anywhere.
+By two counts that must agree. The {{product}} app on the laptop reports each minute your job ran, and our own server keeps a record of when the laptop held your job. A minute is charged only when both saw it. That is the agreed way of counting time; it isn't proof of what the GPU worked out, so check your results as you would anywhere, and [report a job that looks wrong](/docs/when-a-session-ends/).
 
 ## What is the hold?
 
@@ -47,7 +47,7 @@ We keep your files too, to give them to your job and its results to you. Your up
 
 ## Is it safe to run my code on a stranger's laptop?
 
-Hosting is by invite for now, and opens to everyone after our safety tests on real Windows laptops. Your job will run in a sandbox: a plain user, a read-only system, no host folders mounted, no special privileges, and no way out to the host's home network. That protects the host from your job. It doesn't hide your job from the host: see [who can see my files](#who-can-see-my-files-and-results).
+Hosting is by invite for now, and opens to everyone after our safety tests on real Windows laptops. Your job will run in a sandbox: a plain user, a read-only system, no host folders mounted, no special privileges, and the host's home network blocked. That protects the host from your job, as well as we know how: no sandbox is perfect. It doesn't hide your job from the host: see [who can see my files](#who-can-see-my-files-and-results).
 
 ## How big can my uploads be?
 

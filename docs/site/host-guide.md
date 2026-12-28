@@ -54,7 +54,7 @@ A developer can link a laptop from a terminal with `idleo-agent link`, which ope
 - You keep 80% of what a session is charged, and we keep 20%.
 - You can set the temperature the laptop pauses above (60 to 95 °C) and how much disk to keep free.
 - A laptop runs one session at a time.
-- You're paid for the minutes that both your laptop's app and our server saw. If the laptop goes offline, or you come back to it, the renter isn't charged for minutes after the job's last checkpoint, so you don't earn them.
+- You're paid for the minutes that both your laptop's app and our server saw. That's the agreed way of counting time, not proof of what the GPU worked out, so if your laptop's results look wrong we may stop new jobs and hold what you haven't been paid yet while a person looks. If the laptop goes offline, or you come back to it, the renter isn't charged for minutes after the job's last checkpoint, so you don't earn them.
 
 ## Pause, resume, remove
 

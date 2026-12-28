@@ -43,7 +43,7 @@ export function Rent({ context }: { context: SiteContext }) {
         </section>
       </Hero>
       <Steps id="steps" title="How it works" steps={RENTER_STEPS} />
-      <Sandbox id="sandbox" title="Sealed, layer by layer" note={BEFORE_YOU_SEND} />
+      <Sandbox id="sandbox" title="What keeps a job in, layer by layer" note={BEFORE_YOU_SEND} />
       <OpenCountries side="renting" apiUrl={context.apiUrl} />
       <Faq id="questions" questions={RENTER_QUESTIONS}>
         <FinalCall

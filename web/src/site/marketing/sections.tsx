@@ -130,7 +130,7 @@ function Layer({ name, text }: { name: string; text: string }) {
 }
 
 /**
- * How a job is sealed in, as one still drawing of boxes inside boxes: the laptop, the Linux space, the container and in
+ * What keeps a job in, as one still drawing of boxes inside boxes: the laptop, the Linux space, the container and in
  * it the job with its own disk; and the firewall every connection leaves through. All of it is text.
  */
 export function Sandbox({
@@ -158,7 +158,7 @@ export function Sandbox({
           />
           <div className="seal-box">
             <Layer
-              name="Sealed Linux space"
+              name="Linux space of its own"
               text={hosting ? "Kept apart from your Windows." : "Kept apart from the host's Windows."}
             />
             <div className="seal-box">
@@ -187,6 +187,10 @@ export function Sandbox({
           </li>
         </ul>
       </div>
+      <p className="mt-6 text-small text-ink-subtle">
+        No sandbox is perfect. A flaw in Windows, its Linux layer, the NVIDIA driver or our own rules could
+        let a job out of it.
+      </p>
       {after && <p className="mt-6 text-small">{after}</p>}
     </section>
   );

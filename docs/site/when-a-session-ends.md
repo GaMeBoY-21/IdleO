@@ -44,6 +44,6 @@ The download is never charged, and it has 20 minutes. Try again, or make the ima
 
 ## Report a problem
 
-Open the session and choose **Report a problem**, within 7 days of its end. You can report each session once. A person reads it, looks at what both sides recorded, and may give back some or all of what you paid. We answer in the app and by email. What we give back goes to your credit and doesn't expire.
+Open the session and choose **Report a problem**, within 7 days of its end. Do it too when the time looks right and the results don't: minutes are counted, not proof of what the GPU worked out. You can report each session once. A person reads it, looks at what both sides recorded, and may give back some or all of what you paid. We answer in the app and by email. What we give back goes to your credit and doesn't expire.
 
 If we stopped a session or acted on your account and you think that's wrong, [write to us](/contact/).

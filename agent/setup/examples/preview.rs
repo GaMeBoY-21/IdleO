@@ -127,7 +127,7 @@ fn setup_screens() -> Vec<(String, Vec<Value>)> {
         ("step-3-download".into(), vec![progress(2, Some("Downloading · 120 of 310 MB · about 2 min left"), Some(39))]),
         ("step-3-connection-lost".into(), vec![progress(2, Some("Connection lost · trying again in 4 s"), Some(39))]),
         ("step-4-installing".into(), vec![progress(3, Some("Putting the programs in place"), None)]),
-        ("step-5-safe-space".into(), vec![progress(4, Some("Setting up the sealed Linux space"), None)]),
+        ("step-5-safe-space".into(), vec![progress(4, Some("Setting up its Linux space"), None)]),
         ("step-6-self-test".into(), vec![progress(5, Some("12 checks passed"), None)]),
         (
             "step-7-approve".into(),

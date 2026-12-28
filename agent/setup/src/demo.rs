@@ -170,7 +170,7 @@ pub async fn run(show: &mut dyn FnMut(ToPage), events: &mut mpsc::UnboundedRecei
         "Windows will ask for permission",
         "",
         "Putting the programs in place",
-        "Setting up the sealed Linux space",
+        "Setting up its Linux space",
         "12 checks passed",
         "Waiting for your approval",
         "Starting IdleO",
