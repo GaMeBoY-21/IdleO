@@ -36,7 +36,8 @@ agent/images/pytorch/test.sh          # build for linux/amd64 and test it: impor
                                       # the tiny CPU fine-tune stopped by SIGTERM, resumed and finished, Run your code
 agent/images/pytorch/test.sh --dev    # the same for the development variant
 scripts/images/publish.sh --dev       # push the development variant to the local registry, write the stack's catalog
-scripts/images/publish.sh --release --registry ghcr.io/OWNER/idleo-pytorch   # push the image that ships, pin the catalog
+gh workflow run job-image.yml         # GitHub builds, pushes and signs the image that ships, and prints its digest
+scripts/images/publish.sh --catalog ghcr.io/OWNER/idleo-pytorch@sha256:DIGEST   # pin the catalog to it
 ```
 
 **The development variant** (`requirements.dev.lock`, `--build-arg BASE=ubuntu:24.04@… LOCK=requirements.dev.lock

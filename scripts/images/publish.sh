@@ -11,13 +11,17 @@
 #       The image that ships (linux/amd64, CUDA 12.8), built here and pushed to the same local registry, for a Windows laptop to
 #       pull (./start.sh --lan --real-runner), with the production arguments: the real fine-tune, on its GPU. Slow the first time.
 #
+#   scripts/images/publish.sh --catalog ghcr.io/OWNER/idleo-pytorch@sha256:DIGEST
+#       Pins templates/catalog.yaml to an image already published (the job image workflow, .github/workflows/job-image.yml,
+#       prints its name and digest), with no build and no Docker: the BEGIN/END real-templates block of
+#       templates/development-real.yaml, with each `# dev: VALUE in production` line given that value and the image pinned,
+#       replaces the block there (or is added, the first time). Review the diff and commit it. Until an image is published
+#       and public, the production catalog keeps only the smoke test; a digest laptops can't download is never committed.
+#
 #   scripts/images/publish.sh --release --registry ghcr.io/OWNER/idleo-pytorch [--tag 0.1.0]
-#       The image that ships (linux/amd64, CUDA 12.8) to a public registry, with the credentials you logged in with
-#       (`docker login ghcr.io`); this script never asks for or stores a token. Then it updates templates/catalog.yaml to that
-#       digest: the BEGIN/END real-templates block of templates/development-real.yaml, with each `# dev: VALUE in production`
-#       line given that value and the image pinned, replaces the block there (or is added, the first time). Review the diff and commit it with the push.
-#       Until you have published, the production catalog keeps only the smoke test; a digest that isn't in a registry is
-#       never committed.
+#       The fallback for when GitHub can't build it: the image that ships (linux/amd64, CUDA 12.8), built here and pushed to
+#       a public registry with the credentials you logged in with (`docker login ghcr.io`); this script never asks for or
+#       stores a token. Then it pins templates/catalog.yaml to it, as --catalog does.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -25,11 +29,13 @@ root="$(pwd)"
 mode=""
 cuda=false
 registry=""
+image=""
 tag="$(date -u +%Y%m%d-%H%M%S)"
 while (($# > 0)); do
   case "$1" in
     --dev) mode=dev ;;
     --release) mode=release ;;
+    --catalog) mode=catalog; image="${2:?--catalog needs name@sha256:digest}"; shift ;;
     --cuda) cuda=true ;;
     --registry) registry="$2"; shift ;;
     --tag) tag="$2"; shift ;;
@@ -38,6 +44,41 @@ while (($# > 0)); do
   shift
 done
 [[ -n "$mode" ]] || { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+# templates/catalog.yaml offering the real templates, on the published image $1 (name@sha256:digest).
+pin_catalog() {
+  [[ "$1" =~ ^[a-z0-9._-]+(:[0-9]+)?(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$ ]] || { echo "publish: '$1' isn't an image pinned by digest (name@sha256:…)" >&2; exit 2; }
+  python3 - "$1" <<'PY'
+import re, sys
+image = sys.argv[1]
+dev = open("templates/development-real.yaml").read()
+block = dev[dev.index("  # BEGIN real-templates\n") : dev.index("  # END real-templates\n") + len("  # END real-templates\n")]
+def production(line):
+    # `args: [..., "--test-cpu"] # dev: ["/opt/idleo/finetune.py"] in production` is `args: ["/opt/idleo/finetune.py"]` there.
+    found = re.match(r"^(\s*[a-z_]+:) .* # dev: (.*) in production$", line.rstrip("\n"))
+    return f"{found.group(1)} {found.group(2)}\n" if found else line
+
+block = "".join(production(line) for line in block.splitlines(keepends=True))
+block = re.sub(r"registry\.idleo\.test:5000/idleo/pytorch@sha256:[0-9a-f]{64}", image, block)
+catalog = open("templates/catalog.yaml").read()
+if "  # BEGIN real-templates\n" in catalog:
+    start = catalog.index("  # BEGIN real-templates\n")
+    end = catalog.index("  # END real-templates\n") + len("  # END real-templates\n")
+    catalog = catalog[:start] + block + catalog[end:]
+else:
+    marker = "templates:\n"
+    at = catalog.index(marker) + len(marker)
+    catalog = catalog[:at] + block + catalog[at:]
+open("templates/catalog.yaml", "w").write(catalog)
+PY
+  echo "publish: templates/catalog.yaml updated; review the diff, run the control plane's tests, and commit it"
+}
+
+if [[ "$mode" == catalog ]]; then
+  pin_catalog "$image"
+  exit 0
+fi
+
 command -v docker >/dev/null || { echo "publish: Docker isn't installed" >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "publish: Docker isn't running" >&2; exit 1; }
 here=agent/images/pytorch
@@ -111,27 +152,4 @@ digest="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["conta
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "publish: no digest came back" >&2; exit 1; }
 echo "publish: $registry@$digest"
 
-python3 - "$registry@$digest" <<'PY'
-import re, sys
-image = sys.argv[1]
-dev = open("templates/development-real.yaml").read()
-block = dev[dev.index("  # BEGIN real-templates\n") : dev.index("  # END real-templates\n") + len("  # END real-templates\n")]
-def production(line):
-    # `args: [..., "--test-cpu"] # dev: ["/opt/idleo/finetune.py"] in production` is `args: ["/opt/idleo/finetune.py"]` there.
-    found = re.match(r"^(\s*[a-z_]+:) .* # dev: (.*) in production$", line.rstrip("\n"))
-    return f"{found.group(1)} {found.group(2)}\n" if found else line
-
-block = "".join(production(line) for line in block.splitlines(keepends=True))
-block = re.sub(r"registry\.idleo\.test:5000/idleo/pytorch@sha256:[0-9a-f]{64}", image, block)
-catalog = open("templates/catalog.yaml").read()
-if "  # BEGIN real-templates\n" in catalog:
-    start = catalog.index("  # BEGIN real-templates\n")
-    end = catalog.index("  # END real-templates\n") + len("  # END real-templates\n")
-    catalog = catalog[:start] + block + catalog[end:]
-else:
-    marker = "templates:\n"
-    at = catalog.index(marker) + len(marker)
-    catalog = catalog[:at] + block + catalog[at:]
-open("templates/catalog.yaml", "w").write(catalog)
-PY
-echo "publish: templates/catalog.yaml updated; review the diff, run the control plane's tests, and commit it with the push"
+pin_catalog "$registry@$digest"

@@ -1,0 +1,90 @@
+name: job image
+
+# The image every renter's job runs in (ADR 0035, agent/images/pytorch/), built from the committed Dockerfile and lock file,
+# pushed to ghcr.io/gameboy-21/idleo-pytorch tagged with the commit, signed keylessly with cosign and given a build provenance
+# attestation, as the server's images are (images.yml). About 7 GB, so by hand only, when something in that folder changed.
+# Laptops download it with no sign-in, so its package has to be public. A run changes nothing in production: the catalog
+# pins an image by digest, written by `scripts/images/publish.sh --catalog <name@digest>` with what this run's summary prints.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: publish the job image
+    # Only main publishes.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    # Push the package, ask GitHub for an OIDC token (cosign's keyless signature) and write the attestation.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      NAME: ghcr.io/gameboy-21/idleo-pytorch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A standard runner promises 14 GB, and the build needs more: the toolchains nothing here uses go first.
+      - name: Make room on the disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/chromium
+          docker system prune --all --force >/dev/null
+          df -h /
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Straight from the builder to the registry, never into Docker's own store: the disk holds the image once.
+      - name: Build and push, tagged with the commit
+        id: push
+        run: |
+          push() {
+            docker buildx build --platform linux/amd64 --provenance=false --push --metadata-file meta.json \
+              --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label org.opencontainers.image.revision="$GITHUB_SHA" \
+              -t "$NAME:$GITHUB_SHA" agent/images/pytorch
+          }
+          # GHCR refuses a push now and then: the same layers again, already built, twice at most.
+          push || { df -h /; sleep 20; push; } || { sleep 60; push; }
+          digest="$(jq -r '."containerimage.digest"' meta.json)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest for $NAME"; exit 1; }
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+      - name: The disk after the build
+        if: always()
+        run: df -h /
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.1.3
+      - name: Sign
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$NAME@$DIGEST"
+      - name: Attest the build's provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Its digest and size
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker buildx imagetools inspect --raw "$NAME@$DIGEST" >manifest.json
+          {
+            echo "\`$NAME@$DIGEST\`"
+            echo
+            jq -r '[.layers[].size] | "Compressed: \(add / 1e6 | round) MB in \(length) layers; the largest is \(max / 1e6 | round) MB"' manifest.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
