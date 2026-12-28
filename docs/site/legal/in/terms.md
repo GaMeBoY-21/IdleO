@@ -33,7 +33,7 @@ Your files, code and results stay yours. We use them only to run your jobs: your
 
 ## No guarantees
 
-The pilot is offered as it is, for free. Machines go offline, jobs fail, and we may change or pause features, or end the pilot, at any time; we'll tell you by email before we end it. As far as the law allows, we aren't responsible for lost work, lost time or anything that follows from them.
+The pilot is offered as it is, for free. Machines go offline, jobs fail, and we may change or pause features, or end the pilot, at any time; we'll tell you by email before we end it. We count minutes by our server and the app on the machine agreeing; that measures time and isn't proof of what a GPU calculated, so check your results and report a session that looks wrong within 7 days. As far as the law allows, we aren't responsible for lost work, lost time or anything that follows from them.
 
 ## Ending
 
