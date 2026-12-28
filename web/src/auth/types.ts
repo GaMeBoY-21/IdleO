@@ -8,7 +8,8 @@ export interface AuthUser {
 export type SignedOutReason = "signed-out" | "expired";
 
 export type AuthState =
-  | { status: "loading" }
+  /** `uid`: whose sign-in is saved here, where the provider hasn't checked it yet: enough to draw their screen by. */
+  | { status: "loading"; uid?: string }
   | { status: "signed-out"; reason: SignedOutReason | null }
   | { status: "signed-in"; user: AuthUser };
 

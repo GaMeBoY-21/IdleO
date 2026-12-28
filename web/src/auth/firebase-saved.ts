@@ -1,10 +1,10 @@
 /**
- * The ID token the Firebase SDK has saved, for the moments before it says who's signed in. On every page load the SDK
+ * What the Firebase SDK has saved of who is signed in, for the moments before it says so itself. On every page load the SDK
  * first asks Google whether the saved account still stands (accounts:lookup, 0.3 to 0.6 s from India, measured), and
- * until that answers it has no user and no token, so every screen's first request waited on it. This is the very token
- * it goes on to use: it's good until it says, and our API judges it either way. It is only read, never kept or changed,
- * and where it isn't found as expected (signed out, expired, or another version of the SDK keeps it elsewhere) there's
- * none here and the caller waits for the SDK.
+ * until that answers it has no user and no token, so every screen's first frame and first request waited on it. The token
+ * is the very one it goes on to use: it's good until it says, and our API judges it either way. The saved sign-in is only
+ * read, never kept or changed, and where it isn't found as expected (signed out, or another version of the SDK keeps it
+ * elsewhere) there's none here and the caller waits for the SDK.
  */
 
 const DATABASE = "firebaseLocalStorageDb";
@@ -12,10 +12,12 @@ const TABLE = "firebaseLocalStorage";
 /** A token this close to its end isn't worth sending: the SDK refreshes it. */
 const MARGIN_MS = 60_000;
 
-type Saved =
-  { value?: { stsTokenManager?: { accessToken?: unknown; expirationTime?: unknown } } } | undefined;
+interface SavedUser {
+  uid?: unknown;
+  stsTokenManager?: { accessToken?: unknown; expirationTime?: unknown };
+}
 
-export function savedIdToken(apiKey: string): Promise<string | null> {
+function savedUser(apiKey: string): Promise<SavedUser | null> {
   return new Promise((resolve) => {
     try {
       const open = indexedDB.open(DATABASE);
@@ -24,22 +26,13 @@ export function savedIdToken(apiKey: string): Promise<string | null> {
       open.onerror = () => resolve(null);
       open.onsuccess = () => {
         const db = open.result;
-        const done = (token: string | null) => {
+        const done = (user: SavedUser | null) => {
           db.close();
-          resolve(token);
+          resolve(user);
         };
         try {
           const get = db.transaction(TABLE).objectStore(TABLE).get(`firebase:authUser:${apiKey}:[DEFAULT]`);
-          get.onsuccess = () => {
-            const token = (get.result as Saved)?.value?.stsTokenManager;
-            done(
-              typeof token?.accessToken === "string" &&
-                typeof token.expirationTime === "number" &&
-                token.expirationTime - Date.now() > MARGIN_MS
-                ? token.accessToken
-                : null,
-            );
-          };
+          get.onsuccess = () => done((get.result as { value?: SavedUser } | undefined)?.value ?? null);
           get.onerror = () => done(null);
         } catch {
           done(null);
@@ -50,4 +43,20 @@ export function savedIdToken(apiKey: string): Promise<string | null> {
       resolve(null);
     }
   });
+}
+
+/** Whose sign-in is saved here, whether or not their token is still good: null when no one's is. */
+export async function savedUid(apiKey: string): Promise<string | null> {
+  const uid = (await savedUser(apiKey))?.uid;
+  return typeof uid === "string" ? uid : null;
+}
+
+/** The saved ID token while it has a minute or more to run, or null. */
+export async function savedIdToken(apiKey: string): Promise<string | null> {
+  const token = (await savedUser(apiKey))?.stsTokenManager;
+  return typeof token?.accessToken === "string" &&
+    typeof token.expirationTime === "number" &&
+    token.expirationTime - Date.now() > MARGIN_MS
+    ? token.accessToken
+    : null;
 }

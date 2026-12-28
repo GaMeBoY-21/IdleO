@@ -8,7 +8,7 @@ import {
   signOut,
 } from "firebase/auth";
 import { config } from "@/config";
-import { savedIdToken } from "./firebase-saved";
+import { savedIdToken, savedUid } from "./firebase-saved";
 import {
   AuthError,
   type AuthAdapter,
@@ -25,7 +25,8 @@ import {
  * import the Firebase SDK.
  *
  * The SDK keeps the session where it keeps it (IndexedDB) and refreshes ID tokens itself; our code never stores a
- * token, and reads the saved one only while the SDK is still starting (firebase-saved.ts). The popup and email code loads only when someone signs in, so the signed-in screens don't carry it.
+ * token, and reads the saved sign-in only while the SDK is still starting (firebase-saved.ts). The popup and email code
+ * loads only when someone signs in, so the signed-in screens don't carry it.
  */
 
 /**
@@ -53,6 +54,9 @@ function rememberedEmail(): string | null {
 /** Which sites have phone sign-in and Account's ways in (ADR 0068); written in by the build, so the others leave them out. */
 const PHONE = (import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin";
 const WAYS_IN = (import.meta.env.IDLEO_WEB_SITE ?? "app") === "app";
+/** Whether a screen is drawn from the saved sign-in before the SDK has checked it: not the console's, whose first load has
+ * no room for it. */
+const DRAWS_FROM_SAVED = (import.meta.env.IDLEO_WEB_SITE ?? "app") !== "admin";
 
 export function createFirebaseAdapter(): AuthAdapter {
   const app = initializeApp({
@@ -71,13 +75,24 @@ export function createFirebaseAdapter(): AuthAdapter {
 
   return {
     watch(onChange: (state: AuthState) => void) {
-      return onIdTokenChanged(auth, (user) =>
+      let told = false;
+      // Whose sign-in is saved, at once, so their screen is drawn while the SDK checks it; its own word, once it has one,
+      // is the last.
+      if (DRAWS_FROM_SAVED) {
+        void savedUid(config.firebase.apiKey).then((uid) => {
+          if (uid !== null && !told) {
+            onChange({ status: "loading", uid });
+          }
+        });
+      }
+      return onIdTokenChanged(auth, (user) => {
+        told = true;
         onChange(
           user
             ? { status: "signed-in", user: { uid: user.uid, email: user.email } }
             : { status: "signed-out", reason: null },
-        ),
-      );
+        );
+      });
     },
     async signInWithGoogle() {
       const { signInWithGoogle } = await import("./firebase-sign-in");

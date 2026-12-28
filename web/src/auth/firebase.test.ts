@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /** Firebase's auth as a page starts: nobody until the saved sign-in has been read from IndexedDB. */
 const auth = vi.hoisted(() => {
   const state = {
+    changed: null as ((user: null) => void) | null,
     currentUser: null as { getIdToken: (force?: boolean) => Promise<string> } | null,
     ready: Promise.resolve(),
     authStateReady: () => state.ready,
@@ -16,7 +17,10 @@ vi.mock("firebase/auth", () => ({
   indexedDBLocalPersistence: {},
   initializeAuth: () => auth,
   isSignInWithEmailLink: () => false,
-  onIdTokenChanged: () => () => undefined,
+  onIdTokenChanged: (_: unknown, changed: (user: null) => void) => {
+    auth.changed = changed;
+    return () => undefined;
+  },
   signOut: async () => undefined,
 }));
 
@@ -24,7 +28,10 @@ const { createFirebaseAdapter } = await import("./firebase");
 const { config } = await import("@/config");
 
 /** The saved sign-in as the SDK keeps it, or none. */
-async function saved(token: { accessToken: string; expirationTime: number } | null): Promise<void> {
+async function saved(
+  token: { accessToken: string; expirationTime: number } | null,
+  uid = "asha",
+): Promise<void> {
   await new Promise<void>((resolve) => {
     indexedDB.deleteDatabase("firebaseLocalStorageDb").onsuccess = () => resolve();
   });
@@ -41,7 +48,7 @@ async function saved(token: { accessToken: string; expirationTime: number } | nu
     const write = db.transaction("firebaseLocalStorage", "readwrite");
     write.objectStore("firebaseLocalStorage").put({
       fbase_key: `firebase:authUser:${config.firebase.apiKey}:[DEFAULT]`,
-      value: { stsTokenManager: token },
+      value: { uid, stsTokenManager: token },
     });
     write.oncomplete = () => resolve();
   });
@@ -76,6 +83,28 @@ describe("the Firebase adapter", () => {
     await saved({ accessToken: "saved", expirationTime: Date.now() + 30 * 60_000 });
 
     await expect(createFirebaseAdapter().getIdToken(false)).resolves.toBe("current");
+  });
+
+  it("says whose sign-in is saved while the SDK is still checking it, their token good or not", async () => {
+    await saved({ accessToken: "old", expirationTime: Date.now() - 60_000 });
+    const states: unknown[] = [];
+
+    createFirebaseAdapter().watch((state) => states.push(state));
+
+    await vi.waitFor(() => expect(states).toEqual([{ status: "loading", uid: "asha" }]));
+    auth.changed?.(null);
+    expect(states.at(-1)).toEqual({ status: "signed-out", reason: null });
+  });
+
+  it("says nothing of a saved sign-in there isn't, nor once the SDK has spoken", async () => {
+    const states: unknown[] = [];
+    createFirebaseAdapter().watch((state) => states.push(state));
+    await saved({ accessToken: "saved", expirationTime: Date.now() + 30 * 60_000 });
+    createFirebaseAdapter().watch((state) => states.push(state));
+    auth.changed?.(null);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(states).toEqual([{ status: "signed-out", reason: null }]);
   });
 
   it("waits for the saved sign-in before saying there's no token", async () => {

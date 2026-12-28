@@ -9,7 +9,7 @@ import { afterPaint } from "@/lib/after-first-screen";
  * The signed-in screens: a signed-out visitor goes to sign-in, and comes back here afterwards. The last figures of
  * whoever was here last are restored (src/api/persisted-cache.ts) before the screen shows, and refreshed just after its
  * first frame is painted, so that frame doesn't wait for the sign-in adapter, which loads after it (src/main.tsx). With
- * none kept, the screen waits for sign-in to say who's here.
+ * none kept, the screen waits only to hear whose sign-in is saved here (or, with none, who sign-in says is here).
  */
 export function RequireAuth({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
   const auth = useAuth();
@@ -18,7 +18,9 @@ export function RequireAuth({ children, fallback }: { children: ReactNode; fallb
   const search = useSearch();
   const [restoredFor, setRestoredFor] = useState<string | null>(null);
   const [kept, setKept] = useState<string | null>(null);
-  const uid = auth.status === "signed-in" ? auth.user.uid : auth.status === "loading" ? kept : null;
+  // The saved sign-in is the better word on who's here than the figures kept: they may be someone else's.
+  const uid =
+    auth.status === "signed-in" ? auth.user.uid : auth.status === "loading" ? (auth.uid ?? kept) : null;
 
   useEffect(() => {
     void keptUser().then(setKept);

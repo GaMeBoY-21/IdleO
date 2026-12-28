@@ -82,6 +82,15 @@ describe("RequireAuth", () => {
     expect(await screen.findByText("the screen")).toBeInTheDocument();
   });
 
+  it("draws the screen for the saved sign-in before it's checked, whoever's figures were kept", async () => {
+    cache.kept = "ravi";
+    open();
+    await screen.findByText("the screen");
+    setAuth({ status: "loading", uid: "asha" });
+    expect(await screen.findByText("the screen")).toBeInTheDocument();
+    expect(cache.restoreFor).toHaveBeenLastCalledWith(expect.anything(), "asha");
+  });
+
   it("takes the kept figures away and goes to sign-in when sign-in says no one is here", async () => {
     cache.kept = "asha";
     const location = open();
