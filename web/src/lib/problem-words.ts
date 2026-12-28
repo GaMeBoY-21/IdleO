@@ -17,6 +17,15 @@ export const PROBLEM_MESSAGES: Record<ProblemSlug, string> = {
   "terms-not-accepted": "Accept the Terms and the privacy notice first, then try again.",
   "browser-sign-in-required": "Do this in the web app, signed in: an API key can't.",
   "api-key-read-only": "This API key can only read. Use a full key, or the web app.",
+  "api-key-scope": "This API key isn't allowed to do that. Use one that is, or the web app.",
+  "key-limit-reached":
+    "This could cost more than the API key has left of its monthly limit. Lower the budget, or use another key.",
+  "token-in-parameter":
+    "That looks like it holds a token, and what you type here is kept and shown with the session. Take it out, save it in Secrets, then choose it under Advanced.",
+  "secrets-unavailable":
+    "Secrets can't be saved or used just now. Try again later, or run the job without one.",
+  "too-many-secrets": "You have 20 secrets, the most an account keeps. Remove one you no longer use.",
+  "secret-in-use": "A session that hasn't ended uses this secret. Remove it once the session is over.",
   "too-many-api-keys": "You have 20 API keys. Revoke one you no longer use, then create this one.",
   "invite-required": "Enter your invite code to get started.",
   "side-not-unlocked":

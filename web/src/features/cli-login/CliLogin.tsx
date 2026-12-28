@@ -8,6 +8,8 @@ import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SkeletonLine } from "@/components/ui/Skeleton";
+import { InShape } from "@/components/ui/States";
+import { NEVER_BY_KEY, RUN_JOBS, scopeWords } from "@/features/account/key-scopes";
 import { SignInFrame } from "@/features/sign-in/SignInFrame";
 import { problemMessage } from "@/lib/problems";
 import { useTitle } from "@/lib/title";
@@ -144,6 +146,10 @@ function Approval() {
             </p>
           )}
         </div>
+        {/* What it asked for, always as the server has it: an older command line asks for everything a key can do. */}
+        <InShape shape={<Allows access="custom" scopes={USUAL} />}>
+          {login.data && <Allows access={login.data.access} scopes={login.data.scopes} />}
+        </InShape>
         {approve.isError && <Banner tone="danger">{problemMessage(approve.error)}</Banner>}
         <div className="flex flex-col gap-2">
           <Button
@@ -170,5 +176,24 @@ function Approval() {
         </div>
       </div>
     </SignInFrame>
+  );
+}
+
+/** What `idleo login` asks for (cli/src/commands/login.rs): only for the room its sentence takes before the real one arrives. */
+const USUAL = [...RUN_JOBS, "billing:read", "images:write"];
+
+/** What approving lets the command line do, and what no key ever can (ADR 0088). */
+function Allows({ access, scopes }: { access: "full" | "custom"; scopes: string[] }) {
+  return (
+    <div className="flex flex-col gap-2 text-small text-ink-muted" data-testid="allows">
+      <p>
+        {access === "full"
+          ? "Approving lets it do everything a key can do, including messages and your laptops."
+          : `Approving lets it: ${scopeWords(scopes)
+              .map((words) => words.charAt(0).toLowerCase() + words.slice(1))
+              .join("; ")}.`}
+      </p>
+      <p>{NEVER_BY_KEY}</p>
+    </div>
   );
 }

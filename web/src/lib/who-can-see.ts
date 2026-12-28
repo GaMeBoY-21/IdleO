@@ -25,7 +25,8 @@ export const WHO_CAN_SEE = [
   },
   {
     point: "So choose what you send.",
-    detail: "No secrets, no personal data and nothing confidential to a laptop you don't know.",
+    detail:
+      "No personal data and nothing confidential to a laptop you don't know. If a job needs a token, give it one that can only read, from Secrets, and revoke it afterwards.",
   },
 ] as const;
 

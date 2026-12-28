@@ -182,13 +182,9 @@ test("a key is made, shown once, works, and is revoked", async ({ page, request 
   const row = region(page, "keys-title").getByRole("row").filter({ hasText: KEY });
   await expect(row).toContainText(`${key.slice(0, 14)}…`);
 
-  // Revoke, after being asked: the key stops working at once.
+  // One press revokes: the key stops working at once.
   await row.getByRole("button").click();
-  await expect(page.getByRole("dialog")).toContainText(KEY);
-  await page.getByRole("dialog").getByTestId("confirm").click();
-  // The sheet closes once the server has revoked it; while it's open the list behind it is hidden from the reader, so
-  // the row's absence alone would be read before the revoke is done.
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByTestId("revoked")).toContainText(KEY);
   await expect(row).toHaveCount(0);
   expect((await request.get(`${API}/v1/me`, { headers: asKey })).status()).toBe(401);
   finish();
@@ -216,7 +212,7 @@ test("a command line's sign-in is approved in the browser, and it gets its key",
   await page.getByTestId("approve").click();
   await expect(page.getByTestId("approved")).toBeVisible();
 
-  // The waiting command line is handed a full key, named for the computer, once.
+  // The waiting command line is handed its key, named for the computer, once.
   const done = await poll();
   expect(done.status()).toBe(200);
   const key = (await done.json()) as { key: string; name: string; scope: string };

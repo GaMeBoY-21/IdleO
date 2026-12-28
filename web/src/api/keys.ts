@@ -5,6 +5,8 @@ import type { components } from "./schema.gen";
 
 export type ApiKey = components["schemas"]["ApiKeyResponse"];
 export type CreatedApiKey = components["schemas"]["CreatedApiKey"];
+/** A key to make: one of the two named sets or a list of scopes, and when it ends and what it may spend, if at all. */
+export type NewApiKey = components["schemas"]["CreateApiKeyRequest"];
 export type PendingCliLogin = components["schemas"]["PendingCliLogin"];
 
 export const keyKeys = {
@@ -29,13 +31,8 @@ export function useApiKeys(enabled = true) {
 export function useCreateKey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (variables: { name: string; scope: "read" | "full"; idempotencyKey: string }) =>
-      data(
-        api.POST("/v1/api-keys", {
-          params: { header: { "Idempotency-Key": variables.idempotencyKey } },
-          body: { name: variables.name, scope: variables.scope },
-        }),
-      ),
+    mutationFn: ({ idempotencyKey, ...body }: NewApiKey & { idempotencyKey: string }) =>
+      data(api.POST("/v1/api-keys", { params: { header: { "Idempotency-Key": idempotencyKey } }, body })),
     onSuccess: () => client.invalidateQueries({ queryKey: keyKeys.list }),
   });
 }
@@ -43,7 +40,7 @@ export function useCreateKey() {
 export function useRevokeKey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id }: Pick<ApiKey, "id" | "name">) => {
       const { response, error } = await api.DELETE("/v1/api-keys/{id}", { params: { path: { id } } });
       if (!response.ok) {
         throw ApiError.of(response.status, error);

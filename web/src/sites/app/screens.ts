@@ -18,6 +18,7 @@ export const SCREENS: Record<string, string | null> = {
   "/welcome/": "src/features/home/Welcome.tsx",
   "/account/billing/": "src/features/account/Billing.tsx",
   "/account/keys/": "src/features/account/ApiKeys.tsx",
+  "/account/secrets/": "src/features/account/Secrets.tsx",
   "/account/reports/": "src/features/account/Reports.tsx",
   "/account/images/": "src/features/account/MyImages.tsx",
   "/account/pan/": "src/features/account/YourPan.tsx",

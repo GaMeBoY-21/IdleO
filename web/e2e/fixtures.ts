@@ -731,6 +731,7 @@ function build(spec: Spec): Built {
       maxPricePerHour: maxPrice * 60,
       hostsIn: "anywhere",
       internet: { mode: "packages", sites: [] },
+      secrets: [],
       conversion: null,
       maxSpendPaise: maxSpend,
       vramNeededMb: template.minVramMb,
@@ -1394,13 +1395,22 @@ export function partLinks(partNumbers: number[]) {
 type ApiKeyResponse = Schemas["ApiKeyResponse"];
 
 /** The person's API keys, newest first: a read key made in the web app and the CLI's, which has been used. */
+/** What a key of one of the two named sets says of itself (ADR 0088). */
+const keyAccess = (access: "read" | "full") => ({
+  scope: access,
+  access,
+  scopes: [],
+  currency: "INR",
+  monthlySpent: 0,
+});
+
 export const apiKeys = (): { keys: ApiKeyResponse[] } => ({
   keys: [
     {
       id: "01a12ffa-0000-7000-8000-000000000002",
       name: "CLI on asha-laptop",
       prefix: "idleo_k3j9x2mq",
-      scope: "full",
+      ...keyAccess("full"),
       createdVia: "cli-login",
       createdAt: new Date(NOW.getTime() - 3 * DAY).toISOString(),
       lastUsedAt: new Date(NOW.getTime() - 12 * MINUTE).toISOString(),
@@ -1409,7 +1419,7 @@ export const apiKeys = (): { keys: ApiKeyResponse[] } => ({
       id: "01a12ffa-0000-7000-8000-000000000001",
       name: "Dashboard",
       prefix: "idleo_q7m2d8vz",
-      scope: "read",
+      ...keyAccess("read"),
       createdVia: "web",
       createdAt: new Date(NOW.getTime() - 20 * DAY).toISOString(),
     },
@@ -1417,19 +1427,40 @@ export const apiKeys = (): { keys: ApiKeyResponse[] } => ({
 });
 
 /** The key the web app has just made, in the one answer that shows it. */
-export const newApiKey = (name: string, scope: "full" | "read"): Schemas["CreatedApiKey"] => ({
+export const newApiKey = (name: string, scope: "full" | "read") => ({
   id: "01a12ffa-0000-7000-8000-000000000003",
   name,
   prefix: "idleo_z5w2n9ca",
-  scope,
+  ...keyAccess(scope),
   createdAt: NOW.toISOString(),
   key: `idleo_z5w2n9ca${"x".repeat(44)}`,
+});
+
+/** Asha's saved secrets, by name only (ADR 0088). */
+export const secrets = (): Schemas["SecretList"] => ({
+  available: true,
+  most: 20,
+  secrets: [
+    {
+      name: "HF_TOKEN",
+      createdAt: new Date(NOW.getTime() - 9 * DAY).toISOString(),
+      setAt: new Date(NOW.getTime() - 2 * DAY).toISOString(),
+      lastUsedAt: new Date(NOW.getTime() - 12 * MINUTE).toISOString(),
+    },
+    {
+      name: "WANDB_API_KEY",
+      createdAt: new Date(NOW.getTime() - 4 * DAY).toISOString(),
+      setAt: new Date(NOW.getTime() - 4 * DAY).toISOString(),
+    },
+  ],
 });
 
 /** A CLI sign-in waiting for approval, as the approval page finds it by its code. */
 export const pendingCliLogin = (): Schemas["PendingCliLogin"] => ({
   id: "01a12ffa-0000-7000-8000-0000000000a1",
   deviceName: "asha-laptop",
+  access: "custom",
+  scopes: ["gpu:read", "session:read", "session:write", "files:read", "files:write", "billing:read"],
   expiresAt: new Date(NOW.getTime() + 8 * MINUTE).toISOString(),
 });
 

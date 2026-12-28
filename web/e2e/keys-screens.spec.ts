@@ -50,9 +50,9 @@ test.describe("API keys", () => {
     await expect(items).toHaveCount(2);
     await expect(items.first()).toContainText(cli.name);
     await expect(items.first()).toContainText(`${cli.prefix}…`);
-    await expect(items.first()).toContainText(words("Full access"));
+    await expect(items.first()).toContainText(words("Everything"));
     await expect(items.first()).toContainText(words("12 min ago"));
-    await expect(items.nth(1)).toContainText(words("Read only"));
+    await expect(items.nth(1)).toContainText(words("Look only"));
     await expect(items.nth(1)).toContainText(words("never used"));
     await expectAccessible(page);
     await capture(page, info, "keys");
@@ -229,7 +229,7 @@ test.describe("API keys", () => {
     expect(posts).toBe(0);
   });
 
-  test("asks before revoking, then the key is gone", async ({ page }, info) => {
+  test("one press revokes a key, and says so", async ({ page }, info) => {
     let revoked = false;
     await fakeApi(
       page,
@@ -248,22 +248,20 @@ test.describe("API keys", () => {
     );
     await signIn(page, "asha", "/account/keys/");
     await keyRow(page, dashboard.name).getByRole("button").click();
-    await expect(page.getByRole("dialog")).toContainText(dashboard.name);
-    await expectAccessible(page);
-    await capture(page, info, "keys-revoke");
-    await page.getByRole("dialog").getByTestId("confirm").click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText(dashboard.name, { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("revoked")).toContainText(dashboard.name);
+    await expect(keyRow(page, dashboard.name)).toHaveCount(0);
     await expect(page.getByText(cli.name)).toBeVisible();
+    await expectAccessible(page);
+    await capture(page, info, "keys-revoked");
   });
 
-  test("keeping a key leaves it in the list", async ({ page }) => {
+  test("Custom chooses scope by scope", async ({ page }, info) => {
     await fakeApi(page, signedIn());
     await signIn(page, "asha", "/account/keys/");
-    await keyRow(page, dashboard.name).getByRole("button").click();
-    await page.getByRole("dialog").getByTestId("keep").click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText(dashboard.name, { exact: true })).toBeVisible();
+    await create(page).locator('[name="scope"][value="custom"]').check();
+    await expect(page.getByTestId("scopes").getByRole("switch")).toHaveCount(10);
+    await expectAccessible(page);
+    await capture(page, info, "keys-custom");
   });
 });
 

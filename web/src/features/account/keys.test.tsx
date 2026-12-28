@@ -1,10 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
-import type { ApiKey, CreatedApiKey } from "@/api/keys";
+import type { CreatedApiKey } from "@/api/keys";
 import { CreateKey, keyNameProblem } from "./CreateKey";
-import { RevokeDialog } from "./RevokeDialog";
+import { accessOf, endOf, longUnused, RUN_JOBS } from "./key-scopes";
 
 const create = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
@@ -24,6 +24,8 @@ const made: CreatedApiKey = {
   name: "ci-box",
   prefix: "idleo_k3j9x2mq",
   scope: "full",
+  access: "full",
+  scopes: [],
   createdAt: "2026-10-12T10:00:00Z",
   key: "idleo_k3j9x2mq" + "a".repeat(44),
 };
@@ -61,7 +63,7 @@ describe("creating a key", () => {
 
     await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledTimes(1));
     expect(create.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "ci-box", scope: "full" }),
+      expect.objectContaining({ name: "ci-box", scopes: RUN_JOBS }),
     );
   });
 
@@ -76,7 +78,7 @@ describe("creating a key", () => {
     create.mutateAsync.mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce(made);
     render(<CreateKey />);
     await userEvent.type(screen.getByLabelText("Name"), "  ci-box ");
-    await userEvent.click(screen.getByLabelText("Read only"));
+    await userEvent.click(screen.getByLabelText("Look only"));
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));
 
@@ -128,26 +130,36 @@ describe("creating a key", () => {
   });
 });
 
-describe("revoking a key", () => {
-  const key: Pick<ApiKey, "name"> = { name: "ci-box" };
+describe("what a key may do, and until when", () => {
+  it("sends only what Custom has on, an end date and a limit, and asks for at least one", async () => {
+    create.mutateAsync.mockResolvedValue(made);
+    render(<CreateKey />);
+    await userEvent.type(screen.getByLabelText("Name"), "watcher");
+    await userEvent.click(screen.getByLabelText("Custom"));
+    await userEvent.click(screen.getByRole("button", { name: "Create key" }));
+    expect(screen.getByText("Turn on at least one.")).toBeInTheDocument();
+    expect(create.mutateAsync).not.toHaveBeenCalled();
 
-  it("names the key and asks first", async () => {
-    const onRevoke = vi.fn();
-    render(
-      <RevokeDialog
-        name={key.name}
-        open
-        onOpenChange={() => undefined}
-        onRevoke={onRevoke}
-        revoking={false}
-        error={null}
-      />,
+    await userEvent.click(screen.getByLabelText("See sessions, their logs and your notices"));
+    await userEvent.type(screen.getByLabelText(/Monthly spending limit/), "500");
+    const before = Date.now();
+    await userEvent.click(screen.getByRole("button", { name: "Create key" }));
+    const sent = create.mutateAsync.mock.calls[0]![0] as Record<string, unknown>;
+    expect(sent).toMatchObject({ name: "watcher", scopes: ["session:read"], monthlyLimit: 50_000 });
+    expect(sent).not.toHaveProperty("scope");
+    expect(Date.parse(sent["expiresAt"] as string) - before).toBeGreaterThanOrEqual(90 * 86_400_000);
+  });
+
+  it("names each kind of key, and says when one has gone 90 days unused", () => {
+    expect(accessOf({ access: "read", scopes: [] })).toBe("Look only");
+    expect(accessOf({ access: "full", scopes: [] })).toBe("Everything");
+    expect(accessOf({ access: "custom", scopes: [...RUN_JOBS].reverse() })).toBe("Run jobs");
+    expect(accessOf({ access: "custom", scopes: ["gpu:read"] })).toBe("Custom");
+    const now = Date.parse("2026-12-28T00:00:00Z");
+    expect(longUnused({ createdAt: "2026-09-01T00:00:00Z" }, now)).toBe(true);
+    expect(longUnused({ createdAt: "2026-09-01T00:00:00Z", lastUsedAt: "2026-12-01T00:00:00Z" }, now)).toBe(
+      false,
     );
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Revoke ci-box?")).toBeInTheDocument();
-    expect(within(dialog).getByText(/stops working at once/)).toBeInTheDocument();
-    expect(onRevoke).not.toHaveBeenCalled();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Revoke ci-box" }));
-    await waitFor(() => expect(onRevoke).toHaveBeenCalledTimes(1));
+    expect(endOf("never", now)).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ const RENTING = [
   "/session/",
   "/files/",
   "/account/keys/",
+  "/account/secrets/",
   "/account/images/",
 ];
 

@@ -60,7 +60,7 @@ export function OtherGpus({
             </span>
             <AppLink
               href={rentHref(gpu.id, toRun)}
-              aria-label={`Use ${gpuName(gpu.model)} instead`}
+              aria-label={`Use this: ${gpuName(gpu.model)}`}
               className="shrink-0 underline underline-offset-4"
             >
               Use this

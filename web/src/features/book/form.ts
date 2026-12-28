@@ -30,6 +30,8 @@ export interface BookValues {
   internet: "packages" | "none";
   /** Advanced: more sites it may reach, as typed, one a line; the server checks each. */
   sites: string;
+  /** Advanced: the saved secrets its job gets, by name only. */
+  secrets: SecretChoice[];
   /** The budget, the spending cap, in the account's currency: a chip's amount, or what's typed under "Other amount". */
   budget: string;
   otherBudget: boolean;
@@ -38,6 +40,15 @@ export interface BookValues {
   /** The renter's own checked image, for the template that runs one (ADR 0042); "" until one is chosen. */
   imageId: string;
 }
+
+/** A saved secret the job gets, by name (ADR 0088): a file always, and a variable when asked. */
+export interface SecretChoice {
+  name: string;
+  variable: boolean;
+}
+
+/** The most secrets one job gets (the server's JobSecrets.MOST_FOR_A_JOB). */
+export const MOST_SECRETS = 10;
 
 /** Each input's upload, by name; null where nothing is chosen. */
 export type Uploads = Record<string, InputUpload | null>;
@@ -61,6 +72,7 @@ export function defaultValues(template: Template): BookValues {
     hostsIn: "anywhere",
     internet: "packages",
     sites: "",
+    secrets: [],
     budget: moneyInput(budgetOf(template).initial),
     otherBudget: false,
     ...runtimeParts(template.defaultMaxRuntimeSeconds),
@@ -99,6 +111,7 @@ export function valuesFrom(template: Template, session: Session): BookValues {
     hostsIn: session.hostsIn,
     internet: session.internet.mode === "none" ? "none" : "packages",
     sites: (session.internet.sites ?? []).join("\n"),
+    secrets: session.secrets.map(({ name, variable }) => ({ name, variable: variable === true })),
     budget: moneyInput(session.maxSpendPaise),
     otherBudget: !chips.includes(session.maxSpendPaise),
     ...runtimeParts(Math.min(session.maxRuntimeSeconds, template.maxRuntimeCapSeconds)),
@@ -148,6 +161,9 @@ export function bookSchema(template: Template) {
       sites: z
         .string()
         .check(z.refine((value) => sitesOf(value).length <= MOST_SITES, `Add at most ${MOST_SITES} sites.`)),
+      secrets: z
+        .array(z.object({ name: z.string(), variable: z.boolean() }))
+        .check(z.maxLength(MOST_SECRETS, `A job gets at most ${MOST_SECRETS} secrets.`)),
       budget: z
         .string()
         .check(z.refine((value) => (parseMoney(value) ?? 0) >= 1, "Enter an amount, like 50 or 12.50.")),
@@ -232,6 +248,7 @@ export function toRequest(
     ifLost: values.moveIfLost ? "move" : "stop",
     ...(values.hostsIn === "anywhere" ? {} : { hostsIn: values.hostsIn }),
     ...internetOf(values),
+    ...(values.secrets.length > 0 ? { secrets: values.secrets } : {}),
     maxSpendPaise: parseMoney(values.budget) ?? 1,
     maxRuntimeSeconds: runtimeSeconds(values),
     ...(template.ownImage && values.imageId !== "" ? { imageId: values.imageId } : {}),

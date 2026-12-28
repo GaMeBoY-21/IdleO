@@ -1,3 +1,4 @@
+import { secrets } from "./fixtures";
 import { WORDS } from "../src/features/admin/word-list";
 import AxeBuilder from "@axe-core/playwright";
 import {
@@ -187,6 +188,8 @@ export async function fakeApi(
     ...("/v1/public/email-codes/[^/]+/confirm" in routes
       ? {}
       : { "/v1/public/email-codes/[^/]+/confirm": { json: { linkCode: "fixture-code" } } }),
+    // The booking form asks for the names of the person's secrets when Advanced is opened (ADR 0088).
+    ...("/v1/secrets" in routes ? {} : { "/v1/secrets": { json: secrets() } }),
     // The console's bell has a list of its own.
     ...("/admin/v1/notifications" in routes
       ? {}

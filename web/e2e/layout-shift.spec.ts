@@ -144,6 +144,12 @@ const screens: {
     ready: (page) => region(page, "keys-title").getByText(words("Dashboard")),
   },
   {
+    name: "secrets",
+    path: "/account/secrets/",
+    ready: (page) => region(page, "secrets-title").locator("tbody").getByRole("row"),
+    routes: { "/v1/secrets": { json: data.secrets() } },
+  },
+  {
     name: "reports",
     path: "/account/reports/",
     ready: (page) => region(page, "reports-title").getByRole("listitem"),

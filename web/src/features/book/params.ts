@@ -187,6 +187,9 @@ export function fieldOf(serverField: string): string | null {
   if (/^internet\.sites(\[\d+\])?$/.test(serverField)) {
     return "sites";
   }
+  if (/^secrets(\[\d+\](\.[a-z]+)?)?$/.test(serverField)) {
+    return "secrets";
+  }
   const fields: Record<string, string> = {
     maxSpendPaise: "budget",
     maxRuntimeSeconds: "runtimeHours",

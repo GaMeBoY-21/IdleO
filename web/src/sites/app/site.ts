@@ -42,6 +42,7 @@ export const nav: SiteNav = {
     { href: "/account/security/", label: "Sign-in & security" },
     { href: "/account/billing/", label: "Billing" },
     { href: "/account/keys/", label: "API keys" },
+    { href: "/account/secrets/", label: "Secrets" },
     { href: "/account/data/", label: "Your data" },
     { href: "/account/images/", label: "My images" },
     { href: "/account/reports/", label: "Reports" },

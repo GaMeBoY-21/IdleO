@@ -75,7 +75,7 @@ export function RentButton({
   } else if (quote.kind === "loading") {
     line = <SkeletonLine size={laptop ? "small" : "caption"} width="w-3/4" />;
   } else if (quote.kind === "error") {
-    line = problemMessage(quote.error);
+    line = <Why error={quote.error} />;
   } else if (short) {
     line = (
       <>
@@ -95,7 +95,11 @@ export function RentButton({
 
   return (
     <div className="flex flex-col gap-2">
-      {error !== null && !settingsRefused(error) && <Banner tone="danger">{problemMessage(error)}</Banner>}
+      {error !== null && !settingsRefused(error) && (
+        <Banner tone="danger">
+          <Why error={error} />
+        </Banner>
+      )}
       <p className="text-caption text-ink-subtle">
         Charged by the minute, only while it runs. What isn&apos;t allowed is in{" "}
         <a href={siteLink("/terms/")} target="_blank" rel="noreferrer" className="underline">
@@ -136,6 +140,23 @@ export function RentButton({
         {line}
       </div>
     </div>
+  );
+}
+
+/** What went wrong, and for a token typed where it would be kept and shown, where it goes instead (ADR 0088). */
+function Why({ error }: { error: unknown }) {
+  return (
+    <>
+      {problemMessage(error)}
+      {error instanceof ApiError && error.type === "/problems/token-in-parameter" && (
+        <>
+          {" "}
+          <AppLink href="/account/secrets/" className="font-semibold underline">
+            Open Secrets
+          </AppLink>
+        </>
+      )}
+    </>
   );
 }
 

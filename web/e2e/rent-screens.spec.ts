@@ -215,6 +215,12 @@ test("a model as a link, and Advanced opened", async ({ page }, info) => {
   await page.locator('[aria-controls="advanced"]').click();
   await expect(page.locator('[name="params.epochs"]')).toHaveValue("3");
   await expect(page.locator('[name="params.lora_rank"][value="16"]')).toBeChecked();
+  // A secret is off until it's chosen, and choosing one says who could read it (ADR 0088).
+  const secrets = page.getByTestId("secrets");
+  await expect(secrets.getByTestId("secret-warning")).toHaveCount(0);
+  await secrets.locator('[name="secret-HF_TOKEN"]').check();
+  await secrets.locator('[name="variable-HF_TOKEN"]').check();
+  await expect(secrets.getByTestId("secret-warning")).toBeVisible();
   await expectAccessible(page);
   await capture(page, info, "rent-advanced");
 });

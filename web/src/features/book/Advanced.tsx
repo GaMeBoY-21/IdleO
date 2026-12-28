@@ -9,6 +9,7 @@ import { countryName } from "@/lib/countries";
 import { region } from "@/lib/region";
 import { hoursAndMinutes, type BookValues } from "./form";
 import { ParamFields } from "./ParamFields";
+import { SecretsField } from "./SecretsField";
 import { advancedParams } from "./steps";
 
 /** The Advanced row's line: what's in it, "Learning rate, LoRA rank, time limit · defaults set". */
@@ -18,6 +19,7 @@ export function advancedSummary(template: Template): string {
     "time limit",
     "where it can run",
     "what it can reach",
+    "secrets",
   ];
   // "Learning rate" reads "learning rate" mid-line; "LoRA rank" stays as it is.
   const inLine = (name: string) =>
@@ -113,6 +115,7 @@ export function Advanced({
                 {...form.register("sites")}
               />
             )}
+            <SecretsField />
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-small font-medium">Time limit</legend>
               <div className="grid grid-cols-2 gap-2">

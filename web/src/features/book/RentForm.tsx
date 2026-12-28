@@ -61,7 +61,7 @@ const asSentence = (detail: string) => {
 
 /** Whether a form field lives behind Advanced. */
 const inAdvanced = (template: Template, field: string) =>
-  ["runtimeHours", "runtimeMinutes", "sites"].includes(field) ||
+  ["runtimeHours", "runtimeMinutes", "sites", "secrets"].includes(field) ||
   advancedParams(template).some((param) => field === `params.${param.name}`);
 
 /** The GPU went, or its price changed, between two readings of it. */
@@ -182,7 +182,9 @@ export function RentForm({
     }
     if (
       quoteError instanceof ApiError &&
-      ["/problems/validation-failed", "/problems/input-not-usable"].includes(quoteError.type ?? "")
+      ["/problems/validation-failed", "/problems/input-not-usable", "/problems/token-in-parameter"].includes(
+        quoteError.type ?? "",
+      )
     ) {
       markRefused(quoteError.errors);
     }

@@ -1,8 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { describe, expect, it } from "vitest";
+import { secretKeys } from "@/api/secrets";
 import { data } from "@/test/fixtures";
 import { Advanced, advancedSummary } from "./Advanced";
 import { Budget } from "./Budget";
@@ -17,6 +19,10 @@ const runCode = data.templateList.find((template) => template.id === "run-python
 const gpu = { id: "01a1a000-0000-4000-8000-000000000001", pricePerHour: 1_080 };
 const ownImage = data.templateList.find((template) => template.id === "custom-image")!;
 
+// The names of the person's secrets are already there, so opening Advanced asks no server.
+const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+client.setQueryData(secretKeys.list, { available: true, most: 20, secrets: [{ name: "HF_TOKEN" }] });
+
 /** A generated piece of the screen, inside a form holding the template's defaults; `values` reads it back. */
 function Form({
   initial,
@@ -26,7 +32,11 @@ function Form({
   children: (values: () => BookValues) => ReactNode;
 }) {
   const form = useForm<BookValues>({ defaultValues: initial });
-  return <FormProvider {...form}>{children(() => form.getValues())}</FormProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <FormProvider {...form}>{children(() => form.getValues())}</FormProvider>
+    </QueryClientProvider>
+  );
 }
 
 describe("a service's screen, from its template", () => {
@@ -52,10 +62,10 @@ describe("a service's screen, from its template", () => {
       "prompt_template",
     ]);
     expect(advancedSummary(fineTune)).toBe(
-      "Epochs, learning rate, LoRA rank, pack short examples together, prompt format, time limit, where it can run, what it can reach · sensible defaults set",
+      "Epochs, learning rate, LoRA rank, pack short examples together, prompt format, time limit, where it can run, what it can reach, secrets · sensible defaults set",
     );
     expect(advancedSummary(runCode)).toBe(
-      "Time limit, where it can run, what it can reach · sensible defaults set",
+      "Time limit, where it can run, what it can reach, secrets · sensible defaults set",
     );
   });
 
@@ -117,6 +127,7 @@ describe("a service's screen, from its template", () => {
     );
     expect(screen.getByLabelText("Epochs (optional)")).toHaveValue(3);
     expect(screen.getByRole("radio", { name: "16" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "HF_TOKEN" })).not.toBeChecked();
   });
 
   it("sums up the request in rows built from the same steps", () => {
