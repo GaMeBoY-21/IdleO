@@ -98,7 +98,8 @@ publish_hostile() {
 if [[ "$mode" == dev && "$cuda" == true ]]; then
   [[ -n "$(docker ps -q --filter publish=5000)" ]] || { echo "publish: no registry is running on port 5000 (./start.sh, or compose's registry)" >&2; exit 1; }
   echo "publish: building the image that ships (linux/amd64, CUDA 12.8) for the local registry"
-  docker buildx build --platform linux/amd64 --provenance=false --load -t localhost:5000/idleo/pytorch:dev-cuda "$here" >/dev/null
+  docker buildx build --platform linux/amd64 --provenance=false --load --build-context idleo=sdk/python/idleo \
+    -t localhost:5000/idleo/pytorch:dev-cuda "$here" >/dev/null
   digest="$(docker push localhost:5000/idleo/pytorch:dev-cuda 2>&1 | sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' | tail -1)"
   [[ -n "$digest" ]] || { echo "publish: the push gave no digest" >&2; exit 1; }
   hostile="$(publish_hostile "--platform linux/amd64")"
@@ -128,7 +129,7 @@ if [[ "$mode" == dev ]]; then
   docker buildx build --provenance=false --load \
     --build-arg BASE=ghcr.io/gameboy-21/ci-images:ubuntu-24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac \
     --build-arg LOCK=requirements.dev.lock --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu \
-    -t localhost:5000/idleo/pytorch:dev "$here" >/dev/null
+    --build-context idleo=sdk/python/idleo -t localhost:5000/idleo/pytorch:dev "$here" >/dev/null
   digest="$(docker push localhost:5000/idleo/pytorch:dev 2>&1 | sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' | tail -1)"
   [[ -n "$digest" ]] || { echo "publish: the push gave no digest" >&2; exit 1; }
   hostile="$(publish_hostile "")"

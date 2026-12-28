@@ -1,0 +1,7 @@
+# What the Lightning example needs that the job image does not carry (tests/resume.py installs it for the check only,
+# never into the image). Every dependency of these is already in the image, so they are installed with --no-deps.
+# Written with: uv pip compile examples.in --no-deps --generate-hashes
+lightning==2.6.6
+pytorch-lightning==2.6.6
+torchmetrics==1.9.0
+lightning-utilities==0.15.3

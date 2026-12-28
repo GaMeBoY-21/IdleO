@@ -3,7 +3,8 @@
 # import; it runs as 10001 with a read-only root and no capabilities; there is no compiler; the tiny CPU fine-tune passes
 # (stopped by SIGTERM after a checkpoint, resumed from it, finished, with the adapter and the log); "Run your code" does the
 # same with a sample project; and what's wrong with the inputs is said in one line. No model is downloaded: the test makes a
-# few-layer random Llama and its tokenizer itself (tests/make_tiny_model.py).
+# few-layer random Llama and its tokenizer itself (tests/make_tiny_model.py). On the development image it also runs the
+# checkpoint examples through interruptions (tests/resume.py), which installs Lightning's four wheels for the check.
 #
 #   agent/images/pytorch/test.sh          the image that ships: linux/amd64, CUDA 12.8 (several GB, a few minutes)
 #   agent/images/pytorch/test.sh --dev    the development variant a Mac's stand-in runs: linux/arm64, CPU PyTorch
@@ -44,7 +45,8 @@ chmod 777 "$work"
 if $build; then
   echo "pytorch image test: building $image for $platform"
   started=$SECONDS
-  docker buildx build --platform "$platform" --provenance=false --load ${build_args[@]+"${build_args[@]}"} -t "$image" "$here" >"$work/build.log" 2>&1 \
+  docker buildx build --platform "$platform" --provenance=false --load ${build_args[@]+"${build_args[@]}"} \
+    --build-context idleo="$root/sdk/python/idleo" -t "$image" "$here" >"$work/build.log" 2>&1 \
     && pass "the image builds for $platform ($((SECONDS - started)) s)" || { fail "the image builds" "$(tail -5 "$work/build.log")"; exit 1; }
 fi
 printf 'size: %s\n' "$(docker image inspect --format '{{.Size}}' "$image" | awk '{printf "%.2f GB", $1/1e9}')"
@@ -160,6 +162,18 @@ import json, sys
 result = json.load(open(sys.argv[1]))
 assert result["steps"] == 30 and result["resumed_from"] > 0, result
 PY
+
+# The checkpoint helpers' examples (PyTorch, Hugging Face Trainer, Lightning), each stopped, lost and carried on, then the
+# PyTorch one through ten lost laptops: the same losses as a run never interrupted (tests/resume.py, ADR 0095). On the
+# development image only: it's the same recipe, and under emulation the shipping one takes too long for it.
+if $dev; then
+  if python3 "$here/tests/resume.py" --image "$image" --platform "$platform" --work "$work/resume-proof" \
+    --examples "$root/sdk/python/examples" 2>&1 | tee "$work/resume.log"; then
+    pass "the checkpoint examples and ten lost laptops end with an uninterrupted run's losses"
+  else
+    fail "a resumed run differs from an uninterrupted one" "$(tail -8 "$work/resume.log")"
+  fi
+fi
 
 if [[ "$failed" != 0 ]]; then
   echo "pytorch image test: $failed FAILED" >&2

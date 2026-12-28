@@ -9,9 +9,9 @@ QLoRA with transformers, peft and bitsandbytes on the renter's own model folder 
   contract   SESSION_OUTPUT_DIR, SESSION_CHECKPOINT_DIR, SESSION_RESUME_DIR, SESSION_CHECKPOINT_INTERVAL, SIGTERM
 
 What's wrong with the inputs is found before anything is loaded, and said in one plain line (exit 2, and the runner ends the
-session `invalid_input` with that line). A checkpoint is a folder `checkpoints/<n>/` holding the trainer's own checkpoint,
-complete with its optimizer and where it was in the data, then an empty `_DONE`; a resumed attempt carries on from it. On
-SIGTERM the next step ends with a last checkpoint and the job exits.
+session `invalid_input` with that line). A checkpoint is the trainer's own, complete with its optimizer and where it was in
+the data, saved with IdleO's helper (`idleo.checkpoint`, ADR 0095) every interval, when IdleO asks and on SIGTERM, after
+which the job exits; a resumed attempt carries on from it.
 
 With `--test-cpu` (or IDLEO_TEST_CPU=1), and only when no GPU is visible, it trains plain LoRA on the CPU, for the tests of
 the job image itself and of the whole path on a machine without a GPU (and IDLEO_TEST_STEP_DELAY seconds slows each step there,
@@ -26,6 +26,8 @@ import signal
 import sys
 import time
 from pathlib import Path
+
+from idleo import checkpoint
 
 LOG_LINE = "epoch {epoch}/{epochs} step {step}/{steps} loss {loss:.4f} lr {lr:g} grad_norm {grad_norm:.3f}"
 FAILURE_FILE = os.environ.get("SESSION_FAILURE_FILE", "/work/idleo-failure.json")
@@ -124,7 +126,6 @@ def parameter(name, kind, default, valid=None):
 def main():
     test_cpu = "--test-cpu" in sys.argv or os.environ.get("IDLEO_TEST_CPU") == "1"
     out_dir = Path(os.environ.get("SESSION_OUTPUT_DIR", "/work/outputs"))
-    ckpt_dir = Path(os.environ.get("SESSION_CHECKPOINT_DIR", "/work/checkpoints"))
     resume_dir = env_dir("SESSION_RESUME_DIR")
     interval = float(os.environ.get("SESSION_CHECKPOINT_INTERVAL", "300") or 300)
     epochs = parameter("EPOCHS", int, 3, lambda v: 1 <= v <= 20)
@@ -215,33 +216,24 @@ def main():
     work = Path(os.environ.get("HOME", "/work"))
     trainer_dir = work / "trainer"
     out_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "training_log.jsonl"
     log_file = log_path.open("a", encoding="utf-8")
     epoch_losses = []
 
     class Run(TrainerCallback):
-        def __init__(self):
-            self.last_save = time.monotonic()
-            self.saved = 0
-
         def on_step_end(self, args, state, control, **kwargs):
             if step_delay:
                 time.sleep(step_delay)
-            if stop["asked"] or time.monotonic() - self.last_save >= interval:
+            if checkpoint.every(interval / 60) or stop["asked"]:
                 control.should_save = True
             if stop["asked"]:
                 control.should_training_stop = True
 
         def on_save(self, args, state, control, **kwargs):
             source = trainer_dir / f"checkpoint-{state.global_step}"
-            self.saved += 1
-            target = ckpt_dir / str(self.saved)
-            shutil.copytree(source, target)
-            (target / "_DONE").write_text("")
+            saved = checkpoint.save(source, step=state.global_step)
             shutil.rmtree(source, ignore_errors=True)
-            self.last_save = time.monotonic()
-            say(f"checkpoint {self.saved} at step {state.global_step}")
+            say(f"checkpoint {saved.name} at step {state.global_step}")
 
         def on_log(self, args, state, control, logs=None, **kwargs):
             if not logs or "loss" not in logs:

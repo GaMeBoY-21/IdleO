@@ -40,6 +40,9 @@ RUN set -eux; \
     groupadd --gid 10001 job; \
     useradd --uid 10001 --gid 10001 --no-create-home --home-dir /work --shell /usr/sbin/nologin job
 COPY --from=libraries /opt/idleo/venv /opt/idleo/venv
+# The checkpoint helpers, so a job saves its progress without installing anything (docs/site "Writing a job"): the SDK's own
+# files, from `--build-context idleo=sdk/python/idleo`. The client, which needs more, isn't in the image.
+COPY --from=idleo __init__.py checkpoint.py torch_checkpoint.py /opt/idleo/venv/lib/python3.12/site-packages/idleo/
 COPY finetune.py run.sh failure.sh /opt/idleo/
 RUN chmod 0755 /opt/idleo/finetune.py /opt/idleo/run.sh
 

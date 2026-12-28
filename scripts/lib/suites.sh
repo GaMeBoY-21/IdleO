@@ -103,6 +103,8 @@ suites_for_path() {
     # The pages each site has: the control plane's emails and links must open one of them (EveryEmailTests).
     web/src/sites/*/screens.ts | web/src/sites/host/paths.ts | web/src/sites/screen-modules.ts) echo web web-browser control-plane ;;
     web/*) echo web web-browser ;;
+    # The job image carries the checkpoint helpers, and its check runs their examples.
+    sdk/python/idleo/__init__.py | sdk/python/idleo/checkpoint.py | sdk/python/idleo/torch_checkpoint.py | sdk/python/examples/*) echo sdk images e2e ;;
     sdk/*) echo sdk e2e ;;
     # What the control plane exports and erases of a person is checked against the map (ExportTests, ErasureTests).
     docs/reference/personal-data-map.md) echo control-plane ;;
