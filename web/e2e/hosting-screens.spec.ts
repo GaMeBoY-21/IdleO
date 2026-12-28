@@ -1,3 +1,4 @@
+import { HOST_CARD, HOST_WINDOWS } from "../src/lib/host-needs";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import * as data from "./fixtures";
 import * as hosting from "./fixtures-hosting";
@@ -729,8 +730,8 @@ test.describe("adding a laptop", () => {
     await expect(page.getByTestId("coming-soon")).toBeVisible();
     await expect(setup(page)).toHaveCount(0);
     await expect(region(page, "needs-title").getByRole("definition")).toHaveText([
-      words("Windows 10 or 11"),
-      words("NVIDIA GTX 16, RTX 20 or newer, with 4 GB or more"),
+      words(HOST_WINDOWS),
+      words(HOST_CARD),
       words("At least 60 GB free"),
     ]);
     await expect(page.getByTestId("smaller-cards")).toContainText(
