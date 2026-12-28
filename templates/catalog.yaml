@@ -92,6 +92,132 @@ services:
     hidden: true
 
 templates:
+  # BEGIN real-templates
+  - id: fine-tune-qlora
+    service: fine-tune
+    name: Fine-tune your model
+    description: Bring your model and your examples; you get back a LoRA adapter for your model, trained with QLoRA.
+    image: ghcr.io/gameboy-21/idleo-pytorch@sha256:ea4c3c067ee0594fd1e18adc9973107ee3e39d0d354f68c4b297bece6dc26272
+    args: ["/opt/idleo/finetune.py"]
+    # 8 GB on purpose (ADR 0085): its batches were never measured on less, and it uses half precision, which
+    # the GTX 16 cards (6 GB at most) get wrong.
+    min_vram_mb: 8000
+    typical_runtime: 45m
+    default_max_runtime: 3h
+    max_runtime_cap: 12h
+    memory_mb: 12288
+    cpu_millicores: 6000
+    pids_limit: 512
+    scratch_mb: 40960
+    checkpoint_interval: 5m
+    inputs:
+      - name: model
+        label: Your model
+        help: Upload the model folder from your laptop, pick it from My files, or paste a Hugging Face link.
+        kind: folder
+        accepts: [upload, link]
+        required: true
+        max_size_gb: 40
+        # Checked when it's booked, for an upload (a link is checked by the job): a Hugging Face model's folder, or a zip of one.
+        must_contain:
+          - any_of: [config.json]
+            max_depth: 2
+            message: This folder has no config.json, so it isn't a Hugging Face model. Upload the model's folder, the one with config.json and the weights.
+          - any_of: ["*.safetensors", "*.bin"]
+            message: This folder has no weights file (.safetensors or .bin). Upload the model's folder, the one with config.json and the weights.
+      - name: data
+        label: Your training data
+        help: A JSONL file, one example a line.
+        kind: file
+        accepts: [upload, link]
+        required: true
+        max_size_gb: 10
+        accepts_extensions: [.jsonl, .json]
+        not_accepted: This file isn't JSONL. Use a .jsonl file with one example per line.
+    questions:
+      - preset: thoroughness
+        label: How thorough?
+        options:
+          - { id: quick, label: Quick, minutes: 15, sets: { epochs: 1 } }
+          - { id: standard, label: Standard, minutes: 45, sets: { epochs: 3 } }
+          - { id: thorough, label: Thorough, minutes: 75, sets: { epochs: 5 } }
+        default: standard
+    params:
+      - name: epochs
+        label: Epochs
+        help: How many times training goes through your examples.
+        type: integer
+        group: advanced
+        default: 3
+        min: 1
+        max: 5
+      - name: learning_rate
+        label: Learning rate
+        help: How big each training step is.
+        type: number
+        group: advanced
+        default: 0.0002
+        min: 0.000001
+        max: 0.01
+      - name: lora_rank
+        label: LoRA rank
+        help: A higher rank learns more, and makes a bigger adapter.
+        type: choice
+        group: advanced
+        default: "16"
+        choices: ["8", "16", "32"]
+    budget_chips: [5000, 10000, 50000]
+    default_budget: 10000
+    vram_from_input: { input: model, base_mb: 2048, per_gb_mb: 700 }
+    you_get: adapter_model.safetensors and its training log
+  - id: run-your-code
+    service: run-code
+    name: Run your Python project
+    description: Bring your project folder; we run your command on a GPU and you get back what it writes to outputs/.
+    image: ghcr.io/gameboy-21/idleo-pytorch@sha256:ea4c3c067ee0594fd1e18adc9973107ee3e39d0d354f68c4b297bece6dc26272
+    args: ["/opt/idleo/run.sh"]
+    min_vram_mb: 4000
+    typical_runtime: 30m
+    default_max_runtime: 3h
+    max_runtime_cap: 12h
+    memory_mb: 12288
+    cpu_millicores: 6000
+    pids_limit: 512
+    scratch_mb: 20480
+    checkpoint_interval: 5m
+    inputs:
+      - name: code
+        label: Your code
+        help: Your project folder, or a zip of it. Anything it writes to outputs/ comes back to you.
+        kind: folder
+        accepts: [upload]
+        required: true
+        max_size_gb: 10
+      - name: data
+        label: Your data
+        help: A folder your code reads, if it needs one.
+        kind: folder
+        accepts: [upload]
+        max_size_gb: 40
+    questions:
+      - param: command
+      - gpu_memory: true
+        label: GPU memory you need
+        choices_gb: [4, 6, 8, 12, 16, 24]
+        default_gb: 8
+    params:
+      - name: command
+        label: Command
+        help: What to run, from the top of your folder.
+        type: string
+        group: basic
+        default: python main.py
+        max_length: 500
+    budget_chips: [5000, 10000, 50000]
+    default_budget: 10000
+    you_get: whatever your code writes to outputs/
+    internet: [python-packages] # requirements.txt
+  # END real-templates
   - id: cuda-smoke-test
     service: diagnostics
     name: CUDA smoke test
