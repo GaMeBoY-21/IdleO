@@ -5,6 +5,7 @@ import com.idleo.controlplane.sessions.SessionStarted;
 import gpu.agent.v1.Session.SessionStatus;
 import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -203,13 +204,29 @@ class SessionProgress implements SessionStatuses {
         jdbc.sql("""
                         update sessions.attempts set running_at = coalesce(running_at, :now)
                         where session_id = :id and attempt = :attempt
+                        returning created_at, start_delivered_at
                         """)
                 .param("now", now)
                 .param("id", session.id())
                 .param("attempt", session.attempt())
-                .update();
+                .query((rs, n) -> new Start(
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("start_delivered_at") == null
+                                ? null
+                                : rs.getTimestamp("start_delivered_at").toInstant()))
+                .optional()
+                .ifPresent(start -> metrics.running(
+                        session.id(),
+                        session.attempt(),
+                        session.createdAt(),
+                        start.accepted(),
+                        start.sent(),
+                        now.toInstant()));
         log.info("Session {} attempt {} is running", session.id(), session.attempt());
     }
+
+    /** When a GPU took the attempt on, and when its start reached the laptop. */
+    private record Start(Instant accepted, @Nullable Instant sent) {}
 
     private void finished(SessionStore.Session session) {
         store.endAttempt(session.id(), session.attempt());

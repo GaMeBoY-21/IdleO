@@ -1,10 +1,10 @@
 # Monitoring
 
-How we know something broke before a user tells us (ADR 0036): the control plane's metrics, traces and logs, four dashboards (platform health, fleet, marketplace and money), alert rules with a runbook section each (docs/runbooks/alerts.md), and a check from outside for when the whole server is gone.
+How we know something broke before a user tells us (ADR 0036): the control plane's metrics, traces and logs, six dashboards (platform health, fleet, marketplace, money, inbox, and what people wait for), alert rules with a runbook section each (docs/runbooks/alerts.md), and a check from outside for when the whole server is gone.
 
 ## What sends what
 
-- **The control plane** sends metrics, traces and logs through **OTLP** (OpenTelemetry's protocol), with Spring Boot's own OpenTelemetry support: Micrometer's OTLP registry for meters, Micrometer Tracing's OpenTelemetry bridge for traces, and OpenTelemetry's Logback appender for logs. Every signal names the release (`IDLEO_RELEASE`), the environment (`IDLEO_ENVIRONMENT`) and the instance (`IDLEO_INSTANCE`, else the host name). Meters go once a minute; a tenth of traces in production.
+- **The control plane** sends metrics, traces and logs through **OTLP** (OpenTelemetry's protocol), with Spring Boot's own OpenTelemetry support: Micrometer's OTLP registry for meters, Micrometer Tracing's OpenTelemetry bridge for traces, and OpenTelemetry's Logback appender for logs. Every signal names the release (`IDLEO_RELEASE`), the environment (`IDLEO_ENVIRONMENT`) and the instance (`IDLEO_INSTANCE`, else the host name). Meters go once a minute; a tenth of traces in production, and every rental's.
 - **Logs** are also printed to the console as ECS JSON with the trace id, for `docker logs`. Never personal data or a secret: no email, token, key, signed link or renter's file name. A test reads the whole test suite's log for them (`LogScan`) and the build fails on a finding.
 - **The agents send nothing new to anyone.** Their health reaches us on the stream they already have (heartbeats, self-tests, update results) and the control plane turns it into meters.
 - **The web app and the website** send Core Web Vitals and JavaScript errors from real visits to `POST /v1/vitals` on the control plane, which turns them into meters and logs (below). No third-party error service.
@@ -29,9 +29,11 @@ What's measured, by the module that owns the fact:
 
 `./start.sh` runs it all: compose.yaml's `observability` service (one `grafana/otel-lgtm` container: Grafana, Prometheus, Loki, Tempo and an OpenTelemetry collector, pinned by digest) and `alertmanager`, which sends alerts to Mailpit.
 
-- Grafana: http://localhost:3300, no sign-in. The five dashboards are in the IdleO folder. Explore has the logs (Loki) and traces (Tempo).
+- Grafana: http://localhost:3300, no sign-in. The dashboards are in the IdleO folder. Explore has the logs (Loki) and traces (Tempo).
 - Prometheus: http://localhost:9190 (its alerts page shows each rule's state).
 - Alerts: Mailpit, http://localhost:8025, from `alerts@idleo.test`.
+
+**Something is slow:** start at **What people wait for** (`idleo-waits.json`): time and failures for signing in, listing GPUs, a quote, renting, booking to a GPU and on to running, heartbeats, starting and finishing an upload, settling and the console's slowest calls. For one rental, Explore, Tempo, `{name="rental" && span.session.id="<id>"}`: how long a GPU took to find, the start to reach the laptop and the job to run.
 
 The dashboards are `ops/grafana/dashboards/*.json`, loaded at start; a change made in Grafana's editor is lost on restart, so change the JSON. The rules are `ops/alerts/*.yaml`, Prometheus's own format, each tested by `promtool test rules` against `ops/alerts/tests/` (`scripts/checks/ops.sh`, in `scripts/check-all.sh`).
 

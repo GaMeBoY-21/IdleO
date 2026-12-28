@@ -579,6 +579,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
             services.metrics().invalidHeartbeat(problem.get());
             return;
         }
+        var arrived = System.nanoTime();
         synchronized (this) {
             lastHeardAt = Instant.now(services.clock());
         }
@@ -617,6 +618,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
         recordSeenAtMostOncePerMinute();
         reportLogProgress(heartbeat);
         reportImagePulls(heartbeat);
+        services.metrics().heartbeatHandled(arrived);
     }
 
     /** A point a minute (TelemetryRing): the ring says no to one too soon, and the heartbeats in between don't ask. */

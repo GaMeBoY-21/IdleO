@@ -153,6 +153,10 @@ management:
         grpc.server: 10ms, 50ms, 250ms, 1s, 5s, 30s
         sessions.time-to-gpu: 5s, 15s, 30s, 1m, 2m, 5m, 10m
         sessions.time-to-first-log: 15s, 30s, 1m, 2m, 5m, 10m, 20m
+        # What people wait for, on the dashboard of that name (ops/grafana/dashboards/idleo-waits.json).
+        sessions.accept-to-running: 5s, 15s, 30s, 1m, 2m, 5m, 10m
+        agents.heartbeats.time: 5ms, 25ms, 100ms, 500ms, 2s
+        metering.turns: 25ms, 100ms, 500ms, 2s, 10s
         # Paying to the credit in the wallet (ADR 0039): Razorpay's payment time to our posting.
         billing.topups.seconds-to-credit: 2s, 5s, 10s, 30s, 1m, 5m
   endpoint:

@@ -4,7 +4,10 @@ import com.idleo.controlplane.AfterCommit;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -18,8 +21,11 @@ import org.springframework.stereotype.Component;
  *       {@code state=FAILED} by {@code reason}, stopped is the reason a renter, an operator or credit gave;
  *   <li>{@code sessions.time-to-gpu}: from booking to a host accepting its first offer, by {@code host_free}: whether
  *       a matching host was free when it was booked (the objective counts only those, ADR 0076);
- *   <li>{@code sessions.time-to-first-log}: from booking to the first log chunk of its first attempt.
+ *   <li>{@code sessions.time-to-first-log}: from booking to the first log chunk of its first attempt;
+ *   <li>{@code sessions.accept-to-running}: from a GPU taking an attempt on to its job running.
  * </ul>
+ *
+ * <p>And each rental's first run leaves one trace ({@link RentalTrace}).
  */
 @Component
 class SessionMetrics {
@@ -31,9 +37,15 @@ class SessionMetrics {
     private final Timer timeToGpuHostFree;
     private final Timer timeToGpuNoneFree;
     private final Timer timeToFirstLog;
+    private final Timer acceptToRunning;
+    private final RentalTrace trace;
 
-    SessionMetrics(MeterRegistry registry) {
+    SessionMetrics(MeterRegistry registry, RentalTrace trace) {
         this.registry = registry;
+        this.trace = trace;
+        this.acceptToRunning = Timer.builder("sessions.accept-to-running")
+                .description("From a GPU accepting an attempt's offer to its job running")
+                .register(registry);
         this.timeToGpuHostFree = timeToGpu(registry, true);
         this.timeToGpuNoneFree = timeToGpu(registry, false);
         this.timeToFirstLog = Timer.builder("sessions.time-to-first-log")
@@ -65,6 +77,17 @@ class SessionMetrics {
     void gpuFound(Duration sinceBooking, boolean hostFreeAtBooking) {
         var timer = hostFreeAtBooking ? timeToGpuHostFree : timeToGpuNoneFree;
         AfterCommit.run(() -> timer.record(sinceBooking));
+    }
+
+    /** An attempt's job is running; {@code booked} is the rental's booking, whichever the attempt. */
+    void running(
+            UUID sessionId, int attempt, Instant booked, Instant accepted, @Nullable Instant sent, Instant running) {
+        AfterCommit.run(() -> {
+            acceptToRunning.record(Duration.between(accepted, running));
+            if (attempt == 1) {
+                trace.record(sessionId, booked, accepted, sent, running);
+            }
+        });
     }
 
     void firstLog(Duration sinceBooking) {

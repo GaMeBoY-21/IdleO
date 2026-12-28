@@ -5,6 +5,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 
 /**
@@ -44,6 +45,11 @@ class AgentGatewayMetrics {
 
     void heartbeat(String outcome) {
         registry.counter("agents.heartbeats", "outcome", outcome).increment();
+    }
+
+    /** From a heartbeat arriving to everything it says having been taken in. */
+    void heartbeatHandled(long startedNanos) {
+        registry.timer("agents.heartbeats.time").record(System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
     }
 
     void invalidHeartbeat(String reason) {
