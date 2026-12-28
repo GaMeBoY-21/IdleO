@@ -88,6 +88,22 @@ jobs:
           $demo = Start-Process -FilePath "target/release/IdleO-Setup-Demo.exe" -ArgumentList "--smoke" -PassThru
           if (-not $demo.WaitForExit(60000)) { $demo.Kill(); throw "the demo window never closed" }
           if ($demo.ExitCode -ne 0) { throw "the demo's page didn't load (exit code $($demo.ExitCode))" }
+      # What an installed app demands of an update (ADR 0094), asked of Windows itself: the tray signed and timestamped, as
+      # releases are, by a certificate made for this run and trusted only on this runner, then changed.
+      - name: Windows says who signed a program
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=IdleO CI" -CertStoreLocation Cert:\LocalMachine\My
+          Export-Certificate -Cert $cert -FilePath ci.cer | Out-Null
+          Import-Certificate -FilePath ci.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Copy-Item target/release/idleo-tray.exe signed.exe
+          $signtool = Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/*/x64/signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /sm /sha1 $cert.Thumbprint /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 signed.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:IDLEO_SIGNED_PROGRAM = "$PWD/signed.exe"
+          $env:IDLEO_SIGNED_BY = "IdleO CI"
+          cargo test --locked -p agent-windows --lib -- --ignored
+          exit $LASTEXITCODE
       # The app folder is under a name with a space and letters that aren't English, as many hosts' are.
       - name: "The app's whole life: installed, updated, rolled back, uninstalled, nothing left"
         shell: pwsh

@@ -112,6 +112,11 @@ record ReleaseManifest(
         if (distro == null || !distro.isObject()) {
             throw new Rejected("distro is missing");
         }
+        var distroVersion = text(distro, "version");
+        // A file named for another version than the manifest's is another release's file, as the agent holds too.
+        var app = named(root, "app", version + "/idleo-app-" + version + ".zip");
+        var tarball = named(root, "distro", "distro/idleo-distro-" + distroVersion + ".tar.gz");
+        var setup = named(root, "setup", version + "/IdleO-Setup.exe");
         return new ReleaseManifest(
                 bytes.clone(),
                 signature.clone(),
@@ -121,10 +126,18 @@ record ReleaseManifest(
                 releasedAt,
                 rollout,
                 minWindowsBuild,
-                artifact(root, "app"),
-                artifact(root, "distro"),
-                text(distro, "version"),
-                artifact(root, "setup"));
+                app,
+                tarball,
+                distroVersion,
+                setup);
+    }
+
+    private static Artifact named(JsonNode root, String name, String expected) throws Rejected {
+        var artifact = artifact(root, name);
+        if (!artifact.file().equals(expected)) {
+            throw new Rejected(name + ".file isn't " + expected);
+        }
+        return artifact;
     }
 
     /**

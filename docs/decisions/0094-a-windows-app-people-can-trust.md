@@ -30,6 +30,17 @@ The old script wanted a private key in a file, which no authority sells any more
 - The whole route runs against a software token and a test certificate in a container (`sign-windows-test.sh`); only the real certificate, its authority and a real signing service are missing.
 - Which certificate to buy is compared in docs/runbooks/going-online.md: Certum's cloud certificate, as an individual now.
 
+### Downgrade and tampering
+
+The server holds no key that changes a program, so a broken-into server can offer only what the offline release key signed, and only forward.
+
+- An installed app refuses a manifest signed by another key, or not newer than itself (an old one, or a replay), a file whose size or hash differs, and a manifest whose file names don't carry its own versions (the control plane refuses that one too).
+- Downloads are checked again when an idle moment comes. Right before the switch, after the new version's self-test, the new folder must hold exactly the release's files: a program changed on disk, or a DLL dropped beside one, stops it.
+- **Signed programs demand signed successors.** A running program that carries a signature lets only programs Windows trusts, timestamped, by the same publisher replace it (`WinVerifyTrust`, `idleo_release::signature`): the updater before it runs anything new and again before the switch, the launcher before it swaps itself. An unsigned one asks nothing, so development and the pilot are unchanged. A change of publisher is announced by an earlier release (`IDLEO_SIGN_NEXT_PUBLISHER`).
+- **No command can run another program.** The server's messages and every place the app starts a process are two lists a test holds (`agent/agent/tests/server_commands.rs`). One hole was found and closed: the address to approve a link came from the server and went straight to `explorer.exe`, which starts a program as readily as a page. Only a web page's address is opened now.
+
+What this doesn't close: a program the host's own Windows account runs can still replace the files after the last check (a per-user install is writable by that user, and such a program could do worse). A release that was stopped is still a signed, newer release, so a broken-into server could offer it again until a newer one is out.
+
 ## Alternatives considered
 
 - **A cache of its own for each source tree, for releases too.** It would still carry one build's output into the next, and cargo decides what to rebuild from file times. Ninety seconds buys certainty.

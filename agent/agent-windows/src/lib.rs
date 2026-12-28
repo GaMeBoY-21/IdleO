@@ -10,6 +10,7 @@
 //! - `network`: whether the internet connection is metered (the `WinRT` `NetworkInformation` API, which needs no `unsafe`).
 //! - `toast`: Windows toasts (the `WinRT` `ToastNotification` API, which needs no `unsafe` either).
 //! - [`registry`]: `HKEY_CURRENT_USER` only: the Run, RunOnce and Uninstall entries.
+//! - `signature`: who signed a program (`WinVerifyTrust`).
 //! - `shell`: the Start-menu shortcut, a message box, the uninstaller's task dialogs, and the local channel's named pipe
 //!   whose access list allows only the owner and SYSTEM.
 #![deny(unsafe_code)]
@@ -30,6 +31,10 @@ mod network;
 pub mod registry;
 
 #[cfg(windows)]
+#[allow(unsafe_code)] // See the crate docs.
+mod signature;
+
+#[cfg(windows)]
 mod toast;
 
 #[cfg(windows)]
@@ -44,6 +49,8 @@ pub use crate::session::{
 };
 #[cfg(windows)]
 pub use crate::shell::{Progress, ask, create_pipe_server, create_shortcut, message_box, progress};
+#[cfg(windows)]
+pub use crate::signature::{Signature, signature};
 #[cfg(windows)]
 pub use crate::toast::toast;
 #[cfg(windows)]

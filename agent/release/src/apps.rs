@@ -100,6 +100,61 @@ impl Apps {
         Ok(target)
     }
 
+    /// Whether `app-<version>` holds exactly what `zip` holds: every file byte for byte, and nothing beside them (a
+    /// DLL dropped next to a program would be loaded with it).
+    ///
+    /// # Errors
+    /// The first difference.
+    pub fn holds_exactly(&self, version: &str, zip: &[u8]) -> io::Result<()> {
+        let folder = self.layout.app_dir(version);
+        let differs = |what: String| Err(io::Error::new(io::ErrorKind::InvalidData, what));
+        let mut archive = zip::ZipArchive::new(io::Cursor::new(zip)).map_err(io::Error::other)?;
+        let mut shipped = BTreeSet::new();
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index).map_err(io::Error::other)?;
+            if entry.is_dir() {
+                continue;
+            }
+            let name = entry.name().map_err(io::Error::other)?.into_owned();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes)?;
+            if fs::read(folder.join(&name))? != bytes {
+                return differs(format!("{name} isn't the release's file any more"));
+            }
+            shipped.insert(std::ffi::OsString::from(name));
+        }
+        for found in fs::read_dir(&folder)? {
+            let found = found?.file_name();
+            if !shipped.contains(&found) {
+                return differs(format!("{} isn't part of the release", found.to_string_lossy()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Every program in `app-<version>`, whatever it is called, by the two bytes every Windows program starts with and
+    /// by the names Windows would run or load.
+    ///
+    /// # Errors
+    /// If the folder can't be read.
+    pub fn programs_in(&self, version: &str) -> io::Result<Vec<PathBuf>> {
+        let mut programs = Vec::new();
+        for entry in fs::read_dir(self.layout.app_dir(version))? {
+            let path = entry?.path();
+            let by_name = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| ["exe", "dll"].iter().any(|ours| e.eq_ignore_ascii_case(ours)));
+            let mut start = [0u8; 2];
+            let by_content = fs::File::open(&path)?.read_exact(&mut start).is_ok() && &start == b"MZ";
+            if by_name || by_content || paths::PROGRAMS.iter().any(|name| path.ends_with(paths::exe(name))) {
+                programs.push(path);
+            }
+        }
+        programs.sort();
+        Ok(programs)
+    }
+
     /// Removes every installed version but `keep`.
     ///
     /// # Errors

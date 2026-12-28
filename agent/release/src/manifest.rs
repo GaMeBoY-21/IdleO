@@ -145,6 +145,17 @@ impl Manifest {
         if self.rollout_percent > 100 {
             return invalid("rollout_percent is over 100");
         }
+        // A file named for another version than the manifest's is another release's file.
+        let (version, distro) = (&self.version, &self.distro.version);
+        for (name, file, expected) in [
+            ("app", &self.app.file, format!("{version}/idleo-app-{version}.zip")),
+            ("distro", &self.distro.file, format!("distro/idleo-distro-{distro}.tar.gz")),
+            ("setup", &self.setup.file, format!("{version}/IdleO-Setup.exe")),
+        ] {
+            if *file != expected {
+                return Err(ManifestError::Invalid(format!("{name}.file isn't {expected}")));
+            }
+        }
         for (name, artifact) in
             [("app", self.app.clone()), ("distro", self.distro.artifact()), ("setup", self.setup.clone())]
         {
@@ -254,6 +265,8 @@ pub(crate) mod tests {
             (text("0.2.0", 10).replace("0.2.0/IdleO", "../IdleO"), "setup.file"),
             (text("0.2.0", 10).replace(&"a".repeat(64), &"A".repeat(64)), "app.sha256"),
             (text("0.2.0", 101), "rollout"),
+            (text("0.2.0", 10).replace("0.2.0/idleo-app-0.2.0", "0.1.0/idleo-app-0.1.0"), "app.file"),
+            (text("0.2.0", 10).replace("idleo-distro-0.1.0", "idleo-distro-0.0.9"), "distro.file"),
         ] {
             let signature = signer.sign(bad.as_bytes()).to_bytes();
             match verify(bad.as_bytes(), &signature, &public) {

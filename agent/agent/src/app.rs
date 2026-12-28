@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use idleo_release::paths::Layout;
+use idleo_release::signature::SignatureGate;
 use idleo_release::wsl::SystemRunner;
 
 use crate::config::{self, Config, LogFormat};
@@ -669,6 +670,7 @@ async fn run_command(
             http,
             Arc::new(SystemRunner),
             idleo_release::keys::RELEASE_KEY,
+            SignatureGate::of_this_program(),
             crate::AGENT_VERSION,
             restart,
             Updater::fail_trial_built_in(),

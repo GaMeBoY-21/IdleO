@@ -17,6 +17,7 @@
 //! - [`wsl`]: the `wsl.exe` wrapper, and only our own distributions.
 //! - [`channel`]: the local channel between `idleo-hostd`, the tray and the launcher.
 //! - [`drivers`]: the NVIDIA driver the distro's CUDA needs.
+//! - [`signature`]: what a signed program demands of the ones that replace it.
 //! - [`minimums`]: the oldest Windows and NVIDIA drivers a laptop may host on, by the vendors' own advisories.
 //! - [`settings`]: what the host chooses in the IdleO window, and the rules that need only those.
 //! - [`crash`]: telling a crash loop from a crash.
@@ -45,6 +46,7 @@ pub mod paths;
 pub mod registry;
 pub mod scrub;
 pub mod settings;
+pub mod signature;
 pub mod update_state;
 pub mod version;
 pub mod wsl;

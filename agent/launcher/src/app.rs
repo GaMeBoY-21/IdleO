@@ -13,6 +13,7 @@ use idleo_launcher::supervise::{self, Supervisor, SystemProcesses};
 use idleo_launcher::uninstall::{self, Shown, SystemPrograms};
 use idleo_release::install::SystemMachine;
 use idleo_release::paths::Layout;
+use idleo_release::signature::SignatureGate;
 use time::OffsetDateTime;
 
 const STOP: i32 = 101;
@@ -61,7 +62,7 @@ fn running_lock(layout: &Layout) -> Option<std::fs::File> {
 
 fn start(layout: &Layout, args: &[OsString]) -> ExitCode {
     let running = std::env::current_exe().unwrap_or_else(|_| layout.launcher());
-    match self_update::at_start(layout, &running) {
+    match self_update::at_start(layout, &running, &SignatureGate::of_this_program()) {
         Ok(SelfUpdate::Swapped) => {
             tracing::info!("a new launcher is in place; starting it");
             let _ = std::process::Command::new(layout.launcher()).args(&args[1..]).spawn();

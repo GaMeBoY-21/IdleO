@@ -129,6 +129,30 @@ pub async fn matches(path: &Path, expected: &Artifact) -> std::io::Result<bool> 
     Ok(size == expected.size && sha256_file(path).await? == expected.sha256)
 }
 
+/// Whether the file at `path` is still `expected`, read now: between a download and its install, hours can pass.
+///
+/// # Errors
+/// If it can't be read, or differs in size or SHA-256.
+pub fn still(path: &Path, expected: &Artifact) -> std::io::Result<()> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    let mut size = 0;
+    loop {
+        let read = std::io::Read::read(&mut file, &mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+        size += read as u64;
+    }
+    if size == expected.size && hex(&hasher.finalize()) == expected.sha256 {
+        return Ok(());
+    }
+    let what = format!("{} has changed since it was downloaded", path.display());
+    Err(std::io::Error::new(std::io::ErrorKind::InvalidData, what))
+}
+
 /// A file's SHA-256, lowercase hex.
 ///
 /// # Errors

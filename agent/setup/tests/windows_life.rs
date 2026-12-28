@@ -40,6 +40,7 @@ use idleo_release::manifest::{Artifact, Distro, Manifest};
 use idleo_release::minimums::{Minimums, WindowsVersion};
 use idleo_release::paths::{self, Layout};
 use idleo_release::registry::Registry;
+use idleo_release::signature::SignatureGate;
 use idleo_release::update_state::{Outcome, UpdateState};
 use idleo_release::wsl::fake::FakeWsl;
 use idleo_release::wsl::{Output, Runner, SystemRunner, Wsl};
@@ -446,6 +447,7 @@ fn updater(laptop: &Laptop, key: &SigningKey, version: &str) -> Arc<Updater> {
         download::http_client().unwrap(),
         Arc::new(laptop.wsl.clone()),
         Some(key.verifying_key().to_bytes()),
+        SignatureGate::of_this_program(),
         version,
         watch::channel(false).0,
         false,

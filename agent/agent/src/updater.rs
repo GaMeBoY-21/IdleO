@@ -5,9 +5,11 @@
 //!    downloaded into `updates\` with resume and checked against the manifest's size and SHA-256. Any failure is
 //!    reported (`FAILED_VERIFY` or `FAILED_DOWNLOAD`) and nothing more happens. The tray shows "Update ready".
 //! 2. **Installing** waits until no session runs and no offer was just accepted: it never interrupts a renter's job.
-//!    The zip is unpacked into `app-<new>\`, a changed distro imported beside the old one, and the new version's
-//!    `self-test --quick` must pass there. Then the trial is written, `current` switched, and the agent exits for the
-//!    launcher to start the new one.
+//!    The downloads are checked again, the zip is unpacked into `app-<new>\`, a changed distro imported beside the old
+//!    one, and the new version's `self-test --quick` must pass there. Right before the switch, `app-<new>\` must still
+//!    hold exactly the release's files, and, if this program is signed, its publisher must have signed them
+//!    (`idleo_release::signature`, ADR 0094). Then the trial is written, `current` switched, and the agent exits for
+//!    the launcher to start the new one.
 //! 3. **The new version** confirms the trial once it's connected and welcomed and its own quick self-test passes; it
 //!    reports `INSTALLED`, removes the old distro (only now) and keeps two versions. After a rollback, the old version
 //!    reports `ROLLED_BACK` with the launcher's reason and removes the distro the failed update brought.
@@ -25,6 +27,7 @@ use idleo_release::channel::UpdatePhase;
 use idleo_release::download::{self, DownloadError};
 use idleo_release::manifest::{self, Manifest, ManifestError};
 use idleo_release::paths::{self, Layout};
+use idleo_release::signature::SignatureGate;
 use idleo_release::update_state::{self, DistroSwitch, UpdateState};
 use idleo_release::wsl::{Runner, Wsl};
 use time::OffsetDateTime;
@@ -53,6 +56,8 @@ pub struct Updater {
     runner: Arc<dyn Runner>,
     /// The release key: the baked-in one, or a test's.
     key: Option<[u8; 32]>,
+    /// What this program's own signature demands of the next one's.
+    gate: SignatureGate,
     /// This version.
     version: String,
     ready: Mutex<Option<Ready>>,
@@ -73,6 +78,7 @@ impl Updater {
         client: reqwest::Client,
         runner: Arc<dyn Runner>,
         key: Option<[u8; 32]>,
+        gate: SignatureGate,
         version: &str,
         restart: tokio::sync::watch::Sender<bool>,
         fail_trial: bool,
@@ -83,6 +89,7 @@ impl Updater {
             client,
             runner,
             key,
+            gate,
             version: version.to_owned(),
             ready: Mutex::new(None),
             busy: Mutex::new(false),
@@ -238,7 +245,15 @@ impl Updater {
     fn install(&self, ready: &Ready) -> Result<(), String> {
         let version = &ready.manifest.version;
         let apps = Apps::new(self.layout.clone());
+        // The downloads are still the signed manifest's: they may have waited hours for an idle moment.
+        download::still(&ready.app_zip, &ready.manifest.app).map_err(|e| e.to_string())?;
+        if let Some(tarball) = &ready.distro_tarball {
+            download::still(tarball, &ready.manifest.distro.artifact()).map_err(|e| e.to_string())?;
+        }
+        let zip = std::fs::read(&ready.app_zip).map_err(|e| e.to_string())?;
         apps.install_zip(&ready.app_zip, version).map_err(|e| format!("unpacking {version}: {e}"))?;
+        // Nothing is run from the folder before it has been checked.
+        self.check_programs(&apps, version, &zip)?;
         let previous_distro = Self::current_distro(&self.layout);
         let mut distro = None;
         if let Some(tarball) = &ready.distro_tarball {
@@ -250,22 +265,17 @@ impl Updater {
             }
             distro = Some(DistroSwitch { previous: previous_distro.clone().unwrap_or_default(), trial: new });
         }
-        // The new version must pass its quick self-test here, against the distro it will use, before anything switches.
-        let new_agent = apps.program(version, paths::AGENT_EXE);
+        // The new version must pass its quick self-test here, against the distro it will use, and its folder must still
+        // hold the release's own files, before anything switches.
         let distro_version =
             distro.as_ref().map_or_else(|| previous_distro.clone().unwrap_or_default(), |d| d.trial.clone());
-        let output = self
-            .runner
-            .run(&new_agent.to_string_lossy(), &["self-test", "--quick", "--json", "--distro", &distro_version])
-            .map_err(|e| format!("the new version couldn't be started: {e}"))?;
-        if !output.ok() {
+        let checked =
+            self.self_test(&apps, version, &distro_version).and_then(|()| self.check_programs(&apps, version, &zip));
+        if let Err(why) = checked {
             if let Some(switch) = &distro {
                 let _ = Wsl::new(Arc::clone(&self.runner)).unregister(&manifest::distro_name(&switch.trial));
             }
-            return Err(format!(
-                "the new version's quick self-test failed: {}",
-                output.stdout.lines().last().unwrap_or("")
-            ));
+            return Err(why);
         }
         let state = UpdateState {
             trial: version.clone(),
@@ -289,6 +299,24 @@ impl Updater {
         }
         tracing::info!(%version, "switched to the new version; restarting for its trial");
         Ok(())
+    }
+
+    /// `app-<version>` holds exactly the zip's files, and they may replace this program.
+    fn check_programs(&self, apps: &Apps, version: &str, zip: &[u8]) -> Result<(), String> {
+        apps.holds_exactly(version, zip).map_err(|e| e.to_string())?;
+        self.gate.may_replace(&apps.programs_in(version).map_err(|e| e.to_string())?)
+    }
+
+    fn self_test(&self, apps: &Apps, version: &str, distro: &str) -> Result<(), String> {
+        let new_agent = apps.program(version, paths::AGENT_EXE);
+        let output = self
+            .runner
+            .run(&new_agent.to_string_lossy(), &["self-test", "--quick", "--json", "--distro", distro])
+            .map_err(|e| format!("the new version couldn't be started: {e}"))?;
+        if output.ok() {
+            return Ok(());
+        }
+        Err(format!("the new version's quick self-test failed: {}", output.stdout.lines().last().unwrap_or("")))
     }
 
     /// After Welcome: confirm this version's trial, or report a rollback to it. `quick_self_test` runs this version's
@@ -397,6 +425,7 @@ mod tests {
 
     use ed25519_dalek::{Signer, SigningKey};
     use idleo_release::download::hex;
+    use idleo_release::signature::fake::ByContents;
     use idleo_release::wsl::Output;
     use idleo_release::wsl::fake::FakeWsl;
     use sha2::{Digest, Sha256};
@@ -418,6 +447,8 @@ mod tests {
         wsl: FakeWsl,
         self_test_passes: AtomicBool,
         ran: Mutex<Vec<String>>,
+        /// A file the new version's self-test overwrites while it runs, with what.
+        swaps: Mutex<Option<(PathBuf, Vec<u8>)>>,
     }
 
     impl Runner for Machine {
@@ -426,6 +457,9 @@ mod tests {
                 return self.wsl.run(program, args);
             }
             self.ran.lock().unwrap().push(format!("{program} {}", args.join(" ")));
+            if let Some((path, bytes)) = self.swaps.lock().unwrap().take() {
+                std::fs::write(path, bytes)?;
+            }
             let code = i32::from(!self.self_test_passes.load(Ordering::SeqCst));
             Ok(Output { code, stdout: "{\"passed\":true}".to_owned(), stderr: String::new() })
         }
@@ -457,11 +491,16 @@ mod tests {
     }
 
     fn app_zip(version: &str) -> Vec<u8> {
+        signed_zip(version, "")
+    }
+
+    /// An app zip whose programs start with `signature`'s line.
+    fn signed_zip(version: &str, signature: &str) -> Vec<u8> {
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         for program in paths::PROGRAMS {
             zip.start_file(paths::exe(program), zip::write::SimpleFileOptions::default()).unwrap();
-            zip.write_all(format!("{program} {version}").as_bytes()).unwrap();
+            zip.write_all(format!("{signature}\n{program} {version}").as_bytes()).unwrap();
         }
         zip.finish().unwrap().into_inner()
     }
@@ -484,6 +523,11 @@ mod tests {
         key: SigningKey,
     }
 
+    /// The running program's demand, a signature read from the file's first line: the installed test programs have none.
+    fn gate(apps: &Apps) -> SignatureGate {
+        SignatureGate::new(Arc::new(ByContents), apps.program("0.1.0", paths::AGENT_EXE))
+    }
+
     /// An installed 0.1.0 with distro 0.1.0.
     fn fixture(version: &str) -> Fixture {
         let root = tempfile::tempdir().unwrap();
@@ -498,7 +542,12 @@ mod tests {
         write_distro(&layout, "0.1.0").unwrap();
         let wsl = FakeWsl::ready();
         wsl.state().distros.insert("IdleO-0.1.0".into(), "/d".into());
-        let machine = Arc::new(Machine { wsl, self_test_passes: AtomicBool::new(true), ran: Mutex::new(Vec::new()) });
+        let machine = Arc::new(Machine {
+            wsl,
+            self_test_passes: AtomicBool::new(true),
+            ran: Mutex::new(Vec::new()),
+            swaps: Mutex::new(None),
+        });
         let host = Host::new(Arc::new(Quiet), root.path().join("agent"), false);
         let key = SigningKey::from_bytes(&[9; 32]);
         let (restart, restarting) = tokio::sync::watch::channel(false);
@@ -508,6 +557,7 @@ mod tests {
             idleo_release::download::http_client().unwrap(),
             Arc::clone(&machine) as Arc<dyn Runner>,
             Some(key.verifying_key().to_bytes()),
+            gate(&apps),
             version,
             restart,
             false,
@@ -517,7 +567,10 @@ mod tests {
 
     /// A signed offer of `version` with distro `distro`, its files served.
     async fn offer(fixture: &Fixture, version: &str, distro: &str, tamper: bool) -> UpdateAgent {
-        let zip = app_zip(version);
+        offer_of(fixture, app_zip(version), version, distro, tamper).await
+    }
+
+    async fn offer_of(fixture: &Fixture, zip: Vec<u8>, version: &str, distro: &str, tamper: bool) -> UpdateAgent {
         let tarball = format!("distro {distro}").into_bytes();
         let manifest = Manifest {
             version: version.to_owned(),
@@ -665,6 +718,7 @@ mod tests {
             idleo_release::download::http_client().unwrap(),
             Arc::clone(&old.machine) as Arc<dyn Runner>,
             None,
+            gate(&Apps::new(old.layout.clone())),
             "0.2.0",
             restart,
             false,
@@ -702,6 +756,7 @@ mod tests {
             idleo_release::download::http_client().unwrap(),
             Arc::clone(&fixture.machine) as Arc<dyn Runner>,
             None,
+            gate(&Apps::new(fixture.layout.clone())),
             "0.2.0",
             restart,
             true,
@@ -733,5 +788,93 @@ mod tests {
         assert_eq!(Updater::current_distro(&fixture.layout).as_deref(), Some("0.1.0"));
         let reported = results(&fixture);
         assert_eq!(reported, [("0.2.0".to_owned(), Outcome::RolledBack, "crashed 3 times".to_owned())]);
+    }
+
+    #[tokio::test]
+    async fn a_replayed_or_older_manifest_or_another_keys_is_refused() {
+        let fixture = fixture("0.2.0");
+        // The very release that's running, offered again, and one from before it, both properly signed.
+        for version in ["0.2.0", "0.1.0"] {
+            fixture.updater.offer(offer(&fixture, version, "0.1.0", false).await);
+            settle(&fixture).await;
+        }
+        let mut stranger = offer(&fixture, "0.3.0", "0.1.0", false).await;
+        stranger.manifest_signature = SigningKey::from_bytes(&[8; 32]).sign(&stranger.manifest).to_bytes().to_vec();
+        fixture.updater.offer(stranger);
+        settle(&fixture).await;
+        let reported = results(&fixture);
+        assert_eq!(reported.len(), 3, "{reported:?}");
+        assert!(reported.iter().all(|(_, outcome, _)| *outcome == Outcome::FailedVerify), "{reported:?}");
+        assert!(reported[0].2.contains("isn't newer"), "{reported:?}");
+        assert!(reported[2].2.contains("signature"), "{reported:?}");
+        assert!(!fixture.updater.is_ready());
+    }
+
+    /// Nothing changed: still 0.1.0, no trial, and the reason reported.
+    fn nothing_switched(fixture: &Fixture, why: &str) {
+        assert!(!*fixture.restart.borrow());
+        assert_eq!(Apps::new(fixture.layout.clone()).current().as_deref(), Some("0.1.0"));
+        assert_eq!(Updater::current_distro(&fixture.layout).as_deref(), Some("0.1.0"));
+        assert!(!fixture.machine.wsl.state().distros.contains_key("IdleO-0.2.0"));
+        assert!(UpdateState::load(&fixture.layout.update_state()).is_none());
+        let reported = results(fixture);
+        assert!(reported[0].1 == Outcome::FailedVerify && reported[0].2.contains(why), "{reported:?}");
+    }
+
+    #[tokio::test]
+    async fn a_download_changed_while_waiting_for_an_idle_moment_is_not_installed() {
+        for name in ["idleo-app-0.2.0.zip", "idleo-distro-0.2.0.tar.gz"] {
+            let fixture = fixture("0.1.0");
+            fixture.updater.offer(offer(&fixture, "0.2.0", "0.2.0", false).await);
+            settle(&fixture).await;
+            std::fs::write(fixture.layout.updates().join(name), b"something else").unwrap();
+            assert!(fixture.updater.install_if_idle(true).is_err());
+            nothing_switched(&fixture, "has changed since it was downloaded");
+            assert!(fixture.machine.ran.lock().unwrap().is_empty(), "nothing of it ran");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_program_swapped_or_added_between_the_check_and_the_switch_stops_the_switch() {
+        for (file, why) in [
+            (paths::exe(paths::TRAY_EXE), "isn't the release's file any more"),
+            ("version.dll".to_owned(), "isn't part of the release"),
+        ] {
+            let fixture = fixture("0.1.0");
+            fixture.updater.offer(offer(&fixture, "0.2.0", "0.2.0", false).await);
+            settle(&fixture).await;
+            let swapped = fixture.layout.app_dir("0.2.0").join(&file);
+            *fixture.machine.swaps.lock().unwrap() = Some((swapped, b"MZ somebody else's".to_vec()));
+            assert!(fixture.updater.install_if_idle(true).is_err());
+            nothing_switched(&fixture, why);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_signed_app_takes_only_its_own_publishers_programs() {
+        let signed = || {
+            let fixture = fixture("0.1.0");
+            let running = Apps::new(fixture.layout.clone()).program("0.1.0", paths::AGENT_EXE);
+            std::fs::write(running, "signed:IdleO's publisher\n").unwrap();
+            fixture
+        };
+        for (new, why) in [
+            ("", "isn't signed"),
+            ("signed:Somebody Else", "not by IdleO's publisher"),
+            ("unstamped:IdleO's publisher", "no timestamp"),
+            ("broken", "isn't trusted"),
+        ] {
+            let fixture = signed();
+            fixture.updater.offer(offer_of(&fixture, signed_zip("0.2.0", new), "0.2.0", "0.2.0", false).await);
+            settle(&fixture).await;
+            assert!(fixture.updater.install_if_idle(true).is_err(), "{new}");
+            nothing_switched(&fixture, why);
+            assert!(fixture.machine.ran.lock().unwrap().is_empty(), "a program that may not replace it is never run");
+        }
+        let fixture = signed();
+        let zip = signed_zip("0.2.0", "signed:IdleO's publisher");
+        fixture.updater.offer(offer_of(&fixture, zip, "0.2.0", "0.2.0", false).await);
+        settle(&fixture).await;
+        assert_eq!(fixture.updater.install_if_idle(true), Ok(true));
     }
 }

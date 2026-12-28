@@ -83,6 +83,12 @@ class ReleaseManifestTests {
                 .hasMessageContaining("setup.file");
         assertThatThrownBy(() -> verify(manifest("0.2.0", 10).replace("a".repeat(64), "A".repeat(64))))
                 .hasMessageContaining("app.sha256");
+        // The version and the files disagree.
+        assertThatThrownBy(
+                        () -> verify(manifest("0.2.0", 10).replace("0.2.0/idleo-app-0.2.0", "0.1.0/idleo-app-0.1.0")))
+                .hasMessageContaining("app.file");
+        assertThatThrownBy(() -> verify(manifest("0.2.0", 10).replace("idleo-distro-0.1.0", "idleo-distro-0.0.9")))
+                .hasMessageContaining("distro.file");
     }
 
     @Test
