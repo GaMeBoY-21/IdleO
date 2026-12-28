@@ -120,7 +120,8 @@ final class AgentMessages {
                 within(machine.getCpuCores(), MAX_CPU_CORES),
                 within(machine.getMemoryMb(), MAX_MACHINE_MB),
                 within(machine.getDiskMb(), MAX_MACHINE_MB),
-                within(machine.getJobMemoryMb(), MAX_MACHINE_MB));
+                within(machine.getJobMemoryMb(), MAX_MACHINE_MB),
+                machine.getTakesJobSecrets());
     }
 
     private static @Nullable Integer within(int value, int most) {

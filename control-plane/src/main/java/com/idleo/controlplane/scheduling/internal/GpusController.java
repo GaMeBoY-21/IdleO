@@ -5,6 +5,8 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.sessions.JobNeeds;
 import com.idleo.controlplane.sessions.RenterTerms;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -64,6 +66,7 @@ class GpusController {
      * fastest}, {@code value} (the most speed for the price), {@code memory} or {@code reliable}; a figure nobody has sorts
      * last, and a filter on one leaves out laptops that didn't report it.
      */
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping
     GpuPage list(
             @AuthenticationPrincipal CurrentUser user,
@@ -138,6 +141,7 @@ class GpusController {
     }
 
     /** One GPU as it is now, free or not; not-found once it's offline. */
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping("/{id}")
     GpuList.Gpu get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return list.seenBy(user.id(), RenterTerms.browsing(profiles.of(user.id()), rates)).gpus().stream()

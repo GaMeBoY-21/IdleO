@@ -3,6 +3,8 @@ package com.idleo.controlplane.sessions.internal;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -56,6 +58,7 @@ class DemandController {
      */
     record Demand(int vramMb, int days, long asked, long served, long unmet, boolean enough, List<DemandHour> hours) {}
 
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping("/v1/demand")
     Demand demand(@AuthenticationPrincipal CurrentUser user, @RequestParam int vramMb) {
         if (vramMb < 1 || vramMb > 1_000_000) {

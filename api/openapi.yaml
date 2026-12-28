@@ -8173,6 +8173,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - apiKey
+      x-key-scope: any
     post:
       operationId: apiKeyCreate
       parameters:
@@ -8212,6 +8213,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - apiKey
+      x-key-scope: never
   /v1/api-keys/{id}:
     delete:
       operationId: apiKeyRevoke
@@ -8233,6 +8235,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - apiKey
+      x-key-scope: any
   /v1/availability:
     get:
       operationId: availabilityGet
@@ -8251,6 +8254,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - availability
+      x-key-scope: gpu:read
   /v1/cli-logins:
     get:
       operationId: cliLoginFind
@@ -8275,6 +8279,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - cliLogin
+      x-key-scope: never
     post:
       operationId: cliLoginStart
       requestBody:
@@ -8324,6 +8329,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - cliLogin
+      x-key-scope: never
   /v1/cli-logins/{id}/token:
     post:
       operationId: cliLoginPoll
@@ -8413,6 +8419,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - demand
+      x-key-scope: gpu:read
   /v1/disputes:
     get:
       operationId: disputeList
@@ -8450,6 +8457,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - dispute
+      x-key-scope: session:read
     post:
       operationId: disputeCreate
       parameters:
@@ -8489,6 +8497,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - dispute
+      x-key-scope: session:write
   /v1/disputes/{id}:
     get:
       operationId: disputeGet
@@ -8514,6 +8523,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - dispute
+      x-key-scope: session:read
   /v1/earnings:
     get:
       operationId: ownerEarningsGet
@@ -8545,6 +8555,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerEarnings
+      x-key-scope: billing:read
   /v1/gpu-wait:
     delete:
       operationId: gpuWaitDelete
@@ -8559,6 +8570,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - gpuWait
+      x-key-scope: session:write
     get:
       operationId: gpuWaitGet
       responses:
@@ -8576,6 +8588,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - gpuWait
+      x-key-scope: session:read
     put:
       operationId: gpuWaitPut
       requestBody:
@@ -8599,6 +8612,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - gpuWait
+      x-key-scope: session:write
   /v1/gpus:
     get:
       operationId: gpusList
@@ -8725,6 +8739,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - gpus
+      x-key-scope: gpu:read
   /v1/gpus/{id}:
     get:
       operationId: gpusGet
@@ -8750,6 +8765,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - gpus
+      x-key-scope: gpu:read
   /v1/host-installs/{installId}/events:
     post:
       operationId: hostInstallRecord
@@ -8828,6 +8844,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLink
+      x-key-scope: never
   /v1/host-links/{id}/approve:
     post:
       operationId: hostLinkApprove
@@ -8859,6 +8876,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLink
+      x-key-scope: never
   /v1/host-links/{id}/deny:
     post:
       operationId: hostLinkDeny
@@ -8884,6 +8902,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLink
+      x-key-scope: never
   /v1/host-links/{id}/ticket:
     post:
       operationId: hostLinkTicket
@@ -8934,6 +8953,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - host
+      x-key-scope: gpu:read
     post:
       operationId: hostCreate
       parameters:
@@ -8973,6 +8993,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - host
+      x-key-scope: never
   /v1/hosts/{hostId}/earnings:
     get:
       operationId: hostEarningsGet
@@ -9010,6 +9031,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostEarnings
+      x-key-scope: billing:read
   /v1/hosts/{hostId}/price-band:
     get:
       operationId: priceBandGet
@@ -9035,6 +9057,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - priceBand
+      x-key-scope: gpu:read
   /v1/hosts/{hostId}/sessions:
     get:
       operationId: hostSessionsList
@@ -9072,6 +9095,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostSessions
+      x-key-scope: session:read
   /v1/hosts/{id}:
     delete:
       operationId: hostLifecycleRemove
@@ -9093,6 +9117,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLifecycle
+      x-key-scope: never
     get:
       operationId: hostGet
       parameters:
@@ -9117,6 +9142,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - host
+      x-key-scope: gpu:read
     patch:
       operationId: hostLifecycleRename
       parameters:
@@ -9147,6 +9173,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLifecycle
+      x-key-scope: gpu:write
   /v1/hosts/{id}/enrolment-code:
     post:
       operationId: hostIssueEnrolmentCode
@@ -9172,6 +9199,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - host
+      x-key-scope: never
   /v1/hosts/{id}/listing:
     put:
       operationId: hostPutListing
@@ -9203,6 +9231,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - host
+      x-key-scope: never
   /v1/hosts/{id}/pause:
     post:
       operationId: hostLifecyclePause
@@ -9233,6 +9262,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLifecycle
+      x-key-scope: gpu:write
   /v1/hosts/{id}/resume:
     post:
       operationId: hostLifecycleResume
@@ -9258,6 +9288,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostLifecycle
+      x-key-scope: gpu:write
   /v1/hosts/{id}/self-test:
     get:
       operationId: hostSelfTestGet
@@ -9283,6 +9314,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostSelfTest
+      x-key-scope: gpu:read
   /v1/hosts/{id}/self-tests:
     post:
       operationId: hostSelfTestStart
@@ -9316,6 +9348,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostSelfTest
+      x-key-scope: gpu:write
   /v1/hosts/{id}/telemetry:
     get:
       operationId: hostTelemetryGet
@@ -9341,6 +9374,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - hostTelemetry
+      x-key-scope: gpu:read
   /v1/images:
     get:
       operationId: imageMine
@@ -9359,6 +9393,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - image
+      x-key-scope: images:read
     post:
       operationId: imageSubmit
       parameters:
@@ -9397,6 +9432,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - image
+      x-key-scope: images:write
   /v1/images/{id}:
     delete:
       operationId: imageRemove
@@ -9418,6 +9454,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - image
+      x-key-scope: images:write
     get:
       operationId: imageOne
       parameters:
@@ -9442,6 +9479,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - image
+      x-key-scope: images:read
   /v1/images/{id}/vulnerabilities:
     get:
       operationId: imageVulnerabilities
@@ -9467,6 +9505,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - image
+      x-key-scope: images:read
   /v1/me:
     get:
       operationId: meGet
@@ -9491,6 +9530,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+      x-key-scope: any
     patch:
       operationId: meUpdate
       parameters:
@@ -9528,6 +9568,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+      x-key-scope: never
   /v1/me/account-moves:
     post:
       operationId: accountMovesMove
@@ -9548,6 +9589,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - accountMoves
+      x-key-scope: never
   /v1/me/activate:
     post:
       operationId: meActivate
@@ -9578,6 +9620,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+      x-key-scope: never
   /v1/me/data:
     get:
       operationId: yourDataData
@@ -9596,6 +9639,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - yourData
+      x-key-scope: never
   /v1/me/deletion:
     delete:
       operationId: deletionCancel
@@ -9614,6 +9658,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - deletion
+      x-key-scope: never
     get:
       operationId: deletionGet
       responses:
@@ -9631,6 +9676,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - deletion
+      x-key-scope: never
     post:
       operationId: deletionRequest
       responses:
@@ -9648,6 +9694,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - deletion
+      x-key-scope: never
   /v1/me/deletion/confirm:
     post:
       operationId: deletionConfirm
@@ -9672,6 +9719,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - deletion
+      x-key-scope: never
   /v1/me/enforcements:
     get:
       operationId: enforcementMine
@@ -9690,6 +9738,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - enforcement
+      x-key-scope: messages
   /v1/me/enforcements/{id}/appeal:
     post:
       operationId: enforcementAppeal
@@ -9721,6 +9770,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - enforcement
+      x-key-scope: messages
   /v1/me/exports:
     get:
       operationId: yourDataList
@@ -9739,6 +9789,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - yourData
+      x-key-scope: never
     post:
       operationId: yourDataRequest
       responses:
@@ -9756,6 +9807,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - yourData
+      x-key-scope: never
   /v1/me/exports/{id}/download:
     get:
       operationId: yourDataDownload
@@ -9781,6 +9833,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - yourData
+      x-key-scope: never
   /v1/me/notices:
     post:
       operationId: meAcceptNotices
@@ -9805,6 +9858,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+      x-key-scope: never
   /v1/me/notifications:
     get:
       operationId: notificationsGet
@@ -9823,6 +9877,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - notifications
+      x-key-scope: session:read
     put:
       operationId: notificationsPut
       requestBody:
@@ -9846,6 +9901,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - notifications
+      x-key-scope: never
   /v1/me/passkeys:
     get:
       operationId: userPasskeyList
@@ -9864,6 +9920,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+      x-key-scope: never
     post:
       operationId: userPasskeyRegister
       requestBody:
@@ -9887,6 +9944,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+      x-key-scope: never
   /v1/me/passkeys/assertions:
     post:
       operationId: userPasskeyAssertionOptions
@@ -9905,6 +9963,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+      x-key-scope: never
   /v1/me/passkeys/proofs:
     post:
       operationId: userPasskeyProve
@@ -9925,6 +9984,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+      x-key-scope: never
   /v1/me/passkeys/registrations:
     post:
       operationId: userPasskeyRegistrationOptions
@@ -9943,6 +10003,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+      x-key-scope: never
   /v1/me/passkeys/{id}:
     delete:
       operationId: userPasskeyRemove
@@ -9964,6 +10025,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - userPasskey
+      x-key-scope: never
   /v1/me/password:
     delete:
       operationId: waysInRemovePassword
@@ -9978,6 +10040,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - waysIn
+      x-key-scope: never
     put:
       operationId: waysInPasswordChosen
       responses:
@@ -9991,6 +10054,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - waysIn
+      x-key-scope: never
   /v1/me/region:
     put:
       operationId: meRegion
@@ -10015,6 +10079,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+      x-key-scope: never
   /v1/me/sign-out-everywhere:
     post:
       operationId: meSignOutEverywhere
@@ -10029,6 +10094,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - me
+      x-key-scope: never
   /v1/me/username:
     put:
       operationId: usernameChoose
@@ -10062,6 +10128,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - username
+      x-key-scope: never
   /v1/me/ways-in/{way}/permits:
     post:
       operationId: waysInPermit
@@ -10088,6 +10155,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - waysIn
+      x-key-scope: never
   /v1/messages/active:
     post:
       operationId: messageSignalsActive
@@ -10102,6 +10170,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageSignals
+      x-key-scope: messages
   /v1/messages/delivered:
     post:
       operationId: messageSignalsDelivered
@@ -10122,6 +10191,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageSignals
+      x-key-scope: messages
   /v1/messages/events:
     get:
       operationId: messagesEvents
@@ -10146,6 +10216,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/preferences:
     get:
       operationId: messageSignalsPreferences
@@ -10164,6 +10235,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageSignals
+      x-key-scope: messages
     put:
       operationId: messageSignalsSave
       requestBody:
@@ -10187,6 +10259,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageSignals
+      x-key-scope: messages
   /v1/messages/sessions/{sessionId}:
     get:
       operationId: messagesForSession
@@ -10212,6 +10285,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads:
     get:
       operationId: messagesThreads
@@ -10251,6 +10325,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads/{id}:
     get:
       operationId: messagesThread
@@ -10276,6 +10351,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads/{id}/block:
     delete:
       operationId: messagesUnblock
@@ -10301,6 +10377,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
     put:
       operationId: messagesBlock
       parameters:
@@ -10325,6 +10402,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads/{id}/messages:
     get:
       operationId: messagesMessages
@@ -10365,6 +10443,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
     post:
       operationId: messagesSend
       parameters:
@@ -10403,6 +10482,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads/{id}/messages/{messageId}:
     delete:
       operationId: messageActionsDelete
@@ -10436,6 +10516,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageActions
+      x-key-scope: messages
     patch:
       operationId: messageActionsEdit
       parameters:
@@ -10472,6 +10553,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageActions
+      x-key-scope: messages
   /v1/messages/threads/{id}/messages/{messageId}/reaction:
     delete:
       operationId: messageActionsUnreact
@@ -10503,6 +10585,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageActions
+      x-key-scope: messages
     put:
       operationId: messageActionsReact
       parameters:
@@ -10539,6 +10622,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageActions
+      x-key-scope: messages
   /v1/messages/threads/{id}/read:
     post:
       operationId: messagesMarkRead
@@ -10566,6 +10650,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads/{id}/reports:
     post:
       operationId: messagesReport
@@ -10605,6 +10690,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/messages/threads/{id}/search:
     post:
       operationId: messageActionsSearch
@@ -10636,6 +10722,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageActions
+      x-key-scope: messages
   /v1/messages/threads/{id}/settings:
     put:
       operationId: messageActionsKeep
@@ -10667,6 +10754,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageActions
+      x-key-scope: messages
   /v1/messages/threads/{id}/typing:
     post:
       operationId: messageSignalsTyping
@@ -10694,6 +10782,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messageSignals
+      x-key-scope: messages
   /v1/messages/unread:
     get:
       operationId: messagesUnread
@@ -10712,6 +10801,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - messages
+      x-key-scope: messages
   /v1/notifications:
     get:
       operationId: inboxList
@@ -10743,6 +10833,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - inbox
+      x-key-scope: session:read
   /v1/notifications/read:
     post:
       operationId: inboxRead
@@ -10767,6 +10858,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - inbox
+      x-key-scope: session:write
   /v1/payments/razorpay/webhook:
     post:
       operationId: razorpayWebhookReceive
@@ -10815,6 +10907,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+      x-key-scope: never
   /v1/payout-details/onboarding:
     post:
       operationId: payoutDetailsOnboard
@@ -10839,6 +10932,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+      x-key-scope: never
   /v1/payout-details/onboarding/check:
     post:
       operationId: payoutDetailsCheckOnboarding
@@ -10857,6 +10951,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+      x-key-scope: never
   /v1/payout-details/pan:
     put:
       operationId: payoutDetailsSubmitPan
@@ -10881,6 +10976,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+      x-key-scope: never
   /v1/payout-details/upi-checks:
     post:
       operationId: payoutDetailsCheck
@@ -10915,6 +11011,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+      x-key-scope: never
   /v1/payout-details/upi-checks/{id}/confirm:
     post:
       operationId: payoutDetailsConfirm
@@ -10940,6 +11037,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - payoutDetails
+      x-key-scope: never
   /v1/payouts:
     get:
       operationId: ownerPayoutsList
@@ -10970,6 +11068,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerPayouts
+      x-key-scope: billing:read
   /v1/payouts/forfeit:
     post:
       operationId: ownerPayoutsForfeit
@@ -10994,6 +11093,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerPayouts
+      x-key-scope: never
   /v1/payouts/razorpayx/webhook:
     post:
       operationId: razorpayXWebhookReceive
@@ -11042,6 +11142,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerPayouts
+      x-key-scope: billing:read
   /v1/payouts/stripe/webhook:
     post:
       operationId: stripeConnectWebhookReceive
@@ -11075,6 +11176,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - ownerPayouts
+      x-key-scope: billing:read
   /v1/price-band:
     get:
       operationId: priceBandForGpu
@@ -11105,6 +11207,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - priceBand
+      x-key-scope: gpu:read
   /v1/public/availability:
     get:
       operationId: publicAvailabilityGet
@@ -11227,6 +11330,7 @@ paths:
       - idToken: []
       tags:
       - waysIn
+      x-key-scope: never
   /v1/public/email-codes/{id}/confirm:
     post:
       operationId: waysInConfirmEmailCode
@@ -11261,6 +11365,7 @@ paths:
       - idToken: []
       tags:
       - waysIn
+      x-key-scope: never
   /v1/public/markets:
     get:
       operationId: publicMarketsList
@@ -11303,6 +11408,7 @@ paths:
       - idToken: []
       tags:
       - waysIn
+      x-key-scope: never
   /v1/public/status:
     get:
       operationId: publicStatusStatus
@@ -11322,6 +11428,76 @@ paths:
       security: []
       tags:
       - publicStatus
+  /v1/secrets:
+    get:
+      operationId: secretList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecretList"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - secret
+      x-key-scope: session:read
+  /v1/secrets/{name}:
+    delete:
+      operationId: secretDelete
+      parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - secret
+      x-key-scope: never
+    put:
+      operationId: secretSet
+      parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecretValue"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSecret"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      tags:
+      - secret
+      x-key-scope: never
   /v1/session-quotes:
     post:
       operationId: quoteCreate
@@ -11346,6 +11522,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - quote
+      x-key-scope: session:write
   /v1/sessions:
     get:
       operationId: sessionList
@@ -11382,6 +11559,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:read
     post:
       operationId: sessionCreate
       parameters:
@@ -11426,6 +11604,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:write
   /v1/sessions/{id}:
     get:
       operationId: sessionGet
@@ -11451,6 +11630,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:read
   /v1/sessions/{id}/cancel:
     post:
       operationId: sessionCancel
@@ -11476,6 +11656,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:write
   /v1/sessions/{id}/events:
     get:
       operationId: sessionEvents
@@ -11510,6 +11691,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:read
   /v1/sessions/{id}/logs:
     get:
       operationId: sessionLogs
@@ -11547,6 +11729,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:read
   /v1/sessions/{id}/outputs:
     get:
       operationId: sessionOutputs
@@ -11572,6 +11755,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: files:read
   /v1/sessions/{id}/rating:
     get:
       operationId: ratingGet
@@ -11597,6 +11781,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - rating
+      x-key-scope: session:read
     post:
       operationId: ratingRate
       parameters:
@@ -11627,6 +11812,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - rating
+      x-key-scope: session:write
   /v1/sessions/{id}/rating/dismiss:
     post:
       operationId: ratingDismiss
@@ -11648,6 +11834,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - rating
+      x-key-scope: session:write
   /v1/sessions/{id}/stop:
     post:
       operationId: sessionStop
@@ -11678,6 +11865,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - session
+      x-key-scope: session:write
   /v1/support/tickets:
     get:
       operationId: supportMine
@@ -11696,6 +11884,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - support
+      x-key-scope: messages
     post:
       operationId: supportOpen
       requestBody:
@@ -11722,6 +11911,7 @@ paths:
       - idToken: []
       tags:
       - support
+      x-key-scope: messages
   /v1/support/tickets/{id}:
     get:
       operationId: supportThread
@@ -11747,6 +11937,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - support
+      x-key-scope: messages
   /v1/support/tickets/{id}/messages:
     post:
       operationId: supportReply
@@ -11778,6 +11969,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - support
+      x-key-scope: messages
   /v1/templates:
     get:
       operationId: templateList
@@ -11796,6 +11988,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - template
+      x-key-scope: gpu:read
   /v1/uploads:
     get:
       operationId: uploadList
@@ -11827,6 +12020,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - upload
+      x-key-scope: files:read
     post:
       operationId: uploadCreate
       parameters:
@@ -11873,6 +12067,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - upload
+      x-key-scope: files:write
   /v1/uploads/{id}:
     delete:
       operationId: uploadDelete
@@ -11894,6 +12089,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - upload
+      x-key-scope: files:write
     get:
       operationId: uploadGet
       parameters:
@@ -11918,6 +12114,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - upload
+      x-key-scope: files:read
   /v1/uploads/{id}/complete:
     post:
       operationId: uploadComplete
@@ -11949,6 +12146,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - upload
+      x-key-scope: files:write
   /v1/uploads/{id}/part-urls:
     post:
       operationId: uploadPartUrls
@@ -11980,6 +12178,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - upload
+      x-key-scope: files:write
   /v1/usage:
     get:
       operationId: usageUsage
@@ -11998,6 +12197,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - usage
+      x-key-scope: billing:read
   /v1/usernames/{name}/availability:
     get:
       operationId: usernameAvailability
@@ -12022,6 +12222,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - username
+      x-key-scope: any
   /v1/wallet:
     get:
       operationId: walletGet
@@ -12040,6 +12241,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - wallet
+      x-key-scope: billing:read
   /v1/wallet/billing-details:
     get:
       operationId: billingDetailsGet
@@ -12058,6 +12260,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - billingDetails
+      x-key-scope: billing:read
     put:
       operationId: billingDetailsPut
       requestBody:
@@ -12081,6 +12284,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - billingDetails
+      x-key-scope: never
   /v1/wallet/invoices:
     get:
       operationId: invoiceList
@@ -12099,6 +12303,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - invoice
+      x-key-scope: billing:read
   /v1/wallet/invoices/{id}:
     get:
       operationId: invoiceGet
@@ -12124,6 +12329,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - invoice
+      x-key-scope: billing:read
   /v1/wallet/invoices/{id}/pdf:
     get:
       operationId: invoicePdf
@@ -12149,6 +12355,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - invoice
+      x-key-scope: billing:read
   /v1/wallet/refund-requests:
     get:
       operationId: refundRequestList
@@ -12167,6 +12374,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - refundRequest
+      x-key-scope: billing:read
     post:
       operationId: refundRequestRequest
       requestBody:
@@ -12190,6 +12398,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - refundRequest
+      x-key-scope: never
   /v1/wallet/topups:
     get:
       operationId: topUpList
@@ -12208,6 +12417,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - topUp
+      x-key-scope: billing:read
     post:
       operationId: topUpCreate
       parameters:
@@ -12247,6 +12457,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - topUp
+      x-key-scope: never
   /v1/wallet/topups/{id}:
     get:
       operationId: topUpGet
@@ -12272,6 +12483,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - topUp
+      x-key-scope: billing:read
   /v1/wallet/topups/{id}/check:
     post:
       operationId: topUpCheck
@@ -12297,6 +12509,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - topUp
+      x-key-scope: never
   /v1/wallet/topups/{id}/confirm:
     post:
       operationId: topUpConfirm
@@ -12328,6 +12541,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - topUp
+      x-key-scope: never
   /v1/wallet/transactions:
     get:
       operationId: walletTransactions
@@ -12359,6 +12573,7 @@ paths:
           description: "An error, as an RFC 9457 problem detail"
       tags:
       - wallet
+      x-key-scope: billing:read
 components:
   schemas:
     AbuseConfirm:
@@ -18963,6 +19178,14 @@ components:
     ApiKeyResponse:
       type: object
       properties:
+        access:
+          type: string
+          description: "read: everything a key may do, reading only. full: everything\
+            \ a key may do. custom: its scopes and nothing else"
+          enum:
+          - read
+          - full
+          - custom
         createdAt:
           type: string
           format: date-time
@@ -18971,6 +19194,14 @@ components:
           enum:
           - web
           - cli-login
+        currency:
+          type: string
+        expiresAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: When it stops working; null for never
         id:
           type: string
           format: uuid
@@ -18979,6 +19210,24 @@ components:
           - string
           - "null"
           format: date-time
+        lastUsedCountry:
+          type:
+          - string
+          - "null"
+          description: "The country its last use came from, as ISO 3166-1 alpha-2;\
+            \ null when it isn't known"
+        monthlyLimit:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "The most its sessions may cost in a calendar month, in minor\
+            \ units; null for no limit"
+        monthlySpent:
+          type: integer
+          format: int64
+          description: "What they cost so far this month, in minor units; a session\
+            \ that hasn't settled counts as the most it may cost"
         name:
           type: string
         prefix:
@@ -18987,16 +19236,27 @@ components:
             \ it by"
         scope:
           type: string
+          description: "For command lines from before scopes: read for a key that\
+            \ can only read, full for any other. What the key may do is in access\
+            \ and scopes"
           enum:
           - read
           - full
+        scopes:
+          type: array
+          items:
+            type: string
       required:
+      - access
       - createdAt
       - createdVia
+      - currency
       - id
+      - monthlySpent
       - name
       - prefix
       - scope
+      - scopes
     AppealDecision:
       type: object
       properties:
@@ -20135,18 +20395,47 @@ components:
     CreateApiKeyRequest:
       type: object
       properties:
+        expiresAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: When it stops working; left out for never
+        monthlyLimit:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "The most its sessions may cost in a calendar month, in minor\
+            \ units of the account's currency; left out for no limit"
+          exclusiveMinimum: 0
+          maximum: 100000000000
         name:
           type: string
           maxLength: 60
           minLength: 0
         scope:
-          type: string
+          type:
+          - string
+          - "null"
+          description: "One of the two named sets: read, everything a key may do,\
+            \ reading only; full, everything a key may do. Give this or scopes, not\
+            \ both"
           enum:
           - read
           - full
+        scopes:
+          type:
+          - array
+          - "null"
+          description: "Or the scopes it gets and nothing else, such as gpu:read and\
+            \ session:read"
+          items:
+            type: string
+          maxItems: 20
+          minItems: 0
       required:
       - name
-      - scope
     CreateDisputeRequest:
       type: object
       properties:
@@ -20259,6 +20548,12 @@ components:
           - "null"
           additionalProperties:
             type: string
+        secrets:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/SecretUse"
         templateId:
           type: string
           minLength: 1
@@ -20296,8 +20591,19 @@ components:
     CreatedApiKey:
       type: object
       properties:
+        access:
+          type: string
+          enum:
+          - read
+          - full
+          - custom
         createdAt:
           type: string
+          format: date-time
+        expiresAt:
+          type:
+          - string
+          - "null"
           format: date-time
         id:
           type: string
@@ -20314,13 +20620,19 @@ components:
           enum:
           - read
           - full
+        scopes:
+          type: array
+          items:
+            type: string
       required:
+      - access
       - createdAt
       - id
       - key
       - name
       - prefix
       - scope
+      - scopes
     CredentialDescriptor:
       type: object
       properties:
@@ -23380,6 +23692,11 @@ components:
     PendingCliLogin:
       type: object
       properties:
+        access:
+          type: string
+          enum:
+          - full
+          - custom
         deviceName:
           type: string
         expiresAt:
@@ -23388,10 +23705,18 @@ components:
         id:
           type: string
           format: uuid
+        scopes:
+          type: array
+          description: "What the command line will be able to do, as the scopes of\
+            \ the key it gets"
+          items:
+            type: string
       required:
+      - access
       - deviceName
       - expiresAt
       - id
+      - scopes
     PendingEarning:
       type: object
       properties:
@@ -23640,6 +23965,8 @@ components:
           - /problems/too-many-attempts
           - /problems/browser-sign-in-required
           - /problems/api-key-read-only
+          - /problems/api-key-scope
+          - /problems/key-limit-reached
           - /problems/access-denied
           - /problems/not-found
           - /problems/method-not-allowed
@@ -23674,6 +24001,10 @@ components:
           - /problems/outputs-not-ready
           - /problems/input-not-accepted
           - /problems/site-not-allowed
+          - /problems/token-in-parameter
+          - /problems/secrets-unavailable
+          - /problems/too-many-secrets
+          - /problems/secret-in-use
           - /problems/input-not-usable
           - /problems/input-required
           - /problems/input-too-large
@@ -24249,6 +24580,26 @@ components:
           minLength: 5
       required:
       - reason
+    SavedSecret:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        name:
+          type: string
+        setAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - name
+      - setAt
     SearchGroup:
       type: object
       properties:
@@ -24306,6 +24657,45 @@ components:
       required:
       - groups
       - unanswered
+    SecretList:
+      type: object
+      properties:
+        available:
+          type: boolean
+        most:
+          type: integer
+          format: int32
+        secrets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSecret"
+      required:
+      - available
+      - most
+      - secrets
+    SecretUse:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        variable:
+          type:
+          - boolean
+          - "null"
+      required:
+      - name
+    SecretValue:
+      type: object
+      properties:
+        value:
+          type: string
+          description: "8 characters to 8 KB. Never shown again. The owner of the\
+            \ laptop a job runs on could read it while the job runs: use a token that\
+            \ can only read, only what the job needs, and revoke it afterwards. Never\
+            \ a password or a cloud account's admin key."
+      required:
+      - value
     SecurityEvent:
       type: object
       properties:
@@ -24758,6 +25148,10 @@ components:
         reservedPaise:
           type: integer
           format: int64
+        secrets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecretUse"
         settled:
           type: boolean
         startedAt:
@@ -24794,6 +25188,7 @@ components:
       - params
       - presets
       - reservedPaise
+      - secrets
       - settled
       - state
       - templateId
@@ -24845,6 +25240,16 @@ components:
           type: string
           maxLength: 60
           minLength: 0
+        scopes:
+          type:
+          - array
+          - "null"
+          description: "The scopes the command line needs, such as session:read. Left\
+            \ out: a full key"
+          items:
+            type: string
+          maxItems: 20
+          minItems: 0
       required:
       - deviceName
     StartLinkRequest:

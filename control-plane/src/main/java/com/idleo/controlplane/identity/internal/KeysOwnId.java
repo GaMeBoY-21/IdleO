@@ -7,13 +7,13 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks the one write a read key may make (ADR 0025): revoking itself, when the route's path variable {@link #value()}
- * is the key's own id. Revoking only ever takes access away.
+ * Marks revoking a key, when the route's path variable {@link #value()} is a key's id: every key may give itself up, a {@code read}
+ * one too, its one write (ADR 0025); only a {@code full} key may revoke another, as it always could (ADR 0088).
  */
 @Documented
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-@interface ReadKeyMayRevokeItself {
+@interface KeysOwnId {
     /** The path variable that holds the key's id. */
     String value();
 }

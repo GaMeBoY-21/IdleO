@@ -1,6 +1,8 @@
 package com.idleo.controlplane.scheduling.internal;
 
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -42,6 +44,7 @@ class GpuWaitController {
     /** @param waitingFor null when they wait for nothing */
     record GpuWaitResponse(@Nullable GpuWait waitingFor) {}
 
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping
     GpuWaitResponse get(@AuthenticationPrincipal CurrentUser user) {
         return new GpuWaitResponse(waits.of(user.id())
@@ -56,12 +59,14 @@ class GpuWaitController {
     }
 
     /** Waits for this instead of anything waited for before; asking again for the same changes nothing but the date. */
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PutMapping
     GpuWaitResponse put(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody GpuWaitRequest request) {
         waits.ask(user.id(), request.gpuMemoryMb(), request.maxPricePerHour());
         return get(user);
     }
 
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal CurrentUser user) {

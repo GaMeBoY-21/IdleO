@@ -97,11 +97,11 @@ else
   to_do "the agents' certificates" productions-own-keys "run: scripts/go-online/certificates.sh" \
     "commit deploy/clusters/production/agents-root.pem and push it"
 fi
-# The keys secrets.sh seals with (invite codes, admins' second factors, PANs, registry tokens and message bodies, ADR
-# 0079): made the first time and kept in made.env. One there that isn't 32 bytes would leave the control plane unable to
+# The keys secrets.sh seals with (invite codes, admins' second factors, PANs, registry tokens, message bodies, ADR
+# 0079, and renters' job secrets, ADR 0088): made the first time and kept in made.env. One there that isn't 32 bytes would leave the control plane unable to
 # start, or every sealed thing unreadable once it's replaced.
 bad_keys=()
-for name in INVITE_CODE_KEY ADMIN_TOTP_KEY PAN_KEY REGISTRY_TOKEN_KEY MESSAGING_SEAL_KEY; do
+for name in INVITE_CODE_KEY ADMIN_TOTP_KEY PAN_KEY REGISTRY_TOKEN_KEY MESSAGING_SEAL_KEY JOB_SECRETS_KEY; do
   value="$(key "$name" "$online/made.env")"
   [[ -z "$value" || "$(printf '%s' "$value" | openssl base64 -d -A 2>/dev/null | wc -c | tr -d ' ')" == 32 ]] ||
     bad_keys+=("$name")

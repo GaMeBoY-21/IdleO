@@ -78,6 +78,7 @@ class DeletionController {
 
     @OpenToWaitingUsers
     @OpenToHeldAccounts
+    @BrowserSignInOnly
     @GetMapping("/v1/me/deletion")
     DeletionStanding get(@AuthenticationPrincipal CurrentUser user, Authentication authentication) {
         return standing(user.id(), authentication);

@@ -1,7 +1,10 @@
 package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.AccountProfiles;
+import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -70,6 +73,7 @@ class RefundRequestController {
                 refund.finishedAt());
     }
 
+    @BrowserSignInOnly
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @OpenToHeldAccounts
@@ -80,6 +84,7 @@ class RefundRequestController {
                 request.note()));
     }
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping
     @OpenToHeldAccounts
     RefundList list(@AuthenticationPrincipal CurrentUser user) {

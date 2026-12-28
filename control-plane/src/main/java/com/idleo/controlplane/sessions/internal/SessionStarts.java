@@ -7,6 +7,7 @@ import com.idleo.controlplane.images.CheckedImages;
 import gpu.agent.v1.AgentGateway.OpenStreamResponse;
 import gpu.agent.v1.Session.CheckpointRef;
 import gpu.agent.v1.Session.Credentials;
+import gpu.agent.v1.Session.JobSecret;
 import gpu.agent.v1.Session.RefreshCredentials;
 import gpu.agent.v1.Session.StartSession;
 import gpu.agent.v1.Session.StoragePermission;
@@ -27,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Starting an attempt (ADR 0016). When a host accepts, the attempt is recorded and its StartSession queued
  * in the same transaction, without credentials. At each delivery the agent gateway asks for credentials
  * through {@link SessionCredentials}: fresh storage grants for the current attempt, and for a renter's own private
- * image its registry token, opened for this delivery (ADR 0042); none of it is ever stored. Once the StartSession is on
+ * image its registry token (ADR 0042), and the secrets its renter named for it (ADR 0088), each opened for this
+ * delivery; none of it is ever stored. Once the StartSession is on
  * the wire, the agent holds a lease, recorded as the send time plus the lease's length.
  */
 @Component
@@ -47,6 +49,7 @@ class SessionStarts implements SessionCredentials {
     private final LeaseBook leaseBook;
     private final Checkpoints checkpoints;
     private final CheckedImages images;
+    private final JobSecrets secrets;
 
     SessionStarts(
             JdbcClient jdbc,
@@ -59,7 +62,9 @@ class SessionStarts implements SessionCredentials {
             SessionStore store,
             LeaseBook leaseBook,
             Checkpoints checkpoints,
-            CheckedImages images) {
+            CheckedImages images,
+            JobSecrets secrets) {
+        this.secrets = secrets;
         this.images = images;
         this.jdbc = jdbc;
         this.commands = commands;
@@ -116,7 +121,8 @@ class SessionStarts implements SessionCredentials {
                 .setSpec(spec)
                 .setLeaseTtl(SessionSpecs.duration(leases.ttl()))
                 .setMinuteIndexBase(minuteIndexBase)
-                .addGpuUuids(gpuUuid);
+                .addGpuUuids(gpuUuid)
+                .setSecretCount(session.secrets().size());
         start.addAllInputs(jobs.inputRefs(session));
         if (resumeFrom != null) {
             start.setResumeFrom(CheckpointRef.newBuilder()
@@ -197,11 +203,17 @@ class SessionStarts implements SessionCredentials {
                         current.get().resumeSeq())
                         .toBuilder();
         // The image is pulled once, when the attempt starts: only the StartSession carries its token, never a refresh.
-        store.find(sessionId)
-                .map(SessionStore.Session::imageId)
+        var session = store.find(sessionId);
+        session.map(SessionStore.Session::imageId)
                 .flatMap(images::pullLogin)
                 .ifPresent(login ->
                         credentials.setRegistryUsername(login.username()).setRegistryToken(login.token()));
+        // So do the renter's secrets, which the job reads once it starts and the agent keeps nowhere but in memory.
+        session.ifPresent(found -> secrets.forJob(found.renterId(), found.secrets())
+                .forEach(secret -> credentials.addSecrets(JobSecret.newBuilder()
+                        .setName(secret.name())
+                        .setValue(secret.value())
+                        .setVariable(secret.variable()))));
         return Optional.of(credentials.build());
     }
 

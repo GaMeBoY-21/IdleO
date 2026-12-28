@@ -48,8 +48,10 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/no-deletion-pending` | 409 | No deletion to cancel | The account isn't waiting to be deleted, or its erasure has already begun. |
 | `/problems/message-looks-automated` | 422 | That looked automated | The message was sent faster than a person writes, or a field people don't see was filled. Wait a moment, then send it again. |
 | `/problems/too-many-attempts` | 429 | Too many attempts | Too many invite codes were tried in the last hour. Wait, then try again. |
-| `/problems/browser-sign-in-required` | 403 | Sign in with a browser for this | API keys can't manage keys, approve a CLI sign-in, add, remove or price a laptop, issue its enrolment code or change notification choices. Do it in the web app, signed in. |
+| `/problems/browser-sign-in-required` | 403 | Sign in with a browser for this | No API key, whatever its scopes, can make keys or approve a CLI sign-in; change the account, its ways of signing in, its secrets or its notification choices; accept terms; add, remove or price a laptop; add credit or ask for it back; or reach payout details or the account's exported data. Do it in the web app, signed in. |
 | `/problems/api-key-read-only` | 403 | This key can only read | A read key can only make GET requests (and revoke itself). Use a full key to change anything. |
+| `/problems/api-key-scope` | 403 | This key wasn't made for that | The key doesn't have the scope this call needs, which `detail` names. Make a key that has it on Account. |
+| `/problems/key-limit-reached` | 409 | Over this key's monthly limit | The booking could cost more than the key has left of its monthly limit. A session that hasn't settled counts as the most it may cost. Book with a lower maximum spend, or with another key. |
 | `/problems/access-denied` | 403 | Access denied | The caller may not do this. |
 | `/problems/not-found` | 404 | Not found | There's nothing at this address, or it belongs to someone else. |
 | `/problems/method-not-allowed` | 405 | Method not allowed | This address doesn't take that HTTP method. |
@@ -84,6 +86,10 @@ Every error from the API is an RFC 9457 problem detail (`application/problem+jso
 | `/problems/outputs-not-ready` | 409 | Outputs not ready | Outputs can be downloaded once the session is COMPLETED or FAILED. |
 | `/problems/input-not-accepted` | 400 | Template takes no such input | The input doesn't take this kind: an upload where it takes only a link, or a link where it takes only an upload. |
 | `/problems/site-not-allowed` | 400 | That site can't be on the job's list | A site added to what the job reaches isn't one it may be given (ADR 0081): an address, a name no public site has, a wildcard deeper than one level or over a whole public suffix, more than 10 sites, or any site with no internet. The detail and the field say which. |
+| `/problems/token-in-parameter` | 400 | That looks like a token | A parameter or the command holds what looks like a token (Hugging Face, GitHub, AWS, OpenAI and others). Parameters are kept and shown with the session. Take it out, save it on Account, Secrets, and name it in the booking's `secrets`. |
+| `/problems/secrets-unavailable` | 503 | Secrets can't be saved yet | Saving secrets isn't switched on here yet. Nothing was kept. |
+| `/problems/too-many-secrets` | 409 | Too many secrets | The account keeps as many secrets as it may. Delete one that's no longer used. |
+| `/problems/secret-in-use` | 409 | A session is using this secret | A session that hasn't ended names this secret. Stop the session first; to stop the token itself at once, revoke it where it was made. |
 | `/problems/input-not-usable` | 422 | That isn't what this input needs | The upload is ready, but its files aren't what the template needs for this input (a folder without config.json for a model, a file of the wrong kind), or a zip that can't be read. The detail says what to upload instead. |
 | `/problems/input-required` | 400 | Input required | An input the template needs is missing: give it an upload or a link. |
 | `/problems/input-too-large` | 400 | Input too large | The upload is larger than the input takes. |

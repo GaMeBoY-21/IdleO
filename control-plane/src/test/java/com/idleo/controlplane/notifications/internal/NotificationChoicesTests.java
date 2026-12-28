@@ -31,6 +31,7 @@ class NotificationChoicesTests {
             "image-blocked",
             "new-device-sign-in",
             "ways-in-changed",
+            "api-keys",
             "account-and-data");
 
     @Autowired
@@ -76,7 +77,7 @@ class NotificationChoicesTests {
     void everyKindIsOnByDefaultAndTheMoneyAndSafetyKindsAreLocked() throws Exception {
         var items = json.readTree(current()).get("items");
 
-        assertThat(items).hasSize(20);
+        assertThat(items).hasSize(21);
         var locked = new java.util.ArrayList<String>();
         for (var item : items) {
             assertThat(item.get("email").asBoolean()).isTrue();

@@ -109,7 +109,7 @@ class KeyRouteTests {
                 .getContentAsString());
     }
 
-    /** Every handler marked browser-only, as "METHOD /pattern". */
+    /** Every handler marked browser-only, as "METHOD /pattern": the one list of what no key can ever do. */
     private Set<String> browserOnlyRoutes() {
         var found = new TreeSet<String>();
         routes.getHandlerMethods().forEach((info, handler) -> {
@@ -139,9 +139,29 @@ class KeyRouteTests {
                         "PUT /v1/hosts/{id}/listing",
                         "POST /v1/hosts/{id}/enrolment-code",
                         "PUT /v1/me/notifications",
+                        // A key names a secret for a job, and never saves, reads or deletes one (ADR 0088).
+                        "PUT /v1/secrets/{name}",
+                        "DELETE /v1/secrets/{name}",
                         // The Terms, and the person's own data and account (ADR 0037).
                         "POST /v1/me/notices",
                         "PUT /v1/me/region",
+                        // Who the person is to us, what we hold about them and whether they're leaving (ADR 0088).
+                        "PATCH /v1/me",
+                        "POST /v1/me/activate",
+                        "GET /v1/me/data",
+                        "GET /v1/me/exports",
+                        "GET /v1/me/deletion",
+                        // Codes that sign in, or add a way in to whoever is signed in.
+                        "POST /v1/public/phone-codes",
+                        "POST /v1/public/email-codes",
+                        "POST /v1/public/email-codes/{id}/confirm",
+                        // Adding credit, asking for it back, and who its invoices are to.
+                        "POST /v1/wallet/topups",
+                        "POST /v1/wallet/topups/{id}/confirm",
+                        "POST /v1/wallet/topups/{id}/check",
+                        "POST /v1/wallet/refund-requests",
+                        "PUT /v1/wallet/billing-details",
+                        "GET /v1/payout-details",
                         // The name everyone it rents with knows the account by (ADR 0077).
                         "PUT /v1/me/username",
                         "POST /v1/me/exports",
@@ -181,7 +201,8 @@ class KeyRouteTests {
                     .replace(
                             "{id}",
                             route.contains("cli-logins") ? loginId : route.contains("host-links") ? linkId : host)
-                    .replace("{way}", "phone");
+                    .replace("{way}", "phone")
+                    .replace("{name}", "HF_TOKEN");
             for (var spelling : spellings(path)) {
                 var routed = reaches(method, spelling, route);
                 var request = request(
@@ -294,6 +315,8 @@ class KeyRouteTests {
             case "POST /v1/hosts" -> "{\"name\":\"x\"}";
             case "PUT /v1/hosts/{id}/listing" -> "{}";
             case "POST /v1/host-links/{id}/approve" -> "{\"name\":\"x\",\"batchPricePaisePerMin\":10}";
+            case "PATCH /v1/me" -> "{\"displayName\":\"x\"}";
+            case "POST /v1/wallet/topups" -> "{\"amountPaise\":50000}";
             case "PUT /v1/me/notifications" -> "{\"items\":[]}";
             case "PUT /v1/payout-details/pan" -> "{\"pan\":\"ABCPE1234F\",\"name\":\"x\"}";
             case "POST /v1/payout-details/upi-checks" -> "{\"vpa\":\"x@okicici\"}";

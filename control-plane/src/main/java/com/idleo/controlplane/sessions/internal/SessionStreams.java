@@ -2,6 +2,7 @@ package com.idleo.controlplane.sessions.internal;
 
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.identity.CallingKeys;
 import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.time.Duration;
@@ -14,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -52,6 +54,7 @@ class SessionStreams implements DisposableBean {
      * @param rereadEvery how often an open stream re-reads its session without a hint
      * @param keepAliveEvery how often a quiet stream sends a comment
      * @param maxOpen how long a stream stays open before it closes and the client reconnects
+     * @param keyCheckEvery how often a stream opened with an API key makes sure the key still works, and ends if it doesn't
      */
     @ConfigurationProperties("sessions.streams")
     @Validated
@@ -59,7 +62,8 @@ class SessionStreams implements DisposableBean {
             int maxPerRenter,
             @NotNull Duration rereadEvery,
             @NotNull Duration keepAliveEvery,
-            @NotNull Duration maxOpen) {}
+            @NotNull Duration maxOpen,
+            @NotNull Duration keyCheckEvery) {}
 
     /** The {@code logs} event: an attempt's newest chunk, for {@code GET /v1/sessions/{id}/logs}. */
     @io.swagger.v3.oas.annotations.media.Schema(name = "SessionLogsEvent")
@@ -71,6 +75,7 @@ class SessionStreams implements DisposableBean {
     private final OpenStreamCounts counts;
     private final Properties properties;
     private final JsonMapper json;
+    private final CallingKeys keys;
     private final Set<Stream> open = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(runnable -> {
         var thread = new Thread(runnable, "session-streams");
@@ -86,7 +91,9 @@ class SessionStreams implements DisposableBean {
             SessionHints hints,
             OpenStreamCounts counts,
             Properties properties,
-            JsonMapper json) {
+            JsonMapper json,
+            CallingKeys keys) {
+        this.keys = keys;
         this.store = store;
         this.views = views;
         this.logs = logs;
@@ -110,17 +117,23 @@ class SessionStreams implements DisposableBean {
         final OpenStreamCounts.Counted counted;
 
         final UUID sessionId;
+        /** The API key it was opened with; null for a browser's sign-in. */
+        final @Nullable UUID keyId;
+
         final SseEmitter emitter;
         /** System.nanoTime() readings: these are timers, not times anything is billed or shown by. */
         final long openedAt;
 
         volatile long readAt;
         volatile long sentAt;
+        volatile long keyCheckedAt;
         String lastSession = "";
         final Map<Integer, Integer> lastLogs = new HashMap<>();
         boolean closed;
 
-        Stream(OpenStreamCounts.Counted counted, UUID sessionId, SseEmitter emitter, long now) {
+        Stream(OpenStreamCounts.Counted counted, UUID sessionId, @Nullable UUID keyId, SseEmitter emitter, long now) {
+            this.keyId = keyId;
+            this.keyCheckedAt = now;
             this.renterId = counted.renterId();
             this.counted = counted;
             this.sessionId = sessionId;
@@ -169,6 +182,18 @@ class SessionStreams implements DisposableBean {
             }
         }
 
+        /** Ends the stream once the key it was opened with is revoked, past its end date, or its owner's account is held. */
+        void checkKey() {
+            keyCheckedAt = System.nanoTime();
+            try {
+                if (keyId != null && !keys.alive(keyId)) {
+                    close();
+                }
+            } catch (RuntimeException e) {
+                log.warn("Couldn't check the API key of a stream; it tries again shortly", e);
+            }
+        }
+
         synchronized void keepAlive() {
             if (closed) {
                 return;
@@ -203,9 +228,10 @@ class SessionStreams implements DisposableBean {
 
     /**
      * Opens a stream of the renter's session; {@code too-many-streams} if they already have the most open. The caller
-     * has checked the session is theirs and their account is active.
+     * has checked the session is theirs and their account is active. One opened with an API key ends soon after the key
+     * stops working.
      */
-    SseEmitter open(UUID renterId, UUID sessionId) {
+    SseEmitter open(UUID renterId, UUID sessionId, @Nullable UUID keyId) {
         // Only a name for the count: never stored, so not a UUIDv7 from the generator.
         var counted = new OpenStreamCounts.Counted(renterId, UUID.randomUUID());
         long theirs = switch (counts.open(counted, properties.maxPerRenter())) {
@@ -221,7 +247,7 @@ class SessionStreams implements DisposableBean {
         }
         // A little longer than the stream lasts, so it's always closed here, never by the container's timeout.
         var emitter = new SseEmitter(properties.maxOpen().plusMinutes(1).toMillis());
-        var stream = new Stream(counted, sessionId, emitter, System.nanoTime());
+        var stream = new Stream(counted, sessionId, keyId, emitter, System.nanoTime());
         emitter.onCompletion(stream::drop);
         emitter.onTimeout(stream::close);
         emitter.onError(error -> stream.drop());
@@ -243,6 +269,11 @@ class SessionStreams implements DisposableBean {
         try {
             var now = System.nanoTime();
             for (var stream : open) {
+                if (stream.keyId != null
+                        && now - stream.keyCheckedAt
+                                >= properties.keyCheckEvery().toNanos()) {
+                    work.execute(stream::checkKey);
+                }
                 if (now - stream.openedAt >= properties.maxOpen().toNanos()) {
                     work.execute(stream::close);
                 } else if (now - stream.readAt >= properties.rereadEvery().toNanos()) {

@@ -10,6 +10,8 @@ import com.idleo.controlplane.hosts.HostGpus;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -73,6 +75,7 @@ class PriceBandController {
      * with the model and memory the machine reported, to prefill its price; the range is the same as a host's own
      * would be, from every listed host with that model (the machine isn't one, so none is left out).
      */
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping("/v1/price-band")
     PriceBand forGpu(
             @AuthenticationPrincipal CurrentUser user, @RequestParam String gpuModel, @RequestParam int vramMb) {
@@ -88,6 +91,7 @@ class PriceBandController {
     }
 
     /** Another user's host is a 404. */
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping("/v1/hosts/{hostId}/price-band")
     PriceBand get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID hostId) {
         if (!owners.owns(user.id(), hostId)) {

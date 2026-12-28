@@ -2,7 +2,10 @@ package com.idleo.controlplane.billing.internal;
 
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -60,11 +63,13 @@ class BillingDetails {
     record BillingDetailsResponse(
             @Nullable Details details, int gstPercent, boolean pricesIncludeGst, List<GstState> states) {}
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping
     BillingDetailsResponse get(@AuthenticationPrincipal CurrentUser user) {
         return response(of(user.id()).orElse(null));
     }
 
+    @BrowserSignInOnly
     @PutMapping
     BillingDetailsResponse put(
             @AuthenticationPrincipal CurrentUser user, @Valid @RequestBody BillingDetailsRequest request) {

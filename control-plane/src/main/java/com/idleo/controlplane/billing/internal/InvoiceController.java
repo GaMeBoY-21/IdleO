@@ -3,6 +3,8 @@ package com.idleo.controlplane.billing.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -71,6 +73,7 @@ class InvoiceController {
                 invoice.issuedAt());
     }
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping
     InvoiceList list(@AuthenticationPrincipal CurrentUser user) {
         return new InvoiceList(invoices.ofUser(user.id()).stream()
@@ -79,11 +82,13 @@ class InvoiceController {
     }
 
     /** The document as issued: seller, buyer, lines, totals, all money in paise. */
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/{id}")
     JsonNode get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return own(user, id).document();
     }
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",

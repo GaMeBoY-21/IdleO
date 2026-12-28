@@ -11,6 +11,8 @@ import com.idleo.controlplane.RequiresPermission;
 import com.idleo.controlplane.identity.Approvals;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import com.idleo.controlplane.identity.PersonalDataAccess;
 import com.idleo.controlplane.sessions.UserUploads;
@@ -345,6 +347,7 @@ class EnforcementController {
 
     /** What's been decided about this account, and how its appeals went. A held account can read it. */
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/v1/me/enforcements")
     MyEnforcements mine(@AuthenticationPrincipal CurrentUser user) {
         return new MyEnforcements(enforcements.of(user.id()).stream()
@@ -371,6 +374,7 @@ class EnforcementController {
 
     /** Appeals a step, once: a few words, and up to 3 of the person's own uploads. */
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/v1/me/enforcements/{id}/appeal")
     MyEnforcement appeal(
             @AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @Valid @RequestBody NewAppeal request) {

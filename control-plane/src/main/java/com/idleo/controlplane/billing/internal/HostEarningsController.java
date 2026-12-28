@@ -4,6 +4,8 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,6 +37,7 @@ class HostEarningsController {
     record Earnings(UUID hostId, long balancePaise, LedgerPages.HistoryPage history) {}
 
     /** Another user's host, or one that doesn't exist, is a 404, so ids can't be probed. */
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/v1/hosts/{hostId}/earnings")
     Earnings get(
             @AuthenticationPrincipal CurrentUser user,

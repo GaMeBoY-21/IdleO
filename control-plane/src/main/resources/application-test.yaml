@@ -90,6 +90,8 @@ payouts:
 # Messages (ADR 0079): the tests' sealing key (the prod profile refuses it).
 messaging:
   seal-key: dGVzdHMtb25seS1tZXNzYWdpbmctc2VhbC1rZXktMzI=
+  streams:
+    key-check-every: 1s
 
 # Renters' own images (ADR 0042): the tests' scanner token and registry-token key (the prod profile refuses both), the
 # internal port tests reach through MockMvc, and short claims and sweeps to watch.
@@ -124,6 +126,8 @@ limits:
   support-messages-per-hour: 100000
 
 sessions:
+  secrets:
+    seal-key: dGVzdHMtb25seS1qb2Itc2VjcmV0cy1zZWFsLWtleSE=
   limits:
     new-per-hour: 100000
     new-per-hour-first-day: 100000
@@ -144,6 +148,7 @@ sessions:
   # Few streams, so the cap is quick to reach in a test.
   streams:
     max-per-renter: 3
+    key-check-every: 1s
   # Short, so tests see grants refreshed (MinIO's own credentials still last 15 minutes).
   storage:
     grant-ttl: 4s

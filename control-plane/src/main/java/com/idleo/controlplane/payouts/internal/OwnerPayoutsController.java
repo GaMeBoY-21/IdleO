@@ -16,6 +16,8 @@ import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.FreshSignIn;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -197,6 +199,7 @@ class OwnerPayoutsController {
     record Forfeited(long amountPaise) {}
 
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/v1/payouts/summary")
     PayoutSummary summary(@AuthenticationPrincipal CurrentUser user) {
         var position = ledger.position(user.id());
@@ -270,6 +273,7 @@ class OwnerPayoutsController {
     }
 
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/v1/payouts")
     PayoutPage list(
             @AuthenticationPrincipal CurrentUser user,
@@ -314,6 +318,7 @@ class OwnerPayoutsController {
     }
 
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping(
             value = "/v1/payouts/statement",
             produces = {MediaType.APPLICATION_PDF_VALUE, "text/csv"})

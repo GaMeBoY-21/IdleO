@@ -240,6 +240,24 @@ class Messages {
                 "/account/");
     }
 
+    /** The key's name is the person's own words, so it stays out of the title and in quotes. */
+    Message apiKeyMade(String name, java.time.Instant at) {
+        return new Message(
+                "New API key made",
+                "The key \"" + name + "\" was made on " + When.time(at)
+                        + ". If that was you, there's nothing to do. Not you? Revoke it on Account, then sign out"
+                        + " everywhere.",
+                "/account/");
+    }
+
+    Message apiKeyUnused(String name, java.time.Instant since) {
+        return new Message(
+                "An API key you no longer use",
+                "Nothing has used the key \"" + name + "\" since " + When.time(since)
+                        + ", and it still opens your account. If you don't need it, revoke it on Account.",
+                "/account/");
+    }
+
     /** A way into the account was added, removed or changed (ADR 0068). */
     Message waysInChanged(String way, String change, java.time.Instant at) {
         var what = switch (way) {

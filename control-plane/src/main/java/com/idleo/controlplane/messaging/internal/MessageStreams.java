@@ -3,6 +3,7 @@ package com.idleo.controlplane.messaging.internal;
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.ValkeyHints;
+import com.idleo.controlplane.identity.CallingKeys;
 import com.idleo.controlplane.identity.Usernames;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -47,6 +48,7 @@ class MessageStreams implements DisposableBean {
      * @param keepAliveEvery how often a quiet stream sends a comment
      * @param maxOpen how long a stream stays open
      * @param maxPerPerson the most streams one person may have open on one instance
+     * @param keyCheckEvery how often a stream opened with an API key makes sure the key still works, and ends if it doesn't
      */
     @ConfigurationProperties("messaging.streams")
     @Validated
@@ -54,7 +56,8 @@ class MessageStreams implements DisposableBean {
             @NotNull Duration rereadEvery,
             @NotNull Duration keepAliveEvery,
             @NotNull Duration maxOpen,
-            @Positive int maxPerPerson) {}
+            @Positive int maxPerPerson,
+            @NotNull Duration keyCheckEvery) {}
 
     /**
      * A message no app of the person's has said it has: acknowledge it with {@code POST /v1/messages/delivered}.
@@ -78,14 +81,19 @@ class MessageStreams implements DisposableBean {
 
     private final class Stream {
         final UUID user;
+        /** The API key it was opened with; null for a browser's sign-in. */
+        final @Nullable UUID keyId;
+
         final SseEmitter emitter;
         final long opened = System.nanoTime();
+        volatile long keyChecked = System.nanoTime();
         volatile long lastSent = System.nanoTime();
         volatile String seen = "";
         volatile String typed = "";
 
-        Stream(UUID user, SseEmitter emitter) {
+        Stream(UUID user, @Nullable UUID keyId, SseEmitter emitter) {
             this.user = user;
+            this.keyId = keyId;
             this.emitter = emitter;
         }
 
@@ -131,6 +139,16 @@ class MessageStreams implements DisposableBean {
                 close();
                 return;
             }
+            if (keyId != null
+                    && System.nanoTime() - keyChecked
+                            > properties.keyCheckEvery().toNanos()) {
+                keyChecked = System.nanoTime();
+                if (!keys.alive(keyId)) {
+                    emitter.complete();
+                    close();
+                    return;
+                }
+            }
             presence.streaming(user);
             look();
             if (System.nanoTime() - lastSent > properties.keepAliveEvery().toNanos()) {
@@ -156,6 +174,7 @@ class MessageStreams implements DisposableBean {
     private final Clock clock;
     private final JdbcClient jdbc;
     private final Properties properties;
+    private final CallingKeys keys;
     private final Set<Stream> open = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(runnable -> {
         var thread = new Thread(runnable, "message-streams");
@@ -172,7 +191,9 @@ class MessageStreams implements DisposableBean {
             Usernames usernames,
             Clock clock,
             JdbcClient jdbc,
-            Properties properties) {
+            Properties properties,
+            CallingKeys keys) {
+        this.keys = keys;
         this.conversations = conversations;
         this.receipts = receipts;
         this.presence = presence;
@@ -187,13 +208,13 @@ class MessageStreams implements DisposableBean {
     }
 
     /** Opens a stream for {@code user}; 429 {@code too-many-streams} past the most a person may have here. */
-    SseEmitter open(UUID user) {
+    SseEmitter open(UUID user, @Nullable UUID keyId) {
         var theirs = open.stream().filter(stream -> stream.user.equals(user)).count();
         if (theirs >= properties.maxPerPerson()) {
             throw ApiProblem.of(Problem.TOO_MANY_STREAMS, "Close another IdleO tab, then try again.");
         }
         var emitter = new SseEmitter(properties.maxOpen().toMillis() + 5_000);
-        var stream = new Stream(user, emitter);
+        var stream = new Stream(user, keyId, emitter);
         emitter.onCompletion(stream::close);
         emitter.onTimeout(stream::close);
         emitter.onError(failure -> stream.close());

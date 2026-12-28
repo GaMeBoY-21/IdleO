@@ -164,6 +164,7 @@ class ProviderAccountsTests {
                         "unused",
                         new IdentityProperties.CliLogin(
                                 java.time.Duration.ofMinutes(10), java.time.Duration.ofSeconds(3)),
+                        new IdentityProperties.ApiKeys(java.time.Duration.ofDays(90)),
                         new IdentityProperties.Phone(java.time.Duration.ofDays(90))),
                 Clock.systemUTC(),
                 JSON,

@@ -1,13 +1,13 @@
 package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.ApiProblem;
-import com.idleo.controlplane.Countries;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.Matches;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.EmailDeliverability;
+import com.idleo.controlplane.identity.OpenToAnyKey;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import com.idleo.controlplane.identity.OpenToWaitingUsers;
 import com.idleo.controlplane.identity.Side;
@@ -17,7 +17,6 @@ import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -30,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -64,7 +62,7 @@ class MeController {
     private final SignOuts signOuts;
     private final AccountProfileStore profiles;
     private final Markets markets;
-    private final String countryHeader;
+    private final RequestCountry country;
     private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
     private final UsernameStore usernames;
 
@@ -79,14 +77,14 @@ class MeController {
             SignOuts signOuts,
             AccountProfileStore profiles,
             @Lazy Markets markets,
-            @Value("${markets.country-header}") String countryHeader,
+            RequestCountry country,
             org.springframework.jdbc.core.simple.JdbcClient jdbc,
             UsernameStore usernames) {
         this.usernames = usernames;
         this.jdbc = jdbc;
         this.profiles = profiles;
         this.markets = markets;
-        this.countryHeader = countryHeader;
+        this.country = country;
         this.signOuts = signOuts;
         this.notices = notices;
         this.sides = sides;
@@ -186,12 +184,6 @@ class MeController {
 
             @Nullable @Size(max = 64) String timeZone) {}
 
-    /** The country the request's address looks like, when the edge says; null when it doesn't. */
-    private @Nullable String looksLike(HttpServletRequest request) {
-        var value = countryHeader.isBlank() ? null : request.getHeader(countryHeader);
-        return value != null && Countries.ALL.contains(value) ? value : null;
-    }
-
     /**
      * Says where the person is: 403 {@code country-not-open} where nothing is open yet, 409 {@code country-change-refused}
      * while the account has money or a machine in its country. Only in a browser: a key can't move a person.
@@ -206,7 +198,6 @@ class MeController {
     MeResponse region(
             @AuthenticationPrincipal CurrentUser currentUser,
             Authentication authentication,
-            HttpServletRequest http,
             @Valid @RequestBody RegionRequest request) {
         ZoneId zone = null;
         if (request.timeZone() != null) {
@@ -217,7 +208,7 @@ class MeController {
             }
         }
         if (request.country() != null) {
-            profiles.move(currentUser.id(), request.country(), looksLike(http));
+            profiles.move(currentUser.id(), request.country(), country.current());
         }
         if (request.language() != null || zone != null) {
             profiles.reads(
@@ -326,6 +317,7 @@ class MeController {
 
     @OpenToWaitingUsers
     @OpenToHeldAccounts
+    @OpenToAnyKey
     @GetMapping
     @ApiResponse(
             responseCode = "200",
@@ -342,6 +334,7 @@ class MeController {
     }
 
     @OpenToWaitingUsers
+    @BrowserSignInOnly
     @PatchMapping
     @ApiResponse(
             responseCode = "200",
@@ -379,6 +372,7 @@ class MeController {
      * code that would unlock nothing new is answered 200 without being used.
      */
     @OpenToWaitingUsers
+    @BrowserSignInOnly
     @PostMapping("/activate")
     @ApiResponse(
             responseCode = "200",
@@ -433,10 +427,9 @@ class MeController {
     MeResponse acceptNotices(
             @AuthenticationPrincipal CurrentUser currentUser,
             Authentication authentication,
-            HttpServletRequest http,
             @Valid @RequestBody AcceptNoticesRequest request) {
         if (request.country() != null) {
-            profiles.move(currentUser.id(), request.country(), looksLike(http));
+            profiles.move(currentUser.id(), request.country(), country.current());
         } else if (!markets.of(profiles.of(currentUser.id()).country()).open()) {
             throw Markets.notOpen(profiles.of(currentUser.id()).country());
         }

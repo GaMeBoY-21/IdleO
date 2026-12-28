@@ -63,6 +63,7 @@ public interface SchedulableHosts {
      * @param cudaVersion the newest CUDA its driver runs ({@code 12.9})
      * @param gflops how fast its GPU calculates, when that was measured and is believed
      * @param reliability good, fair or new
+     * @param takesSecrets whether its app gives a job the renter's secrets (ADR 0088)
      */
     record Facts(
             @Nullable String cpu,
@@ -75,10 +76,12 @@ public interface SchedulableHosts {
             @Nullable Integer downloadKbps,
             @Nullable Integer gflops,
             @Nullable Instant measuredAt,
-            String reliability) {
+            String reliability,
+            boolean takesSecrets) {
 
         /** A laptop that has reported nothing and has no history. */
-        public static final Facts NONE = new Facts(null, null, null, null, null, null, null, null, null, null, "new");
+        public static final Facts NONE =
+                new Facts(null, null, null, null, null, null, null, null, null, null, "new", false);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.idleo.controlplane.identity.internal;
 
 import com.idleo.controlplane.ClientAccessDeniedException;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.SignedOutCalls;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import com.idleo.controlplane.identity.OpenToWaitingUsers;
@@ -14,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.util.Map;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -39,7 +41,16 @@ class AccessRules implements HandlerInterceptor {
     private final UserSides sides;
     private final UsernameGate usernames;
 
-    AccessRules(NoticeAcceptances notices, URI webApp, SecurityLog security, UserSides sides, UsernameGate usernames) {
+    private final SignedOutCalls signedOut;
+
+    AccessRules(
+            NoticeAcceptances notices,
+            URI webApp,
+            SecurityLog security,
+            UserSides sides,
+            UsernameGate usernames,
+            SignedOutCalls signedOut) {
+        this.signedOut = signedOut;
         this.usernames = usernames;
         this.notices = notices;
         this.webApp = webApp;
@@ -89,7 +100,8 @@ class AccessRules implements HandlerInterceptor {
             throw new ClientAccessDeniedException(Problem.USERNAME_REQUIRED, USERNAME_REQUIRED);
         }
         token.key()
-                .flatMap(key -> KeyRules.refusal(request.getMethod(), route, pathVariables(request), key))
+                .flatMap(key ->
+                        KeyRules.refusal(request.getMethod(), route, pathVariables(request), needsNoOne(request), key))
                 .ifPresent(denial -> {
                     throw new ClientAccessDeniedException(denial.problem(), denial.message());
                 });
@@ -121,6 +133,12 @@ class AccessRules implements HandlerInterceptor {
     private static boolean isConsole(HttpServletRequest request) {
         return request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern
                 && pattern.startsWith("/admin/");
+    }
+
+    /** Whether the route the request reached takes no credential at all. */
+    private boolean needsNoOne(HttpServletRequest request) {
+        return request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern
+                && signedOut.needsNoOne(HttpMethod.valueOf(request.getMethod()), pattern);
     }
 
     @SuppressWarnings("unchecked")

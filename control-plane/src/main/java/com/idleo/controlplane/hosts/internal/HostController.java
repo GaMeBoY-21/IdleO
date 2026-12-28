@@ -6,6 +6,8 @@ import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.hosts.HostListings;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
 import com.idleo.controlplane.identity.RequiresUnlocked;
 import com.idleo.controlplane.identity.Side;
@@ -120,11 +122,13 @@ class HostController {
         });
     }
 
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping
     HostList list(@AuthenticationPrincipal CurrentUser user) {
         return new HostList(views.views(hosts.list(user.id())));
     }
 
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping("/{id}")
     HostViews.HostResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return views.view(views.owned(user.id(), id));

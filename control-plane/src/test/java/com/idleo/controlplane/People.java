@@ -543,6 +543,13 @@ public final class People {
                         .content(failure.body()))
                 .andExpect(status().isOk());
 
+        // A secret for their jobs (ADR 0088), saved as they would.
+        mvc.perform(put("/v1/secrets/" + marker.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "_") + "_TOKEN")
+                        .header("Authorization", user.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"value\":\"a made-up token of " + marker + "\"}"))
+                .andExpect(status().isOk());
+
         // Trust: a rating with a comment, and a report answered.
         jdbc.update(
                 "insert into trust.ended_sessions (session_id, renter_id, host_id, state, started_at, ended_at,"

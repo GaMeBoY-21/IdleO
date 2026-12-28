@@ -123,13 +123,15 @@ public interface HostAgentReports {
      * A laptop's processor, memory and disk, each null when it couldn't be read: "Not reported", never a guess.
      *
      * @param jobMemoryMb the most of its memory its owner lets one job use
+     * @param takesSecrets whether its app gives a job the renter's secrets (ADR 0088)
      */
     record Machine(
             @Nullable String cpuName,
             @Nullable Integer cpuCores,
             @Nullable Integer memoryMb,
             @Nullable Integer diskMb,
-            @Nullable Integer jobMemoryMb) {}
+            @Nullable Integer jobMemoryMb,
+            boolean takesSecrets) {}
 
     /** One GPU as the agent reports it. */
     record ReportedGpu(

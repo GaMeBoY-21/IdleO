@@ -1,5 +1,6 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.Money;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
 import java.time.Instant;
@@ -24,8 +25,9 @@ final class IdentityAuthenticationToken extends AbstractAuthenticationToken {
     /** Why access is denied: the problem type and a message for the client. */
     record Denial(Problem problem, String message) implements java.io.Serializable {}
 
-    /** The API key a request was made with (ADR 0025): which one, and whether it may only read. */
-    record KeyCredential(UUID keyId, boolean readOnly) implements java.io.Serializable {}
+    /** The API key a request was made with (ADR 0025): which one, what it may do, and what it may spend a month. */
+    record KeyCredential(
+            UUID keyId, KeyAccess access, @Nullable Money perMonth) implements java.io.Serializable {}
 
     private final @Nullable CurrentUser user;
     private final @Nullable Denial denial;

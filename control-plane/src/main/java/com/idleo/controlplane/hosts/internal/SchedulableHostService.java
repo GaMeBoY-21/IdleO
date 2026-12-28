@@ -56,7 +56,7 @@ class SchedulableHostService implements SchedulableHosts {
                         select distinct on (h.id) h.id, h.country, l.price_per_hour, l.currency, h.gpu_temp_cap_c, g.gpu_uuid,
                                g.vram_mb, g.model, g.driver_version, g.cuda_driver_version, h.keep_free_gb,
                                h.test_renter_id, h.owner_user_id, h.listing_id, m.cpu_name, m.cpu_cores, m.memory_mb,
-                               m.job_memory_mb, m.disk_mb, t.upload_kbps, t.download_kbps, v.gflops, v.measured_at,
+                               m.job_memory_mb, m.disk_mb, m.takes_secrets, t.upload_kbps, t.download_kbps, v.gflops, v.measured_at,
                                sc.sessions_finished + sc.sessions_lost as sessions_known,
                                h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
                                coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
@@ -111,7 +111,8 @@ class SchedulableHostService implements SchedulableHosts {
                 measuredAt == null ? null : measuredAt.toInstant(),
                 HostReliability.label(rs.getDouble("reliability"), rs.getInt("sessions_known"))
                         .name()
-                        .toLowerCase(Locale.ROOT));
+                        .toLowerCase(Locale.ROOT),
+                rs.getBoolean("takes_secrets"));
     }
 
     @Override

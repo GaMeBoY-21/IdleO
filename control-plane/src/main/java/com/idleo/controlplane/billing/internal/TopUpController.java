@@ -8,7 +8,10 @@ import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.OpenDuringMaintenance;
 import com.idleo.controlplane.Problem;
+import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
 import com.idleo.controlplane.identity.RequiresUnlocked;
 import com.idleo.controlplane.identity.Side;
@@ -124,6 +127,7 @@ class TopUpController {
                 topUp.paidAt());
     }
 
+    @BrowserSignInOnly
     @PostMapping
     @RequiresAcceptedTerms
     @RequiresUnlocked(Side.RENTING)
@@ -154,6 +158,7 @@ class TopUpController {
      * once credited, or still {@code pending} while Razorpay hasn't captured it (keep polling).
      */
     @OpenDuringMaintenance
+    @BrowserSignInOnly
     @PostMapping("/{id}/confirm")
     TopUpResponse confirm(
             @AuthenticationPrincipal CurrentUser user,
@@ -172,18 +177,21 @@ class TopUpController {
      * webhook. The answer is the top-up as it stands after.
      */
     @OpenDuringMaintenance
+    @BrowserSignInOnly
     @PostMapping("/{id}/check")
     TopUpResponse check(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         topUps.check(own(user, id));
         return view(own(user, id));
     }
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/{id}")
     TopUpResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return view(own(user, id));
     }
 
     /** The renter's latest top-ups, newest first. */
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping
     TopUpList list(@AuthenticationPrincipal CurrentUser user) {
         return new TopUpList(

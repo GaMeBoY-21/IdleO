@@ -2,7 +2,10 @@ package com.idleo.controlplane.sessions.internal;
 
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.OpenDuringMaintenance;
+import com.idleo.controlplane.identity.CallingKeys;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
 import com.idleo.controlplane.identity.RequiresUnlocked;
 import com.idleo.controlplane.identity.Side;
@@ -19,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +49,7 @@ class SessionController {
     private final SessionViews views;
     private final SessionLogs logs;
     private final SessionStreams streams;
+    private final CallingKeys keys;
 
     SessionController(
             SessionHourCap hourCap,
@@ -53,7 +58,9 @@ class SessionController {
             SessionStore store,
             SessionViews views,
             SessionLogs logs,
-            SessionStreams streams) {
+            SessionStreams streams,
+            CallingKeys keys) {
+        this.keys = keys;
         this.hourCap = hourCap;
         this.sessions = sessions;
         this.outputs = outputs;
@@ -70,6 +77,7 @@ class SessionController {
 
     @RequiresAcceptedTerms
     @RequiresUnlocked(Side.RENTING)
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping
     @ApiResponse(
             responseCode = "201",
@@ -82,11 +90,13 @@ class SessionController {
             content = @Content(schema = @Schema(implementation = SessionViews.SessionResponse.class)))
     ResponseEntity<SessionViews.SessionResponse> create(
             @AuthenticationPrincipal CurrentUser user,
+            Authentication authentication,
             @RequestHeader(name = IdempotentRequests.HEADER, required = false) @Nullable String idempotencyKey,
             @Valid @RequestBody CreateSessionRequest request) {
         var key = IdempotentRequests.parseKey(idempotencyKey);
         hourCap.check(user.id());
-        var created = sessions.create(user.id(), key, request);
+        var created =
+                sessions.create(user.id(), key, request, keys.of(authentication).orElse(null));
         var body = view(created.session());
         return created.created()
                 ? ResponseEntity.created(URI.create("/v1/sessions/" + body.id()))
@@ -98,6 +108,7 @@ class SessionController {
      * The renter's sessions, newest first, a page at a time; {@code active=true} only those that haven't ended,
      * {@code active=false} only those that have.
      */
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping
     SessionList list(
             @AuthenticationPrincipal CurrentUser user,
@@ -111,11 +122,13 @@ class SessionController {
                 views.of(page), rows.size() > size ? Cursors.ofId(page.getLast().id()) : null);
     }
 
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping("/{id}")
     SessionViews.SessionResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return view(sessions.owned(user.id(), id));
     }
 
+    @NeedsKeyScope(KeyScope.FILES_READ)
     @GetMapping("/{id}/outputs")
     SessionOutputs.Outputs outputs(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return outputs.of(user.id(), id);
@@ -139,6 +152,7 @@ class SessionController {
      * The job's output, oldest first: attempt, then seq, as UTF-8 text with invalid bytes replaced. Chunks are
      * counted, not lines: {@code limit} is the most chunks returned, each at most 64 KiB. Only the renter reads them.
      */
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping("/{id}/logs")
     SessionLogPage logs(
             @AuthenticationPrincipal CurrentUser user,
@@ -164,6 +178,7 @@ class SessionController {
      * The session, live, as Server-Sent Events (ADR 0019): read it with {@code fetch} and a bearer token, never a
      * token in the URL or a cookie.
      */
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping(path = "/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @ApiResponse(
             responseCode = "200",
@@ -180,18 +195,23 @@ class SessionController {
                                     @Schema(
                                             oneOf = {SessionViews.SessionResponse.class, SessionStreams.LogsEvent.class
                                             })))
-    ResponseEntity<SseEmitter> events(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
+    ResponseEntity<SseEmitter> events(
+            @AuthenticationPrincipal CurrentUser user, Authentication authentication, @PathVariable UUID id) {
         sessions.owned(user.id(), id);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())
                 .header("X-Accel-Buffering", "no")
                 .contentType(MediaType.TEXT_EVENT_STREAM)
-                .body(streams.open(user.id(), id));
+                .body(streams.open(
+                        user.id(),
+                        id,
+                        keys.of(authentication).map(CallingKeys.CallingKey::id).orElse(null)));
     }
 
     record StopRequest(@Nullable Boolean checkpointFirst) {}
 
     @OpenDuringMaintenance
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping("/{id}/stop")
     SessionViews.SessionResponse stop(
             @AuthenticationPrincipal CurrentUser user,
@@ -202,6 +222,7 @@ class SessionController {
     }
 
     @OpenDuringMaintenance
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping("/{id}/cancel")
     SessionViews.SessionResponse cancel(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return view(sessions.cancel(user.id(), id));

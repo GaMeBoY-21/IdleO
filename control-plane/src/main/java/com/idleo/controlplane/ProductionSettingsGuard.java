@@ -46,6 +46,7 @@ import org.springframework.util.unit.DataSize;
  *       {@code identity.admin.totp-key} set to the tests' committed value (application-test.yaml, which ships in the
  *       jar and is read from there, so the values are never copied);
  *   <li>no {@code messaging.seal-key}, the key every message body is sealed under, or the tests' (ADR 0079);
+ *   <li>{@code sessions.secrets.seal-key}, the key renters' secrets are sealed under, set to the tests' (ADR 0088);
  *   <li>{@code identity.invite-only} false, which lets anyone in without a code (ADR 0024);
  *   <li>no grievance officer ({@code legal.grievance.*}), or development's placeholder (ADR 0037);
  *   <li>no {@code identity.provider-admin.credentials}, the sign-in provider's service account that erasing an account
@@ -177,7 +178,8 @@ class ProductionSettingsGuard implements BeanFactoryPostProcessor {
             "billing.payer-hash.pepper",
             "images.scanner.token",
             "images.registry-token.key",
-            "messaging.seal-key");
+            "messaging.seal-key",
+            "sessions.secrets.seal-key");
 
     /** A development stack's limits on a real service's free plan, each with the setting that names the service's host. */
     static final Map<String, String> FREE_TIER_LIMITS = new TreeMap<>(Map.of(

@@ -107,6 +107,7 @@ class SessionViews {
      * @param internet what its job reaches (ADR 0081), as booked, for Run again to book the same
      * @param picked the GPU its renter picked; null when they left that to us
      * @param ifLost what happens if its laptop goes offline: its job moves to another, or stops
+     * @param secrets the renter's secrets its job gets, by name (ADR 0088)
      */
     record SessionResponse(
             UUID id,
@@ -151,7 +152,8 @@ class SessionViews {
             CreateSessionRequest.Internet internet,
             @Nullable PickedGpu picked,
 
-            @Schema(allowableValues = {"move", "stop"}) String ifLost) {}
+            @Schema(allowableValues = {"move", "stop"}) String ifLost,
+            List<CreateSessionRequest.SecretUse> secrets) {}
 
     /** The GPU its renter picked (ADR 0087), as it was when they did: never the laptop's own id. */
     record PickedGpu(String model, int vramMb) {}
@@ -261,7 +263,8 @@ class SessionViews {
                 session.choice().gpu() == null || session.choice().vramMb() == null
                         ? null
                         : new PickedGpu(session.choice().gpu(), session.choice().vramMb()),
-                session.choice().stopsIfLost() ? SessionStore.Choice.STOP : SessionStore.Choice.MOVE);
+                session.choice().stopsIfLost() ? SessionStore.Choice.STOP : SessionStore.Choice.MOVE,
+                session.secrets());
     }
 
     private @Nullable ImageDownload download(SessionStore.Session session) {

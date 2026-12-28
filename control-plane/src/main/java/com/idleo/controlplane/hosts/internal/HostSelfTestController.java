@@ -2,6 +2,8 @@ package com.idleo.controlplane.hosts.internal;
 
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +31,7 @@ class HostSelfTestController {
     }
 
     /** The newest run, with the checks that have arrived, and whether another can start now (and if not, why). */
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping("/self-test")
     SelfTestRuns.SelfTestStatus get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         views.owned(user.id(), id);
@@ -36,6 +39,7 @@ class HostSelfTestController {
     }
 
     /** Asks the machine's agent to run its full self-test now. Like pausing, it is open to an API key. */
+    @NeedsKeyScope(KeyScope.GPU_WRITE)
     @PostMapping("/self-tests")
     ResponseEntity<String> start(
             @AuthenticationPrincipal CurrentUser user,

@@ -130,7 +130,8 @@ class FleetTests {
                 TestRates.inr(maxPrice),
                 Paise.of(2000),
                 TestRates.india(),
-                null);
+                null,
+                false);
     }
 
     @Test

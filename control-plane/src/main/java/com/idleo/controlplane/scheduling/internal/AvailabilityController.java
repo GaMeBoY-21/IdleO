@@ -3,6 +3,8 @@ package com.idleo.controlplane.scheduling.internal;
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.sessions.RenterTerms;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -58,6 +60,7 @@ class AvailabilityController {
     /** @param currency what the prices are in: the renter's (ADR 0066) */
     record Availability(List<GpuAvailability> gpus, String currency) {}
 
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping
     Availability get(@AuthenticationPrincipal CurrentUser user) {
         var terms = RenterTerms.browsing(profiles.of(user.id()), rates);

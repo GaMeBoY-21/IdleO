@@ -12,7 +12,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,7 +47,14 @@ class CliLoginController {
         this.fresh = fresh;
     }
 
-    record StartCliLoginRequest(@NotBlank @Size(max = 60) String deviceName) {
+    /** @param scopes what the command line needs; left out by one from before there were any, for a full key */
+    record StartCliLoginRequest(
+            @NotBlank @Size(max = 60) String deviceName,
+
+            @Schema(description = "The scopes the command line needs, such as session:read. Left out: a full key")
+            @Nullable
+            @Size(max = 20)
+            List<String> scopes) {
 
         StartCliLoginRequest {
             deviceName = deviceName == null ? null : deviceName.strip();
@@ -69,10 +78,23 @@ class CliLoginController {
             long expiresInSeconds) {}
 
     /** A login waiting for approval, as the approval page shows it. */
-    record PendingCliLogin(UUID id, String deviceName, Instant expiresAt) {
+    record PendingCliLogin(
+            UUID id,
+            String deviceName,
+            Instant expiresAt,
+
+            @Schema(allowableValues = {"full", "custom"}) String access,
+
+            @Schema(description = "What the command line will be able to do, as the scopes of the key it gets")
+            List<String> scopes) {
 
         static PendingCliLogin of(CliLogins.Pending pending) {
-            return new PendingCliLogin(pending.id(), pending.deviceName(), pending.expiresAt());
+            return new PendingCliLogin(
+                    pending.id(),
+                    pending.deviceName(),
+                    pending.expiresAt(),
+                    pending.access().kind().dbValue(),
+                    pending.access().codes());
         }
     }
 
@@ -82,7 +104,9 @@ class CliLoginController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     StartedCliLogin start(@Valid @RequestBody StartCliLoginRequest request) {
-        var started = logins.start(request.deviceName());
+        var started = logins.start(
+                request.deviceName(),
+                request.scopes() == null ? KeyAccess.FULL : KeyAccess.of(ApiKeyController.scopes(request.scopes())));
         var link = UriComponentsBuilder.fromUri(properties.webAppUrl())
                 .path("/cli-login/")
                 .queryParam("code", started.userCode())
@@ -112,7 +136,7 @@ class CliLoginController {
     @PostMapping("/{id}/approve")
     PendingCliLogin approve(
             @AuthenticationPrincipal CurrentUser user, Authentication authentication, @PathVariable UUID id) {
-        // Approving makes the CLI a full API key: as fresh a sign-in as making one here.
+        // Approving makes the CLI an API key: as fresh a sign-in as making one here.
         fresh.requireForAKey(authentication);
         return switch (logins.approve(id, user.id())) {
             case CliLogins.Approval.Approved approved -> PendingCliLogin.of(approved.login());
@@ -122,7 +146,7 @@ class CliLoginController {
     }
 
     /**
-     * The CLI's poll. Until the login is approved, 400 {@code authorization-pending}; once it is, the new full key,
+     * The CLI's poll. Until the login is approved, 400 {@code authorization-pending}; once it is, the new key,
      * this once; after that, or once the login expires, 400 {@code cli-login-expired}.
      */
     @OpenDuringMaintenance

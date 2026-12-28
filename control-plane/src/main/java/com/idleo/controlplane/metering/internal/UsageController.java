@@ -2,6 +2,8 @@ package com.idleo.controlplane.metering.internal;
 
 import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -46,6 +48,7 @@ class UsageController {
      */
     record MonthUsage(String month, long spentPaise, long minutes, List<UsageDay> days, String currency) {}
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/v1/usage")
     MonthUsage usage(@AuthenticationPrincipal CurrentUser user) {
         var profile = profiles.of(user.id());

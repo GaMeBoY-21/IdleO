@@ -51,6 +51,7 @@ class YourDataController {
     /** What we hold about the person, by group, with counts and dates; nothing of the records themselves. */
     @OpenToWaitingUsers
     @OpenToHeldAccounts
+    @BrowserSignInOnly
     @GetMapping("/data")
     YourData data(@AuthenticationPrincipal CurrentUser user) {
         var all = new ArrayList<PersonalData.Group>();
@@ -71,6 +72,7 @@ class YourDataController {
     /** The person's exports, newest first. */
     @OpenToWaitingUsers
     @OpenToHeldAccounts
+    @BrowserSignInOnly
     @GetMapping("/exports")
     ExportList list(@AuthenticationPrincipal CurrentUser user) {
         return new ExportList(exports.list(user.id()));

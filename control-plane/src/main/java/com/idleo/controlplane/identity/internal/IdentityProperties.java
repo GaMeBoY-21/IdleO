@@ -39,6 +39,7 @@ record IdentityProperties(
         @NotNull URI webAppUrl,
         @NotBlank String inviteCodeKey,
         @DefaultValue CliLogin cliLogin,
+        @DefaultValue ApiKeys apiKeys,
         @DefaultValue Phone phone) {
 
     record Issuer(@NotBlank String issuerUri, @NotBlank String audience) {}
@@ -52,4 +53,7 @@ record IdentityProperties(
     record CliLogin(
             @DefaultValue("10m") Duration ttl,
             @DefaultValue("3s") Duration pollInterval) {}
+
+    /** API keys (ADR 0088): a key nobody has used for {@code unusedAfter} is told to its owner once. */
+    record ApiKeys(@DefaultValue("90d") Duration unusedAfter) {}
 }

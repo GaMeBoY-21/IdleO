@@ -152,6 +152,13 @@ class EmailSamples {
                                 + " nothing to do. Not you? Sign out everywhere on Account, then write to us from Help.",
                         "/account/"));
         samples.put(
+                NotificationKind.API_KEYS,
+                new Message(
+                        "New API key made",
+                        "The key \"training laptop\" was made on 28 Dec 2026, 14:05. If that was you, there's nothing to do."
+                                + " Not you? Revoke it on Account, then sign out everywhere.",
+                        "/account/"));
+        samples.put(
                 NotificationKind.IMAGE_BLOCKED,
                 new Message(
                         "Your image was blocked",

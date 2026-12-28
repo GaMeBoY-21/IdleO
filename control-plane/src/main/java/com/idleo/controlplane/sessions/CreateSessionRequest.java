@@ -43,6 +43,7 @@ import org.jspecify.annotations.Nullable;
  *     {@code gpu} and is refused with gpu-price-changed when it isn't the price now
  * @param ifLost if the laptop goes offline while the job runs: {@code move} it to one with as much GPU memory at the same
  *     price or less (the default), or {@code stop} and keep what it saved
+ * @param secrets the renter's own secrets the job gets, by name (ADR 0088), at most 10; left out, none
  */
 public record CreateSessionRequest(
         @NotBlank String templateId,
@@ -76,7 +77,9 @@ public record CreateSessionRequest(
         @Nullable @Min(1) Long gpuPricePerHour,
 
         @Nullable @Schema(allowableValues = {"move", "stop"}) @Matches("move|stop")
-        String ifLost) {
+        String ifLost,
+
+        @Nullable List<@Valid SecretUse> secrets) {
 
     /** Everything from before a renter picked the GPU. */
     public CreateSessionRequest(
@@ -107,6 +110,7 @@ public record CreateSessionRequest(
                 hostsIn,
                 fxQuoteId,
                 internet,
+                null,
                 null,
                 null,
                 null);
@@ -228,6 +232,14 @@ public record CreateSessionRequest(
             String mode,
 
             @Nullable List<String> sites) {}
+
+    /**
+     * One of the renter's secrets, for this job (ADR 0088): a file it reads at {@code /run/secrets/<name>}.
+     *
+     * @param name one saved on Account, Secrets; its value never appears in a booking
+     * @param variable also as an environment variable of the same name; false when left out
+     */
+    public record SecretUse(@NotBlank String name, @Nullable Boolean variable) {}
 
     /** A parameter's value. */
     @Schema(types = {"string", "integer", "number", "boolean"})

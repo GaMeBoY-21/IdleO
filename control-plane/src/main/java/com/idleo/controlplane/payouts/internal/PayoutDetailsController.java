@@ -215,6 +215,7 @@ class PayoutDetailsController {
     record CheckUpi(@NotBlank @Size(max = 100) String vpa) {}
 
     @OpenToHeldAccounts
+    @BrowserSignInOnly
     @GetMapping("/v1/payout-details")
     PayoutDetails get(@AuthenticationPrincipal CurrentUser user) {
         var inUse = methods.inUse(user.id()).orElse(null);

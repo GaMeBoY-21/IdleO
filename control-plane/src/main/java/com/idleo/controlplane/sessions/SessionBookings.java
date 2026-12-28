@@ -29,6 +29,7 @@ public interface SessionBookings {
      * @param diskNeededMb the free disk a host needs for its uploaded inputs and scratch disk, with a margin
      * @param cudaNeeded the CUDA version the renter's own image needs ({@code 12.4}, ADR 0042): only a host whose GPU's
      *     driver runs it is offered the session; null when it says none, and for every other session
+     * @param secrets the job names secrets (ADR 0088), which only a laptop whose app gives them can run
      */
     record BookingRequest(
             UUID sessionId,
@@ -42,7 +43,8 @@ public interface SessionBookings {
             HourlyPrice maxPrice,
             Money maxSpend,
             RenterTerms terms,
-            @org.jspecify.annotations.Nullable String cudaNeeded) {}
+            @org.jspecify.annotations.Nullable String cudaNeeded,
+            boolean secrets) {}
 
     Optional<BookingRequest> bookingRequest(UUID sessionId);
 

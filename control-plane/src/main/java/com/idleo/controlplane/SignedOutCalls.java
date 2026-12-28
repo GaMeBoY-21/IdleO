@@ -45,6 +45,11 @@ public final class SignedOutCalls implements RequestMatcher {
         return calls;
     }
 
+    /** Whether this route takes no credential at all: signed in or not, it answers the same. */
+    public boolean needsNoOne(HttpMethod method, String path) {
+        return calls.contains(Call.of(method, path));
+    }
+
     @Override
     public boolean matches(HttpServletRequest request) {
         return matcher.matches(request);

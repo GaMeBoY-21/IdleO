@@ -14,16 +14,23 @@ import org.jspecify.annotations.Nullable;
  * @param diskMb the free disk for its files, scratch space and own image
  * @param memoryMb the memory its container gets
  * @param cudaNeeded the CUDA version a renter's own image needs (ADR 0042); null when any driver runs it
+ * @param secrets the job names secrets (ADR 0088), which only a laptop whose app gives them can run
  */
 public record GpuNeeds(
-        int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded) {
+        int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded, boolean secrets) {
+
+    /** A job that names no secret. */
+    public GpuNeeds(int vramMb, int diskMb, int memoryMb, @Nullable String cudaNeeded) {
+        this(vramMb, diskMb, memoryMb, cudaNeeded, false);
+    }
 
     /** Why a job can't run on a laptop. */
     public enum Missing {
         GPU_MEMORY("gpu-memory", "its GPU has too little memory"),
         MEMORY("memory", "it lends jobs too little memory"),
         DISK("disk", "it has too little disk free"),
-        DRIVER("driver", "its GPU driver is too old");
+        DRIVER("driver", "its GPU driver is too old"),
+        APP("app", "its IdleO app is too old to give a job secrets");
 
         private final String code;
         private final String words;
@@ -48,7 +55,8 @@ public record GpuNeeds(
                 checked.vramNeededMb(),
                 checked.diskNeededMb(),
                 checked.template().memoryMb(),
-                checked.image() == null ? null : checked.image().cudaNeeded());
+                checked.image() == null ? null : checked.image().cudaNeeded(),
+                !checked.secrets().isEmpty());
     }
 
     /**
@@ -72,6 +80,9 @@ public record GpuNeeds(
         }
         if (cudaNeeded != null && !CudaDrivers.supports(laptop.gpuDriverVersion(), cudaNeeded)) {
             missing.add(Missing.DRIVER);
+        }
+        if (secrets && !facts.takesSecrets()) {
+            missing.add(Missing.APP);
         }
         return missing;
     }

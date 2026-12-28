@@ -6,6 +6,8 @@ import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.OpenDuringMaintenance;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -104,6 +106,7 @@ class MessageActionsController {
      * Changes the words of the caller's own message, up to 15 minutes after it was sent, checked as a send is (422
      * {@code message-holds-contact-details}).
      */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PatchMapping("/messages/{messageId}")
     MessagesController.ThreadMessage edit(
             @AuthenticationPrincipal CurrentUser user,
@@ -121,6 +124,7 @@ class MessageActionsController {
      * Deletes a message: for the caller alone, any message at any time; with {@code everyone}, the caller's own, up to
      * an hour after it was sent.
      */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @DeleteMapping("/messages/{messageId}")
     ResponseEntity<Void> delete(
             @AuthenticationPrincipal CurrentUser user,
@@ -139,6 +143,7 @@ class MessageActionsController {
     }
 
     /** Puts the caller's one reaction on a message, in place of any they had. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PutMapping("/messages/{messageId}/reaction")
     MessagesController.ThreadMessage react(
             @AuthenticationPrincipal CurrentUser user,
@@ -149,6 +154,7 @@ class MessageActionsController {
     }
 
     /** Takes the caller's reaction off. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @DeleteMapping("/messages/{messageId}/reaction")
     MessagesController.ThreadMessage unreact(
             @AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @PathVariable UUID messageId) {
@@ -170,6 +176,7 @@ class MessageActionsController {
     }
 
     /** Looks for words in the conversation. A read, so it works in maintenance mode too. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/search")
     @OpenDuringMaintenance
     ResponseEntity<MessageSearchResults> search(
@@ -186,6 +193,7 @@ class MessageActionsController {
     }
 
     /** How the caller keeps this conversation. The other side is never told. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PutMapping("/settings")
     MessagesController.MessageThread keep(
             @AuthenticationPrincipal CurrentUser user,

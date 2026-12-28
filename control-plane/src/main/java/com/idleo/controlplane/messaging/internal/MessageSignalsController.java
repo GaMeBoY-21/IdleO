@@ -5,6 +5,8 @@ import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -78,6 +80,7 @@ class MessageSignalsController {
     }
 
     /** Says an app of the caller's has the other side's messages up to these: their two ticks. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/delivered")
     ResponseEntity<Void> delivered(
             @AuthenticationPrincipal CurrentUser user, @Valid @RequestBody MarkDeliveredRequest request) {
@@ -105,6 +108,7 @@ class MessageSignalsController {
     }
 
     /** The caller is typing here, or has emptied the box. Kept a few seconds, in Valkey only. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/threads/{id}/typing")
     ResponseEntity<Void> typing(
             @AuthenticationPrincipal CurrentUser user,
@@ -123,6 +127,7 @@ class MessageSignalsController {
     }
 
     /** The caller used an app just now: "Online" to those they share a conversation with, unless they turned it off. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/active")
     ResponseEntity<Void> active(@AuthenticationPrincipal CurrentUser user) {
         if (preferences.of(user.id()).showOnline()) {
@@ -132,12 +137,14 @@ class MessageSignalsController {
     }
 
     /** The caller's two message settings. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/preferences")
     MessagePreferences preferences(@AuthenticationPrincipal CurrentUser user) {
         var choices = preferences.of(user.id());
         return new MessagePreferences(choices.seenTicks(), choices.showOnline());
     }
 
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PutMapping("/preferences")
     MessagePreferences save(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody MessagePreferences request) {
         transactions.executeWithoutResult(status -> preferences.save(

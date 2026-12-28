@@ -202,6 +202,28 @@ message Credentials {
   // The user name that goes with registry_token; empty when there's no
   // token. secret: never log.
   string registry_username = 8;
+  // The renter's secrets this job gets (ADR 0088), in the StartSession only,
+  // never in a RefreshCredentials. Sent only to an agent whose
+  // MachineInfo.takes_job_secrets says it gives them to the job.
+  // secret: never log.
+  repeated JobSecret secrets = 9;
+}
+
+// One of the renter's saved secrets, such as a Hugging Face token. The job
+// finds it in the file /run/secrets/{name}, which is in memory only, and the
+// agent hides its value in the job's log. Never in SessionSpec.env, an
+// argument, a file on disk, a log, an error or a crash report.
+// secret: never log.
+message JobSecret {
+  // Its name: ^[A-Z][A-Z0-9_]{0,63}$.
+  // Empty is invalid; the receiver rejects the message.
+  string name = 1;
+  // The secret itself, at most 8 KiB. secret: never log.
+  // Empty is invalid; the receiver rejects the message.
+  string value = 2;
+  // The job also gets it as the environment variable {name}, set inside the
+  // container as the job starts.
+  bool variable = 3;
 }
 
 // Names one completed checkpoint: the folder prefix + seq + "/" in the
@@ -380,6 +402,11 @@ message StartSession {
   // SESSION_INPUT_{NAME}_URL in SessionSpec.env, fetched by the job inside
   // its sandbox, never by the agent. Readable through Credentials.read_grant.
   repeated InputRef inputs = 11;
+  // How many secrets the job was booked with (ADR 0088): Credentials.secrets
+  // must hold as many. The agent refuses a start that holds fewer, rather
+  // than run a job without what it needs.
+  // Zero means the job gets none.
+  int32 secret_count = 12;
 }
 
 // Control plane to agent: fresh storage credentials for a running attempt.

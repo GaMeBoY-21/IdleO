@@ -85,6 +85,7 @@ made ADMIN_TOTP_KEY sealing_key | control_plane IDENTITY_ADMIN_TOTP_KEY
 made PAN_KEY sealing_key | control_plane PAYOUTS_PAN_KEY
 made REGISTRY_TOKEN_KEY sealing_key | control_plane IMAGES_REGISTRY_TOKEN_KEY
 made MESSAGING_SEAL_KEY sealing_key | control_plane MESSAGING_SEALKEY
+made JOB_SECRETS_KEY sealing_key | control_plane SESSIONS_SECRETS_SEALKEY
 project="$(typed FIREBASE_PROJECT_ID)"
 printf 'https://securetoken.google.com/%s' "$project" | control_plane IDENTITY_ISSUERS_0_ISSUERURI
 printf '%s' "$project" | control_plane IDENTITY_ISSUERS_0_AUDIENCE

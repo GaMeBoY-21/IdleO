@@ -88,6 +88,7 @@ class WaysInController {
      */
     @OpenToWaitingUsers
     @OpenDuringMaintenance
+    @BrowserSignInOnly
     @PostMapping("/v1/public/phone-codes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void phoneCode(@Valid @RequestBody PhoneCodeRequest request, HttpServletRequest http) {
@@ -119,6 +120,7 @@ class WaysInController {
      */
     @OpenToWaitingUsers
     @OpenDuringMaintenance
+    @BrowserSignInOnly
     @PostMapping("/v1/public/email-codes")
     @ResponseStatus(HttpStatus.CREATED)
     EmailCodeSent emailCode(@Valid @RequestBody EmailCodeRequest request, HttpServletRequest http) {
@@ -137,6 +139,7 @@ class WaysInController {
      */
     @OpenToWaitingUsers
     @OpenDuringMaintenance
+    @BrowserSignInOnly
     @PostMapping("/v1/public/email-codes/{id}/confirm")
     EmailCodeConfirmed confirmEmailCode(@PathVariable UUID id, @Valid @RequestBody EmailCodeConfirm request) {
         return new EmailCodeConfirmed(emailCodes.confirm(id, request.code()));

@@ -36,9 +36,10 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>every {@code /admin/v1} call answers 404, exactly like a page that doesn't exist, to no token, to a person who
  *       isn't an admin and to that person's API key (the roles themselves: AdminPermissionMatrixTests);
  *   <li>every {@code /v1} call that names a thing in its path answers another person 404 for the first person's thing,
- *       and never shows any of it. Each such path is matched to the table that says whose the thing is
+ *       signed in or with an API key, the same in status, headers and body as for a thing that doesn't exist, and never
+ *       shows any of it. Each such path is matched to the table that says whose the thing is
  *       ({@link #OWNED}); a path that matches none, and isn't one of {@link #OPEN_BY_ID}, fails the test until it's
- *       given one.
+ *       given one. What no path names (lists, bodies, cursors, replays) is AnotherPersonsThingsTests'.
  * </ul>
  */
 @ControlPlaneTest
@@ -67,6 +68,7 @@ class AccessMatrixTests {
         owned("/v1/me/exports/", "select id from privacy.exports where user_id = ?");
         owned("/v1/me/passkeys/", "select id from identity.user_passkeys where user_id = ?");
         owned("/v1/payout-details/upi-checks/", "select id from payouts.methods where user_id = ?");
+        owned("/v1/secrets/", "select name from sessions.secrets where user_id = ?");
         owned("/v1/sessions/", "select id from sessions.sessions where renter_id = ?");
         owned("/v1/support/tickets/", "select id from support.tickets where user_id = ?");
         owned("/v1/uploads/", "select id from sessions.uploads where user_id = ?");
@@ -83,6 +85,8 @@ class AccessMatrixTests {
      * to one device, and acting on it only ever binds the caller's own account.
      */
     private static final Map<String, String> OPEN_BY_ID = Map.of(
+            "PUT /v1/secrets/{name}",
+            "not an id (ADR 0088): a name the caller gives their own secret, whoever else uses the same one",
             "POST /v1/cli-logins/{id}/approve",
             "the device sign-in (ADR 0025): approving gives the approver's own key to the device that showed the code",
             "GET /v1/host-links/{id}",
@@ -99,7 +103,7 @@ class AccessMatrixTests {
             "not an id (ADR 0077): a name typed, answered only available or taken, and limited per person");
 
     /** Bodies that pass validation, so a write reaches its owner check rather than stopping at a 400. */
-    private static final Map<String, String> BODIES = Map.ofEntries(
+    static final Map<String, String> BODIES = Map.ofEntries(
             Map.entry("PATCH /v1/hosts/{id}", "{\"name\":\"not yours\"}"),
             Map.entry("PUT /v1/hosts/{id}/listing", "{\"batchPricePaisePerMin\":12,\"gpuTempCapC\":85}"),
             Map.entry("POST /v1/sessions/{id}/rating", "{\"stars\":5}"),
@@ -180,7 +184,7 @@ class AccessMatrixTests {
         return signedOutCalls.matches(probe);
     }
 
-    private MockHttpServletRequestBuilder call(Operation operation, String path) {
+    static MockHttpServletRequestBuilder call(Operation operation, String path) {
         var builder = request(HttpMethod.valueOf(operation.method()), URI.create(path))
                 .header("Idempotency-Key", UUID.randomUUID().toString());
         if (!operation.method().equals("GET") && !operation.method().equals("DELETE")) {
@@ -190,23 +194,31 @@ class AccessMatrixTests {
     }
 
     /** An answer, without the one thing that differs between any two: the id it was for. */
-    record Answer(int status, String body) {
+    record Answer(int status, Map<String, List<String>> headers, String body) {
 
         @Override
         public String toString() {
-            return status + " " + body.substring(0, Math.min(160, body.length()));
+            return status + " " + headers + " " + body.substring(0, Math.min(160, body.length()));
         }
     }
 
-    private Answer answer(Operation operation, String id, TestUsers.TestUser caller) throws Exception {
-        var response = mvc.perform(call(operation, operation.with(id)).header("Authorization", caller.bearer()))
+    private Answer answer(Operation operation, String id, String caller) throws Exception {
+        var response = mvc.perform(call(operation, operation.with(id)).header("Authorization", caller))
                 .andReturn()
                 .getResponse();
         var body = response.getContentAsString().replace(id, "{id}");
         var json =
                 response.getContentType() != null && response.getContentType().contains("json") && body.startsWith("{");
+        var headers = new java.util.TreeMap<String, List<String>>();
+        response.getHeaderNames()
+                .forEach(name -> headers.put(
+                        name,
+                        response.getHeaders(name).stream()
+                                .map(value -> value.replace(id, "{id}"))
+                                .toList()));
         return new Answer(
                 response.getStatus(),
+                headers,
                 json
                         ? ((tools.jackson.databind.node.ObjectNode) JSON.readTree(body))
                                 .without("instance")
@@ -236,14 +248,7 @@ class AccessMatrixTests {
     @Test
     void noAdminCallAnswersAnyoneButAnAdmin() throws Exception {
         var person = TestUsers.signUp(mvc);
-        var key = JSON.readTree(mvc.perform(call(new Operation("POST", "/v1/api-keys"), "/v1/api-keys")
-                                .header("Authorization", person.bearer())
-                                .content("{\"name\":\"matrix\",\"scope\":\"full\"}"))
-                        .andReturn()
-                        .getResponse()
-                        .getContentAsString())
-                .get("key")
-                .asString();
+        var key = key(mvc, person);
         var wrong = new ArrayList<String>();
         for (var operation : operations()) {
             if (!operation.admin()) {
@@ -267,8 +272,9 @@ class AccessMatrixTests {
                 .isEmpty();
     }
 
-    @Test
-    void noOneReachesAnotherPersonsThings() throws Exception {
+    /** Someone with one of everything there is, and a marker in every text of theirs. */
+    static People.Made owner(MockMvc mvc, JdbcTemplate jdbc, Environment environment, MutableClock clock)
+            throws Exception {
         var owner = People.make(
                 mvc,
                 jdbc,
@@ -294,12 +300,35 @@ class AccessMatrixTests {
                 owner.marker() + "'s laptop",
                 TestTime.sqlNow(),
                 TestTime.sqlNow());
+        return owner;
+    }
+
+    /** An API key of this person's that may do everything a key may. */
+    static String key(MockMvc mvc, TestUsers.TestUser person) throws Exception {
+        return JSON.readTree(mvc.perform(call(new Operation("POST", "/v1/api-keys"), "/v1/api-keys")
+                                .header("Authorization", person.bearer())
+                                .content("{\"name\":\"matrix\",\"scope\":\"full\"}"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("key")
+                .asString();
+    }
+
+    /** What the person has, by the query that finds it: the ids a path takes. */
+    static Map<String, List<String>> things(JdbcTemplate jdbc, UUID person) {
+        var found = new java.util.HashMap<String, List<String>>();
+        OWNED.values().forEach(sql -> found.put(sql, jdbc.queryForList(sql, String.class, person)));
+        return found;
+    }
+
+    @Test
+    void noOneReachesAnotherPersonsThings() throws Exception {
+        var owner = owner(mvc, jdbc, environment, clock);
         var other = TestUsers.signUp(mvc);
+        var otherKey = "Bearer " + key(mvc, other);
         // Each kind's ids, read once before anyone calls anything, so a delete can't hide what comes after it.
-        var found = new java.util.HashMap<String, List<UUID>>();
-        OWNED.values()
-                .forEach(sql -> found.put(
-                        sql, jdbc.queryForList(sql, UUID.class, owner.user().id())));
+        var found = things(jdbc, owner.user().id());
         var unclaimed = new ArrayList<String>();
         var wrong = new ArrayList<String>();
         for (var operation : operations()) {
@@ -317,18 +346,15 @@ class AccessMatrixTests {
                 unclaimed.add(operation.toString());
                 continue;
             }
-            var ids = found.computeIfAbsent(
-                    query.get(),
-                    sql -> jdbc.queryForList(sql, UUID.class, owner.user().id()));
+            var ids = found.get(query.get());
             if (ids.isEmpty()) {
                 unclaimed.add(operation + " (People.make made nothing of its kind)");
                 continue;
             }
             // The id is real: its owner reads it (a stream or a download only as far as its status).
             if (operation.method().equals("GET")) {
-                int own = mvc.perform(
-                                call(operation, operation.with(ids.getFirst().toString()))
-                                        .header("Authorization", owner.user().bearer()))
+                int own = mvc.perform(call(operation, operation.with(ids.getFirst()))
+                                .header("Authorization", owner.user().bearer()))
                         .andReturn()
                         .getResponse()
                         .getStatus();
@@ -336,14 +362,24 @@ class AccessMatrixTests {
                     wrong.add(operation + " answered its owner " + own + ", so the 404 below proves nothing");
                 }
             }
-            var theirs = answer(operation, ids.getFirst().toString(), other);
-            var nobodys = answer(operation, UUID.randomUUID().toString(), other);
-            // The same answer as for a thing that doesn't exist, given past validation, and nothing of the owner's.
-            if (!theirs.equals(nobodys)
-                    || theirs.status() < 401
-                    || theirs.body().contains(owner.marker())
-                    || theirs.body().contains(owner.email())) {
-                wrong.add(operation + " answered " + theirs + " where a thing that doesn't exist answers " + nobodys);
+            for (var caller : List.of(other.bearer(), otherKey)) {
+                var theirs = answer(operation, ids.getFirst(), caller);
+                // As long as the real one: the length of an answer that says the path back is compared too.
+                var nobodys = answer(
+                        operation,
+                        UUID.randomUUID()
+                                .toString()
+                                .substring(0, Math.min(36, ids.getFirst().length())),
+                        caller);
+                // The same answer as for a thing that doesn't exist, given past validation, and nothing of the owner's.
+                if (!theirs.equals(nobodys)
+                        || theirs.status() < 401
+                        || theirs.toString().contains(owner.marker())
+                        || theirs.body().contains(owner.marker())
+                        || theirs.body().contains(owner.email())) {
+                    wrong.add(operation + (caller.equals(otherKey) ? " with a key" : "") + " answered " + theirs
+                            + " where a thing that doesn't exist answers " + nobodys);
+                }
             }
         }
         // What another person reached first: a delete that went through leaves later calls nothing to find.

@@ -2,6 +2,8 @@ package com.idleo.controlplane.hosts.internal;
 
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -41,6 +43,7 @@ class HostLifecycleController {
     record RenameRequest(@NotBlank @Size(max = 100) String name) {}
 
     /** A paused host gets no new offers; a session it's running finishes. Pausing again replaces the pause. */
+    @NeedsKeyScope(KeyScope.GPU_WRITE)
     @PostMapping("/pause")
     HostViews.HostResponse pause(
             @AuthenticationPrincipal CurrentUser user,
@@ -51,11 +54,13 @@ class HostLifecycleController {
                 .orElseThrow(HostViews::notFound));
     }
 
+    @NeedsKeyScope(KeyScope.GPU_WRITE)
     @PostMapping("/resume")
     HostViews.HostResponse resume(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return views.view(lifecycle.resume(user.id(), id).orElseThrow(HostViews::notFound));
     }
 
+    @NeedsKeyScope(KeyScope.GPU_WRITE)
     @PatchMapping
     HostViews.HostResponse rename(
             @AuthenticationPrincipal CurrentUser user,

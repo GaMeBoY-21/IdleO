@@ -12,6 +12,7 @@ import com.idleo.controlplane.MoneyText;
 import com.idleo.controlplane.Paise;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.billing.CreditReservations;
+import com.idleo.controlplane.identity.CallingKeys;
 import com.idleo.controlplane.images.CheckedImages;
 import com.idleo.controlplane.sessions.CreateSessionRequest;
 import com.idleo.controlplane.sessions.GpuNeeds;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -52,12 +54,14 @@ class SessionService {
     private final IdGenerator ids;
 
     private final SessionLimits limits;
+    private final BookingKeys keySpending;
     private final CheckedImages images;
 
     private final Flags flags;
     private final AccountProfiles profiles;
     private final ExchangeRates rates;
     private final Markets markets;
+    private final JobSecrets secrets;
 
     SessionService(
             SessionStore store,
@@ -78,7 +82,11 @@ class SessionService {
             Flags flags,
             AccountProfiles profiles,
             ExchangeRates rates,
-            Markets markets) {
+            Markets markets,
+            BookingKeys keySpending,
+            JobSecrets secrets) {
+        this.secrets = secrets;
+        this.keySpending = keySpending;
         this.markets = markets;
         this.profiles = profiles;
         this.rates = rates;
@@ -114,6 +122,12 @@ class SessionService {
      * next is told it's gone; it is offered the session in this transaction, or nothing is created.
      */
     Created create(UUID renterId, String idempotencyKey, CreateSessionRequest request) {
+        return create(renterId, idempotencyKey, request, null);
+    }
+
+    /** The same, booked with an API key: within what the key may spend this month (ADR 0088), or key-limit-reached. */
+    Created create(
+            UUID renterId, String idempotencyKey, CreateSessionRequest request, CallingKeys.@Nullable CallingKey key) {
         var checked = checks.check(renterId, request);
         var template = checked.template();
         int vram = checked.vramNeededMb();
@@ -153,6 +167,10 @@ class SessionService {
             flags.require(Flag.SESSIONS_START);
             markets.requireRenting(renter.country());
             limits.checkNewSession(renterId);
+            if (key != null) {
+                // Under the renter's lock, so two bookings with the key can't both fit in what one has left.
+                keySpending.check(renterId, key, maxSpend);
+            }
             var terms = request.terms(renter, rates);
             var needs = GpuNeeds.of(checked);
             var picked = request.gpu() == null ? null : pickedGpus.check(renterId, request.gpu(), shown, needs, terms);
@@ -210,10 +228,15 @@ class SessionService {
                             picked == null ? null : picked.hostId(),
                             picked == null ? null : picked.model(),
                             picked == null ? null : picked.vramMb(),
-                            request.ifLost()));
+                            request.ifLost()),
+                    checked.secrets());
+            secrets.hold(renterId, checked.secrets());
             if (!store.insert(session)) {
                 // A concurrent request with the same key got there first.
                 return repeat(store.findByKey(renterId, idempotencyKey).orElseThrow(), hash);
+            }
+            if (key != null) {
+                keySpending.booked(session.id(), key.id());
             }
             // Its uploads were just used: each is kept 30 days from now (ADR 0022).
             uploads.used(session.uploadIds(), now, uploadProperties.readyTtl());
@@ -324,8 +347,8 @@ class SessionService {
     /** The request's fingerprint: what it books, its resolved parameters and presets, and its inputs. */
     private static String hash(
             String templateId,
-            @org.jspecify.annotations.Nullable HourlyPrice maxPrice,
-            @org.jspecify.annotations.Nullable String hostsIn,
+            @Nullable HourlyPrice maxPrice,
+            @Nullable String hostsIn,
             long maxSpend,
             int vram,
             Duration maxRuntime,
@@ -363,7 +386,8 @@ class SessionService {
                                 + checked.internet().sites())
                 // Only a booking that picked its GPU, or chose what happens without it, says so.
                 + (request.gpu() == null ? "" : "|gpu=" + request.gpu() + "@" + request.gpuPricePerHour())
-                + (request.ifLost() == null ? "" : "|lost=" + request.ifLost());
+                + (request.ifLost() == null ? "" : "|lost=" + request.ifLost())
+                + (checked.secrets().isEmpty() ? "" : "|secrets=" + checked.secrets());
         try {
             return HexFormat.of()
                     .formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));

@@ -23,4 +23,12 @@ enum SessionState {
     SessionState(boolean isFinal) {
         this.isFinal = isFinal;
     }
+
+    /** The final states' names, for a query. */
+    static java.util.List<String> finalNames() {
+        return java.util.Arrays.stream(values())
+                .filter(state -> state.isFinal)
+                .map(Enum::name)
+                .toList();
+    }
 }

@@ -215,11 +215,13 @@ class HostAgentReportService implements HostAgentReports {
         }
         jdbc.sql("""
                         insert into hosts.machines
-                            (host_id, cpu_name, cpu_cores, memory_mb, disk_mb, job_memory_mb, reported_at)
-                        values (:hostId, :cpu, :cores, :memory, :disk, :jobMemory, :now)
+                            (host_id, cpu_name, cpu_cores, memory_mb, disk_mb, job_memory_mb, takes_secrets,
+                             reported_at)
+                        values (:hostId, :cpu, :cores, :memory, :disk, :jobMemory, :takesSecrets, :now)
                         on conflict (host_id) do update
                         set cpu_name = excluded.cpu_name, cpu_cores = excluded.cpu_cores, memory_mb = excluded.memory_mb,
                             disk_mb = excluded.disk_mb, job_memory_mb = excluded.job_memory_mb,
+                            takes_secrets = excluded.takes_secrets,
                             reported_at = excluded.reported_at
                         """)
                 .param("hostId", hostId)
@@ -228,6 +230,7 @@ class HostAgentReportService implements HostAgentReports {
                 .param("memory", machine.memoryMb())
                 .param("disk", machine.diskMb())
                 .param("jobMemory", machine.jobMemoryMb())
+                .param("takesSecrets", machine.takesSecrets())
                 .param("now", now)
                 .update();
     }

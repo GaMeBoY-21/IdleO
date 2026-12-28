@@ -3,9 +3,12 @@ package com.idleo.controlplane.identity.internal;
 import com.idleo.controlplane.IdGenerator;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +40,8 @@ class CliLogins {
 
     record Started(UUID id, String userCode, String pollToken, Instant expiresAt) {}
 
-    record Pending(UUID id, String deviceName, Instant expiresAt) {}
+    /** @param access what the command line asked to be able to do */
+    record Pending(UUID id, String deviceName, KeyAccess access, Instant expiresAt) {}
 
     sealed interface Approval {
         record Approved(Pending login) implements Approval {}
@@ -85,7 +89,7 @@ class CliLogins {
         this.clock = clock;
     }
 
-    Started start(String deviceName) {
+    Started start(String deviceName, KeyAccess access) {
         var now = Instant.now(clock);
         var expiresAt = now.plus(properties.cliLogin().ttl());
         var tokenBytes = new byte[32];
@@ -96,14 +100,15 @@ class CliLogins {
             var code = userCode();
             int inserted = jdbc.sql("""
                             insert into identity.cli_logins
-                                (id, user_code_hash, poll_token_hash, device_name, created_at, expires_at)
-                            values (:id, :code, :token, :device, :now, :expiresAt)
+                                (id, user_code_hash, poll_token_hash, device_name, scopes, created_at, expires_at)
+                            values (:id, :code, :token, :device, string_to_array(:scopes, ' '), :now, :expiresAt)
                             on conflict (user_code_hash) do nothing
                             """)
                     .param("id", id)
                     .param("code", hashCode(code))
                     .param("token", ApiKeySecrets.sha256(pollToken))
                     .param("device", deviceName)
+                    .param("scopes", access.kind() == KeyAccess.Kind.CUSTOM ? String.join(" ", access.codes()) : null)
                     .param("now", Timestamp.from(now))
                     .param("expiresAt", Timestamp.from(expiresAt))
                     .update();
@@ -116,7 +121,7 @@ class CliLogins {
     /** The login this code names, while it can still be approved. */
     Optional<Pending> findPending(String userCode) {
         return jdbc.sql("""
-                        select id, device_name, expires_at from identity.cli_logins
+                        select id, device_name, scopes, expires_at from identity.cli_logins
                         where user_code_hash = :code and approved_at is null and expires_at > :now
                         """)
                 .param("code", hashCode(userCode))
@@ -124,6 +129,7 @@ class CliLogins {
                 .query((rs, row) -> new Pending(
                         rs.getObject("id", UUID.class),
                         rs.getString("device_name"),
+                        access(rs),
                         rs.getTimestamp("expires_at").toInstant()))
                 .optional();
     }
@@ -174,7 +180,8 @@ class CliLogins {
             var created = keys.create(
                     login.approvedBy(),
                     "CLI on " + login.deviceName(),
-                    ApiKeyStore.Scope.FULL,
+                    login.access(),
+                    ApiKeyStore.Bounds.NONE,
                     ApiKeyStore.Via.CLI_LOGIN);
             if (created.isEmpty()) {
                 return new Redemption.TooManyKeys();
@@ -210,7 +217,7 @@ class CliLogins {
 
     private Optional<Row> lock(UUID id) {
         return jdbc.sql("""
-                        select id, poll_token_hash, device_name, expires_at, approved_by, redeemed_at
+                        select id, poll_token_hash, device_name, scopes, expires_at, approved_by, redeemed_at
                         from identity.cli_logins where id = :id for update
                         """)
                 .param("id", id)
@@ -218,6 +225,7 @@ class CliLogins {
                         rs.getObject("id", UUID.class),
                         rs.getBytes("poll_token_hash"),
                         rs.getString("device_name"),
+                        access(rs),
                         rs.getTimestamp("expires_at").toInstant(),
                         rs.getObject("approved_by", UUID.class),
                         rs.getTimestamp("redeemed_at") == null
@@ -226,16 +234,25 @@ class CliLogins {
                 .optional();
     }
 
+    /** What it asked for; one from before a command line said gets a full key, as it always did. */
+    private static KeyAccess access(ResultSet rs) throws SQLException {
+        var scopes = rs.getArray("scopes");
+        return scopes == null
+                ? KeyAccess.FULL
+                : KeyAccess.fromDb(KeyAccess.Kind.CUSTOM.dbValue(), List.of((String[]) scopes.getArray()));
+    }
+
     private record Row(
             UUID id,
             byte[] pollTokenHash,
             String deviceName,
+            KeyAccess access,
             Instant expiresAt,
             @Nullable UUID approvedBy,
             @Nullable Instant redeemedAt) {
 
         Pending pending() {
-            return new Pending(id, deviceName, expiresAt);
+            return new Pending(id, deviceName, access, expiresAt);
         }
     }
 }

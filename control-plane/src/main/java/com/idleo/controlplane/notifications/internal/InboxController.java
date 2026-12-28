@@ -2,6 +2,8 @@ package com.idleo.controlplane.notifications.internal;
 
 import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
@@ -69,6 +71,7 @@ class InboxController {
     record Unread(int unread) {}
 
     /** The person's messages, newest first, a page at a time. */
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping
     InboxPage list(
             @AuthenticationPrincipal CurrentUser user,
@@ -96,6 +99,7 @@ class InboxController {
      * person's up to and including {@code upTo}, the newest for "mark all read". Exactly one of the two. Messages
      * already read keep the time they were read.
      */
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping("/read")
     Unread read(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody ReadRequest request) {
         return markRead(store, user.id(), NotificationStore.Side.PERSON, request);

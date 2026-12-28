@@ -6,7 +6,10 @@ import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.ValkeyHints;
+import com.idleo.controlplane.identity.CallingKeys;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,6 +31,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -62,6 +66,7 @@ class MessagesController {
     private final Flags flags;
     private final IdempotentRequests idempotency;
     private final MessageStreams streams;
+    private final CallingKeys keys;
     private final MessageSeal seal;
     private final TransactionTemplate transactions;
     private final JsonMapper json;
@@ -77,7 +82,9 @@ class MessagesController {
             MessageStreams streams,
             MessageSeal seal,
             TransactionTemplate transactions,
-            JsonMapper json) {
+            JsonMapper json,
+            CallingKeys keys) {
+        this.keys = keys;
         this.conversations = conversations;
         this.views = views;
         this.threadViews = threadViews;
@@ -221,6 +228,7 @@ class MessagesController {
      * The caller's threads, the pinned first and then the most recently active; {@code archived} reads the archived ones
      * instead.
      */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/threads")
     MessageThreadList threads(
             @AuthenticationPrincipal CurrentUser user,
@@ -232,12 +240,14 @@ class MessagesController {
     }
 
     /** One thread, with the sessions between them. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/threads/{id}")
     MessageThread thread(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return threadViews.one(conversations.find(id, user.id()).orElseThrow(MessagesController::notFound));
     }
 
     /** The thread a session of the caller's belongs to: "Message the host" and "Message the renter". */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/sessions/{sessionId}")
     MessageThread forSession(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID sessionId) {
         return threadViews.one(
@@ -245,6 +255,7 @@ class MessagesController {
     }
 
     /** A page of the thread's messages, newest first; {@code before} is the last page's {@code nextCursor}. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/threads/{id}/messages")
     ThreadMessages messages(
             @AuthenticationPrincipal CurrentUser user,
@@ -265,6 +276,7 @@ class MessagesController {
      * {@code messages-restricted} (with {@code until}); 429 {@code too-many-messages}; 503 {@code paused} while the
      * {@code messages} switch is.
      */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/threads/{id}/messages")
     ResponseEntity<String> send(
             @AuthenticationPrincipal CurrentUser user,
@@ -328,6 +340,7 @@ class MessagesController {
     }
 
     /** Marks the thread read up to one of its messages; read positions never move back. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/threads/{id}/read")
     ResponseEntity<Void> markRead(
             @AuthenticationPrincipal CurrentUser user,
@@ -340,6 +353,7 @@ class MessagesController {
     }
 
     /** Blocks them: nothing more can be sent either way; both can still read what's there. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PutMapping("/threads/{id}/block")
     MessageThread block(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
@@ -351,6 +365,7 @@ class MessagesController {
     }
 
     /** Takes the caller's block away; theirs, if they blocked too, stays. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @DeleteMapping("/threads/{id}/block")
     MessageThread unblock(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         var mine = conversations.find(id, user.id()).orElseThrow(MessagesController::notFound);
@@ -363,6 +378,7 @@ class MessagesController {
      * Reports the thread, or one of their messages in it, with an Idempotency-Key: Trust &amp; Safety reads it within a
      * day. 409 {@code report-already-open} while the caller's last report of it waits.
      */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @PostMapping("/threads/{id}/reports")
     ResponseEntity<String> report(
             @AuthenticationPrincipal CurrentUser user,
@@ -378,12 +394,14 @@ class MessagesController {
     }
 
     /** The nav's count of unread messages. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping("/unread")
     UnreadMessages unread(@AuthenticationPrincipal CurrentUser user) {
         return new UnreadMessages(conversations.unreadTotal(user.id()));
     }
 
     /** The live view: the unread count, on connect and whenever anything in the caller's threads changes. */
+    @NeedsKeyScope(KeyScope.MESSAGES)
     @GetMapping(path = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @ApiResponse(
             responseCode = "200",
@@ -397,12 +415,14 @@ class MessagesController {
                     @Content(
                             mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
                             schema = @Schema(implementation = MessageStreams.MessagesEvent.class)))
-    ResponseEntity<SseEmitter> events(@AuthenticationPrincipal CurrentUser user) {
+    ResponseEntity<SseEmitter> events(@AuthenticationPrincipal CurrentUser user, Authentication authentication) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())
                 .header("X-Accel-Buffering", "no")
                 .contentType(MediaType.TEXT_EVENT_STREAM)
-                .body(streams.open(user.id()));
+                .body(streams.open(
+                        user.id(),
+                        keys.of(authentication).map(CallingKeys.CallingKey::id).orElse(null)));
     }
 
     private static ApiProblem notFound() {

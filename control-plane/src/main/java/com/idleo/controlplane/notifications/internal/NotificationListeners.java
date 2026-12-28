@@ -9,6 +9,8 @@ import com.idleo.controlplane.billing.TopUpConfirmed;
 import com.idleo.controlplane.billing.WeekEarned;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.AdminNoticed;
+import com.idleo.controlplane.identity.ApiKeyMade;
+import com.idleo.controlplane.identity.ApiKeyUnused;
 import com.idleo.controlplane.identity.NewDeviceSignedIn;
 import com.idleo.controlplane.identity.WayInChanged;
 import com.idleo.controlplane.images.ImageBlocked;
@@ -293,6 +295,26 @@ class NotificationListeners {
                 NotificationKind.NEW_DEVICE_SIGN_IN,
                 "new-device:" + event.signInId(),
                 messages.newDevice(event.device(), event.at()));
+    }
+
+    /** An API key made in Account (ADR 0088): once. */
+    @NoticeListener
+    void on(ApiKeyMade event) {
+        notifier.tell(
+                event.userId(),
+                NotificationKind.API_KEYS,
+                "api-key-made:" + event.keyId(),
+                messages.apiKeyMade(event.name(), event.at()));
+    }
+
+    /** An API key nobody has used for months (ADR 0088): once for each time it was last used. */
+    @NoticeListener
+    void on(ApiKeyUnused event) {
+        notifier.tell(
+                event.userId(),
+                NotificationKind.API_KEYS,
+                "api-key-unused:" + event.keyId() + ":" + event.since(),
+                messages.apiKeyUnused(event.name(), event.since()));
     }
 
     /** A way into the account added, removed or changed (ADR 0068): once each, to the verified email and in the app. */

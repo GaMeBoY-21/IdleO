@@ -24,6 +24,7 @@ public interface SessionRequests {
      *     image, the image itself, with a margin
      * @param image the renter's own image it runs (ADR 0042), checked; null for a template with its own
      * @param internet what the job reaches (ADR 0081): its mode, and the renter's sites as kept, lower-case ASCII
+     * @param secrets the renter's secrets the job gets, by name (ADR 0088)
      */
     record Checked(
             Template template,
@@ -35,12 +36,14 @@ public interface SessionRequests {
             List<Input> inputs,
             Map<String, String> env,
             CheckedImages.@Nullable Image image,
-            CreateSessionRequest.Internet internet) {
+            CreateSessionRequest.Internet internet,
+            List<CreateSessionRequest.SecretUse> secrets) {
 
         public Checked {
             params = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(params));
             presets = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(presets));
             inputs = List.copyOf(inputs);
+            secrets = List.copyOf(secrets);
         }
     }
 

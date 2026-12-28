@@ -82,7 +82,7 @@ class SessionsPersonalData implements PersonalData {
                                        error_code, price_paise_per_min, max_price_paise_per_min, max_spend_paise,
                                        max_runtime_seconds, vram_needed_mb, params, presets, internet,
                                        array_to_string(internet_sites, ' ') as internet_sites, picked_gpu,
-                                       picked_vram_mb, if_lost
+                                       picked_vram_mb, if_lost, secrets
                                 from sessions.sessions where renter_id = :user order by created_at
                                 """, params)),
                 new Part("sessions", "inputs", rows.list(jdbc, """
@@ -94,6 +94,10 @@ class SessionsPersonalData implements PersonalData {
                                 select e.session_id, e.from_state, e.to_state, e.reason, e.at
                                 from sessions.session_events e join sessions.sessions s on s.id = e.session_id
                                 where s.renter_id = :user order by e.at, e.id
+                                """, params)),
+                new Part("account", "jobSecrets", rows.list(jdbc, """
+                                select name, created_at, set_at, last_used_at from sessions.secrets
+                                where user_id = :user order by name
                                 """, params)),
                 new Part("files", "uploads", uploads(userId)),
                 new Part("files", "sessionFiles", sessionFiles(userId)));
@@ -156,7 +160,7 @@ class SessionsPersonalData implements PersonalData {
                         where renter_id = :user and state not in (:final)
                         """)
                 .param("user", userId)
-                .param("final", finalStates())
+                .param("final", SessionState.finalNames())
                 .query(Long.class)
                 .single();
         return live == 0
@@ -165,13 +169,6 @@ class SessionsPersonalData implements PersonalData {
                         "session-running",
                         "You have a session that hasn't ended. Stop it, or wait for it to finish.",
                         null));
-    }
-
-    private static List<String> finalStates() {
-        return java.util.Arrays.stream(SessionState.values())
-                .filter(state -> state.isFinal)
-                .map(Enum::name)
-                .toList();
     }
 
     @Override
@@ -219,17 +216,21 @@ class SessionsPersonalData implements PersonalData {
                                 delete from sessions.checkpoints
                                 where session_id in (select id from sessions.sessions where renter_id = :user)
                                 """).params(params).update();
+                jdbc.sql("delete from sessions.secrets where user_id = :user")
+                        .params(params)
+                        .update();
                 for (var session : sessions(userId)) {
                     commands.forget(session);
                 }
             }
             case DE_IDENTIFY -> {
                 // The columns are required, so emptied rather than nulled: no parameter, no preset, and a key that
-                // is only the session's own id. The sites the renter added go too.
+                // is only the session's own id. The sites the renter added and the names of
+                // their secrets go too.
                 jdbc.sql("""
                                 update sessions.sessions
                                 set params = '{}'::jsonb, presets = '{}'::jsonb, idempotency_key = id::text,
-                                    request_hash = '', internet_sites = null
+                                    request_hash = '', internet_sites = null, secrets = null
                                 where renter_id = :user and idempotency_key <> id::text
                                 """).param("user", userId).update();
                 // The owner's GPUs' own uuids, hardware ids, in the attempts their machines ran.

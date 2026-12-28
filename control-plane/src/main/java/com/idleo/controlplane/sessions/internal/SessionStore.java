@@ -4,6 +4,7 @@ import com.idleo.controlplane.HourlyPrice;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.sessions.AttemptLost;
+import com.idleo.controlplane.sessions.CreateSessionRequest.SecretUse;
 import com.idleo.controlplane.sessions.HostsIn;
 import com.idleo.controlplane.sessions.SessionEnded;
 import com.idleo.controlplane.sessions.SessionNeverRan;
@@ -93,9 +94,10 @@ class SessionStore {
             List<Input> inputs,
             @Nullable UUID imageId,
             JobInternet internet,
-            Choice choice) {
+            Choice choice,
+            List<SecretUse> secrets) {
 
-        /** A booking whose renter picked no laptop and chose nothing about losing it. */
+        /** A booking whose renter picked no laptop, chose nothing about losing it and named no secret. */
         Session(
                 UUID id,
                 UUID renterId,
@@ -156,13 +158,15 @@ class SessionStore {
                     inputs,
                     imageId,
                     internet,
-                    Choice.NONE);
+                    Choice.NONE,
+                    List.of());
         }
 
         Session {
             params = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(params));
             presets = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(presets));
             inputs = List.copyOf(inputs);
+            secrets = List.copyOf(secrets);
         }
 
         /** The uploads among its inputs. */
@@ -275,12 +279,13 @@ class SessionStore {
                              max_price_paise_per_min, max_price_per_hour, currency, price_paise_per_min,
                              max_spend_paise, max_runtime_seconds, idempotency_key, request_hash, state_changed_at,
                              version, created_at, params, presets, image_id, fx_quote_id, hosts_in, renter_country,
-                             internet, internet_sites, picked_host_id, picked_gpu, picked_vram_mb, if_lost)
+                             internet, internet_sites, picked_host_id, picked_gpu, picked_vram_mb, if_lost,
+                             secrets)
                         values (:id, :renterId, null, :type, :state, 1, :templateId, :image, :vram,
                                 :maxPerMinute, :maxPerHour, :currency, null, :maxSpend, :maxRuntime, :key, :hash, :now,
                                 0, :now, cast(:params as jsonb), cast(:presets as jsonb), :imageId, :quoteId, :hostsIn,
                                 :renterCountry, :internet, string_to_array(:internetSites, ' '),
-                                :pickedHost, :pickedGpu, :pickedVram, :ifLost)
+                                :pickedHost, :pickedGpu, :pickedVram, :ifLost, cast(:secrets as jsonb))
                         on conflict (renter_id, idempotency_key) do nothing
                         """)
                 .param("id", session.id())
@@ -310,6 +315,8 @@ class SessionStore {
                 .param("pickedGpu", session.choice().gpu())
                 .param("pickedVram", session.choice().vramMb())
                 .param("ifLost", session.choice().ifLost())
+                // The names, and whether each is a variable too: a value is only ever in sessions.secrets, sealed.
+                .param("secrets", session.secrets().isEmpty() ? null : PARAMS.writeValueAsString(session.secrets()))
                 .update();
         if (inserted == 1) {
             for (var input : session.inputs()) {
@@ -630,7 +637,19 @@ class SessionStore {
                         rs.getObject("picked_host_id", UUID.class),
                         rs.getString("picked_gpu"),
                         rs.getObject("picked_vram_mb", Integer.class),
-                        rs.getString("if_lost")));
+                        rs.getString("if_lost")),
+                secrets(rs.getString("secrets")));
+    }
+
+    private static List<SecretUse> secrets(@Nullable String json) {
+        var secrets = new java.util.ArrayList<SecretUse>();
+        if (json != null) {
+            for (var secret : PARAMS.readTree(json)) {
+                secrets.add(new SecretUse(
+                        secret.get("name").asString(), secret.get("variable").asBoolean()));
+            }
+        }
+        return secrets;
     }
 
     private static JobInternet internet(ResultSet rs) throws SQLException {

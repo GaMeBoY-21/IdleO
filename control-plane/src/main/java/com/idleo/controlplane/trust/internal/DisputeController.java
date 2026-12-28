@@ -4,6 +4,8 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -87,6 +89,7 @@ class DisputeController {
      * that, {@code report-already-open} while the session has a report we haven't resolved, and {@code
      * report-already-made} once it has: a session is reported once.
      */
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping
     @ApiResponse(
             responseCode = "201",
@@ -129,6 +132,7 @@ class DisputeController {
     }
 
     /** The renter's reports, newest first; {@code session} keeps one session's. */
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping
     DisputePage list(
             @AuthenticationPrincipal CurrentUser user,
@@ -145,6 +149,7 @@ class DisputeController {
                 rows.size() > limit ? cursorAfter(page.getLast().id()) : null);
     }
 
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping("/{id}")
     DisputeResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return disputes.find(id)

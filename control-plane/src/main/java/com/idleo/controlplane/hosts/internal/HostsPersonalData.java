@@ -73,7 +73,7 @@ class HostsPersonalData implements PersonalData {
                                 """, params)),
                 new Part("hosting", "computer", rows.list(jdbc, """
                                 select m.host_id, m.cpu_name, m.cpu_cores, m.memory_mb, m.disk_mb, m.job_memory_mb,
-                                       m.reported_at
+                                       m.takes_secrets, m.reported_at
                                 from hosts.machines m join hosts.hosts h on h.id = m.host_id
                                 where h.owner_user_id = :user order by m.reported_at
                                 """, params)),

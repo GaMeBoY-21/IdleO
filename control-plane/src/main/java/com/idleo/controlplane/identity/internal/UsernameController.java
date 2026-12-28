@@ -6,6 +6,7 @@ import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
 import com.idleo.controlplane.identity.FreshSignIn;
+import com.idleo.controlplane.identity.OpenToAnyKey;
 import com.idleo.controlplane.identity.OpenToWaitingUsers;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -91,6 +92,7 @@ class UsernameController {
      * ({@code limits.username-checks-per-minute} and {@code -per-hour}), so names can't be listed by guessing.
      */
     @OpenToWaitingUsers
+    @OpenToAnyKey
     @GetMapping("/v1/usernames/{name}/availability")
     UsernameAvailability availability(@AuthenticationPrincipal CurrentUser user, @PathVariable String name) {
         return UsernameAvailability.of(usernames.availability(user.id(), name));

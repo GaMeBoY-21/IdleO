@@ -2,6 +2,8 @@ package com.idleo.controlplane.sessions.internal;
 
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.OpenToHeldAccounts;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -160,6 +162,7 @@ class UploadController {
     /** {@code purpose} appeal makes it a file for an appeal: the one upload a suspended account may make (ADR 0053). */
     @RequiresAcceptedTerms
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.FILES_WRITE)
     @PostMapping
     @ApiResponse(
             responseCode = "201",
@@ -193,6 +196,7 @@ class UploadController {
     }
 
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.FILES_WRITE)
     @PostMapping("/{id}/part-urls")
     UploadPartLinks partUrls(
             @AuthenticationPrincipal CurrentUser user,
@@ -208,6 +212,7 @@ class UploadController {
     }
 
     @OpenToHeldAccounts
+    @NeedsKeyScope(KeyScope.FILES_WRITE)
     @PostMapping("/{id}/complete")
     UploadDetail complete(
             @AuthenticationPrincipal CurrentUser user,
@@ -227,6 +232,7 @@ class UploadController {
     }
 
     /** My files: the renter's pending and ready uploads, newest first. */
+    @NeedsKeyScope(KeyScope.FILES_READ)
     @GetMapping
     UploadList list(
             @AuthenticationPrincipal CurrentUser user,
@@ -240,11 +246,13 @@ class UploadController {
                 rows.size() > size ? Cursors.ofId(page.getLast().id()) : null);
     }
 
+    @NeedsKeyScope(KeyScope.FILES_READ)
     @GetMapping("/{id}")
     UploadDetail get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return detail(uploads.owned(user.id(), id));
     }
 
+    @NeedsKeyScope(KeyScope.FILES_WRITE)
     @DeleteMapping("/{id}")
     @ApiResponse(responseCode = "204", description = "Deleted, or already gone")
     ResponseEntity<Void> delete(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {

@@ -5,6 +5,8 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.billing.EarningDetails;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -120,6 +122,7 @@ class OwnerEarningsController {
 
     static final int WEEKS = 8;
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/v1/earnings")
     OwnerEarnings get(
             @AuthenticationPrincipal CurrentUser user,

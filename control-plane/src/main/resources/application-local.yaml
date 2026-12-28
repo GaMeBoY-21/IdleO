@@ -84,6 +84,9 @@ images:
 # Object storage: MinIO from compose.yaml (ADR 0016). A fixed port, because the
 # grants agents get and renters' download links carry this endpoint.
 sessions:
+  # Secrets for jobs (ADR 0088): sealed under a key scripts/dev-ca.sh makes beside the others.
+  secrets:
+    seal-key: file:../private/dev-ca/job-secrets.key
   storage:
     provider: minio
     endpoint: http://localhost:${LOCAL_STORAGE_PORT:9100}

@@ -4,6 +4,8 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.hosts.HostOwners;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -65,6 +67,7 @@ class HostSessionsController {
     record HostSessionPage(
             List<HostSession> sessions, @Nullable String nextCursor) {}
 
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping("/v1/hosts/{hostId}/sessions")
     HostSessionPage list(
             @AuthenticationPrincipal CurrentUser user,

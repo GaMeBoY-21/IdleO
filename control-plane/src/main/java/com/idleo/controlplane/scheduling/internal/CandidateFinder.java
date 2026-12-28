@@ -89,7 +89,8 @@ class CandidateFinder {
                         request.vramNeededMb(),
                         request.diskNeededMb(),
                         request.spec().getMemoryMb(),
-                        request.cudaNeeded()),
+                        request.cudaNeeded(),
+                        request.secrets()),
                 request.terms(),
                 request.renterId(),
                 blocks.of(request.renterId()));

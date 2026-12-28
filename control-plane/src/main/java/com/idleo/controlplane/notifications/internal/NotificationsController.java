@@ -4,6 +4,8 @@ import com.idleo.controlplane.ApiProblem;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.BrowserSignInOnly;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -52,6 +54,7 @@ class NotificationsController {
 
     record ReplaceRequest(@NotNull @Size(max = 50) List<@Valid @NotNull KindChoice> items) {}
 
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping
     NotificationChoices get(@AuthenticationPrincipal CurrentUser user) {
         return view(preferences.read(user.id()));

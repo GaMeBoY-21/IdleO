@@ -31,6 +31,8 @@ import org.springframework.stereotype.Component;
  *   <li>What the job reaches on the internet (ADR 0081): {@code packages} or {@code none}, and with {@code packages} up to
  *       {@link InternetSites#MOST_ADDED} sites the renter adds, each a site's name or {@code *.} and one level, never an
  *       address or a whole public suffix ({@code site-not-allowed}, naming {@code internet.sites[i]}).
+ *   <li>No parameter holds what looks like a token ({@link PastedTokens}), and each secret named is the renter's own
+ *       ({@link JobSecrets#check}).
  *   <li>A template that runs the renter's own image (ADR 0042) needs {@code imageId}: one of theirs, checked and not
  *       blocked ({@link CheckedImages#forBooking}); any other template takes none. A command typed for an image without
  *       {@code /bin/sh} is refused, since it couldn't run.
@@ -45,6 +47,7 @@ class SessionRequestChecks implements SessionRequests {
     private final SessionStorage storage;
     private final CheckedImages images;
     private final StorageFreeTier freeTier;
+    private final JobSecrets secrets;
 
     SessionRequestChecks(
             TemplateCatalog catalog,
@@ -52,7 +55,9 @@ class SessionRequestChecks implements SessionRequests {
             UploadFileStore files,
             SessionStorage storage,
             CheckedImages images,
-            StorageFreeTier freeTier) {
+            StorageFreeTier freeTier,
+            JobSecrets secrets) {
+        this.secrets = secrets;
         this.catalog = catalog;
         this.uploads = uploads;
         this.files = files;
@@ -90,6 +95,7 @@ class SessionRequestChecks implements SessionRequests {
         }
         var presets = SessionPresets.resolve(template, request.presets());
         var params = SessionParams.resolve(template, request.params(), SessionPresets.values(template, presets));
+        PastedTokens.refuse(params);
         var env = SessionParams.env(
                 params,
                 inputs.stream()
@@ -105,7 +111,21 @@ class SessionRequestChecks implements SessionRequests {
         int disk = SessionDisk.neededMb(
                 template, inputs.stream().mapToLong(Input::uploadBytes).sum() + imageBytes);
         return new Checked(
-                template, vram, disk, maxRuntime, params, presets, inputs, env, image, internet(request.internet()));
+                template,
+                vram,
+                disk,
+                maxRuntime,
+                params,
+                presets,
+                inputs,
+                env,
+                image,
+                internet(request.internet()),
+                secrets.check(
+                        renterId,
+                        request.secrets(),
+                        // Only an image left to run its own entrypoint has no command of ours to set a variable from.
+                        !template.ownImage() || OwnImageJobs.command(params) != null));
     }
 
     /** What the job reaches, checked: the default list unless the renter chose none, and their sites as kept. */

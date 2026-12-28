@@ -4,6 +4,8 @@ import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.RoundAmounts;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.images.CheckedImages;
 import com.idleo.controlplane.sessions.Service;
 import com.idleo.controlplane.sessions.Template;
@@ -143,6 +145,7 @@ class TemplateController {
     /** @param services the services that have at least one template, in the catalog's order */
     record TemplateList(List<ServiceResponse> services, List<TemplateResponse> templates) {}
 
+    @NeedsKeyScope(KeyScope.GPU_READ)
     @GetMapping
     TemplateList list(@AuthenticationPrincipal CurrentUser user) {
         var currency = profiles.of(user.id()).currency();

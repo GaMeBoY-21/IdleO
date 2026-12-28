@@ -1,5 +1,6 @@
 package com.idleo.controlplane.identity.internal;
 
+import com.idleo.controlplane.SignedOutCalls;
 import com.idleo.controlplane.identity.SecurityLog;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Configuration;
@@ -17,13 +18,16 @@ class AccessRulesConfiguration implements WebMvcConfigurer {
     private final SecurityLog security;
     private final UserSides sides;
     private final UsernameGate usernames;
+    private final SignedOutCalls signedOut;
 
     AccessRulesConfiguration(
             NoticeAcceptances notices,
             IdentityProperties properties,
             SecurityLog security,
             UserSides sides,
-            UsernameGate usernames) {
+            UsernameGate usernames,
+            SignedOutCalls signedOut) {
+        this.signedOut = signedOut;
         this.usernames = usernames;
         this.sides = sides;
         this.notices = notices;
@@ -33,7 +37,7 @@ class AccessRulesConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new AccessRules(notices, properties.webAppUrl(), security, sides, usernames))
+        registry.addInterceptor(new AccessRules(notices, properties.webAppUrl(), security, sides, usernames, signedOut))
                 .order(Ordered.HIGHEST_PRECEDENCE);
     }
 }

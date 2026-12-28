@@ -5,6 +5,8 @@ import com.idleo.controlplane.Flag;
 import com.idleo.controlplane.Flags;
 import com.idleo.controlplane.Problem;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -96,6 +98,7 @@ class RatingController {
             boolean dismissed,
             boolean paused) {}
 
+    @NeedsKeyScope(KeyScope.SESSION_READ)
     @GetMapping
     SessionRating get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return ratings.standing(user.id(), id).map(this::view).orElseThrow(RatingController::notFound);
@@ -105,6 +108,7 @@ class RatingController {
      * Rates the session, or changes its rating. 409 {@code session-not-rateable} if it didn't run for a minute, {@code
      * rating-closed} once the 7 days have passed; 422 on {@code tags} for an unknown tag or one of the other kind.
      */
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping
     SessionRating rate(
             @AuthenticationPrincipal CurrentUser user,
@@ -138,6 +142,7 @@ class RatingController {
     }
 
     /** "Not now": the app stops asking for this session's rating, on every device, and no reminder is sent. */
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping("/dismiss")
     ResponseEntity<Void> dismiss(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         flags.require(Flag.RATINGS);

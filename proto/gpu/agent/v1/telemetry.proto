@@ -56,6 +56,10 @@ message MachineInfo {
   // agent declines an offer that needs more. Zero when it isn't known, which
   // means no limit.
   uint32 job_memory_mb = 5;
+  // The agent gives a job the renter's secrets (Credentials.secrets). False
+  // from an older one, which would start the job without them: a session that
+  // needs a secret is never offered to it.
+  bool takes_job_secrets = 6;
 }
 
 // One GPU's readings at heartbeat time.

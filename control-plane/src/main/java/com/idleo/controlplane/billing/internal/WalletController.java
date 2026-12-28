@@ -4,6 +4,8 @@ import com.idleo.controlplane.AccountProfiles;
 import com.idleo.controlplane.ExchangeRates;
 import com.idleo.controlplane.RoundAmounts;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -56,6 +58,7 @@ class WalletController {
             String currency,
             List<Long> packs) {}
 
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping
     WalletResponse get(@AuthenticationPrincipal CurrentUser user) {
         var currency = profiles.of(user.id()).currency();
@@ -97,6 +100,7 @@ class WalletController {
     }
 
     /** Newest first. {@code cursor} is the previous page's {@code nextCursor}, opaque to clients. */
+    @NeedsKeyScope(KeyScope.BILLING_READ)
     @GetMapping("/transactions")
     LedgerPages.HistoryPage transactions(
             @AuthenticationPrincipal CurrentUser user,

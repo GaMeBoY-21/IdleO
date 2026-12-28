@@ -7,6 +7,8 @@ import com.idleo.controlplane.Markets;
 import com.idleo.controlplane.billing.CreditReservations;
 import com.idleo.controlplane.hosts.SchedulableHosts;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.sessions.CreateSessionRequest;
 import com.idleo.controlplane.sessions.GpuNeeds;
 import com.idleo.controlplane.sessions.PickedGpus;
@@ -125,6 +127,7 @@ class QuoteController {
             @Nullable QuoteConversion conversion,
             List<String> gpuModels) {}
 
+    @NeedsKeyScope(KeyScope.SESSION_WRITE)
     @PostMapping
     QuoteResponse create(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody CreateSessionRequest request) {
         var checked = requests.check(user.id(), request, true);

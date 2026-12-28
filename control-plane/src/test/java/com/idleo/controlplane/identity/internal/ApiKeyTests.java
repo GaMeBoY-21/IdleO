@@ -3,7 +3,6 @@ package com.idleo.controlplane.identity.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -156,10 +155,7 @@ class ApiKeyTests {
 
         mvc.perform(as(get("/v1/wallet"), key)).andExpect(status().isOk());
         mvc.perform(as(get("/v1/api-keys"), key)).andExpect(status().isOk());
-        mvc.perform(as(patch("/v1/me"), key)
-                        .header("If-Match", "\"0\"")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"displayName\":\"x\"}"))
+        mvc.perform(as(delete("/v1/gpu-wait"), key))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("/problems/api-key-read-only"));
         var other = create("other", "full").get("id").asString();

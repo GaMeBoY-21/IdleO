@@ -75,7 +75,8 @@ class SessionBookingService implements SessionBookings {
                                 terms(session),
                                 jobs.image(session)
                                         .map(CheckedImages.Image::cudaNeeded)
-                                        .orElse(null))));
+                                        .orElse(null),
+                                !session.secrets().isEmpty())));
     }
 
     /** As the booking locked them, whatever rates do meanwhile: a session matched again converts as it first did. */

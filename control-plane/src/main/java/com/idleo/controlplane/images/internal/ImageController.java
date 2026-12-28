@@ -2,6 +2,8 @@ package com.idleo.controlplane.images.internal;
 
 import com.idleo.controlplane.IdempotentRequests;
 import com.idleo.controlplane.identity.CurrentUser;
+import com.idleo.controlplane.identity.KeyScope;
+import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
 import com.idleo.controlplane.identity.RequiresUnlocked;
 import com.idleo.controlplane.identity.Side;
@@ -184,6 +186,7 @@ class ImageController {
      */
     @RequiresAcceptedTerms
     @RequiresUnlocked(Side.RENTING)
+    @NeedsKeyScope(KeyScope.IMAGES_WRITE)
     @PostMapping
     @ApiResponse(
             responseCode = "201",
@@ -205,6 +208,7 @@ class ImageController {
         });
     }
 
+    @NeedsKeyScope(KeyScope.IMAGES_READ)
     @GetMapping
     ImageList mine(@AuthenticationPrincipal CurrentUser user) {
         return new ImageList(
@@ -215,11 +219,13 @@ class ImageController {
                 properties.platform());
     }
 
+    @NeedsKeyScope(KeyScope.IMAGES_READ)
     @GetMapping("/{id}")
     ImageResponse one(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         return view(service.own(user.id(), id));
     }
 
+    @NeedsKeyScope(KeyScope.IMAGES_READ)
     @GetMapping("/{id}/vulnerabilities")
     VulnerabilityList vulnerabilities(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         var row = service.own(user.id(), id);
@@ -235,6 +241,7 @@ class ImageController {
     }
 
     /** Removes the renter's image, and its token unless another image of theirs uses it: 204. */
+    @NeedsKeyScope(KeyScope.IMAGES_WRITE)
     @DeleteMapping("/{id}")
     ResponseEntity<Void> remove(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
         service.remove(user.id(), id);

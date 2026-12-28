@@ -117,7 +117,8 @@ class IdentityPersonalData implements PersonalData {
                         "apiKeys",
                         rows.list(
                                 jdbc,
-                                "select name, scope, display_prefix, created_via, created_at, last_used_at, revoked_at"
+                                "select name, scope, scopes, display_prefix, created_via, created_at, last_used_at,"
+                                        + " last_used_country, expires_at, month_limit, month_limit_currency, revoked_at"
                                         + " from identity.api_keys where user_id = :user order by created_at",
                                 params)),
                 new Part(

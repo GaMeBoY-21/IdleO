@@ -258,13 +258,26 @@ public enum Problem {
             "browser-sign-in-required",
             HttpStatus.FORBIDDEN,
             "Sign in with a browser for this",
-            "API keys can't manage keys, approve a CLI sign-in, add, remove or price a laptop, issue its enrolment "
-                    + "code or change notification choices. Do it in the web app, signed in."),
+            "No API key, whatever its scopes, can make keys or approve a CLI sign-in; change the account, its ways of "
+                    + "signing in, its secrets or its notification choices; accept terms; add, remove or price a "
+                    + "laptop; add credit or ask for it back; or reach payout details or the account's exported data. "
+                    + "Do it in the web app, signed in."),
     API_KEY_READ_ONLY(
             "api-key-read-only",
             HttpStatus.FORBIDDEN,
             "This key can only read",
             "A read key can only make GET requests (and revoke itself). Use a full key to change anything."),
+    API_KEY_SCOPE(
+            "api-key-scope",
+            HttpStatus.FORBIDDEN,
+            "This key wasn't made for that",
+            "The key doesn't have the scope this call needs, which `detail` names. Make a key that has it on Account."),
+    KEY_LIMIT_REACHED(
+            "key-limit-reached",
+            HttpStatus.CONFLICT,
+            "Over this key's monthly limit",
+            "The booking could cost more than the key has left of its monthly limit. A session that hasn't settled counts "
+                    + "as the most it may cost. Book with a lower maximum spend, or with another key."),
     ACCESS_DENIED("access-denied", HttpStatus.FORBIDDEN, "Access denied", "The caller may not do this."),
     NOT_FOUND(
             "not-found",
@@ -464,6 +477,29 @@ public enum Problem {
             "A site added to what the job reaches isn't one it may be given (ADR 0081): an address, a name no public "
                     + "site has, a wildcard deeper than one level or over a whole public suffix, more than 10 sites, or "
                     + "any site with no internet. The detail and the field say which."),
+    TOKEN_IN_PARAMETER(
+            "token-in-parameter",
+            HttpStatus.BAD_REQUEST,
+            "That looks like a token",
+            "A parameter or the command holds what looks like a token (Hugging Face, GitHub, AWS, OpenAI and others). "
+                    + "Parameters are kept and shown with the session. Take it out, save it on Account, Secrets, and name "
+                    + "it in the booking's `secrets`."),
+    SECRETS_UNAVAILABLE(
+            "secrets-unavailable",
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "Secrets can't be saved yet",
+            "Saving secrets isn't switched on here yet. Nothing was kept."),
+    TOO_MANY_SECRETS(
+            "too-many-secrets",
+            HttpStatus.CONFLICT,
+            "Too many secrets",
+            "The account keeps as many secrets as it may. Delete one that's no longer used."),
+    SECRET_IN_USE(
+            "secret-in-use",
+            HttpStatus.CONFLICT,
+            "A session is using this secret",
+            "A session that hasn't ended names this secret. Stop the session first; to stop the token itself at once, revoke "
+                    + "it where it was made."),
     INPUT_NOT_USABLE(
             "input-not-usable",
             HttpStatus.UNPROCESSABLE_CONTENT,
