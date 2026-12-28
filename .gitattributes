@@ -8,3 +8,5 @@ Dockerfile text eol=lf
 mvnw text eol=lf
 *.cmd text eol=crlf
 api/install-reasons.json text eol=lf
+# The bytes are what was signed: never converted.
+docs/site/releases/** -text

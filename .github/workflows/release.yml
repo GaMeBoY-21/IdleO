@@ -1,12 +1,14 @@
 name: release
 
-# Run by hand, after scripts/release/publish.sh has published a real release from the product owner's machine. It holds no
-# key and no upload credential, and it does not build or sign anything: it reads the public release feed, checks the signed
-# manifest with the committed release key and every file against the manifest's SHA-256, and then, on GitHub:
+# Run by hand, after scripts/release/publish.sh has published a real release from the product owner's machine and its
+# record (docs/site/releases/<version>/) is pushed to main. It holds no key and no upload credential, and it does not build
+# or sign anything: it reads the public release feed, checks the signed manifest with the committed release key, every file
+# against the manifest's SHA-256 and against the record the website shows (ADR 0094), and then, on GitHub:
 #   - makes a build provenance attestation (actions/attest-build-provenance) for the setup program, the app zip, each
 #     program inside it and the Linux image's tarball, so `gh attestation verify FILE --repo OWNER/REPO` shows which
 #     workflow run and commit vouched for those exact bytes;
-#   - attaches the CycloneDX bills of materials publish.sh wrote (and the signed manifest) to a GitHub release.
+#   - makes the GitHub release from the record: its notes, signed manifest and SHA256SUMS, with the CycloneDX bills of
+#     materials publish.sh wrote.
 # The feed's address is the repository variable IDLEO_RELEASE_FEED_URL (the bucket's public address, no trailing slash).
 on:
   workflow_dispatch:
@@ -83,6 +85,12 @@ jobs:
           mkdir -p programs
           unzip -q -o "files/idleo-app-$VERSION.zip" '*.exe' -d programs
           ls -l programs files
+      - name: Check the files are the ones the website lists
+        run: |
+          record="docs/site/releases/$VERSION"
+          (cd agent && cargo run --quiet --locked -p release --bin idleo-release -- verify \
+            --public release-keys/release.pub "../$record/latest.json")
+          scripts/release/release-page.py check --folder "$record" --manifest feed/latest.json files programs
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -92,8 +100,10 @@ jobs:
             programs/*.exe
       - name: Make the GitHub release
         run: |
-          cp feed/latest.json feed/latest.json.sig files/
+          record="docs/site/releases/$VERSION"
+          { cat "$record/notes.md"
+            printf '\nThe files are on the release feed; SHA256SUMS lists each one, as the website does. GitHub has a build provenance attestation for each (gh attestation verify FILE --repo %s).\n' "$GITHUB_REPOSITORY"
+          } >notes.md
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "IdleO $VERSION" \
-            --notes "The Windows app $VERSION and the Linux image it ships with. The files are on the release feed; this release holds their signed manifest and CycloneDX bills of materials, and GitHub has a build provenance attestation for each file (gh attestation verify FILE --repo $GITHUB_REPOSITORY)." \
-            files/latest.json files/latest.json.sig files/*.cdx.json
+            --title "IdleO $VERSION" --notes-file notes.md \
+            "$record/latest.json" "$record/latest.json.sig" "$record/SHA256SUMS" files/*.cdx.json

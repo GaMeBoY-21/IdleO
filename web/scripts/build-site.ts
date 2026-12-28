@@ -14,7 +14,14 @@ import { contentSecurityPolicy, securityHeaders } from "../src/security/headers.
 import { securityTxt } from "../src/security/security-txt.ts";
 import { securityContact } from "./domain.ts";
 import type { PageDef, SiteContext } from "../src/site/context.ts";
-import { OLD_LANDING, LANDING, SECURITY, type EntryLinks } from "../src/site/paths.ts";
+import {
+  OLD_LANDING,
+  LANDING,
+  RELEASE_KEY,
+  releasePath,
+  SECURITY,
+  type EntryLinks,
+} from "../src/site/paths.ts";
 import { writePagesConfig } from "./pages-config.ts";
 import { siteContext } from "./site/context.ts";
 import { languages, wordsOf } from "./words-plugin.ts";
@@ -229,6 +236,15 @@ for (const language of spoken) {
   }
 }
 speak({});
+// Each release's signed list, to download and check, and the key that signs them (ADR 0094).
+mkdirSync(`${dist}releases`, { recursive: true });
+writeFileSync(`${dist}${RELEASE_KEY}`, context.releaseKey);
+for (const release of context.releases) {
+  const at = `${dist}${releasePath(release.version)}`;
+  writeFileSync(`${at}latest.json`, Buffer.from(release.manifest, "base64"));
+  writeFileSync(`${at}latest.json.sig`, `${release.signature}\n`);
+  writeFileSync(`${at}SHA256SUMS`, release.files.map((file) => `${file.sha256}  ${file.name}\n`).join(""));
+}
 // A path the website doesn't have (served with a 404).
 writeFileSync(
   `${dist}404.html`,

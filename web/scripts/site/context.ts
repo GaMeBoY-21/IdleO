@@ -8,6 +8,7 @@ import { loadServices, workedExamples } from "./catalog.ts";
 import { buildDocs } from "./docs.ts";
 import { legalPages } from "./legal.ts";
 import { typicalPrices } from "./prices.ts";
+import { releaseKey, releases } from "./releases.ts";
 
 export const repository = (path: string): string =>
   fileURLToPath(new URL(`../../../${path}`, import.meta.url));
@@ -31,5 +32,7 @@ export function siteContext(apiUrl: string | undefined, appUrl: string, hostUrl:
       appUrl,
     }),
     legal: legalPages(repository("docs/site/legal")),
+    releases: releases(repository("docs/site/releases"), repository("agent/release-keys/release.pub")),
+    releaseKey: releaseKey(repository("agent/release-keys/release.pub")),
   };
 }

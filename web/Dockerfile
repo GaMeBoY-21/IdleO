@@ -41,6 +41,8 @@ COPY locales /src/locales
 # The price table the public pages render as "typical" (web/scripts/site/prices.ts).
 COPY control-plane/src/main/resources/application.yaml /src/control-plane/src/main/resources/application.yaml
 COPY docs/site /src/docs/site
+# The release key the website checks each release's record with (web/scripts/site/releases.ts).
+COPY agent/release-keys/release.pub /src/agent/release-keys/release.pub
 COPY deploy/domain.env /src/deploy/domain.env
 COPY web ./
 RUN pnpm build && pnpm build:site \

@@ -16,6 +16,7 @@ import {
   REFUNDS,
   RENT,
   SDK,
+  RELEASES,
   SECURITY,
   TERMS,
   type EntryLinks,
@@ -53,6 +54,7 @@ const FOOTER = [
     title: "Help",
     links: [
       { href: FAQ, label: "FAQ" },
+      { href: RELEASES, label: "Releases" },
       { href: CONTACT, label: "Contact" },
       { href: SECURITY, label: "Security" },
     ],

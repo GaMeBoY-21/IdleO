@@ -25,6 +25,10 @@ export const REFUNDS = "/refunds/";
 export const CONTACT = "/contact/";
 /** How to report a security problem, and what we do with a report (security.txt's Policy). */
 export const SECURITY = "/security/";
+/** The Windows app's releases and their hashes (ADR 0094), and the key that signs their lists. */
+export const RELEASES = "/releases/";
+export const RELEASE_KEY = `${RELEASES}release-key.pem`;
+export const releasePath = (version: string): string => `${RELEASES}${version}/`;
 /** The setup app's "Show me how" pages, one per laptop maker: `/help/virtualization/<maker>/`. */
 export const HELP_VIRTUALIZATION = "/help/virtualization/";
 /** Where the landing page used to be, before the website had its own address: it answers with a redirect to `/`. */

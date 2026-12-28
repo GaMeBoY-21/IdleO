@@ -44,7 +44,15 @@ What you can do: keep Windows and the NVIDIA driver up to date, and don't host o
 3. The app opens a page in your browser: **Link this laptop to your account?** It shows your laptop as the app described it. Check that it is yours, give it a name, look at the price (already filled in from what others with your GPU charge, and yours to change) and press **Approve and start earning**. There is no code to copy.
 4. New laptops are checked before they go live; an operator activates yours once it has passed, and its page shows it live.
 
-During the invited pilot, Windows may say "Windows protected your PC" about an unknown publisher, because the app isn't signed with a publisher's certificate yet: if we invited you, press **More info**, then **Run anyway**.
+### Windows will warn you: check the file first
+
+The app isn't signed with a publisher's certificate yet, so Windows doesn't know who made it and may say **Windows protected your PC**. Hosting is by invite, so only go on if we invited you:
+
+1. Before you open the file, open PowerShell and run `Get-FileHash $HOME\Downloads\{{product}}-Setup.exe`.
+2. Compare the result with the SHA-256 for {{product}}-Setup.exe on the [releases page](/releases/).
+3. If they match, open it, press **More info**, then **Run anyway**. If they don't, delete the file and tell us.
+
+Once the app is signed, Windows may still warn about the first releases, until enough people have downloaded them. The same check works then.
 
 A developer can link a laptop from a terminal with `idleo-agent link`, which opens the same page.
 

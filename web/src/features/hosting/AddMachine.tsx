@@ -119,10 +119,14 @@ export function AddMachine() {
                 {/* Until the app is signed with a publisher's certificate (docs/runbooks/going-online.md, "The Windows app"). */}
                 {index === 1 && (
                   <p className="max-w-prose text-small text-ink-subtle">
-                    Windows will say it protected your PC: choose{" "}
-                    <span className="font-semibold text-ink">More info</span>, then{" "}
-                    <span className="font-semibold text-ink">Run anyway</span>. It says so because the app
-                    isn&apos;t signed with a publisher&apos;s certificate yet.
+                    Windows will say it protected your PC, because the app isn&apos;t signed with a
+                    publisher&apos;s certificate yet. Check the file first: its SHA-256 (
+                    <code className="text-ink">Get-FileHash</code> in PowerShell) must match the one on{" "}
+                    <a href={`${config.siteUrl}/releases/`} className="text-ink underline">
+                      our releases page
+                    </a>
+                    . Then choose <span className="font-semibold text-ink">More info</span> and{" "}
+                    <span className="font-semibold text-ink">Run anyway</span>.
                   </p>
                 )}
               </div>

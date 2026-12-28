@@ -53,6 +53,20 @@ export interface LegalPage {
   html: string | null;
 }
 
+/** One published release of the Windows app (ADR 0094, docs/site/releases/). */
+export interface Release {
+  version: string;
+  /** The day it was first published, "2027-01-04". */
+  released: string;
+  /** The page's text: what changed, the files' hashes and how to check them. */
+  html: string;
+  /** Every file of it and its SHA-256, the programs inside the zip included. */
+  files: { name: string; sha256: string }[];
+  /** The signed manifest's exact bytes, in base64, and its signature. */
+  manifest: string;
+  signature: string;
+}
+
 /** Everything a build knows that the pages need (scripts/build-site.ts makes it). */
 export interface SiteContext {
   /** The product's API origin, for the pages that ask it for live prices; null if the build has none. */
@@ -66,6 +80,9 @@ export interface SiteContext {
   typical: Record<number, HourlyRange>;
   docs: DocPage[];
   legal: LegalPage[];
+  releases: Release[];
+  /** The release key, as a PEM file. */
+  releaseKey: string;
 }
 
 /** What a page needs the document around it to say and load. */

@@ -10,6 +10,7 @@ import { Gpus } from "./pages/Gpus";
 import { Landing } from "./pages/Landing";
 import { Legal, LEGAL_DESCRIPTIONS, LEGAL_TITLES } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
+import { ReleasePage, Releases } from "./pages/Releases";
 import { Rent } from "./pages/Rent";
 import { Contact } from "./pages/Contact";
 import { Security } from "./pages/Security";
@@ -21,6 +22,8 @@ import {
   HELP_VIRTUALIZATION,
   LANDING,
   PRICING,
+  releasePath,
+  RELEASES,
   RENT,
   SECURITY,
 } from "./paths";
@@ -120,7 +123,23 @@ export function pages(context: SiteContext): PageDef[] {
     body: <Legal page={page} pages={context.legal} apiUrl={context.apiUrl} />,
     islands: ["reading" as const, ...(page.page === "privacy" ? ["grievance" as const] : [])],
   }));
-  return [...base, ...legal, ...docs, ...help];
+  const releases = [
+    {
+      path: RELEASES,
+      title: `Releases · ${brand.name}`,
+      description: `Every release of the ${brand.name} app for Windows, with the SHA-256 of each file.`,
+      body: <Releases releases={context.releases} />,
+      islands: ["reading" as const],
+    },
+    ...context.releases.map((release) => ({
+      path: releasePath(release.version),
+      title: `Version ${release.version} · ${brand.name}`,
+      description: `What changed in version ${release.version}, its files' SHA-256 and how to check them.`,
+      body: <ReleasePage release={release} releases={context.releases} />,
+      islands: ["reading" as const],
+    })),
+  ];
+  return [...base, ...releases, ...legal, ...docs, ...help];
 }
 
 /** One page's body as HTML inside the shared frame. */

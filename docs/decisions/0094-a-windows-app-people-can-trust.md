@@ -41,6 +41,12 @@ The server holds no key that changes a program, so a broken-into server can offe
 
 What this doesn't close: a program the host's own Windows account runs can still replace the files after the last check (a per-user install is writable by that user, and such a program could do worse). A release that was stopped is still a signed, newer release, so a broken-into server could offer it again until a newer one is out.
 
+### Published hashes
+
+Each real release has a record in the repository, `docs/site/releases/<version>/`: the signed manifest and its signature, `SHA256SUMS` of every file (the programs inside the zip too), the day, and what changed, written by hand before publishing. `publish.sh` writes it after the upload and refuses to publish a committed version again. The website's build draws `/releases/<version>/` from it and refuses a record whose manifest the release key didn't sign or whose list lacks the manifest's hashes. The release workflow makes the GitHub release from the same files, after checking that the feed's files are exactly the listed ones: so the site, GitHub and the feed agree or the release isn't made.
+
+What it doesn't prove: the website and GitHub are both ours, so someone who held the repository and the release key could write all three. The hashes catch a swapped or damaged download, not a publisher gone bad.
+
 ## Alternatives considered
 
 - **A cache of its own for each source tree, for releases too.** It would still carry one build's output into the next, and cargo decides what to rebuild from file times. Ninety seconds buys certainty.

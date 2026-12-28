@@ -17,11 +17,14 @@
 #    whose signature isn't from this release's key: a changed file, or a development image in a real release;
 # 4. a real release also writes a CycloneDX software bill of materials for the app and for the Linux image
 #    (scripts/release/sbom.py), which go to the feed beside them;
-# 5. writes the manifest and signs it; 6. uploads the files, then the manifest and its signature.
+# 5. writes the manifest and signs it, and, for a real release, its public record in docs/site/releases/<version>/
+#    (release-page.py; notes.md there says what changed and is committed first); 6. uploads the files, then the manifest
+#    and its signature.
 #
-# The release workflow (.github/workflows/release.yml) is then run by hand for that version: it attests, on GitHub, the
-# files this script published, and attaches the bills of materials to a GitHub release. It takes no key and no upload
-# credential: it reads the public feed.
+# The record is then committed and pushed (the website draws it as /releases/<version>/), and the release workflow
+# (.github/workflows/release.yml) run by hand for that version: it checks the feed against the record, attests the files
+# on GitHub and makes the GitHub release from the record. It takes no key and no upload credential: it reads the public
+# feed.
 #
 # A real release is built only from a clean checkout of main, with a Linux image from that code (own-code.sh), and its
 # Windows programs from an empty target folder, so it holds nothing but its own code (ADR 0094).
@@ -92,7 +95,16 @@ else
     . "$root/private/release-signing.env"
     set +a
   fi
-  $manifest_only || "$root/scripts/release/own-code.sh" checkout
+  # What changed, committed before publishing: it is the release's page and its GitHub release (ADR 0094).
+  record="$root/docs/site/releases/$version"
+  [[ -s "$record/notes.md" ]] || { echo "publish: say what changed in docs/site/releases/$version/notes.md, commit it, then publish" >&2; exit 1; }
+  # A version is published once: what the website and GitHub list for it never changes (ADR 0094).
+  if $manifest_only; then
+    [[ -s "$record/SHA256SUMS" ]] || { echo "publish: $version has no record in docs/site/releases/; publish it without --manifest-only" >&2; exit 1; }
+  else
+    ! git ls-files --error-unmatch "$record/SHA256SUMS" >/dev/null 2>&1 || { echo "publish: $version is already published; publish a new version" >&2; exit 1; }
+    "$root/scripts/release/own-code.sh" checkout
+  fi
 fi
 bucket="${IDLEO_RELEASE_S3_BUCKET:-releases}"
 # Taken before the build, so a change made during it shows as a difference next time. A manifest-only release builds
@@ -144,6 +156,10 @@ idleo_release manifest --version "$version" --rollout "$rollout" --app "$zip" --
   --distro-version "$distro_version" --setup "$setup" --out "$manifest"
 idleo_release sign --key "$key" "$manifest"
 idleo_release verify --public "$public" "$manifest"
+# A new share of hosts signs a new manifest for the record; it is refused here, before the upload, if its files differ.
+if ! $dev && $manifest_only; then
+  "$root/scripts/release/release-page.py" write --folder "$record" --manifest "$manifest"
+fi
 
 uploads=()
 if ! $manifest_only; then
@@ -159,6 +175,13 @@ fi
 uploads+=("$manifest=stable/latest.json" "$manifest.sig=stable/latest.json.sig")
 idleo_release upload --endpoint "$IDLEO_RELEASE_S3_ENDPOINT" --bucket "$bucket" --region "$region" \
   ${create[@]+"${create[@]}"} "${uploads[@]}"
+# The public record, of what is now on the feed: the signed manifest and every file's SHA-256.
+if ! $dev && ! $manifest_only; then
+  rm -f "$record/latest.json" "$record/latest.json.sig" "$record/SHA256SUMS" "$record/released"
+  "$root/scripts/release/release-page.py" write --folder "$record" --manifest "$manifest" \
+    "$zip" "$setup" "$tarball" "$distro_manifest" "$distro_manifest.sig" "$app_sbom" "$distro_sbom"
+  echo "publish: commit and push docs/site/releases/$version/, then run the release workflow"
+fi
 if $dev; then
   printf '%s %s %s\n' "$version" "${IDLEO_SETUP_API_URL:-http://localhost:8080}" "$fingerprint" >"$root/private/release-dev/published"
 fi

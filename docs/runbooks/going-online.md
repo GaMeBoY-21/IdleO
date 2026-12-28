@@ -352,14 +352,21 @@ The operator commands' runbooks (granting-credits.md, invites.md, hosts.md, admi
 
 ## The Windows app
 
-The app finds production through its signed release feed, `https://releases.<domain>` (ADR 0034), which OpenTofu put on the releases bucket. To publish a release, with the release key's USB drive in:
+The app finds production through its signed release feed, `https://releases.<domain>` (ADR 0034), which OpenTofu put on the releases bucket. To publish a release:
 
-```sh
-IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/release-app.sh --version 0.1.0 --rollout 100
-gh workflow run release.yml -f version=0.1.0
-```
+1. Write what changed, in plain words, in `docs/site/releases/<version>/notes.md`, then commit and push it.
+2. With the release key's USB drive in:
 
-`release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. The workflow then attests the files on GitHub. Later releases roll out as rolling-out-an-agent-release.md says. The abuse blocklist goes to the same feed: `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` (abuse.md), and so do the oldest Windows and drivers a laptop may host on: `scripts/go-online/host-minimums.sh` (host-minimums.md).
+   ```sh
+   IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/release-app.sh --version 0.1.0 --rollout 100
+   ```
+
+3. Commit and push the rest of `docs/site/releases/<version>/`, which the publish just wrote: the signed manifest and every file's SHA-256. The website shows them at `/releases/<version>/` once that push has deployed.
+4. ```sh
+   gh workflow run release.yml -f version=0.1.0
+   ```
+
+`release-app.sh` builds the app with production's addresses and the agents' root baked in, signs it, and uploads it with the releases bucket's own key, which it reads from OpenTofu. A version is published once. The workflow checks the feed against the pushed record, attests the files on GitHub and makes the GitHub release from that record, so the two can't differ (ADR 0094). After raising a rollout (`--manifest-only`), commit the record's new manifest too. Later releases roll out as rolling-out-an-agent-release.md says. The abuse blocklist goes to the same feed: `IDLEO_RELEASE_KEY=/Volumes/<drive>/idleo-release.key scripts/go-online/blocklist.sh` (abuse.md), and so do the oldest Windows and drivers a laptop may host on: `scripts/go-online/host-minimums.sh` (host-minimums.md).
 
 ### Buying the certificate (before opening hosting)
 

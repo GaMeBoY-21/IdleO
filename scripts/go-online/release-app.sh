@@ -21,4 +21,4 @@ to_the_feed
 # The sealed Linux image the app installs, once for each version of it. publish.sh refuses one built from other code.
 [[ -s "dist/distro/idleo-distro-$(tr -d '[:space:]' <agent/distro/VERSION).tar.gz" ]] || scripts/build-distro.sh
 scripts/release/publish.sh "$@"
-say "now run GitHub's release workflow for that version: gh workflow run release.yml -f version=<X.Y.Z>"
+say "now commit and push docs/site/releases/<X.Y.Z>/, then run GitHub's release workflow: gh workflow run release.yml -f version=<X.Y.Z>"
