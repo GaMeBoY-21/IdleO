@@ -82,6 +82,8 @@ suites_for_path() {
     .github/workflows/* | .github/actions/*) echo workflows ;;
     agent/distro/*) echo agent distro e2e ;;
     agent/images/*) echo images ;;
+    # Setup's words on which cards host are held to the website's (web/scripts/site/hardware-words.test.ts).
+    agent/setup/src/ipc.rs) echo agent web e2e ;;
     agent/*) echo agent e2e ;;
     cli/src/error.rs) echo cli sdk e2e ;;
     cli/*) echo cli e2e ;;
