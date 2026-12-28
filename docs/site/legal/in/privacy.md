@@ -4,7 +4,8 @@ Version pilot-2026-12. This notice is for {{product}}'s invite-only pilot in Ind
 
 - **Your account:** your email address, the name you give, the username you choose and the ones you had before (a username is never given to anyone else, so nobody can pass for you), how you sign in (Google, a code we email you, a password if you choose one, and any passkey you add), your country, time zone and language, and which invite code you used. We need these to let you in and to tell you what's happening with your jobs.
 - **Your jobs:** what you booked, when it ran, on which machine, what it cost in free credit, and your files: the inputs you upload and the results it makes. We need these to run the job and show you its results.
-- **Your machines, if you host:** each machine's name, its GPU and driver, its price and settings, when it was online, its self-tests, and what it earned. We need these to send it work and record its earnings.
+- **If you ask us to tell you when a GPU is free:** the GPU memory and the price you set, until we've told you once or you stop it.
+- **Your machines, if you host:** each machine's name, its GPU and driver, how fast its GPU, disk and internet were in our app's own tests, its processor, memory and free disk, its price and settings, its country, when it was online, its self-tests, and what it earned. We need these to send it work, to show renters what they'd be renting, and to record its earnings.
 - **Credit:** every amount of free credit given, spent and earned, in a ledger. We keep money records like these for 8 years, because records of what was charged and earned have to be kept.
 - **Security:** a log of sign-ins and important changes to your account, with the internet address and device, and signals of misuse from running jobs. We keep it to protect you, hosts and the service.
 - **Our server's logs:** the system and access logs of our server in {{server-city}}, which record each request's time, internet address, site and result (not what you asked for or sent). India's CERT-In requires us to keep them for 180 days, and we use them only to keep the service safe and working.
@@ -23,6 +24,7 @@ Only the services that run {{product}}, each for its own part:
 - **{{server-company}}**, whose server in {{server-city}} holds our database, and **Cloudflare**, which serves our sites and stores uploaded files and results.
 - **Grafana Cloud**, which keeps our server's logs and measurements for 14 days, with ids rather than names or email addresses.
 - **The host whose machine runs your job** gets your job's inputs while it runs, inside a sandbox, and they are deleted when the session ends. Hosts never learn who you are, and you never learn who they are: other people see you only by your username.
+- **Renters choosing a GPU** see your machine's hardware, how it measured, how reliable it has been, its price and its rating. They see its country too, but only when at least 3 machines in that country are listed. They never see its name, or your name, username, email, city, address or internet address.
 - **The person you message** sees what you write to them and your username, never your name, email or number. If you delete your account, they keep what they wrote and lose what you wrote.
 
 Google Firebase, Resend, Cloudflare and Grafana Cloud may process your data outside India.
