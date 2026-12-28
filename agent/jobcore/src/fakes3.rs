@@ -1,11 +1,12 @@
 //! A small S3 server on a local port, for testing what talks to storage without MinIO: single puts and gets, listings,
-//! and the multipart calls (which it can be told to fail). It checks no signatures; the grants' own scope checks are what's
-//! under test. Objects are by key, without the bucket.
+//! and the multipart calls (which it can be told to fail). It checks no signatures, only the time they were made for, by a
+//! clock of its own; the grants' own scope checks are what's under test. Objects are by key, without the bucket.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
+use jiff::{SignedDuration, Timestamp};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -30,7 +31,34 @@ pub struct State {
     pub tokens: Vec<String>,
     /// Part number -> what happens, once, as soon as that part has arrived and before it's answered.
     pub when_part: BTreeMap<u16, Box<dyn FnOnce() + Send>>,
+    /// How far the server's clock is ahead of this machine's, in seconds.
+    pub ahead_seconds: i64,
+    /// Part number -> how far the server's clock goes forward, once, when that part has been taken.
+    pub jump_after_part: BTreeMap<u16, i64>,
+    /// Requests refused for the time they were signed for.
+    pub refused_for_time: u32,
+    /// Refuses everything, whatever its time.
+    pub refuse_all: bool,
+    /// Every request that arrived.
+    pub requests: u32,
     upload_key: Option<String>,
+}
+
+impl State {
+    fn now(&self) -> Timestamp {
+        Timestamp::now().saturating_add(SignedDuration::from_secs(self.ahead_seconds)).expect("a time")
+    }
+
+    /// Whether storage would take a request signed for `date` and good for `expires` seconds: not from the future (S3 allows
+    /// 15 minutes), and not over.
+    fn in_time(&self, date: &str, expires: i64) -> bool {
+        let signed = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", date)
+            .and_then(|at| at.to_zoned(jiff::tz::TimeZone::UTC))
+            .expect("a signature's date")
+            .timestamp();
+        let age = self.now().as_second() - signed.as_second();
+        (-900..=expires).contains(&age)
+    }
 }
 
 /// A running server.
@@ -117,10 +145,19 @@ async fn handle(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
     let param = |name: &str| query.split('&').find_map(|pair| pair.strip_prefix(&format!("{name}=")).map(decode));
     let (status, extra, content) = {
         let mut state = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.requests += 1;
+        let expires = param("X-Amz-Expires").and_then(|text| text.parse().ok()).unwrap_or(0);
+        let in_time = param("X-Amz-Date").is_none_or(|date| state.in_time(&date, expires));
         if let ("POST" | "PUT", Some(token)) = (method.as_str(), param("X-Amz-Security-Token")) {
             state.tokens.push(token);
         }
-        match method.as_str() {
+        let date = state.now().strftime("Date: %a, %d %b %Y %H:%M:%S GMT\r\n").to_string();
+        let (status, extra, content) = match method.as_str() {
+            _ if state.refuse_all => (403, String::new(), b"<Error><Code>AccessDenied</Code></Error>".to_vec()),
+            _ if !in_time => {
+                state.refused_for_time += 1;
+                (403, String::new(), b"<Error><Code>AccessDenied</Code></Error>".to_vec())
+            }
             "POST" if query.contains("uploads") => {
                 state.started += 1;
                 state.parts.clear();
@@ -144,6 +181,9 @@ async fn handle(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
                     }
                     _ => {
                         state.parts.insert(number, body);
+                        if let Some(jump) = state.jump_after_part.remove(&number) {
+                            state.ahead_seconds += jump;
+                        }
                         (200, format!("ETag: \"etag-{number}\"\r\n"), Vec::new())
                     }
                 }
@@ -184,7 +224,8 @@ async fn handle(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
                 None => (404, String::new(), b"<Error><Code>NoSuchKey</Code></Error>".to_vec()),
             },
             _ => (400, String::new(), Vec::new()),
-        }
+        };
+        (status, date + &extra, content)
     };
     let reply = format!("HTTP/1.1 {status} X\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n", content.len());
     let _ = socket.write_all(reply.as_bytes()).await;

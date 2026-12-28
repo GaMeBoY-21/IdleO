@@ -1892,6 +1892,7 @@ version = "0.1.0"
 dependencies = [
  "agent-proto",
  "agent-windows",
+ "jiff",
  "prost-types",
  "reqwest",
  "rustix",
