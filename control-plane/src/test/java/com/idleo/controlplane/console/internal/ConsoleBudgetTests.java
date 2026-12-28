@@ -3,6 +3,10 @@ package com.idleo.controlplane.console.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.idleo.controlplane.ConsoleSeed;
 import com.idleo.controlplane.ControlPlaneTest;
 import com.idleo.controlplane.MutableClock;
@@ -14,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -149,6 +154,37 @@ class ConsoleBudgetTests {
                 .max(Long::compare)
                 .orElseThrow();
         assertThat(worst).as("worst list p95").isLessThan(200);
+    }
+
+    /** A page is fetched in a few queries, never one for each of its rows: what the clock alone is too quick to see. */
+    @Test
+    void aListsPageAsksTheDatabaseAHandfulOfTimes() throws Exception {
+        for (var list : List.of("users", "hosts", "sessions", "payments")) {
+            var asked = statements(get("/admin/v1/" + list));
+            System.out.printf("budget: %s, %d statements%n", list, asked);
+            assertThat(asked).as(list).isBetween(1L, 20L);
+        }
+    }
+
+    /** The statements one call runs on this thread, as Spring's JdbcTemplate logs each. */
+    private long statements(MockHttpServletRequestBuilder request) throws Exception {
+        var logger = (Logger) LoggerFactory.getLogger(JdbcTemplate.class);
+        var level = logger.getLevel();
+        var seen = new ListAppender<ILoggingEvent>();
+        seen.start();
+        logger.setLevel(Level.DEBUG);
+        logger.addAppender(seen);
+        try {
+            mvc.perform(owner.as(request)).andReturn();
+        } finally {
+            logger.detachAppender(seen);
+            logger.setLevel(level);
+        }
+        var here = Thread.currentThread().getName();
+        return List.copyOf(seen.list).stream()
+                .filter(event -> event.getThreadName().equals(here)
+                        && event.getFormattedMessage().startsWith("Executing prepared SQL statement"))
+                .count();
     }
 
     /**
