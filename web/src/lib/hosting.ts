@@ -247,6 +247,14 @@ export function machineState(host: Host, now: number): MachineState {
   if (host.status === "suspended") {
     return { kind: "suspended", label: "Suspended", detail: "Suspended by IdleO. Contact us", active: false };
   }
+  if (host.newJobsStopped) {
+    return {
+      kind: "suspended",
+      label: "Jobs stopped",
+      detail: "No new jobs, and your earnings wait, while we check this laptop",
+      active: false,
+    };
+  }
   if (host.presence === "UNKNOWN") {
     return { kind: "unknown", label: "Status unknown", detail: "Status unknown, checking…", active: false };
   }

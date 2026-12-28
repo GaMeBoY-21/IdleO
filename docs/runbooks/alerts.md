@@ -175,11 +175,19 @@ Three alerts share this section.
 
 ## Host minimums out of date
 
-**Means:** the list of the oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088) is more than 45 days old: its version is a date, and a Windows security release comes every month. Laptops aren't stopped by this; they may be hosting without fixes we haven't asked for yet.
+**Means:** the list of the oldest Windows and NVIDIA drivers a laptop may host on (ADR 0092) is more than 45 days old: its version is a date, and a Windows security release comes every month. Laptops aren't stopped by this; they may be hosting without fixes we haven't asked for yet.
 
 **Check first:** the vendors' own advisories since that date: docs/runbooks/host-minimums.md names the pages.
 
 **Do:** docs/runbooks/host-minimums.md. If nothing newer matters, raise the version to today and publish it: the date says somebody looked.
+
+## Test jobs stuck
+
+**Means:** a laptop an admin approved more than a day ago still waits for our first test job on it (ADR 0093), so no renter can use it.
+
+**Check first:** `select * from trust.test_turns where refusal is not null`: the last reason a booking was refused. The usual ones are the test account out of credit, the day's cap spent (`trust.test-jobs.daily-cap`), or the laptop offline, paused or inside its owner's private hours.
+
+**Do:** docs/runbooks/test-jobs.md. A laptop that has to open today: activate it a second time in the console, which opens it without a test.
 
 ## No backup
 

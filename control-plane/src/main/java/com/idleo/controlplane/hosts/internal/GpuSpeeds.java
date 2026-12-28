@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
@@ -89,6 +90,12 @@ class GpuSpeeds {
                 .replace("gpu", "")
                 .strip()
                 .replaceAll("\\s+", " ");
+    }
+
+    /** The most this model can do; empty for one we have no figure for. */
+    static OptionalInt most(String model) {
+        var range = MODELS.get(key(model));
+        return range == null ? OptionalInt.empty() : OptionalInt.of(range.most());
     }
 
     /** Why renters shouldn't see it, or null when it's what such a GPU can do. */

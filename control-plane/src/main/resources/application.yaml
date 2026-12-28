@@ -553,6 +553,15 @@ trust:
     zone: Asia/Kolkata
     # How often the one reminder email is looked for (an hour after a session of 10 minutes or more ends).
     reminders-every: 5m
+  # Our own small jobs with an answer we can check (ADR 0093, docs/runbooks/test-jobs.md): the account that books them, and
+  # the most those of 24 hours may cost together, in minor units of its currency. Off without both.
+  test-jobs:
+    account-id: ""
+    daily-cap: 0
+    every: 1m
+  # How often sessions settled since are looked at: what storage received from them, and what their laptops reported.
+  evidence:
+    every: 1m
 
 sessions:
   # The renter's session limits: new sessions an hour (fewer for an account
@@ -582,6 +591,9 @@ sessions:
   templates:
     # templates/catalog.yaml, bundled into the jar by the build (ADR 0015).
     catalog: classpath:templates/catalog.yaml
+  # The template our own test jobs are booked on (ADR 0093): "Run your code", as any renter's folder is.
+  platform-jobs:
+    template: run-your-code
   # Uploads (ADR 0019, ADR 0022): a folder of up to max-files files, or one,
   # each PUT by the client straight to storage in parts through pre-signed
   # links. Every part of a file but its last is part-size (Spring's MB is
@@ -764,6 +776,8 @@ retention:
     agent-commands: 30d
     # Each host's presence changes (ADR 0056): the host page's history, utilisation and reconnects.
     presence-changes: 90d
+    # Our test jobs once they're over (ADR 0093); what says a session's job ran is kept as long as what it did each minute.
+    test-jobs: 180d
     # How each session was matched; setup's measurements; what each person was told; durable events once delivered;
     # the nightly wallet check's results.
     offers: 365d

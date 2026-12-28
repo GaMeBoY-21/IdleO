@@ -1,6 +1,6 @@
 /**
- * The trust module. Owns: ratings and disputes (renters' reports of a problem), and later canary jobs, abuse flags
- * and bans.
+ * The trust module. Owns: ratings and disputes (renters' reports of a problem), abuse reviews and bans (ADR 0038), and
+ * what says that a job ran, kept apart from what it cost: the evidence of each session and our own test jobs (ADR 0093).
  *
  * <p>Its tables live in the {@code trust} database schema, and no other module reads them.
  *

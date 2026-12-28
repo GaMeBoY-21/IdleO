@@ -47,6 +47,12 @@ at what the jobs did each minute, at the ratings they gave each other, and at wh
 refunds nothing, since nothing was wrong with the session. **Confirm and ban** bans the renter; to stop the owner's side, enforce
 on their own account.
 
+### A review about the laptop (ADR 0093)
+
+Four signals doubt the laptop, not its renter: our test job's answer was wrong or far too slow, or charged minutes left nothing
+in storage or used no GPU. The item says **About: the laptop**, and nobody can be banned or refunded from it. What each means, and what
+Clear and Confirm do: docs/runbooks/test-jobs.md.
+
 ### What to say
 
 To a **renter** who wrote in because their account is suspended (they see "Your account is suspended" and are told to write

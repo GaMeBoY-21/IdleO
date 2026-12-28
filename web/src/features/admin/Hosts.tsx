@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterBar } from "@/components/ui/FilterBar";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { buttonClasses } from "@/components/ui/Button";
@@ -228,6 +228,12 @@ function GpuSpeed({ speed }: { speed: AdminHost["gpus"][number]["speed"] }) {
   );
 }
 
+/** Why a laptop isn't open to renters though nobody suspended it (ADR 0093). */
+const CHECKS: Record<NonNullable<AdminHost["check"]>["state"], string> = {
+  checking: "approved, and opens to renters by itself once our test job passes on it",
+  stopped: "failed: no new jobs and its earnings held, until its review in Abuse is decided",
+};
+
 type Action = "activate" | "suspend" | "revoke-certificates" | "run-self-test" | "show-speed" | "hide-speed";
 
 /** How an update offered to the host ended, in words. */
@@ -246,7 +252,7 @@ const ACTIONS: Record<
     title: "Activate",
     confirm: "Activate",
     change: (host) =>
-      `${host.name} goes from ${host.status} to active and can be offered sessions. Refused unless its agent has a valid certificate, a listing and a reported GPU.`,
+      `${host.name} goes from ${host.status} to active and can be offered sessions. Refused unless its agent has a valid certificate, a listing and a reported GPU. While our test jobs are on, a new laptop runs one first and then opens by itself; activating it again opens it without one.`,
     destructive: false,
   },
   suspend: {
@@ -340,6 +346,17 @@ function HostRecord({ id }: { id: string }) {
               items={[
                 ["Name", found.name],
                 ["Status", <HostStatus key="status" status={found.status} />],
+                ...(found.check
+                  ? [
+                      [
+                        "Test job",
+                        <span key="check" data-testid="host-check">
+                          {CHECKS[found.check.state]},{" "}
+                          <RelativeTime value={found.check.since} prefix="since" />
+                        </span>,
+                      ] as [string, ReactNode],
+                    ]
+                  : []),
                 [
                   "Agent",
                   found.online ? (

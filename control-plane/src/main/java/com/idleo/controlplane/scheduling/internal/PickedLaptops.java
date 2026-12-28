@@ -70,7 +70,7 @@ class PickedLaptops implements PickedGpus {
             throw gone("offline", "It isn't offered any more.", List.of());
         }
         var laptop = host.candidate();
-        if (laptop.testRenterId() != null) {
+        if (!laptop.openTo(renterId)) {
             throw unknown();
         }
         if (host.agent() == null && !view.presenceKnown()) {

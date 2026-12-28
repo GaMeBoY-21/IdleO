@@ -132,6 +132,15 @@ class TrustPersonalData implements PersonalData {
                                 from trust.behavior_samples
                                 where session_id in (select session_id from trust.ended_sessions where renter_id = :user)
                                 order by session_id, attempt, minute_index
+                                """, params)),
+                                new Part("reports", "evidence", rows.list(jdbc, """
+                                select session_id, attempt, logs_files, logs_bytes, logs_first, logs_last,
+                                       checkpoints_files, checkpoints_bytes, checkpoints_first, checkpoints_last,
+                                       outputs_files, outputs_bytes, outputs_first, outputs_last,
+                                       reported_minutes, charged_minutes, idle_minutes, avg_util_pct, looked_at
+                                from trust.session_evidence
+                                where session_id in (select session_id from trust.ended_sessions where renter_id = :user)
+                                order by session_id, attempt
                                 """, params)))
                                 .stream())
                 .toList();
@@ -151,7 +160,8 @@ class TrustPersonalData implements PersonalData {
                             + "after that.",
                     null));
         }
-        var reviewing = jdbc.sql("select count(*) from trust.abuse_items where renter_id = :user and state = 'open'")
+        var reviewing = jdbc.sql(
+                        "select count(*) from trust.abuse_items where renter_id = :user and state = 'open' and about = 'renter'")
                 .param("user", userId)
                 .query(Long.class)
                 .single();

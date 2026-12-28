@@ -100,7 +100,7 @@ message Heartbeat {
   // distribution; empty when none, and from agents older than this field.
   repeated string cached_images = 6;
   // What of the machine is older than the least version with the security
-  // fixes (ADR 0088): it takes no new session until its owner updates it, and
+  // fixes (ADR 0092): it takes no new session until its owner updates it, and
   // a running one finishes. UNSPECIFIED when nothing is, on a development
   // machine, and from agents older than this field.
   OutOfDate out_of_date = 7;

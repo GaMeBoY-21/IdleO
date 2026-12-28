@@ -2,6 +2,7 @@ package com.idleo.controlplane.hosts.internal;
 
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.hosts.HostStandingChanged;
+import com.idleo.controlplane.hosts.HostTests;
 import com.idleo.controlplane.identity.AuditTrail;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -16,8 +17,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Activating and suspending hosts, by operator command (ADR 0015) or from the admin console (ADR 0027), until
- * onboarding's benchmark and canary job exist. Both call these methods. Every change is
+ * Activating and suspending hosts, by operator command (ADR 0015) or from the admin console (ADR 0027).
+ * While our test jobs are on (ADR 0093), an approved laptop opens to renters only once one has passed there. Both call these methods. Every change is
  * an append-only row in {@code hosts.status_changes} and one in the audit log, in the same transaction; asking for
  * the status a host already has changes nothing.
  */
@@ -30,6 +31,7 @@ class HostActivation {
     private final Clock clock;
     private final AuditTrail audit;
     private final ApplicationEventPublisher events;
+    private final HostTests tests;
 
     HostActivation(
             JdbcClient jdbc,
@@ -37,7 +39,9 @@ class HostActivation {
             IdGenerator ids,
             Clock clock,
             AuditTrail audit,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            HostTests tests) {
+        this.tests = tests;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.ids = ids;
@@ -61,9 +65,87 @@ class HostActivation {
     /**
      * Activates a host. Refused unless it has a valid, unrevoked certificate, a listing, and at least one
      * reported GPU that isn't gone.
+     *
+     * <p>While our test jobs are on (ADR 0093), approving a new laptop only lets one of them run there: it opens to renters by
+     * itself once that job has given the right answer. Approving it again opens it without one.
      */
     Change activate(UUID hostId, String reason, AuditTrail.Actor actor) {
-        return change(hostId, HostStatus.ACTIVE, reason, actor);
+        var tester = tests.account().orElse(null);
+        return Objects.requireNonNull(transactions.execute(status -> {
+            if (tester != null && checkFirst(hostId, tester, reason, actor)) {
+                return new Change(hostId, HostStatus.PENDING.dbValue(), HostStatus.PENDING.dbValue(), true);
+            }
+            if (actor.kind() == AuditTrail.Actor.Kind.SYSTEM && waits(hostId)) {
+                // Only a person opens a laptop without its test job: never a self-test that passed again.
+                return new Change(hostId, HostStatus.PENDING.dbValue(), HostStatus.PENDING.dbValue(), false);
+            }
+            var change = change(hostId, HostStatus.ACTIVE, reason, actor);
+            jdbc.sql("delete from hosts.host_checks where host_id = :hostId and state = 'checking'")
+                    .param("hostId", hostId)
+                    .update();
+            return change;
+        }));
+    }
+
+    /** A pending laptop not approved before waits for its test job; false for any other. */
+    private boolean checkFirst(UUID hostId, UUID tester, String reason, AuditTrail.Actor actor) {
+        boolean waits = jdbc.sql("""
+                        select status = 'pending' and test_renter_id is null
+                               and not exists (select 1 from hosts.host_checks c where c.host_id = h.id)
+                        from hosts.hosts h where id = :hostId for update
+                        """)
+                .param("hostId", hostId)
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
+        if (!waits) {
+            return false;
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new Refused("a reason is required");
+        }
+        var now = Instant.now(clock);
+        requireReadyToActivate(hostId, now);
+        jdbc.sql("""
+                        insert into hosts.host_checks (host_id, state, renter_id, since)
+                        values (:hostId, 'checking', :renter, :now)
+                        """)
+                .param("hostId", hostId)
+                .param("renter", tester)
+                .param("now", Timestamp.from(now))
+                .update();
+        jdbc.sql("update hosts.hosts set updated_at = :now, version = version + 1 where id = :hostId")
+                .param("now", Timestamp.from(now))
+                .param("hostId", hostId)
+                .update();
+        audit.record(new AuditTrail.Entry(
+                actor, "host.approve", "host", hostId.toString(), reason, Map.of(), Map.of("next", "a test job")));
+        return true;
+    }
+
+    private boolean waits(UUID hostId) {
+        return jdbc.sql(
+                        "select exists (select 1 from hosts.host_checks where host_id = :hostId and state = 'checking')")
+                .param("hostId", hostId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Ends what kept a laptop from renters, if it's still {@code state}; one that was never active becomes it. */
+    void open(UUID hostId, String state, String reason, AuditTrail.Actor actor) {
+        transactions.executeWithoutResult(status -> {
+            var from = jdbc.sql("select status from hosts.hosts where id = :hostId for update")
+                    .param("hostId", hostId)
+                    .query(String.class)
+                    .optional();
+            int ended = jdbc.sql("delete from hosts.host_checks where host_id = :hostId and state = :state")
+                    .param("hostId", hostId)
+                    .param("state", state)
+                    .update();
+            if (ended == 1 && from.filter(HostStatus.PENDING.dbValue()::equals).isPresent()) {
+                change(hostId, HostStatus.ACTIVE, reason, actor);
+            }
+        });
     }
 
     /** Suspends a host: its agent is refused at its next connection (ADR 0011). */

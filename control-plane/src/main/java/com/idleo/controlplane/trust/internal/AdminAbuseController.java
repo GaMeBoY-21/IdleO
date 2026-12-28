@@ -77,6 +77,8 @@ class AdminAbuseController {
      *     session, and its renter's account while the item was open)
      * @param kinds the kinds of signal on it, in the order they came
      * @param resolution the admin's reason when it was settled
+     * @param aboutLaptop it makes us doubt the laptop, not its renter (ADR 0093): the renter can't be banned by it, and clearing
+     *     it lets a laptop that a failed test job stopped have jobs and its earnings again
      */
     record AbuseSummary(
             UUID id,
@@ -96,6 +98,7 @@ class AdminAbuseController {
             Instant createdAt,
             @Nullable Instant resolvedAt,
             @Nullable String resolution,
+            boolean aboutLaptop,
             long version) {}
 
     record AbusePage(List<AbuseSummary> items, @Nullable String nextCursor) {}
@@ -110,7 +113,11 @@ class AdminAbuseController {
                         "connection_drops",
                         "mining_pattern",
                         "linked_accounts",
-                        "rents_one_host"
+                        "rents_one_host",
+                        "test_wrong",
+                        "test_slow",
+                        "no_trace",
+                        "gpu_idle"
                     })
             String kind,
 
@@ -460,6 +467,7 @@ class AdminAbuseController {
                 item.createdAt(),
                 item.resolvedAt(),
                 item.resolution(),
+                item.aboutLaptop(),
                 item.version());
     }
 }

@@ -56,6 +56,7 @@ export const routes = (overrides: Record<string, Answer> = {}): Record<string, A
   [`/admin/v1/hosts/${admin.PENDING_HOST_ID}/self-test`]: { json: admin.hostSelfTest },
   "/admin/v1/sessions": { json: admin.sessions },
   [`/admin/v1/sessions/${admin.SESSION_ID}`]: { json: admin.session },
+  "/admin/v1/sessions/[^/]+/evidence": { json: admin.sessionEvidence },
   "/admin/v1/review-minutes": { json: admin.reviewMinutes },
   "/admin/v1/disputes": { json: trust.adminDisputes() },
   [`/admin/v1/disputes/${trust.disputeOpen(data.failed).id}`]: {

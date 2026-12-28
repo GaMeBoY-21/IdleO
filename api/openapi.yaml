@@ -6777,6 +6777,34 @@ paths:
         idToken: []
       tags:
       - adminAgentCommands
+  /admin/v1/sessions/{id}/evidence:
+    get:
+      operationId: adminEvidenceEvidence
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEvidenceView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "An error, as an RFC 9457 problem detail"
+      security:
+      - adminSession: []
+        idToken: []
+      tags:
+      - adminEvidence
   /admin/v1/sessions/{id}/life:
     get:
       operationId: adminSessionLifeLife
@@ -12680,6 +12708,10 @@ components:
           - mining_pattern
           - linked_accounts
           - rents_one_host
+          - test_wrong
+          - test_slow
+          - no_trace
+          - gpu_idle
         sha256:
           type: string
         stopped:
@@ -12694,6 +12726,8 @@ components:
     AbuseSummary:
       type: object
       properties:
+        aboutLaptop:
+          type: boolean
         action:
           type: string
           enum:
@@ -12745,6 +12779,7 @@ components:
           type: integer
           format: int64
       required:
+      - aboutLaptop
       - action
       - attempt
       - banned
@@ -14755,6 +14790,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminHostCertificate"
+        check:
+          oneOf:
+          - $ref: "#/components/schemas/AdminHostCheck"
+          - type: "null"
         connectedSince:
           type:
           - string
@@ -14885,6 +14924,20 @@ components:
       - notAfter
       - notBefore
       - serial
+    AdminHostCheck:
+      type: object
+      properties:
+        since:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+          - checking
+          - stopped
+      required:
+      - since
+      - state
     AdminHostEarned:
       type: object
       properties:
@@ -21148,6 +21201,94 @@ components:
       - at
       - reason
       - state
+    EvidenceAttempt:
+      type: object
+      properties:
+        attempt:
+          type: integer
+          format: int32
+        avgGpuPercent:
+          type:
+          - integer
+          - "null"
+          format: int32
+        chargedMinutes:
+          type: integer
+          format: int32
+        checkpoints:
+          $ref: "#/components/schemas/EvidenceReceived"
+        hostId:
+          type: string
+          format: uuid
+        idleMinutes:
+          type: integer
+          format: int32
+        logs:
+          $ref: "#/components/schemas/EvidenceReceived"
+        outputs:
+          $ref: "#/components/schemas/EvidenceReceived"
+        reportedMinutes:
+          type: integer
+          format: int32
+      required:
+      - attempt
+      - chargedMinutes
+      - checkpoints
+      - hostId
+      - idleMinutes
+      - logs
+      - outputs
+      - reportedMinutes
+    EvidenceReceived:
+      type: object
+      properties:
+        bytes:
+          type: integer
+          format: int64
+        files:
+          type: integer
+          format: int32
+        first:
+          type:
+          - string
+          - "null"
+          format: date-time
+        last:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - bytes
+      - files
+    EvidenceTestJob:
+      type: object
+      properties:
+        beforeOpening:
+          type: boolean
+        detail:
+          type:
+          - string
+          - "null"
+        limitSeconds:
+          type: integer
+          format: int32
+        seconds:
+          type:
+          - integer
+          - "null"
+          format: int32
+        state:
+          type: string
+          enum:
+          - booked
+          - passed
+          - failed
+          - no_answer
+      required:
+      - beforeOpening
+      - limitSeconds
+      - state
     Export:
       type: object
       properties:
@@ -21674,6 +21815,8 @@ components:
           - type: "null"
         name:
           type: string
+        newJobsStopped:
+          type: boolean
         online:
           type: boolean
         onlineSince:
@@ -21721,6 +21864,7 @@ components:
       - gpus
       - id
       - name
+      - newJobsStopped
       - online
       - paused
       - presence
@@ -24907,6 +25051,26 @@ components:
       required:
       - sessionId
       - startedAt
+    SessionEvidenceView:
+      type: object
+      properties:
+        attempts:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvidenceAttempt"
+        state:
+          type: string
+          enum:
+          - none
+          - waiting
+          - collected
+        testJob:
+          oneOf:
+          - $ref: "#/components/schemas/EvidenceTestJob"
+          - type: "null"
+      required:
+      - attempts
+      - state
     SessionGpu:
       type: object
       properties:

@@ -70,7 +70,7 @@ impl Machine for WindowsSystem {
 struct LatestResponse {
     manifest: String,
     signature: String,
-    /// The minimums for Windows and the driver, from a control plane that has some (ADR 0088).
+    /// The minimums for Windows and the driver, from a control plane that has some (ADR 0092).
     minimums: Option<String>,
     minimums_signature: Option<String>,
     urls: Urls,

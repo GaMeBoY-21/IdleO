@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-04
-- **Changed by:** [ADR 0066](0066-idleo-is-global.md): amounts are in any currency, and a price is an hour's, not a minute's
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): amounts are in any currency, and a price is an hour's, not a minute's; [ADR 0093](0093-permission-evidence-and-charge.md): the two witnesses are the agreed way of counting minutes, not proof of work. Both depend on the host's own agent, so a changed one can report minutes it didn't run
 
 ## Context
 

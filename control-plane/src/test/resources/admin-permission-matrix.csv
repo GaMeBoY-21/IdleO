@@ -95,6 +95,7 @@ GET /admin/v1/session,self,allow,allow,allow,allow,allow,allow
 GET /admin/v1/sessions,sessions.read,allow,allow,allow,allow,403,allow
 GET /admin/v1/sessions/{id},sessions.read,allow,allow,allow,allow,403,allow
 GET /admin/v1/sessions/{id}/commands,sessions.read,allow,allow,allow,allow,403,allow
+GET /admin/v1/sessions/{id}/evidence,sessions.read,allow,allow,allow,allow,403,allow
 GET /admin/v1/sessions/{id}/life,sessions.read,allow,allow,allow,allow,403,allow
 GET /admin/v1/sessions/{id}/log,sessions.log.read,allow,403,403,allow,403,403
 GET /admin/v1/sessions/{id}/usage,sessions.read,allow,allow,allow,allow,403,allow

@@ -1,6 +1,6 @@
 # The oldest Windows and NVIDIA drivers a laptop may host on
 
-A laptop runs strangers' code, so it hosts only on a Windows and an NVIDIA driver with their security fixes (ADR 0088). The
+A laptop runs strangers' code, so it hosts only on a Windows and an NVIDIA driver with their security fixes (ADR 0092). The
 minimums are one file, [agent/distro/host-minimums.json](../../agent/distro/host-minimums.json), each entry with the vendor's
 advisory. Setup, the self-test (`windows_current`, `gpu_driver_current`) and the running agent all read it. A laptop below it
 gets no new jobs, is told so in one sentence with one button (**Open Windows Update** or **Get the driver**), and finishes the

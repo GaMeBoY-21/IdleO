@@ -41,9 +41,17 @@ class PairedRentals {
     private final HostOwners owners;
     private final List<AccountLinks> links;
     private final AbuseReviews reviews;
+    private final TestJobSettings tests;
     private final Clock clock;
 
-    PairedRentals(JdbcClient jdbc, HostOwners owners, List<AccountLinks> links, AbuseReviews reviews, Clock clock) {
+    PairedRentals(
+            JdbcClient jdbc,
+            HostOwners owners,
+            List<AccountLinks> links,
+            AbuseReviews reviews,
+            TestJobSettings tests,
+            Clock clock) {
+        this.tests = tests;
         this.jdbc = jdbc;
         this.owners = owners;
         this.links = links;
@@ -57,8 +65,10 @@ class PairedRentals {
             return;
         }
         var owner = owners.ownerOf(event.hostId()).orElse(null);
-        // Our own test machine is rented by the one account it's for.
-        if (owner == null || owner.equals(event.renterId())) {
+        // Our own test machine is rented by the one account it's for, and our test jobs go to every laptop (ADR 0093).
+        if (owner == null
+                || owner.equals(event.renterId())
+                || tests.account().filter(event.renterId()::equals).isPresent()) {
             return;
         }
         var now = Instant.now(clock);

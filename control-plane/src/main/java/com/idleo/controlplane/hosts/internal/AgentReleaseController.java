@@ -44,7 +44,7 @@ class AgentReleaseController {
      * @param setupSizeBytes the setup program's size, for the Download button
      * @param manifest the manifest exactly as signed, UTF-8 JSON; verify {@code signature} over its bytes
      * @param signature the Ed25519 signature over {@code manifest}, base64
-     * @param minimums the oldest Windows and NVIDIA drivers a laptop may host on, exactly as signed, UTF-8 JSON (ADR 0088);
+     * @param minimums the oldest Windows and NVIDIA drivers a laptop may host on, exactly as signed, UTF-8 JSON (ADR 0092);
      *     absent while none has been published, and the setup app uses its own
      * @param minimumsSignature the Ed25519 signature over {@code minimums}, base64
      */

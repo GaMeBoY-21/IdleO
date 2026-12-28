@@ -355,7 +355,7 @@ pub struct PayoutNote {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Problem {
-    /// Windows is missing security fixes a renter's job must not run without (ADR 0088).
+    /// Windows is missing security fixes a renter's job must not run without (ADR 0092).
     WindowsTooOld,
     /// The NVIDIA driver is missing such fixes, or is older than the job runner needs.
     DriverTooOld,

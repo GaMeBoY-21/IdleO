@@ -27,7 +27,7 @@
 //!    and a link-local address are unreachable, and a public HTTPS address is reachable (when the laptop is online). This
 //!    is the real check that a renter's job can't reach the owner's home network.
 //!    `gpu_scrub` (ADR 0081): the GPU's memory can be cleared, as it is between sessions; without that no job runs.
-//! 9. `windows_current`, `gpu_driver_current` (ADR 0088): Windows and the NVIDIA driver have the security fixes they must have
+//! 9. `windows_current`, `gpu_driver_current` (ADR 0092): Windows and the NVIDIA driver have the security fixes they must have
 //!    ([`crate::minimums`]); without them no job runs.
 //! 10. `disk`: free space where the distribution's disk lives.
 //! 11. `storage_speed`: 32 MB up to our storage and back, only in the running agent once linked.

@@ -42,3 +42,21 @@ tests:
             exp_annotations:
               summary: 'The oldest Windows and NVIDIA drivers a laptop may host on were last looked at 45d 2h 0m 0s ago.'
               runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#host-minimums-out-of-date
+  # Approved 23 hours ago: quiet. It passes a day at 1 h, and fires a quarter of an hour later.
+  - interval: 1m
+    input_series:
+      - series: 'trust_test_jobs_waiting_seconds{job="control-plane", instance="cp-1"}'
+        values: '82800+60x200'
+      - series: 'trust_test_jobs_waiting_seconds{job="control-plane", instance="cp-2"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: TestJobsStuck
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: TestJobsStuck
+        exp_alerts:
+          - exp_labels: {env: production, severity: digest}
+            exp_annotations:
+              summary: 'An approved laptop has waited 1d 1h 0m 0s for its first test job, and is not open to renters.'
+              runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#test-jobs-stuck

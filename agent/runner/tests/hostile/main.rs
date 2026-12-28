@@ -1632,7 +1632,7 @@ impl Harness {
     }
 }
 
-/// Not an attack: however a session ends, it leaves nothing (ADR 0091). A renter's own image from a registry with a login, a site
+/// Not an attack: however a session ends, it leaves nothing (ADR 0093). A renter's own image from a registry with a login, a site
 /// open in the firewall, a detached process and files on its disk, ended six ways: it finishes, it's stopped, it fails, its lease
 /// lapses, the runner is killed, the whole distribution is cut off. Each time there's no process, container, mount, loop device,
 /// encrypted disk, scratch file, network interface, address, firewall entry, limit, image, storage key or registry login left, and the

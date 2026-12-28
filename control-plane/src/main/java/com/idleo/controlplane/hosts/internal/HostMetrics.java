@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
  *   <li>{@code agents.updates}: update results as they're reported, by {@code version} and {@code outcome};
  *       {@code agents.update.results}: every host's latest result for each version, from the database, which the
  *       releases alert reads (rolled back over 10% of the results for a version).
- *   <li>{@code hosts.minimums.age}: seconds since the minimums for Windows and the NVIDIA driver were issued (ADR 0088);
+ *   <li>{@code hosts.minimums.age}: seconds since the minimums for Windows and the NVIDIA driver were issued (ADR 0092);
  *       nothing while no release is published.
  * </ul>
  */

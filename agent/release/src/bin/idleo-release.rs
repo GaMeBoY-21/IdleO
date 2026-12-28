@@ -7,7 +7,7 @@
 //! - `verify --public <path> <manifest>`: checks a manifest and its `.sig`, as the app will.
 //! - `blocklist …`: writes the abuse blocklist for the feed (ADR 0038): the distribution's list, a version that is now, and
 //!   the builds admins confirmed as abuse. It is signed with `sign` like a manifest, and checked with `verify-blocklist`.
-//! - `verify-minimums --public <path> <file>`: checks the signed minimums for Windows and the driver (ADR 0088), as the agent
+//! - `verify-minimums --public <path> <file>`: checks the signed minimums for Windows and the driver (ADR 0092), as the agent
 //!   and setup will.
 //! - `verify-distro --public <path> --tarball <path> <manifest>`: checks the sealed Linux image's manifest and its `.sig`, and
 //!   that the tarball is the one it names. It is signed with `sign`.

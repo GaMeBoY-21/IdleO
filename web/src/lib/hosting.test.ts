@@ -25,6 +25,7 @@ const host = (overrides: Partial<Host> = {}): Host => ({
   paused: false,
   updateRequired: false,
   updateWaiting: false,
+  newJobsStopped: false,
   createdAt: "2026-10-01T10:00:00Z",
   gpus: [{ model: "NVIDIA GeForce RTX 4080 Laptop GPU", vramMb: 12282, gone: false }],
   reliability: { label: "new", lowers: [] },
@@ -128,6 +129,14 @@ describe("the enrolment code's countdown", () => {
 });
 
 describe("a laptop's state", () => {
+  it("says so when we stopped its jobs, whatever else is true of it", () => {
+    expect(machineState(host({ newJobsStopped: true }), MORNING)).toMatchObject({
+      kind: "suspended",
+      label: "Jobs stopped",
+      active: false,
+    });
+  });
+
   it("is running, with what it has earned so far", () => {
     const state = machineState(
       host({

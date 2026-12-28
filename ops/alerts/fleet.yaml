@@ -18,7 +18,7 @@ groups:
           summary: 'Agent {{ $labels.version }} was rolled back on {{ $value | humanizePercentage }} of the hosts that tried it.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#releases
       - alert: HostMinimumsStale
-        # The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088) haven't been looked at for 45 days, a Windows
+        # The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0092) haven't been looked at for 45 days, a Windows
         # release and most of a quarter's driver bulletins. Nothing while no app release is published: no laptop hosts.
         expr: max(hosts_minimums_age_seconds{job="control-plane"}) > 45 * 86400
         for: 1h
@@ -28,3 +28,13 @@ groups:
         annotations:
           summary: 'The oldest Windows and NVIDIA drivers a laptop may host on were last looked at {{ $value | humanizeDuration }} ago.'
           runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#host-minimums-out-of-date
+      - alert: TestJobsStuck
+        # An approved laptop has waited a day for our first test job (ADR 0093), and opens to no renter until one passes.
+        expr: max(trust_test_jobs_waiting_seconds{job="control-plane"}) > 86400
+        for: 15m
+        labels:
+          severity: digest
+          env: production
+        annotations:
+          summary: 'An approved laptop has waited {{ $value | humanizeDuration }} for its first test job, and is not open to renters.'
+          runbook_url: https://github.com/GaMeBoY-21/IdleO/blob/main/docs/runbooks/alerts.md#test-jobs-stuck

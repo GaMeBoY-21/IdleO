@@ -130,7 +130,7 @@ pub struct RunOptions {
     pub care: Option<crate::care::Care>,
     /// Intervals and limits.
     pub timing: Timing,
-    /// The minimums this laptop's Windows and driver are held to (ADR 0088); `None` on a machine that isn't a real Windows host.
+    /// The minimums this laptop's Windows and driver are held to (ADR 0092); `None` on a machine that isn't a real Windows host.
     pub minimums: Option<Arc<crate::minimums::Guard>>,
     /// Receives an [`Event`] at each step, for tests and diagnostics.
     pub events: Option<mpsc::UnboundedSender<Event>>,

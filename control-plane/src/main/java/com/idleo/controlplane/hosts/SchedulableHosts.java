@@ -22,7 +22,8 @@ public interface SchedulableHosts {
      * @param reliability its host score's reliability, 0 to 1; 0.5 until it has one
      * @param bandwidth its line's speed against the fleet's 90th percentile, 0 to 1; 0.5 until its speed is measured
      * @param gpuDriverVersion that GPU's NVIDIA driver, as its agent reported it ({@code 572.16}); null if it hasn't
-     * @param testRenterId the one account our own test machine may be offered to (ADR 0069); null for every real host
+     * @param testRenterId the one account it may be offered to: our own test machine's (ADR 0069), or, on a new laptop
+     *     waiting for its first test job, the one that books those (ADR 0093); null for a host open to renters
      * @param ownerId whose it is: never offered to them, and never shown to a renter
      * @param listingId its name in the list of GPUs (ADR 0087), which leads back to nobody
      * @param facts what else the list says about it
@@ -46,7 +47,7 @@ public interface SchedulableHosts {
             Facts facts) {
 
         /**
-         * Whether this renter's jobs may run on it: on a real host anyone's but its owner's, on our test machine one
+         * Whether this renter's jobs may run on it: on a host open to renters anyone's but its owner's, on any other one
          * account's. Renting one's own laptop would be paying oneself to look busy (ADR 0087).
          */
         public boolean openTo(@Nullable UUID renterId) {

@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The ledger's side of paying hosts (ADR 0040). An owner's machines each have their {@code host_payable}; a session's
  * net earnings on a machine are pending until {@code legal.payouts.dispute-window} after the session's last charge, and
- * while a report holds them; the rest of a machine's balance is available. Payouts, recoveries and clawbacks keep
+ * while a report holds them, and a laptop's whole balance while an admin decides about it (ADR 0093); the rest of a machine's balance is available. Payouts, recoveries and clawbacks keep
  * every machine's balance at zero or above (verify-ledger.sh's check). An owner's machines all earn in the owner's currency
  * (ADR 0066), which can't change while any of it is unpaid.
  *
@@ -411,12 +411,13 @@ class HostPayoutService implements HostPayouts {
                         .query(HostPayoutService::sessionNet)
                         .list();
         heldNets.forEach(net -> byKey.put(List.of(net.hostId(), net.sessionId()), net));
+        var heldHosts = holds.heldHosts(hosts);
         var pending = new ArrayList<PendingSession>();
         for (var net : byKey.values()) {
             if (net.net() <= 0) {
                 continue;
             }
-            boolean isHeld = held.contains(net.sessionId());
+            boolean isHeld = held.contains(net.sessionId()) || heldHosts.contains(net.hostId());
             pending.add(new PendingSession(
                     net.hostId(),
                     net.sessionId(),
@@ -453,6 +454,8 @@ class HostPayoutService implements HostPayouts {
         });
         var pendingByHost = new HashMap<UUID, Long>();
         pending.forEach(session -> pendingByHost.merge(session.hostId(), session.amountPaise(), Long::sum));
+        // A held laptop's balance waits whole, what its older sessions earned too (ADR 0093).
+        holds.heldHosts(hosts).forEach(hostId -> pendingByHost.put(hostId, Long.MAX_VALUE));
         return hosts.stream()
                 .sorted()
                 .filter(hostId -> balances.containsKey(hostId))

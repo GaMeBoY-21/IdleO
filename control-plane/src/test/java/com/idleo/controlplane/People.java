@@ -253,6 +253,22 @@ public final class People {
                 host,
                 "Ryzen of " + marker,
                 ts(now));
+        // It failed one of our test jobs (ADR 0093): no new job, and its earnings wait.
+        jdbc.update("insert into hosts.host_checks (host_id, state, since) values (?, 'stopped', ?)", host, ts(now));
+        jdbc.update(
+                "insert into billing.host_payout_holds (ref_id, host_id, held_at) values (?, ?, ?)",
+                IDS.generate(),
+                host,
+                ts(now));
+        jdbc.update("insert into trust.test_turns (host_id, next_at) values (?, ?)", host, ts(now));
+        jdbc.update(
+                "insert into trust.test_jobs (id, host_id, before_opening, seed, size, blocks, threshold, limit_seconds,"
+                        + " max_spend, currency, state, created_at, ended_at) values (?, ?, false, 1, 64, 32, 1, 180, 100,"
+                        + " 'INR', 'failed', ?, ?)",
+                IDS.generate(),
+                host,
+                ts(now),
+                ts(now));
         jdbc.update(
                 "insert into hosts.gpu_speeds (host_id, gpu_uuid, gflops, method, seconds, measured_at, state)"
                         + " values (?, ?, 9000, 1, 60, ?, 'shown')",
@@ -644,6 +660,16 @@ public final class People {
                 "insert into trust.behavior_samples (session_id, attempt, minute_index, host_id, util_pct, memory_pct,"
                         + " pcie_kb_s, net_out, net_in, printed, conn_drops, at)"
                         + " values (?, 1, 0, ?, 97, 4, 120, 600, 900, 3, 0, ?)",
+                session,
+                host,
+                ts(now));
+
+        // What says their job ran (ADR 0093).
+        jdbc.update(
+                "insert into trust.session_evidence (session_id, attempt, host_id, logs_files, logs_bytes,"
+                        + " checkpoints_files, checkpoints_bytes, outputs_files, outputs_bytes, reported_minutes,"
+                        + " charged_minutes, idle_minutes, avg_util_pct, looked_at)"
+                        + " values (?, 1, ?, 2, 900, 0, 0, 1, 40, 5, 5, 0, 97, ?)",
                 session,
                 host,
                 ts(now));

@@ -1,4 +1,4 @@
-# 0088. A laptop hosts only on a Windows and an NVIDIA driver with their fixes
+# 0092. A laptop hosts only on a Windows and an NVIDIA driver with their fixes
 
 - **Status:** Accepted
 - **Date:** 2026-12-28

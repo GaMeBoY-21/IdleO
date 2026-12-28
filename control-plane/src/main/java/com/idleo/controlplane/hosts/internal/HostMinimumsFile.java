@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The oldest Windows and NVIDIA drivers a laptop may host on, as the release feed carries them (ADR 0088): {@code
+ * The oldest Windows and NVIDIA drivers a laptop may host on, as the release feed carries them (ADR 0092): {@code
  * stable/host-minimums.json} and its {@code .sig}, signed with the release key like the blocklist. Only that it is such a list
  * and its version matter here: reading it is the agent's and setup's, by one rule ({@code agent/release/src/minimums.rs}).
  *

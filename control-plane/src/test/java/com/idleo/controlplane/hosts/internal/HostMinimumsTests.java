@@ -18,7 +18,7 @@ import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The minimums for Windows and the NVIDIA driver (ADR 0088): the signed list reaches the agents that hold an older one and no
+ * The minimums for Windows and the NVIDIA driver (ADR 0092): the signed list reaches the agents that hold an older one and no
  * other, a list that doesn't verify is never sent, and a laptop that says it is out of date is known to be.
  */
 @ControlPlaneTest

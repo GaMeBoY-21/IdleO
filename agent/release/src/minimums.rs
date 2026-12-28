@@ -1,4 +1,4 @@
-//! The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088): one list, `agent/distro/host-minimums.json`, and the
+//! The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0092): one list, `agent/distro/host-minimums.json`, and the
 //! one rule that reads it, for setup, the self-test and the running agent.
 //!
 //! A job holds `/dev/dxg`, which leads to Windows' graphics kernel and NVIDIA's driver, so a known hole there is a way past the

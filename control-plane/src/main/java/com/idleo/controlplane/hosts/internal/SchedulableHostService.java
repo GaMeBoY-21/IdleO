@@ -23,6 +23,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class SchedulableHostService implements SchedulableHosts {
 
+    /**
+     * Open to somebody: active, or approved and waiting for its test job; and not stopped by one that failed (ADR 0093).
+     */
+    private static final String OPEN = """
+            (h.status = 'active' or h.status = 'pending' and exists (
+                select 1 from hosts.host_checks c where c.host_id = h.id and c.state = 'checking'))
+            and not exists (select 1 from hosts.host_checks c where c.host_id = h.id and c.state = 'stopped')""";
+
     private final JdbcClient jdbc;
     private final Clock clock;
     private final Markets markets;
@@ -55,22 +63,23 @@ class SchedulableHostService implements SchedulableHosts {
         var query = jdbc.sql("""
                         select distinct on (h.id) h.id, h.country, l.price_per_hour, l.currency, h.gpu_temp_cap_c, g.gpu_uuid,
                                g.vram_mb, g.model, g.driver_version, g.cuda_driver_version, h.keep_free_gb,
-                               h.test_renter_id, h.owner_user_id, h.listing_id, m.cpu_name, m.cpu_cores, m.memory_mb,
+                               coalesce(h.test_renter_id, k.renter_id) as test_renter_id, h.owner_user_id, h.listing_id, m.cpu_name, m.cpu_cores, m.memory_mb,
                                m.job_memory_mb, m.disk_mb, m.takes_secrets, t.upload_kbps, t.download_kbps, v.gflops, v.measured_at,
                                sc.sessions_finished + sc.sessions_lost as sessions_known,
                                h.paused_at is not null and (h.paused_until is null or h.paused_until > :now) as paused,
                                coalesce(sc.reliability, 0.5) as reliability, coalesce(sc.bandwidth, 0.5) as bandwidth
                         from hosts.hosts h
                         left join hosts.host_scores sc on sc.host_id = h.id
+                        left join hosts.host_checks k on k.host_id = h.id
                         left join hosts.machines m on m.host_id = h.id
                         left join hosts.self_tests t on t.host_id = h.id
                         join hosts.price_listings l on l.host_id = h.id and l.workload_type = 'batch'
                         join hosts.host_gpus g on g.host_id = h.id and g.gone_at is null and %s
                         left join hosts.gpu_speeds v
                             on v.host_id = h.id and v.gpu_uuid = g.gpu_uuid and v.state = 'shown'
-                        where h.status = 'active' and h.country in (:open) %s
+                        where %s and h.country in (:open) %s
                         order by h.id, g.vram_mb desc, g.gpu_uuid
-                        """.formatted(GpuCards.MAY_HOST, which))
+                        """.formatted(GpuCards.MAY_HOST, OPEN, which))
                 .param("now", Timestamp.from(Instant.now(clock)))
                 .param("open", open);
         if (hostIds != null) {
@@ -126,7 +135,7 @@ class SchedulableHostService implements SchedulableHosts {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockForPick(UUID hostId) {
-        return jdbc.sql("select id from hosts.hosts where id = :hostId and status = 'active' for update")
+        return jdbc.sql("select h.id from hosts.hosts h where h.id = :hostId and " + OPEN + " for update of h")
                 .param("hostId", hostId)
                 .query(UUID.class)
                 .optional()
@@ -136,7 +145,8 @@ class SchedulableHostService implements SchedulableHosts {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockForBooking(UUID hostId) {
-        return jdbc.sql("select id from hosts.hosts where id = :hostId and status = 'active' for update skip locked")
+        return jdbc.sql("select h.id from hosts.hosts h where h.id = :hostId and " + OPEN
+                        + " for update of h skip locked")
                 .param("hostId", hostId)
                 .query(UUID.class)
                 .optional()

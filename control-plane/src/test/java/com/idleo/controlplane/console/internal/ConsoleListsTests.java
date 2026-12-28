@@ -122,6 +122,7 @@ class ConsoleListsTests {
             Map.entry("/admin/v1/session", "this admin's own session"),
             Map.entry("/admin/v1/sessions/{id}", "one record"),
             Map.entry("/admin/v1/sessions/{id}/commands", "one session's few commands"),
+            Map.entry("/admin/v1/sessions/{id}/evidence", "one session's few attempts, and what each left"),
             Map.entry("/admin/v1/sessions/{id}/life", "one record"),
             Map.entry("/admin/v1/sessions/{id}/log", "one job's log, in order, read by chunk"),
             Map.entry("/admin/v1/sessions/{id}/usage", "one record"),

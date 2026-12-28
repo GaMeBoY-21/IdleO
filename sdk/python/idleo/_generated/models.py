@@ -3115,6 +3115,7 @@ class HostResponse(BaseModel):
     last_seen_at: Annotated[AwareDatetime | None, Field(alias="lastSeenAt")] = None
     listing: Listing | None = None
     name: str
+    new_jobs_stopped: Annotated[bool, Field(alias="newJobsStopped")]
     online: bool
     online_since: Annotated[AwareDatetime | None, Field(alias="onlineSince")] = None
     other_linux_apps: Annotated[int | None, Field(alias="otherLinuxApps")] = None

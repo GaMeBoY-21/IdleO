@@ -137,6 +137,26 @@ class PayoutsTests {
         assertThat(ledger.position(owner.id()).availablePaise()).isEqualTo(1_200);
     }
 
+    /** A laptop an admin has to decide about (ADR 0093): all it earned waits, old and new; the owner's other laptop doesn't. */
+    @Test
+    void aHeldLaptopsWholeBalanceWaitsUntilItsLetGo() throws Exception {
+        var owner = payees.owner();
+        payees.earn(owner.hostId(), 1_000);
+        clock.advance(PAST_WINDOW);
+        payees.earn(owner.hostId(), 500);
+        var review = UUID.randomUUID();
+        var transactions = new TransactionTemplate(transactionManager);
+        transactions.executeWithoutResult(status -> holds.holdHost(review, owner.hostId()));
+
+        clock.advance(PAST_WINDOW);
+        assertThat(ledger.position(owner.id()).availablePaise()).isZero();
+        assertThat(ledger.position(owner.id()).pendingPaise()).isEqualTo(1_200);
+        assertThat(ledger.position(owner.id()).payablePaise()).isZero();
+
+        transactions.executeWithoutResult(status -> holds.releaseHost(review));
+        assertThat(ledger.position(owner.id()).availablePaise()).isEqualTo(1_200);
+    }
+
     @Test
     void thePayoutsMoneyIsInFlightBeforeRazorpayXIsAskedAndPaidOnceProcessed() throws Exception {
         var owner = payees.earningAndVerified(1_000);

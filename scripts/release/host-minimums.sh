@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes the oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088) to the release feed:
+# Publishes the oldest Windows and NVIDIA drivers a laptop may host on (ADR 0092) to the release feed:
 # agent/distro/host-minimums.json as it is, signed with the release key like the blocklist, as stable/host-minimums.json and
 # stable/host-minimums.json.sig. Connected agents get it within minutes and look at their laptop at once; setup reads it too.
 # docs/runbooks/host-minimums.md says when and how the file is changed.

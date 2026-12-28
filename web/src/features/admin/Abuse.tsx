@@ -47,6 +47,10 @@ const SIGNALS: Record<string, string> = {
   mining_pattern: "Its numbers look like mining for 15 minutes",
   linked_accounts: "Its renter and its host share a device, a PAN or a UPI ID",
   rents_one_host: "Its renter and its host rent mostly to each other",
+  test_wrong: "Our test job on this laptop gave a wrong answer, or none",
+  test_slow: "Our test job on this laptop was far too slow for its GPU",
+  no_trace: "Charged minutes, and nothing reached storage",
+  gpu_idle: "Charged minutes with no GPU use",
 };
 
 const ACTIONS: Record<string, string> = {
@@ -358,14 +362,15 @@ function AbuseRecord({ id }: { id: string }) {
                   <div className="flex flex-wrap gap-2">
                     {found.item.state === "open" && (
                       <ActionButton
+                        data-testid="confirm"
                         permission="abuse.decide"
                         variant="secondary"
                         onClick={() => setDeciding("confirm")}
                       >
-                        Keep the suspension
+                        {found.item.aboutLaptop ? "Confirm" : "Keep the suspension"}
                       </ActionButton>
                     )}
-                    {!found.item.banned && (
+                    {!found.item.banned && !found.item.aboutLaptop && (
                       <ActionButton
                         data-testid="confirm-and-ban"
                         permission="abuse.decide"
@@ -381,7 +386,7 @@ function AbuseRecord({ id }: { id: string }) {
                       variant="primary"
                       onClick={() => setDeciding("clear")}
                     >
-                      Clear and refund
+                      {found.item.aboutLaptop ? "Clear" : "Clear and refund"}
                     </ActionButton>
                   </div>
                 )
@@ -392,13 +397,27 @@ function AbuseRecord({ id }: { id: string }) {
               onOpenChange={(next) => !next && setDeciding(null)}
               record={found.item}
               typed={deciding === "ban" ? found.item.id.slice(0, 8) : undefined}
-              title={deciding === "ban" ? "Confirm and ban this account?" : "Keep the suspension?"}
-              change={
-                deciding === "ban"
-                  ? "The account is banned until this review is cleared. They can still see their data, delete the account and write to us."
-                  : "The suspension stays. Nothing else changes; you can ban the account later."
+              title={
+                found.item.aboutLaptop
+                  ? "Confirm this review?"
+                  : deciding === "ban"
+                    ? "Confirm and ban this account?"
+                    : "Keep the suspension?"
               }
-              confirm={deciding === "ban" ? "Confirm and ban" : "Keep the suspension"}
+              change={
+                found.item.aboutLaptop
+                  ? "What it found stands. A laptop that failed our test job stays without new jobs, and its unpaid earnings stay held, until this review is cleared. To do more, open its host."
+                  : deciding === "ban"
+                    ? "The account is banned until this review is cleared. They can still see their data, delete the account and write to us."
+                    : "The suspension stays. Nothing else changes; you can ban the account later."
+              }
+              confirm={
+                found.item.aboutLaptop
+                  ? "Confirm"
+                  : deciding === "ban"
+                    ? "Confirm and ban"
+                    : "Keep the suspension"
+              }
               destructive={deciding === "ban"}
               onConfirm={async (reason) => {
                 await adminData(
@@ -414,17 +433,25 @@ function AbuseRecord({ id }: { id: string }) {
               open={deciding === "clear"}
               onOpenChange={(next) => !next && setDeciding(null)}
               record={found.item}
-              title="Clear this review and refund the session?"
-              change={
-                <>
-                  The account is reinstated (a ban lifts here and only here), and the{" "}
-                  <Money paise={found.paidPaise} currency={found.currency} /> the session cost is refunded to
-                  the renter&apos;s credit, from the platform&apos;s commission first and then the host&apos;s
-                  share. The host is not refunded anything they weren&apos;t charged: the refund is in one
-                  ledger transaction.
-                </>
+              title={
+                found.item.aboutLaptop
+                  ? "Clear this review of the laptop?"
+                  : "Clear this review and refund the session?"
               }
-              confirm="Clear and refund"
+              change={
+                found.item.aboutLaptop ? (
+                  "If our test job stopped this laptop, it gets jobs again and its held earnings are let go. Nothing is refunded, and its renter's account doesn't change."
+                ) : (
+                  <>
+                    The account is reinstated (a ban lifts here and only here), and the{" "}
+                    <Money paise={found.paidPaise} currency={found.currency} /> the session cost is refunded
+                    to the renter&apos;s credit, from the platform&apos;s commission first and then the
+                    host&apos;s share. The host is not refunded anything they weren&apos;t charged: the refund
+                    is in one ledger transaction.
+                  </>
+                )
+              }
+              confirm={found.item.aboutLaptop ? "Clear" : "Clear and refund"}
               onConfirm={async (reason) => {
                 await adminData(
                   adminApi.POST("/admin/v1/abuse/{id}/clear", { params: { path: { id } }, body: { reason } }),
@@ -496,6 +523,7 @@ function Summary({ found, decision }: { found: AbuseDetail; decision: ReactNode 
       <Facts
         items={[
           ["State", <StatePill key="state" item={item} />],
+          ["About", item.aboutLaptop ? "The laptop" : "The renter"],
           ["Done by itself", ACTIONS[item.action] ?? item.action],
           ["Renter", <Id key="renter" value={item.renterId} page="user" />],
           ["Host", item.hostId ? <Id key="host" value={item.hostId} page="host" /> : "—"],

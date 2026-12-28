@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Link, useSearch } from "wouter";
 import { Money } from "@/components/ui/Money";
-import { RelativeTime } from "@/components/ui/Time";
+import { Moment, RelativeTime } from "@/components/ui/Time";
+import type { components } from "@/api/schema.gen";
+import { formatBytes } from "@/lib/bytes";
 import { formatMoney } from "@/lib/money";
 import { ActionSheet } from "./ActionSheet";
 import { ADMIN, adminApi, adminData } from "./api";
@@ -257,21 +259,6 @@ function SessionRecord({ id }: { id: string }) {
                       ? `at most ${formatMoney(summary.maxPricePerHour, summary.currency)}/hour`
                       : `${formatMoney(summary.pricePerHour, summary.currency)}/hour`,
                   ],
-                  [
-                    "Spending cap",
-                    <Money key="cap" paise={summary.maxSpendPaise} currency={summary.currency} />,
-                  ],
-                  [
-                    "Charged",
-                    <span key="charged">
-                      <Money paise={found.chargedPaise} currency={summary.currency} />
-                      {found.settled
-                        ? ""
-                        : found.accruedPaise > 0
-                          ? `, and ${formatMoney(found.accruedPaise, summary.currency)} not settled yet`
-                          : ", so far"}
-                    </span>,
-                  ],
                   ["Ended for", summary.errorCode ?? "—"],
                 ]}
               />
@@ -308,7 +295,12 @@ function SessionRecord({ id }: { id: string }) {
               <Section title="How it went" testId="timeline">
                 <Timeline events={found.timeline} />
               </Section>
-              <Section title="Attempts">
+              {/* Three different things (ADR 0093), never one standing in for another. */}
+              <Section title="Permission: when it was allowed to run" testId="permission">
+                <p className="text-caption text-ink-subtle">
+                  Our server&apos;s own record: the laptop was connected and had leave to run the job. It
+                  doesn&apos;t say that the job ran.
+                </p>
                 {found.attempts.length === 0 ? (
                   <Empty title="It never reached a host" />
                 ) : (
@@ -336,6 +328,32 @@ function SessionRecord({ id }: { id: string }) {
                   </Table>
                 )}
               </Section>
+              <SessionEvidence id={id} settled={found.settled} />
+              <Section title="Charge: what it cost" testId="charge">
+                <p className="text-caption text-ink-subtle">
+                  The minutes both our server and the laptop&apos;s app counted, by the ledger. What&apos;s
+                  under Evidence never changes it.
+                </p>
+                <Facts
+                  items={[
+                    [
+                      "Charged",
+                      <span key="charged">
+                        <Money paise={found.chargedPaise} currency={summary.currency} />
+                        {found.settled
+                          ? ""
+                          : found.accruedPaise > 0
+                            ? `, and ${formatMoney(found.accruedPaise, summary.currency)} not settled yet`
+                            : ", so far"}
+                      </span>,
+                    ],
+                    [
+                      "Spending cap",
+                      <Money key="cap" paise={summary.maxSpendPaise} currency={summary.currency} />,
+                    ],
+                  ]}
+                />
+              </Section>
               {/* Under the record once it's in, so it doesn't sit under the loading one and then jump down. */}
               <SessionTabs id={id} />
             </>
@@ -343,5 +361,108 @@ function SessionRecord({ id }: { id: string }) {
         }}
       </QueryView>
     </AdminPage>
+  );
+}
+
+type Evidence = components["schemas"]["SessionEvidenceView"];
+type Received = components["schemas"]["EvidenceReceived"];
+
+/** What storage has of one kind, by its own clock. */
+function Arrived({ of }: { of: Received }) {
+  if (of.files === 0 || of.first == null || of.last == null) {
+    return <>None</>;
+  }
+  return (
+    <>
+      <span className="tabular">{of.files}</span>, {formatBytes(of.bytes)}, <Moment value={of.first} /> to{" "}
+      <Moment value={of.last} />
+    </>
+  );
+}
+
+const TEST_JOB: Record<NonNullable<Evidence["testJob"]>["state"], string> = {
+  booked: "still running",
+  passed: "the right answer",
+  failed: "failed",
+  no_answer: "ended early, which says nothing about the laptop",
+};
+
+/**
+ * What says the job ran (ADR 0093): what storage received and when, and what the laptop's own app said. It's written down
+ * once the session is settled, and never changes the charge.
+ */
+function SessionEvidence({ id, settled }: { id: string; settled: boolean }) {
+  const evidence = useQuery({
+    queryKey: [ADMIN, "session-evidence", id],
+    queryFn: () => adminData(adminApi.GET("/admin/v1/sessions/{id}/evidence", { params: { path: { id } } })),
+    refetchInterval: (query) => (query.state.data?.state === "waiting" ? 15_000 : false),
+  });
+  return (
+    <Section title="Evidence: what says it ran" testId="evidence">
+      <p className="text-caption text-ink-subtle">
+        What storage received, by storage&apos;s clock, and what the laptop&apos;s app reported. The laptop is
+        its host&apos;s, so none of this is proof.
+      </p>
+      <QueryView query={evidence} what="this session's evidence">
+        {(found) => (
+          <>
+            {found.testJob && (
+              <p className="text-small" data-testid="test-job">
+                This is one of our own test jobs: {TEST_JOB[found.testJob.state]}
+                {found.testJob.seconds == null
+                  ? ""
+                  : `, in ${found.testJob.seconds} seconds (under ${found.testJob.limitSeconds} is expected)`}
+                {found.testJob.detail ? `. ${found.testJob.detail}` : ""}.
+              </p>
+            )}
+            {found.attempts.length === 0 ? (
+              <Empty
+                title={
+                  found.state === "waiting"
+                    ? "Being looked at now"
+                    : settled
+                      ? "None kept"
+                      : "Written down once it's settled"
+                }
+              />
+            ) : (
+              <Table
+                caption="Evidence"
+                name="evidence"
+                columns={[
+                  "Attempt",
+                  "Log",
+                  "Checkpoints",
+                  "Outputs",
+                  "Minutes reported",
+                  "No GPU use",
+                  "GPU %",
+                ]}
+              >
+                {found.attempts.map((attempt) => (
+                  <Row key={attempt.attempt}>
+                    <Cell className="tabular">{attempt.attempt}</Cell>
+                    <Cell>
+                      <Arrived of={attempt.logs} />
+                    </Cell>
+                    <Cell>
+                      <Arrived of={attempt.checkpoints} />
+                    </Cell>
+                    <Cell>
+                      <Arrived of={attempt.outputs} />
+                    </Cell>
+                    <Cell className="tabular">{attempt.reportedMinutes}</Cell>
+                    <Cell className="tabular">
+                      {attempt.idleMinutes} of {attempt.chargedMinutes} charged
+                    </Cell>
+                    <Cell className="tabular">{attempt.avgGpuPercent ?? "—"}</Cell>
+                  </Row>
+                ))}
+              </Table>
+            )}
+          </>
+        )}
+      </QueryView>
+    </Section>
   );
 }

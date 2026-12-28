@@ -46,7 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       billing's own figure, from the ledger.
  *   <li>{@code UpdateAgent}, once per connection after Welcome and whenever this instance caches a newer release
  *       ({@link AgentReleaseCached}), only when the hosts module says the host should have it.
- *   <li>{@code UpdateBlocklist} (ADR 0038) and {@code UpdateHostMinimums} (ADR 0088), on the same terms: only when the agent
+ *   <li>{@code UpdateBlocklist} (ADR 0038) and {@code UpdateHostMinimums} (ADR 0092), on the same terms: only when the agent
  *       holds an older list.
  * </ul>
  */
@@ -160,7 +160,7 @@ class HostStatusSender {
         toConnected("abuse blocklist " + event.version(), (hostId, held) -> queueBlocklist(hostId, held.blocklist()));
     }
 
-    /** Newer minimums on this instance (ADR 0088): sent to the agents whose streams it holds and who hold older ones. */
+    /** Newer minimums on this instance (ADR 0092): sent to the agents whose streams it holds and who hold older ones. */
     @EventListener
     void on(HostMinimumsCached event) {
         toConnected("host minimums " + event.version(), (hostId, held) -> queueMinimums(hostId, held.minimums()));

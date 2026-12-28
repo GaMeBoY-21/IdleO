@@ -126,6 +126,7 @@ const anyRecord: Record<string, Answer> = {
   "/admin/v1/hosts/[^/]+": { json: admin.host },
   "/admin/v1/hosts/[^/]+/self-test": { json: admin.hostSelfTest },
   "/admin/v1/sessions/[^/]+": { json: admin.session },
+  "/admin/v1/sessions/[^/]+/evidence": { json: admin.sessionEvidence },
   "/admin/v1/tickets/[^/]+": { json: support.adminThread() },
   "/admin/v1/chargebacks/[^/]+": { json: admin.chargeback },
   "/admin/v1/tax/exports": { json: { exports: [], packs: [] } },

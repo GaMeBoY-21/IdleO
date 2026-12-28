@@ -2,7 +2,7 @@
 //! or the restart WSL may need picks up where it stopped.
 //!
 //! 1. `checks`: the release (its signature checked), a Windows and an NVIDIA driver with their security fixes
-//!    (`idleo_release::minimums`, ADR 0088), an NVIDIA card that may host, virtualization on, 40 GB free plus the 20 GB a host keeps, and plugged in
+//!    (`idleo_release::minimums`, ADR 0092), an NVIDIA card that may host, virtualization on, 40 GB free plus the 20 GB a host keeps, and plugged in
 //!    (a warning only). Each problem gets its one screen and one button; most check again every 10 seconds and carry
 //!    on by themselves.
 //! 2. `wsl`: WSL ready, updated (it and its Linux kernel have a minimum), or turned on, with the one restart it may need; and
@@ -699,7 +699,7 @@ impl<S: System> Engine<'_, S> {
             let facts = Facts { other_account: user, ..self.facts() };
             return self.final_screen_saying(Problem::AnotherAccount, &facts).await;
         }
-        // Windows and the driver must have the security fixes a renter's job must not run without (ADR 0088): the app's own list,
+        // Windows and the driver must have the security fixes a renter's job must not run without (ADR 0092): the app's own list,
         // raised by the newest signed one IdleO has.
         let minimums = self.minimums();
         self.windows_is_current(minimums.clone()).await?;
@@ -807,7 +807,7 @@ impl<S: System> Engine<'_, S> {
         self.fix(Problem::WindowsTooOld, move || current(&system.windows_version())).await
     }
 
-    /// The minimums Windows and the driver are held to (ADR 0088). A signed list that doesn't verify changes nothing: the app's
+    /// The minimums Windows and the driver are held to (ADR 0092). A signed list that doesn't verify changes nothing: the app's
     /// own stands.
     fn minimums(&self) -> Minimums {
         let own = Minimums::built_in();

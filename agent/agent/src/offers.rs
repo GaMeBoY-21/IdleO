@@ -19,7 +19,7 @@ pub struct OfferFacts {
     pub max_concurrent_sessions: i32,
     /// The owner is at the machine.
     pub owner_active: bool,
-    /// Windows or the NVIDIA driver is missing security fixes (ADR 0088).
+    /// Windows or the NVIDIA driver is missing security fixes (ADR 0092).
     pub out_of_date: bool,
     /// The hottest GPU's latest reading, if any reading has been taken.
     pub hottest_gpu_c: Option<i32>,

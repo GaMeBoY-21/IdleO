@@ -1,4 +1,4 @@
-//! Whether this laptop's Windows and NVIDIA driver have the security fixes a job must not run without (ADR 0088).
+//! Whether this laptop's Windows and NVIDIA driver have the security fixes a job must not run without (ADR 0092).
 //!
 //! The rule and the app's own list are [`idleo_release::minimums`]. This keeps the newest signed list the control plane sent,
 //! as [`crate::blocklist`] keeps the blocklist, and looks at the laptop with it: as the agent starts, once a day, and the

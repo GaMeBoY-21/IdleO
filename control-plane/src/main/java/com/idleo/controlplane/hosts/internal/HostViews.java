@@ -43,7 +43,8 @@ class HostViews {
      * updateWaiting} says a newer release of the Windows app is offered to it, which it installs once it's idle (ADR
      * 0034). {@code uploadCapKbps} is the most a job may upload at once on it, in kbit/s: half of the upload its agent
      * measured, never under its floor (ADR 0038); empty until the first speed check. {@code otherLinuxApps} is how many other
-     * Linux apps its owner has on it, which share Windows' Linux layer with ours (ADR 0081).
+     * Linux apps its owner has on it, which share Windows' Linux layer with ours (ADR 0081). {@code newJobsStopped} says it gets
+     * no new job, and its unpaid earnings wait, while we look at something it did (ADR 0093).
      */
     record HostResponse(
             UUID id,
@@ -65,6 +66,7 @@ class HostViews {
             @Nullable Integer uploadCapKbps,
             @Nullable Integer otherLinuxApps,
             Reliability reliability,
+            boolean newJobsStopped,
             Instant createdAt) {}
 
     private final HostService hosts;
@@ -118,6 +120,7 @@ class HostViews {
         var rated = ids.isEmpty() ? Map.<UUID, HostRatings.Rating>of() : ratings.of(ids);
         var tested = hosts.found(ids);
         var scored = scores.stored(ids);
+        var stopped = hosts.stopped(ids);
         var now = Instant.now(clock);
         return list.stream()
                 .map(host -> {
@@ -149,6 +152,7 @@ class HostViews {
                             tested.getOrDefault(host.id(), HostService.Found.NOTHING)
                                     .otherLinuxApps(),
                             reliability(scored.get(host.id())),
+                            stopped.contains(host.id()),
                             host.createdAt());
                 })
                 .toList();

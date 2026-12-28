@@ -13,7 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Holds on a session's host earnings while a report about it is open (ADR 0028), in {@code billing.payout_holds}. */
+/**
+ * Holds on a session's host earnings while a report about it is open (ADR 0028), in {@code billing.payout_holds}, and on a
+ * laptop's while an admin decides about it (ADR 0093), in {@code billing.host_payout_holds}.
+ */
 @Service
 class PayoutHoldService implements PayoutHolds {
 
@@ -49,6 +52,42 @@ class PayoutHoldService implements PayoutHolds {
                 .param("now", Timestamp.from(now()))
                 .param("disputeId", disputeId)
                 .update();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void holdHost(UUID reviewId, UUID hostId) {
+        jdbc.sql("""
+                        insert into billing.host_payout_holds (ref_id, host_id, held_at) values (:review, :host, :now)
+                        on conflict (ref_id) do nothing
+                        """)
+                .param("review", reviewId)
+                .param("host", hostId)
+                .param("now", Timestamp.from(now()))
+                .update();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseHost(UUID reviewId) {
+        jdbc.sql("""
+                        update billing.host_payout_holds set released_at = :now
+                        where ref_id = :review and released_at is null
+                        """)
+                .param("now", Timestamp.from(now()))
+                .param("review", reviewId)
+                .update();
+    }
+
+    /** The laptops among these whose every unpaid earning is held now. */
+    Set<UUID> heldHosts(Collection<UUID> hostIds) {
+        return hostIds.isEmpty()
+                ? Set.of()
+                : new HashSet<>(
+                        jdbc.sql("""
+                                select distinct host_id from billing.host_payout_holds
+                                where host_id in (:hosts) and released_at is null
+                                """).param("hosts", hostIds).query(UUID.class).list());
     }
 
     /** The sessions among these whose host earnings are held now. */

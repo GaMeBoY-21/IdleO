@@ -375,6 +375,28 @@ export const sessionSummary = {
   errorCode: null,
 };
 
+const received = (files: number, bytes: number) =>
+  files === 0 ? { files, bytes, first: null, last: null } : { files, bytes, first: startedAt, last: ago(1) };
+
+/** What says the session ran, beside what allowed it and what it cost (ADR 0093). */
+export const sessionEvidence = {
+  state: "collected",
+  attempts: [
+    {
+      attempt: 1,
+      hostId: HOST_ID,
+      logs: received(12, 48_200),
+      checkpoints: received(3, 310_000_000),
+      outputs: received(0, 0),
+      reportedMinutes: 41,
+      chargedMinutes: 41,
+      idleMinutes: 2,
+      avgGpuPercent: 87,
+    },
+  ],
+  testJob: null,
+};
+
 export const session = {
   session: sessionSummary,
   timeline: [
@@ -848,6 +870,7 @@ const abuseSummary = (
   createdAt: ago(minutes),
   resolvedAt: state === "open" ? null : ago(minutes / 2),
   resolution: extra.resolution ?? null,
+  aboutLaptop: false,
 });
 
 const abuseOpen = abuseSummary(ABUSE_OPEN_ID, "open", ["pool_lookup", "mining_pattern"], "suspended", 90);

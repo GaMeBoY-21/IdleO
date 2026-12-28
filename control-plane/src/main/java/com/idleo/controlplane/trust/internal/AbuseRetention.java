@@ -36,6 +36,28 @@ class AbuseRetention {
                         .update());
     }
 
+    /** What says a session's job ran (ADR 0093), kept as long as what the job did each minute. */
+    @Bean
+    RetentionRule sessionEvidenceRule(JdbcClient jdbc, LegalSettings legal) {
+        return RetentionRule.of(
+                "session-evidence",
+                now -> jdbc.sql("delete from trust.session_evidence where looked_at < :before")
+                        .param(
+                                "before",
+                                Timestamp.from(now.minus(legal.retention().behaviour())))
+                        .update());
+    }
+
+    /** Our own test jobs, once they're over (ADR 0093). */
+    @Bean
+    RetentionRule testJobsRule(JdbcClient jdbc, com.idleo.controlplane.RetentionPeriods periods) {
+        return RetentionRule.of(
+                "test-jobs",
+                now -> jdbc.sql("delete from trust.test_jobs where ended_at < :before")
+                        .param("before", Timestamp.from(now.minus(periods.of("test-jobs"))))
+                        .update());
+    }
+
     @Bean
     RetentionRule abuseReviewsRule(JdbcClient jdbc, LegalSettings legal) {
         return RetentionRule.of("abuse-reviews", now -> {

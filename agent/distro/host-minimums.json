@@ -1,7 +1,7 @@
 {
   "version": "2026-12-28",
   "why": [
-    "The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0088). A job holds /dev/dxg, which leads straight to Windows'",
+    "The oldest Windows and NVIDIA drivers a laptop may host on (ADR 0092). A job holds /dev/dxg, which leads straight to Windows'",
     "graphics kernel and NVIDIA's driver, so a hole there passes the container, WSL and any Windows account at once. Read by",
     "idleo_release::minimums for setup, the self-test and the running agent; a newer list reaches hosts signed, like the blocklist",
     "(scripts/release/host-minimums.sh, docs/runbooks/host-minimums.md). Every entry names the vendor's own advisory. A Windows",

@@ -77,6 +77,11 @@ class HostsPersonalData implements PersonalData {
                                 from hosts.machines m join hosts.hosts h on h.id = m.host_id
                                 where h.owner_user_id = :user order by m.reported_at
                                 """, params)),
+                new Part("hosting", "checks", rows.list(jdbc, """
+                                select c.host_id, c.state, c.since
+                                from hosts.host_checks c join hosts.hosts h on h.id = c.host_id
+                                where h.owner_user_id = :user order by c.since
+                                """, params)),
                 new Part("hosting", "speeds", rows.list(jdbc, """
                                 select s.host_id, s.gpu_uuid, s.gflops, s.method, s.seconds, s.measured_at, s.state
                                 from hosts.gpu_speeds s join hosts.hosts h on h.id = s.host_id

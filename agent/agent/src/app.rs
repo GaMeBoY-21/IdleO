@@ -201,7 +201,7 @@ pub fn main(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     })
 }
 
-/// What holds this laptop's Windows and driver to the minimums (ADR 0088); none with invented GPUs, or anywhere but Windows.
+/// What holds this laptop's Windows and driver to the minimums (ADR 0092); none with invented GPUs, or anywhere but Windows.
 #[cfg(windows)]
 fn minimums_guard(config: &Config, gpus: &Arc<dyn GpuSource>, fake: bool) -> Option<Arc<crate::minimums::Guard>> {
     let windows = crate::minimums::this_windows();
@@ -576,7 +576,7 @@ async fn run_command(
     } else {
         real_disk
     };
-    // Windows and the driver must have the security fixes a job must not run without (ADR 0088): looked at now, daily, and when
+    // Windows and the driver must have the security fixes a job must not run without (ADR 0092): looked at now, daily, and when
     // the control plane sends newer minimums. While one is missing no offer is taken and the window says what to update.
     let minimums = minimums_guard(&config, &gpus, fake);
     if let Some(minimums) = &minimums {

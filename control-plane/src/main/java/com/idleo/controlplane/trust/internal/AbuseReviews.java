@@ -3,7 +3,9 @@ package com.idleo.controlplane.trust.internal;
 import com.idleo.controlplane.IdGenerator;
 import com.idleo.controlplane.Money;
 import com.idleo.controlplane.agentgateway.SessionSignals;
+import com.idleo.controlplane.billing.PayoutHolds;
 import com.idleo.controlplane.billing.SessionRefunds;
+import com.idleo.controlplane.hosts.HostChecks;
 import com.idleo.controlplane.identity.AccountHolds;
 import com.idleo.controlplane.identity.AuditTrail;
 import com.idleo.controlplane.sessions.SessionOutcomes;
@@ -40,6 +42,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * an honest renter their work.
  *
  * <p>A renter and a host who look like one person, or rent mostly to each other, open an item too ({@link PairedRentals}).
+ *
+ * <p>So does what makes us doubt a laptop (ADR 0093): one of our test jobs that failed ({@link TestJobs}), or minutes charged
+ * with nothing to show for them ({@link SessionEvidence}). An item that is only that is about the laptop: its renter is never
+ * suspended, banned or refunded by it, and a laptop a failed test stopped gets jobs and its earnings back when it's cleared,
+ * and only then.
  *
  * <p>An admin <b>confirms</b> an item (the suspension stays; perhaps a ban, which only clearing the item lifts), <b>clears</b>
  * it (the account is reinstated and the session's charge refunded, one ledger transaction naming the item) or adds a note;
@@ -86,6 +93,7 @@ class AbuseReviews implements SessionSignals {
             @Nullable String resolution,
             @Nullable UUID refundTxn,
             @Nullable Long refundPaise,
+            boolean aboutLaptop,
             long version) {}
 
     /** One signal on an item. */
@@ -112,6 +120,8 @@ class AbuseReviews implements SessionSignals {
     private final AbuseMetrics metrics;
     private final IdGenerator ids;
     private final Clock clock;
+    private final HostChecks checks;
+    private final PayoutHolds payouts;
 
     AbuseReviews(
             JdbcClient jdbc,
@@ -122,7 +132,11 @@ class AbuseReviews implements SessionSignals {
             AuditTrail audit,
             AbuseMetrics metrics,
             IdGenerator ids,
-            Clock clock) {
+            Clock clock,
+            HostChecks checks,
+            PayoutHolds payouts) {
+        this.checks = checks;
+        this.payouts = payouts;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.outcomes = outcomes;
@@ -282,7 +296,7 @@ class AbuseReviews implements SessionSignals {
         if (outcome.isEmpty()) {
             return;
         }
-        put(hostId, sessionId, attempt, outcome.get().renterId(), kind, detail, sha256, count, stopped);
+        put(hostId, sessionId, attempt, outcome.get().renterId(), kind, detail, sha256, count, stopped, "renter");
     }
 
     /**
@@ -290,10 +304,15 @@ class AbuseReviews implements SessionSignals {
      * of the session that showed it. It only opens an item, and clearing it gives nothing back: the session was a fair one.
      */
     void raisePair(UUID sessionId, UUID renterId, UUID hostId, String kind, String detail) {
-        put(hostId, sessionId, 1, renterId, kind, detail, "", 0, false);
+        put(hostId, sessionId, 1, renterId, kind, detail, "", 0, false, "renter");
     }
 
-    private void put(
+    /** Something that makes us doubt the laptop, not its renter (ADR 0093), on the item of the session that showed it: the item. */
+    UUID raiseAboutLaptop(UUID sessionId, int attempt, UUID renterId, UUID hostId, String kind, String detail) {
+        return put(hostId, sessionId, attempt, renterId, kind, detail, "", 0, false, "host");
+    }
+
+    private UUID put(
             UUID hostId,
             UUID sessionId,
             int attempt,
@@ -302,14 +321,16 @@ class AbuseReviews implements SessionSignals {
             String detail,
             String sha256,
             long count,
-            boolean stopped) {
-        transactions.executeWithoutResult(status -> {
+            boolean stopped,
+            String about) {
+        return Objects.requireNonNull(transactions.execute(status -> {
             var now = Timestamp.from(Instant.now(clock));
             var itemId = jdbc.sql("""
                             insert into trust.abuse_items
-                                (id, session_id, attempt, renter_id, host_id, state, action, created_at, updated_at)
-                            values (:id, :session, :attempt, :renter, :host, 'open', 'none', :now, :now)
-                            on conflict (session_id) do update set updated_at = excluded.updated_at
+                                (id, session_id, attempt, renter_id, host_id, state, action, about, created_at, updated_at)
+                            values (:id, :session, :attempt, :renter, :host, 'open', 'none', :about, :now, :now)
+                            on conflict (session_id) do update set updated_at = excluded.updated_at,
+                                about = case when excluded.about = 'renter' then 'renter' else abuse_items.about end
                             returning id
                             """)
                     .param("id", ids.newId())
@@ -317,6 +338,7 @@ class AbuseReviews implements SessionSignals {
                     .param("attempt", attempt)
                     .param("renter", renterId)
                     .param("host", hostId)
+                    .param("about", about)
                     .param("now", now)
                     .query(UUID.class)
                     .single();
@@ -335,7 +357,7 @@ class AbuseReviews implements SessionSignals {
                     .param("now", now)
                     .update();
             if (inserted == 0) {
-                return;
+                return itemId;
             }
             if (stopped) {
                 metrics.stop(kind);
@@ -343,7 +365,8 @@ class AbuseReviews implements SessionSignals {
             } else {
                 metrics.flag(kind);
             }
-        });
+            return itemId;
+        }));
     }
 
     /** The runner stopped the session: the renter's account is suspended pending review, if the item is still open. */
@@ -421,6 +444,9 @@ class AbuseReviews implements SessionSignals {
             if (item.state().equals("confirmed") && (!ban || item.banned())) {
                 return new Result.Done(item);
             }
+            if (ban && item.aboutLaptop()) {
+                return new Result.Refused("This review is about the laptop, so its renter's account isn't banned.");
+            }
             boolean banned = item.banned();
             if (ban) {
                 try {
@@ -470,14 +496,18 @@ class AbuseReviews implements SessionSignals {
             }
             boolean reinstated;
             try {
-                reinstated = holds.lift(item.renterId(), reason, actor);
+                reinstated = !item.aboutLaptop() && holds.lift(item.renterId(), reason, actor);
             } catch (IllegalStateException e) {
                 return new Result.Refused("The account can't be reinstated: " + e.getMessage());
             }
             SessionRefunds.Refund refund = null;
             var paid = refunds.paid(item.sessionId()).renterPaid();
-            if (paid.isPositive() && !onlyAboutThePair(id)) {
+            if (paid.isPositive() && !nothingWrongWithTheJob(id)) {
                 refund = refunds.refund(item.sessionId(), item.renterId(), refundTxnId(id), paid);
+            }
+            if (item.hostId() != null && failedATest(id)) {
+                payouts.releaseHost(id);
+                checks.allow(item.hostId(), reason);
             }
             var now = Timestamp.from(Instant.now(clock));
             jdbc.sql("""
@@ -534,10 +564,22 @@ class AbuseReviews implements SessionSignals {
         }));
     }
 
-    /** Whether every signal is about who rented from whom: nothing was wrong with the session, so there's nothing to refund. */
-    private boolean onlyAboutThePair(UUID itemId) {
+    /** Whether our test job failed: then this item stopped the laptop and holds its earnings, and clearing it ends both. */
+    private boolean failedATest(UUID itemId) {
         return jdbc.sql("""
-                        select count(*) > 0 and bool_and(kind in ('linked_accounts', 'rents_one_host'))
+                        select exists (select 1 from trust.abuse_signals
+                                       where item_id = :id and kind in ('test_wrong', 'test_slow'))
+                        """).param("id", itemId).query(Boolean.class).single();
+    }
+
+    /**
+     * Whether every signal is about who rented from whom, or about the laptop: the renter's job was stopped by nobody, so
+     * clearing it finds nothing to refund.
+     */
+    private boolean nothingWrongWithTheJob(UUID itemId) {
+        return jdbc.sql("""
+                        select count(*) > 0 and bool_and(kind in ('linked_accounts', 'rents_one_host', 'test_wrong',
+                                                                  'test_slow', 'no_trace', 'gpu_idle'))
                         from trust.abuse_signals where item_id = :id
                         """).param("id", itemId).query(Boolean.class).single();
     }
@@ -569,6 +611,7 @@ class AbuseReviews implements SessionSignals {
                 rs.getString("resolution"),
                 rs.getObject("refund_txn", UUID.class),
                 rs.getObject("refund_paise") == null ? null : rs.getLong("refund_paise"),
+                rs.getString("about").equals("host"),
                 rs.getLong("version"));
     }
 

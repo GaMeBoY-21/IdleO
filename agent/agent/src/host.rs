@@ -142,7 +142,7 @@ struct Inner {
     awake: bool,
     /// Since when the GPU has been over the host's limit.
     hot_since: Option<OffsetDateTime>,
-    /// What of the laptop is too old for a job (ADR 0088), as the last look found.
+    /// What of the laptop is too old for a job (ADR 0092), as the last look found.
     out_of_date: OutOfDate,
     /// The free space on the laptop's disk, in MB, when it could be read.
     disk_free_mb: Option<i32>,
@@ -540,7 +540,7 @@ impl Host {
         self.publish(&inner);
     }
 
-    /// What of the laptop is too old for a job (ADR 0088): the window tells the host, and no offer is taken meanwhile.
+    /// What of the laptop is too old for a job (ADR 0092): the window tells the host, and no offer is taken meanwhile.
     pub fn set_out_of_date(&self, what: OutOfDate) {
         let mut inner = self.lock();
         inner.out_of_date = what;

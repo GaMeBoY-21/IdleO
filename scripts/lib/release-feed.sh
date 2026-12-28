@@ -1,4 +1,4 @@
-# The release feed's signed lists (ADR 0038, ADR 0088): the key, the bucket and how a list is signed, checked and uploaded, for
+# The release feed's signed lists (ADR 0038, ADR 0092): the key, the bucket and how a list is signed, checked and uploaded, for
 # scripts/release/blocklist.sh and host-minimums.sh. Source it; don't run it.
 # shellcheck shell=bash
 

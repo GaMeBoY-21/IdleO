@@ -153,6 +153,16 @@ class AdminHostsController {
             @Nullable Integer jobMemoryMb,
             Instant reportedAt) {}
 
+    /**
+     * Why a laptop isn't open to renters though nobody suspended it (ADR 0093): {@code checking}, approved and waiting for its first test
+     * job, or {@code stopped} by one that failed, until its review is decided.
+     */
+    record AdminHostCheck(
+            @Schema(allowableValues = {"checking", "stopped"})
+            String state,
+
+            Instant since) {}
+
     /** Whether renters see a speed that was held, and why. */
     record GpuSpeedDecision(
             @NotNull Boolean show,
@@ -241,6 +251,7 @@ class AdminHostsController {
             @Nullable AdminUpdateResult lastUpdate,
             @Nullable AdminScore score,
             @Nullable AdminMachine machine,
+            @Nullable AdminHostCheck check,
             long version) {}
 
     /** The list, its filters, orders and CSV (ADR 0052). */
@@ -515,6 +526,12 @@ class AdminHostsController {
                         rs.getTimestamp("reported_at").toInstant()))
                 .optional()
                 .orElse(null);
+        var check = jdbc.sql("select state, since from hosts.host_checks where host_id = :id")
+                .param("id", id)
+                .query((rs, n) -> new AdminHostCheck(
+                        rs.getString("state"), rs.getTimestamp("since").toInstant()))
+                .optional()
+                .orElse(null);
         return new AdminHost(
                 host.id(),
                 host.ownerUserId(),
@@ -541,6 +558,7 @@ class AdminHostsController {
                 lastUpdate,
                 score(id),
                 machine,
+                check,
                 host.version());
     }
 

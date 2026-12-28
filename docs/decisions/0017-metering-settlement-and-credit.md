@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-07
-- **Changed by:** [ADR 0066](0066-idleo-is-global.md): minutes are added up in sixtieths of a minor unit
+- **Changed by:** [ADR 0066](0066-idleo-is-global.md): minutes are added up in sixtieths of a minor unit; [ADR 0093](0093-permission-evidence-and-charge.md): the lease witness shows that a job was allowed to run and that its laptop was connected, not that it ran, so "two independent records" below says too much, and an agent can still invent minutes inside a lease it keeps alive; the agent's queue of reports is now kept on disk (`outbox.rs`)
 
 Sources:
 - leases never outlast credit), "Metering and billing", "The settlement transaction", the `usage_minutes` table, "Failure handling" (host loss), the REST rows for `/stop` and host earnings

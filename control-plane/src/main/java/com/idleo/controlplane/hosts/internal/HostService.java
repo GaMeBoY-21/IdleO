@@ -17,9 +17,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -225,6 +227,17 @@ class HostService implements HostOwners, HostGpus {
                                     rs.getObject("other_linux_apps", Integer.class)));
                 });
         return found;
+    }
+
+    /** Those of these hosts a failed test job keeps from new jobs until an admin decides (ADR 0093). */
+    Set<UUID> stopped(Collection<UUID> hostIds) {
+        return hostIds.isEmpty()
+                ? Set.of()
+                : new HashSet<>(jdbc.sql(
+                                "select host_id from hosts.host_checks where host_id in (:hostIds) and state = 'stopped'")
+                        .param("hostIds", hostIds)
+                        .query(UUID.class)
+                        .list());
     }
 
     /** A new one-time code for the host, replacing any earlier one; empty if it isn't the owner's. */

@@ -41,7 +41,7 @@ pub struct Latest {
     pub app_url: String,
     /// The distro tarball's link.
     pub distro_url: String,
-    /// The newest minimums for Windows and the driver with their signature (ADR 0088), when IdleO has published some.
+    /// The newest minimums for Windows and the driver with their signature (ADR 0092), when IdleO has published some.
     pub minimums: Option<(Vec<u8>, Vec<u8>)>,
     /// The time IdleO's answer was sent (its `Date`), to tell a clock that is badly wrong.
     pub server_time: Option<time::OffsetDateTime>,

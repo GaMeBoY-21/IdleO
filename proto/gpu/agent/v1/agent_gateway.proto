@@ -246,7 +246,7 @@ message UpdateBlocklist {
 }
 
 // Control plane to agent: a newer list of the oldest Windows builds and NVIDIA
-// drivers a host may run jobs on (ADR 0088), as its own signed file in the
+// drivers a host may run jobs on (ADR 0092), as its own signed file in the
 // release feed, so a minimum can be raised within a day without a new app.
 // Acked when received. Sent once per connection when the agent's Hello names an
 // older one, and to connected agents when the control plane reads a newer one

@@ -2,7 +2,7 @@
 
 The admin console (docs/runbooks/admin.md, Hosts) does the same through the same service, from a browser, and can also revoke a host's certificates.
 
-A host only gets work once it's **active** (ADR 0015). Onboarding's benchmark and canary job don't exist yet, so for now an operator activates hosts by command, the same way free credit is granted (docs/runbooks/granting-credits.md):
+A host only gets work once it's **active** (ADR 0015). Setup's self-test measures its GPU and checks its sandbox, an admin approves it, by command or in the console, and once our test jobs are on (docs/runbooks/test-jobs.md), one small job of ours with a known answer must pass on it before any renter can use it: the approved laptop stays **pending** and opens by itself when it does. Approving is recorded the same way free credit is granted (docs/runbooks/granting-credits.md):
 - every change is an append-only row in `hosts.status_changes`, saying who, why, from and to, and when;
 - asking for a status the host already has changes nothing.
 

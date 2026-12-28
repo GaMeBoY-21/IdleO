@@ -9,7 +9,8 @@
  *
  * <p>It depends on sessions and the agent gateway, and listens to {@code SessionStarted} and {@code
  * SessionEnded}. It reports a session's closed usage and a credit that ran low through the sessions module's
- * {@code SessionMilestones} port, which sessions announces as events (ADR 0026). Nothing depends on it.
+ * {@code SessionMilestones} port, which sessions announces as events (ADR 0026). Only trust depends on it, to read how
+ * many minutes were charged ({@link com.idleo.controlplane.metering.ChargedMinutes}, ADR 0093); nothing it finds comes back.
  *
  * <p>The review queue (ADR 0027): minutes only one witness saw, or that the cap or the credit couldn't pay for, wait
  * in {@code metering.review_minutes} for an admin: {@code GET /admin/v1/review-minutes}, oldest first, and {@code POST

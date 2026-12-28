@@ -90,7 +90,7 @@ final class AgentStream implements StreamObserver<OpenStreamRequest> {
      * The versions of the signed lists the agent said it holds in its Hello, each empty until then or if it has none.
      *
      * @param blocklist the abuse blocklist its runner uses (ADR 0038)
-     * @param minimums the minimums for Windows and the driver it holds itself to (ADR 0088)
+     * @param minimums the minimums for Windows and the driver it holds itself to (ADR 0092)
      */
     record HeldLists(String blocklist, String minimums) {
 
