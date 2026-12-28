@@ -161,6 +161,7 @@ case "$cmd" in
     rsync -a --exclude .git "$root/proto/" "$context/proto/"
     cp agent/distro/Dockerfile "$context/Dockerfile"
     docker buildx build --progress=plain --target runner-binary --output "type=local,dest=$context/out" "$context" \
+      --build-arg RUNNER_BUILD=cached --build-arg "SOURCE_TREE=$(printf '%s' "$root" | shasum -a 256 | cut -c1-16)" \
       >"$context/build.log" 2>&1 || { tail -40 "$context/build.log" >&2; die "the runner didn't build"; }
     docker cp "$context/out/idleo-runner" "$name:/usr/local/bin/idleo-runner.new"
     # The abuse blocklist the runner starts from (ADR 0038), signed, and the key that checks it; an older development image

@@ -146,6 +146,9 @@ else
   fail "verify-lockdown.sh is in the image"
 fi
 [[ "$(in_image cat /etc/idleo-distro-version)" == "$version" ]] && pass "the image says its version, $version" || fail "the image says its version"
+commit="$(scripts/release/own-code.sh commit)"
+[[ "$(in_image cat /etc/idleo-runner-commit)" == "$commit" ]] && pass "the image says which commit its runner is from, $commit" ||
+  fail "the image says which commit its runner is from" "$(in_image cat /etc/idleo-runner-commit 2>&1)" "this tree is $commit"
 
 # The GPU-check image is baked in, named as the self-test runs it, and imported by a service enabled at boot.
 # containerd names an imported image from the archive's index.json annotation.

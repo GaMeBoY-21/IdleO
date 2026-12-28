@@ -15,18 +15,37 @@
 # builds a month apart install the same packages; scripts/bump-distro-snapshot.sh moves it forward, a deliberate rebuild
 # for the month's security updates. To move a pin forward, change it, build, and run agent/distro/test.sh.
 
+# The runner is compiled from nothing (RUNNER_BUILD=clean, the default): no cache another source tree wrote can reach it,
+# so what is released holds only its own code (ADR 0094). Only the development image and the quick loop (build-distro.sh
+# --dev, dev-distro.sh refresh-runner) keep a cargo cache, one for each source tree (SOURCE_TREE). `docker build
+# --no-cache` doesn't empty a cache mount, which is why the released build has none.
+ARG RUNNER_BUILD=clean
+
 # ubuntu:24.04 (the multi-architecture index), 2026-09-30.
 
 # Stage 1: idleo-runner, built from the repository's own source with the pinned Rust toolchain (rust:1.99.0-bookworm, the
 # multi-architecture index, 2026-10-19; glibc 2.36, which the distribution's 2.39 runs). The build context has agent/ and
 # proto/, the list of sites a job may reach, and nothing else.
-FROM rust:1.99.0-bookworm@sha256:114c7a4425406451c2866b6aafe69fe29b1b298832db1277d411ac73c82d04d6 AS runner
+FROM rust:1.99.0-bookworm@sha256:114c7a4425406451c2866b6aafe69fe29b1b298832db1277d411ac73c82d04d6 AS runner-source
 WORKDIR /src
 COPY proto /src/proto
 COPY api /src/api
 COPY agent /src/agent
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/agent/target \
-    cd /src/agent && cargo build --release --locked -p runner && install -D target/release/idleo-runner /out/idleo-runner
+# The commit this code is from (scripts/release/own-code.sh), which the image keeps as /etc/idleo-runner-commit.
+ARG IDLEO_COMMIT=unknown
+
+FROM runner-source AS runner-clean
+RUN cd /src/agent && cargo build --release --locked -p runner && install -D target/release/idleo-runner /out/idleo-runner \
+    && printf '%s\n' "${IDLEO_COMMIT}" > /out/runner-commit
+
+FROM runner-source AS runner-cached
+ARG SOURCE_TREE
+RUN --mount=type=cache,id=idleo-registry-${SOURCE_TREE},target=/usr/local/cargo/registry \
+    --mount=type=cache,id=idleo-target-${SOURCE_TREE},target=/src/agent/target \
+    test -n "${SOURCE_TREE}" && cd /src/agent && cargo build --release --locked -p runner \
+    && install -D target/release/idleo-runner /out/idleo-runner && printf '%s\n' "${IDLEO_COMMIT}" > /out/runner-commit
+
+FROM runner-${RUNNER_BUILD} AS runner
 
 # Just the runner, for scripts/dev-distro.sh refresh-runner (a quick loop while changing it): `--target runner-binary`.
 FROM scratch AS runner-binary
@@ -139,6 +158,7 @@ RUN chmod 0755 /usr/local/share/idleo/verify-lockdown.sh
 COPY --from=fetch /out/nerdctl /usr/local/bin/nerdctl
 COPY --from=fetch /out/cni/ /opt/cni/bin/
 COPY --from=runner /out/idleo-runner /usr/local/bin/idleo-runner
+COPY --from=runner /out/runner-commit /etc/idleo-runner-commit
 COPY sandbox.nft /usr/local/share/idleo/sandbox.nft
 # What a job may ask of the kernel it shares with the laptop (ADR 0081): the seccomp profile, built into the runner too, and no
 # user namespaces, set at boot and checked by the runner before every job.

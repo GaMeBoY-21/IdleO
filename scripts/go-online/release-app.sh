@@ -16,7 +16,9 @@ name="$(domain)"
 export IDLEO_SETUP_API_URL="https://api.$name" IDLEO_SETUP_HOST_URL="https://host.$name" IDLEO_SETUP_SITE_URL="https://$name"
 export IDLEO_SETUP_CONTROL_PLANE="agents.$name:9443" IDLEO_SETUP_CA_ROOT="$cluster_folder/agents-root.pem"
 to_the_feed
-# The sealed Linux image the app installs, once for each version of it.
+# A release is built from a clean checkout of main; a new rollout share of one already built needs no build.
+[[ " $* " == *" --manifest-only "* ]] || scripts/release/own-code.sh checkout
+# The sealed Linux image the app installs, once for each version of it. publish.sh refuses one built from other code.
 [[ -s "dist/distro/idleo-distro-$(tr -d '[:space:]' <agent/distro/VERSION).tar.gz" ]] || scripts/build-distro.sh
 scripts/release/publish.sh "$@"
 say "now run GitHub's release workflow for that version: gh workflow run release.yml -f version=<X.Y.Z>"

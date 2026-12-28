@@ -21,6 +21,9 @@
 # files this script published, and attaches the bills of materials to a GitHub release. It takes no key and no upload
 # credential: it reads the public feed.
 #
+# A real release is built only from a clean checkout of main, with a Linux image from that code (own-code.sh), and its
+# Windows programs from an empty target folder, so it holds nothing but its own code (ADR 0094).
+#
 # Production needs IDLEO_RELEASE_KEY (the private key's path, which only idleo-release sign reads),
 # IDLEO_RELEASE_S3_ENDPOINT, IDLEO_RELEASE_S3_ACCESS_KEY_ID and IDLEO_RELEASE_S3_SECRET_ACCESS_KEY, and the setup
 # program's IDLEO_SETUP_* addresses. --dev uses private/release-dev/ (scripts/release/dev-key.sh) and the local
@@ -80,6 +83,7 @@ else
   region=auto
   create=()
   build_flags=(--release-keys)
+  $manifest_only || "$root/scripts/release/own-code.sh" checkout
 fi
 bucket="${IDLEO_RELEASE_S3_BUCKET:-releases}"
 # Taken before the build, so a change made during it shows as a difference next time. A manifest-only release builds
@@ -104,6 +108,7 @@ if ! $manifest_only; then
   [[ -s "$tarball" ]] || { echo "publish: $tarball is missing: run scripts/build-distro.sh first" >&2; exit 1; }
   [[ -s "$distro_manifest.sig" ]] || { echo "publish: $tarball isn't signed: build it again with scripts/build-distro.sh" >&2; exit 1; }
   idleo_release verify-distro --public "$public" --tarball "$tarball" "$distro_manifest"
+  $dev || "$root/scripts/release/own-code.sh" image "$distro_manifest"
   IDLEO_APP_VERSION="$version" "$root/scripts/build-windows.sh" ${build_flags[@]+"${build_flags[@]}"}
   "$root/scripts/release/sign-windows.sh" "$root/dist/windows"
   rm -rf "$release"

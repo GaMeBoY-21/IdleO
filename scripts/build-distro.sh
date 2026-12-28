@@ -12,6 +12,10 @@
 #
 # The version is agent/distro/VERSION, the one place it is written, and the Ubuntu archive's moment agent/distro/SNAPSHOT.
 # The image is also left in Docker as idleo-distro:<version>, which agent/distro/test.sh inspects.
+#
+# The image with a tarball compiles the runner from nothing, so it holds only this tree's code, and says which commit it's
+# from (scripts/release/own-code.sh): in /etc/idleo-runner-commit and in the manifest. --dev keeps a cargo cache of this
+# source tree's own.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -60,11 +64,17 @@ cp "$root/phase0/wsl/gpu-common.sh" "$context/"
 "$root/scripts/release/sign-distro-blocklist.sh" "$context"
 # idleo-runner is built inside the image from the agent workspace's own source (ADR 0035): the build context holds it and the
 # protocol files its build needs, without build output.
-mkdir -p "$context/agent" "$context/proto"
-rsync -a --exclude target --exclude .git "$root/agent/" "$context/agent/"
-rsync -a --exclude .git "$root/proto/" "$context/proto/"
+# Only the files git lists, committed or new: an ignored file lying in the tree never reaches the image.
+git -C "$root" ls-files -z --cached --others --exclude-standard -- agent proto |
+  while IFS= read -r -d '' file; do [[ -e "$root/$file" ]] && printf '%s\0' "$file"; done |
+  rsync -a --from0 --files-from=- "$root/" "$context/"
 mkdir -p "$context/api"
 cp "$root/api/internet-sites.json" "$context/api/"
+commit="$("$root/scripts/release/own-code.sh" commit)"
+runner_build=(--build-arg RUNNER_BUILD=clean)
+if $dev; then
+  runner_build=(--build-arg RUNNER_BUILD=cached --build-arg "SOURCE_TREE=$(printf '%s' "$root" | shasum -a 256 | cut -c1-16)")
+fi
 
 started=$SECONDS
 # The GPU-check image first, saved as an archive containerd imports (docker save keeps its name).
@@ -74,7 +84,7 @@ docker buildx build --platform "$platform" ${cache[@]+"${cache[@]}"} -f "$distro
 docker save "$gpu_check" -o "$context/gpu-check.tar"
 
 docker buildx build --platform "$platform" ${cache[@]+"${cache[@]}"} --build-arg "IDLEO_DISTRO_VERSION=$version" \
-  --build-arg "UBUNTU_SNAPSHOT=$snapshot" \
+  --build-arg "UBUNTU_SNAPSHOT=$snapshot" --build-arg "IDLEO_COMMIT=$commit" "${runner_build[@]}" \
   --tag "$image" --load "$context"
 
 if $dev; then
@@ -90,18 +100,19 @@ sha="$(shasum -a 256 "$out/$tarball" | awk '{print $1}')"
 printf '%s  %s\n' "$sha" "$tarball" >"$out/$tarball.sha256"
 
 # What is in it: the base by digest, every package with its version, the size and the build date.
-base="$(sed -n 's/^FROM \(.*\)$/\1/p' "$distro/Dockerfile" | head -1)"
+base="$(sed -n 's/^FROM \(.*@sha256:[0-9a-f]*\)$/\1/p' "$distro/Dockerfile" | tail -1)"
 packages="$(docker run --rm --platform linux/amd64 "$image" dpkg-query -W -f='${Package} ${Version}\n' | sort)"
 printf '%s\n' "$packages" >"$out/idleo-distro-$version.packages.txt"
 python3 - "$out/idleo-distro-$version.manifest.json" "$version" "$base" "$tarball" "$sha" "$(wc -c <"$out/$tarball" | tr -d ' ')" \
-  "$out/idleo-distro-$version.packages.txt" <<'PY'
+  "$out/idleo-distro-$version.packages.txt" "$commit" <<'PY'
 import json, sys, datetime
-path, version, base, tarball, sha, size, packages = sys.argv[1:8]
+path, version, base, tarball, sha, size, packages, commit = sys.argv[1:9]
 pkgs = [dict(zip(("name", "version"), line.split(" ", 1))) for line in open(packages).read().splitlines() if line]
 json.dump(
     {
         "version": version,
         "platform": "linux/amd64",
+        "commit": commit,
         "base": base,
         "tarball": tarball,
         "sha256": sha,

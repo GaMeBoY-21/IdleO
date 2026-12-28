@@ -22,22 +22,26 @@ done
 export PATH XWIN_ACCEPT_LICENSE=1
 target=x86_64-pc-windows-msvc
 features=()
+build="$root/agent/target"
 if [[ "${1:-}" == --release-keys ]]; then
   features=(--features "setup/prod-keys,release/prod-keys")
+  # A release is compiled from nothing, in a folder of its own that is emptied first (ADR 0094).
+  build="$root/agent/target/release-build"
+  rm -rf "$build"
 fi
 command -v cargo-xwin >/dev/null || { echo "build-windows: cargo-xwin isn't installed: cargo install --locked cargo-xwin" >&2; exit 1; }
 command -v llvm-rc >/dev/null || { echo "build-windows: llvm-rc isn't on PATH: brew install llvm lld" >&2; exit 1; }
 rustup target add --toolchain "$(sed -n 's/^channel = "\(.*\)"/\1/p' agent/rust-toolchain.toml)" "$target" >/dev/null 2>&1 || true
 
 started=$SECONDS
-(cd agent && cargo xwin build --release --locked --target "$target" -p agent -p tray -p launcher -p setup ${features[@]+"${features[@]}"})
+(cd agent && CARGO_TARGET_DIR="$build" cargo xwin build --release --locked --target "$target" -p agent -p tray -p launcher -p setup ${features[@]+"${features[@]}"})
 
 out="$root/dist/windows"
 rm -rf "$out"
 mkdir -p "$out"
 # IdleO-Setup-Demo.exe is setup's screens with pretend progress, for showing people the app: it changes nothing on the PC.
 for program in idleo-agent idleo-hostd idleo-tray idleo-launcher IdleO-Setup IdleO-Setup-Demo; do
-  cp "agent/target/$target/release/$program.exe" "$out/"
+  cp "$build/$target/release/$program.exe" "$out/"
 done
 cp agent/brand/assets/fonts/LICENSE-Inter.txt "$out/"
 echo "build-windows: $target, $((SECONDS - started)) s"

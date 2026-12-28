@@ -32,6 +32,7 @@ if [[ "$part" == build || "$part" == all ]]; then
     # week and is run on the Mac and Linux only.
     if [[ "$(uname -s)" != MINGW* && "$(uname -s)" != MSYS* ]]; then
       ../scripts/release/source-fingerprint-test.sh
+      ../scripts/release/own-code-test.sh
     fi
     ../scripts/release/sbom-test.sh
     python3 runner/tests/hostile/table_test.py
