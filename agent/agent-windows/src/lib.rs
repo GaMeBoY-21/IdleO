@@ -9,11 +9,16 @@
 //!   line (`GetSystemPowerStatus`), whether firmware virtualization is on, and keeping Windows awake (`PowerSetRequest`).
 //! - `network`: whether the internet connection is metered (the `WinRT` `NetworkInformation` API, which needs no `unsafe`).
 //! - `toast`: Windows toasts (the `WinRT` `ToastNotification` API, which needs no `unsafe` either).
+//! - `ending`: hearing that Windows is about to restart, shut down or sleep, through a window that's never shown.
 //! - [`registry`]: `HKEY_CURRENT_USER` only: the Run, RunOnce and Uninstall entries.
 //! - `signature`: who signed a program (`WinVerifyTrust`).
 //! - `shell`: the Start-menu shortcut, a message box, the uninstaller's task dialogs, and the local channel's named pipe
 //!   whose access list allows only the owner and SYSTEM.
 #![deny(unsafe_code)]
+
+#[cfg(windows)]
+#[allow(unsafe_code)] // See the crate docs.
+mod ending;
 
 #[cfg(windows)]
 #[allow(unsafe_code)] // One of the few places unsafe is allowed in the agent; see the crate docs.
@@ -41,6 +46,17 @@ mod toast;
 #[allow(unsafe_code)] // See the crate docs.
 mod shell;
 
+/// What Windows said is about to happen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    /// Restart, shut down or sign out.
+    Session,
+    /// Sleep or hibernation.
+    Sleep,
+}
+
+#[cfg(windows)]
+pub use crate::ending::watch_for_ending;
 #[cfg(windows)]
 pub use crate::network::connection_is_metered;
 #[cfg(windows)]

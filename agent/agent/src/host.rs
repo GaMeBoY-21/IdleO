@@ -956,6 +956,39 @@ pub fn slept(elapsed: Duration, every: Duration) -> bool {
     elapsed > every + WAKE_GAP
 }
 
+/// How long Windows is held before a restart, shut down or sign-out, and before sleep, for running jobs to save. It
+/// waits about 5 and 2 seconds for a program with no window on screen, then goes anyway.
+#[cfg(windows)]
+const HOLD_AT_END: Duration = Duration::from_secs(4);
+#[cfg(windows)]
+const HOLD_AT_SLEEP: Duration = Duration::from_millis(1500);
+
+/// Asks running jobs for a checkpoint when Windows is about to restart, shut down or sleep. Only asks: there may not be
+/// time for one to save.
+#[cfg(windows)]
+pub fn stop_jobs_when_windows_ends(sessions: crate::supervisor::Shared) {
+    let runtime = tokio::runtime::Handle::current();
+    let watched = agent_windows::watch_for_ending(move |ending| {
+        let _inside = runtime.enter();
+        let stopping = sessions.lock().owner_stop(crate::supervisor::OWNER_STOP_GRACE);
+        if stopping == 0 {
+            return;
+        }
+        tracing::info!(stopping, ?ending, "Windows is going: renters' jobs are asked to save and stop");
+        let hold = match ending {
+            agent_windows::Ending::Session => HOLD_AT_END,
+            agent_windows::Ending::Sleep => HOLD_AT_SLEEP,
+        };
+        let until = std::time::Instant::now() + hold;
+        while std::time::Instant::now() < until && !sessions.lock().running().is_empty() {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+    if let Err(error) = watched {
+        tracing::warn!(%error, "can't hear when Windows is about to restart or sleep");
+    }
+}
+
 /// Steps availability every `every`, publishing changes, and stops running jobs after their checkpoint when the owner
 /// comes back. Runs for the life of the agent, stream or no stream.
 pub async fn watch(host: Arc<Host>, sessions: crate::supervisor::Shared, every: Duration) {

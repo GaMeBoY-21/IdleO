@@ -300,6 +300,8 @@ pub async fn run(mut options: RunOptions, mut shutdown: watch::Receiver<bool>) -
         sessions.clone(),
         options.timing.sample_every,
     )));
+    #[cfg(windows)]
+    host::stop_jobs_when_windows_ends(sessions.clone());
     let serving = options.self_test.clone().map(|self_test| {
         AbortOnDrop(tokio::spawn(local::serve_pipe(local::Context {
             host: Arc::clone(&options.host),
