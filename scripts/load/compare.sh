@@ -35,6 +35,11 @@ psql_admin() {
   kubectl -n "$namespace" exec -i "$(kubectl -n "$namespace" get cluster idleo-database -o jsonpath='{.status.currentPrimary}')" \
     -c postgres -- psql -U postgres -d controlplane -X -v ON_ERROR_STOP=1 "$@"
 }
+# A week-old pom may need artifacts this tree's doesn't, which the image build can't wait for Maven Central to give it.
+if [[ -n "${IDLEO_MAVEN_REPOSITORY:-}" ]]; then
+  log "seed: the baseline's Maven dependencies"
+  scripts/lib/maven-repository.sh "$tree/control-plane" || fail "the baseline's Maven dependencies couldn't be fetched"
+fi
 log "seed: the baseline's server, schema and seed, ${baseline:0:12}"
 LOAD_SERVER="$tree" scripts/k8s/up.sh --load || fail "the cluster couldn't take the baseline's server"
 LOAD_SEED_SQL="$tree/scripts/load/seed.sql" LOAD_RUN_NAME=seed scripts/load/run.sh --seed-only "$@" ||
