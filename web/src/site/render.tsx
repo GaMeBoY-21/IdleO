@@ -58,7 +58,7 @@ export function pages(context: SiteContext): PageDef[] {
       path: RENT,
       title: `Rent a GPU · ${brand.name}`,
       description:
-        "How renting a GPU works, the GPUs online and what they cost right now, how the sandbox keeps your job apart, and the questions people ask first.",
+        "How renting a GPU works, the GPUs online and what they cost right now, who could see your job, and the questions people ask first.",
       body: <Rent context={context} />,
       islands: ["pricing"],
       marketing: true,
@@ -75,7 +75,7 @@ export function pages(context: SiteContext): PageDef[] {
       path: EARN,
       title: `Earn with your GPU · ${brand.name}`,
       description:
-        "Rent out your gaming laptop or desktop while you aren't using it. How it stays safe, what you need, and an honest earnings estimate.",
+        "Rent out your gaming laptop or desktop while you aren't using it. How your laptop will be protected, what you need, and an honest earnings estimate.",
       body: <Earn apiUrl={context.apiUrl} links={context.links} typical={context.typical} />,
       islands: ["earn"],
       marketing: true,

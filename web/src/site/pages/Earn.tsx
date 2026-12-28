@@ -1,3 +1,4 @@
+import { HOST_CARD, HOST_WINDOWS } from "@/lib/host-needs";
 import { formatMoney } from "@/lib/money";
 import {
   DEFAULT_OCCUPANCY,
@@ -25,8 +26,8 @@ import {
 } from "../ui";
 
 const REQUIREMENTS = [
-  "Windows 10 or 11",
-  "An NVIDIA graphics card, GTX 16 or newer, with 4 GB or more",
+  HOST_WINDOWS,
+  HOST_CARD,
   "Power, and internet that stays on",
   "Some free disk",
 ] as const;
@@ -62,8 +63,8 @@ function WindowsDownload({ apiUrl }: { apiUrl: string | null }) {
 /**
  * The host pitch (ADR 0029, web/DESIGN.md "The website"): what hosting is, beside an honest earnings calculator
  * (src/site/calculator.ts, wired by src/site/islands/earn.ts), whose figures are arithmetic on what the person chooses,
- * saying occupancy depends on demand and may be low at first; how it works, in three steps; how it will keep the host
- * safe; what it takes; the questions; and one way in.
+ * saying occupancy depends on demand and may be low at first; how it works, in three steps; how the laptop will be
+ * protected; what it takes; the questions; and one way in.
  */
 export function Earn({
   apiUrl,
@@ -96,9 +97,9 @@ export function Earn({
       <Steps id="how" title="How it works" steps={HOST_STEPS} />
       <Sandbox
         id="safety"
-        title="How hosting will keep you safe"
+        title="How your laptop will be protected"
         hosting
-        note="A renter's job will run in boxes inside boxes, with none of your files in any of them."
+        note="A renter's job will run in boxes inside boxes, with none of your folders shared. No sandbox is perfect, so keep Windows and the NVIDIA driver up to date."
         after={
           <a href={`${DOCS}hosting/`} className={link}>
             Read the host guide

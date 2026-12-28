@@ -95,8 +95,8 @@ impl Step {
             Self::Wsl => "Turning on Windows' Linux support",
             Self::Download => "Downloading IdleO",
             Self::Install => "Installing IdleO",
-            Self::Distro => "Setting up the safe space for renters' jobs",
-            Self::SelfTest => "Testing the safe space",
+            Self::Distro => "Setting up the separate space for renters' jobs",
+            Self::SelfTest => "Testing the separate space",
             Self::Link => "Linking to your account",
             Self::Start => "Starting IdleO",
         }

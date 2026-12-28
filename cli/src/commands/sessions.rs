@@ -117,8 +117,8 @@ pub async fn stop(ctx: &Context, args: &StopArgs) -> Result<()> {
     let session: SessionResponse = ctx.client.post(&format!("/v1/sessions/{id}/stop"), &body, None).await?;
     ctx.result(&session, || {
         format!(
-            "Stopping. It {}saves a last checkpoint first, then ends; you're charged only for the minutes it ran.\n`{BIN_NAME} status {id}` shows where it is.",
-            if args.no_checkpoint { "doesn't " } else { "" }
+            "Stopping{}. You're charged only for the minutes it ran, and outputs are only saved when a job finishes by itself.\n`{BIN_NAME} status {id}` shows where it is.",
+            if args.no_checkpoint { " at once" } else { ", with about a minute for the job to finish what it's doing" }
         )
     });
     Ok(())

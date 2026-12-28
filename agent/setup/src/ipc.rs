@@ -242,7 +242,7 @@ impl Problem {
             ),
             Self::MirroredNetwork => (
                 "WSL shares Windows' network".to_owned(),
-                "WSL is set to mirrored networking, which IdleO's safe space wasn't built for. Remove networkingMode=mirrored from .wslconfig in your user folder, restart, and we'll carry on by ourselves.".to_owned(),
+                "WSL is set to mirrored networking, which IdleO's Linux space wasn't built for. Remove networkingMode=mirrored from .wslconfig in your user folder, restart, and we'll carry on by ourselves.".to_owned(),
             ),
             Self::AnotherAccount => {
                 let who = if facts.other_account.is_empty() { "another account" } else { facts.other_account.as_str() };

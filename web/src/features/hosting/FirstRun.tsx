@@ -27,7 +27,7 @@ export function FirstRun({ hosts, enabled }: { hosts: UseQueryResult<HostList>; 
     },
     {
       title: "Download the Windows app",
-      detail: "It runs renters' jobs in a sealed sandbox and pauses the moment you use the laptop.",
+      detail: "It runs renters' jobs in a sandbox and pauses the moment you use the laptop.",
       done: linked,
       action: { href: HOST_PATHS.add, label: "Download" },
     },

@@ -13,7 +13,7 @@ class EndingWordsTests {
     @Test
     void knownCodesHaveASentenceAndANextStep() {
         var credit = words.of("credit_exhausted");
-        assertThat(credit.sentence()).isEqualTo("Your credit ran out, so it saved a checkpoint and stopped.");
+        assertThat(credit.sentence()).isEqualTo("Your credit ran out, so it was stopped.");
         assertThat(credit.next()).startsWith("Once you have more credit");
         assertThat(words.of("oom_killed").sentence()).isEqualTo("The job ran out of memory.");
     }

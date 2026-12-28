@@ -23,7 +23,7 @@ export function StopDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Stop this session?"
-      description="It saves a checkpoint and stops. Charging ends, and its outputs so far are kept."
+      description="Charging ends when it stops. Outputs are only saved when a job finishes by itself, so what it has made so far is lost."
       keep="Keep it running"
       confirm="Stop the session"
       onConfirm={onStop}

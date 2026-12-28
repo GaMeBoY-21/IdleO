@@ -151,7 +151,7 @@ export function StepImage({ number }: { number: number | null }) {
                 autoComplete="off"
                 value={token}
                 onChange={(event) => setToken(event.target.value)}
-                hint="One that can only read this repository. It's kept sealed, used only to download your image, and deleted after 30 days unused."
+                hint="One that can only read this repository. It's kept encrypted, used only to download your image, and deleted after 30 days unused."
               />
             </div>
           )}
@@ -200,7 +200,7 @@ export function StepImage({ number }: { number: number | null }) {
       <StepTitle
         id={ID}
         number={number}
-        help="Checked before it reaches a laptop, then sandboxed like every job."
+        help="Checked for software that isn't allowed before it reaches a laptop, then run in the same sandbox as every job. If it doesn't save checkpoints, it starts again when it has to move."
       >
         Your image
       </StepTitle>

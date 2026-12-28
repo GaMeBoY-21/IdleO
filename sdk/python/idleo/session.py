@@ -222,8 +222,8 @@ class Session:
     # Acting
 
     def stop(self, checkpoint_first: bool = True) -> Session:
-        """Stops a running session, saving a last checkpoint first unless told not to; you're charged only for the
-        minutes it ran."""
+        """Stops a running session, giving the job about a minute to finish what it's doing unless told not to; you're
+        charged only for the minutes it ran. Outputs are only saved when a job finishes by itself."""
         body = StopRequest(checkpoint_first=checkpoint_first)
         self.data = self._transport.post(f"/v1/sessions/{self.id}/stop", SessionResponse, body)
         return self

@@ -221,8 +221,8 @@ export function ListingFields({
           <span>{TEMP_MAX}°C</span>
         </div>
         <p id={`${tempId}-help`} className="text-small text-ink-subtle">
-          The session saves a checkpoint and pauses if your GPU gets hotter. Paused minutes aren&apos;t
-          charged.
+          If your GPU gets hotter, a running job has up to 2 minutes to save, then stops, and no new one
+          starts until it cools.
         </p>
       </section>
 

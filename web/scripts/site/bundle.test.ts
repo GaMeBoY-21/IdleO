@@ -32,6 +32,9 @@ const SHARED = [
   // A country's name and the one a browser looks like it's in (ADR 0066).
   "@/lib/countries",
   "@/lib/hosting",
+  // Words both say: what a laptop needs to host, and who could look at a job.
+  "@/lib/host-needs",
+  "@/lib/who-can-see",
   "@/lib/cn",
   // A GPU's name as people say it, on the GPUs page's measured speeds (ADR 0087).
   "@/lib/gpu",

@@ -1,3 +1,4 @@
+import { BEFORE_YOU_SEND } from "@/lib/who-can-see";
 import type { SiteContext } from "../context";
 import { HOME_QUESTIONS, HOSTING_TODAY, HOST_SHARE, RENTING_TODAY, RENTER_STEPS } from "../marketing/content";
 import {
@@ -59,11 +60,7 @@ export function Landing({ context }: { context: SiteContext }) {
           head={<SectionHead id="pick" title="Pick a GPU" />}
         />
       </section>
-      <Sandbox
-        id="sealed"
-        title="Sealed in, layer by layer"
-        note="A host owns the laptop: don't send truly secret data."
-      />
+      <Sandbox id="sealed" title="Sealed in, layer by layer" note={BEFORE_YOU_SEND} />
       <Estimate
         id="estimate"
         apiUrl={context.apiUrl}

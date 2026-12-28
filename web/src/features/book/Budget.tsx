@@ -65,7 +65,7 @@ export function Budget({ chips }: { chips: number[] }) {
           step={moneyStep()}
           min={moneyStep()}
           className="max-w-prose"
-          hint="It saves its progress and stops if it ever costs this much."
+          hint="It's stopped if it ever costs this much."
           error={error}
           {...form.register("budget")}
         />
@@ -74,7 +74,7 @@ export function Budget({ chips }: { chips: number[] }) {
           className={cn("text-caption", error ? "text-danger" : "text-ink-subtle")}
           role={error ? "alert" : undefined}
         >
-          {error ?? "It saves its progress and stops if it ever costs this much."}
+          {error ?? "It's stopped if it ever costs this much."}
         </p>
       )}
     </Tile>

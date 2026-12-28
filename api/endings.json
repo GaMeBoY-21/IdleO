@@ -18,7 +18,7 @@
     },
     "host_lost_repeatedly": {
       "sentence": "It lost its host too many times to carry on. Minutes lost with a host weren't charged.",
-      "next": "Run it again; it starts from its last checkpoint if it saved one."
+      "next": "Run it again; a new session starts from the beginning."
     },
     "host_lost_stopped": {
       "sentence": "The laptop went offline, and you chose to stop rather than move to another. Minutes lost with it weren't charged.",
@@ -42,19 +42,19 @@
     },
     "no_host_for_rematch": {
       "sentence": "Its host dropped and no other host was free to carry on. Lost minutes weren't charged.",
-      "next": "Run it again in a while; it starts from its last checkpoint if it saved one."
+      "next": "Run it again in a while; a new session starts from the beginning."
     },
     "insufficient_credit": {
       "sentence": "There wasn't enough credit to hold for it when a host was found.",
       "next": "Choose a lower budget or a cheaper GPU, and run it again."
     },
     "credit_exhausted": {
-      "sentence": "Your credit ran out, so it saved a checkpoint and stopped.",
-      "next": "Once you have more credit, run it again; it can start from that checkpoint."
+      "sentence": "Your credit ran out, so it was stopped.",
+      "next": "Once you have more credit, run it again; it starts from the beginning."
     },
     "max_spend_reached": {
-      "sentence": "It reached your spending cap, so it saved a checkpoint and stopped.",
-      "next": "Run it again with a higher budget if it needs longer."
+      "sentence": "It reached your spending cap, so it was stopped.",
+      "next": "Run it again with a higher budget if it needs longer; it starts from the beginning."
     },
     "abuse_stopped": {
       "sentence": "This session was stopped because it ran software that isn't allowed on IdleO.",
@@ -121,7 +121,7 @@
       "next": "Read the last lines of its log, which say what is wrong with your input, fix it, and run it again."
     },
     "sandbox_not_ready": {
-      "sentence": "The host's safe space wasn't ready to run it.",
+      "sentence": "The host's sandbox wasn't ready to run it.",
       "next": "This was a problem on the host, not yours. Run it again; another host will be tried."
     },
     "out_of_memory": {
@@ -134,11 +134,11 @@
     },
     "timed_out": {
       "sentence": "The job reached the longest time you allowed.",
-      "next": "Run it again with a longer time if it needs it; it can start from its last checkpoint if it saved one."
+      "next": "Run it again with a longer time if it needs it; it starts from the beginning."
     },
     "lease_expired": {
       "sentence": "The job was stopped because its host lost touch with us.",
-      "next": "Minutes lost with a host weren't charged. Run it again; it starts from its last checkpoint if it saved one."
+      "next": "Minutes lost with a host weren't charged. Run it again; a new session starts from the beginning."
     },
     "runner_failed": {
       "sentence": "The host's job runner failed.",
@@ -154,7 +154,7 @@
     },
     "max_runtime_exceeded": {
       "sentence": "The job reached the longest time you allowed.",
-      "next": "Run it again with a longer time if it needs it; it can start from its last checkpoint if it saved one."
+      "next": "Run it again with a longer time if it needs it; it starts from the beginning."
     }
   },
   "exit": {

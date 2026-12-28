@@ -389,7 +389,7 @@ pub struct LogsArgs {
 pub struct StopArgs {
     /// The session's id.
     pub id: String,
-    /// Stop at once, without saving a last checkpoint.
+    /// Stop at once, without the minute a job is given to finish what it's doing.
     #[arg(long)]
     pub no_checkpoint: bool,
 }

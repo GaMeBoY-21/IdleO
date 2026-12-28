@@ -227,8 +227,8 @@ until the session is settled and its log complete (a notebook also shows its sta
 
 ### `session.stop(checkpoint_first: bool = True) -> Session`
 
-Stops a running session, saving a last checkpoint first unless told not to; you're charged only for the
-minutes it ran.
+Stops a running session, giving the job about a minute to finish what it's doing unless told not to; you're
+charged only for the minutes it ran. Outputs are only saved when a job finishes by itself.
 
 ### `session.cancel() -> Session`
 

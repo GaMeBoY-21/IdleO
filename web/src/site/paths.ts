@@ -11,6 +11,8 @@ export const GPUS = "/gpus/";
 export const EARN = "/earn/";
 export const DOCS = "/docs/";
 export const FAQ = "/docs/faq/";
+/** The FAQ's answer on who can look at a job, which says what the host could see. */
+export const WHO_CAN_SEE_ANSWER = `${FAQ}#who-can-see-my-files-and-results`;
 export const CLI = "/docs/cli/";
 export const SDK = "/docs/sdk/";
 /** The API reference's operations, and its schemas on a page of their own (the operations' page stays quick to load). */

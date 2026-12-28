@@ -76,20 +76,14 @@ export function StopAction({
     return (
       <div className="flex max-w-menu flex-col gap-2">
         {button}
-        <p className="text-caption text-ink-tertiary">
-          It saves a checkpoint first. Nothing more is charged once it stops.
-        </p>
+        <p className="text-caption text-ink-tertiary">Nothing more is charged once it stops.</p>
       </div>
     );
   }
   return (
     <ActionFoot
       laptop={laptop}
-      note={
-        laptop
-          ? "It saves a checkpoint first. Nothing more is charged once it stops."
-          : "Saves a checkpoint first. Nothing more is charged."
-      }
+      note={laptop ? "Nothing more is charged once it stops." : "Nothing more is charged once it stops."}
     >
       {button}
     </ActionFoot>

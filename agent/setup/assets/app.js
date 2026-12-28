@@ -42,14 +42,14 @@
       demo = !!s.demo;
       var tiles = [
         ["1", "We check your laptop", "Graphics, Windows and space, in a minute or two."],
-        ["2", "We set up a safe space for renters' jobs", "Sealed off from your files and your home network."],
+        ["2", "We set up a separate space for renters' jobs", "It's given none of your folders and no way onto your home network."],
         ["3", "You approve in your browser", "One click links this laptop to your account."]
       ];
       var heading = s.unfinished ? "Setup didn't finish on this laptop" : s.already_set_up ? "IdleO is already set up on this laptop" : "Earn with this laptop";
       var buttons = s.already_set_up
         ? [button("Open IdleO", "open_idleo"), button("Repair", "set_up", "secondary")]
         : [button(s.unfinished ? "Repair" : "Set up", "set_up")];
-      var hint = s.unfinished ? "Carries on from the step that didn't pass." : s.already_set_up ? "Repair checks everything again. Your link stays." : "About 5 minutes. Renters never see your files.";
+      var hint = s.unfinished ? "Carries on from the step that didn't pass." : s.already_set_up ? "Repair checks everything again. Your link stays." : "About 5 minutes. Keep Windows and the NVIDIA driver up to date: no sandbox is perfect.";
       // Until the programs are signed: what Windows' SmartScreen showed before this window opened, and why it's safe to go on.
       var smartscreen = s.unsigned && !s.already_set_up
         ? el("p", { class: "muted small", text: "Windows may have said it protected your PC: IdleO setup isn't signed with a publisher's certificate yet, so More info, then Run anyway, opens it. Everything setup downloads is checked against IdleO's own signature before it's used." })

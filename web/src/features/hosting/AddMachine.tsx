@@ -6,6 +6,7 @@ import { HostFlow } from "@/components/shell/HostFlow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { config } from "@/config";
 import { useAfterPaint } from "@/lib/after-first-screen";
+import { HOST_CARD, HOST_WINDOWS } from "@/lib/host-needs";
 import { releaseLine } from "@/lib/hosting";
 import { useTitle } from "@/lib/title";
 import { HOST_PATHS } from "@/sites/host/paths";
@@ -134,8 +135,8 @@ export function AddMachine() {
             layout="split"
             divided
             items={[
-              ["System", "Windows 10 or 11"],
-              ["Graphics", "NVIDIA GTX 16, RTX 20 or newer, with 4 GB or more"],
+              ["System", HOST_WINDOWS],
+              ["Graphics", HOST_CARD],
               ["Disk", "At least 60 GB free"],
             ]}
           />

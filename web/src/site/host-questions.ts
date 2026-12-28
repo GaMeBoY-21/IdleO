@@ -8,8 +8,14 @@ export const HOST_QUESTIONS = [
   {
     question: "What can a renter's job see on my laptop?",
     answer:
-      "Its own scratch space, and nothing else: none of your folders, no administrator rights, no way onto your home network. Hosting opens once our safety tests on real laptops pass.",
-    short: "Nothing of yours: no folders, no accounts, no home network.",
+      "It's given its own scratch space, and none of your folders, no administrator rights and no way onto your home network. No sandbox is perfect: a flaw in Windows, the NVIDIA driver or the sandbox could let a job out. Hosting opens once our safety tests on real laptops pass.",
+    short: "It's given none of your folders and no way onto your home network. No sandbox is perfect.",
+  },
+  {
+    question: "What keeps my laptop safe?",
+    answer:
+      "A job will run as a plain user with only the few system calls real jobs need. The app checks its locks before jobs start, a renter's own image is checked before it reaches you, and jobs that run software we don't allow are stopped. Your part: keep Windows and the NVIDIA driver up to date, and don't host on a laptop with anything on it you couldn't bear to lose or have read.",
+    short: "Layers, checks and updates. Your part: keep Windows and the NVIDIA driver up to date.",
   },
   {
     question: "What do renters see about me?",
@@ -25,7 +31,7 @@ export const HOST_QUESTIONS = [
   {
     question: "Can I still play on it?",
     answer:
-      "Yes. The app will pause the moment you use the laptop or start a game, and a job running then stops after saving a checkpoint.",
+      "Yes. The app will pause the moment you use the laptop or start a game, and a job running then has up to 2 minutes to save before it stops. You aren't paid for its minutes after its last save.",
     short: "Yes. It pauses the moment you use it.",
   },
   {

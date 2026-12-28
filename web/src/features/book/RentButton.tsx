@@ -28,9 +28,9 @@ export type Blocked = "gone" | "price" | "too-big" | null;
  * "Rent this GPU", the screen's one primary button, and the line under it: what's held while it runs and the credit
  * there is, both from the quote. It waits, saying why, while an upload is going ("Waiting for your upload… 64%"), while the
  * GPU can't be rented (it went, its price went up, the model doesn't fit it) and when the credit is short (both figures).
- * With answers still to give it can be pressed, and pressing points at them. Above the button, the two things a renter
- * should know before sending anything (ADR 0038): a host is a person at home, so no secret data, and the Terms say what
- * isn't allowed (their words are the lawyer's, only linked here). It sits above so the line under the button, which can wrap
+ * With answers still to give it can be pressed, and pressing points at them. Above the button, how it's charged
+ * and that the Terms say what isn't allowed (their words are the lawyer's, only linked here); who could look at the job is
+ * said beside What to run (RentForm). It sits above so the line under the button, which can wrap
  * once the quote arrives, has nothing below it to move.
  */
 export function RentButton({
@@ -97,8 +97,7 @@ export function RentButton({
     <div className="flex flex-col gap-2">
       {error !== null && !settingsRefused(error) && <Banner tone="danger">{problemMessage(error)}</Banner>}
       <p className="text-caption text-ink-subtle">
-        Charged by the minute, only while it runs. Hosts are people at home, so don&apos;t send secret data.
-        What isn&apos;t allowed is in{" "}
+        Charged by the minute, only while it runs. What isn&apos;t allowed is in{" "}
         <a href={siteLink("/terms/")} target="_blank" rel="noreferrer" className="underline">
           the Terms
         </a>

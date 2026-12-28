@@ -5,7 +5,11 @@ order: 8
 path: /docs/writing-a-job/
 ---
 
-A job is your code, running on someone else's GPU, inside a sealed container. **We provide the GPU. You bring your own model, data and code.** This page is the whole contract between your code and {{product}}, for [Run your Python project](/docs/services/) and for anything you write yourself.
+A job is your code, running on someone else's GPU, inside a container. **We provide the GPU. You bring your own model, data and code.** This page is the whole contract between your code and {{product}}, for [Run your Python project](/docs/services/) and for anything you write yourself.
+
+## Who can see your job
+
+{{who-can-see}}
 
 ## What your code runs in
 
@@ -34,7 +38,7 @@ Everything comes as environment variables and folders, so your code reads them l
 | --- | --- |
 | A parameter you set in the form | `SESSION_PARAM_<NAME>` (upper case): `SESSION_PARAM_COMMAND`, `SESSION_PARAM_EPOCHS`. Always a string. Never put secrets in a parameter. |
 | An input folder or file (upload or link) | The folder `SESSION_INPUT_<NAME>_DIR` (upper case name), read-only, with the paths you uploaded kept. For a service with a `code` input, it is `SESSION_INPUT_CODE_DIR`; the Run-your-code service copies it to `/work/code` and runs your command there. |
-| Where to put what you want back | `SESSION_OUTPUT_DIR` (`/work/outputs`). When your code ends, everything in it is uploaded and listed under the session's outputs. |
+| Where to put what you want back | `SESSION_OUTPUT_DIR` (`/work/outputs`). When your code finishes with exit code 0, everything in it is uploaded and listed under the session's outputs. If it fails or is stopped, nothing in it is. |
 | Where to save progress | `SESSION_CHECKPOINT_DIR` (`/work/checkpoints`). See below. |
 | The progress to carry on from, if this is a later attempt | `SESSION_RESUME_DIR`, unset on a first attempt. |
 | How often to save | `SESSION_CHECKPOINT_INTERVAL`, in seconds. |
@@ -43,7 +47,12 @@ Your logs are what your code prints, standard output and standard error. They sh
 
 ## Checkpoints, stopping and moving
 
-Your session can stop for reasons you didn't choose: you press Stop, the host's owner comes back to their laptop, the laptop goes offline, or your budget runs out. Then {{product}} carries on from your last checkpoint on another GPU if it can, and doesn't charge for minutes after it.
+Your session can stop for reasons you didn't choose: you press Stop, the host's owner comes back to their laptop, the laptop goes offline, or your budget runs out. What happens next depends on which:
+
+- **The laptop was lost** (its owner came back, or it went offline): the same session moves to another GPU, unless you chose to stop. If your job saved a checkpoint, it starts there with it, and you don't pay for minutes after it. **If it saved none, it starts again from the beginning**, and the first try costs nothing.
+- **You pressed Stop, or your credit or budget ran out:** the session ends. It isn't started again, and a new session starts from the beginning.
+
+This works only for jobs that save checkpoints. Fine-tune does it by itself. Your own code, and your own image, have to do it as below.
 
 To use that:
 
@@ -51,7 +60,7 @@ To use that:
 2. At the start, if `SESSION_RESUME_DIR` is set, load from it instead of starting again. It holds the newest complete checkpoint of the last attempt, as you wrote it.
 3. When you are asked to stop, your code gets **SIGTERM** and a short time (about a minute) to finish. Save a last checkpoint and exit with 0. A job that ignores it is stopped hard after that time, and loses what it hadn't saved.
 
-A checkpoint counts only once it has been copied to our storage. The folders stay for 7 days after the session so you can reuse them. A checkpoint can be as large as you need, within the scratch disk, but a very large one takes time to copy, so keep the interval sensible.
+A checkpoint counts only once it has been copied to our storage. The folders are kept for 7 days after the session. You can download the last one only if the laptop was lost and you had chosen to stop. A checkpoint can be as large as you need, within the scratch disk, but a very large one takes time to copy, so keep the interval sensible.
 
 [Fine-tune your model](/docs/services/) does all of this for you: it saves on its schedule and on SIGTERM, and resumes by itself.
 
@@ -92,20 +101,31 @@ out.mkdir(parents=True, exist_ok=True)
 
 | Your code | The session |
 | --- | --- |
-| Exits 0 | Completed. Your outputs are uploaded, then you are charged for the minutes it ran. |
-| Exits with an error, or crashes | Ends with "Your code stopped with an error", and the last lines of your log. Outputs written so far are still uploaded. |
+| Exits 0 | Completed. Your outputs are uploaded. |
+| Exits with an error, or crashes | Ends with "The job stopped with an error", and the last lines of your log. Its outputs aren't uploaded. |
 | Exits with 2 after writing `/work/idleo-failure.json` = `{"code":"invalid_input","message":"…"}` | Ends with your message, in one plain line, instead of a bare exit code. Use it when what you were given is wrong ("the data file has no `text` field"). It is the only code your file can set. |
 | Uses more memory than you chose | Ends with "Ran out of memory". Ask for a larger GPU class, or less memory per step. |
 | Fills the scratch disk | Ends with "Ran out of disk space in /work". |
 | Runs past its maximum time | Ends with "Reached the longest time you allowed". |
 
-You are only charged for minutes your job ran on a GPU while it was held for you, by the minute, up to the spending cap you set. Nothing runs, and nothing is charged, after it ends.
+You're charged for the minutes your job ran, in every row here, up to the spending cap you set. A minute counts when both the app on the laptop and our server saw it; that's how time is agreed, not proof of what the GPU worked out. [When a session ends](/docs/when-a-session-ends/) lists what each ending costs and what comes back.
+
+## CUDA on a Windows laptop
+
+The laptops run Windows, and your job runs in Linux on top of it (WSL 2). CUDA works there, with a few limits that NVIDIA lists in its [CUDA on WSL guide](https://docs.nvidia.com/cuda/wsl-user-guide/index.html):
+
+- **Pinned memory is limited.** A job that pins a lot of system memory can fail. In PyTorch, try `pin_memory=False` in your `DataLoader`.
+- **No full unified memory.** Code that depends on all of CUDA's managed memory features may not work, or may run slower and use more system memory.
+- **The CPU and the GPU can't use managed memory at the same time.** Ask CUDA whether the device supports it (`concurrentManagedAccess`) before relying on it.
+- **`nvidia-smi` shows less** than on a Linux machine: GPU use and the list of running programs, for example, may be missing.
+
+Most PyTorch training uses none of these.
 
 ## Bring your own image
 
 If your code already lives in a container image with its libraries and CUDA baked in, you can run that image instead of ours: rent a GPU and, under What to run, choose **Use my own image**. You need a verified PAN first (Hosting, Payout details); until then the page says so.
 
-1. **Give its reference**, a tag or a digest: `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime`, `ghcr.io/you/train:v3`, `nvcr.io/nvidia/pytorch:24.10-py3`. From a private registry, give a user name and a **read-only** token that can read only that repository. We keep the token sealed, use it only to download your image, and delete it after 30 days unused. The host your session runs on receives it for that one download.
+1. **Give its reference**, a tag or a digest: `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime`, `ghcr.io/you/train:v3`, `nvcr.io/nvidia/pytorch:24.10-py3`. From a private registry, give a user name and a **read-only** token that can read only that repository. We keep the token encrypted, use it only to download your image, and delete it after 30 days unused. The host your session runs on receives it for that one download.
 2. **We check it** on our server before it can reach anyone's laptop, usually in a few minutes. It must be `linux/amd64`, at most 15 GB compressed and 127 layers. It's blocked if it can't be downloaded or read, or if any program in any layer is on our list of software that isn't allowed (the acceptable use policy). You also see, without being blocked: its known vulnerabilities (with the full list), anything that looks like a secret baked into it ("Your image seems to contain an AWS key in /app/.env. Anyone with this image can read it."), and whether it runs as root.
 3. **Rent the GPU**, with a command or without one. A command runs with `/bin/sh -c` in your image's own working directory; left empty, your image's own entrypoint and command run.
 
@@ -113,7 +133,8 @@ What it runs on, and how:
 
 - **The image you checked, exactly.** We resolve your tag to a digest when we check it, and every session runs that digest. Pushing to the tag again changes nothing until you check it again.
 - **A host whose driver runs your CUDA.** We read the CUDA version your image needs (`NVIDIA_REQUIRE_CUDA`, else `CUDA_VERSION`) and only offer your session to GPUs whose driver supports it. An image that names no CUDA version runs anywhere.
-- **The same sandbox as every job:** user 10001 (not root, whatever your `USER` says), a read-only root file system with a writable `/tmp` and `/work`, no capabilities, and only the internet. Write to `/work` (and your outputs to `$SESSION_OUTPUT_DIR`), not into your image's own folders. Everything under "What your code is given" and "Checkpoints" above holds: `SESSION_*` variables, your files in `/work/input/files/`, checkpoints and outputs.
+- **The same sandbox as every job:** user 10001 (not root, whatever your `USER` says), a read-only root file system with a writable `/tmp` and `/work`, no capabilities, and only the sites on its list. Write to `/work` (and your outputs to `$SESSION_OUTPUT_DIR`), not into your image's own folders. Everything under "What your code is given" and "Checkpoints" above holds: `SESSION_*` variables, your files in `/work/input/files/`, checkpoints and outputs.
+- **Checkpoints are up to your image.** If it doesn't save them, a session that loses its laptop starts again from the beginning. You don't pay for the first try, and you pay for the new one from its start.
 - **Downloaded at the start, never charged.** The session shows "Downloading your image · 3.1 of 8.4 GB" first. The download isn't charged and doesn't count against your maximum time. If it doesn't finish within 20 minutes the session ends, uncharged. Bring models and data as inputs rather than baking them in: a smaller image starts sooner.
 - **Deleted from the host afterwards.** Your image may hold your code, so it's removed from the host's laptop when the session ends. A run again downloads it again.
 

@@ -162,7 +162,7 @@ test.describe("a session", () => {
     await signIn(page, "asha", open(data.running));
     await page.getByTestId("stop").click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(words("It saves a checkpoint and stops. Charging ends"));
+    await expect(dialog).toContainText(words("Charging ends when it stops"));
     // On a phone the dialog's button opens under the finger that pressed Stop: hovered, it must keep its contrast.
     await dialog.getByTestId("confirm").hover();
     await expectAccessible(page);

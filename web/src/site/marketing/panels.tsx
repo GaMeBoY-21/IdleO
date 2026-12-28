@@ -171,7 +171,7 @@ export function SetupPanel() {
   return (
     <div
       role="img"
-      aria-label="An example of the Windows app's check: Windows, the RTX card, virtualization and the sandbox, each ready"
+      aria-label="An example of the Windows app's check: Windows, the graphics card, virtualization and the sandbox, each ready"
       className={panel}
     >
       <Head title="Can this laptop host?" />

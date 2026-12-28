@@ -27,7 +27,7 @@ describe("a session's route", () => {
     expect(titles(progressStops(data.finding, { now, inputs }))).toEqual([
       "Uploaded · 46 MB · done",
       "Asking the laptop · Usually a few seconds · current",
-      "Running · It saves checkpoints as it runs · next",
+      "Running · No checkpoint saved yet · next",
       "Outputs · When it's done · end",
     ]);
   });

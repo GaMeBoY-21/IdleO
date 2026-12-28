@@ -13,25 +13,41 @@ The GPU. You bring your own model, data and code. We don't supply models, and no
 
 You pay for each minute your session runs, at the price of the GPU you picked. See [Pricing](/pricing/) for today's price ranges, from live figures. A minute that has started counts as a whole one.
 
+## How are the minutes counted?
+
+By two counts that must agree. The {{product}} app on the laptop reports each minute your job ran, and our own server keeps a record of when the laptop held your job. A minute is charged only when both saw it. That is the agreed way of counting time; it isn't proof of what the GPU worked out, so check your results as you would anywhere.
+
 ## What is the hold?
 
 When you rent a GPU we set aside up to 30 minutes of its price from your credit. It's a hold, not a charge: it is released as your session settles, and anything not used goes back to your available credit.
 
 ## What is the spending cap?
 
-The most a session may cost you, shown before you rent. When it is reached, the session saves a checkpoint and stops. A session never takes your credit below zero.
+The most a session may cost you, shown before you rent. When it is reached, the session is stopped. Outputs are only saved when a job finishes by itself, so leave some room. A session never takes your credit below zero.
 
 ## What if the host's laptop goes offline?
 
-Unless you chose otherwise when you rented it, the session moves to a similar GPU at the same price or less and carries on from your last saved checkpoint. If you chose to stop instead, it ends there and you keep what was saved. Minutes after that checkpoint are not charged, and any already charged are given back.
+Unless you chose otherwise when you rented it, the session moves to a similar GPU at the same price or less. Whether it carries on or starts again depends on your job:
+
+- **Fine-tune your model** saves checkpoints and carries on from the last one by itself.
+- **Your own code** carries on only if it saves checkpoints and loads the last one when it starts. [Writing a job](/docs/writing-a-job/) shows how.
+- **Your own image, or code that saves none**, starts again from the beginning.
+
+You pay for minutes up to the last checkpoint. Minutes after it aren't charged, and any already charged are given back. A job that saved no checkpoint pays nothing for that laptop, then pays for the new run from its start. If you chose to stop instead, it ends there, and you can download the last checkpoint for 7 days if it saved one.
+
+[When a session ends](/docs/when-a-session-ends/) has every other case.
 
 ## Who can see my files and results?
 
-You, and the job that runs them. The host never sees who you are, your inputs or your settings. Your uploads are kept in My files until 30 days after a session last used them, and you can delete them yourself at any time.
+You can, and to run your job the laptop has to have them too.
+
+{{who-can-see}}
+
+We keep your files too, to give them to your job and its results to you. Your uploads are kept in My files until 30 days after a session last used them, and you can delete them yourself at any time.
 
 ## Is it safe to run my code on a stranger's laptop?
 
-Hosting is by invite for now, and opens to everyone after our safety tests on real Windows laptops. Your job will run in a sandbox: a plain user, a read-only system, no host folders mounted, no special privileges, and no way out to the host's home network. The host's own files will be out of reach.
+Hosting is by invite for now, and opens to everyone after our safety tests on real Windows laptops. Your job will run in a sandbox: a plain user, a read-only system, no host folders mounted, no special privileges, and no way out to the host's home network. That protects the host from your job. It doesn't hide your job from the host: see [who can see my files](#who-can-see-my-files-and-results).
 
 ## How big can my uploads be?
 
@@ -47,7 +63,7 @@ Yes. The command line signs in through the website once, then runs, follows and 
 
 ## Something went wrong. Can I get my money back?
 
-Report a problem with a session from its page within 7 days of its end. A person reads it, and may refund some or all of what you paid, taken from our share first. Time lost to a host dropping out is refunded without a report.
+Report a problem with a session from its page within 7 days of its end. A person reads it, and may refund some or all of what you paid, taken from our share first. Time lost to a host dropping out is refunded without a report. [When a session ends](/docs/when-a-session-ends/) says what each ending costs.
 
 ## How do hosts get paid?
 
@@ -59,4 +75,4 @@ Yes. You see each GPU that's online, with its memory, speed, reliability, intern
 
 ## Which GPUs can I get?
 
-GPUs with 4, 6, 8, 12, 16 and 24 GB of memory. On the 4 and 6 GB ones, part of the memory is used by the laptop itself. [What each can run](/gpus/) lists the usual cards, with what each class typically manages.
+NVIDIA GTX 16 series or any RTX cards, with 4 GB or more: 4, 6, 8, 12, 16 and 24 GB of memory. On the 4 and 6 GB ones, part of the memory is used by the laptop itself. [What each can run](/gpus/) lists the usual cards, with what each class typically manages.

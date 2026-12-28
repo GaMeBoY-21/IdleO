@@ -152,7 +152,10 @@ export function Sandbox({
       <SectionHead id={id} title={title} lede={note} />
       <div className="seal text-small">
         <div className="seal-box">
-          <Layer name={hosting ? "Your laptop" : "Laptop"} text="Its files and accounts stay out of reach." />
+          <Layer
+            name={hosting ? "Your laptop" : "Laptop"}
+            text="None of its folders are shared with the job."
+          />
           <div className="seal-box">
             <Layer
               name="Sealed Linux space"
@@ -180,7 +183,7 @@ export function Sandbox({
           </li>
           <li>
             <span className="font-medium text-ink">{hosting ? "Your home network" : "The home network"}</span>
-            <span className="text-ink-subtle">Never.</span>
+            <span className="text-ink-subtle">Blocked.</span>
           </li>
         </ul>
       </div>

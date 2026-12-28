@@ -166,8 +166,8 @@ export function Pitch() {
         Earn from the GPU you aren&apos;t using
       </h2>
       <p className="max-w-prose text-body text-ink-subtle">
-        Add a laptop or desktop with an NVIDIA GPU of 4 GB or more, GTX 16 or newer. Jobs run sandboxed, away
-        from your files. You set the price and can pause any time.
+        Add a laptop or desktop with an NVIDIA GTX 16 series or any RTX card, with 4 GB or more. Jobs run in a
+        sandbox that&apos;s given none of your folders. You set the price and can pause any time.
       </p>
       <Link href={HOST_PATHS.add} className={buttonClasses("primary", true, true)}>
         Add a laptop

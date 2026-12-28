@@ -1,3 +1,4 @@
+import { BEFORE_YOU_SEND } from "@/lib/who-can-see";
 import type { SiteContext } from "../context";
 import { RENTER_QUESTIONS, RENTING_TODAY, RENTER_STEPS } from "../marketing/content";
 import { OpenCountries } from "../marketing/countries";
@@ -42,11 +43,7 @@ export function Rent({ context }: { context: SiteContext }) {
         </section>
       </Hero>
       <Steps id="steps" title="How it works" steps={RENTER_STEPS} />
-      <Sandbox
-        id="sandbox"
-        title="Sealed, layer by layer"
-        note="A host owns the laptop: don't send truly secret data."
-      />
+      <Sandbox id="sandbox" title="Sealed, layer by layer" note={BEFORE_YOU_SEND} />
       <OpenCountries side="renting" apiUrl={context.apiUrl} />
       <Faq id="questions" questions={RENTER_QUESTIONS}>
         <FinalCall

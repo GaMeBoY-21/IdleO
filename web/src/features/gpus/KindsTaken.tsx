@@ -15,7 +15,7 @@ export function KindsTaken() {
     <section aria-labelledby="kinds-title" className="flex flex-col gap-2">
       <SectionHeader id="kinds-title">The GPUs you&apos;ll find here</SectionHeader>
       <p className="text-small text-ink-subtle">
-        Gaming laptops and desktops with an NVIDIA GTX 16 or RTX card.
+        Gaming laptops and desktops with an NVIDIA GTX 16 series or any RTX card.
         {prices.data && " This is what each size usually costs."}
       </p>
       <DataTable

@@ -93,9 +93,7 @@ export function LiveTile({
           <StopAction session={session} laptop inside />
         ) : (
           <p className="flex min-h-14 items-center text-body text-ink-subtle">
-            {session.state === "FINISHING"
-              ? "Saving a last checkpoint and its outputs…"
-              : "Moving to another host…"}
+            {session.state === "FINISHING" ? "Finishing up…" : "Moving to another host…"}
           </p>
         )}
       </div>

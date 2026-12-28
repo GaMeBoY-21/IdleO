@@ -86,8 +86,8 @@ class Messages {
     Message lowCredit(Outcome session) {
         return new Message(
                 "Your credit is running low",
-                service(session) + " has under 10 minutes of credit left. When it runs out it saves a checkpoint"
-                        + " and stops, and you can carry on from there.",
+                service(session) + " has under 10 minutes of credit left. When it runs out the session is stopped,"
+                        + " and outputs are only saved when a job finishes by itself.",
                 sessionLink(session.sessionId()));
     }
 
@@ -114,8 +114,8 @@ class Messages {
         return new Message(
                 "Your session is moving to another GPU",
                 service(session)
-                        + "'s laptop went offline. We're finding a similar GPU at the same price or less, and it carries on from its last"
-                        + " checkpoint if it saved one. Minutes lost with the laptop aren't charged.",
+                        + "'s laptop went offline. We're finding a similar GPU at the same price or less. It carries on from its last"
+                        + " checkpoint if it saved one, and starts again if it didn't. Minutes lost with the laptop aren't charged.",
                 sessionLink(session.sessionId()));
     }
 

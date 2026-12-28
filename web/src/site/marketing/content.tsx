@@ -54,12 +54,13 @@ export const RENTER_QUESTIONS: readonly Question[] = [
   },
   {
     question: "What am I charged?",
-    answer: "The minutes your session ran, never more than your cap. If it never runs, nothing.",
+    answer:
+      "The minutes that both our server and the laptop's app saw it run, never more than your cap. If it never runs, nothing.",
   },
   {
     question: "What if the laptop's owner comes back?",
     answer:
-      "Your job saves a checkpoint and moves to a similar laptop at the same price or less, or stops there if you'd rather. Lost time isn't charged.",
+      "Your job is asked to save, then moves to a similar laptop at the same price or less, or stops there if you'd rather. If it saves checkpoints, it carries on from the last one; if it doesn't, it starts again. Lost time isn't charged.",
   },
 ];
 

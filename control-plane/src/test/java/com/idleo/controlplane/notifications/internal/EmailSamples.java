@@ -49,8 +49,8 @@ class EmailSamples {
                 NotificationKind.STOPPED_FOR_CREDIT,
                 new Message(
                         "Stopped: your credit ran out",
-                        "Fine-tune a model: your credit ran out, so it saved a checkpoint and stopped. It cost ₹9.60."
-                                + " Add credit to carry on from the checkpoint.",
+                        "Fine-tune a model: your credit ran out, so it was stopped. It cost ₹9.60."
+                                + " Once you have more credit, run it again; it starts from the beginning.",
                         "/session/?id=" + ID));
         samples.put(
                 NotificationKind.GPU_FREE,
@@ -63,8 +63,8 @@ class EmailSamples {
                 NotificationKind.LOW_CREDIT,
                 new Message(
                         "Your credit is running low",
-                        "Fine-tune a model has under 10 minutes of credit left. When it runs out it saves a checkpoint"
-                                + " and stops, and you can carry on from there.",
+                        "Fine-tune a model has under 10 minutes of credit left. When it runs out the session is stopped,"
+                                + " and outputs are only saved when a job finishes by itself.",
                         "/session/?id=" + ID));
         samples.put(
                 NotificationKind.NO_HOST_FREE,
@@ -76,9 +76,9 @@ class EmailSamples {
                 NotificationKind.HOST_LOST,
                 new Message(
                         "Your session is moving to another GPU",
-                        "Fine-tune a model's laptop went offline. We're finding a similar GPU at the same price or less,"
-                                + " and it carries on from its last"
-                                + " checkpoint if it saved one. Minutes lost with the laptop aren't charged.",
+                        "Fine-tune a model's laptop went offline. We're finding a similar GPU at the same price or less."
+                                + " It carries on from its last checkpoint if it saved one, and starts again if it didn't."
+                                + " Minutes lost with the laptop aren't charged.",
                         "/session/?id=" + ID));
         samples.put(
                 NotificationKind.OUTPUTS_EXPIRING,

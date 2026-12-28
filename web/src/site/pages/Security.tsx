@@ -1,6 +1,6 @@
 import { brand } from "@/brand/brand";
 import type { LegalPage } from "../context";
-import { SECURITY } from "../paths";
+import { SECURITY, WHO_CAN_SEE_ANSWER } from "../paths";
 import { link } from "../ui";
 import { legalList } from "./Legal";
 import { Reading } from "./Reading";
@@ -81,7 +81,12 @@ export function Security({ legal }: { legal: LegalPage[] }) {
           {domain}, app.{domain}, host.{domain}, admin.{domain} and api.{domain}; the {brand.name} host app
           for Windows; and the idleo command line and Python SDK. Not covered: a scanner&apos;s report with
           nothing shown to be at risk, a missing header that changes nothing, and anything that needs a device
-          already broken into.
+          already broken into. A host with administrator rights can look at a job while it runs on their own
+          laptop: we know, and{" "}
+          <a className={link} href={WHO_CAN_SEE_ANSWER}>
+            we say so
+          </a>
+          . A job that gets out of its sandbox is covered.
         </p>
         <p>
           The same, for tools:{" "}

@@ -149,7 +149,7 @@
     button.addEventListener("click", function () {
       if (on) { choosing = false; send({ type: "resume" }); } else { choosing = !choosing; render(); }
     });
-    var hint = on ? s.headline : "Stops renters' jobs from starting. A running job saves its progress first.";
+    var hint = on ? s.headline : "Stops renters' jobs from starting. A running job finishes first.";
     var rows = [el("div", { class: "line" }, [el("div", { class: "what" }, [el("span", { id: id, text: "Pause hosting" }), el("span", { class: "small muted", text: hint })]), button])];
     if (choosing && !on) {
       rows.push(el("div", { class: "choices", role: "group", "aria-label": "Pause hosting" }, s.pause_choices.map(function (choice) {

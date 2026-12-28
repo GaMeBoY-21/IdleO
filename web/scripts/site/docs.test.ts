@@ -26,6 +26,7 @@ describe("the docs generators", () => {
       "/docs/hosting/",
       "/docs/faq/",
       "/docs/writing-a-job/",
+      "/docs/when-a-session-ends/",
     ]);
     for (const doc of context.docs) {
       expect(doc.html.length, doc.path).toBeGreaterThan(500);

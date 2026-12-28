@@ -35,6 +35,7 @@ import { useQuote } from "./useQuote";
 import { classGigabytes } from "./vram";
 import { gigabytes } from "@/lib/gpu";
 import { useRequest } from "./useRequest";
+import { BEFORE_YOU_SEND } from "@/lib/who-can-see";
 import { isBusy, useUploads, type InputUpload } from "@/features/upload/useUploads";
 import { Summary } from "./Summary";
 
@@ -327,6 +328,10 @@ export function RentForm({
             body: (
               <>
                 {choice}
+                {/* Before anything is sent, always in view (ADR 0038): the laptop is its host's own. */}
+                <p className="p-4 text-small text-ink-subtle" data-testid="before-you-send">
+                  {BEFORE_YOU_SEND}
+                </p>
                 {what.map(renderStep)}
               </>
             ),

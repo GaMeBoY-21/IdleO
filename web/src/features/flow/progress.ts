@@ -86,7 +86,7 @@ export function progressStops(session: Session, extras: ProgressExtras): Stop[] 
             ? `${saved} checkpoint${saved === 1 ? "" : "s"} ${running ? "so far" : "saved"}`
             : session.startedAt && session.endedAt
               ? `Ran ${formatDuration(session.startedAt, session.endedAt)}`
-              : "It saves checkpoints as it runs",
+              : "No checkpoint saved yet",
       state: running ? "current" : session.startedAt ? "done" : "next",
     },
     {

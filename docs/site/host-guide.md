@@ -1,6 +1,6 @@
 ---
 title: Host guide
-description: What hosting asks of you, how it will keep you safe, and how you add a laptop, set a price and pause.
+description: What hosting asks of you, how your laptop will be protected, and how you add a laptop, set a price and pause.
 order: 6
 path: /docs/hosting/
 ---
@@ -9,8 +9,8 @@ A **host** is a person with an NVIDIA gaming laptop or desktop (4 GB of graphics
 
 ## What you need
 
-- Windows 10 or 11
-- An NVIDIA graphics card from the GTX 16 or RTX 20 series or newer, with 4 GB of memory or more
+- A Windows version that still gets security updates; the app checks yours
+- An NVIDIA GTX 16 series or any RTX card, with 4 GB or more
 - Plugged in, with an internet connection that stays on
 - Free disk: you choose how much to keep for yourself (10 to 500 GB, 20 by default); a renter's files are only put on a laptop with room for them beyond that
 
@@ -20,14 +20,22 @@ It's welcome. It fits fewer of the jobs renters bring (fine-tuning a model, for 
 
 Cards older than the GTX 16 series can't host, whatever their memory: the software renters' jobs use no longer supports them. The app checks your card before it installs anything, and says so if it can't host.
 
-## How hosting will keep you safe
+## How your laptop will be protected
 
 Hosting is by invite for now, and opens to everyone after our safety tests on real Windows laptops. These are the protections it will have:
 
 - **Nothing at your home exposed.** The program on your laptop will call out to us; nothing will connect in to it.
-- **A locked box.** A renter's job will run in a sandbox as a plain user, with a read-only system, none of your folders mounted, no special privileges, and no access to your home network.
+- **A sandbox.** A renter's job will run in a sandbox as a plain user, with a read-only system, none of your folders mounted, no special privileges, and no access to your home network. It will get its own encrypted disk, erased afterwards, and only the few system calls real jobs need.
 - **A short lease.** Work will run only while your laptop and our servers are in touch: the lease is renewed every 30 seconds and lasts 2 minutes. If contact is lost, the work stops.
-- **Privacy both ways.** Renters pick a GPU from a list, so they see your laptop's hardware: its GPU, how fast it is, its processor, memory, free disk, internet speed, how reliable it has been, its price and its rating. They see its country too, but only when at least 3 laptops in that country are listed. They never see your name, username, email, city, address or internet address, and you'll never see who rented your laptop, their files or their settings. You'll see that a session ran, how long, and what it earned.
+- **What each of you sees.** Renters pick a GPU from a list, so they see your laptop's hardware: its GPU, how fast it is, its processor, memory, free disk, internet speed, how reliable it has been, its price and its rating. They see its country too, but only when at least 3 laptops in that country are listed. They never see your name, username, email, city, address or internet address, and we won't tell you who rented your laptop, or show you their files or settings. You'll see that a session ran, which service it was, how long, what it earned, and whether it could use the internet. The laptop is yours, so its administrator could look inside a running job. The [host terms](/host-terms/) say not to, and we tell renters it's possible.
+
+### No sandbox is perfect
+
+A job is somebody else's program, using your GPU through Windows and its Linux layer. A flaw in Windows, the NVIDIA driver or the sandbox could let a job out, and then it could reach what's on the laptop.
+
+What's built in against it: the app checks the sandbox's locks before jobs start; a renter's own image is checked before it reaches a laptop; the GPU's memory is cleared between sessions; a job that runs software we don't allow is stopped; and we attack the sandbox ourselves whenever we change it.
+
+What you can do: keep Windows and the NVIDIA driver up to date, and don't host on a laptop with anything on it you couldn't bear to lose or have read.
 
 ## Add a laptop
 
@@ -46,6 +54,7 @@ A developer can link a laptop from a terminal with `idleo-agent link`, which ope
 - You keep 80% of what a session is charged, and we keep 20%.
 - You can set the temperature the laptop pauses above (60 to 95 °C) and how much disk to keep free.
 - A laptop runs one session at a time.
+- You're paid for the minutes that both your laptop's app and our server saw. If the laptop goes offline, or you come back to it, the renter isn't charged for minutes after the job's last checkpoint, so you don't earn them.
 
 ## Pause, resume, remove
 

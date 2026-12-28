@@ -61,8 +61,7 @@ export function HostHelp() {
     <Tile as="section" aria-labelledby="app-title" className="flex flex-col gap-2">
       <SectionHeader id="app-title">The Windows app</SectionHeader>
       <p className="text-small text-ink-subtle">
-        It runs renters&apos; jobs in a sealed sandbox, pauses the moment you use the laptop, and updates by
-        itself.
+        It runs renters&apos; jobs in a sandbox, pauses the moment you use the laptop, and updates by itself.
       </p>
       <DownloadButton />
     </Tile>

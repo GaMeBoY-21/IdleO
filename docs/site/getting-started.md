@@ -25,17 +25,19 @@ Press **Rent**, then choose what to run. Today that is {{services}}; the [Servic
 
 Upload a folder or a file from your laptop, up to 40 GiB, or paste an https link for the job to fetch itself. An upload starts as soon as you choose it and carries on where it stopped if you choose the same files again after a dropped connection. Uploads are kept in **My files** until 30 days after a session last used them, so a big model goes up once.
 
+The laptop is its owner's, and somebody with administrator rights on it could look at your job while it runs. Don't send anything confidential: [who can see my files](/docs/faq/#who-can-see-my-files-and-results).
+
 ## 4. Rent it
 
 The GPU you picked stays in view with its price, an estimate, the hold we'll set aside (up to 30 minutes of the price) and your spending cap, the most the session may cost. Press **Rent this GPU** and it's yours, at the price you saw, charged by the minute.
 
 Looking holds nothing, so someone else may rent it first, or its owner may change the price. We then say so and show you others. We never put another GPU in its place without asking you, and your files and answers stay as you left them.
 
-You also choose what happens if its laptop goes offline while your job runs: move to a similar GPU at the same price or less, or stop and keep what's saved.
+You also choose what happens if its laptop goes offline while your job runs: move to a similar GPU at the same price or less, or stop there. A job that saves checkpoints carries on from its last one; one that doesn't starts again.
 
 ## 5. Follow it, then download
 
-The session screen shows its state, the time it has run, what it has cost so far against the cap, and its logs. **Stop session** saves a checkpoint first and stops charging. When it ends, download its outputs and, if you like, **Run again** with the same setup.
+The session screen shows its state, the time it has run, what it has cost so far against the cap, and its logs. When your job finishes, download its outputs and, if you like, **Run again** with the same setup. **Stop session** ends it early and stops the charging; outputs are only saved when a job finishes by itself. [When a session ends](/docs/when-a-session-ends/) says what each ending costs.
 
 If something went wrong, you can report a problem with a session within 7 days of its end; a person reads it and may refund part or all of what you paid.
 

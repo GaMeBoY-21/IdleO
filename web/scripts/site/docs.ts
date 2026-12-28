@@ -8,6 +8,7 @@ import { Marked, type Tokens } from "marked";
 import { parse } from "yaml";
 import { brand } from "../../src/brand/brand.ts";
 import type { DocPage, ServiceInfo } from "../../src/site/context.ts";
+import { WHO_CAN_SEE } from "../../src/lib/who-can-see.ts";
 import { API_OPERATIONS, API_SCHEMAS } from "../../src/site/paths.ts";
 import { apiReference, apiSchemas, loadSpec } from "./openapi.ts";
 
@@ -72,6 +73,9 @@ export const withProductName = (markdown: string): string =>
   markdown.replaceAll(PRODUCT_PLACEHOLDER, brand.name);
 /** The services that can be booked now, which hand-written pages write as `{{services}}`: "**Run your code**". */
 export const SERVICES_PLACEHOLDER = "{{services}}";
+/** Who can see a job's files, the one statement (src/lib/who-can-see.ts), which hand-written pages write as `{{who-can-see}}`. */
+export const WHO_CAN_SEE_PLACEHOLDER = "{{who-can-see}}";
+const whoCanSee = WHO_CAN_SEE.map(({ point, detail }) => `- **${point}** ${detail}`).join("\n");
 /** The app's address, which hand-written pages write as `{{app}}` for a link into it (the app has its own address). */
 export const APP_PLACEHOLDER = "{{app}}";
 
@@ -105,7 +109,8 @@ function readSources(directory: string, appUrl: string, services: ServiceInfo[])
         ...(meta as Omit<Source, "markdown">),
         markdown: withProductName(match[2]!)
           .replaceAll(APP_PLACEHOLDER, appUrl.replace(/\/+$/, ""))
-          .replaceAll(SERVICES_PLACEHOLDER, open),
+          .replaceAll(SERVICES_PLACEHOLDER, open)
+          .replaceAll(WHO_CAN_SEE_PLACEHOLDER, whoCanSee),
       };
     });
 }
@@ -169,6 +174,7 @@ export function servicesMarkdown(services: ServiceInfo[]): string {
     "",
     "- An upload is put in the job's sandbox before it starts, in a folder named for the input, with your file paths kept.",
     "- A link is an https address the job fetches itself, inside its sandbox. We never fetch it for you.",
+    "- The laptop's owner could look at any of it while the job runs: see [who can see a job](/docs/faq/#who-can-see-my-files-and-results).",
     "- Settings you choose reach the job as environment variables named `SESSION_PARAM_<NAME>`. Never put a secret in one.",
     "",
   );

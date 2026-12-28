@@ -11,7 +11,7 @@ import { PriceTable } from "./PriceTable";
 const BILLING = [
   [
     "By the minute",
-    "A GPU is charged per minute. A minute that has started counts as a whole one. A minute is charged only when both the host's laptop and our servers saw it run.",
+    "A GPU is charged per minute. A minute that has started counts as a whole one. A minute is charged only when both the host's laptop and our servers saw it run. That's how we agree on the time; it isn't proof of what the GPU worked out.",
   ],
   [
     "A hold of 30 minutes",
@@ -19,7 +19,7 @@ const BILLING = [
   ],
   [
     "Settled as it runs",
-    "Your session is settled every 15 minutes and again when it ends. The hold is topped up as it goes, and when your credit can't cover more, the session saves a checkpoint and stops.",
+    "Your session is settled every 15 minutes and again when it ends. The hold is topped up as it goes, and when your credit can't cover more, the session is stopped.",
   ],
   [
     "Your spending cap",
@@ -27,7 +27,7 @@ const BILLING = [
   ],
   [
     "Lost time is refunded",
-    "If a host drops out, minutes after your last saved checkpoint are waived, and any already charged are given back.",
+    "If a host drops out, minutes after your job's last saved checkpoint are waived, and any already charged are given back. A job that saved none gets all its minutes on that laptop back.",
   ],
   [
     `Our ${COMMISSION_PERCENT}% share`,

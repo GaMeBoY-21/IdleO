@@ -38,8 +38,9 @@ export function Help({ maker }: { maker: MakerHelp }) {
     >
       <div>
         <p>
-          {brand.name} runs renters&apos; jobs in a sealed space that needs one setting in your laptop&apos;s
-          startup menu turned on. It takes a few minutes and one restart. Close your other programs first.
+          {brand.name} runs renters&apos; jobs in a Linux space of their own, which needs one setting in your
+          laptop&apos;s startup menu turned on. It takes a few minutes and one restart. Close your other
+          programs first.
         </p>
         <h2 id="open-the-menu">1. Open the startup menu</h2>
         <p>
