@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -229,7 +230,14 @@ class AdminPaymentsController {
                 cursor,
                 limit,
                 TopUps::topUp);
-        return new AdminPaymentList(page.rows().stream().map(this::payment).toList(), page.nextCursor());
+        // The page's documents at once: looked up row by row, they were 50 of the request's 58 statements.
+        var documents =
+                invoices.ofTopUps(page.rows().stream().map(TopUps.TopUp::id).toList());
+        return new AdminPaymentList(
+                page.rows().stream()
+                        .map(topUp -> payment(topUp, Optional.ofNullable(documents.get(topUp.id()))))
+                        .toList(),
+                page.nextCursor());
     }
 
     private static @Nullable UUID uuidOrNull(String text) {
@@ -340,7 +348,10 @@ class AdminPaymentsController {
     }
 
     private AdminPayment payment(TopUps.TopUp topUp) {
-        var invoice = invoices.ofTopUp(topUp.id());
+        return payment(topUp, invoices.ofTopUp(topUp.id()));
+    }
+
+    private static AdminPayment payment(TopUps.TopUp topUp, Optional<Invoices.Invoice> invoice) {
         return new AdminPayment(
                 topUp.id(),
                 topUp.userId(),

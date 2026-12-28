@@ -517,6 +517,17 @@ class InvoiceAndGstTests {
                 .andExpect(status().isNotFound());
 
         var admin = TestAdmins.signIn(mvc, jdbcTemplate, clock);
+        // The console's payments list: each top-up with its own document, and one with none has none.
+        var bare = topUp(renter.id(), 50_000);
+        mvc.perform(admin.as(
+                        get("/admin/v1/payments").param("query", renter.id().toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payments.length()").value(2))
+                .andExpect(jsonPath("$.payments[?(@.id=='%s')].invoiceId"
+                                .formatted(topUp.get("id").asString()))
+                        .value(id))
+                .andExpect(jsonPath("$.payments[?(@.id=='%s')].invoiceId".formatted(bare.id()))
+                        .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
         var tooMuch = mvc.perform(admin.as(post("/admin/v1/invoices/" + id + "/credit-notes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amountPaise\":40000,\"reason\":\"more than the invoice\"}")))

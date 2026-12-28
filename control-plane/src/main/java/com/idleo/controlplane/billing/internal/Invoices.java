@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -508,6 +509,21 @@ class Invoices {
                 .param("topUpId", topUpId)
                 .query((rs, n) -> invoice(rs))
                 .optional();
+    }
+
+    /** {@link #ofTopUp} for a page of top-ups, in one query; one with no document isn't in it. */
+    Map<UUID, Invoice> ofTopUps(List<UUID> topUpIds) {
+        if (topUpIds.isEmpty()) {
+            return Map.of();
+        }
+        var found = jdbc.sql(
+                        "select * from billing.invoices where topup_id in (:topUpIds) and kind in ('tax_invoice', 'receipt')")
+                .param("topUpIds", topUpIds)
+                .query((rs, n) -> invoice(rs))
+                .list();
+        var byTopUp = new HashMap<UUID, Invoice>();
+        found.forEach(invoice -> byTopUp.put(invoice.topUpId(), invoice));
+        return byTopUp;
     }
 
     Optional<Invoice> find(UUID id) {
