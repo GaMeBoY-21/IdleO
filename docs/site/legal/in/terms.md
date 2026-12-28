@@ -2,7 +2,7 @@ Version pilot-2026-12. These terms are for {{product}}'s invite-only pilot in In
 
 ## What the pilot is
 
-{{product}} lets people rent time on other people's NVIDIA RTX laptops and desktops to run their own jobs, such as training or fine-tuning a model. During the pilot:
+{{product}} lets people rent time on other people's laptops and desktops with an NVIDIA GTX 16 series or RTX graphics card to run their own jobs, such as training or fine-tuning a model. During the pilot:
 
 - **It's by invitation.** You need an invite code to use it, and we may stop inviting people at any time.
 - **It's free.** Everyone runs on free credit we give. You can't pay us, and nobody is charged real money. Free credit has no cash value, can't be swapped for money or moved to someone else, and runs out 90 days after we give it.
@@ -29,7 +29,7 @@ We watch for this. We may stop a session, hold an account or close it, and we ke
 
 ## Your work
 
-Your files, code and results stay yours. We use them only to run your jobs: your inputs are sent to the machine that runs the job and deleted from it when the session ends, and your results are kept for 30 days so you can download them. Keep your own copies of anything that matters.
+Your files, code and results stay yours. We use them only to run your jobs: your inputs are sent to the machine that runs the job and deleted from it when the session ends. Somebody with administrator rights on that machine could still look at a job, its files or its memory while it runs. Your results are kept for 30 days so you can download them. Keep your own copies of anything that matters.
 
 ## No guarantees
 

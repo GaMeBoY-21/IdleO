@@ -14,4 +14,6 @@ LEGAL(confirm), India's host terms: what a job reaches on the host's internet (A
 
 LEGAL(confirm), India's privacy notice and terms: what the other side of a conversation can see (delivered, seen, typing, online), how to turn it off, and that edited and deleted messages are kept for reports (ADR 0082) was added in `pilot-2026-12` before the pilot opened, without a new version.
 
+LEGAL(confirm), India's terms, host terms and privacy notice: facts corrected in `pilot-2026-12` with the product owner's yes, without a new version: the cards that host (GTX 16 series or RTX), that somebody with administrator rights on the machine could look at a running job, the least upload a job may use (5 Mbit/s), how a data download really arrives, and the retention periods the notice had left out (docs/reference/personal-data-map.md "Retention rules").
+
 LEGAL(confirm), India's privacy notice and host terms: renters now see each listed laptop's hardware, its measured figures and, where at least 3 laptops share it, its country (ADR 0087), never whose it is. The host guide says so, and the notice's own words, with what we keep when someone asks to be told a GPU is free, were added in `pilot-2026-12` with the product owner's yes, without a new version.

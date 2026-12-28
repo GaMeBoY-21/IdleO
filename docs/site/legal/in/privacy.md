@@ -33,11 +33,23 @@ We don't take payments during the pilot, so no payment company has your details.
 
 ## How long we keep it
 
-While your account is open, and then: support messages a year after they're resolved, conversations with hosts and renters 2 years after their last message, the security log a year, our server's logs 180 days, results 30 days after a session ends, and money records 8 years. Backups of the database are kept for 30 days, so something deleted can stay in a backup that long before it's gone too.
+Your account's own details while your account is open, and the rest for these times:
+
+- **Your files:** an unfinished upload a day; an upload 30 days after a session last used it; checkpoints 7 days after a session ends; results and logs 30 days after it ends.
+- **Your own images:** a private registry's token 30 days after it was last used; the image's record 180 days after it was last booked or checked.
+- **Running jobs:** what each job used each minute, which we watch for misuse, 90 days; a case we looked into, a year after it's settled; two accounts we noticed renting to each other, a year; what a machine was sent to start your job (its settings and input links), 30 days; how a session was matched to a machine, a year.
+- **Your machines, if you host:** when each was online, 90 days; the self-tests you asked for 30 days, and the results of self-tests 60 days; what setup measured, a year; a link to add a machine, 7 days after it runs out.
+- **Signing in:** the security log, a year; a sign-in code's record, 2 days; a device sign-in, 7 days after it runs out; tries at a code, a day.
+- **What we told you and you told us:** notices, a year; support messages, a year after they're resolved; conversations with hosts and renters, 2 years after their last message; a wait for a free GPU, 30 days; a copy of your data, 7 days.
+- **Who at {{product}} looked at your data:** a year.
+- **Our server's logs:** 180 days.
+- **Money records, and the record of what our admins did:** 8 years.
+
+Backups of the database are kept for 30 days, so something deleted can stay in a backup that long before it's gone too.
 
 ## What you can do
 
-- **See it:** Account > Download my data gives you a copy of everything we hold about you, at once.
+- **See it:** Account > Download my data gives you a copy of everything we hold about you. It's made after you ask, and we email you when it's ready. You can ask once a day, and the copy can be downloaded for 7 days.
 - **Correct it:** change your name, country and time zone in Account, or write to us for anything else.
 - **Delete it:** Account > Delete account. You have 7 days to change your mind, then we delete your account and everything that identifies you, except the money records the law makes us keep, which are left with no name or email on them. If you host and have earnings that haven't been paid yet, you'll be asked to choose first: wait for payouts to open, or give the earnings up.
 - **Name someone to act for you:** you can nominate a person to use these rights for you if you die or can't use them yourself (section 14 of the Digital Personal Data Protection Act). Write to our grievance officer from your account's email with their name and email address; change or withdraw it the same way.
