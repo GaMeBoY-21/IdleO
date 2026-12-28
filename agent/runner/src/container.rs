@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use jobcore::protocol::{JobSecret, Spec};
 
 use crate::secrets;
+use crate::session::SAVE_NOW_FILE;
 
 /// The user and group a job runs as.
 pub const JOB_USER: &str = "10001:10001";
@@ -124,6 +125,7 @@ pub fn environment(plan: &Plan) -> BTreeMap<String, String> {
     env.insert("SESSION_OUTPUT_DIR".to_owned(), format!("{WORK}/outputs"));
     env.insert("SESSION_CHECKPOINT_DIR".to_owned(), format!("{WORK}/checkpoints"));
     env.insert("SESSION_FAILURE_FILE".to_owned(), format!("{WORK}/{FAILURE_FILE}"));
+    env.insert("SESSION_SAVE_NOW_FILE".to_owned(), format!("{WORK}/{SAVE_NOW_FILE}"));
     if plan.spec.checkpoint_interval_secs > 0 {
         env.insert("SESSION_CHECKPOINT_INTERVAL".to_owned(), plan.spec.checkpoint_interval_secs.to_string());
     }

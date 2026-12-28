@@ -689,7 +689,7 @@ async fn an_input_that_cant_be_staged_or_a_checkpoint_that_isnt_whole_fails_the_
     resume.grants.read = Some(grant(&[&checkpoints], false));
     resume.resume_from = Some(ResumeFrom { prefix: checkpoints, seq: 5 });
     rig.registry.start(resume).unwrap();
-    assert_eq!(failed_code(&rig.ended(2).await), "resume_checkpoint_missing");
+    assert_eq!(failed_code(&rig.ended(2).await), "resume_checkpoint_damaged");
 
     let mut outside = start(3);
     outside.grants.read = Some(grant(&[upload], false));

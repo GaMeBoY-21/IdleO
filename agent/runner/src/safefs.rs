@@ -157,6 +157,24 @@ mod imp {
         Ok(())
     }
 
+    pub fn create_file(tree: &Tree, rel: &str) -> io::Result<()> {
+        clean(rel)?;
+        openat2(
+            &tree.root,
+            rel,
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::from_raw_mode(0o444),
+            BENEATH,
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_file(tree: &Tree, rel: &str) -> io::Result<()> {
+        clean(rel)?;
+        let (parent, name) = rel.rsplit_once('/').map_or(("", rel), |(parent, name)| (parent, name));
+        Ok(rustix::fs::unlinkat(open_dir(tree, parent)?, name, AtFlags::empty())?)
+    }
+
     pub fn open_file(tree: &Tree, rel: &str) -> io::Result<std::fs::File> {
         clean(rel)?;
         let fd = openat2(
@@ -224,6 +242,23 @@ mod imp {
         std::fs::remove_dir_all(tree.root.join(rel))
     }
 
+    pub fn create_file(tree: &Tree, rel: &str) -> io::Result<()> {
+        clean(rel)?;
+        if let Some((parent, _)) = rel.rsplit_once('/') {
+            list(tree, parent)?;
+        }
+        std::fs::OpenOptions::new().write(true).create_new(true).open(tree.root.join(rel))?;
+        Ok(())
+    }
+
+    pub fn remove_file(tree: &Tree, rel: &str) -> io::Result<()> {
+        clean(rel)?;
+        if let Some((parent, _)) = rel.rsplit_once('/') {
+            list(tree, parent)?;
+        }
+        std::fs::remove_file(tree.root.join(rel))
+    }
+
     pub fn open_file(tree: &Tree, rel: &str) -> io::Result<std::fs::File> {
         clean(rel)?;
         let path = tree.root.join(rel);
@@ -284,6 +319,23 @@ impl Tree {
     /// If it isn't a folder inside the root, or something can't be removed.
     pub fn remove_dir_all(&self, rel: &str) -> io::Result<()> {
         imp::remove_dir_all(self, rel)
+    }
+
+    /// Puts an empty file inside the root where nothing is, following no symlink: what's already there, of any kind,
+    /// stays as it is.
+    ///
+    /// # Errors
+    /// If something is there, or its folder goes through a symlink.
+    pub fn create_file(&self, rel: &str) -> io::Result<()> {
+        imp::create_file(self, rel)
+    }
+
+    /// Removes a file inside the root: a link there is removed, never what it points to.
+    ///
+    /// # Errors
+    /// If there's no such file, or its folder goes through a symlink.
+    pub fn remove_file(&self, rel: &str) -> io::Result<()> {
+        imp::remove_file(self, rel)
     }
 
     /// A regular file inside the root, opened for reading, with no symlink anywhere on its path.
@@ -371,6 +423,28 @@ mod tests {
         );
         assert!(tree.remove_dir_all("top.txt").is_err(), "a file isn't a folder");
         assert!(tree.remove_dir_all("../x").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_is_never_made_or_removed_through_a_link() {
+        let (dir, tree) = tree();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("keep"), b"mine").unwrap();
+        std::os::unix::fs::symlink(outside.path().join("new"), dir.path().join("dangling")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("folder")).unwrap();
+        std::os::unix::fs::symlink(outside.path().join("keep"), dir.path().join("file")).unwrap();
+
+        assert!(tree.create_file("dangling").is_err(), "something is there, so nothing is made");
+        assert!(tree.create_file("folder/new").is_err());
+        assert!(tree.create_file("file").is_err());
+        assert!(tree.remove_file("folder/keep").is_err());
+        tree.remove_file("file").unwrap();
+
+        assert!(!outside.path().join("new").exists());
+        assert_eq!(std::fs::read(outside.path().join("keep")).unwrap(), b"mine");
+        tree.create_file("file").unwrap();
+        assert_eq!(std::fs::read(dir.path().join("file")).unwrap(), b"");
     }
 
     #[test]

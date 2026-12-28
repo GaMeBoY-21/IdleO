@@ -36,6 +36,7 @@ use tokio::sync::{broadcast, watch};
 use crate::abuse;
 use crate::container::{self, Plan};
 use crate::machine::{Container, Machine, Progress, Scratch, StartError, Stream};
+use crate::safefs::Tree;
 use crate::secrets::{self, Mask};
 use crate::storage::{Opened, Refresher, Storage};
 use crate::uploads::{self, Checkpoints};
@@ -48,6 +49,15 @@ const MAX_LINE: usize = 16 * 1024;
 const DRAIN: Duration = Duration::from_secs(3);
 /// How long before the lease ends an attempt stops saving, so that its log and its end are still told in time.
 const LEASE_MARGIN: Duration = Duration::from_secs(10);
+/// The file in the job's work folder that asks it for a checkpoint now, without stopping it: there while the lease is nearly
+/// over, gone once it's renewed. The job is told its path as `SESSION_SAVE_NOW_FILE`.
+pub const SAVE_NOW_FILE: &str = "_save_now";
+
+/// How much of a lease is left when the job is asked for a checkpoint: three eighths, after renewals have stopped coming
+/// for more than two of them.
+fn ask_to_save_at(lease: Duration) -> Duration {
+    lease * 3 / 8
+}
 /// Below this much free space on the scratch disk, a job that failed is said to have filled it.
 const FULL_BELOW: u64 = 1024 * 1024;
 
@@ -713,7 +723,11 @@ impl Registry {
                     log.line(format!("resuming from checkpoint {} ({bytes} bytes)", from.seq));
                     resume = Some(scratch.resume.clone());
                 }
-                Err(why) => return failed("resume_checkpoint_missing", why),
+                Err(uploads::FetchError::Damaged(why)) => {
+                    log.line("the checkpoint is damaged in storage: IdleO carries on from the one before it");
+                    return failed("resume_checkpoint_damaged", why);
+                }
+                Err(uploads::FetchError::Unreachable(why)) => return failed("resume_checkpoint_missing", why),
             }
         }
 
@@ -806,6 +820,8 @@ impl Registry {
 
         let exit = container.wait();
         tokio::pin!(exit);
+        let ask_at = ask_to_save_at(Duration::from_secs(u64::from(start.lease_ttl_secs)));
+        let mut asked_to_save = false;
         let mut cause: Option<Interrupt> = None;
         let mut kill_at: Option<Duration> = None;
         let mut killed = false;
@@ -906,6 +922,14 @@ impl Registry {
                         log.line("the job didn't stop in time and was killed");
                         container.signal("KILL").await;
                         killed = true;
+                    }
+                    if !killed && cause.is_none() {
+                        // Only asked, never stopped: the renewal may still come, and the job loses nothing if it does.
+                        let left = emitter.entry.state().lease_deadline.saturating_sub(self.clock.now());
+                        if asked_to_save != (left <= ask_at) {
+                            asked_to_save = left <= ask_at;
+                            ask_for_a_checkpoint(&scratch.work, asked_to_save, log);
+                        }
                     }
                 }
             }
@@ -1073,6 +1097,17 @@ impl Registry {
     }
 }
 
+/// Puts up, or takes down, the job's ask for a checkpoint now. The folder is the job's to write, so no link in it is
+/// followed; a job that puts something of its own there only loses the ask.
+fn ask_for_a_checkpoint(work: &std::path::Path, ask: bool, log: &LogWriter) {
+    let Ok(tree) = Tree::open(work) else { return };
+    if !ask {
+        let _ = tree.remove_file(SAVE_NOW_FILE);
+    } else if tree.create_file(SAVE_NOW_FILE).is_ok() {
+        log.line("no word from IdleO for a while, so the job is asked to save a checkpoint now");
+    }
+}
+
 /// Whether what's in a job's outputs folder is saved, by what interrupted it: not when its lease lapsed or it ran software no
 /// renter may run here, and after a stop only if the agent asked.
 fn saves_outputs(cause: Option<Interrupt>) -> bool {
@@ -1088,7 +1123,7 @@ fn saves_outputs(cause: Option<Interrupt>) -> bool {
 /// The line is the renter's to read, so it's one plain line of at most 200 characters.
 fn invalid_input_said(work: &std::path::Path) -> Option<String> {
     use std::io::Read as _;
-    let file = crate::safefs::Tree::open(work).ok()?.open_file(crate::container::FAILURE_FILE).ok()?;
+    let file = Tree::open(work).ok()?.open_file(crate::container::FAILURE_FILE).ok()?;
     let mut text = String::new();
     file.take(4096).read_to_string(&mut text).ok()?;
     let said: serde_json::Value = serde_json::from_str(&text).ok()?;

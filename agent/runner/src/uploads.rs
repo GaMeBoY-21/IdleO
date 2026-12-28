@@ -256,40 +256,65 @@ impl Checkpoints {
     }
 }
 
+/// Why a checkpoint to resume from couldn't be had.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FetchError {
+    /// What storage holds isn't the checkpoint that was saved: the marker or a file is gone, or isn't what the marker says.
+    /// The control plane carries on from the one before it.
+    Damaged(String),
+    /// This laptop couldn't get it: storage wasn't reached, or the files couldn't be written.
+    Unreachable(String),
+}
+
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Damaged(why) | Self::Unreachable(why) => f.write_str(why),
+        }
+    }
+}
+
 /// Downloads the checkpoint to resume from into `dest`, only if its `_COMPLETE` marker exists and every file it lists is
 /// there with the size (and SHA-256, if listed) it says.
 ///
 /// # Errors
 /// What's wrong with the checkpoint, in a line.
-pub async fn fetch_checkpoint(store: &dyn ObjectStore, from: &ResumeFrom, dest: &Path) -> Result<u64, String> {
+pub async fn fetch_checkpoint(store: &dyn ObjectStore, from: &ResumeFrom, dest: &Path) -> Result<u64, FetchError> {
+    use FetchError::{Damaged, Unreachable};
+    let got = |what: &str, error: StorageError| match error {
+        StorageError::NotFound(_) => Damaged(format!("{what}: {error}")),
+        _ => Unreachable(format!("{what}: {error}")),
+    };
     let folder = format!("{}{:08}/", from.prefix, from.seq);
     let marker = store
         .get(&format!("{folder}{COMPLETE}"))
         .await
-        .map_err(|e| format!("the checkpoint to resume from has no completion marker: {e}"))?;
-    let manifest = Manifest::from_slice(&marker).map_err(|e| format!("the checkpoint's {e}"))?;
+        .map_err(|e| got("the checkpoint to resume from has no completion marker", e))?;
+    let manifest = Manifest::from_slice(&marker).map_err(|e| Damaged(format!("the checkpoint's {e}")))?;
     let mut total = 0;
     for file in &manifest.files {
         if !staging::valid_path(&file.path) {
-            return Err("the checkpoint lists a file with an unsafe path".to_owned());
+            return Err(Damaged("the checkpoint lists a file with an unsafe path".to_owned()));
         }
         let path = dest.join(&file.path);
         if let Some(parent) = path.parent() {
             tokio::fs::create_dir_all(parent)
                 .await
-                .map_err(|e| format!("the checkpoint's folder couldn't be made: {e}"))?;
+                .map_err(|e| Unreachable(format!("the checkpoint's folder couldn't be made: {e}")))?;
         }
         let size = store
             .download(&format!("{folder}{}", file.path), &path)
             .await
-            .map_err(|e| format!("a file of the checkpoint couldn't be downloaded: {e}"))?;
+            .map_err(|e| got("a file of the checkpoint couldn't be downloaded", e))?;
         if size != file.size {
-            return Err(format!("{} is {size} bytes, not the {} its checkpoint lists", file.path, file.size));
+            return Err(Damaged(format!("{} is {size} bytes, not the {} its checkpoint lists", file.path, file.size)));
         }
         if let Some(expected) = &file.sha256 {
-            let actual = sha256_of(&path).await.map_err(|e| format!("a checkpoint file couldn't be read back: {e}"))?;
+            let actual = sha256_of(&path)
+                .await
+                .map_err(|e| Unreachable(format!("a checkpoint file couldn't be read back: {e}")))?;
             if &actual != expected {
-                return Err(format!("{} doesn't match the SHA-256 its checkpoint lists", file.path));
+                return Err(Damaged(format!("{} doesn't match the SHA-256 its checkpoint lists", file.path)));
             }
         }
         total += size;
@@ -546,7 +571,7 @@ mod tests {
         let dest = tempfile::tempdir().unwrap();
 
         let missing = fetch_checkpoint(&uploads, &from, dest.path()).await.unwrap_err();
-        assert!(missing.contains("no completion marker"), "{missing}");
+        assert!(matches!(&missing, FetchError::Damaged(why) if why.contains("no completion marker")), "{missing}");
 
         let manifest = Manifest {
             files: vec![ManifestFile { path: "state.json".to_owned(), size: 10, sha256: Some(sha(b"{\"step\":5}")) }],
@@ -558,11 +583,13 @@ mod tests {
         let wrong =
             Manifest { files: vec![ManifestFile { sha256: Some("0".repeat(64)), ..manifest.files[0].clone() }] };
         objects.lock().unwrap().insert(format!("{folder}{COMPLETE}"), wrong.to_bytes());
-        assert!(fetch_checkpoint(&uploads, &from, dest.path()).await.unwrap_err().contains("SHA-256"));
+        let changed = fetch_checkpoint(&uploads, &from, dest.path()).await.unwrap_err();
+        assert!(matches!(&changed, FetchError::Damaged(why) if why.contains("SHA-256")), "{changed}");
 
         let unsafe_path =
             Manifest { files: vec![ManifestFile { path: "../escape".to_owned(), size: 1, sha256: None }] };
         objects.lock().unwrap().insert(format!("{folder}{COMPLETE}"), unsafe_path.to_bytes());
-        assert!(fetch_checkpoint(&uploads, &from, dest.path()).await.unwrap_err().contains("unsafe"));
+        let escaping = fetch_checkpoint(&uploads, &from, dest.path()).await.unwrap_err();
+        assert!(matches!(&escaping, FetchError::Damaged(why) if why.contains("unsafe")), "{escaping}");
     }
 }
