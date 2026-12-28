@@ -93,6 +93,14 @@ pub fn clear_script(slot: u8) -> String {
     format!("flush chain inet {TABLE} fair_{slot}\n")
 }
 
+/// The session networks that `nft -j list table inet idleo_fair` shows limits on: those whose chain has a rule in it.
+#[must_use]
+pub fn limited_slots(listing: &str) -> std::collections::BTreeSet<u8> {
+    let parsed: Value = serde_json::from_str(listing).unwrap_or_default();
+    let items = parsed.get("nftables").and_then(Value::as_array).into_iter().flatten();
+    items.filter_map(|item| item.pointer("/rule/chain")?.as_str()?.strip_prefix("fair_")?.parse().ok()).collect()
+}
+
 /// Whether `nft -j list chain inet idleo_fair fair_<slot>` shows exactly the two rules [`session_script`] made, with the cap
 /// asked for: a session starts only when its limits are in place.
 ///

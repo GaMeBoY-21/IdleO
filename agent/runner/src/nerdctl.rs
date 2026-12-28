@@ -88,8 +88,13 @@ pub struct Paths {
     pub content: PathBuf,
     /// nerdctl's own data: each container's folder, with the file of what it prints.
     pub nerdctl_data: PathBuf,
-    /// Where device-mapper's devices are, to find an encrypted volume a crashed runner left open.
+    /// Where device-mapper's devices are.
     pub mapper: PathBuf,
+    /// Where the kernel lists its block devices: an encrypted volume that was open when the distribution was cut off is still
+    /// open in the kernel, which Windows keeps running for its other Linux apps, and has no file in the new `/dev/mapper`.
+    pub block_devices: PathBuf,
+    /// Where a private registry's login is written for one pull.
+    pub pull_logins: PathBuf,
     /// The abuse blocklist the agent last handed over, kept across restarts.
     pub blocklist_saved: PathBuf,
     /// The abuse blocklist that ships in the distribution, with its signature beside it.
@@ -107,6 +112,8 @@ impl Default for Paths {
             content: PathBuf::from("/var/lib/containerd/io.containerd.content.v1.content"),
             nerdctl_data: PathBuf::from("/var/lib/nerdctl"),
             mapper: PathBuf::from("/dev/mapper"),
+            block_devices: PathBuf::from("/sys/block"),
+            pull_logins: PathBuf::from("/run/idleo/pull"),
             blocklist_saved: PathBuf::from("/var/lib/idleo/blocklist/current.json"),
             blocklist_distro: PathBuf::from(crate::blocklist_store::DISTRO_COPY),
             blocklist_key: PathBuf::from(crate::blocklist_store::RELEASE_KEY),
@@ -118,21 +125,28 @@ impl Default for Paths {
 /// distribution's memory-backed `/run`, deleted when this is dropped.
 struct PullLogin {
     folder: PathBuf,
+    /// The logins of pulls running now, by their folders' names.
+    held: Arc<Mutex<HashSet<String>>>,
 }
 
 impl PullLogin {
-    const ROOT: &'static str = "/run/idleo/pull";
-
-    fn write(image: &str, login: &RegistryLogin) -> Result<Self, String> {
+    fn write(
+        root: &Path,
+        held: &Arc<Mutex<HashSet<String>>>,
+        image: &str,
+        login: &RegistryLogin,
+    ) -> Result<Self, String> {
         use std::io::Write as _;
         use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-        let folder = PathBuf::from(Self::ROOT).join(uuid::Uuid::now_v7().to_string());
+        let name = uuid::Uuid::now_v7().to_string();
+        let folder = root.join(&name);
+        held.lock().unwrap_or_else(PoisonError::into_inner).insert(name);
+        let this = Self { folder: folder.clone(), held: Arc::clone(held) };
         std::fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(&folder)
             .map_err(|e| format!("the pull's login folder couldn't be made: {e}"))?;
-        let this = Self { folder };
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -149,6 +163,9 @@ impl Drop for PullLogin {
     fn drop(&mut self) {
         if let Err(e) = std::fs::remove_dir_all(&self.folder) {
             tracing::warn!(error = %e, "a pull's login folder couldn't be deleted");
+        }
+        if let Some(name) = self.folder.file_name() {
+            self.held.lock().unwrap_or_else(PoisonError::into_inner).remove(name.to_string_lossy().as_ref());
         }
     }
 }
@@ -184,6 +201,9 @@ pub struct Nerdctl {
     /// their containers and the keys of their scratch disks. (Session networks are `slots`.)
     held_containers: Arc<Mutex<HashSet<String>>>,
     held_scratch: Arc<Mutex<HashSet<String>>>,
+    /// The same for the logins of pulls under way, and for the renters' own images of sessions running now.
+    held_logins: Arc<Mutex<HashSet<String>>>,
+    held_images: Arc<Mutex<HashSet<String>>>,
     /// Whether this kernel can encrypt a scratch disk, found once by making a small encrypted volume (ADR 0038).
     encryption: tokio::sync::OnceCell<Result<(), String>>,
     /// The abuse blocklist in use and its last good copy (ADR 0038): [`Nerdctl::load_blocklist`] loads it at start.
@@ -307,6 +327,8 @@ impl Nerdctl {
             exits: Arc::default(),
             held_containers: Arc::default(),
             held_scratch: Arc::default(),
+            held_logins: Arc::default(),
+            held_images: Arc::default(),
             encryption: tokio::sync::OnceCell::new(),
             gpu: tokio::sync::Mutex::new(None),
             gpu_held: Arc::default(),
@@ -756,6 +778,20 @@ impl Nerdctl {
         }
     }
 
+    /// Clears every session network: for a runner that starts, before any session does.
+    async fn clear_every_network() {
+        let mut script = format!("flush set inet idleo {}\n", internet::SET);
+        // Not there until the first session after the distribution started.
+        if run("nft", &["list", "table", "inet", fair::TABLE], None, COMMAND_TIMEOUT).await.is_ok_and(|out| out.ok) {
+            for slot in 0..SLOTS {
+                script.push_str(&fair::clear_script(slot));
+            }
+        }
+        if let Err(why) = nft(&script, "clearing what an earlier runner's sessions had in the firewall").await {
+            tracing::warn!(%why, "the session networks couldn't be cleared");
+        }
+    }
+
     /// Closes every address the session on network `slot` could reach (ADR 0081).
     async fn close_web(slot: u8) -> Result<(), String> {
         let listing = run("nft", &["-j", "list", "set", "inet", "idleo", internet::SET], None, COMMAND_TIMEOUT).await?;
@@ -995,7 +1031,9 @@ impl Machine for Nerdctl {
             Self::allow_plain_http(image)?;
             // A private image's login (ADR 0042): a Docker config only root can read, on a memory-backed folder, named to
             // nerdctl by DOCKER_CONFIG for this one pull and deleted after it, so the token is in no environment and on no disk.
-            let config = login.map(|login| PullLogin::write(image, login)).transpose()?;
+            let config = login
+                .map(|login| PullLogin::write(&self.paths.pull_logins, &self.held_logins, image, login))
+                .transpose()?;
             let env: Vec<(&str, &std::ffi::OsStr)> =
                 config.iter().map(|config| ("DOCKER_CONFIG", config.folder.as_os_str())).collect();
             let before = self.downloaded();
@@ -1019,12 +1057,24 @@ impl Machine for Nerdctl {
         })
     }
 
+    fn note_own_image(&self, image: &str) -> Result<(), String> {
+        let note = self.own_image_note(image);
+        let folder = self.paths.state.join(OWN_IMAGES);
+        std::fs::create_dir_all(&folder)
+            .and_then(|()| std::fs::write(&note, image))
+            .map_err(|e| format!("a renter's own image can't be noted for deletion: {e}"))?;
+        self.held_images.lock().unwrap_or_else(PoisonError::into_inner).insert(note_name(image));
+        Ok(())
+    }
+
     fn remove_image<'a>(&'a self, image: &'a str) -> Fut<'a, ()> {
         Box::pin(async move {
+            self.held_images.lock().unwrap_or_else(PoisonError::into_inner).remove(&note_name(image));
             // What only this image held goes with it: containerd collects its unreferenced layers and snapshots at once.
             match nerdctl(&["rmi", image]).await {
                 Ok(out) if out.ok || !Self::image_present(image).await => {
                     tracing::info!(image, "deleted a renter's own image");
+                    let _ = std::fs::remove_file(self.own_image_note(image));
                 }
                 Ok(out) => {
                     tracing::warn!(image, why = %out.why("deleting the image"), "a renter's own image wasn't deleted");
@@ -1232,10 +1282,22 @@ impl Machine for Nerdctl {
                     let _ = nerdctl(&["rm", "--force", id]).await;
                 }
             }
+            // Nothing runs yet, so nothing holds an address, a site open in the firewall or a limit: a runner that was killed took
+            // none of them back, and the addresses are on disk, where they outlive the whole distribution.
+            Self::clear_every_network().await;
+            leftovers::remove_address_leases(&self.paths.cni_state);
+            if let Err(e) = std::fs::remove_dir_all(&self.paths.pull_logins)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!(error = %e, "a registry login from an earlier runner couldn't be deleted");
+            }
+            for image in leftovers::noted_images(&self.paths.state.join(OWN_IMAGES)) {
+                self.remove_image(&image).await;
+            }
             self.remove_leftover_mounts().await;
             // An encrypted volume a runner that died left open: its key died with it, so what's in it can't be read again;
             // the mapping and its loop device go, and the header is erased before the image is deleted.
-            for mapper in leftovers::open_mappers(&self.paths.mapper) {
+            for mapper in leftovers::open_mappers(&self.paths.block_devices) {
                 let key = mapper.strip_prefix(crypto::MAPPER_PREFIX).unwrap_or(&mapper).to_owned();
                 let (image, _) = self.scratch_paths(&key);
                 close_encrypted(&image.to_string_lossy(), &mapper).await;
@@ -1243,6 +1305,26 @@ impl Machine for Nerdctl {
             let _ = tokio::fs::remove_dir_all(self.paths.state.join("scratch")).await;
             let _ = tokio::fs::remove_dir_all(self.paths.state.join("mnt")).await;
         })
+    }
+}
+
+/// The folder, on the state disk, with a note for each renter's own image that is here now: a runner that is killed can't delete the
+/// image (ADR 0042), and the image store isn't encrypted, so the next one does.
+const OWN_IMAGES: &str = "own-images";
+
+/// What the note of `image` is called: its name's SHA-256, since a name has slashes.
+fn note_name(image: &str) -> String {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(image.as_bytes()).iter().fold(String::new(), |mut hex, byte| {
+        use std::fmt::Write as _;
+        let _ = write!(hex, "{byte:02x}");
+        hex
+    })
+}
+
+impl Nerdctl {
+    fn own_image_note(&self, image: &str) -> PathBuf {
+        self.paths.state.join(OWN_IMAGES).join(note_name(image))
     }
 }
 

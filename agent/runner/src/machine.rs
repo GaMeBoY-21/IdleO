@@ -155,6 +155,14 @@ pub trait Machine: Send + Sync + 'static {
         progress: Progress,
         login: Option<&'a jobcore::protocol::RegistryLogin>,
     ) -> Fut<'a, Result<(), String>>;
+    /// Notes, where it outlives this runner, that a renter's own image is about to be here, so that if this runner is killed the next
+    /// one deletes it ([`Machine::clean_up_leftovers`]).
+    ///
+    /// # Errors
+    /// Why it couldn't be noted: the image isn't pulled.
+    fn note_own_image(&self, _image: &str) -> Result<(), String> {
+        Ok(())
+    }
     /// Deletes an image from containerd's store, with what only it held: a renter's own image when its attempt ends (ADR
     /// 0042). Safe to call again, and for an image that never came down.
     fn remove_image<'a>(&'a self, image: &'a str) -> Fut<'a, ()>;
@@ -188,9 +196,9 @@ pub trait Machine: Send + Sync + 'static {
         Box::pin(async { Err("this machine has no GPU to measure".to_owned()) })
     }
     /// What finished sessions have left behind in this distribution, one phrase for each kind of thing ("1 process", "2 mounts"):
-    /// containers, processes, mounts, loop devices, scratch files and what a session attached to its network (interfaces, address
-    /// leases) that no session running now holds. Empty
-    /// when nothing is. A runner that found its own leftovers is a runner with a leak.
+    /// containers, processes, mounts, loop devices, encrypted volumes, scratch files, what a session attached to its network
+    /// (interfaces, address leases), what it had in the firewall (open sites, limits), registry logins and renters' own images
+    /// that no session running now holds. Empty when nothing is. A runner that found its own leftovers is a runner with a leak.
     fn leftovers(&self) -> Fut<'_, Vec<String>> {
         Box::pin(async { Vec::new() })
     }
@@ -210,7 +218,8 @@ pub trait Machine: Send + Sync + 'static {
     fn set_blocklist(&self, _file: &str, _signature: &[u8]) -> Result<String, String> {
         Err("this runner can't take a blocklist".to_owned())
     }
-    /// Sessions' leftovers from a runner that died: containers and scratch disks nobody holds. Run once at start-up.
+    /// Sessions' leftovers from a runner that died: containers, scratch disks, networks, logins and own images
+    /// nobody holds. Run once at start-up, before any session.
     fn clean_up_leftovers(&self) -> Fut<'_, ()>;
 }
 

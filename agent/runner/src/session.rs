@@ -674,6 +674,9 @@ impl Registry {
             // A renter's own image may hold their code, and the image store isn't encrypted: it goes when the attempt does,
             // whatever happens from here (ADR 0042).
             held.own_image = Some(start.spec.image.clone());
+            if let Err(why) = self.machine.note_own_image(&start.spec.image) {
+                return failed(code::SANDBOX_NOT_READY, why);
+            }
         }
         let pulled = step!(self.pull_image(emitter, start));
         if let Err(ended) = pulled {

@@ -1531,7 +1531,7 @@ async fn leftovers_check(h: &Harness) -> jobcore::protocol::Check {
 }
 
 /// Not an attack: the runner's `leftovers` check, which the laptop's self-test runs and a development runner says in each session's
-/// log, finds what a session could leave (a scratch file, a mount, a network address lease) and passes once it's gone.
+/// log, finds what a session could leave (a scratch file, a mount, an address, what it had in the firewall, a login, an image) and passes once it's gone.
 #[tokio::test]
 #[ignore = "needs the development distribution: agent/runner/tests/hostile/run.sh"]
 async fn the_leftovers_check_finds_what_is_left_and_passes_once_it_is_gone() {
@@ -1544,20 +1544,201 @@ async fn the_leftovers_check_finds_what_is_left_and_passes_once_it_is_gone() {
         "-c",
         "mkdir -p /var/lib/idleo/scratch /var/lib/idleo/mnt/stray && touch /var/lib/idleo/scratch/stray.img \
          && mount -t tmpfs tmpfs /var/lib/idleo/mnt/stray && mkdir -p /var/lib/cni/networks/idleo-slot-30 \
-         && touch /var/lib/cni/networks/idleo-slot-30/10.30.30.30",
+         && touch /var/lib/cni/networks/idleo-slot-30/10.30.30.30 \
+         && nft 'add element inet idleo session_web_v4 { \"idl30\" . 151.101.0.223 timeout 60s }' \
+         && nft 'add rule inet idleo_fair fair_30 counter' && mkdir -p /run/idleo/pull/stray /var/lib/idleo/own-images \
+         && touch /var/lib/idleo/own-images/stray",
     ]);
     let left = leftovers_check(&h).await;
     h.inside(&[
         "sh",
         "-c",
-        "rm -f /var/lib/cni/networks/idleo-slot-30/10.30.30.30; umount /var/lib/idleo/mnt/stray; \
+        "rm -rf /run/idleo/pull/stray /var/lib/idleo/own-images/stray; nft flush chain inet idleo_fair fair_30; \
+         nft 'delete element inet idleo session_web_v4 { \"idl30\" . 151.101.0.223 }'; \
+         rm -f /var/lib/cni/networks/idleo-slot-30/10.30.30.30; umount /var/lib/idleo/mnt/stray; \
          rm -rf /var/lib/idleo/mnt/stray /var/lib/idleo/scratch/stray.img",
     ]);
     assert_eq!(left.status, CheckStatus::Failed, "{}", left.detail);
-    for found in ["1 mount", "2 scratch files", "1 network address lease"] {
+    for found in [
+        "1 mount",
+        "2 scratch files",
+        "1 network address lease",
+        "1 site open in the firewall",
+        "1 session's network limits",
+        "1 registry login",
+        "1 renter's own image",
+    ] {
         assert!(left.detail.contains(found), "{found} not in: {}", left.detail);
     }
     let again = leftovers_check(&h).await;
     assert_eq!(again.status, CheckStatus::Passed, "{}", again.detail);
     println!("LEFTOVERS-CHECK found [{}]; clean again: {}", left.detail, again.detail);
+}
+
+/// What a session holds in the distribution, read from the kernel and the disk, never from the runner: one line for each thing
+/// found. The storage keys and the registry's token are looked for in every file a program could have put them in, and in every
+/// process's environment and arguments.
+const HOLDS: &str = r#"
+    nerdctl --namespace idleo ps --all --quiet --no-trunc | sed 's/^/container /'
+    grep -l 'nerdctl-[0-9a-f]*\.scope' /proc/[0-9]*/cgroup 2>/dev/null | sed 's/^/process /'
+    awk '$2 ~ "^/var/lib/idleo/mnt/" { print "mount " $2 }' /proc/mounts
+    losetup -a | grep /var/lib/idleo/scratch/ | sed 's/^/loop device /'
+    cat /sys/block/dm-*/dm/name 2>/dev/null | grep '^idleo-' | sed 's/^/encrypted disk /'
+    find /var/lib/idleo/scratch /var/lib/idleo/mnt -mindepth 1 -maxdepth 1 2>/dev/null | sed 's/^/scratch file /'
+    ls -d /sys/class/net/idl*/brif/* 2>/dev/null | sed 's/^/network interface /'
+    find /var/lib/cni/networks -name '10.*' -o -name '172.*' 2>/dev/null | sed 's/^/address /'
+    nft list set inet idleo session_web_v4 | grep -o '"idl[0-9]*" \. [0-9.]*' | sed 's/^/open site /'
+    nft list table inet idleo_fair | awk '/chain fair_/ { chain = $2 } /limit rate/ && chain { print "limit in " chain }'
+    find /run/idleo/pull -type f 2>/dev/null | sed 's/^/registry login /'
+    find /var/lib/idleo/own-images -type f 2>/dev/null | sed 's/^/note of an image /'
+    nerdctl --namespace idleo images --format '{{.Name}}' | grep -F -- "$1" | sed 's/^/image /'
+    secret='HOSTILE-''\(ACCESS\|SECRET\|SESSION\|REGISTRY\)-''\(KEY\|TOKEN\)'
+    encoded="$(printf 'renter:HOSTILE-REGISTRY-''TOKEN' | base64)"
+    # The pattern comes from a pipe: as an argument, grep would find it in its own.
+    keys() { printf '%s\n%s\n' "$secret" "$encoded"; }
+    grep -rlas -f <(keys) /run /tmp /etc /root /var/lib/idleo /var/lib/nerdctl /var/lib/cni 2>/dev/null | sed 's/^/key in file /'
+    grep -las -f <(keys) /proc/[0-9]*/environ /proc/[0-9]*/cmdline 2>/dev/null | sed 's/^/key in process /'
+"#;
+
+impl Harness {
+    fn holds(&self) -> Vec<String> {
+        self.inside(&["bash", "-c", HOLDS, "holds", &self.image]).lines().map(str::to_owned).collect()
+    }
+
+    async fn answers_again(&self) {
+        for _ in 0..240 {
+            if matches!(self.link.request(Request::Hello).await, Ok(Answer::Hello(hello)) if hello.rules_loaded) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        panic!("the runner didn't answer again in 2 minutes");
+    }
+
+    /// The laptop's Linux space cut off at once, as Windows does when it restarts or `wsl --terminate` is run, and started again.
+    fn restart_distribution(&self) {
+        let registry = self.inside(&["sed", "-n", "s/^registry=//p", "/etc/idleo/development"]).trim().to_owned();
+        for args in [["kill", "--signal", "KILL", &self.distro].as_slice(), &["start", &self.distro]] {
+            let out = Process::new("docker").args(args).output().expect("docker runs");
+            assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        }
+        // Nothing may run in it while systemd hands out the cgroup controllers (scripts/dev-distro.sh).
+        std::thread::sleep(Duration::from_secs(12));
+        let up = Process::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/dev-distro.sh"))
+            .args(["up", "--registry", &registry])
+            .output()
+            .expect("dev-distro.sh runs");
+        assert!(up.status.success(), "{}", String::from_utf8_lossy(&up.stderr));
+    }
+}
+
+/// Not an attack: however a session ends, it leaves nothing (ADR 0091). A renter's own image from a registry with a login, a site
+/// open in the firewall, a detached process and files on its disk, ended six ways: it finishes, it's stopped, it fails, its lease
+/// lapses, the runner is killed, the whole distribution is cut off. Each time there's no process, container, mount, loop device,
+/// encrypted disk, scratch file, network interface, address, firewall entry, limit, image, storage key or registry login left, and the
+/// runner's own check agrees. The GPU it marks as used stays marked through all of it, and no session gets the GPU until its
+/// memory has been cleared: here, with no GPU to clear, none does.
+#[tokio::test]
+#[ignore = "needs the development distribution: agent/runner/tests/hostile/run.sh"]
+async fn a_session_leaves_nothing_however_it_ends() {
+    let h = Harness::new().await;
+    h.inside(&["rm", "-f", "/var/lib/idleo/gpu-used"]);
+    let clean = h.holds();
+    let before =
+        |line: &String| line.starts_with("image ") || line.starts_with("address /var/lib/cni/networks/bridge/");
+    assert!(clean.iter().all(before), "something was left before it began: {clean:#?}");
+    let mut wrong = Vec::new();
+    for ending in ["finished", "stopped", "failed", "lease lapsed", "runner killed", "distribution restarted"] {
+        let mut job = Job::new("hold_everything");
+        let then = match ending {
+            "finished" => "finish",
+            "failed" => "fail",
+            _ => "wait",
+        };
+        job.env.insert("SESSION_PARAM_THEN".to_owned(), then.to_owned());
+        let session = uuid::Uuid::now_v7().to_string();
+        let events = h.link.events();
+        let mut start = h.start(&job, &session, 1);
+        start.spec.own_image = true;
+        start.spec.entrypoint = ["python3", "-u", "/opt/hostile/hostile.py"].map(str::to_owned).to_vec();
+        start.registry = Some(jobcore::protocol::RegistryLogin {
+            username: "renter".to_owned(),
+            token: "HOSTILE-REGISTRY-TOKEN".to_owned(),
+        });
+        if ending == "lease lapsed" {
+            start.lease_ttl_secs = 30;
+        }
+        h.link.request(Request::Start(Box::new(start))).await.expect("the runner takes the start");
+        for _ in 0..120 {
+            if h.log(&session).contains("HOLDING") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        let held = h.holds();
+        for kind in [
+            "container",
+            "process",
+            "mount",
+            "scratch file",
+            "network interface",
+            "address",
+            "open site",
+            "limit",
+            "image",
+        ] {
+            assert!(
+                held.iter().any(|line| line.starts_with(kind)),
+                "{ending}: the session holds no {kind}, so its end would prove nothing: {held:#?}\n{}",
+                h.log(&session)
+            );
+        }
+        h.inside(&["touch", "/var/lib/idleo/gpu-used"]);
+        match ending {
+            "runner killed" | "distribution restarted" => {
+                drop(events);
+                // A pull was under way too when the runner went, with its login still written down.
+                h.inside(&[
+                    "sh",
+                    "-c",
+                    "mkdir -p /run/idleo/pull/cut-off && printf 'HOSTILE-REGISTRY-''TOKEN' >/run/idleo/pull/cut-off/config.json",
+                ]);
+                if ending == "runner killed" {
+                    h.inside(&["pkill", "-KILL", "-x", "idleo-runner"]);
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                } else {
+                    h.restart_distribution();
+                }
+                h.answers_again().await;
+            }
+            _ => {
+                if ending == "stopped" {
+                    let stop = Request::Stop { session: session.clone(), attempt: 1, grace_secs: 2 };
+                    h.link.request(stop).await.expect("the runner takes the stop");
+                }
+                let run = h.finish(&session, events, Duration::from_secs(120)).await;
+                println!("CLEANUP-CHECK {ending}: {:?}", run.ended);
+                // Its end is told before the GPU's memory is cleared, which is the last thing done.
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+        }
+        let left = h.holds();
+        let check = leftovers_check(&h).await;
+        if !left.is_empty() || check.status != CheckStatus::Passed {
+            wrong.push(format!("{ending}: left {left:#?}; the runner's own check: {}", check.detail));
+        }
+        // The next session's GPU is cleared first, or it gets none.
+        let mark = h.inside(&["sh", "-c", "test -e /var/lib/idleo/gpu-used && echo marked"]);
+        let mut next = Job::new("write_root");
+        next.gpu = true;
+        let refused = h.run(&next).await;
+        if mark.trim() != "marked" || !format!("{:?}", refused.ended).contains("the GPU's memory couldn't be cleared") {
+            wrong.push(format!("{ending}: the next session's GPU wasn't cleared first: {:?}", refused.ended));
+        }
+    }
+    h.inside(&["rm", "-f", "/var/lib/idleo/gpu-used"]);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    println!(
+        "CLEANUP-CHECK six endings, nothing left after any, and no GPU for the next session until its memory is cleared"
+    );
 }

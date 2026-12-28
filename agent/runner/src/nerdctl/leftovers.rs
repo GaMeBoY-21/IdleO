@@ -8,16 +8,18 @@ use std::path::Path;
 use std::sync::PoisonError;
 use std::time::Duration;
 
-use super::{Nerdctl, SLOTS, nerdctl, run};
-use crate::{crypto, sandbox, secrets};
+use super::{Nerdctl, OWN_IMAGES, SLOTS, nerdctl, run};
+use crate::{crypto, fair, internet, sandbox, secrets};
 
-/// The encrypted volumes open now that the runner made: the device-mapper names in `folder` (`/dev/mapper`) with its prefix.
+/// The encrypted volumes open now that the runner made: the names with its prefix that the kernel gives its device-mapper devices
+/// under `folder` (`/sys/block`), whether or not this distribution has a file for them.
 pub(super) fn open_mappers(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(folder)
         .map(|entries| {
             entries
                 .flatten()
-                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .filter_map(|entry| std::fs::read_to_string(entry.path().join("dm/name")).ok())
+                .map(|name| name.trim().to_owned())
                 .filter(|name| name.starts_with(crypto::MAPPER_PREFIX))
                 .collect()
         })
@@ -57,6 +59,33 @@ fn mounted_keys<'a>(mounts: &'a str, folder: &Path) -> Vec<&'a str> {
         .collect()
 }
 
+/// Deletes every address lease (host-local IPAM's files, each named by its address) under `folder`: only for when no container
+/// runs.
+pub(super) fn remove_address_leases(folder: &Path) {
+    for network in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        for lease in std::fs::read_dir(network.path()).into_iter().flatten().flatten() {
+            if lease.file_name().to_string_lossy().parse::<std::net::IpAddr>().is_ok()
+                && let Err(e) = std::fs::remove_file(lease.path())
+            {
+                tracing::warn!(error = %e, "an address an earlier runner left taken couldn't be given back");
+            }
+        }
+    }
+}
+
+/// The renters' own images noted in `folder` as being here.
+pub(super) fn noted_images(folder: &Path) -> Vec<String> {
+    let notes = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    notes.filter_map(|note| std::fs::read_to_string(note.path()).ok()).filter(|image| !image.is_empty()).collect()
+}
+
+/// How many entries of `folder` are in no `held` name.
+fn unheld(folder: &Path, held: &HashSet<String>) -> usize {
+    std::fs::read_dir(folder).map_or(0, |entries| {
+        entries.flatten().filter(|entry| !held.contains(entry.file_name().to_string_lossy().as_ref())).count()
+    })
+}
+
 /// "1 process", "3 mounts".
 fn count(number: usize, one: &str, many: &str) -> Option<String> {
     match number {
@@ -68,8 +97,9 @@ fn count(number: usize, one: &str, many: &str) -> Option<String> {
 
 impl Nerdctl {
     /// What no session running now holds: containers in the runner's namespace, processes in a container's cgroup, scratch
-    /// disks mounted, loop devices on them, files and folders where they live, and session bridges. One phrase for each kind
-    /// there is any of; empty when nothing is left.
+    /// disks mounted, loop devices on them, files and folders where they live, what a session attached to its network, the sites it
+    /// had open in the firewall and its limits there, registry logins and renters' own images. One phrase for each kind there is
+    /// any of; empty when nothing is left.
     pub(super) async fn what_is_left(&self) -> Vec<String> {
         let held_containers: HashSet<String> =
             self.held_containers.lock().unwrap_or_else(PoisonError::into_inner).clone();
@@ -115,7 +145,7 @@ impl Nerdctl {
             loop_keys(&losetup, &scratch_folder).into_iter().filter(|key| !held_scratch.contains(*key)).count();
         left.extend(count(looped, "loop device", "loop devices"));
 
-        let volumes = open_mappers(&self.paths.mapper)
+        let volumes = open_mappers(&self.paths.block_devices)
             .iter()
             .filter(|name| !held_scratch.contains(name.strip_prefix(crypto::MAPPER_PREFIX).unwrap_or(name)))
             .count();
@@ -155,6 +185,24 @@ impl Nerdctl {
         }
         left.extend(count(ports, "session network interface", "session network interfaces"));
         left.extend(count(leases, "network address lease", "network address leases"));
+
+        // What a session had in the firewall: the sites it looked up, and the limits on its network.
+        let nft = |args: Vec<&'static str>| async move {
+            run("nft", &args, None, Duration::from_secs(10)).await.map(|out| out.stdout).unwrap_or_default()
+        };
+        let sites = nft(vec!["-j", "list", "set", "inet", "idleo", internet::SET]).await;
+        let sites = internet::open_slots(&sites).into_iter().filter(|slot| !taken_slots.contains(slot)).count();
+        left.extend(count(sites, "site open in the firewall", "sites open in the firewall"));
+        let limits = nft(vec!["-j", "list", "table", "inet", fair::TABLE]).await;
+        let limits = fair::limited_slots(&limits).into_iter().filter(|slot| !taken_slots.contains(slot)).count();
+        left.extend(count(limits, "session's network limits", "sessions' network limits"));
+
+        let held_logins = self.held_logins.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let logins = unheld(&self.paths.pull_logins, &held_logins);
+        left.extend(count(logins, "registry login", "registry logins"));
+        let held_images = self.held_images.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let images = unheld(&self.paths.state.join(OWN_IMAGES), &held_images);
+        left.extend(count(images, "renter's own image", "renters' own images"));
         left
     }
 }
@@ -183,11 +231,37 @@ mod tests {
     #[test]
     fn the_runners_encrypted_volumes_are_found_by_their_prefix_and_nothing_else_is() {
         let folder = tempfile::tempdir().unwrap();
-        for name in ["control", "idleo-s1-1", "idleo-selfcheck-scratch", "other-volume"] {
-            std::fs::write(folder.path().join(name), b"").unwrap();
+        for (device, name) in [("dm-0", "idleo-s1-1"), ("dm-1", "idleo-selfcheck-scratch"), ("dm-2", "other-volume")] {
+            std::fs::create_dir_all(folder.path().join(device).join("dm")).unwrap();
+            std::fs::write(folder.path().join(device).join("dm/name"), format!("{name}\n")).unwrap();
         }
+        std::fs::create_dir(folder.path().join("sda")).unwrap();
         assert_eq!(open_mappers(folder.path()), ["idleo-s1-1", "idleo-selfcheck-scratch"]);
         assert_eq!(open_mappers(&folder.path().join("missing")), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_killed_runners_addresses_are_given_back_and_its_renters_images_found() {
+        let folder = tempfile::tempdir().unwrap();
+        let network = folder.path().join("idleo-slot-0");
+        std::fs::create_dir(&network).unwrap();
+        for name in ["172.30.0.78", "last_reserved_ip.0", "lock"] {
+            std::fs::write(network.join(name), b"x").unwrap();
+        }
+        remove_address_leases(folder.path());
+        let mut kept: Vec<_> =
+            std::fs::read_dir(&network).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        kept.sort();
+        assert_eq!(kept, ["last_reserved_ip.0", "lock"]);
+
+        let notes = tempfile::tempdir().unwrap();
+        std::fs::write(notes.path().join("a1"), "ghcr.io/renter/job@sha256:ab").unwrap();
+        std::fs::write(notes.path().join("b2"), "ghcr.io/other/job@sha256:cd").unwrap();
+        let mut images = noted_images(notes.path());
+        images.sort();
+        assert_eq!(images, ["ghcr.io/other/job@sha256:cd", "ghcr.io/renter/job@sha256:ab"]);
+        assert_eq!(unheld(notes.path(), &HashSet::from(["a1".to_owned()])), 1);
+        assert_eq!(unheld(&notes.path().join("missing"), &HashSet::new()), 0);
     }
 
     #[test]

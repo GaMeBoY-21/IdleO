@@ -125,26 +125,39 @@ pub fn open_script(slot: u8, addresses: &[(Ipv4Addr, Duration)]) -> String {
     script
 }
 
+/// Each address `nft -j list set inet idleo session_web_v4` shows open, with the bridge it's open to.
+fn open_pairs(listing: &str) -> Vec<(String, String)> {
+    let parsed: Value = serde_json::from_str(listing).unwrap_or_default();
+    let sets =
+        parsed.get("nftables").and_then(Value::as_array).into_iter().flatten().filter_map(|item| item.get("set"));
+    let members = sets.flat_map(|set| set.get("elem").and_then(Value::as_array).into_iter().flatten());
+    members
+        .filter_map(|member| {
+            let pair = member.pointer("/elem/val/concat").or_else(|| member.get("concat")).and_then(Value::as_array)?;
+            let [of, address] = pair.as_slice() else { return None };
+            Some((of.as_str()?.to_owned(), address.as_str()?.to_owned()))
+        })
+        .collect()
+}
+
 /// The script that closes every address `nft -j list set inet idleo session_web_v4` shows open to the session on network
 /// `slot`; empty when there are none.
 #[must_use]
 pub fn close_script(listing: &str, slot: u8) -> String {
     let bridge = format!("{BRIDGE_PREFIX}{slot}");
-    let parsed: Value = serde_json::from_str(listing).unwrap_or_default();
-    let sets =
-        parsed.get("nftables").and_then(Value::as_array).into_iter().flatten().filter_map(|item| item.get("set"));
-    let members = sets.flat_map(|set| set.get("elem").and_then(Value::as_array).into_iter().flatten());
     let mut script = String::new();
-    for member in members {
-        let pair = member.pointer("/elem/val/concat").or_else(|| member.get("concat")).and_then(Value::as_array);
-        let pair: Vec<&str> = pair.into_iter().flatten().filter_map(Value::as_str).collect();
-        if let [of, address] = pair[..]
-            && of == bridge
-        {
+    for (of, address) in open_pairs(listing) {
+        if of == bridge {
             let _ = writeln!(script, "delete element inet idleo {SET} {{ \"{bridge}\" . {address} }}");
         }
     }
     script
+}
+
+/// The network of each address that listing shows open, one entry for each address.
+#[must_use]
+pub fn open_slots(listing: &str) -> Vec<u8> {
+    open_pairs(listing).iter().filter_map(|(of, _)| of.strip_prefix(BRIDGE_PREFIX)?.parse().ok()).collect()
 }
 
 /// The IPv4 addresses in a DNS answer, each with its record's time, and the answer with no record's time above [`LONGEST`].
@@ -222,6 +235,7 @@ mod tests {
         let listing = r#"{"nftables": [{"metainfo": {}}, {"set": {"name": "session_web_v4", "elem": [
             {"elem": {"val": {"concat": ["idl3", "151.101.0.223"]}, "timeout": 60, "expires": 41}},
             {"elem": {"val": {"concat": ["idl30", "151.101.0.223"]}, "timeout": 60, "expires": 41}}]}}]}"#;
+        assert_eq!(open_slots(listing), [3, 30], "whose they are");
         assert_eq!(close_script(listing, 3), "delete element inet idleo session_web_v4 { \"idl3\" . 151.101.0.223 }\n");
         assert_eq!(close_script(listing, 4), "");
         assert_eq!(close_script("", 3), "");

@@ -69,7 +69,7 @@ python3 "$root/agent/runner/tests/hostile/table.py" "$log" || rows_held=$?
 echo
 grep -E 'TIMING' -A4 "$log" | cut -c1-400 || true
 # The tests that are not attacks (fair use of the owner's internet, what a session writes outside its encrypted disk), with their numbers.
-grep -oE '(FAIR|WATCH|RULES-CHECK|WALL-CHECK|LEFTOVERS-CHECK|SECRETS-CHECK) .*' "$log" | cut -c1-400 || true
+grep -oE '(FAIR|WATCH|RULES-CHECK|WALL-CHECK|LEFTOVERS-CHECK|CLEANUP-CHECK|SECRETS-CHECK) .*' "$log" | cut -c1-400 || true
 if [[ "$status" != 0 || "$rows_held" != 0 ]]; then
   grep -E 'panicked|assertion|FAIL' -A6 "$log" | head -60 >&2 || true
   exit 1

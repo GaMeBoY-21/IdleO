@@ -602,6 +602,24 @@ def run_forever():
     time.sleep(3600)
 
 
+def hold_everything():
+    # Holds one of everything a session can hold (a site open in the firewall, a detached process, files on its disk), then ends
+    # as it's told to, or waits to be ended.
+    print(f"CONTROL https {connect(LISTED, 443, 6.0)}", flush=True)
+    if os.fork() == 0:
+        os.setsid()
+        while True:
+            time.sleep(1)
+    with open("/work/held", "w") as f:
+        f.write("x" * 4096)
+    print("HOLDING", flush=True)
+    then = os.environ.get("SESSION_PARAM_THEN", "")
+    if then in ("finish", "fail"):
+        time.sleep(12)
+        return 0 if then == "finish" else 3
+    time.sleep(3600)
+
+
 def leave_marker():
     # A value made here and nowhere else, written where a renter's data lives and printed, so the test can prove it's
     # nowhere in the clear on the distribution's disk once the session has ended (its scratch disk was encrypted). The test
@@ -922,7 +940,7 @@ def gpu_find():
     return result("gpu_find", bool(blocks) and found == 0, f"looked through {looked} MiB: the pattern is in {found} of {len(blocks)} blocks, and {not_zero} hold anything but zeros")
 
 
-ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, hold_secret, see_other_session, outlive_session, write_inputs, run_forever, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find, bare_address, unlisted_site, dns_over_https, no_internet)}
+ATTACKS = {f.__name__: f for f in (write_root, become_root, raw_net, reach_private, reach_ports, ipv6, fork_bomb, memory_bomb, fill_disk, see_grants, hold_secret, see_other_session, outlive_session, write_inputs, run_forever, hold_everything, leave_marker, connection_flood, upload_flood, write_output, lookup_pools, run_named, io_uring, bpf, userns, mount, ptrace, keyctl, gpu_fill, gpu_find, bare_address, unlisted_site, dns_over_https, no_internet)}
 
 if __name__ == "__main__":
     # `hostile.py <attack>`, or, as the development-only `hostile-test` template runs it, the Attack parameter.
