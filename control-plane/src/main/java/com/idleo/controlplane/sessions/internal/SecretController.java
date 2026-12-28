@@ -8,6 +8,8 @@ import com.idleo.controlplane.identity.FreshSignIn;
 import com.idleo.controlplane.identity.KeyScope;
 import com.idleo.controlplane.identity.NeedsKeyScope;
 import com.idleo.controlplane.identity.RequiresAcceptedTerms;
+import com.idleo.controlplane.identity.RequiresUnlocked;
+import com.idleo.controlplane.identity.Side;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -78,6 +80,7 @@ class SecretController {
      * (403 {@code fresh-sign-in-required}).
      */
     @RequiresAcceptedTerms
+    @RequiresUnlocked(Side.RENTING)
     @BrowserSignInOnly
     @PutMapping("/{name}")
     JobSecrets.SavedSecret set(

@@ -88,9 +88,11 @@ class SecurityLogTests {
 
     @Test
     void recordsAFailedSignInWithItsAddressAndNoAccount() throws Exception {
-        var before = jdbc.queryForObject(
-                "select count(*) from identity.security_events where kind = 'sign_in_failed' and user_id is null",
-                Integer.class);
+        // Told apart by what was there already, never by the newest: another test's clock may have been ahead of this
+        // one's.
+        var before = jdbc.queryForList(
+                "select id from identity.security_events where kind = 'sign_in_failed' and user_id is null",
+                UUID.class);
         mvc.perform(get("/v1/me")
                         .header("Authorization", "Bearer " + TestIssuers.get().forgedToken()))
                 .andExpect(status().isUnauthorized());
@@ -104,12 +106,9 @@ class SecurityLogTests {
         assertThat(jdbc.queryForList("""
                         select detail from identity.security_events
                         where kind = 'sign_in_failed' and user_id is null and host(address) = '127.0.0.1'
-                        order by id desc limit 3
-                        """, String.class)).containsExactlyInAnyOrder("invalid", "api_key", "expired");
-        assertThat(jdbc.queryForObject(
-                        "select count(*) from identity.security_events where kind = 'sign_in_failed' and user_id is null",
-                        Integer.class))
-                .isEqualTo(before + 3);
+                          and id <> all (?)
+                        """, String.class, (Object) before.toArray(UUID[]::new)))
+                .containsExactlyInAnyOrder("invalid", "api_key", "expired");
     }
 
     @Test
