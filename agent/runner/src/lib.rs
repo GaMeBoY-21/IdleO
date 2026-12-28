@@ -28,6 +28,7 @@ pub mod server;
 pub mod session;
 pub mod storage;
 pub mod uploads;
+pub mod wall;
 
 #[cfg(test)]
 pub(crate) mod session_tests;

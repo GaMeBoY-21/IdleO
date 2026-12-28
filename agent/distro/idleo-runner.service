@@ -5,6 +5,8 @@ After=containerd.service idleo-sandbox.service idleo-images.service
 Requires=containerd.service idleo-sandbox.service
 
 [Service]
+# Behind the second wall (ADR 0089).
+Slice=idleo.slice
 # WSL has no udev, so cryptsetup must not wait for device-mapper udev events (ADR 0038).
 Environment=DM_DISABLE_UDEV=1
 ExecStart=/usr/local/bin/idleo-runner serve

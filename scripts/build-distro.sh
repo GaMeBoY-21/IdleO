@@ -53,7 +53,7 @@ trap 'rm -rf "$context"; docker rm -f "idleo-distro-export-$$" >/dev/null 2>&1 |
 cp "$distro/Dockerfile" "$distro/wsl.conf" "$distro/verify-lockdown.sh" "$distro/sandbox.nft" \
   "$distro/seccomp.json" "$distro/60-idleo.conf" \
   "$distro/import-images.sh" "$distro/idleo-images.service" "$distro/idleo-sandbox.service" \
-  "$distro/idleo-runner.service" "$context/"
+  "$distro/idleo-runner.service" "$distro/idleo.slice" "$distro/containerd-idleo.conf" "$context/"
 cp "$root/phase0/wsl/gpu-common.sh" "$context/"
 # The abuse blocklist the runner starts from, signed, with the release key that checks it: the runner uses a list only if its
 # signature verifies (IDLEO_RELEASE_KEY signs a production image; otherwise the development key does).

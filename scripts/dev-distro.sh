@@ -70,9 +70,17 @@ case "$cmd" in
       docker rm -f "$name" >/dev/null 2>&1 || true
       mounts=()
       for volume in "${volumes[@]}"; do mounts+=(-v "$volume"); done
-      docker run -d --name "$name" --privileged -e container=docker --tmpfs /run --tmpfs /run/lock \
+      docker create --name "$name" --privileged -e container=docker --tmpfs /run --tmpfs /run/lock \
         --add-host host.docker.internal:host-gateway --stop-signal SIGRTMIN+3 \
         "${mounts[@]}" --entrypoint /lib/systemd/systemd "$image" >/dev/null
+      # The development marker, with where the logical registry name points, there before the runner first starts: these are
+      # private addresses, and the wall round the distribution lets its services reach only what the marker names (ADR 0089).
+      marker="$(mktemp -d)"
+      mkdir "$marker/idleo"
+      printf 'registry=%s\nlocalhost=host.docker.internal\n' "$registry" >"$marker/idleo/development"
+      docker cp -q "$marker/idleo" "$name:/etc/"
+      rm -rf "$marker"
+      docker start "$name" >/dev/null
     fi
     # systemd first: it hands the cgroup controllers (pids, memory, cpu) to its services while it boots, and it can't while a
     # `docker exec` process sits in the container's root cgroup, so nothing runs in the container until it has settled
@@ -85,8 +93,9 @@ case "$cmd" in
         sleep 1
       done
     fi
-    # The development marker, with where the logical registry name points; only root in the distribution can write it.
-    inside bash -c "mkdir -p /etc/idleo && printf 'registry=%s\nlocalhost=host.docker.internal\n' '$registry' >/etc/idleo/development"
+    # Started before with another registry: the marker says the new one, and the runner's next check lets it through.
+    inside bash -c "grep -qx 'registry=$registry' /etc/idleo/development ||
+      printf 'registry=%s\nlocalhost=host.docker.internal\n' '$registry' >/etc/idleo/development"
     # The state disk, mounted under the runner (which systemd started at boot, on the image's own folder): stopped, the disk
     # mounted, and started again, so every scratch disk it makes is on the image.
     inside bash -c "set -e

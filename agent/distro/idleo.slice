@@ -1,0 +1,20 @@
+# The second wall (ADR 0089): what IdleO's own services in this distribution may send to. sandbox.nft keeps a job off the home
+# network; this keeps off it what starts the jobs (containerd, the runner, the pulls and uploads), so that somebody who talks
+# one of them into something doesn't have the owner's router, printers and Windows itself in front of them.
+#
+# systemd filters every packet of the services in this slice in the kernel (cgroup BPF). Not a rule in nftables: a laptop's WSL
+# distributions share one network, so an nftables output rule would cut off the owner's other Linux apps too, and WSL's kernel
+# has no match for "from this service" (CONFIG_NFT_SOCKET is off).
+#
+# The runner checks before every job that systemd holds exactly this, that it, containerd and itself are inside, and that a
+# packet to each range below is refused (agent/runner/src/wall.rs). Somebody with root here can take it down: Windows' own
+# firewall is the wall they can't.
+[Unit]
+Description=What IdleO runs, kept off the home network
+
+[Slice]
+# The ranges sandbox.nft blocks, and every IPv6 address: nothing of ours needs one, and a home network's can be public ones.
+IPAddressDeny=0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4 ::/0
+# Except WSL's own DNS, an address that is only ever this machine's, and the session networks (172.30.0.0 to 172.30.31.255),
+# where the runner's forwarder answers the jobs' DNS questions.
+IPAddressAllow=10.255.255.254/32 172.30.0.0/19

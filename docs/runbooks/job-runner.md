@@ -11,6 +11,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 | The ending a session had | The session's page in the admin console; its code is one of `api/endings.json` |
 | The runner's own log, one line for each step of an attempt, with how long each took (`timings`) | In the distribution: `journalctl -u idleo-runner` (a laptop: `wsl -d IdleO-<version> -u root -- journalctl -u idleo-runner`; the local stack: `scripts/dev-distro.sh exec -- journalctl -u idleo-runner`) |
 | The sandbox's rules as loaded | `idleo-runner rules` inside the distribution; its table comment carries the hash of `agent/distro/sandbox.nft` |
+| The wall round our own services (ADR 0089) | `systemctl show idleo.slice -p IPAddressDeny -p IPAddressAllow` inside the distribution, against `agent/distro/idleo.slice` |
 | What's running | `nerdctl --namespace idleo ps` inside the distribution |
 
 ## By ending
@@ -18,7 +19,7 @@ What to do when jobs don't run, or run wrong, on a host (ADR 0035). The renter s
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `image_pull_failed` | The job image couldn't be downloaded, or isn't pinned by digest | Is the registry reachable from the laptop? Does the catalog's digest exist there (`scripts/images/publish.sh`)? A digest that isn't in the registry is never committed. |
-| `sandbox_not_ready` | The network rules, the seccomp profile or the user-namespace setting aren't as they should be even after being put right, the kernel can't encrypt a scratch disk, or the GPU's memory couldn't be cleared, so no job runs | The session's log says which. Rules: `systemctl status idleo-sandbox` inside the distribution. The others: "Scratch encryption" and "The kernel and the GPU" below. The runner refuses to start a job without any of them, on purpose; never work around it. |
+| `sandbox_not_ready` | The network rules, the seccomp profile or the user-namespace setting aren't as they should be even after being put right, the kernel can't encrypt a scratch disk, or the GPU's memory couldn't be cleared, so no job runs | The session's log says which. Rules: `systemctl status idleo-sandbox` inside the distribution. The wall round our own services ("idleo.slice …"): `systemctl revert idleo.slice`, then restart the runner; if it still says so, the kernel can't filter by cgroup, and the owner updates WSL (`wsl --update`). The others: "Scratch encryption" and "The kernel and the GPU" below. The runner refuses to start a job without any of them, on purpose; never work around it. |
 | `abuse_stopped` | The runner stopped the job for running a listed build or looking up a mining pool a second time | An admin's decision, not a fault: docs/runbooks/abuse.md. |
 | `invalid_input` | An input or a resume checkpoint couldn't be staged or used | The renter's, and the job's own words say how. If every input of every renter fails, look at storage. |
 | `out_of_memory`, `scratch_full`, `timed_out` | A limit the template set was reached | Not a fault; the renter chooses more memory, less disk use or more time. If a template's limits are wrong, change the catalog. |

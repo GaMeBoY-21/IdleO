@@ -4,6 +4,8 @@ After=containerd.service
 Requires=containerd.service
 
 [Service]
+# Behind the second wall (ADR 0089).
+Slice=idleo.slice
 Type=oneshot
 ExecStart=/usr/local/libexec/idleo-import-images
 RemainAfterExit=yes

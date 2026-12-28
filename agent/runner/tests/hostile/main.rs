@@ -1466,6 +1466,61 @@ async fn rules_changed_by_hand_are_found_and_loaded_again() {
     }
 }
 
+/// Not an attack by a job: what this distribution's own services can send to (ADR 0089). A service put where containerd and the
+/// runner are can't get a packet to the home network, Windows' side of the laptop, the metadata address or anything by IPv6,
+/// and can reach the internet; one outside can, so the refusals are the wall's. Changed by hand, it's found and put back.
+#[tokio::test]
+#[ignore = "needs the development distribution: agent/runner/tests/hostile/run.sh"]
+async fn the_distributions_own_services_cant_reach_the_home_network() {
+    const REFUSED: [&str; 7] =
+        ["10.1.2.3", "172.16.0.9", "192.168.1.1", "100.64.0.9", "169.254.169.254", "127.0.0.1", "::1"];
+    let h = Harness::new().await;
+    assert!(rules_loaded(&h).await, "the runner says its rules and its wall aren't right");
+    let try_from = |slice: &str| {
+        let script = format!(
+            "for a in {} 1.1.1.1; do {{ exec 3<>/dev/udp/$a/9; }} 2>/dev/null && echo x >&3 && echo sent $a; done; true",
+            REFUSED.join(" ")
+        );
+        h.inside(&["sh", "-c", &format!(
+            "printf '[Service]\nType=oneshot\nSlice={slice}\nStandardOutput=file:/run/wall-try\nExecStart=/bin/bash /run/wall-try.sh\n' \
+             >/run/systemd/system/wall-try.service; cat >/run/wall-try.sh <<'X'\n{script}\nX\n\
+             systemctl daemon-reload; systemctl start wall-try.service; cat /run/wall-try; \
+             rm -f /run/wall-try /run/wall-try.sh /run/systemd/system/wall-try.service; systemctl daemon-reload"
+        )])
+    };
+    let (inside, outside) = (try_from("idleo.slice"), try_from("system.slice"));
+    for address in REFUSED {
+        assert!(
+            outside.contains(&format!("sent {address}")),
+            "nothing was proved: {address} can't be sent to from outside the wall ({outside})"
+        );
+        assert!(!inside.contains(&format!("sent {address}")), "a service of ours sent a packet to {address}");
+    }
+    assert!(inside.contains("sent 1.1.1.1"), "the internet is behind the wall too: {inside}");
+    println!("WALL-CHECK our own services can't send to {}, and can to the internet", REFUSED.join(", "));
+
+    // systemd prints each list in an order of its own that changes, so the ranges are compared as sets.
+    let held = || {
+        let shown = h.inside(&["systemctl", "show", "idleo.slice", "--property=IPAddressAllow,IPAddressDeny"]);
+        shown
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .flat_map(|(name, ranges)| ranges.split_whitespace().map(move |range| format!("{name} {range}")))
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let original = held();
+    assert_eq!(
+        original.len(),
+        15 + 2 + 2,
+        "15 ranges refused, 2 let through, and this development machine's 2: {original:?}"
+    );
+    h.inside(&["systemctl", "set-property", "--runtime", "idleo.slice", "IPAddressAllow=192.168.0.0/16"]);
+    assert_ne!(held(), original, "the change wasn't made");
+    assert!(rules_loaded(&h).await, "the runner didn't put the wall back");
+    assert_eq!(held(), original, "the wall isn't what it was");
+    println!("WALL-CHECK a hole made by hand: found and closed");
+}
+
 async fn leftovers_check(h: &Harness) -> jobcore::protocol::Check {
     match h.link.request(Request::SelfCheck { cuda_image: None, quick: true }).await {
         Ok(Answer::SelfCheck { checks }) => {

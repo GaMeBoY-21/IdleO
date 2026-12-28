@@ -69,6 +69,10 @@ async fn serve() -> Result<(), String> {
         Ok(blocklist) => tracing::info!(%blocklist, "the abuse blocklist is loaded and verified"),
         Err(why) => tracing::warn!(%why, "no abuse blocklist verified; no job starts until the agent hands one over"),
     }
+    // Raised here so that the first pull is behind it too; if it can't be, every start says so and is refused.
+    if let Err(why) = Nerdctl::wall_ready().await {
+        tracing::error!(%why, "the wall round this distribution doesn't hold; no job starts until it does");
+    }
     machine.prepare_networks()?;
     machine.watch_oom_events();
     idleo_runner::machine::Machine::clean_up_leftovers(machine.as_ref()).await;

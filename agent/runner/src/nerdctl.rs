@@ -38,6 +38,7 @@ use crate::internet::{self, Door, Sites};
 use crate::machine::{Container, Exit, Fut, Machine, Output, Progress, Scratch, StartError, Stream, Traffic};
 use crate::sandbox;
 use crate::secrets;
+use crate::wall;
 
 mod gpu_memory;
 mod leftovers;
@@ -327,15 +328,23 @@ impl Nerdctl {
         Path::new(DEVELOPMENT_MARKER).exists()
     }
 
+    /// A development distribution's marker file; `None` in a release one, which has none.
+    fn development_marker() -> Option<String> {
+        Self::development().then(|| std::fs::read_to_string(DEVELOPMENT_MARKER).unwrap_or_default())
+    }
+
     /// The resolvers a session's DNS forwarder asks: the public ones, unless a development distribution's marker names its own
     /// (a developer's network that blocks public DNS).
     fn dns_resolvers() -> Arc<[Ipv4Addr]> {
-        let marker = if Self::development() {
-            std::fs::read_to_string(DEVELOPMENT_MARKER).unwrap_or_default()
-        } else {
-            String::new()
-        };
-        crate::dns::resolvers_for(&marker)
+        crate::dns::resolvers_for(&Self::development_marker().unwrap_or_default())
+    }
+
+    /// The second wall (ADR 0089), checked and put right.
+    ///
+    /// # Errors
+    /// What isn't right.
+    pub async fn wall_ready() -> Result<(), String> {
+        wall::ready(Self::development_marker().as_deref()).await
     }
 
     /// Points the development registry's logical name at its real address, in containerd's registry config (`hosts.toml`):
@@ -662,6 +671,7 @@ impl Nerdctl {
             return Err("forwarding is off, so a session network can't reach out".to_owned());
         }
         Self::ensure_fair_table().await?;
+        Self::wall_ready().await?;
         // A renter's files are never on a plain disk here (ADR 0038); only a development distribution may go without.
         if let Err(why) = self.encryption_ready().await
             && !Self::development()
@@ -1207,11 +1217,7 @@ impl Machine for Nerdctl {
     fn abuse_blocklist(&self) -> Arc<Blocklist> {
         // A development distribution's marker may add test entries (read each time, so a test can change them); a release
         // distribution has no marker and so only the list in use.
-        let marker = if Self::development() {
-            std::fs::read_to_string(DEVELOPMENT_MARKER).unwrap_or_default()
-        } else {
-            String::new()
-        };
+        let marker = Self::development_marker().unwrap_or_default();
         Arc::new(self.blocklist.get().as_ref().clone().with_test_entries(&marker))
     }
 

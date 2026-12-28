@@ -149,6 +149,9 @@ COPY 60-idleo.conf /etc/sysctl.d/60-idleo.conf
 # and the runner keeps the last good copy in /var/lib/idleo/blocklist/.
 COPY blocklist.json blocklist.json.sig release.pub /usr/local/share/idleo/
 COPY idleo-sandbox.service idleo-runner.service /etc/systemd/system/
+# The second wall (ADR 0089): in systemd's own folder, so `systemctl revert` undoes whatever was changed on top of it.
+COPY idleo.slice /usr/lib/systemd/system/idleo.slice
+COPY containerd-idleo.conf /etc/systemd/system/containerd.service.d/idleo.conf
 RUN mkdir -p /etc/systemd/system/multi-user.target.wants /etc/idleo /var/lib/idleo \
     && ln -s /etc/systemd/system/idleo-sandbox.service /etc/systemd/system/multi-user.target.wants/idleo-sandbox.service \
     && ln -s /etc/systemd/system/idleo-runner.service /etc/systemd/system/multi-user.target.wants/idleo-runner.service

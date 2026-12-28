@@ -77,7 +77,10 @@ impl Nerdctl {
         let mut checks = vec![
             match self.sandbox_ready().await {
                 Ok(()) => {
-                    check("sandbox_rules", CheckStatus::Passed, format!("loaded, version {}", &sandbox::hash()[..12]))
+                    let rules = &sandbox::hash()[..12];
+                    let detail =
+                        format!("loaded, version {rules}; IdleO's own services can't reach the home network either");
+                    check("sandbox_rules", CheckStatus::Passed, detail)
                 }
                 Err(why) => check("sandbox_rules", CheckStatus::Failed, why),
             },

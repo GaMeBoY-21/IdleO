@@ -20,6 +20,7 @@ This folder builds it, with tests; `IdleO-Setup.exe` imports it (ADR 0033).
 | The seccomp profile (`seccomp.json`) and the oldest WSL kernel allowed (`wsl-kernel.json`) | Not files in the image: both are built into the programs that read them, the runner and the agent. |
 | nerdctl and the three CNI plugins a session network needs (bridge, host-local, loopback), each download checked against a SHA-256 in the `Dockerfile`; nftables | What the runner starts containers with, and the firewall that keeps a job off the home network. No Docker. |
 | `/usr/local/bin/idleo-runner`, built from `agent/runner/`, with `idleo-sandbox.service` (loads `sandbox.nft`, the one rules file) and `idleo-runner.service` | The runner (ADR 0035): a root-only socket the agent reaches over `wsl.exe`, which runs, limits and cleans up each job, and refuses to start one unless the rules are loaded. |
+| `idleo.slice`, in which all of the above services run | The second wall (ADR 0089): systemd refuses whatever these services send to a private, link-local, metadata or loopback address. The owner's other distributions aren't in it and aren't touched. |
 | **Not in it:** an SSH server, a compiler, `sudo`, package caches, documentation, man pages | Nothing a job could use to get out or build something, and a smaller download. |
 
 ## Building it

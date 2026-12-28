@@ -5,6 +5,8 @@ Before=idleo-runner.service
 After=network-pre.target
 
 [Service]
+# Behind the second wall (ADR 0089).
+Slice=idleo.slice
 Type=oneshot
 ExecStart=/usr/local/bin/idleo-runner load-rules
 RemainAfterExit=yes

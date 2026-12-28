@@ -101,6 +101,14 @@ for unit in idleo-sandbox.service idleo-runner.service; do
   in_image systemd-analyze verify "/etc/systemd/system/$unit" >/dev/null 2>"$out/verify-$unit.txt" ||
     fail "$unit passes systemd-analyze verify" "$(head -3 "$out/verify-$unit.txt")"
 done
+# The second wall (ADR 0089): the slice, and everything we run inside it. The runner checks the rest as it starts.
+if diff <(in_image cat /usr/lib/systemd/system/idleo.slice) agent/distro/idleo.slice >/dev/null &&
+  in_image sh -c 'cd /etc/systemd/system && grep -qx Slice=idleo.slice containerd.service.d/idleo.conf idleo-runner.service &&
+    grep -qx Slice=idleo.slice idleo-sandbox.service && grep -qx Slice=idleo.slice idleo-images.service'; then
+  pass "our services run in idleo.slice, which is agent/distro/idleo.slice"
+else
+  fail "our services run in idleo.slice, which is agent/distro/idleo.slice"
+fi
 diff <(in_image cat /usr/local/share/idleo/sandbox.nft) agent/distro/sandbox.nft >/dev/null &&
   pass "the sandbox's rules in the image are agent/distro/sandbox.nft" || fail "the sandbox's rules in the image are agent/distro/sandbox.nft"
 diff <(in_image cat /usr/local/share/idleo/seccomp.json) agent/distro/seccomp.json >/dev/null &&
