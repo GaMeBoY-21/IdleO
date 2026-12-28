@@ -117,6 +117,8 @@ idleo quote <TEMPLATE> [OPTIONS]
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
 | `--internet <WHAT>` | What the job reaches on the internet: `packages`, the default (the package and model sites, and your links' sites), or `none` (only your links' sites). |
 | `--allow-site <NAME>` | One more site the job may reach, as `example.org`, or `*.example.org` for its names one level down; repeat it, up to 10. |
+| `--secret <NAME>` | One of your saved secrets the job gets, by its name (save it in the web app: Account, Secrets), as the file /run/secrets/NAME; repeat it, up to 10. The laptop's owner could read it while the job runs. |
+| `--secret-variable <NAME>` | The same, and as the variable NAME too, where most libraries look for a token. |
 
 ## `idleo run`
 
@@ -142,6 +144,8 @@ idleo run <TEMPLATE> [OPTIONS]
 | `--image <IMAGE_ID>` | Your own image to run, by its id from `images` (for `custom-image`): checked and ready. |
 | `--internet <WHAT>` | What the job reaches on the internet: `packages`, the default (the package and model sites, and your links' sites), or `none` (only your links' sites). |
 | `--allow-site <NAME>` | One more site the job may reach, as `example.org`, or `*.example.org` for its names one level down; repeat it, up to 10. |
+| `--secret <NAME>` | One of your saved secrets the job gets, by its name (save it in the web app: Account, Secrets), as the file /run/secrets/NAME; repeat it, up to 10. The laptop's owner could read it while the job runs. |
+| `--secret-variable <NAME>` | The same, and as the variable NAME too, where most libraries look for a token. |
 | `--detach` | Book and print the session's id, without following it. |
 
 ## `idleo ls`

@@ -115,7 +115,7 @@ Deletes an upload. Sessions that already used it keep their outputs.
 
 Booking, finding and following sessions.
 
-### `client.sessions.run(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None) -> Session`
+### `client.sessions.run(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None, secrets: Iterable[str] | Mapping[str, str] | None = None) -> Session`
 
 Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
 
@@ -133,8 +133,11 @@ raised; never another in its place. By its id alone, give the price you saw too,
 paise. Left out, we pick the best one free. `if_lost` is what happens if the laptop goes offline: `"move"`,
 the default, carries on on a similar one at the same price or less; `"stop"` ends there and keeps what was
 saved.
+`secrets` names the saved secrets the job gets (save them in the web app: Account, Secrets), each as the file
+`/run/secrets/<name>`: `["HF_TOKEN"]`; `{"HF_TOKEN": "variable"}` also sets the variable of that name. The
+laptop's owner could read them while the job runs, so use a token that can only read, and revoke it afterwards.
 
-### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None) -> QuoteResponse`
+### `client.sessions.quote(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, progress: bool | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None, secrets: Iterable[str] | Mapping[str, str] | None = None) -> QuoteResponse`
 
 What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
 `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
@@ -142,7 +145,7 @@ What booking exactly this would set aside to start (`hold_paise`; the most it ca
 It's the same check as booking, and reserves nothing. Files on this computer are uploaded first, since the check
 reads them; `run()` with the same files then uses that upload. The arguments are `run()`'s.
 
-### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None) -> Session`
+### `client.sessions.create(template: str, *, inputs: Mapping[str, str | Path | UUID] | None = None, params: Mapping[str, Any] | None = None, presets: Mapping[str, str] | None = None, gpu_memory_gb: int | None = None, max_spend_paise: int | None = None, max_runtime: int | timedelta | None = None, max_spend: int | None = None, image: ImageArg | None = None, internet: Mapping[str, Any] | None = None, gpu: GpuArg | None = None, gpu_price_per_hour: int | None = None, if_lost: str | None = None, secrets: Iterable[str] | Mapping[str, str] | None = None) -> Session`
 
 Books a session without uploading anything: each input is an https:// link or the id of an upload made
 with `client.uploads.upload()`. It doesn't follow the session either. The arguments are `run()`'s.
@@ -443,6 +446,8 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `TooManyAttempts` | `too-many-attempts` | 429 | 1 |
 | `BrowserSignInRequired` | `browser-sign-in-required` | 403 | 5 |
 | `ApiKeyReadOnly` | `api-key-read-only` | 403 | 1 |
+| `ApiKeyScope` | `api-key-scope` | 403 | 1 |
+| `KeyLimitReached` | `key-limit-reached` | 409 | 1 |
 | `AccessDenied` | `access-denied` | 403 | 1 |
 | `NotFound` | `not-found` | 404 | 1 |
 | `MethodNotAllowed` | `method-not-allowed` | 405 | 1 |
@@ -477,6 +482,10 @@ Everything the SDK raises on purpose is an `idleo.errors.IdleoError`, and each c
 | `OutputsNotReady` | `outputs-not-ready` | 409 | 1 |
 | `InputNotAccepted` | `input-not-accepted` | 400 | 1 |
 | `SiteNotAllowed` | `site-not-allowed` | 400 | 1 |
+| `TokenInParameter` | `token-in-parameter` | 400 | 1 |
+| `SecretsUnavailable` | `secrets-unavailable` | 503 | 1 |
+| `TooManySecrets` | `too-many-secrets` | 409 | 1 |
+| `SecretInUse` | `secret-in-use` | 409 | 1 |
 | `InputNotUsable` | `input-not-usable` | 422 | 1 |
 | `InputRequired` | `input-required` | 400 | 1 |
 | `InputTooLarge` | `input-too-large` | 400 | 1 |

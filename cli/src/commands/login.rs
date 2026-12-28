@@ -17,6 +17,19 @@ use crate::context::Context;
 use crate::error::{CliError, Exit, Result};
 use crate::keystore::{Source, Stored};
 
+/// What the key this computer gets may do (ADR 0088): what these commands call, and nothing else. Messages, a host's own laptops and
+/// everything no key can do stay in the web app.
+const SCOPES: [&str; 8] = [
+    "gpu:read",
+    "session:read",
+    "session:write",
+    "files:read",
+    "files:write",
+    "billing:read",
+    "images:read",
+    "images:write",
+];
+
 /// What the person is asked to do, and how long the CLI waits for them to do it.
 pub async fn device_login(ctx: &Context, device_name: &str, open_browser: bool) -> Result<CreatedApiKey> {
     let name = device_name.chars().take(60).collect::<String>();
@@ -25,6 +38,7 @@ pub async fn device_login(ctx: &Context, device_name: &str, open_browser: bool) 
             .as_str()
             .try_into()
             .map_err(|_| CliError::usage("give the device a name of 1 to 60 characters"))?,
+        scopes: Some(SCOPES.map(str::to_owned).to_vec()),
     };
     let started: StartedCliLogin = ctx.client.post_open("/v1/cli-logins", &request).await?;
     ctx.say(format!(

@@ -8,7 +8,8 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::api::{
-    CreateSessionRequest, Outputs, ParamValue, QuoteResponse, SessionInput, SessionResponse, TemplateResponse,
+    CreateSessionRequest, Outputs, ParamValue, QuoteResponse, SecretUse, SessionInput, SessionResponse,
+    TemplateResponse,
 };
 use crate::brand::BIN_NAME;
 use crate::bytes_fmt::format_bytes;
@@ -140,6 +141,11 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
         asked = format!("{asked}|if_lost={chosen:?}");
     }
 
+    let secrets = secrets(args)?;
+    for secret in &secrets {
+        asked = format!("{asked}|secret={}:{}", secret.name.as_str(), secret.variable == Some(true));
+    }
+
     // Uploads first: each folder or file once, in the order the template names its inputs.
     let mut given: HashMap<String, SessionInput> = HashMap::new();
     let mut uploaded = Vec::new();
@@ -178,6 +184,7 @@ async fn prepare(ctx: &Context, stores: &Stores, args: &BookingArgs) -> Result<P
         vram_needed_mb: shape.vram_mb,
         image_id,
         internet: internet(args),
+        secrets: (!secrets.is_empty()).then_some(secrets),
         gpu: picked.as_ref().map(|(id, _)| *id),
         gpu_price_per_hour: picked.map(|(_, price)| price),
         if_lost: args.if_lost.map(|chosen| match chosen {
@@ -215,6 +222,22 @@ fn internet(args: &BookingArgs) -> Option<crate::api::Internet> {
         }),
         sites: (!args.allow_site.is_empty()).then(|| args.allow_site.clone()),
     })
+}
+
+/// The saved secrets the job gets (ADR 0088), by name, from `--secret` and `--secret-variable`: a name given to both is a
+/// variable. The server checks the names; no value ever passes through here.
+fn secrets(args: &BookingArgs) -> Result<Vec<SecretUse>> {
+    let variables = args.secret_variable.iter().map(|name| (name, true));
+    let files = args.secret.iter().filter(|name| !args.secret_variable.contains(name)).map(|name| (name, false));
+    variables
+        .chain(files)
+        .map(|(name, variable)| {
+            let name = name.as_str().try_into().map_err(|_| {
+                CliError::usage("--secret takes the name of a secret you saved in the web app, such as HF_TOKEN")
+            })?;
+            Ok(SecretUse { name, variable: Some(variable) })
+        })
+        .collect()
 }
 
 /// The renter's own image for a template that runs one (ADR 0042), from `--image`; none for any other.

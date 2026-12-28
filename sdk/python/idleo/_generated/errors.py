@@ -358,6 +358,22 @@ class ApiKeyReadOnly(IdleoError):
     title = "This key can only read"
 
 
+class ApiKeyScope(IdleoError):
+    """This key wasn't made for that (HTTP 403)."""
+
+    slug = "api-key-scope"
+    status = 403
+    title = "This key wasn't made for that"
+
+
+class KeyLimitReached(IdleoError):
+    """Over this key's monthly limit (HTTP 409)."""
+
+    slug = "key-limit-reached"
+    status = 409
+    title = "Over this key's monthly limit"
+
+
 class AccessDenied(IdleoError):
     """Access denied (HTTP 403)."""
 
@@ -628,6 +644,38 @@ class SiteNotAllowed(IdleoError):
     slug = "site-not-allowed"
     status = 400
     title = "That site can't be on the job's list"
+
+
+class TokenInParameter(IdleoError):
+    """That looks like a token (HTTP 400)."""
+
+    slug = "token-in-parameter"
+    status = 400
+    title = "That looks like a token"
+
+
+class SecretsUnavailable(IdleoError):
+    """Secrets can't be saved yet (HTTP 503)."""
+
+    slug = "secrets-unavailable"
+    status = 503
+    title = "Secrets can't be saved yet"
+
+
+class TooManySecrets(IdleoError):
+    """Too many secrets (HTTP 409)."""
+
+    slug = "too-many-secrets"
+    status = 409
+    title = "Too many secrets"
+
+
+class SecretInUse(IdleoError):
+    """A session is using this secret (HTTP 409)."""
+
+    slug = "secret-in-use"
+    status = 409
+    title = "A session is using this secret"
 
 
 class InputNotUsable(IdleoError):
@@ -1107,6 +1155,8 @@ __all__ = [
     "TooManyAttempts",
     "BrowserSignInRequired",
     "ApiKeyReadOnly",
+    "ApiKeyScope",
+    "KeyLimitReached",
     "AccessDenied",
     "NotFound",
     "MethodNotAllowed",
@@ -1141,6 +1191,10 @@ __all__ = [
     "OutputsNotReady",
     "InputNotAccepted",
     "SiteNotAllowed",
+    "TokenInParameter",
+    "SecretsUnavailable",
+    "TooManySecrets",
+    "SecretInUse",
     "InputNotUsable",
     "InputRequired",
     "InputTooLarge",
@@ -1242,6 +1296,8 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "too-many-attempts": TooManyAttempts,
     "browser-sign-in-required": BrowserSignInRequired,
     "api-key-read-only": ApiKeyReadOnly,
+    "api-key-scope": ApiKeyScope,
+    "key-limit-reached": KeyLimitReached,
     "access-denied": AccessDenied,
     "not-found": NotFound,
     "method-not-allowed": MethodNotAllowed,
@@ -1276,6 +1332,10 @@ PROBLEMS: dict[str, type[IdleoError]] = {
     "outputs-not-ready": OutputsNotReady,
     "input-not-accepted": InputNotAccepted,
     "site-not-allowed": SiteNotAllowed,
+    "token-in-parameter": TokenInParameter,
+    "secrets-unavailable": SecretsUnavailable,
+    "too-many-secrets": TooManySecrets,
+    "secret-in-use": SecretInUse,
     "input-not-usable": InputNotUsable,
     "input-required": InputRequired,
     "input-too-large": InputTooLarge,

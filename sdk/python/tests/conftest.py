@@ -112,6 +112,7 @@ def session(state: str = "REQUESTED", settled: bool = False, **over: Any) -> dic
         "currency": "INR",
         "hostsIn": "anywhere",
         "internet": {"mode": "packages", "sites": []},
+        "secrets": [],
         "ifLost": "move",
         "maxRuntimeSeconds": 300,
         "maxSpendPaise": 1000,

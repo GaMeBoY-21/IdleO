@@ -213,6 +213,13 @@ pub struct BookingArgs {
     /// to 10.
     #[arg(long = "allow-site", value_name = "NAME")]
     pub allow_site: Vec<String>,
+    /// One of your saved secrets the job gets, by its name (save it in the web app: Account, Secrets), as the file
+    /// /run/secrets/NAME; repeat it, up to 10. The laptop's owner could read it while the job runs.
+    #[arg(long = "secret", value_name = "NAME")]
+    pub secret: Vec<String>,
+    /// The same, and as the variable NAME too, where most libraries look for a token.
+    #[arg(long = "secret-variable", value_name = "NAME")]
+    pub secret_variable: Vec<String>,
 }
 
 /// What a job reaches on the internet (`--internet`).

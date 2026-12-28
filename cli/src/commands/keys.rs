@@ -35,7 +35,7 @@ async fn list(ctx: &Context) -> Result<()> {
                 vec![
                     key.name.clone(),
                     key.prefix.clone(),
-                    format!("{:?}", key.scope).to_lowercase(),
+                    format!("{:?}", key.access).to_lowercase(),
                     ago(key.created_at, now),
                     key.last_used_at.map_or_else(|| "never".to_owned(), |used| ago(used, now)),
                     key.id.to_string(),
@@ -55,7 +55,7 @@ async fn create(ctx: &Context, name: &str) -> Result<()> {
     let created: CreatedApiKey = device_login(ctx, name.trim(), true).await?;
     ctx.result(&created, || {
         format!(
-            "Made \"{}\" (a full key). Copy it now: it's shown only this once.\n\n  {}\n\nRevoke it any time with `{BIN_NAME} keys revoke {}`.",
+            "Made \"{}\", which can do what this command line can. Copy it now: it's shown only this once.\n\n  {}\n\nRevoke it any time with `{BIN_NAME} keys revoke {}`.",
             created.name, created.key, created.id
         )
     });
@@ -65,8 +65,15 @@ async fn create(ctx: &Context, name: &str) -> Result<()> {
 async fn revoke(ctx: &Context, id: &str) -> Result<()> {
     let id: uuid::Uuid =
         id.parse().map_err(|_| CliError::usage(format!("{id:?} isn't a key id; see `{BIN_NAME} keys`")))?;
-    ctx.client.delete(&format!("/v1/api-keys/{id}")).await?;
     let mine = ctx.keys.load().and_then(|(stored, _)| stored.id) == Some(id);
+    ctx.client.delete(&format!("/v1/api-keys/{id}")).await.map_err(|error| {
+        if error.problem.as_deref() == Some("browser-sign-in-required") {
+            // A key with scopes of its own ends only itself, so a stolen one can't lock its owner out (ADR 0088).
+            CliError { message: "This computer's key can revoke only itself. Revoke the other one in the web app: Account, API keys.".to_owned(), ..error }
+        } else {
+            error
+        }
+    })?;
     if mine {
         ctx.keys.delete();
         ctx.say("Revoked. That was this computer's own key, so you're signed out.");

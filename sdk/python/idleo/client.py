@@ -7,7 +7,7 @@ import itertools
 import time
 import uuid
 import warnings
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -34,6 +34,7 @@ from idleo._generated.models import (
     MeResponse,
     MonthUsage,
     QuoteResponse,
+    SecretUse,
     SessionList,
     SessionResponse,
     TemplateList,
@@ -163,6 +164,7 @@ class Sessions:
         gpu: GpuArg | None = None,
         gpu_price_per_hour: int | None = None,
         if_lost: str | None = None,
+        secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> Session:
         """Uploads the inputs and books the session; it doesn't wait for it (use `wait()` and `logs()`).
 
@@ -180,6 +182,9 @@ class Sessions:
         paise. Left out, we pick the best one free. `if_lost` is what happens if the laptop goes offline: `"move"`,
         the default, carries on on a similar one at the same price or less; `"stop"` ends there and keeps what was
         saved.
+        `secrets` names the saved secrets the job gets (save them in the web app: Account, Secrets), each as the file
+        `/run/secrets/<name>`: `["HF_TOKEN"]`; `{"HF_TOKEN": "variable"}` also sets the variable of that name. The
+        laptop's owner could read them while the job runs, so use a token that can only read, and revoke it afterwards.
         """
         budget = _budget(max_spend_paise, max_spend)
         picked = _Picked.of(gpu, gpu_price_per_hour, if_lost)
@@ -193,7 +198,7 @@ class Sessions:
 
         found = self._templates.get(template)
         request, asked = self._request(
-            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image, internet, picked
+            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, upload, image, internet, picked, secrets
         )
         return self._book(request, asked, kept)
 
@@ -213,6 +218,7 @@ class Sessions:
         gpu: GpuArg | None = None,
         gpu_price_per_hour: int | None = None,
         if_lost: str | None = None,
+        secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> Session:
         """Books a session without uploading anything: each input is an https:// link or the id of an upload made
         with `client.uploads.upload()`. It doesn't follow the session either. The arguments are `run()`'s."""
@@ -224,7 +230,7 @@ class Sessions:
 
         found = self._templates.get(template)
         request, asked = self._request(
-            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image, internet, picked
+            found, inputs, params, presets, gpu_memory_gb, budget, max_runtime, refuse, image, internet, picked, secrets
         )
         return self._book(request, asked, [])
 
@@ -244,6 +250,7 @@ class Sessions:
         gpu: GpuArg | None = None,
         gpu_price_per_hour: int | None = None,
         if_lost: str | None = None,
+        secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> QuoteResponse:
         """What booking exactly this would set aside to start (`hold_paise`; the most it can cost is your
         `max_spend_paise`), how many GPUs fit it now and at what price, and whether your credit covers the hold.
@@ -257,7 +264,18 @@ class Sessions:
 
         found = self._templates.get(template)
         request, _ = self._request(
-            found, inputs, params, presets, gpu_memory_gb, max_spend_paise, max_runtime, upload, image, internet, picked
+            found,
+            inputs,
+            params,
+            presets,
+            gpu_memory_gb,
+            max_spend_paise,
+            max_runtime,
+            upload,
+            image,
+            internet,
+            picked,
+            secrets,
         )
         return self._transport.post("/v1/session-quotes", QuoteResponse, request)
 
@@ -289,6 +307,7 @@ class Sessions:
         image: ImageArg | None = None,
         internet: Mapping[str, Any] | None = None,
         picked: _Picked | None = None,
+        secrets: Iterable[str] | Mapping[str, str] | None = None,
     ) -> tuple[CreateSessionRequest, str]:
         """Everything is checked against the template first; only then is anything uploaded, in the order the
         template names its inputs. Returns the request and what was asked for (`_run_args.asked_for`)."""
@@ -332,6 +351,9 @@ class Sessions:
             request.if_lost = picked.if_lost
             # Another laptop, or another price for it, is another booking.
             asked += f"|gpu={picked.gpu}@{picked.price_per_hour}|if_lost={picked.if_lost}"
+        if secrets:
+            request.secrets = _secrets(secrets)
+            asked += "".join(f"|secret={use.name}:{bool(use.variable)}" for use in request.secrets)
         return request, asked
 
     def _book(self, request: CreateSessionRequest, asked: str, kept: builtins.list[Uploaded]) -> Session:
@@ -398,6 +420,20 @@ class _Picked:
             return _Picked(gpu if isinstance(gpu, uuid.UUID) else uuid.UUID(str(gpu)), price_per_hour, lost)
         except ValueError:
             raise UsageError(f"{gpu!r} isn't a GPU's id; see client.gpus()") from None
+
+
+def _secrets(secrets: Iterable[str] | Mapping[str, str]) -> builtins.list[SecretUse]:
+    """The saved secrets a job gets, by name (ADR 0088): a file each, and a variable for the ones that say so."""
+    if isinstance(secrets, str):
+        raise UsageError(f"secrets takes a list of names, like [{secrets!r}]")
+    how = dict(secrets) if isinstance(secrets, Mapping) else dict.fromkeys(secrets, "file")
+    for name, given in how.items():
+        if given not in ("file", "variable"):
+            # Never the value back: it may be the secret itself, given by mistake.
+            raise UsageError(
+                f'secrets[{name!r}] must be "file" or "variable": the value is saved in the web app, never given here'
+            )
+    return [SecretUse(name=name, variable=given == "variable") for name, given in how.items()]
 
 
 def _image_id(template: TemplateResponse, image: ImageArg | None) -> uuid.UUID | None:

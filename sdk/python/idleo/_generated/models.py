@@ -63,6 +63,12 @@ class ActivateRequest(BaseModel):
     code: Annotated[str, Field(max_length=64, min_length=0)]
 
 
+class Access(Enum):
+    read = "read"
+    full = "full"
+    custom = "custom"
+
+
 class CreatedVia(Enum):
     web = "web"
     cli_login = "cli-login"
@@ -77,16 +83,54 @@ class ApiKeyResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    access: Annotated[
+        Access,
+        Field(
+            description="read: everything a key may do, reading only. full: everything a key may do. custom: its scopes and nothing else"
+        ),
+    ]
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
     created_via: Annotated[CreatedVia, Field(alias="createdVia")]
+    currency: str
+    expires_at: Annotated[
+        AwareDatetime | None,
+        Field(alias="expiresAt", description="When it stops working; null for never"),
+    ] = None
     id: UUID
     last_used_at: Annotated[AwareDatetime | None, Field(alias="lastUsedAt")] = None
+    last_used_country: Annotated[
+        str | None,
+        Field(
+            alias="lastUsedCountry",
+            description="The country its last use came from, as ISO 3166-1 alpha-2; null when it isn't known",
+        ),
+    ] = None
+    monthly_limit: Annotated[
+        int | None,
+        Field(
+            alias="monthlyLimit",
+            description="The most its sessions may cost in a calendar month, in minor units; null for no limit",
+        ),
+    ] = None
+    monthly_spent: Annotated[
+        int,
+        Field(
+            alias="monthlySpent",
+            description="What they cost so far this month, in minor units; a session that hasn't settled counts as the most it may cost",
+        ),
+    ]
     name: str
     prefix: Annotated[
         str,
         Field(description="The key's first characters, like idleo_k3j9x2mq, to recognise it by"),
     ]
-    scope: Scope
+    scope: Annotated[
+        Scope,
+        Field(
+            description="For command lines from before scopes: read for a key that can only read, full for any other. What the key may do is in access and scopes"
+        ),
+    ]
+    scopes: list[str]
 
 
 class ApproveLinkRequest(BaseModel):
@@ -196,8 +240,34 @@ class CreateApiKeyRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    expires_at: Annotated[
+        AwareDatetime | None,
+        Field(alias="expiresAt", description="When it stops working; left out for never"),
+    ] = None
+    monthly_limit: Annotated[
+        int | None,
+        Field(
+            alias="monthlyLimit",
+            description="The most its sessions may cost in a calendar month, in minor units of the account's currency; left out for no limit",
+            gt=0,
+            le=100000000000,
+        ),
+    ] = None
     name: Annotated[str, Field(max_length=60, min_length=0)]
-    scope: Scope
+    scope: Annotated[
+        Scope | None,
+        Field(
+            description="One of the two named sets: read, everything a key may do, reading only; full, everything a key may do. Give this or scopes, not both"
+        ),
+    ] = None
+    scopes: Annotated[
+        list[str] | None,
+        Field(
+            description="Or the scopes it gets and nothing else, such as gpu:read and session:read",
+            max_length=20,
+            min_length=0,
+        ),
+    ] = None
 
 
 class CreateDisputeRequest(BaseModel):
@@ -236,7 +306,9 @@ class CreatedApiKey(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    access: Access
     created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    expires_at: Annotated[AwareDatetime | None, Field(alias="expiresAt")] = None
     id: UUID
     key: Annotated[
         str,
@@ -245,6 +317,7 @@ class CreatedApiKey(BaseModel):
     name: str
     prefix: str
     scope: Scope
+    scopes: list[str]
 
 
 class CredentialDescriptor(BaseModel):
@@ -1313,13 +1386,23 @@ class PayoutView(BaseModel):
     why: str | None = None
 
 
+class Access2(Enum):
+    full = "full"
+    custom = "custom"
+
+
 class PendingCliLogin(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    access: Access2
     device_name: Annotated[str, Field(alias="deviceName")]
     expires_at: Annotated[AwareDatetime, Field(alias="expiresAt")]
     id: UUID
+    scopes: Annotated[
+        list[str],
+        Field(description="What the command line will be able to do, as the scopes of the key it gets"),
+    ]
 
 
 class PendingEarning(BaseModel):
@@ -1461,6 +1544,8 @@ class Type(Enum):
     field_problems_too_many_attempts = "/problems/too-many-attempts"
     field_problems_browser_sign_in_required = "/problems/browser-sign-in-required"
     field_problems_api_key_read_only = "/problems/api-key-read-only"
+    field_problems_api_key_scope = "/problems/api-key-scope"
+    field_problems_key_limit_reached = "/problems/key-limit-reached"
     field_problems_access_denied = "/problems/access-denied"
     field_problems_not_found = "/problems/not-found"
     field_problems_method_not_allowed = "/problems/method-not-allowed"
@@ -1495,6 +1580,10 @@ class Type(Enum):
     field_problems_outputs_not_ready = "/problems/outputs-not-ready"
     field_problems_input_not_accepted = "/problems/input-not-accepted"
     field_problems_site_not_allowed = "/problems/site-not-allowed"
+    field_problems_token_in_parameter = "/problems/token-in-parameter"
+    field_problems_secrets_unavailable = "/problems/secrets-unavailable"
+    field_problems_too_many_secrets = "/problems/too-many-secrets"
+    field_problems_secret_in_use = "/problems/secret-in-use"
     field_problems_input_not_usable = "/problems/input-not-usable"
     field_problems_input_required = "/problems/input-required"
     field_problems_input_too_large = "/problems/input-too-large"
@@ -1778,12 +1867,51 @@ class ReportMessagesRequest(BaseModel):
     reason: Reason1
 
 
+class SavedSecret(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    created_at: Annotated[AwareDatetime, Field(alias="createdAt")]
+    last_used_at: Annotated[AwareDatetime | None, Field(alias="lastUsedAt")] = None
+    name: str
+    set_at: Annotated[AwareDatetime, Field(alias="setAt")]
+
+
 class SearchMessagesRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     before: UUID | None = None
     q: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class SecretList(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    available: bool
+    most: int
+    secrets: list[SavedSecret]
+
+
+class SecretUse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    name: Annotated[str, Field(min_length=1)]
+    variable: bool | None = None
+
+
+class SecretValue(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    value: Annotated[
+        str,
+        Field(
+            description="8 characters to 8 KB. Never shown again. The owner of the laptop a job runs on could read it while the job runs: use a token that can only read, only what the job needs, and revoke it afterwards. Never a password or a cloud account's admin key."
+        ),
+    ]
 
 
 class SelfTestCheck(BaseModel):
@@ -1950,6 +2078,7 @@ class SessionResponse(BaseModel):
     price_paise_per_min: Annotated[int | None, Field(alias="pricePaisePerMin")] = None
     price_per_hour: Annotated[int | None, Field(alias="pricePerHour")] = None
     reserved_paise: Annotated[int, Field(alias="reservedPaise")]
+    secrets: list[SecretUse]
     settled: bool
     started_at: Annotated[AwareDatetime | None, Field(alias="startedAt")] = None
     state: str
@@ -1970,6 +2099,14 @@ class StartCliLoginRequest(BaseModel):
         populate_by_name=True,
     )
     device_name: Annotated[str, Field(alias="deviceName", max_length=60, min_length=0)]
+    scopes: Annotated[
+        list[str] | None,
+        Field(
+            description="The scopes the command line needs, such as session:read. Left out: a full key",
+            max_length=20,
+            min_length=0,
+        ),
+    ] = None
 
 
 class StartLinkRequest(BaseModel):
@@ -2550,6 +2687,7 @@ class CreateSessionRequest(BaseModel):
         Field(description="The template's parameters by name: strings, numbers and booleans. Never put secrets here."),
     ] = None
     presets: dict[str, Any] | None = None
+    secrets: list[SecretUse] | None = None
     template_id: Annotated[str, Field(alias="templateId", min_length=1)]
     vram_needed_mb: Annotated[int | None, Field(alias="vramNeededMb", ge=1)] = None
 
