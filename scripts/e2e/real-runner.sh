@@ -162,6 +162,8 @@ key="$(curl -sf -X POST "$api/v1/api-keys" -H "Authorization: Bearer $token" -H 
   -H "Idempotency-Key: \"$user-key\"" -d '{"name": "real-runner", "scope": "full"}' | json_get .key)" || fail "making an API key failed"
 idleo="$root/cli/target/release/idleo"
 export IDLEO_API_URL="$api" IDLEO_API_KEY="$key" IDLEO_CONFIG_DIR="$out/cli-config" IDLEO_NO_KEYCHAIN=1
+owner_key="$(curl -sf -X POST "$api/v1/api-keys" -H "Authorization: Bearer $owner_token" -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: \"$user-owner-key\"" -d '{"name": "real-runner-owner", "scope": "full"}' | json_get .key)" || fail "making the laptop owner's key failed"
 work="$out/work"
 rm -rf "$work" && mkdir -p "$work"
 project="$root/agent/images/pytorch/tests/project"
@@ -287,7 +289,10 @@ summary+=("4 tiny CPU fine-tune through the CLI: completed in $(seconds_since "$
 #    agent and the runner in the distribution, as on a laptop. Nineteen must PASS and six (11, 15 and 16, which only the Mac's run
 #    proves, and 23 to 25, which need a Windows laptop with a GPU) say N/A with their reasons; a FAIL fails this.
 started="$(now_ms)"
-IDLEO_API_KEY="$key" IDLEO_API_URL="$api" python3 agent/runner/tests/hostile/laptop.py --host "$host" --cli "$idleo" \
+# The laptop as the renter's list of GPUs names it: there is one, this one.
+gpu="$(curl -sf "$api/v1/gpus" -H "Authorization: Bearer $token" | json_get .gpus.0.id)" || fail "the laptop isn't in the renter's list of GPUs"
+IDLEO_API_KEY="$key" IDLEO_OWNER_API_KEY="$owner_key" IDLEO_API_URL="$api" \
+  python3 agent/runner/tests/hostile/laptop.py --host "$host" --gpu "$gpu" --cli "$idleo" \
   >"$work/hostile.txt" 2>"$out/hostile.err" || { cat "$work/hostile.txt" >&2; fail "the hostile tests through the real path failed; see private/real-runner/hostile.err"; }
 cp "$work/hostile.txt" "$out/hostile-table.txt"
 grep -q "29 rows, 23 PASS, 6 N/A, 0 FAIL" "$work/hostile.txt" || fail "the hostile tests' table isn't 23 PASS, 6 N/A: $(tail -3 "$work/hostile.txt")"
@@ -585,7 +590,8 @@ started_hostile="$(now_ms)"
 hostile_ref="$img_host/idleo/hostile@${hostile_image##*@}"
 hostile_check="$(submit_image "$hostile_ref")"
 [[ "$(await_image "$hostile_check" 300)" == ready ]] || fail "the hostile image wasn't checked ready as a custom image: $(image_json "$hostile_check")"
-IDLEO_API_KEY="$key" IDLEO_API_URL="$api" python3 agent/runner/tests/hostile/laptop.py --host "$host" --cli "$idleo" --image "$hostile_check" \
+IDLEO_API_KEY="$key" IDLEO_OWNER_API_KEY="$owner_key" IDLEO_API_URL="$api" \
+  python3 agent/runner/tests/hostile/laptop.py --host "$host" --gpu "$gpu" --cli "$idleo" --image "$hostile_check" \
   >"$work/hostile-custom.txt" 2>"$out/hostile-custom.err" || { cat "$work/hostile-custom.txt" >&2; fail "the hostile tests as a custom image failed; see private/real-runner/hostile-custom.err"; }
 cp "$work/hostile-custom.txt" "$out/hostile-custom-table.txt"
 grep -q "29 rows, 21 PASS, 8 N/A, 0 FAIL" "$work/hostile-custom.txt" || fail "the hostile tests as a custom image aren't 21 PASS, 8 N/A: $(tail -3 "$work/hostile-custom.txt")"

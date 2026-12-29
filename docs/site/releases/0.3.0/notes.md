@@ -1,0 +1,7 @@
+- A laptop with 16 GB of memory can now take code and fine-tuning jobs. IdleO lends jobs what Windows really gives its Linux space, and never more.
+- Setup picks how much disk renters' jobs may use from the space you have free, and shows it before installing. If you chose a limit already, it stays.
+- Jobs are taken only on a Windows and an NVIDIA driver with their security fixes. IdleO says which one to update.
+- IdleO takes no new job while WSL shares Windows' network (mirrored mode), and says how to change it back.
+- Your own services in IdleO's Linux space are kept off your home network too, and a finished session's leftovers are cleared, secrets included.
+- A job that failed or was stopped keeps what it had saved, and a job is asked to save before Windows restarts or sleeps.
+- IdleO checks an update's files and signatures again before switching to it.

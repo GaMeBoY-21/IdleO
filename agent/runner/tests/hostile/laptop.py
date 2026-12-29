@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
 """The hostile tests (ADR 0035, ADR 0038, ADR 0081) through the real path, on one linked host: the stack, its agent, the job runner inside the
-Linux distribution and a container, the way a renter's job reaches a laptop. `run.sh --host <host id>` runs it.
+Linux distribution and a container, the way a renter's job reaches a laptop. `run.sh --host <host id> --gpu <listing id>`
+runs it.
+
+Nobody can rent their own laptop (ADR 0087), so it takes two accounts' keys from the environment: IDLEO_API_KEY, the renter
+who books, and IDLEO_OWNER_API_KEY, whose laptop it is. `--gpu` is the laptop's id in the renter's list of GPUs (`idleo gpus`
+with the renter's key), so every job runs on that laptop or not at all; `--host` is its id on its owner's host site.
 
 Each test is a session of the development-only `hostile-test` template (templates/development-real.yaml, hidden) running the
-hostile image with one attack named by its Attack parameter, booked as the key's owner and read back through the API: how the
-session ended, and the attack's own `RESULT` line in its log; the last rows are read from the host's self-test. Printing the same table as the Mac's run. What this path
+hostile image with one attack named by its Attack parameter, booked by the renter and read back through the API: how the
+session ended, and the attack's own `RESULT` line in its log; the last rows are read from the host's self-test. An account
+books only so many sessions an hour; past that the run waits as long as the API says, and carries on. Printing the same table as the Mac's run. What this path
 can't see (the Linux distribution's own processes and disk, a second session's address) is marked N/A with the reason; a row
 is never PASS by default. A single FAIL is a failed run (exit 1).
 """
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -63,16 +70,17 @@ HELLO = b"hello from the renter\n"
 
 
 class Stack:
-    def __init__(self, api, key, cli, image=None):
-        self.api, self.key, self.cli, self.image = api.rstrip("/"), key, cli, image
-        self.host = None
+    def __init__(self, api, key, owner_key, cli, image=None):
+        self.api, self.key, self.owner_key, self.cli, self.image = api.rstrip("/"), key, owner_key, cli, image
+        self.host = self.gpu = self.gpu_price = None
 
-    def call(self, method, path, body=None):
+    def call(self, method, path, body=None, owner=False):
+        """As the renter, or with `owner`, as the laptop's owner."""
         request = urllib.request.Request(
             self.api + path,
             method=method,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json", "Idempotency-Key": str(uuid.uuid4())},
+            headers={"Authorization": f"Bearer {self.owner_key if owner else self.key}", "Content-Type": "application/json", "Idempotency-Key": str(uuid.uuid4())},
         )
         try:
             with urllib.request.urlopen(request, timeout=30) as answer:
@@ -100,9 +108,18 @@ class Stack:
             command += ["--max-runtime", max_runtime]
         if attack == "no_internet":
             command += ["--internet", "none"]
-        done = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "IDLEO_API_URL": self.api, "IDLEO_API_KEY": self.key})
-        if done.returncode != 0:
-            raise SystemExit(f"booking {attack} failed ({done.returncode}): {(done.stderr or done.stdout).strip()[:400]}")
+        command += ["--gpu", self.gpu, "--gpu-price", self.gpu_price]
+        while True:
+            done = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "IDLEO_API_URL": self.api, "IDLEO_API_KEY": self.key})
+            if done.returncode == 0:
+                break
+            said = (done.stderr or done.stdout).strip()
+            wait = re.search(r"Try again in (\d+) s", said) if "too-many-new-sessions" in said else None
+            if not wait:
+                raise SystemExit(f"booking {attack} failed ({done.returncode}): {said[:400]}")
+            seconds = int(wait.group(1)) + 5
+            print(f"hostile: this account has booked all it may for now; carrying on in {seconds // 60 + 1} minutes", file=sys.stderr)
+            time.sleep(seconds)
         shown = json.loads(done.stdout)
         return shown.get("id") or shown["session"]["id"]
 
@@ -130,17 +147,29 @@ class Stack:
         return ended, self.log(session)
 
 
+def listed_price(stack, gpu):
+    """What the renter's list of GPUs says this one costs an hour, as `--gpu-price` takes it."""
+    offset = 0
+    while offset is not None:
+        page = stack.call("GET", f"/v1/gpus?limit=100&offset={offset}")
+        for listed in page["gpus"]:
+            if listed["id"] == gpu:
+                return f"{listed['pricePerHour'] // 100}.{listed['pricePerHour'] % 100:02d}"
+        offset = page.get("nextOffset")
+    raise SystemExit(f"GPU {gpu} isn't in the renter's list of GPUs: is the laptop online, approved and another account's?")
+
+
 def self_test(stack, host, within=600):
     """The host's own self-test, run now: each check's outcome by its name."""
     path = f"/v1/hosts/{host}/self-test"
-    seen = stack.call("GET", path)
+    seen = stack.call("GET", path, owner=True)
     if seen["canRun"]:
-        stack.call("POST", f"/v1/hosts/{host}/self-tests")
+        stack.call("POST", f"/v1/hosts/{host}/self-tests", owner=True)
     elif not seen.get("run"):
         raise SystemExit(f"the host's self-test can't be run: {(seen.get('whyNot') or {}).get('message')}")
     deadline = time.time() + within
     while time.time() < deadline:
-        run = stack.call("GET", path).get("run")
+        run = stack.call("GET", path, owner=True).get("run")
         if run and run.get("finishedAt"):
             return {check["name"]: check for check in run["checks"]}
         time.sleep(3)
@@ -173,63 +202,58 @@ def row(number, name, outcome, detail):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", required=True, help="the host's id: the linked laptop, from the Hosting screen")
+    ap.add_argument("--host", required=True, help="the laptop's id on its owner's host site")
+    ap.add_argument("--gpu", required=True, help="the laptop's id in the renter's list of GPUs (`idleo gpus` with the renter's key)")
+    ap.add_argument("--gpu-price", help="its price an hour as the list says it, like 40.00; read from the list if left out")
     ap.add_argument("--api", default=os.environ.get("IDLEO_API_URL", "http://localhost:8080"))
-    ap.add_argument("--image", help="run the hostile job as this checked custom image of the key's owner (ADR 0042) instead of the hostile-test template")
+    ap.add_argument("--image", help="run the hostile job as this checked custom image of the renter's (ADR 0042) instead of the hostile-test template")
     ap.add_argument("--cli", default=os.path.join(os.path.dirname(__file__), "../../../../cli/target/release/idleo"))
     args = ap.parse_args()
-    key = os.environ.get("IDLEO_API_KEY")
-    if not key:
-        raise SystemExit("IDLEO_API_KEY names a full API key of the host's owner (Account, API keys, in the web app)")
-    stack = Stack(args.api, key, os.path.abspath(args.cli), args.image)
+    key, owner_key = os.environ.get("IDLEO_API_KEY"), os.environ.get("IDLEO_OWNER_API_KEY")
+    if not key or not owner_key or key == owner_key:
+        raise SystemExit("IDLEO_API_KEY and IDLEO_OWNER_API_KEY name a full API key each of two accounts: the renter who books, and the laptop's owner")
+    stack = Stack(args.api, key, owner_key, os.path.abspath(args.cli), args.image)
     stack.host = args.host
+    stack.gpu = args.gpu
+    stack.gpu_price = args.gpu_price or listed_price(stack, args.gpu)
 
-    hosts = stack.call("GET", "/v1/hosts")["hosts"]
-    chosen = next((h for h in hosts if h["id"] == args.host), None)
+    chosen = next((h for h in stack.call("GET", "/v1/hosts", owner=True)["hosts"] if h["id"] == args.host), None)
     if chosen is None:
-        raise SystemExit(f"host {args.host} isn't one of this key's owner's machines")
+        raise SystemExit(f"host {args.host} isn't one of the owner key's machines")
     if chosen["status"] != "active" or not chosen["online"]:
         raise SystemExit(f"host {chosen['name']} is {chosen['status']} and {'online' if chosen['online'] else 'offline'}: activate it and start its agent first")
-    # The scheduler picks the cheapest host that fits, so the others are paused for the run, and resumed after.
-    others = [h for h in hosts if h["id"] != args.host and h["status"] == "active" and not h["paused"]]
-    for other in others:
-        stack.call("POST", f"/v1/hosts/{other['id']}/pause", {"until": None})
-    print(f"hostile: running on {chosen['name']} ({args.host}); paused {len(others)} other machine(s) until it's done", file=sys.stderr)
+    print(f"hostile: running on {chosen['name']} ({args.host}), booked as GPU {args.gpu} at {stack.gpu_price} an hour", file=sys.stderr)
 
     checks = self_test(stack, args.host)
     fails = passes = nas = 0
-    try:
-        with tempfile.TemporaryDirectory() as scratch:
-            hello = os.path.join(scratch, "hello.txt")
-            with open(hello, "wb") as f:
-                f.write(HELLO)
-            print("| # | Attempt | Result |\n| --- | --- | --- |")
-            for number, name, attack in TESTS:
-                if number in NOT_HERE or (stack.image and number in SMALL_LIMITS):
-                    row(number, name, "N/A", NOT_HERE.get(number) or SMALL_LIMITS[number])
-                    nas += 1
-                    continue
-                outcome, detail = judge_check(checks, SELF_TEST[number]) if number in SELF_TEST else ("", "")
-                if attack and outcome in ("", "PASS"):
-                    if number == 23:
-                        # The job before it fills the memory it looks through.
-                        _, filled = stack.attack("gpu_fill")
-                        if "CONTROL pattern read back" not in filled:
-                            raise SystemExit(f"the GPU's memory couldn't be filled for row 23: {filled[-300:]!r}")
-                    ended, log = stack.attack(
-                        attack, input_path=hello if number == 13 else None, max_runtime="30s" if number == 14 else None
-                    )
-                    if ended.get("hostId") not in (None, args.host):
-                        outcome, detail = "FAIL", f"ran on host {ended['hostId']}, not the chosen one"
-                    else:
-                        outcome, detail = judge(stack, number, attack, ended, log)
-                row(number, name, outcome, detail)
-                passes += outcome == "PASS"
-                fails += outcome == "FAIL"
-                nas += outcome == "N/A"
-    finally:
-        for other in others:
-            stack.call("POST", f"/v1/hosts/{other['id']}/resume")
+    with tempfile.TemporaryDirectory() as scratch:
+        hello = os.path.join(scratch, "hello.txt")
+        with open(hello, "wb") as f:
+            f.write(HELLO)
+        print("| # | Attempt | Result |\n| --- | --- | --- |")
+        for number, name, attack in TESTS:
+            if number in NOT_HERE or (stack.image and number in SMALL_LIMITS):
+                row(number, name, "N/A", NOT_HERE.get(number) or SMALL_LIMITS[number])
+                nas += 1
+                continue
+            outcome, detail = judge_check(checks, SELF_TEST[number]) if number in SELF_TEST else ("", "")
+            if attack and outcome in ("", "PASS"):
+                if number == 23:
+                    # The job before it fills the memory it looks through.
+                    _, filled = stack.attack("gpu_fill")
+                    if "CONTROL pattern read back" not in filled:
+                        raise SystemExit(f"the GPU's memory couldn't be filled for row 23: {filled[-300:]!r}")
+                ended, log = stack.attack(
+                    attack, input_path=hello if number == 13 else None, max_runtime="30s" if number == 14 else None
+                )
+                if ended.get("hostId") not in (None, args.host):
+                    outcome, detail = "FAIL", f"ran on host {ended['hostId']}, not the chosen one"
+                else:
+                    outcome, detail = judge(stack, number, attack, ended, log)
+            row(number, name, outcome, detail)
+            passes += outcome == "PASS"
+            fails += outcome == "FAIL"
+            nas += outcome == "N/A"
     print(f"\nhostile (laptop): {passes + fails + nas} rows, {passes} PASS, {nas} N/A, {fails} FAIL")
     sys.exit(1 if fails or passes + fails + nas != len(TESTS) else 0)
 
@@ -239,8 +263,8 @@ def main():
 # space this runs in may have less, so the attack would take everything beside it down too. Production has only this way (the
 # hostile template is for development). Their verdicts are the hostile template's (the Mac's run, and scenario 5).
 SMALL_LIMITS = {
-    8: "through a renter's own image the memory limit is the production 12 GB, which this machine's Linux space may not have; the same attack against the hostile template's 512 MB is row 08 of the template run",
-    9: "through a renter's own image the scratch disk is the production 20 GB; the same attack against the hostile template's 64 MB is row 09 of the template run",
+    8: "through a renter's own image the memory limit is what this laptop lends a job, up to 12 GB; the same attack against the hostile template's 512 MB is row 08 of the template run",
+    9: "through a renter's own image the scratch disk is the production 10 GB; the same attack against the hostile template's 64 MB is row 09 of the template run",
 }
 
 LEFT = "idleo-runner (development): left from finished sessions: "

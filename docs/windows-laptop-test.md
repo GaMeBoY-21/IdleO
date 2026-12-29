@@ -1,52 +1,138 @@
 # Laptop day
 
-One script, in order, for two people: the **friend** whose Windows RTX laptop it is, and the **product owner**, on the Mac. Everything runs against production (`https://host.idleo.in`; the domain is `deploy/domain.env`'s), so what passes here is what a host gets.
+One day, two people: the **friend**, in another city, whose Windows RTX laptop it is, and the **product owner**, on the Mac, on a call with them. Everything runs against the live site (`https://host.idleo.in`; the domain is `deploy/domain.env`'s) and the real release feed, so what passes here is what a host gets.
 
-Stop at the first step whose result isn't the one written, do what its "If it differs" says, and only then carry on. A **FAIL** in step 3 ends the day: no renter's job runs on that laptop until it's understood.
+The friend needs only the first part. Send it to them as it is.
 
-Give the friend the parts marked **Friend**. Nothing there needs a terminal except one check in step 6.
+## For the friend
+
+### A few days before: send these seven things
+
+| Send | Where to look |
+| --- | --- |
+| The GPU's name, and its memory | Task Manager (Ctrl+Shift+Esc) → **Performance** → the **GPU** that says NVIDIA: the name at the top right, **Dedicated GPU memory** below |
+| The laptop's memory | Task Manager → **Performance** → **Memory**: the number at the top right |
+| Free disk space | File Explorer → **This PC**: "… GB free" under the C: drive |
+| Windows: edition, version and build | Settings → **System** → **About** → **Windows specifications** |
+| NVIDIA driver version | NVIDIA app → **Drivers** (or NVIDIA Control Panel → **Help** → **System Information**) |
+| Wi-Fi speed, down and up | open `https://speed.cloudflare.com` on the laptop: the **Download** and **Upload** numbers |
+
+Then, before the day: run **Windows Update** until it finds nothing more, and restart; in the NVIDIA app, install the newest driver.
+
+### On the day
+
+Plug in the charger, use your home Wi-Fi, and close your games. You'll be needed for about half an hour; after that the laptop works by itself for about three hours, and you only have to leave it plugged in, open and alone. Nobody will ask you for a password.
+
+First: Settings → **System** → **Power** (or **Power & battery**) → **Screen and sleep** → when plugged in, put to sleep: **Never**. Put it back after the day.
+
+| Do | You should see |
+| --- | --- |
+| Open `https://idleo.in/earn/` and press **Download for Windows** | `IdleO-Setup.exe` in Downloads |
+| Open it | A blue window, "Windows protected your PC". Press **More info**, then **Run anyway**. It says so because the app isn't signed with a publisher's certificate yet. |
+| Read the first screen. Leave the disk number as it is unless your partner on the call says otherwise. Press **Set up** | Steps ticking. Windows asks once whether to allow changes: **Yes**. |
+| If it asks to restart: **Restart now**, and sign in again | Setup opens by itself and carries on. |
+| When it says "We opened your browser", **don't sign in there**: copy the address at the top of the browser and send it | The address works for 10 minutes. After that, press **Try again** in setup and send the new one. |
+| Wait | "You're set.", and a round IdleO icon by the clock |
+| Now leave the laptop alone | If you touch it, IdleO pauses for 10 minutes on purpose. |
+| Later, only when asked: move the mouse, pause from the icon, or close the lid | what you're told on the call |
+
+If any screen says something is wrong: press **Send diagnostics** on it, and send the zip it saves in Downloads. It holds no password, no name and no file of yours.
+
+## For the product owner
+
+Stop at the first step whose result isn't the one written, do what its "If it differs" says, and only then carry on. A **FAIL** in step 4 ends the day: no other job runs on that laptop until it's understood.
+
+The friend's laptop, the friend's say: nothing beyond what setup needs, the NVIDIA driver, Windows Update and the sleep setting above; never their password, their `.wslconfig` or their other Linux distributions. Nothing from the laptop goes into a commit: no machine name, user name, serial or Wi-Fi name.
 
 ## Before the day
 
-**Product owner:**
+### Check what the friend sent
 
-1. Production is up and closed to everyone but invited people (docs/runbooks/going-online.md), and `scripts/nightly-status.sh` is green.
-2. Publish the Windows app **from main**, never from an older checkout: `git switch main && git pull`, then
-   `IDLEO_RELEASE_KEY=<the key> scripts/go-online/release-app.sh --version 0.1.0 --rollout 100` and the workflow it names. Every fix the laptop needs is already in main.
-3. Publish the abuse blocklist: `IDLEO_RELEASE_KEY=<the key> scripts/go-online/blocklist.sh` (docs/runbooks/abuse.md), and the oldest Windows and drivers a laptop may host on, the same way: `scripts/go-online/host-minimums.sh` (docs/runbooks/host-minimums.md).
-4. Publish the jobs renters run, if **Run your code** and **Fine-tune a model** aren't on the renter app's Home yet: going-online.md, "Launch day, in order", step 5. Step 4 below runs both.
-5. Put the hostile job where production can check it, as any renter's image is:
-   `docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile`, and make that package public.
-6. In your own account on the renter app: a verified PAN (Payouts → Verification in the console confirms it), some credit (docs/runbooks/granting-credits.md) and a full API key (Account, API keys).
-7. Invite the friend (docs/runbooks/invites.md).
+| What | It must be |
+| --- | --- |
+| Windows | Windows 11 **25H2** (build 26200.10248 or higher) or **26H2** (26300.10248 or higher). Windows 10 22H2 only with Extended Security Updates (19045.7940). The list is `agent/distro/host-minimums.json` (ADR 0092): read it again the week of the day. |
+| NVIDIA driver | 621.47 or newer, below 625.00. Also 616.56 to 619.99, 610.88 to 614.99, 582.78 to 589.99. Never 595.x on a GeForce card. A branch newer than the list can't host until it's added (docs/runbooks/host-minimums.md). |
+| GPU | GTX 16 or any RTX, 4 GB or more. **Fine-tune a model** needs 8 GB. |
+| Laptop memory | 16 GB or more for **Run your code** and **Fine-tune a model**. An 8 GB laptop is offered GPU tests only, and setup says so. |
+| Free disk | 60 GB for setup to start; 100 GB or more to try the 4 GB file (below). |
 
-**Friend:**
+### Publish, in this order
 
-- Windows 11, or Windows 10 22H2, up to date; an NVIDIA RTX GPU with at least 8 GB (a smaller card can't run step 4's fine-tune; it has a section of its own below); 60 GB free; the charger; your home Wi-Fi.
-- If Windows Update is waiting for a restart, restart first.
-- About three hours in which you don't need the laptop. While you touch it, IdleO pauses, on purpose, for 10 minutes: that is right, and it is why steps 2 to 4 say to leave it alone.
+Each takes the release key, which you keep and type the path of yourself.
 
-## 1. Download, install and link
+1. **The app, version 0.3.0**, from a clean checkout of main: `git status --porcelain` must print nothing, so move untracked folders out first. Check `docs/site/releases/0.3.0/notes.md` still says what's new.
 
-**Friend,** with the product owner beside them or on a call. Target: under 5 minutes and 3 clicks, without the downloads.
+   ```bash
+   git switch main && git pull && git status --porcelain
+   ```
 
-For the day, the laptop belongs to the **product owner's** account: step 3 can only aim its jobs at a machine of the account that books them. So the product owner signs in on the laptop's browser first, in a private window, and closes it after the approval. Afterwards the friend links the laptop to their own account by installing again.
+   ```bash
+   IDLEO_RELEASE_KEY=/Volumes/USB/idleo-release.key scripts/go-online/release-app.sh --version 0.3.0 --rollout 100
+   ```
 
-| Do | You should see | If it differs |
-| --- | --- | --- |
-| Open `https://host.idleo.in`, then **Add a laptop** → **Download for Windows** | The button names a version and a size. `IdleO-Setup.exe` lands in Downloads. | "Coming soon": the release isn't published (product owner, "Before the day", 2). |
-| Open `IdleO-Setup.exe` | A blue window, "Windows protected your PC". Press **More info**, then **Run anyway**. It says so because the app isn't signed with a publisher's certificate yet. | No **Run anyway** button: the laptop is managed by a company or school, or Smart App Control is on. Stop: this laptop can't be used. |
-| Read the first screen, then **Set up** | "Setting up", each step ticking. Before Windows asks for an administrator, a screen says why; then Windows' own prompt, once. | The prompt was declined: the same screen again, **Continue** asks again. |
-| If it asks to restart, **Restart now**, and sign in again | Setup opens by itself and carries on. | It didn't open: open `IdleO-Setup.exe` again; it carries on from where it was. |
-| If a screen names something to fix | One screen, plain words, one button. Fix it, and setup carries on by itself or with **Check again**. | **Send diagnostics** on that screen, and send the zip to the product owner. |
-| "We opened your browser. Approve this laptop there." | The browser shows this laptop, its GPU and a price. Check that it is yours, then **Approve and start earning**. | It shows another laptop: **This isn't my laptop**, and stop. |
-| Back in the app | "You're set." and "We check every new laptop before it goes live." The IdleO icon is by the clock. | No icon: open IdleO from the Start menu. Still none: Downloads → open the newest log from **Send diagnostics**. |
+   ```bash
+   git add docs/site/releases/0.3.0 && git commit -m "record the 0.3.0 app release" && git push
+   ```
 
-**Product owner:** console → Hosts → the laptop. Its first self-test is there: don't approve it before step 2 has passed.
+   Once that push's checks are green:
+
+   ```bash
+   gh workflow run release.yml -f version=0.3.0
+   ```
+
+2. **The abuse blocklist. Without a signed blocklist no job starts.**
+
+   ```bash
+   IDLEO_RELEASE_KEY=/Volumes/USB/idleo-release.key scripts/go-online/blocklist.sh
+   ```
+
+3. **The oldest Windows and drivers a laptop may host on:**
+
+   ```bash
+   IDLEO_RELEASE_KEY=/Volumes/USB/idleo-release.key scripts/go-online/host-minimums.sh
+   ```
+
+### Two accounts, a key each
+
+Nobody can rent their own laptop (ADR 0087), so the laptop belongs to **a second account of yours**, and your usual account books it.
+
+1. Production is up, closed to everyone but invited people (docs/runbooks/going-online.md), and `scripts/nightly-status.sh` is green. **Run your code** and **Fine-tune a model** are on the renter app's Home.
+2. Console → **Invites** → **Invite a friend** → renting and hosting, ₹0. Open the link in a private window and sign in with another email of yours (your own with `+laptop` before the `@` will do). Choose a username. Then in that window: `app.idleo.in` → **Account** → **API keys** → a full key. This is the **owner's key**.
+3. Your usual account: a verified PAN (Payouts → Verification in the console confirms it), at least ₹500 of credit (docs/runbooks/granting-credits.md) and a full API key. This is the **renter's key**.
+4. Put the hostile job where production can check it, as any renter's image is, and make that package public:
+
+   ```bash
+   docker buildx build --platform linux/amd64 --provenance=false -t ghcr.io/<you>/hostile:laptop-day --push agent/runner/tests/hostile
+   ```
+
+5. Build the command line, and put both keys in the terminal you'll use (never in a file in git):
+
+   ```bash
+   (cd cli && cargo build --release)
+   ```
+
+   ```bash
+   export IDLEO_API_URL=https://api.idleo.in IDLEO_API_KEY=<the renter's key> IDLEO_OWNER_API_KEY=<the owner's key>
+   ```
+
+The console may show your two accounts as linked, and, after a few jobs, as a pair that rents only from each other (ADR 0087). It holds nothing and stops nothing: clear it after the day, saying it was your own test. Our own test jobs (ADR 0093) stay off until this laptop passes.
+
+## 1. Install and link
+
+**Friend:** the table above, up to "You're set." Target: under 5 minutes and 3 clicks, without the downloads.
+
+**Product owner:** open the address the friend sends in the private window signed in as the second account. Check that the GPU is theirs, then **Approve and start earning**. It shows another laptop: **This isn't my laptop**, and stop. Then console → Hosts → the laptop: its first self-test is there; don't approve it before step 2 has passed. Console → **Installs** has setup's minutes: **write them down**.
+
+| If | Do |
+| --- | --- |
+| "Coming soon" on `idleo.in/earn/` | the release isn't published ("Publish", 1) |
+| No **Run anyway** button | the laptop is managed by a company or school, or Smart App Control is on. Stop: it can't be used. |
+| Setup didn't come back after the restart | open `IdleO-Setup.exe` again: it carries on where it was |
+| No icon by the clock | Start menu → IdleO; still none, ask for the newest log in Downloads → **Send diagnostics** |
 
 ## 2. The self-test, every check named
 
-**Friend:** plug the laptop in and leave it alone. **Product owner:** press **Run self-test** on the laptop's page on the host site; the console's host page shows the same results.
+**Friend:** leave the laptop alone. **Product owner:** on the host site, signed in as the second account, press **Run self-test** at the bottom of the laptop's page; the console's host page shows the same results.
 
 Every one of these has to say passed. The words in brackets are what each proves.
 
@@ -67,20 +153,35 @@ Every one of these has to say passed. The words in brackets are what each proves
 | `disk`, `storage_speed` | room for a job, and the line's speed | free up space; a slow line is only a number |
 | `gpu_speed` | "… billion calculations a second, after 75 s of work": **write it down**. In the first self-test it says "not measured: the job image isn't downloaded yet"; once the image is here, leave the laptop plugged in and alone for five minutes and it measures by itself (ADR 0087) | write down the words after "not measured"; it's never a failure |
 
-Then, **product owner:** console → Hosts → the laptop → **Approve**. The tray turns green: "Ready for renters".
+Then, **product owner:** console → Hosts → the laptop → **Approve**. The tray turns green: "Ready for renters". The laptop's page shows nothing under **Jobs it can't take** on a 16 GB laptop with an 8 GB card; on another, it says which job and why: **write it down**.
 
-## 3. The hostile run
+## 3. The first job: test the GPU
 
-The most important hour of the day: 29 ways a job could try to break out, run as a renter's own job on this laptop. **Friend:** leave it alone. **Product owner,** on the Mac:
+Find the laptop in the renter's list of GPUs, and note its id and its price an hour:
 
-```sh
-export IDLEO_API_URL=https://api.idleo.in IDLEO_API_KEY=<your full key>
-cd cli && cargo build --release && cd ..
-cli/target/release/idleo images submit ghcr.io/<you>/hostile:laptop-day --wait      # prints the image's id
-agent/runner/tests/hostile/run.sh --host <the laptop's id> --image <the image's id>
+```bash
+cli/target/release/idleo gpus
 ```
 
-The laptop's id is in its page's address on the host site. The run pauses the account's other machines and resumes them after.
+```bash
+cli/target/release/idleo run cuda-smoke-test --gpu <gpu id> --gpu-price <price> --max-spend 5
+```
+
+You should see the job's log with `nvidia-smi` naming the friend's GPU. **Write down** the seconds from Booked to the first log line. If it fails, the session's ending says why in words; keep its id, and stop.
+
+## 4. The hostile run
+
+The most important part of the day: 29 ways a job could try to break out, run as a renter's own job on this laptop. **Friend:** leave it alone; you can hang up. An account books 10 jobs in an hour, so it takes about two and a quarter hours, mostly waiting; keep the Mac awake and online.
+
+```bash
+cli/target/release/idleo images submit ghcr.io/<you>/hostile:laptop-day --wait
+```
+
+```bash
+caffeinate -i agent/runner/tests/hostile/run.sh --verbose --host <laptop id> --gpu <gpu id> --image <image id>
+```
+
+The laptop's id is in its page's address on the host site; the image's id is what the first command printed.
 
 **Expected:** 29 rows, 24 PASS, 5 N/A, 0 FAIL, and exit status 0. The five that can't be tried from outside, each with its reason, are:
 
@@ -98,22 +199,37 @@ An N/A is not a pass, and any other N/A is worth asking about. The rows nothing 
 
 **If any row says FAIL: stop.** Copy the whole table, press **Pause** on the laptop's page, ask the friend for **Send diagnostics** (the IdleO window → Settings), and run no job on this laptop.
 
-## 4. Two real jobs
+## 5. Real jobs
 
-**Product owner,** in the renter app, with the laptop left alone. The first job waits for its image to download (several GB, once).
+**Product owner,** in the renter app, signed in as your usual account: **GPUs** → the laptop → pick the job → **Rent this GPU**, with the laptop left alone. The first job waits for its image to download (several GB, once): **write down** how long.
 
 | Do | You should see | If it differs |
 | --- | --- | --- |
-| **Run your code**: upload `agent/images/pytorch/tests/project/`, Command `SESSION_PARAM_STEPS=120 SESSION_PARAM_PAUSE=1 python main.py`, GPU memory 8 GB | "Runs on" your laptop. `step 1/120`, a checkpoint every 5 steps, outputs to download, charged by the minute it ran. **Write down** the seconds from Booked to the first log line. | It failed: the session's ending says why in words; keep its id. |
+| **Run your code**: upload `agent/images/pytorch/tests/project/`, Command `SESSION_PARAM_STEPS=120 SESSION_PARAM_PAUSE=1 python main.py` | Before booking, "Your job gets up to … of memory": about 7 GB on a 16 GB laptop, 12 GB on 32 GB. Then `step 1/120`, a checkpoint every 5 steps, outputs to download, charged by the minute it ran. **Write down** the memory and the seconds from Booked to the first log line. | It failed: the session's ending says why in words; keep its id. |
 | While it runs, the friend touches the mouse | Within 2 seconds the tray goes grey. The job saves its progress and stops: "owner returned". | The job carries on: **Send diagnostics**; stop. |
-| While another run is going, with the charger in, leave the laptop past its usual sleep time | It stays awake until the job ends, and sleeps as usual after. (`powercfg /requests` in an administrator's terminal lists `idleo-hostd.exe` while the job runs.) | It slept: write down Settings → System → Power, and send diagnostics. |
+| While another run is going, with the charger in, leave the laptop (sleep set back to its usual time) past that time | It stays awake until the job ends, and sleeps as usual after. (`powercfg /requests` in an administrator's terminal lists `idleo-hostd.exe` while the job runs.) | It slept: write down Settings → System → Power, and send diagnostics. |
 | Run it once more and close the lid | The laptop sleeps. The job is asked to save first (Windows gives about 2 seconds, so it may not finish); within 2 minutes the session ends by itself and nothing after the lid closed is charged. Open the lid: "Ready for renters" within seconds. | Charged past the sleep, or offline for more than a minute after: keep the session's id, send diagnostics. |
-| **Fine-tune a model**: a small model folder (a few hundred MB) and a JSONL of examples | The model loads on the GPU, the loss falls, and "You get" has `adapter_model.safetensors`. | As above. |
+| With an 8 GB GPU: **Fine-tune a model**, with a model folder (start with a few hundred MB) and a JSONL of examples | The model loads on the GPU, the loss falls, and "You get" has `adapter_model.safetensors`. No "out of memory". **Write down** the model's size and how long it took. | "out of memory": write down the model's size and the memory the booking said; it's what ADR 0096 couldn't measure without a GPU. |
+| If that passed and there's time, the same with the largest model you'd offer it (a 7 to 8 GB folder) | The same. | The same. |
 | Run your code, Command `python -c "import urllib.request as u; print(u.urlopen('https://pypi.org/simple/pip/').status)"`, then the same with `https://example.com` | 200, then a name that doesn't exist: a job reaches only the sites on its list. The session's page says which. | Both open, or neither: stop; it is row 27 failing. |
+| **A 4 GB file** (below), as **Run your code**'s data | The job prints 4294967296. **Write down** the minutes to upload it from the Mac, and the minutes from Booked to the first log line: that's the time it takes to reach the laptop. | "too little disk free": set the disk limit to 60 GB or more in the IdleO window → Limits, and write that down. |
+| Task Manager on the laptop while a job runs (the friend reads it out) | **write down** the memory of `VmmemWSL` and of `idleo-tray` | |
+
+The 4 GB file, and the job that counts it:
+
+```bash
+mkdir -p ~/idleo-4gb/code ~/idleo-4gb/data && mkfile 4g ~/idleo-4gb/data/four-gb.bin && echo 'import os,pathlib; print(sum(f.stat().st_size for f in pathlib.Path(os.environ["SESSION_INPUT_DATA_DIR"]).rglob("*") if f.is_file()))' > ~/idleo-4gb/code/main.py
+```
+
+```bash
+cli/target/release/idleo run run-your-code --input code=$HOME/idleo-4gb/code --input data=$HOME/idleo-4gb/data --param command="python main.py" --gpu <gpu id> --gpu-price <price> --max-spend 20
+```
+
+After the day, look at the laptop's page: nothing should be under **Jobs it can't take** that wasn't there before the jobs. The Linux space's disk only grows (`%LOCALAPPDATA%\IdleO\wsl`): **write down** its size.
 
 ## With a second laptop: a job carries on (ADR 0095)
 
-Only two real laptops show this. Link both, on the same GPU class. **Run your code**: upload `sdk/python/examples/`, Command `STEP_SECONDS=1 python checkpoint_pytorch.py`. `tests/resume.py` proves the losses match on a CPU; a GPU's arithmetic isn't exact, so here **write down** how far the losses differ from a run left alone.
+Only two real laptops show this. Link both to your second account, on the same GPU class. **Run your code**: upload `sdk/python/examples/`, Command `STEP_SECONDS=1 python checkpoint_pytorch.py`. `tests/resume.py` proves the losses match on a CPU; a GPU's arithmetic isn't exact, so here **write down** how far the losses differ from a run left alone.
 
 | Do | You should see | If it differs |
 | --- | --- | --- |
@@ -122,19 +238,19 @@ Only two real laptops show this. Link both, on the same GPU class. **Run your co
 | Again, and **Restart** Windows from the Start menu | Whether the job saved before Windows closed it: **write down** yes or no, and the seconds until the second laptop started. Windows gives about 5 seconds, so no is possible; the job then carries on from the checkpoint before. | The restart hangs on IdleO, or the job never moves: send diagnostics. |
 | Turn the first laptop's Wi-Fi off for 80 seconds, then on | The job's log says it was asked to save a checkpoint; it carries on on the same laptop, one attempt. | It moved or ended: **write down** how long the Wi-Fi was off. |
 
-## 5. Pause, update, roll back
+## 6. Pause, update, roll back
 
 | Do | You should see | If it differs |
 | --- | --- | --- |
 | **Friend:** tray → **Pause for 1 hour**, then **Resume** | The laptop's page says paused, with the time, then ready, within seconds each way. The same from the page's own Pause. | Send diagnostics. |
-| **Product owner:** publish `--version 0.1.1 --rollout 100` from the same main, then console → **Fleet** → **Widen** to 100% | Within minutes the tray says "Update ready · installs when idle", then the icon goes and comes back; the window's Settings say "Updated to v0.1.1". Its page and the console's host page show 0.1.1, "Last update: installed". | "Failed verification" on the host page: the release wasn't signed with the key in `agent/release-keys/`; an update that isn't is refused, always. |
-| **Product owner:** publish `0.1.2` and widen it. **Friend:** when the tray says "Update ready", turn Wi-Fi **off**, leave the laptop alone for 10 minutes, then turn it on | The new version can't confirm itself without IdleO, so 5 minutes after it starts the old one is put back. Once on Wi-Fi: 0.1.1 again, and "Last update: rolled back" on the host page. | Still 0.1.2: it was confirmed before Wi-Fi went off; publish 0.1.3 and try once more. |
+| **Product owner:** publish `--version 0.3.1 --rollout 100` from main, as in "Before the day", then console → **Fleet** → **Widen** to 100% | Within minutes the tray says "Update ready · installs when idle", then the icon goes and comes back; the window's Settings say "Updated to v0.3.1". Its page and the console's host page show 0.3.1, "Last update: installed". | "Failed verification" on the host page: the release wasn't signed with the key in `agent/release-keys/`; an update that isn't is refused, always. |
+| **Product owner:** publish `0.3.2` and widen it. **Friend:** when the tray says "Update ready", turn Wi-Fi **off**, leave the laptop alone for 10 minutes, then turn it on | The new version can't confirm itself without IdleO, so 5 minutes after it starts the old one is put back. Once on Wi-Fi: 0.3.1 again, and "Last update: rolled back" on the host page. | Still 0.3.2: it was confirmed before Wi-Fi went off; publish 0.3.3 and try once more. |
 
 The control plane doesn't offer a rolled-back version to that laptop again.
 
-## 6. Uninstall, and nothing is left
+## 7. Uninstall, and nothing is left
 
-**Friend:** Settings → Apps → Installed apps → **IdleO** → **Uninstall**. If a job is running it asks first; choose to remove the earnings history too.
+Only if the friend doesn't want to keep hosting. **Friend:** Settings → Apps → Installed apps → **IdleO** → **Uninstall**. If a job is running it asks first; choose to remove the earnings history too.
 
 "IdleO is removed." and "Nothing is left on your laptop. (WSL stays: it's part of Windows.)"
 
@@ -158,7 +274,7 @@ $found; "done"
 
 ## On a small card: 4 or 6 GB, or a GTX 16 (ADR 0085)
 
-Everything above holds, and these are what only a real small card shows. Needs the app at 0.2.0 or newer.
+Everything above holds, and these are what only a real small card shows. Needs the app at 0.3.0 or newer.
 
 | Do | You should see | If not |
 | --- | --- | --- |
@@ -173,7 +289,9 @@ Everything above holds, and these are what only a real small card shows. Needs t
 ## What to send, and what to write down
 
 - **Send diagnostics** (the IdleO window → Settings, or any setup screen that stopped) saves one zip in Downloads. It holds every log, each self-test's checks, the settings, what WSL and the NVIDIA driver say about themselves and the job runner's own log, and no key, no name and nothing of a renter's. One zip, taken at the moment something went wrong, should be all it takes.
-- The numbers only this day gives: setup's minutes (console → Installs), `scratch_encryption`'s two times, `gpu_scrub`'s time, the seconds from Booked to the first log line, and the hostile table.
+- Save the day's numbers in `private/reports/laptop-day.md` as you go (never committed): the GPU, its memory, the laptop's memory, Windows build, driver, WSL's version, networking mode and kernel; setup's minutes and clicks; `scratch_encryption`'s two times and `gpu_scrub`'s; the memory a job gets; the seconds from Booked to the first log line; the 4 GB file's times; the friend's speeds; the hostile table.
+- When everything here passes, our test jobs may be turned on (docs/runbooks/test-jobs.md).
+- Measuring a stronger wall than WSL round a job is a separate day (`private/next-prompts/laptop-isolation.md`), not this one.
 
 ## What CI can't prove, and this day does
 
