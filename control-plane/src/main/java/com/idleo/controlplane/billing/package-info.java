@@ -62,6 +62,11 @@
  * past {@code legal.payouts.renter-pan-above-paise} in a financial year need a verified PAN ({@link
  * com.idleo.controlplane.billing.VerifiedPans}, which payouts implements).
  *
+ * <p>What rounding leaves of a laptop's share is carried to its next job (ADR 0098). Live payment and payout keys move
+ * nothing until the approvals in {@link com.idleo.controlplane.billing.LiveMoney} are on record (ADR 0099). The profit
+ * report (ADR 0100, {@code GET /admin/v1/unit-economics}) sets the ledger beside what each module's {@link
+ * com.idleo.controlplane.billing.CostMeter} counted.
+ *
  * <p>The admin console (ADR 0027): {@code POST /admin/v1/credit-grants} (Idempotency-Key, the grant's own key) and
  * {@code POST /admin/v1/credit-grants/{id}/reverse}, each with a reason and audited; {@code GET
  * /admin/v1/credit-grants?user=} and {@code /allowance}, what the admin may still give at once; {@code GET /admin/v1/ledger} by transaction or by account and owner; and {@code GET

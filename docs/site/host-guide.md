@@ -60,7 +60,7 @@ A developer can link a laptop from a terminal with `idleo-agent link`, which ope
 ## Your price and limits
 
 - You set the price of an hour, and a renter is charged by the minute. In rupees it moves ₹0.60 an hour at a time. The page shows the range other hosts with the same GPU ask, or the usual range for a GPU like yours while there are too few of them to show one.
-- You keep 80% of what a session is charged, and we keep 20%.
+- You keep 80% of what a session is charged, and we keep 20%. A share is worked out to the paisa; what's left over below a paisa is added to your laptop's next job, so short jobs don't lose it.
 - You can set the temperature the laptop pauses above (60 to 95 °C) and how much disk to keep free.
 - A laptop runs one session at a time.
 - You're paid for the minutes that both your laptop's app and our server saw. That's the agreed way of counting time, not proof of what the GPU worked out, so if your laptop's results look wrong we may stop new jobs and hold what you haven't been paid yet while a person looks. If the laptop goes offline, or you come back to it, the renter isn't charged for minutes after the job's last checkpoint, so you don't earn them.
@@ -72,4 +72,4 @@ A developer can link a laptop from a terminal with `idleo-agent link`, which ope
 
 ## What you see
 
-For each laptop: its state in words, its temperature and use, what it earned this week, the sessions it ran and each one's time and earnings, and any rating (shown once at least 5 renters have rated; never who rated or what they wrote). If a renter reports a problem with a session, that session's earnings are held back from payout until it is decided; a refund comes out of our share first.
+Your earnings today, this week, this month and in all, with the hours rented, and how busy your GPU was over the last 30 days. A statement of what was paid out, for a month or a financial year, as PDF or CSV. For each laptop: its state in words, its temperature and use, what it earned this week, the sessions it ran, what each was charged, our fee and your share, and any rating (shown once at least 5 renters have rated; never who rated or what they wrote). If a renter reports a problem with a session, that session's earnings are held back from payout until it is decided; a refund comes out of our share first.

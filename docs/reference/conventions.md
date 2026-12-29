@@ -10,6 +10,8 @@ The detail behind CLAUDE.md's rules, one section per area, moved here word for w
 - Between currencies, only an `ExchangeRates.Quote` converts: `forRenter` for a price (margin in, rounded up), `convert` for the reference rate. A session always uses the quote its booking locked. A limit the settings give in rupees applies elsewhere through `ExchangeRates.equivalent`; amounts offered to choose from go through `RoundAmounts`.
 
 Two currencies are never added together: a total is asked for in one (`LedgerExplorer.currencies`, `MoneyReports`), and every admin record with an amount has its `currency`. In the console, `Money`, `formatMoney` and `parseMoney` are always given the record's currency; left out, they'd use the admin's own. India's tax files read `currency = 'INR'` only.
+- **Rounding (ADR 0098):** a charge rounds up, a host's share down, and what that leaves of a share is carried for the laptop (`billing.host_remainders`) into its next job; anything that gives a charge back takes its share of the carry with it. A change here runs `metering.internal.RoundingTests`.
+- **Real money (ADR 0099):** whatever moves money with live keys asks `billing.LiveMoney` first. **Profit (ADR 0100):** a new thing that costs us per use gets a `billing.CostMeter` in the module that owns it, and a price on the page.
 
 ## Countries (ADR 0066)
 
