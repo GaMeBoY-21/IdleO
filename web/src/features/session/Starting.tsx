@@ -83,7 +83,13 @@ export function Starting({
                 <span className={cn("min-w-0 flex-1 text-body", stop.state === "current" && "font-medium")}>
                   {stop.title}
                 </span>
-                <span className="text-small text-ink-subtle">{stop.detail}</span>
+                {/* Its own line for each wording: right-aligned words that grew ("Ready", then "46 MB") would move. */}
+                <span
+                  key={typeof stop.detail === "string" ? stop.detail : undefined}
+                  className="text-small text-ink-subtle"
+                >
+                  {stop.detail}
+                </span>
                 {stop.id === "data" && inputs.length > 1 && (
                   <ul className="flex w-full flex-col gap-1 ps-8 text-small text-ink-subtle">
                     {inputs.map((input) => (

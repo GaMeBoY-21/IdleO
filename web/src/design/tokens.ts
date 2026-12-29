@@ -193,9 +193,9 @@ const BASIC_LATIN =
 const LATIN_ACCENTS = "U+00A1-00A6,U+00A8,U+00AA-00AF,U+00B1-00B6,U+00B8-00D6,U+00D8-00FF";
 
 /**
- * The fonts (web/DESIGN.md "Typography"): self-hosted, Latin plus the rupee sign, cut by scripts/subset-font.sh. Each
- * has a fallback, Arial scaled to the font's metrics, so the page does not move when the font arrives
- * (`: swap`). `preload` marks the files the first screen uses.
+ * The fonts (web/DESIGN.md "Typography"): self-hosted, Latin plus the rupee sign, cut by scripts/subset-font.sh. Text and
+ * code have a fallback, a system font given the font's own metrics (`fallback`: size, ascent, descent, in per cent), so
+ * the page does not move when the font arrives (`: swap`). `preload` marks the files the first screen uses.
  */
 export const fonts = {
   sans: {
@@ -206,6 +206,7 @@ export const fonts = {
     // The accented letters, fetched only by a page that has one (a person's name), so the first screen does not carry them.
     more: { file: "inter-400-700-latin1.woff2", range: LATIN_ACCENTS },
     fallback: [107.17, 90.39, 22.51],
+    local: ["Arial", "Liberation Sans", "Arimo"],
   },
   /** The marketing pages' headlines (web/DESIGN.md "The website"): Inter's 32 px optical size, only at 600. */
   display: {
@@ -215,6 +216,7 @@ export const fonts = {
     range: "U+0020-003F,U+0041-005A,U+0061-007A,U+00A0,U+2013-2014,U+2018-2019,U+201C-201D,U+20B9",
     more: null,
     fallback: null,
+    local: null,
   },
   mono: {
     family: "JetBrains Mono",
@@ -222,7 +224,9 @@ export const fonts = {
     weight: "400",
     range: `${BASIC_LATIN},${LATIN_ACCENTS}`,
     more: null,
-    fallback: null,
+    // The monospace fonts that are 0.6 em wide as JetBrains Mono is (Consolas is a little narrower).
+    fallback: [100, 102, 30],
+    local: ["Menlo Regular", "DejaVu Sans Mono", "Liberation Mono", "Consolas", "Courier New"],
   },
 } as const;
 

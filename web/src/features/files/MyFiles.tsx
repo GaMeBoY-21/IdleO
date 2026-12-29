@@ -29,20 +29,24 @@ export function MyFiles() {
   const body = (
     <>
       {since !== null && <StaleNotice updatedAt={since} />}
-      <p className="min-h-15 max-w-prose text-small text-ink-subtle md:min-h-5">
+      <p className="min-h-20 max-w-prose text-small text-ink-subtle md:min-h-5">
         Each is deleted 30 days after a session last used it.
         <span className="md:hidden">
           {" "}
           To use one again, choose From My files when you rent a GPU, or Run again on a finished session.
         </span>
-        {uploads && uploads.length > 0 && (
-          <span className="text-ink tabular">
-            {" "}
-            {uploads.length === 1 ? "1 upload" : `${formatCount(uploads.length)} uploads`}
-            {pages.hasNextPage ? " so far" : ""},{" "}
-            {formatBytes(uploads.reduce((sum, upload) => sum + upload.sizeBytes, 0))}.
-          </span>
-        )}
+        {/* A line of its own on a phone, held while it loads: added to the sentence, it could wrap and push the list
+            down, by the font the phone has. */}
+        <span className="block min-h-5 text-ink tabular md:inline md:min-h-0">
+          {uploads && uploads.length > 0 && (
+            <>
+              {" "}
+              {uploads.length === 1 ? "1 upload" : `${formatCount(uploads.length)} uploads`}
+              {pages.hasNextPage ? " so far" : ""},{" "}
+              {formatBytes(uploads.reduce((sum, upload) => sum + upload.sizeBytes, 0))}.
+            </>
+          )}
+        </span>
       </p>
       {uploads ? (
         uploads.length === 0 ? (

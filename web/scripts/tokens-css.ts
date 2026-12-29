@@ -44,7 +44,7 @@ const fallbacks = Object.values(fonts)
       ? [
           `@font-face {
   font-family: "${font.family} Fallback";
-  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  src: ${font.local.map((name) => `local("${name}")`).join(", ")};
   size-adjust: ${font.fallback[0]}%;
   ascent-override: ${font.fallback[1]}%;
   descent-override: ${font.fallback[2]}%;
