@@ -1,6 +1,6 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { persistQueryClient, type PersistedClient } from "@tanstack/query-persist-client-core";
-import { hashKey, type Query, type QueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
 import { KEPT_ME_KEY, keptMe } from "./kept-me";
 import type { components } from "./schema.gen";
@@ -11,8 +11,8 @@ import { STATUS_KEY, type ServiceStatus } from "./status";
  * and 5). Only these are kept: the home's (what the frame draws of the user, the wallet, the session list and the template names) and an
  * owner's (their machines, each machine, their earnings; ADR 0023), so the Hosting tab's figure and a machine's
  * name don't wait on the network for their first paint, which a cold start would otherwise make a second slower
- * than the budget. The service's status is kept too, for whether credit can be added, but only while nothing is paused: a
- * pause that's over is never shown again. A machine's telemetry, price band and sessions are never kept. The
+ * than the budget. The service's status is kept too, for whether credit can be added, but never its pauses or its
+ * maintenance: a pause that's over is never shown again. A machine's telemetry, price band and sessions are never kept. The
  * cache is kept in this browser's IndexedDB for the signed-in user only: it's restored for the person it was kept for
  * (keptUser) while sign-in, which comes after the paint, is still loading, and goes as soon as sign-in says that's someone
  * else or no one. A different user's cache is thrown away, it's dropped after a day, and signing out removes it.
@@ -41,11 +41,24 @@ const isKept = (key: readonly unknown[]) =>
   (key[0] !== "me" || key.length === 1);
 const MAX_AGE_MS = 24 * 60 * 60_000;
 
-/** Whether a query says something is paused or in maintenance. */
-const isPause = ({ queryKey, state }: Query) => {
-  const status = state.data as ServiceStatus;
-  return queryKey[0] === STATUS_KEY[0] && (status.maintenance || status.paused.length > 0);
-};
+/**
+ * The status as it's kept: only what's held. Leaving the whole status out while anything is paused made Credit's form
+ * wait for the network on every visit, and messages start paused.
+ */
+function withoutPauses(client: PersistedClient): PersistedClient {
+  const queries = client.clientState.queries.map((query) =>
+    query.queryKey[0] === STATUS_KEY[0]
+      ? {
+          ...query,
+          state: {
+            ...query.state,
+            data: { ...(query.state.data as ServiceStatus), maintenance: false, paused: [] },
+          },
+        }
+      : query,
+  );
+  return { ...client, clientState: { ...client.clientState, queries } };
+}
 
 /** The account never goes into the browser whole: only what a first paint draws of it, under a key of its own (kept-me.ts). */
 function withKeptMe(client: PersistedClient): PersistedClient {
@@ -66,7 +79,7 @@ function withKeptMe(client: PersistedClient): PersistedClient {
 
 const persister = createAsyncStoragePersister({
   key: "idleo.home-cache",
-  serialize: (client) => JSON.stringify(withKeptMe(client)),
+  serialize: (client) => JSON.stringify(withoutPauses(withKeptMe(client))),
   storage: {
     getItem: (key) => get<string>(key).then((value) => value ?? null),
     setItem: set,
@@ -106,8 +119,7 @@ export async function restoreFor(client: QueryClient, uid: string): Promise<void
     buster: uid,
     maxAge: MAX_AGE_MS,
     dehydrateOptions: {
-      shouldDehydrateQuery: (query) =>
-        query.state.status === "success" && isKept(query.queryKey) && !isPause(query),
+      shouldDehydrateQuery: (query) => query.state.status === "success" && isKept(query.queryKey),
     },
   });
   active = { uid, stop };
