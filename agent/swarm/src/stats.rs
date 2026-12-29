@@ -5,12 +5,34 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-/// Upper bounds of the latency buckets, in milliseconds; the last is everything slower.
-const BOUNDS_MS: [u64; 16] = [5, 10, 20, 35, 50, 75, 100, 150, 200, 300, 500, 1_000, 2_000, 5_000, 10_000, u64::MAX];
+/// Upper bounds of the latency buckets, in milliseconds; the last is everything slower. A load test calls a figure worse
+/// when it is more than 15% up (scripts/load/report.py), so no two bounds that such a figure falls between are further
+/// apart than that: with a step of twice, the same answers either side of a bound read as twice as slow.
+const BUCKETS: usize = 104;
+const BOUNDS_MS: [u64; BUCKETS] = bounds();
+
+/// 5 ms, then each a tenth above the last, to a little over a minute; then everything slower.
+const fn bounds() -> [u64; BUCKETS] {
+    let mut bounds = [u64::MAX; BUCKETS];
+    let mut bound = 5;
+    let mut i = 0;
+    while i < BUCKETS - 1 {
+        bounds[i] = bound;
+        bound += if bound < 10 { 1 } else { bound / 10 };
+        i += 1;
+    }
+    bounds
+}
 
 /// A histogram of how long something took.
-#[derive(Debug, Default)]
-pub struct Latency([AtomicU64; 16]);
+#[derive(Debug)]
+pub struct Latency([AtomicU64; BUCKETS]);
+
+impl Default for Latency {
+    fn default() -> Self {
+        Self(std::array::from_fn(|_| AtomicU64::new(0)))
+    }
+}
 
 impl Latency {
     /// One more, which took `took`.
@@ -122,9 +144,11 @@ mod tests {
         for ms in 1..=100 {
             latency.record(Duration::from_millis(ms));
         }
-        assert_eq!(latency.within(0.5), Some(50));
-        assert_eq!(latency.within(0.95), Some(100));
-        latency.record(Duration::from_secs(60));
+        for (share, exact) in [(0.5, 50), (0.95, 95)] {
+            let within = latency.within(share).unwrap();
+            assert!(within >= exact && within <= exact + exact / 10, "{share}: {within}");
+        }
+        latency.record(Duration::from_secs(600));
         assert_eq!(latency.within(1.0), Some(u64::MAX));
     }
 }
